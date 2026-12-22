@@ -28,8 +28,9 @@ export type DrawLayout<Value> = (
   taxYear: number,
 ) => void;
 
-const TEST_MARK = "Made-up document for software tests. Not a real person, business or tax form.";
-const GREY = rgb(0.6, 0.6, 0.6);
+export const TEST_MARK =
+  "Made-up document for software tests. Not a real person, business or tax form.";
+export const GREY = rgb(0.6, 0.6, 0.6);
 
 /* The dates are fixed, so one value gives the same bytes each time. */
 export async function drawDocument<Value>(

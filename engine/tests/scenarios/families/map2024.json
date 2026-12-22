@@ -1,0 +1,296 @@
+{
+  "form1040": {
+    "folder": "federal/1040",
+    "lines": {
+      "line1a": "f1_32", "line1b": "f1_33", "line1c": "f1_34", "line1d": "f1_35",
+      "line1e": "f1_36", "line1f": "f1_37", "line1g": "f1_38", "line1h": "f1_39",
+      "line1i": "f1_40", "line1z": "f1_41", "line2a": "f1_42", "line2b": "f1_43",
+      "line3a": "f1_44", "line3b": "f1_45", "line4a": "f1_46", "line4b": "f1_47",
+      "line5a": "f1_48", "line5b": "f1_49", "line6a": "f1_50", "line6b": "f1_51", "line7": "f1_52",
+      "line8": "f1_53", "line9": "f1_54", "line10": "f1_55", "line11": "f1_56", "line12": "f1_57",
+      "line13": "f1_58", "line14": "f1_59", "line15": "f1_60", "line16": "f2_02",
+      "line17": "f2_03", "line18": "f2_04", "line19": "f2_05", "line20": "f2_06",
+      "line21": "f2_07", "line22": "f2_08", "line23": "f2_09", "line24": "f2_10",
+      "line25a": "f2_11", "line25b": "f2_12", "line25c": "f2_13", "line25d": "f2_14",
+      "line26": "f2_15", "line27": "f2_16", "line28": "f2_17", "line29": "f2_18",
+      "line31": "f2_20", "line32": "f2_21", "line33": "f2_22", "line34": "f2_23",
+      "line35a": "f2_24", "line36": "f2_27", "line37": "f2_28", "line38": "f2_29"
+    },
+    "negative": [],
+    "boxes": {
+      "taxpayer.firstName": "f1_04", "taxpayer.lastName": "f1_05", "taxpayer.ssn": "f1_06",
+      "spouse.firstName": "f1_07", "spouse.lastName": "f1_08", "spouse.ssn": "f1_09",
+      "address.street": "f1_10", "address.apt": "f1_11", "address.city": "f1_12",
+      "address.state": "f1_13", "address.zip": "f1_14",
+      "single": "FilingStatus_ReadOrder[0].c1_3[0]",
+      "married_filing_jointly": "FilingStatus_ReadOrder[0].c1_3[1]",
+      "married_filing_separately": "FilingStatus_ReadOrder[0].c1_3[2]",
+      "head_of_household": "Page1[0].c1_3[0]", "qualifying_surviving_spouse": "Page1[0].c1_3[1]",
+      "separateSpouseName": "f1_18", "digitalAssets.yes": "c1_5[0]", "digitalAssets.no": "c1_5[1]",
+      "spouseItemizesSeparate": "c1_8", "taxpayer.bornBeforeThreshold": "c1_9",
+      "taxpayer.blind": "c1_10", "spouse.bornBeforeThreshold": "c1_11", "spouse.blind": "c1_12",
+      "scheduleDNotRequired": "c1_23", "designee.no": "c2_6[1]", "taxpayer.occupation": "f2_33",
+      "spouse.occupation": "f2_35", "preparerName": "f2_39", "preparer.firm": "f2_41",
+      "preparer.phone": "f2_42", "preparer.address": "f2_43"
+    },
+    "rows": {
+      "dependents": [
+        ["f1_20", "f1_21", "f1_22", "c1_14", "c1_15"],
+        ["f1_23", "f1_24", "f1_25", "c1_16", "c1_17"],
+        ["f1_26", "f1_27", "f1_28", "c1_18", "c1_19"],
+        ["f1_29", "f1_30", "f1_31", "c1_20", "c1_21"]
+      ]
+    }
+  },
+  "schedule1": {
+    "folder": "federal/schedule-1",
+    "lines": {
+      "line1": "f1_04", "line2a": "f1_05", "line3": "f1_07", "line4": "f1_08", "line5": "f1_09",
+      "line6": "f1_10", "line7": "f1_11", "line8a": "f1_12", "line8b": "f1_13", "line8c": "f1_14",
+      "line8d": "f1_15", "line8e": "f1_16", "line8f": "f1_17", "line8g": "f1_18",
+      "line8h": "f1_19", "line8i": "f1_20", "line8j": "f1_21", "line8k": "f1_22",
+      "line8l": "f1_23", "line8m": "f1_24", "line8n": "f1_25", "line8o": "f1_26",
+      "line8p": "f1_27", "line8q": "f1_28", "line8r": "f1_29", "line8s": "f1_30",
+      "line8t": "f1_31", "line8u": "f1_32", "line8v": "f1_33", "line8z": "f1_36", "line9": "f1_37",
+      "line10": "f1_38", "line11": "f2_01", "line12": "f2_02", "line13": "f2_03",
+      "line14": "f2_04", "line15": "f2_05", "line16": "f2_06", "line17": "f2_07",
+      "line18": "f2_08", "line19a": "f2_09", "line20": "f2_12", "line21": "f2_13",
+      "line23": "f2_15", "line24a": "f2_16", "line24b": "f2_17", "line24c": "f2_18",
+      "line24d": "f2_19", "line24e": "f2_20", "line24f": "f2_21", "line24g": "f2_22",
+      "line24h": "f2_23", "line24i": "f2_24", "line24j": "f2_25", "line24k": "f2_26",
+      "line24z": "f2_29", "line25": "f2_30", "line26": "f2_31"
+    },
+    "negative": ["line8a", "line8d", "line8s"],
+    "boxes": {
+      "recipient.name": "f1_01", "recipient.tin": "f1_02"
+    },
+    "rows": {}
+  },
+  "schedule2": {
+    "folder": "federal/schedule-2",
+    "lines": {
+      "line1a": "f1_03", "line1b": "f1_04", "line1c": "f1_05", "line1d": "f1_06",
+      "line1e": "f1_07", "line1f": "f1_08", "line1y": "f1_10", "line1z": "f1_11", "line2": "f1_12",
+      "line3": "f1_13", "line4": "f1_14", "line5": "f1_15", "line6": "f1_16", "line7": "f1_17",
+      "line8": "f1_18", "line9": "f1_19", "line10": "f1_20", "line11": "f1_21", "line12": "f1_22",
+      "line13": "f1_23", "line14": "f1_24", "line15": "f1_25", "line16": "f1_26",
+      "line17a": "f2_02", "line17b": "f2_03", "line17c": "f2_04", "line17d": "f2_05",
+      "line17e": "f2_06", "line17f": "f2_07", "line17g": "f2_08", "line17h": "f2_09",
+      "line17i": "f2_10", "line17j": "f2_11", "line17k": "f2_12", "line17l": "f2_13",
+      "line17m": "f2_14", "line17n": "f2_15", "line17o": "f2_16", "line17p": "f2_17",
+      "line17q": "f2_18", "line17z": "f2_21", "line18": "f2_22", "line19": "f2_23",
+      "line20": "f2_24", "line21": "f2_25"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_01", "recipient.tin": "f1_02"
+    },
+    "rows": {}
+  },
+  "schedule3": {
+    "folder": "federal/schedule-3",
+    "lines": {
+      "line1": "f1_03", "line2": "f1_04", "line3": "f1_05", "line4": "f1_06", "line5a": "f1_07",
+      "line5b": "f1_08", "line6a": "f1_09", "line6b": "f1_10", "line6c": "f1_11",
+      "line6d": "f1_12", "line6f": "f1_14", "line6g": "f1_15", "line6h": "f1_16",
+      "line6i": "f1_17", "line6j": "f1_18", "line6k": "f1_19", "line6l": "f1_20",
+      "line6m": "f1_21", "line6z": "f1_24", "line7": "f1_25", "line8": "f1_26", "line9": "f1_27",
+      "line10": "f1_28", "line11": "f1_29", "line12": "f1_30", "line13a": "f1_31",
+      "line13b": "f1_32", "line13c": "f1_33", "line13d": "f1_34", "line13z": "f1_37",
+      "line14": "f1_38", "line15": "f1_39"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_01", "recipient.tin": "f1_02"
+    },
+    "rows": {}
+  },
+  "scheduleA": {
+    "folder": "federal/schedule-a",
+    "lines": {
+      "line1": "f1_3", "line2": "f1_4", "line3": "f1_5", "line4": "f1_6", "line5a": "f1_7",
+      "line5b": "f1_8", "line5c": "f1_9", "line5d": "f1_10", "line5e": "f1_11", "line6": "f1_14",
+      "line7": "f1_15", "line8a": "f1_16", "line8b": "f1_19", "line8c": "f1_20", "line8e": "f1_22",
+      "line9": "f1_23", "line10": "f1_24", "line11": "f1_25", "line12": "f1_26", "line13": "f1_27",
+      "line14": "f1_28", "line15": "f1_29", "line16": "f1_33", "line17": "f1_34"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_1", "recipient.tin": "f1_2", "electedGeneralSalesTax": "c1_1"
+    },
+    "rows": {}
+  },
+  "scheduleB": {
+    "folder": "federal/schedule-b",
+    "lines": {
+      "line2": "f1_31", "line3": "f1_32", "line4": "f1_33", "line6": "f1_64"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_01", "recipient.tin": "f1_02", "line7a.yes": "c1_1[0]",
+      "line7a.no": "c1_1[1]", "fbar.yes": "c1_2[0]", "fbar.no": "c1_2[1]", "line7b": "f1_65",
+      "line8.yes": "c1_3[0]", "line8.no": "c1_3[1]"
+    },
+    "rows": {
+      "interestPayers": [
+        ["f1_03", "f1_04"],
+        ["f1_05", "f1_06"],
+        ["f1_07", "f1_08"],
+        ["f1_09", "f1_10"],
+        ["f1_11", "f1_12"],
+        ["f1_13", "f1_14"],
+        ["f1_15", "f1_16"],
+        ["f1_17", "f1_18"],
+        ["f1_19", "f1_20"],
+        ["f1_21", "f1_22"],
+        ["f1_23", "f1_24"],
+        ["f1_25", "f1_26"],
+        ["f1_27", "f1_28"],
+        ["f1_29", "f1_30"]
+      ],
+      "dividendPayers": [
+        ["f1_34", "f1_35"],
+        ["f1_36", "f1_37"],
+        ["f1_38", "f1_39"],
+        ["f1_40", "f1_41"],
+        ["f1_42", "f1_43"],
+        ["f1_44", "f1_45"],
+        ["f1_46", "f1_47"],
+        ["f1_48", "f1_49"],
+        ["f1_50", "f1_51"],
+        ["f1_52", "f1_53"],
+        ["f1_54", "f1_55"],
+        ["f1_56", "f1_57"],
+        ["f1_58", "f1_59"],
+        ["f1_60", "f1_61"],
+        ["f1_62", "f1_63"]
+      ]
+    }
+  },
+  "scheduleD": {
+    "folder": "federal/schedule-d",
+    "lines": {
+      "line1a.d": "f1_03", "line1a.e": "f1_04", "line1a.h": "f1_06", "line1b.d": "f1_07",
+      "line1b.e": "f1_08", "line1b.g": "f1_09", "line1b.h": "f1_10", "line2.d": "f1_11",
+      "line2.e": "f1_12", "line2.g": "f1_13", "line2.h": "f1_14", "line3.d": "f1_15",
+      "line3.e": "f1_16", "line3.g": "f1_17", "line3.h": "f1_18", "line4": "f1_19",
+      "line5": "f1_20", "line6": "f1_21", "line7": "f1_22", "line8a.d": "f1_23",
+      "line8a.e": "f1_24", "line8a.h": "f1_26", "line8b.d": "f1_27", "line8b.e": "f1_28",
+      "line8b.g": "f1_29", "line8b.h": "f1_30", "line9.d": "f1_31", "line9.e": "f1_32",
+      "line9.g": "f1_33", "line9.h": "f1_34", "line10.d": "f1_35", "line10.e": "f1_36",
+      "line10.g": "f1_37", "line10.h": "f1_38", "line11": "f1_39", "line12": "f1_40",
+      "line13": "f1_41", "line14": "f1_42", "line15": "f1_43", "line16": "f2_01",
+      "line18": "f2_02", "line19": "f2_03", "line21": "f2_04"
+    },
+    "negative": ["line6", "line14", "line21"],
+    "boxes": {
+      "recipient.name": "f1_01", "recipient.tin": "f1_02", "opportunityFund.yes": "c1_1[0]",
+      "opportunityFund.no": "c1_1[1]", "line17.yes": "c2_1[0]", "line17.no": "c2_1[1]",
+      "line20.yes": "c2_2[0]", "line20.no": "c2_2[1]", "line22.yes": "c2_3[0]",
+      "line22.no": "c2_3[1]"
+    },
+    "rows": {}
+  },
+  "form8949": {
+    "folder": "federal/8949",
+    "lines": {},
+    "negative": [],
+    "boxes": {
+      "partI.recipient.name": "f1_1", "partI.recipient.tin": "f1_2",
+      "partII.recipient.name": "f2_1", "partII.recipient.tin": "f2_2", "A": "c1_1[0]",
+      "B": "c1_1[1]", "C": "c1_1[2]", "D": "c2_1[0]", "E": "c2_1[1]", "F": "c2_1[2]"
+    },
+    "rows": {
+      "partI": [
+        ["f1_3", "f1_4", "f1_5", "f1_6", "f1_7", "f1_8", "f1_9", "f1_10"],
+        ["f1_11", "f1_12", "f1_13", "f1_14", "f1_15", "f1_16", "f1_17", "f1_18"],
+        ["f1_19", "f1_20", "f1_21", "f1_22", "f1_23", "f1_24", "f1_25", "f1_26"],
+        ["f1_27", "f1_28", "f1_29", "f1_30", "f1_31", "f1_32", "f1_33", "f1_34"],
+        ["f1_35", "f1_36", "f1_37", "f1_38", "f1_39", "f1_40", "f1_41", "f1_42"],
+        ["f1_43", "f1_44", "f1_45", "f1_46", "f1_47", "f1_48", "f1_49", "f1_50"],
+        ["f1_51", "f1_52", "f1_53", "f1_54", "f1_55", "f1_56", "f1_57", "f1_58"],
+        ["f1_59", "f1_60", "f1_61", "f1_62", "f1_63", "f1_64", "f1_65", "f1_66"],
+        ["f1_67", "f1_68", "f1_69", "f1_70", "f1_71", "f1_72", "f1_73", "f1_74"],
+        ["f1_75", "f1_76", "f1_77", "f1_78", "f1_79", "f1_80", "f1_81", "f1_82"],
+        ["f1_83", "f1_84", "f1_85", "f1_86", "f1_87", "f1_88", "f1_89", "f1_90"],
+        ["f1_91", "f1_92", "f1_93", "f1_94", "f1_95", "f1_96", "f1_97", "f1_98"],
+        ["f1_99", "f1_100", "f1_101", "f1_102", "f1_103", "f1_104", "f1_105", "f1_106"],
+        ["f1_107", "f1_108", "f1_109", "f1_110", "f1_111", "f1_112", "f1_113", "f1_114"]
+      ],
+      "partITotal": [
+        ["f1_115", "f1_116", "f1_117", "f1_118", "f1_119"]
+      ],
+      "partII": [
+        ["f2_3", "f2_4", "f2_5", "f2_6", "f2_7", "f2_8", "f2_9", "f2_10"],
+        ["f2_11", "f2_12", "f2_13", "f2_14", "f2_15", "f2_16", "f2_17", "f2_18"],
+        ["f2_19", "f2_20", "f2_21", "f2_22", "f2_23", "f2_24", "f2_25", "f2_26"],
+        ["f2_27", "f2_28", "f2_29", "f2_30", "f2_31", "f2_32", "f2_33", "f2_34"],
+        ["f2_35", "f2_36", "f2_37", "f2_38", "f2_39", "f2_40", "f2_41", "f2_42"],
+        ["f2_43", "f2_44", "f2_45", "f2_46", "f2_47", "f2_48", "f2_49", "f2_50"],
+        ["f2_51", "f2_52", "f2_53", "f2_54", "f2_55", "f2_56", "f2_57", "f2_58"],
+        ["f2_59", "f2_60", "f2_61", "f2_62", "f2_63", "f2_64", "f2_65", "f2_66"],
+        ["f2_67", "f2_68", "f2_69", "f2_70", "f2_71", "f2_72", "f2_73", "f2_74"],
+        ["f2_75", "f2_76", "f2_77", "f2_78", "f2_79", "f2_80", "f2_81", "f2_82"],
+        ["f2_83", "f2_84", "f2_85", "f2_86", "f2_87", "f2_88", "f2_89", "f2_90"],
+        ["f2_91", "f2_92", "f2_93", "f2_94", "f2_95", "f2_96", "f2_97", "f2_98"],
+        ["f2_99", "f2_100", "f2_101", "f2_102", "f2_103", "f2_104", "f2_105", "f2_106"],
+        ["f2_107", "f2_108", "f2_109", "f2_110", "f2_111", "f2_112", "f2_113", "f2_114"]
+      ],
+      "partIITotal": [
+        ["f2_115", "f2_116", "f2_117", "f2_118", "f2_119"]
+      ]
+    }
+  },
+  "schedule8812": {
+    "folder": "federal/schedule-8812",
+    "lines": {
+      "line1": "f1_3", "line2a": "f1_4", "line2b": "f1_5", "line2c": "f1_6", "line2d": "f1_7",
+      "line3": "f1_8", "line4": "f1_9", "line5": "f1_10", "line6": "f1_11", "line7": "f1_12",
+      "line8": "f1_13", "line9": "f1_14", "line10": "f1_15", "line11": "f1_16", "line12": "f1_17",
+      "line13": "f1_18", "line14": "f1_19", "line16a": "f2_1", "line16b": "f2_3", "line17": "f2_4",
+      "line18a": "f2_5", "line18b": "f2_6", "line19": "f2_7", "line20": "f2_8", "line21": "f2_9",
+      "line22": "f2_10", "line23": "f2_11", "line24": "f2_12", "line25": "f2_13",
+      "line26": "f2_14", "line27": "f2_15"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_1", "recipient.tin": "f1_2", "line12.no": "c1_1[0]",
+      "line12.yes": "c1_1[1]"
+    },
+    "rows": {}
+  },
+  "form8959": {
+    "folder": "federal/8959",
+    "lines": {
+      "line1": "f1_3", "line2": "f1_4", "line3": "f1_5", "line4": "f1_6", "line5": "f1_7",
+      "line6": "f1_8", "line7": "f1_9", "line8": "f1_10", "line9": "f1_11", "line10": "f1_12",
+      "line11": "f1_13", "line12": "f1_14", "line13": "f1_15", "line14": "f1_16",
+      "line15": "f1_17", "line16": "f1_18", "line17": "f1_19", "line18": "f1_20",
+      "line19": "f1_21", "line20": "f1_22", "line21": "f1_23", "line22": "f1_24",
+      "line23": "f1_25", "line24": "f1_26"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_1", "recipient.tin": "f1_2"
+    },
+    "rows": {}
+  },
+  "form8960": {
+    "folder": "federal/8960",
+    "lines": {
+      "line1": "f1_3", "line2": "f1_4", "line3": "f1_5", "line4a": "f1_6", "line4b": "f1_7",
+      "line4c": "f1_8", "line5a": "f1_9", "line5b": "f1_10", "line5c": "f1_11", "line5d": "f1_12",
+      "line6": "f1_13", "line7": "f1_14", "line8": "f1_15", "line9a": "f1_16", "line9b": "f1_17",
+      "line9c": "f1_18", "line9d": "f1_19", "line10": "f1_20", "line11": "f1_21",
+      "line12": "f1_22", "line13": "f1_23", "line14": "f1_24", "line15": "f1_25",
+      "line16": "f1_26", "line17": "f1_27", "line18a": "f1_28", "line18b": "f1_29",
+      "line18c": "f1_30", "line19a": "f1_31", "line19b": "f1_32", "line19c": "f1_33",
+      "line20": "f1_34", "line21": "f1_35"
+    },
+    "negative": [],
+    "boxes": {
+      "recipient.name": "f1_1", "recipient.tin": "f1_2"
+    },
+    "rows": {}
+  }
+}
