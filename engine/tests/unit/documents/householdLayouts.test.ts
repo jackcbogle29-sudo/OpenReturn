@@ -15,6 +15,7 @@ import { mortgageServicer } from "../../scenarios/documents/mortgageServicerLett
 import type { PrintedW2 } from "../../scenarios/documents/printedW2.js";
 import { earningsRows, summaryColumns } from "../../scenarios/documents/w2EarningsSummary.js";
 import * as made from "./householdValues.js";
+import * as wages from "./w2Values.js";
 
 interface Case {
   name: string;
@@ -41,12 +42,12 @@ function cases<Value extends object>(
 
 /* A W-2 prints no phone and no account number; only the stacked one has a summary. */
 const W2_LEAVES_OUT = ["issuer.phone", "accountNumber", "earnings"];
-const W2_VALUES = [made.W2, made.W2_MOVE, made.W2_FULL];
+const W2_VALUES = [wages.W2, wages.W2_MOVE, wages.W2_FULL];
 
 const CASES: Case[] = [
   ...cases("W-2 irs", w2Irs, W2_VALUES, { notPrinted: W2_LEAVES_OUT }),
   ...cases("W-2 four-up", w2FourUp, W2_VALUES, { notPrinted: W2_LEAVES_OUT, copies: 4 }),
-  ...cases("W-2 stacked", w2Stacked, [...W2_VALUES, made.W2_GROSS, made.W2_FULL_GROSS], {
+  ...cases("W-2 stacked", w2Stacked, [...W2_VALUES, wages.W2_GROSS, wages.W2_FULL_GROSS], {
     notPrinted: [...W2_LEAVES_OUT.slice(0, 2), "earnings.less.boxes", "earnings.plus.boxes"],
     copies: 3,
   }),
@@ -108,7 +109,7 @@ describe("the check itself", () => {
 
 describe("a W-2 with more than one page holds", () => {
   it("prints the fifth code on a second form with the wages left blank", async () => {
-    const { drawn } = await drawDocument(w2Irs, made.W2_FULL, made.LONG_PARTIES, 2025);
+    const { drawn } = await drawDocument(w2Irs, wages.W2_FULL, made.LONG_PARTIES, 2025);
     const pageOf = (field: string) => drawn.filter((entry) => entry.field === field)[0].page;
     expect(pageOf("box12.3.code")).toBe(1);
     expect(pageOf("box12.4.code")).toBe(2);
@@ -139,11 +140,11 @@ describe("the earnings summary", () => {
       box5: 40,
     };
     const values = [
-      made.W2,
-      made.W2_MOVE,
-      made.W2_GROSS,
-      made.W2_FULL,
-      made.W2_FULL_GROSS,
+      wages.W2,
+      wages.W2_MOVE,
+      wages.W2_GROSS,
+      wages.W2_FULL,
+      wages.W2_FULL_GROSS,
       pension,
     ];
     for (const w2 of values)
@@ -151,7 +152,7 @@ describe("the earnings summary", () => {
   });
 
   it("needs no other items when the details explain the boxes", () => {
-    const labels = earningsRows(made.W2_GROSS, 2025).map(({ label }) => label);
+    const labels = earningsRows(wages.W2_GROSS, 2025).map(({ label }) => label);
     expect(labels).toEqual([
       "Gross pay",
       "Plus group-term life (Box 12, code C)",
