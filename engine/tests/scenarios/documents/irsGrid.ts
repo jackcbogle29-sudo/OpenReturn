@@ -179,9 +179,9 @@ function valuesByField(boxes: GridBox[], value: object, parties: DocumentParties
   return values;
 }
 
-/* The largest size, 9 points or less, at which the text fits. */
-export const fitSize = (font: PDFFont, text: string, width: number): number =>
-  Math.min(VALUE, (VALUE * width) / Math.max(widthOf(font, text, VALUE), 1));
+/* The largest size, 9 points or less by default, at which the text fits. */
+export const fitSize = (font: PDFFont, text: string, width: number, size = VALUE): number =>
+  Math.min(size, (size * width) / Math.max(widthOf(font, text, size), 1));
 
 /* A value in one line that never leaves its cell: a long name prints smaller. */
 export function drawFitted(

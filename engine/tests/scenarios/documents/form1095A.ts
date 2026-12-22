@@ -23,6 +23,8 @@ import {
   type Ctx,
 } from "./draw.js";
 
+import type { DrawLayout } from "./layout.js";
+
 const X0 = 36;
 const X_END = 576;
 const WIDTH = X_END - X0;
@@ -49,10 +51,18 @@ const MONTHS = [
 ];
 
 /* A labeled Part I cell: the label at the top, the value under it. */
-function cell(ctx: Ctx, xPos: number, yPos: number, width: number, label: string, value = "") {
+function cell(
+  ctx: Ctx,
+  xPos: number,
+  yPos: number,
+  width: number,
+  label: string,
+  value = "",
+  field?: string,
+) {
   drawBox(ctx, xPos, yPos, width, ROW);
   drawText(ctx, label, xPos + 3, yPos + 3, { size: 6 });
-  if (value) drawText(ctx, value, xPos + 8, yPos + 12, { size: 9 });
+  if (value) drawText(ctx, value, xPos + 8, yPos + 12, { size: 9, field });
 }
 
 function partHeading(ctx: Ctx, yPos: number, part: string, title: string) {
@@ -102,7 +112,7 @@ const personCells = (person: { name: string; ssn?: string; dob?: string } | unde
 function drawPartI(ctx: Ctx, value: MarketplaceCoverageFactValue) {
   partHeading(ctx, PART_I_TOP, "Part I", "Recipient Information");
   const third = WIDTH / 3;
-  const rows: Array<{ widths: number[]; labels: string[]; values: string[] }> = [
+  const rows: Array<{ widths: number[]; labels: string[]; values: string[]; fields: string[] }> = [
     {
       widths: [third, third, third],
       labels: [
@@ -111,11 +121,13 @@ function drawPartI(ctx: Ctx, value: MarketplaceCoverageFactValue) {
         "3 Policy issuer’s name",
       ],
       values: [value.marketplaceId, value.policyNumber, value.issuerName ?? ""],
+      fields: ["marketplaceId", "policyNumber", "issuerName"],
     },
     {
       widths: [third * 2 - 30, third / 2 + 10, third / 2 + 20],
       labels: ["4 Recipient’s name", "5 Recipient’s SSN", "6 Recipient’s date of birth"],
       values: personCells(value.recipient),
+      fields: ["recipient.name", "recipient.tin", "recipient.dob"],
     },
     {
       widths: [third * 2 - 30, third / 2 + 10, third / 2 + 20],
@@ -125,6 +137,7 @@ function drawPartI(ctx: Ctx, value: MarketplaceCoverageFactValue) {
         "9 Recipient’s spouse’s date of birth",
       ],
       values: personCells(value.recipientSpouse),
+      fields: ["recipientSpouse.name", "recipientSpouse.ssn", "recipientSpouse.dob"],
     },
     {
       widths: [third, third, third],
@@ -134,6 +147,7 @@ function drawPartI(ctx: Ctx, value: MarketplaceCoverageFactValue) {
         "12 Street address (including apartment no.)",
       ],
       values: [value.policyStartDate ?? "", value.policyEndDate ?? "", value.address?.street ?? ""],
+      fields: ["policyStartDate", "policyEndDate", "recipient.street"],
     },
     {
       widths: [third, third, third],
@@ -143,12 +157,14 @@ function drawPartI(ctx: Ctx, value: MarketplaceCoverageFactValue) {
         "15 Country and ZIP or foreign postal code",
       ],
       values: [value.address?.city ?? "", value.address?.state ?? "", value.address?.zip ?? ""],
+      fields: ["address.city", "address.state", "address.zip"],
     },
   ];
   rows.forEach((row, i) => {
     let xPos = X0;
     row.widths.forEach((width, col) => {
-      cell(ctx, xPos, PART_I_TOP + 18 + i * ROW, width, row.labels[col], row.values[col]);
+      const yPos = PART_I_TOP + 18 + i * ROW;
+      cell(ctx, xPos, yPos, width, row.labels[col], row.values[col], row.fields[col]);
       xPos += width;
     });
   });
@@ -161,6 +177,8 @@ const PART_II_COLUMNS: Array<{ width: number; label: string }> = [
   { width: 95, label: "D. Coverage start date" },
   { width: WIDTH - 20 - 445, label: "E. Coverage termination date" },
 ];
+
+const COVERED_KEYS = ["name", "ssn", "dob", "startDate", "endDate"];
 
 function coveredCells(person: MarketplaceCoveredIndividual | undefined): string[] {
   return [
@@ -191,7 +209,8 @@ function drawPartII(ctx: Ctx, people: MarketplaceCoveredIndividual[]) {
     let colX = X0 + 20;
     PART_II_COLUMNS.forEach((column, col) => {
       drawBox(ctx, colX, yPos, column.width, PART_II_ROW);
-      if (values[col]) drawText(ctx, values[col], colX + 4, yPos + 6, { size: 8.5 });
+      const field = `coveredIndividuals.${i}.${COVERED_KEYS[col]}`;
+      if (values[col]) drawText(ctx, values[col], colX + 4, yPos + 6, { size: 8.5, field });
       colX += column.width;
     });
   }
@@ -204,14 +223,18 @@ const amountCells = (row: MarketplaceCoverageAmounts | undefined): string[] =>
     amount === undefined ? "" : fmtMoney(amount),
   );
 
+const AMOUNT_KEYS = ["enrollmentPremium", "slcspPremium", "advancePayment"];
+
 function amountRow(ctx: Ctx, yPos: number, line: number, month: string, values: string[]) {
+  const row = line === 33 ? "annualTotals" : `months.${line - 21}`;
   drawBox(ctx, X0, yPos, 110, PART_III_ROW);
   drawText(ctx, `${line}`, X0 + 2, yPos + 6, { size: 8, bold: true });
   drawText(ctx, month, X0 + 20, yPos + 6, { size: 8, bold: line === 33 });
   values.forEach((value, col) => {
     const xPos = X0 + 110 + col * AMOUNT_WIDTH;
     drawBox(ctx, xPos, yPos, AMOUNT_WIDTH, PART_III_ROW);
-    if (value) drawTextRight(ctx, value, xPos + AMOUNT_WIDTH - 8, yPos + 6, { size: 9 });
+    const field = `${row}.${AMOUNT_KEYS[col]}`;
+    if (value) drawTextRight(ctx, value, xPos + AMOUNT_WIDTH - 8, yPos + 6, { size: 9, field });
   });
 }
 
@@ -238,18 +261,7 @@ function drawPartIII(ctx: Ctx, value: MarketplaceCoverageFactValue) {
   return totalsTop + PART_III_ROW;
 }
 
-export async function form1095APdf(
-  value: MarketplaceCoverageFactValue,
-  year: number,
-): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  const page = doc.addPage([PAGE_W, PAGE_H]);
-  const ctx: Ctx = {
-    page,
-    reg: await doc.embedFont(StandardFonts.Helvetica),
-    bold: await doc.embedFont(StandardFonts.HelveticaBold),
-    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-  };
+function drawForm(ctx: Ctx, value: MarketplaceCoverageFactValue, year: number) {
   drawHeader(ctx, year);
   drawPartI(ctx, value);
   drawPartII(ctx, value.coveredIndividuals);
@@ -266,5 +278,28 @@ export async function form1095APdf(
   );
   drawText(ctx, "Cat. No. 60703Q", 380, bottom + 4, { size: 6.5 });
   drawTextRight(ctx, `Form 1095-A (${year})`, X_END, bottom + 4, { size: 6.5 });
+}
+
+/* The form's names and addresses are the fact's own: the parties add nothing. */
+export const form1095ALayout: DrawLayout<MarketplaceCoverageFactValue> = (
+  ctx,
+  value,
+  _parties,
+  year,
+) => drawForm(ctx, value, year);
+
+export async function form1095APdf(
+  value: MarketplaceCoverageFactValue,
+  year: number,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([PAGE_W, PAGE_H]);
+  const ctx: Ctx = {
+    page,
+    reg: await doc.embedFont(StandardFonts.Helvetica),
+    bold: await doc.embedFont(StandardFonts.HelveticaBold),
+    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
+  };
+  drawForm(ctx, value, year);
   return await doc.save();
 }
