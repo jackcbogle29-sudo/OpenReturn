@@ -17,7 +17,7 @@ import {
   type TaxFactRow,
 } from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
-import { emit, emitPositive, type EmitContext } from "./emitContext.js";
+import { emit, emitPositive, emitShare, type EmitContext } from "./emitContext.js";
 import { computePriorYearCaTax } from "./ftb5805PriorTax.js";
 
 function factVal<Value>(byKey: ReadonlyMap<string, TaxFactRow>, key: string): Value | undefined {
@@ -36,7 +36,10 @@ function resolveForm540Core(ctx: EmitContext, form540: PriorYearForm540FactValue
     const withheld = roundDollars(sum(form540.lines.line71, form540.lines.line73));
     emit(ctx, "other", PRIOR_YEAR_KEYS.caWithholding, withheld, `${tag} lines 71 & 73`);
   }
-  emitPositive(ctx, "other", PRIOR_YEAR_KEYS.caLumpSumTax, form540.lines.line34, `${tag} line 34`);
+  const lumpSumTax = roundDollars(form540.lines.line34 ?? 0);
+  if (lumpSumTax > 0) {
+    emit(ctx, "other", PRIOR_YEAR_KEYS.caLumpSumTax, lumpSumTax, `${tag} line 34`);
+  }
   const overpayKey = CA_PAYMENT_KEYS.priorYearOverpaymentApplied;
   emitPositive(ctx, "estimated_payments", overpayKey, form540.lines.line98, `${tag} line 98`);
 }
@@ -65,7 +68,7 @@ function resolveCaCarryovers(ctx: EmitContext, byKey: ReadonlyMap<string, TaxFac
 
   const ftb3805v = factVal<PriorYearFtb3805vFactValue>(byKey, PRIOR_YEAR_RETURN_KEYS.ftb3805v);
   if (ftb3805v && ftb3805v.carryovers.length > 0) {
-    emit(
+    emitShare(
       ctx,
       CA_NOL_CATEGORY,
       CA_NOL_KEYS.priorYearCarryovers,
@@ -81,7 +84,7 @@ function resolveCaAmt(ctx: EmitContext, byKey: ReadonlyMap<string, TaxFactRow>):
   const note = `${schedP.returnYear} Schedule P (540)`;
   emitPositive(ctx, "other", CA_PRIOR_YEAR_AMT_KEYS.amt, schedP.amt, note);
   emitPositive(ctx, "other", CA_PRIOR_YEAR_AMT_KEYS.creditCarryover, schedP.creditCarryover, note);
-  if (schedP.exclusions) {
+  if (schedP.exclusions && !ctx.splitYear) {
     emit(ctx, "other", CA_PRIOR_YEAR_AMT_KEYS.exclusions, schedP.exclusions, note);
   }
 }
