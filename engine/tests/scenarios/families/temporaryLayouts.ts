@@ -51,7 +51,7 @@ function plain<Value extends object>(title: string): DrawLayout<Value> {
     drawText(ctx, recipient.tin, 320, 112, { field: "recipient.tin" });
     drawText(ctx, accountNumber ?? "", 320, 126, { field: "accountNumber" });
     leaves
-      .filter(({ path }) => ![PARTY_NAMES, PARTY_TINS, PARTY_PARTS].some((p) => p.test(path)))
+      .filter(({ path }) => ![PARTY_NAMES, PARTY_TINS, PARTY_PARTS].some((party) => party.test(path)))
       .filter(({ value: leaf }) => leaf !== false)
       .forEach(({ path, value: leaf }, index) => {
         const text = typeof leaf === "number" ? fmtMoney(leaf) : leaf === true ? "X" : String(leaf);

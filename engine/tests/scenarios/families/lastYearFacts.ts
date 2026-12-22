@@ -13,13 +13,14 @@ import {
   type PriorYearForm540FactValue,
 } from "../../../src/facts/index.js";
 import { roundDollars, sum } from "../../../src/money.js";
-import type { Family, Person } from "./family.js";
+import type { Dependent, Family, Person } from "./family.js";
 import {
   familyDocuments,
   inYear,
   ssnOf,
   TAX_YEARS,
   type FamilyDocument,
+  type Year,
 } from "./familyDocuments.js";
 import type { FactDraft, PayerList } from "./formTypeSpec.js";
 
@@ -129,6 +130,10 @@ function entityCarryovers(
 
 const birthYear = (dob: string): number => Number(dob.slice(-4));
 
+/** Whether the year's return claims a dependent: born by its end, and not left out by the recipe. */
+export const claimedIn = (year: Year, { dob, onReturn }: Dependent): boolean =>
+  onReturn?.[year] !== false && birthYear(dob) <= TAX_YEARS[year];
+
 function form1040(family: Family): PriorYearForm1040FactValue {
   const { taxpayer, spouse, dependents = [], lastYear } = family;
   const { street, apt, city, state, zip } = inYear(family.address, "lastYear");
@@ -140,9 +145,7 @@ function form1040(family: Family): PriorYearForm1040FactValue {
     occupation,
     ...(bornBeforeJan2Of(dob, RETURN_YEAR - 64) && { bornBeforeThreshold: true }),
   });
-  const claimed = dependents.filter(
-    ({ onReturn, dob }) => onReturn?.lastYear !== false && birthYear(dob) <= RETURN_YEAR,
-  );
+  const claimed = dependents.filter((person) => claimedIn("lastYear", person));
   return {
     returnYear: RETURN_YEAR,
     filingStatus,
@@ -193,4 +196,26 @@ export function lastYearFacts(family: Family): FactDraft[] {
       .map(([key, value]): FactDraft => [PRIOR_YEAR_RETURN_CATEGORY, key, value]),
     ...(lastYear.other ?? []),
   ];
+}
+
+/** What return2024.ts takes to draw the 2024 return as a PDF (its type Return2024). */
+export function return2024Input(family: Family) {
+  const { taxpayer, spouse, dependents = [], lastYear } = family;
+  const { form1040: lines, schedule1, schedule2, schedule3, scheduleA, scheduleD } = lastYear;
+  const { street, apt, city, state, zip } = inYear(family.address, "lastYear");
+  return {
+    filingStatus: inYear(family.filingStatus, "lastYear"),
+    taxpayer: { ...taxpayer, ssn: ssnOf(family, "taxpayer") },
+    ...(spouse && { spouse: { ...spouse, ssn: ssnOf(family, "spouse") } }),
+    dependents: dependents
+      .filter((person) => claimedIn("lastYear", person))
+      .map((person) => ({ ...person, ssn: ssnOf(family, person.first) })),
+    address: { street, apt, city, state, zip },
+    lastYear: {
+      ...{ form1040: lines, schedule1, schedule2, schedule3, scheduleA, scheduleD },
+      other: lastYear.other,
+    },
+    documents: familyDocuments(family, "lastYear").flatMap(({ facts }) => facts),
+    print: lastYear.packet,
+  };
 }

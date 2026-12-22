@@ -21,7 +21,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       why: "Its 2025 form is in, 25% lower at the same account.",
     },
     {
-      id: "form.investment.mossgate-credit-union",
+      id: "form.investment.juniper-flat-bank",
       why: "The account closed before it paid interest in 2025. A payer of less than $10 sends no form anyway.",
     },
     {

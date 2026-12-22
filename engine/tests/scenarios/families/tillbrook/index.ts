@@ -85,7 +85,7 @@ export const tillbrook = defineFamily(
         thisYear: { box1: 459.36 },
       }),
       /* Closed on January 3, 2025, before it paid any interest that year. */
-      source("1099-int", "mossgate", { lastYear: { box1: 12.16 } }),
+      source("1099-int", "juniper-flat", { lastYear: { box1: 12.16 } }),
     ],
     answers: [
       ["health_coverage", "health_coverage.full_year_mec", true],

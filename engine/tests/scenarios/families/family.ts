@@ -35,7 +35,7 @@ import {
   type FormType,
 } from "./formTypeSpec.js";
 import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
-import { lastYearFacts } from "./lastYearFacts.js";
+import { claimedIn, lastYearFacts } from "./lastYearFacts.js";
 
 export type ByYear<Item> = { lastYear: Item; thisYear: Item };
 export type ImageQuality = "digital" | "scan" | "photo" | "hard-photo" | "fuzzy" | "fax";
@@ -144,6 +144,8 @@ export interface LastYearReturn {
   businesses?: PriorYearBusinessCarryover[];
   /** The other `prior_year_return.*` facts: form_8606.*, nol, charitable_carryover, ... */
   other?: FactDraft[];
+  /** Draws this return as a PDF (render.ts --out). It holds what return2024.ts calls `print`; {} for a plain one. */
+  packet?: object;
   /** An amount on the return that no document in the recipe shows, and why. */
   noDocument?: Partial<
     Record<DocumentLine | "line1z" | "line2b" | "line3b", { amount: number; why: string }>
@@ -245,7 +247,7 @@ function identityFacts(family: Family): FactDraft[] {
 
 const dependentFacts = (family: Family): FactDraft[] =>
   (family.dependents ?? [])
-    .filter((person) => person.onReturn?.thisYear !== false)
+    .filter((person) => claimedIn("thisYear", person))
     .map((person) => {
       const { first, last, dob, relationship, answers } = person;
       const value: DependentFactValue = {

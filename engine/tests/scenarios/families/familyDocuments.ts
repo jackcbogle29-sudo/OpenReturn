@@ -83,6 +83,7 @@ export interface FamilyDocument {
   value: object;
   printedName: string;
   parties: DocumentParties;
+  layoutName: string;
   layout: DrawLayout<object>;
   facts: FactDraft[];
   decisions: Record<string, unknown>;
@@ -110,8 +111,10 @@ export function familyDocument(
   const slug = options.id ?? slugify(printedName);
   const { street, city, state, zip, phone, tin } = issuer;
   const { line1, line2, ...place } = recipient.address;
-  const layout = type.layouts[options.layout ?? Object.keys(type.layouts)[0]!];
-  if (!layout) throw new Error(`${family.name}: ${form} has no layout ${options.layout}`);
+  const [firstLayout = ""] = Object.keys(type.layouts);
+  const layoutName: string = options.layout ?? firstLayout;
+  const layout = type.layouts[layoutName];
+  if (!layout) throw new Error(`${family.name}: ${form} has no layout ${layoutName}`);
   return {
     source,
     form,
@@ -130,6 +133,7 @@ export function familyDocument(
       },
       accountNumber,
     },
+    layoutName,
     layout,
     facts: type.facts(value, slug, people),
     decisions: type.decisions?.(value) ?? {},
