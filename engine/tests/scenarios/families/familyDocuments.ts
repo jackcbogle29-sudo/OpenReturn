@@ -1,0 +1,142 @@
+/* The documents of a family: from a source in the recipe to a value object, its facts and its page. */
+
+import type { DocumentParties, DrawLayout } from "../documents/layout.js";
+import type { ByYear, Family, Source } from "./family.js";
+import { formType } from "./formTypes.js";
+import {
+  slugify,
+  type FactDraft,
+  type FormType,
+  type OnReturn,
+  type People,
+  type Recipient,
+} from "./formTypeSpec.js";
+
+export type Year = keyof ByYear<unknown>;
+export const TAX_YEARS: ByYear<number> = { lastYear: 2024, thisYear: 2025 };
+
+const byYear = (item: object): item is ByYear<unknown> => "lastYear" in item;
+
+/** The year's value of what may differ between the years. */
+export const inYear = <Item>(item: Item | ByYear<Item>, year: Year): Item =>
+  typeof item === "object" && item !== null && byYear(item) ? item[year] : (item as Item);
+
+/** The family's own SSNs: the taxpayer's, the spouse's, then one for each dependent. */
+export function ssnOf(family: Family, who: string): string {
+  const people = ["taxpayer", "spouse", ...(family.dependents ?? []).map(({ first }) => first)];
+  const place = people.indexOf(who);
+  if (place < 0) throw new Error(`${family.name}: nobody is called ${who}`);
+  return `400-00-${9100 + 20 * (family.number - 1) + place}`;
+}
+
+/* An account keeps its number from year to year. */
+function accountNumberOf(family: Family, source: Source): string {
+  let hash = 0;
+  for (const letter of `${family.name}/${source.id}`) {
+    hash = (hash * 31 + letter.charCodeAt(0)) % 1_000_000_007;
+  }
+  const digits = String(hash).padStart(10, "0");
+  return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+}
+
+function recipientOf(family: Family, { options }: Source, year: Year): Recipient {
+  const { to = "taxpayer", oldAddress } = options;
+  const { taxpayer, spouse } = family;
+  const joint = to === "joint";
+  const who = joint ? "taxpayer" : to;
+  const tin = ssnOf(family, who);
+  const person =
+    who === "taxpayer"
+      ? taxpayer
+      : who === "spouse"
+        ? spouse
+        : family.dependents?.find(({ first }) => first === who);
+  if (!person || (joint && !spouse)) throw new Error(`${family.name}: no recipient ${to}`);
+  const { first, last } = person;
+  const home = inYear(family.address, oldAddress ? "lastYear" : year);
+  return {
+    first,
+    last,
+    name: [person, ...(joint && spouse ? [spouse] : [])]
+      .map((each) => `${each.first} ${each.last}`)
+      .join(" & "),
+    tin,
+    address: {
+      line1: home.street,
+      line2: home.apt,
+      city: home.city,
+      state: home.state,
+      zip: home.zip,
+    },
+  };
+}
+
+export interface FamilyDocument {
+  source: Source;
+  form: FormType;
+  taxYear: number;
+  /** "Form W-2, Marrowfield Supply Co." */
+  title: string;
+  /** In the family's docs folder. A late document is in docs/late. */
+  file: string;
+  /** What the document says, with every name and number. */
+  value: object;
+  printedName: string;
+  parties: DocumentParties;
+  layout: DrawLayout<object>;
+  facts: FactDraft[];
+  decisions: Record<string, unknown>;
+  onReturn: OnReturn;
+}
+
+/** One source's document in one year, or nothing in a year it has none. */
+export function familyDocument(
+  family: Family,
+  source: Source,
+  year: Year,
+): FamilyDocument | undefined {
+  const { form, id, issuer, options } = source;
+  const typed = source[year];
+  if (!typed) return undefined;
+  const type = formType(form);
+  const printedName = options.printedAs?.[year] ?? issuer.name;
+  const recipient = recipientOf(family, source, year);
+  const accountNumber = accountNumberOf(family, source);
+  const filer = (["taxpayer", "spouse"] as const).find((who) => who === (options.to ?? "taxpayer"));
+  const owner = family.spouse && filer;
+  const people: People = { issuer, printedName, recipient, accountNumber, owner };
+  const value = { ...typed, ...type.people(people, typed) };
+  /* The app names a payer by the printed name. */
+  const slug = options.id ?? slugify(printedName);
+  const { street, city, state, zip, phone, tin } = issuer;
+  const { line1, line2, ...place } = recipient.address;
+  const layout = type.layouts[options.layout ?? Object.keys(type.layouts)[0]!];
+  if (!layout) throw new Error(`${family.name}: ${form} has no layout ${options.layout}`);
+  return {
+    source,
+    form,
+    taxYear: TAX_YEARS[year],
+    title: `${type.title}, ${printedName}`,
+    file: `${options.late && year === "thisYear" ? "late/" : ""}${id}-${form}.pdf`,
+    value,
+    printedName,
+    parties: {
+      issuer: { street, cityStateZip: `${city}, ${state} ${zip}`, phone, tin },
+      recipient: {
+        name: recipient.name,
+        tin: recipient.tin,
+        street: [line1, line2].filter(Boolean).join(" "),
+        cityStateZip: `${place.city}, ${place.state} ${place.zip}`,
+      },
+      accountNumber,
+    },
+    layout,
+    facts: type.facts(value, slug, people),
+    decisions: type.decisions?.(value) ?? {},
+    onReturn: type.onReturn?.(value) ?? {},
+  };
+}
+
+/** Every document of one year, in the recipe's order. */
+export const familyDocuments = (family: Family, year: Year): FamilyDocument[] =>
+  family.sources.flatMap((source) => familyDocument(family, source, year) ?? []);
