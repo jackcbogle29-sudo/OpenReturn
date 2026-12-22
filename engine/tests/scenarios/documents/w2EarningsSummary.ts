@@ -56,7 +56,8 @@ function leastGrossPay(w2: PrintedW2, lifeInsurance: number): number {
   const deferrals = (w2.box12 ?? [])
     .filter(({ code }) => code in DEFERRALS)
     .reduce((total, { amount }) => total + cents(amount), 0);
-  return Math.max(cents(w2.box5 ?? 0), cents(w2.box1) + deferrals) - lifeInsurance;
+  const taxed = Math.max(cents(w2.box5 ?? 0), cents(w2.box1) + deferrals);
+  return Math.max(taxed - lifeInsurance, 0);
 }
 
 export function earningsRows(w2: PrintedW2, taxYear: number): SummaryRow[] {

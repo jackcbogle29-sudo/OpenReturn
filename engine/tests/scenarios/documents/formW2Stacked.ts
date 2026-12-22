@@ -139,7 +139,7 @@ function drawCodes(pens: Pens, { boxes, box12, box14 }: W2Sheet, yPos: number) {
     drawBox(ctx, X_WAGES + 5, yLine, 8, 8, { borderWidth: 0.6 });
     drawText(ctx, label, X_WAGES + 17, yLine + 1, { size: 6 });
     if (boxes.box13?.[key] === true)
-      drawText(typed, "X", X_WAGES + 6.4, yLine - 0.4, { size: 9, field: `box13.${key}` });
+      drawText(typed, "X", X_WAGES + 6.6, yLine + 0.2, { size: 8, field: `box13.${key}` });
   });
   drawCell(pens, [xBox14, yPos, X_END, height], "14  Other");
   box14.forEach((entry, index) => {

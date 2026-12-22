@@ -1,9 +1,11 @@
 /*
  * A payroll provider's W-2: four copies on one sheet that the employee tears
- * apart. Boxes 1 to 6 come first, amounts have no commas, names are in capitals.
+ * apart. Boxes 1 to 6 come first, values are bold, amounts have no commas and
+ * names are in capitals. The copy the employee keeps hides most of the SSN.
  * The samples it was compared with are in README.md.
  */
 
+import { rgb } from "@cantoo/pdf-lib";
 import { PAGE_H, PAGE_W, drawBox, drawText, type Ctx } from "./draw.js";
 import type { DrawLayout } from "./layout.js";
 import {
@@ -14,7 +16,7 @@ import {
   type PrintedW2,
   type W2Sheet,
 } from "./printedW2.js";
-import { drawFitted, plainMoney } from "./printing.js";
+import { drawFitted, maskTin, plainMoney } from "./printing.js";
 
 /* What one sheet holds. The rest goes on a second sheet of four copies. */
 const ROOM = { box12: 4, box14: 5, states: 2 };
@@ -22,12 +24,15 @@ const ROOM = { box12: 4, box14: 5, states: 2 };
 const WIDTH = 278;
 const HALF = WIDTH / 2;
 const LABEL = 4.8;
+/* Box 9 is not in use: the providers shade it. */
+const GREY = rgb(0.75, 0.75, 0.75);
 
+const OWN_COPY = "Copy C for employee's records.";
 const COPIES = [
   "Copy B to be filed with employee's Federal Income Tax Return.",
   "Copy 2 to be filed with employee's State Income Tax Return.",
   "Copy 2 to be filed with employee's City or Local Income Tax Return.",
-  "Copy C for employee's records.",
+  OWN_COPY,
 ];
 
 interface Cell {
@@ -48,7 +53,7 @@ function drawCell(
   if (!value) return;
   const { field, text, left = false, size = 8 } = value;
   const yText = yPos + height - size - 2.5;
-  drawFitted(ctx, text, xPos + 4, yText, width - 8, { size, field, right: !left });
+  drawFitted(ctx, text, xPos + 4, yText, width - 8, { size, bold: true, field, right: !left });
 }
 
 /* Two cells side by side, each with an amount. */
@@ -73,6 +78,7 @@ function drawAddress(ctx: Ctx, cell: Cell, person: Person, party: "issuer" | "re
   const line = (text: string, yPos: number, field: string, maxLines = 1) =>
     drawFitted(ctx, text.toUpperCase(), xText, yPos, WIDTH - 16, {
       size: 7.5,
+      bold: true,
       maxLines,
       lineGap: 1.5,
       field: `${party}.${field}`,
@@ -93,10 +99,15 @@ function drawCodes(ctx: Ctx, { boxes, box12, box14 }: W2Sheet, xPos: number, yPo
     const amount = plainMoney(entry.amount);
     drawFitted(ctx, amount, xPos + 80, yLine, HALF - 84, {
       size: 7,
+      bold: true,
       right: true,
       field: entry.amountField,
     });
-    drawFitted(ctx, entry.name, xPos + 4, yLine, 74, { size: 7, field: entry.nameField });
+    drawFitted(ctx, entry.name, xPos + 4, yLine, 74, {
+      size: 7,
+      bold: true,
+      field: entry.nameField,
+    });
   });
   const xRight = xPos + HALF;
   ["12a See instr. for box 12", "12b", "12c", "12d"].forEach((label, index) => {
@@ -105,9 +116,14 @@ function drawCodes(ctx: Ctx, { boxes, box12, box14 }: W2Sheet, xPos: number, yPo
     const entry = box12[index];
     if (!entry) return;
     const yText = yLine + 3.5;
-    drawText(ctx, entry.name, xRight + 64, yText, { size: 7.5, field: entry.nameField });
+    drawText(ctx, entry.name, xRight + 64, yText, {
+      size: 7.5,
+      bold: true,
+      field: entry.nameField,
+    });
     drawFitted(ctx, plainMoney(entry.amount), xRight + 80, yText, HALF - 84, {
       size: 7.5,
+      bold: true,
       right: true,
       field: entry.amountField,
     });
@@ -126,6 +142,7 @@ function drawCodes(ctx: Ctx, { boxes, box12, box14 }: W2Sheet, xPos: number, yPo
     if (boxes.box13?.[key] === true)
       drawText(ctx, "X", cell.xPos + width / 2 - 3, cell.yPos + 10, {
         size: 9,
+        bold: true,
         field: `box13.${key}`,
       });
   });
@@ -165,6 +182,7 @@ function drawStateRow(
         width - 8,
         {
           size: 7.5,
+          bold: true,
           right: isMoney,
           field: `${state.path}${box}`,
         },
@@ -244,13 +262,18 @@ function drawCopy(
   drawCell(
     ctx,
     { ...left, xPos: xPos + HALF, yPos: yPos + 124, label: "a Employee's SSA number" },
-    { field: "recipient.tin", text: employee.tin, left: true },
+    {
+      field: "recipient.tin",
+      text: copy === OWN_COPY ? maskTin(employee.tin) : employee.tin,
+      left: true,
+    },
   );
   drawPair(ctx, sheet, xPos, yPos + 142, 18, [
     ["7 Social security tips", "box7"],
     ["8 Allocated tips", "box8"],
   ]);
-  drawPair(ctx, sheet, xPos, yPos + 160, 18, [["9"], ["10 Dependent care benefits", "box10"]]);
+  drawPair(ctx, sheet, xPos, yPos + 160, 18, [[""], ["10 Dependent care benefits", "box10"]]);
+  drawBox(ctx, xPos, yPos + 160, HALF, 18, { fill: GREY, borderWidth: 0.4 });
   drawCodes(ctx, sheet, xPos, yPos + 178);
   drawAddress(
     ctx,
