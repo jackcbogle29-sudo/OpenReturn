@@ -18,7 +18,6 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
-import { drawParty, type DrawLayout } from "./layout.js";
 
 export interface Form1099KFiler {
   name: string;
@@ -70,11 +69,10 @@ function cell(
   height: number,
   label: string,
   value = "",
-  field?: string,
 ) {
   drawBox(ctx, xPos, yPos, width, height);
   drawWrapped(ctx, label, xPos + 3, yPos + 3, width - 6, { size: 6.5, lineGap: 1 });
-  if (value) drawText(ctx, value, xPos + 6, yPos + height - 13, { size: 9.5, field });
+  if (value) drawText(ctx, value, xPos + 6, yPos + height - 13, { size: 9.5 });
 }
 
 /* A money cell: a "$" at the bottom left, the amount (when the fact has one) after it. */
@@ -86,26 +84,18 @@ function moneyCell(
   height: number,
   label: string,
   amount: number | undefined,
-  field?: string,
 ) {
   cell(ctx, xPos, yPos, width, height, label);
   drawText(ctx, "$", xPos + 3, yPos + height - 13, { size: 9.5 });
   if (amount !== undefined) {
-    drawText(ctx, fmtMoney(amount), xPos + 12, yPos + height - 13, { size: 9.5, field });
+    drawText(ctx, fmtMoney(amount), xPos + 12, yPos + height - 13, { size: 9.5 });
   }
 }
 
-function checkbox(
-  ctx: Ctx,
-  xPos: number,
-  yPos: number,
-  label: string,
-  checked: boolean,
-  field: string,
-) {
+function checkbox(ctx: Ctx, xPos: number, yPos: number, label: string, checked: boolean) {
   drawWrapped(ctx, label, xPos, yPos, 92, { size: 6.5, lineGap: 1 });
   drawBox(ctx, xPos + 98, yPos, 8, 8);
-  if (checked) drawText(ctx, "X", xPos + 99.5, yPos + 0.5, { size: 8, bold: true, field });
+  if (checked) drawText(ctx, "X", xPos + 99.5, yPos + 0.5, { size: 8, bold: true });
 }
 
 function drawLeftBlock(
@@ -124,13 +114,8 @@ function drawLeftBlock(
     126,
     "FILER’S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone no.",
   );
-  drawParty(
-    ctx,
-    "issuer",
-    X0 + 6,
-    TOP + 26,
-    [filer.name, filer.street, filer.cityStateZip, filer.phone],
-    { size: 9.5 },
+  [filer.name, filer.street, filer.cityStateZip, filer.phone ?? ""].forEach((line, index) =>
+    drawText(ctx, line, X0 + 6, TOP + 26 + index * 12, { size: 9.5 }),
   );
 
   drawBox(ctx, X0, 190, half, 50);
@@ -141,7 +126,6 @@ function drawLeftBlock(
     207,
     "Payment settlement entity (PSE)",
     value.filerType === "payment_settlement_entity",
-    "filerType",
   );
   checkbox(
     ctx,
@@ -149,40 +133,22 @@ function drawLeftBlock(
     222,
     "Electronic Payment Facilitator (EPF)/Other third party",
     value.filerType === "electronic_payment_facilitator",
-    "filerType",
   );
   drawBox(ctx, X0 + half, 190, half, 50);
   drawWrapped(ctx, "Check to indicate transactions reported are:", X0 + half + 3, 193, half - 6, {
     size: 6.5,
   });
-  checkbox(
-    ctx,
-    X0 + half + 6,
-    207,
-    "Payment card",
-    value.transactionType === "payment_card",
-    "transactionType",
-  );
+  checkbox(ctx, X0 + half + 6, 207, "Payment card", value.transactionType === "payment_card");
   checkbox(
     ctx,
     X0 + half + 6,
     222,
     "Third party network",
     value.transactionType === "third_party_network",
-    "transactionType",
   );
 
-  cell(ctx, X0, 240, width, 32, "PAYEE’S name", payee.name, "recipient.name");
-  cell(
-    ctx,
-    X0,
-    272,
-    width,
-    32,
-    "Street address (including apt. no.)",
-    payee.street,
-    "recipient.street",
-  );
+  cell(ctx, X0, 240, width, 32, "PAYEE’S name", payee.name);
+  cell(ctx, X0, 272, width, 32, "Street address (including apt. no.)", payee.street);
   cell(
     ctx,
     X0,
@@ -191,7 +157,6 @@ function drawLeftBlock(
     32,
     "City or town, state or province, country, and ZIP or foreign postal code",
     payee.cityStateZip,
-    "recipient.cityStateZip",
   );
   cell(ctx, X0, 336, width, 30, "PSE’S name and telephone number");
   cell(
@@ -202,7 +167,6 @@ function drawLeftBlock(
     STATE_TOP + 34 - 366,
     "Account number (see instructions)",
     value.accountNumber,
-    "accountNumber",
   );
 }
 
@@ -214,8 +178,8 @@ function drawMiddleBlock(
 ) {
   const wide = X_MID2 - X_MID1;
   const narrow = X_TITLE - X_MID2;
-  cell(ctx, X_MID1, TOP, wide, 28, "FILER’S TIN", value.filerTin, "issuer.tin");
-  cell(ctx, X_MID1, TOP + 28, wide, 28, "PAYEE’S TIN", payee.tin, "recipient.tin");
+  cell(ctx, X_MID1, TOP, wide, 28, "FILER’S TIN", value.filerTin);
+  cell(ctx, X_MID1, TOP + 28, wide, 28, "PAYEE’S TIN", payee.tin);
   moneyCell(
     ctx,
     X_MID1,
@@ -224,7 +188,6 @@ function drawMiddleBlock(
     56,
     "1a  Gross amount of payment card/third party network transactions",
     value.box1a,
-    "box1a",
   );
 
   drawBox(ctx, X_MID2, TOP, narrow, 78);
@@ -236,8 +199,8 @@ function drawMiddleBlock(
   drawText(ctx, "For calendar year", X_MID2 + 18, TOP + 82, { size: 7 });
   drawText(ctx, String(year), X_MID2 + 38, TOP + 96, { size: 10, bold: true });
 
-  moneyCell(ctx, X_MID1, 176, wide, 36, "1b  Card Not Present transactions", value.box1b, "box1b");
-  cell(ctx, X_MID2, 176, narrow, 36, "2  Merchant category code", value.box2, "box2");
+  moneyCell(ctx, X_MID1, 176, wide, 36, "1b  Card Not Present transactions", value.box1b);
+  cell(ctx, X_MID2, 176, narrow, 36, "2  Merchant category code", value.box2);
   cell(
     ctx,
     X_MID1,
@@ -246,9 +209,8 @@ function drawMiddleBlock(
     28,
     "3  Number of payment transactions",
     value.box3 === undefined ? "" : String(value.box3),
-    "box3",
   );
-  moneyCell(ctx, X_MID2, 212, narrow, 28, "4  Federal income tax withheld", value.box4, "box4");
+  moneyCell(ctx, X_MID2, 212, narrow, 28, "4  Federal income tax withheld", value.box4);
 
   MONTHS.forEach((month, index) => {
     const column = index % 2;
@@ -264,8 +226,8 @@ function drawMiddleBlock(
     );
   });
 
-  cell(ctx, X_MID1, STATE_TOP, wide, 34, "6  State", value.box6, "box6");
-  cell(ctx, X_MID2, STATE_TOP, narrow, 34, "7  State identification no.", value.box7, "box7");
+  cell(ctx, X_MID1, STATE_TOP, wide, 34, "6  State", value.box6);
+  cell(ctx, X_MID2, STATE_TOP, narrow, 34, "7  State identification no.", value.box7);
   moneyCell(
     ctx,
     X_TITLE,
@@ -274,7 +236,6 @@ function drawMiddleBlock(
     34,
     "8  State income tax withheld",
     value.box8,
-    "box8",
   );
 }
 
@@ -295,37 +256,6 @@ function drawTitleColumn(ctx: Ctx) {
   );
 }
 
-function drawForm(
-  ctx: Ctx,
-  value: PaymentTransactionsFactValue,
-  filer: Form1099KFiler,
-  payee: Form1099KPayee,
-  year: number,
-) {
-  drawBox(ctx, X0 + 150, 44, 9, 9);
-  drawText(ctx, "VOID", X0 + 163, 45, { size: 9 });
-  drawBox(ctx, X0 + 210, 44, 9, 9);
-  drawText(ctx, "CORRECTED", X0 + 223, 45, { size: 9 });
-
-  drawLeftBlock(ctx, value, filer, payee);
-  drawMiddleBlock(ctx, value, payee, year);
-  drawTitleColumn(ctx);
-
-  drawText(ctx, "Form 1099-K (Rev. 3-2024)", X0, BOTTOM + 6, { size: 7 });
-  drawText(ctx, "www.irs.gov/Form1099K", X_MID1, BOTTOM + 6, { size: 7 });
-  drawTextRight(ctx, "Department of the Treasury - Internal Revenue Service", X_END, BOTTOM + 6, {
-    size: 7,
-  });
-}
-
-/* The account number is on the fact: the app keys the form by it. */
-export const form1099KLayout: DrawLayout<PaymentTransactionsFactValue> = (
-  ctx,
-  value,
-  { issuer, recipient },
-  taxYear,
-) => drawForm(ctx, value, { ...issuer, name: value.filerName }, recipient, taxYear);
-
 export async function form1099KPdf(
   value: PaymentTransactionsFactValue,
   filer: Form1099KFiler,
@@ -340,6 +270,21 @@ export async function form1099KPdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawForm(ctx, value, filer, payee, year);
+
+  drawBox(ctx, X0 + 150, 44, 9, 9);
+  drawText(ctx, "VOID", X0 + 163, 45, { size: 9 });
+  drawBox(ctx, X0 + 210, 44, 9, 9);
+  drawText(ctx, "CORRECTED", X0 + 223, 45, { size: 9 });
+
+  drawLeftBlock(ctx, value, filer, payee);
+  drawMiddleBlock(ctx, value, payee, year);
+  drawTitleColumn(ctx);
+
+  drawText(ctx, "Form 1099-K (Rev. 3-2024)", X0, BOTTOM + 6, { size: 7 });
+  drawText(ctx, "www.irs.gov/Form1099K", X_MID1, BOTTOM + 6, { size: 7 });
+  drawTextRight(ctx, "Department of the Treasury - Internal Revenue Service", X_END, BOTTOM + 6, {
+    size: 7,
+  });
+
   return await doc.save();
 }

@@ -16,7 +16,6 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
-import { drawParty, type DrawLayout } from "./layout.js";
 
 export interface Ssa1099Beneficiary {
   name: string;
@@ -44,11 +43,10 @@ function cell(
   height: number,
   label: string,
   value = "",
-  field?: string,
 ) {
   drawBox(ctx, xPos, yPos, width, height);
   drawWrapped(ctx, label, xPos + 4, yPos + 4, width - 8, { size: 7, bold: true, lineGap: 1 });
-  if (value) drawText(ctx, value, xPos + 8, yPos + height - 16, { size: 10, field });
+  if (value) drawText(ctx, value, xPos + 8, yPos + height - 16, { size: 10 });
 }
 
 function drawHeader(ctx: Ctx, year: number) {
@@ -67,119 +65,14 @@ function drawHeader(ctx: Ctx, year: number) {
   drawTextRight(ctx, String(year), X_END, 40, { size: 22, bold: true });
 }
 
-function drawDescription(
-  ctx: Ctx,
-  xPos: number,
-  yPos: number,
-  rows: [label: string, value: string, field: string][],
-) {
-  rows.forEach(([label, value, field], i) => {
+function drawDescription(ctx: Ctx, xPos: number, yPos: number, rows: [string, string][]) {
+  rows.forEach(([label, value], i) => {
     drawText(ctx, label, xPos + 8, yPos + 20 + i * 13, { size: 8 });
-    drawTextRight(ctx, value, xPos + HALF - 10, yPos + 20 + i * 13, { size: 8, field });
+    drawTextRight(ctx, value, xPos + HALF - 10, yPos + 20 + i * 13, { size: 8 });
   });
 }
 
 /* Box 3 is printed even when the fact gives only box 5: box 5 = box 3 − box 4. */
-function drawForm(
-  ctx: Ctx,
-  value: SocialSecurityFactValue,
-  beneficiary: Ssa1099Beneficiary,
-  year: number,
-) {
-  drawHeader(ctx, year);
-
-  cell(ctx, X0, 90, COL3 * 2, 40, "Box 1. Name", beneficiary.name.toUpperCase(), "recipient.name");
-  cell(
-    ctx,
-    X0 + COL3 * 2,
-    90,
-    COL3,
-    40,
-    "Box 2. Beneficiary’s Social Security Number",
-    beneficiary.ssn,
-    "recipient.tin",
-  );
-
-  cell(ctx, X0, 130, COL3, 40, `Box 3. Benefits Paid in ${year}`, moneyOrNone(value.box3), "box3");
-  cell(
-    ctx,
-    X0 + COL3,
-    130,
-    COL3,
-    40,
-    `Box 4. Benefits Repaid to SSA in ${year}`,
-    moneyOrNone(value.box4),
-    "box4",
-  );
-  cell(
-    ctx,
-    X0 + COL3 * 2,
-    130,
-    COL3,
-    40,
-    `Box 5. Net Benefits for ${year} (Box 3 minus Box 4)`,
-    money(value.box5),
-    "box5",
-  );
-
-  cell(ctx, X0, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 3");
-  drawDescription(ctx, X0, 170, [
-    ["Paid by check or direct deposit", moneyOrNone(value.box3), "box3"],
-    [`Benefits for ${year}`, moneyOrNone(value.box3), "box3"],
-  ]);
-  cell(ctx, X0 + HALF, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 4");
-  drawDescription(ctx, X0 + HALF, 170, [
-    ["Benefits repaid to SSA", moneyOrNone(value.box4), "box4"],
-  ]);
-
-  cell(
-    ctx,
-    X0,
-    260,
-    COL3,
-    60,
-    "Box 6. Voluntary Federal Income Tax Withheld",
-    moneyOrNone(value.box6),
-    "box6",
-  );
-  cell(ctx, X0 + COL3, 260, COL3, 60, "Box 7. Address");
-  drawParty(
-    ctx,
-    "recipient",
-    X0 + COL3 + 8,
-    280,
-    [beneficiary.name, beneficiary.street, beneficiary.cityStateZip].map((line) =>
-      line.toUpperCase(),
-    ),
-    { size: 8, lineHeight: 11 },
-  );
-  /* The claim number for benefits on your own record is your SSN with the letter A. */
-  cell(
-    ctx,
-    X0 + COL3 * 2,
-    260,
-    COL3,
-    60,
-    "Box 8. Claim Number (Use this number if you need to contact SSA.)",
-    `${beneficiary.ssn}A`,
-    "recipient.tin",
-  );
-
-  drawText(ctx, `Form SSA-1099-SM (1-${year + 1})`, X0, 328, { size: 7 });
-  drawTextCenter(ctx, "DO NOT RETURN THIS FORM TO SSA OR IRS", (X0 + X_END) / 2, 328, {
-    size: 8,
-    bold: true,
-  });
-}
-
-/* The Social Security Administration is the only issuer, so the form names none. */
-export const ssa1099Layout: DrawLayout<SocialSecurityFactValue> = (
-  ctx,
-  value,
-  { recipient },
-  taxYear,
-) => drawForm(ctx, value, { ...recipient, ssn: recipient.tin }, taxYear);
-
 export async function ssa1099Pdf(
   value: SocialSecurityFactValue,
   beneficiary: Ssa1099Beneficiary,
@@ -193,6 +86,77 @@ export async function ssa1099Pdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawForm(ctx, value, beneficiary, year);
+
+  drawHeader(ctx, year);
+
+  cell(ctx, X0, 90, COL3 * 2, 40, "Box 1. Name", beneficiary.name.toUpperCase());
+  cell(
+    ctx,
+    X0 + COL3 * 2,
+    90,
+    COL3,
+    40,
+    "Box 2. Beneficiary’s Social Security Number",
+    beneficiary.ssn,
+  );
+
+  cell(ctx, X0, 130, COL3, 40, `Box 3. Benefits Paid in ${year}`, moneyOrNone(value.box3));
+  cell(
+    ctx,
+    X0 + COL3,
+    130,
+    COL3,
+    40,
+    `Box 4. Benefits Repaid to SSA in ${year}`,
+    moneyOrNone(value.box4),
+  );
+  cell(
+    ctx,
+    X0 + COL3 * 2,
+    130,
+    COL3,
+    40,
+    `Box 5. Net Benefits for ${year} (Box 3 minus Box 4)`,
+    money(value.box5),
+  );
+
+  cell(ctx, X0, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 3");
+  drawDescription(ctx, X0, 170, [
+    ["Paid by check or direct deposit", moneyOrNone(value.box3)],
+    [`Benefits for ${year}`, moneyOrNone(value.box3)],
+  ]);
+  cell(ctx, X0 + HALF, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 4");
+  drawDescription(ctx, X0 + HALF, 170, [["Benefits repaid to SSA", moneyOrNone(value.box4)]]);
+
+  cell(
+    ctx,
+    X0,
+    260,
+    COL3,
+    60,
+    "Box 6. Voluntary Federal Income Tax Withheld",
+    moneyOrNone(value.box6),
+  );
+  cell(ctx, X0 + COL3, 260, COL3, 60, "Box 7. Address");
+  drawText(ctx, beneficiary.name.toUpperCase(), X0 + COL3 + 8, 280, { size: 8 });
+  drawText(ctx, beneficiary.street.toUpperCase(), X0 + COL3 + 8, 291, { size: 8 });
+  drawText(ctx, beneficiary.cityStateZip.toUpperCase(), X0 + COL3 + 8, 302, { size: 8 });
+  /* The claim number for benefits on your own record is your SSN with the letter A. */
+  cell(
+    ctx,
+    X0 + COL3 * 2,
+    260,
+    COL3,
+    60,
+    "Box 8. Claim Number (Use this number if you need to contact SSA.)",
+    `${beneficiary.ssn}A`,
+  );
+
+  drawText(ctx, `Form SSA-1099-SM (1-${year + 1})`, X0, 328, { size: 7 });
+  drawTextCenter(ctx, "DO NOT RETURN THIS FORM TO SSA OR IRS", (X0 + X_END) / 2, 328, {
+    size: 8,
+    bold: true,
+  });
+
   return await doc.save();
 }

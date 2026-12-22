@@ -17,7 +17,6 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
-import { drawParty, type DrawLayout } from "./layout.js";
 
 export interface Form1099DivParties {
   /* Box 8: the 1099-DIV fact does not hold it; the foreign income statement fact does. */
@@ -46,52 +45,59 @@ function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, height: number
 
 const money = (amount: number | undefined) => (amount === undefined ? "" : `$ ${fmtMoney(amount)}`);
 
-type Box = [label: string, field?: keyof DividendFactValue];
-
-/* The amount boxes, two to a row, in the official order. A box with no field prints blank. */
-const AMOUNT_ROWS: Box[][] = [
-  [
-    ["1a Total ordinary dividends", "box1a"],
-    ["1b Qualified dividends", "box1b"],
-  ],
-  [
-    ["2a Total capital gain distr.", "box2a"],
-    ["2b Unrecap. Sec. 1250 gain", "box2b"],
-  ],
-  [["2c Section 1202 gain"], ["2d Collectibles (28%) gain", "box2d"]],
-  [["2e Section 897 ordinary dividends"], ["2f Section 897 capital gain"]],
-  [
-    ["3 Nondividend distributions", "box3"],
-    ["4 Federal income tax withheld", "box4"],
-  ],
-  [
-    ["5 Section 199A dividends", "box5"],
-    ["6 Investment expenses", "box6"],
-  ],
-  [["7 Foreign tax paid", "box7"], ["8 Foreign country or U.S. territory"]],
-  [
-    ["9 Cash liquidation distributions", "box9"],
-    ["10 Noncash liquidation distributions", "box10"],
-  ],
-  [
-    ["12 Exempt-interest dividends", "box12"],
-    ["13 Specified private activity bond interest dividends", "box13"],
-  ],
-];
+/* The amount boxes, two to a row, in the official order. */
+function amountRows(
+  form: DividendFactValue,
+  parties: Form1099DivParties,
+): Array<Array<[string, string]>> {
+  return [
+    [
+      ["1a Total ordinary dividends", money(form.box1a)],
+      ["1b Qualified dividends", money(form.box1b)],
+    ],
+    [
+      ["2a Total capital gain distr.", money(form.box2a)],
+      ["2b Unrecap. Sec. 1250 gain", money(form.box2b)],
+    ],
+    [
+      ["2c Section 1202 gain", ""],
+      ["2d Collectibles (28%) gain", money(form.box2d)],
+    ],
+    [
+      ["2e Section 897 ordinary dividends", ""],
+      ["2f Section 897 capital gain", ""],
+    ],
+    [
+      ["3 Nondividend distributions", money(form.box3)],
+      ["4 Federal income tax withheld", money(form.box4)],
+    ],
+    [
+      ["5 Section 199A dividends", money(form.box5)],
+      ["6 Investment expenses", money(form.box6)],
+    ],
+    [
+      ["7 Foreign tax paid", money(form.box7)],
+      ["8 Foreign country or U.S. territory", parties.box8 ?? ""],
+    ],
+    [
+      ["9 Cash liquidation distributions", money(form.box9)],
+      ["10 Noncash liquidation distributions", money(form.box10)],
+    ],
+    [
+      ["12 Exempt-interest dividends", money(form.box12)],
+      ["13 Specified private activity bond interest dividends", money(form.box13)],
+    ],
+  ];
+}
 
 function drawAmounts(ctx: Ctx, form: DividendFactValue, parties: Form1099DivParties) {
-  AMOUNT_ROWS.forEach((row, index) => {
+  amountRows(form, parties).forEach((row, index) => {
     const yPos = Y_TOP + index * ROW;
-    row.forEach(([label, field], column) => {
+    row.forEach(([label, text], column) => {
       const xPos = column === 0 ? X_MID : X_SPLIT;
       const xEnd = column === 0 ? X_SPLIT : X_END;
       cell(ctx, xPos, yPos, xEnd, ROW, label);
-      const text = field
-        ? money(form[field] as number | undefined)
-        : label.startsWith("8 ")
-          ? (parties.box8 ?? "")
-          : "";
-      drawTextRight(ctx, text, xEnd - 6, yPos + 17, { size: 9, field });
+      drawTextRight(ctx, text, xEnd - 6, yPos + 17, { size: 9 });
     });
   });
 }
@@ -105,16 +111,14 @@ function drawParties(ctx: Ctx, form: DividendFactValue, parties: Form1099DivPart
     90,
     "PAYER’S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone no.",
   );
-  drawParty(ctx, "issuer", X_LEFT + 6, Y_TOP + 28, [
-    form.payerName,
-    parties.payerStreet,
-    parties.payerCityStateZip,
-  ]);
+  [form.payerName, parties.payerStreet, parties.payerCityStateZip].forEach((line, index) =>
+    drawText(ctx, line, X_LEFT + 6, Y_TOP + 28 + index * 12, { size: 9 }),
+  );
   const yTin = Y_TOP + 90;
   cell(ctx, X_LEFT, yTin, 168, ROW, "PAYER’S TIN");
-  drawText(ctx, form.payerTin ?? "", X_LEFT + 6, yTin + 15, { size: 9, field: "issuer.tin" });
+  drawText(ctx, form.payerTin ?? "", X_LEFT + 6, yTin + 15, { size: 9 });
   cell(ctx, 168, yTin, X_MID, ROW, "RECIPIENT’S TIN");
-  drawText(ctx, parties.recipientTin, 174, yTin + 15, { size: 9, field: "recipient.tin" });
+  drawText(ctx, parties.recipientTin, 174, yTin + 15, { size: 9 });
   const yName = yTin + ROW;
   cell(
     ctx,
@@ -124,17 +128,12 @@ function drawParties(ctx: Ctx, form: DividendFactValue, parties: Form1099DivPart
     60,
     "RECIPIENT’S name, street address (including apt. no.), city or town, state, and ZIP",
   );
-  drawParty(ctx, "recipient", X_LEFT + 6, yName + 20, [
-    parties.recipientName,
-    parties.recipientStreet,
-    parties.recipientCityStateZip,
-  ]);
+  [parties.recipientName, parties.recipientStreet, parties.recipientCityStateZip].forEach(
+    (line, index) => drawText(ctx, line, X_LEFT + 6, yName + 20 + index * 12, { size: 9 }),
+  );
   const yAccount = yName + 60;
   cell(ctx, X_LEFT, yAccount, X_MID, ROW, "Account number (see instructions)");
-  drawText(ctx, parties.accountNumber ?? "", X_LEFT + 6, yAccount + 15, {
-    size: 9,
-    field: "accountNumber",
-  });
+  drawText(ctx, parties.accountNumber ?? "", X_LEFT + 6, yAccount + 15, { size: 9 });
 }
 
 function drawTitle(ctx: Ctx, taxYear: number) {
@@ -160,33 +159,6 @@ function drawTitle(ctx: Ctx, taxYear: number) {
   );
 }
 
-function drawForm(ctx: Ctx, form: DividendFactValue, parties: Form1099DivParties, taxYear: number) {
-  drawParties(ctx, form, parties);
-  drawAmounts(ctx, form, parties);
-  drawTitle(ctx, taxYear);
-}
-
-export const form1099DivLayout: DrawLayout<DividendFactValue> = (
-  ctx,
-  form,
-  { issuer, recipient, accountNumber },
-  taxYear,
-) =>
-  drawForm(
-    ctx,
-    form,
-    {
-      payerStreet: issuer.street,
-      payerCityStateZip: issuer.cityStateZip,
-      recipientName: recipient.name,
-      recipientTin: recipient.tin,
-      recipientStreet: recipient.street,
-      recipientCityStateZip: recipient.cityStateZip,
-      accountNumber,
-    },
-    taxYear,
-  );
-
 export async function form1099DivPdf(
   form: DividendFactValue,
   parties: Form1099DivParties,
@@ -200,6 +172,8 @@ export async function form1099DivPdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawForm(ctx, form, parties, taxYear);
+  drawParties(ctx, form, parties);
+  drawAmounts(ctx, form, parties);
+  drawTitle(ctx, taxYear);
   return doc.save();
 }

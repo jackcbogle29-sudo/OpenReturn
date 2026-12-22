@@ -17,7 +17,6 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
-import type { DrawLayout } from "./layout.js";
 
 export interface Form1098TParties {
   studentStreet: string;
@@ -47,20 +46,14 @@ function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, yEnd: number, 
   drawWrapped(ctx, label, xPos + 4, yPos + 4, xEnd - xPos - 8, LABEL);
 }
 
-const value = (ctx: Ctx, text: string, xPos: number, yPos: number, field?: string) =>
-  drawText(ctx, text, xPos + 8, yPos, { size: 9, field });
+const value = (ctx: Ctx, text: string, xPos: number, yPos: number) =>
+  drawText(ctx, text, xPos + 8, yPos, { size: 9 });
 
 const money = (amount: number | undefined) => (amount === undefined ? "" : `$ ${fmtMoney(amount)}`);
 
-function checkbox(
-  ctx: Ctx,
-  xPos: number,
-  yPos: number,
-  checked: boolean | undefined,
-  field: string,
-) {
+function checkbox(ctx: Ctx, xPos: number, yPos: number, checked: boolean | undefined) {
   drawBox(ctx, xPos, yPos, 8, 8);
-  if (checked === true) drawText(ctx, "X", xPos + 1.5, yPos + 0.5, { size: 8, bold: true, field });
+  if (checked === true) drawText(ctx, "X", xPos + 1.5, yPos + 0.5, { size: 8, bold: true });
 }
 
 function drawParties(ctx: Ctx, form: Form1098TFactValue, parties: Form1098TParties) {
@@ -74,30 +67,26 @@ function drawParties(ctx: Ctx, form: Form1098TFactValue, parties: Form1098TParti
       "postal code, and telephone number",
   );
   const address = form.filerAddress;
-  const lines: Array<[text: string | undefined, field: string]> = [
-    [form.filerName, "issuer.name"],
-    [address.line1, "issuer.street"],
-    [address.line2, "issuer.street"],
-    [`${address.city}, ${address.state} ${address.zip}`, "issuer.cityStateZip"],
-  ];
-  lines
-    .filter(([text]) => text !== undefined && text !== "")
-    .forEach(([text = "", field], index) =>
-      value(ctx, text, X_LEFT, Y_TOP + 26 + index * 11, field),
-    );
+  const lines = [
+    form.filerName,
+    address.line1,
+    address.line2,
+    `${address.city}, ${address.state} ${address.zip}`,
+  ].filter((line): line is string => line !== undefined && line !== "");
+  lines.forEach((line, index) => value(ctx, line, X_LEFT, Y_TOP + 26 + index * 11));
   const xTin = X_LEFT + 125;
   cell(ctx, X_LEFT, Y_ROW_2, xTin, Y_ROW_3, "FILER’S employer identification no.");
-  value(ctx, form.filerEin, X_LEFT, Y_ROW_2 + 13, "issuer.tin");
+  value(ctx, form.filerEin, X_LEFT, Y_ROW_2 + 13);
   cell(ctx, xTin, Y_ROW_2, X_MID, Y_ROW_3, "STUDENT’S TIN");
-  value(ctx, form.studentTin ?? "", xTin, Y_ROW_2 + 13, "studentTin");
+  value(ctx, form.studentTin ?? "", xTin, Y_ROW_2 + 13);
   cell(ctx, X_LEFT, Y_ROW_3, X_MID, Y_ROW_4, "STUDENT’S name");
-  value(ctx, form.studentName, X_LEFT, Y_ROW_3 + 13, "studentName");
+  value(ctx, form.studentName, X_LEFT, Y_ROW_3 + 13);
   drawText(ctx, "Street address (including apt. no.)", X_LEFT + 4, Y_ROW_3 + 27, LABEL);
-  value(ctx, parties.studentStreet, X_LEFT, Y_ROW_3 + 36, "recipient.street");
+  value(ctx, parties.studentStreet, X_LEFT, Y_ROW_3 + 36);
   cell(ctx, X_LEFT, Y_ROW_4, X_MID, Y_ROW_5, "City or town, state or province, country, and ZIP");
-  value(ctx, parties.studentCityStateZip, X_LEFT, Y_ROW_4 + 13, "recipient.cityStateZip");
+  value(ctx, parties.studentCityStateZip, X_LEFT, Y_ROW_4 + 13);
   cell(ctx, X_LEFT, Y_ROW_5, X_MID, Y_ROW_6, "Service Provider/Acct. No. (see instr.)");
-  value(ctx, parties.accountNumber ?? "", X_LEFT, Y_ROW_5 + 13, "accountNumber");
+  value(ctx, parties.accountNumber ?? "", X_LEFT, Y_ROW_5 + 13);
   cell(ctx, X_LEFT, Y_ROW_6, X_MID, Y_END, "");
 }
 
@@ -115,13 +104,13 @@ function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue) {
     Y_ROW_2 - 36,
     "1 Payments received for qualified tuition and related expenses",
   );
-  value(ctx, money(form.box1), X_MID, Y_TOP + 24, "box1");
+  value(ctx, money(form.box1), X_MID, Y_TOP + 24);
   cell(ctx, X_MID, Y_ROW_2 - 36, X_BOX_SPLIT, Y_ROW_2, "2 Reserved");
   cell(ctx, X_MID, Y_ROW_2, X_BOX_SPLIT, Y_ROW_3, "3 Reserved");
   cell(ctx, X_MID, Y_BOX_4, X_BOX_SPLIT, Y_BOX_6, "4 Adjustments made for a prior year");
-  value(ctx, money(form.box4), X_MID, Y_BOX_4 + 18, "box4");
+  value(ctx, money(form.box4), X_MID, Y_BOX_4 + 18);
   cell(ctx, X_BOX_SPLIT, Y_BOX_4, X_RIGHT, Y_BOX_6, "5 Scholarships or grants");
-  value(ctx, money(form.box5), X_BOX_SPLIT, Y_BOX_4 + 18, "box5");
+  value(ctx, money(form.box5), X_BOX_SPLIT, Y_BOX_4 + 18);
   cell(
     ctx,
     X_MID,
@@ -130,7 +119,7 @@ function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue) {
     Y_BOX_8,
     "6 Adjustments to scholarships or grants for a prior year",
   );
-  value(ctx, money(form.box6), X_MID, Y_BOX_6 + 28, "box6");
+  value(ctx, money(form.box6), X_MID, Y_BOX_6 + 28);
   cell(
     ctx,
     X_BOX_SPLIT,
@@ -140,13 +129,13 @@ function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue) {
     "7 Checked if the amount in box 1 includes amounts for an academic period beginning January–March 2026",
   );
   drawBox(ctx, X_RIGHT - 14, Y_BOX_6, 14, Y_BOX_8 - Y_BOX_6);
-  checkbox(ctx, X_RIGHT - 11, Y_BOX_6 + 30, form.box7, "box7");
+  checkbox(ctx, X_RIGHT - 11, Y_BOX_6 + 30, form.box7);
   cell(ctx, X_MID, Y_BOX_8, X_BOX_SPLIT - 40, Y_END, "8 Check if at least half-time student");
-  checkbox(ctx, X_BOX_SPLIT - 54, Y_BOX_8 + 26, form.box8, "box8");
+  checkbox(ctx, X_BOX_SPLIT - 54, Y_BOX_8 + 26, form.box8);
   cell(ctx, X_BOX_SPLIT - 40, Y_BOX_8, X_BOX_SPLIT + 30, Y_END, "9 Check if a graduate student");
-  checkbox(ctx, X_BOX_SPLIT + 16, Y_BOX_8 + 26, form.box9, "box9");
+  checkbox(ctx, X_BOX_SPLIT + 16, Y_BOX_8 + 26, form.box9);
   cell(ctx, X_BOX_SPLIT + 30, Y_BOX_8, X_RIGHT, Y_END, "10 Ins. contract reimb./refund");
-  value(ctx, money(form.box10), X_BOX_SPLIT + 26, Y_BOX_8 + 30, "box10");
+  value(ctx, money(form.box10), X_BOX_SPLIT + 26, Y_BOX_8 + 30);
 }
 
 function drawFormName(ctx: Ctx, taxYear: number) {
@@ -175,29 +164,6 @@ function drawFormName(ctx: Ctx, taxYear: number) {
   drawText(ctx, "www.irs.gov/Form1098T", X_MID, Y_END + 6, { size: 6.5 });
 }
 
-function drawForm(ctx: Ctx, form: Form1098TFactValue, parties: Form1098TParties, taxYear: number) {
-  drawParties(ctx, form, parties);
-  drawAmountBoxes(ctx, form);
-  drawFormName(ctx, taxYear);
-}
-
-export const form1098TLayout: DrawLayout<Form1098TFactValue> = (
-  ctx,
-  form,
-  { recipient, accountNumber },
-  taxYear,
-) =>
-  drawForm(
-    ctx,
-    form,
-    {
-      studentStreet: recipient.street,
-      studentCityStateZip: recipient.cityStateZip,
-      accountNumber,
-    },
-    taxYear,
-  );
-
 export async function form1098TPdf(
   form: Form1098TFactValue,
   parties: Form1098TParties,
@@ -211,6 +177,8 @@ export async function form1098TPdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawForm(ctx, form, parties, taxYear);
+  drawParties(ctx, form, parties);
+  drawAmountBoxes(ctx, form);
+  drawFormName(ctx, taxYear);
   return doc.save();
 }

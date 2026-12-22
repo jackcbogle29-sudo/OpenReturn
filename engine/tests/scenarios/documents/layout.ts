@@ -29,26 +29,9 @@ export type DrawLayout<Value> = (
   taxYear: number,
 ) => void;
 
-/* The name and address lines of one party, each recorded under the contract's field. */
-export function drawParty(
-  ctx: Ctx,
-  party: "issuer" | "recipient",
-  xPos: number,
-  yTop: number,
-  lines: Array<string | undefined>,
-  { size = 9, lineHeight = 12 } = {},
-) {
-  const parts = ["name", "street", "cityStateZip", "phone"];
-  lines.forEach((line, index) =>
-    drawText(ctx, line ?? "", xPos, yTop + index * lineHeight, {
-      size,
-      field: `${party}.${parts[index]}`,
-    }),
-  );
-}
-
-const TEST_MARK = "Made-up document for software tests. Not a real person, business or tax form.";
-const GREY = rgb(0.6, 0.6, 0.6);
+export const TEST_MARK =
+  "Made-up document for software tests. Not a real person, business or tax form.";
+export const GREY = rgb(0.6, 0.6, 0.6);
 
 /* The dates are fixed, so one value gives the same bytes each time. */
 export async function drawDocument<Value>(
@@ -75,4 +58,22 @@ export async function drawDocument<Value>(
     drawText({ ...ctx, page }, TEST_MARK, 36, PAGE_H - 14, { size: 5, color: GREY });
   }
   return { pdf: await doc.save(), drawn };
+}
+
+/* The name and address lines of one party, each recorded under the contract's field. */
+export function drawParty(
+  ctx: Ctx,
+  party: "issuer" | "recipient",
+  xPos: number,
+  yTop: number,
+  lines: Array<string | undefined>,
+  { size = 9, lineHeight = 12 } = {},
+) {
+  const parts = ["name", "street", "cityStateZip", "phone"];
+  lines.forEach((line, index) =>
+    drawText(ctx, line ?? "", xPos, yTop + index * lineHeight, {
+      size,
+      field: `${party}.${parts[index]}`,
+    }),
+  );
 }

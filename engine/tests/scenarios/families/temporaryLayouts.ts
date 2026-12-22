@@ -7,15 +7,21 @@
 
 import type {
   DividendFactValue,
+  Form1098TFactValue,
+  Form1099SFactValue,
   Form8949Box,
   GamblingWinningsFactValue,
   GovernmentPaymentsFactValue,
+  HsaDistributionFactValue,
   InterestFactValue,
+  MarketplaceCoverageFactValue,
   MiscIncomeFactValue,
   NonemployeeCompensationFactValue,
   PartnershipK1FactValue,
+  PaymentTransactionsFactValue,
   RetirementDistributionFactValue,
   SCorporationK1FactValue,
+  SocialSecurityFactValue,
   StudentLoanInterestFactValue,
   TradeFactValue,
   TrustK1FactValue,
@@ -51,7 +57,9 @@ function plain<Value extends object>(title: string): DrawLayout<Value> {
     drawText(ctx, recipient.tin, 320, 112, { field: "recipient.tin" });
     drawText(ctx, accountNumber ?? "", 320, 126, { field: "accountNumber" });
     leaves
-      .filter(({ path }) => ![PARTY_NAMES, PARTY_TINS, PARTY_PARTS].some((party) => party.test(path)))
+      .filter(
+        ({ path }) => ![PARTY_NAMES, PARTY_TINS, PARTY_PARTS].some((party) => party.test(path)),
+      )
       .filter(({ value: leaf }) => leaf !== false)
       .forEach(({ path, value: leaf }, index) => {
         const text = typeof leaf === "number" ? fmtMoney(leaf) : leaf === true ? "X" : String(leaf);
@@ -217,6 +225,15 @@ export interface FormW2GValue extends GamblingWinningsFactValue {
   box18?: string;
 }
 export const formW2GLayout = plain<FormW2GValue>("Form W-2G");
+
+/* ../documents/form1099Div.ts, ssa1099.ts, form1099K.ts, form1099S.ts, form1099SA.ts, form1098T.ts, form1095A.ts */
+export const form1099DivLayout = plain<DividendFactValue>("Form 1099-DIV");
+export const ssa1099Layout = plain<SocialSecurityFactValue>("Form SSA-1099");
+export const form1099KLayout = plain<PaymentTransactionsFactValue>("Form 1099-K");
+export const form1099SLayout = plain<Form1099SFactValue>("Form 1099-S");
+export const form1099SALayout = plain<HsaDistributionFactValue>("Form 1099-SA");
+export const form1098TLayout = plain<Form1098TFactValue>("Form 1098-T");
+export const form1095ALayout = plain<MarketplaceCoverageFactValue>("Form 1095-A");
 
 /* ../documents/scheduleK1Form1065.ts, scheduleK1Software.ts, scheduleK1Form1120S.ts, scheduleK1Form1041.ts */
 export const scheduleK1Form1065Layout = plain<PartnershipK1FactValue>("Schedule K-1 (Form 1065)");

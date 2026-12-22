@@ -35,15 +35,8 @@ import {
 } from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
 import { careProviderStatementLayout } from "../documents/careProviderStatement.js";
-import { form1095ALayout } from "../documents/form1095A.js";
-import { form1098TLayout } from "../documents/form1098T.js";
 import { form1099BFuturesLayout } from "../documents/form1099BFutures.js";
-import { form1099DivLayout } from "../documents/form1099Div.js";
-import { form1099KLayout } from "../documents/form1099K.js";
-import { form1099SLayout } from "../documents/form1099S.js";
-import { form1099SALayout } from "../documents/form1099SA.js";
 import { form3921Layout } from "../documents/form3921.js";
-import { ssa1099Layout } from "../documents/ssa1099.js";
 import {
   account,
   added,
@@ -70,13 +63,19 @@ import {
   consolidatedLedger,
   distributionCustodian,
   distributionIrs,
+  form1095ALayout,
   form1098ELayout,
+  form1098TLayout,
   form1099DaExchange,
+  form1099DivLayout,
   form1099GLayout,
   form1099GMailerLayout,
+  form1099KLayout,
   form1099MiscLayout,
   form1099NecLayout,
   form1099QLayout,
+  form1099SALayout,
+  form1099SLayout,
   formW2GLayout,
   interestIrs,
   interestLetter,
@@ -86,6 +85,7 @@ import {
   scheduleK1Form1065Layout,
   scheduleK1Form1120SLayout,
   scheduleK1SoftwareLayout,
+  ssa1099Layout,
   w2FourUp,
   w2Irs,
   w2Stacked,

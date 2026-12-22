@@ -18,7 +18,6 @@ import {
   wrapText,
   type Ctx,
 } from "./draw.js";
-import { drawParty, type DrawLayout } from "./layout.js";
 
 export interface Form1099SAParties {
   payerStreet: string;
@@ -66,36 +65,30 @@ export function cell(
 export const grayCell = (ctx: Ctx, xPos: number, yPos: number, xEnd: number, yEnd: number) =>
   drawBox(ctx, xPos, yPos, xEnd - xPos, yEnd - yPos, { fill: GRAY });
 
-export const value = (ctx: Ctx, text: string, xPos: number, yPos: number, field?: string) =>
-  drawText(ctx, text, xPos + 8, yPos, { size: 9, field });
+export const value = (ctx: Ctx, text: string, xPos: number, yPos: number) =>
+  drawText(ctx, text, xPos + 8, yPos, { size: 9 });
 
 /* A money box: "$" at the bottom left as on the form, then the amount; blank when the fact has none. */
-export function moneyValue(
-  ctx: Ctx,
-  amount: number | undefined,
-  xPos: number,
-  yBottom: number,
-  field?: string,
-) {
+export function moneyValue(ctx: Ctx, amount: number | undefined, xPos: number, yBottom: number) {
   drawText(ctx, "$", xPos + 4, yBottom - 10, { size: 8 });
-  if (amount !== undefined) value(ctx, fmtMoney(amount), xPos + 4, yBottom - 11, field);
+  if (amount !== undefined) value(ctx, fmtMoney(amount), xPos + 4, yBottom - 11);
 }
 
-export function checkbox(ctx: Ctx, xPos: number, yPos: number, checked: boolean, field?: string) {
+export function checkbox(ctx: Ctx, xPos: number, yPos: number, checked: boolean) {
   drawBox(ctx, xPos, yPos, 8, 8);
-  if (checked) drawText(ctx, "X", xPos + 1.5, yPos + 0.5, { size: 8, bold: true, field });
+  if (checked) drawText(ctx, "X", xPos + 1.5, yPos + 0.5, { size: 8, bold: true });
 }
 
-/* The name, street and city lines of the recipient, in the cell’s two labeled rows. */
+/* The name, street and city lines of one party, in the cell's two labeled rows. */
 export function drawNameAndAddress(
   ctx: Ctx,
   xPos: number,
   yPos: number,
   lines: { name: string; street: string; cityStateZip: string },
 ) {
-  value(ctx, lines.name, xPos, yPos + 14, "recipient.name");
+  value(ctx, lines.name, xPos, yPos + 14);
   drawText(ctx, "Street address (including apt. no.)", xPos + 4, yPos + 37, LABEL);
-  value(ctx, lines.street, xPos, yPos + 46, "recipient.street");
+  value(ctx, lines.street, xPos, yPos + 46);
   drawText(
     ctx,
     "City or town, state or province, country, and ZIP or foreign postal code",
@@ -103,7 +96,7 @@ export function drawNameAndAddress(
     yPos + 62,
     LABEL,
   );
-  value(ctx, lines.cityStateZip, xPos, yPos + 71, "recipient.cityStateZip");
+  value(ctx, lines.cityStateZip, xPos, yPos + 71);
 }
 
 /* Lines of text that end at the page's right edge, as in the form's right column. */
@@ -187,18 +180,13 @@ function drawParties(ctx: Ctx, sa: HsaDistributionFactValue, parties: Form1099SA
     "TRUSTEE’S/PAYER’S name, street address, city or town, state or province, country, ZIP " +
       "or foreign postal code, and telephone number",
   );
-  drawParty(
-    ctx,
-    "issuer",
-    X_LEFT + 8,
-    Y_TOP + 26,
-    [sa.payerName, parties.payerStreet, parties.payerCityStateZip, parties.payerPhone],
-    { lineHeight: 11 },
+  [sa.payerName, parties.payerStreet, parties.payerCityStateZip, parties.payerPhone].forEach(
+    (line, index) => value(ctx, line, X_LEFT, Y_TOP + 26 + index * 11),
   );
   cell(ctx, X_LEFT, Y_ROW_2, X_TIN_SPLIT, Y_NAME, "PAYER’S TIN");
-  value(ctx, sa.payerTin ?? "", X_LEFT, Y_ROW_2 + 13, "issuer.tin");
+  value(ctx, sa.payerTin ?? "", X_LEFT, Y_ROW_2 + 13);
   cell(ctx, X_TIN_SPLIT, Y_ROW_2, X_BOXES, Y_NAME, "RECIPIENT’S TIN");
-  value(ctx, parties.recipientTin, X_TIN_SPLIT, Y_ROW_2 + 13, "recipient.tin");
+  value(ctx, parties.recipientTin, X_TIN_SPLIT, Y_ROW_2 + 13);
   cell(ctx, X_LEFT, Y_NAME, X_BOXES, Y_ACCOUNT, "RECIPIENT’S name");
   drawNameAndAddress(ctx, X_LEFT, Y_NAME, {
     name: parties.recipientName,
@@ -213,18 +201,18 @@ const ACCOUNT_TYPES: HsaDistributionFactValue["box5"][] = ["HSA", "Archer MSA", 
 function drawBoxes(ctx: Ctx, sa: HsaDistributionFactValue) {
   grayCell(ctx, X_BOXES, Y_TOP, X_NAME_CELL, Y_ROW_2);
   cell(ctx, X_BOXES, Y_ROW_2, X_NAME_CELL, Y_NAME, "1 Gross distribution");
-  moneyValue(ctx, sa.box1, X_BOXES, Y_NAME, "box1");
+  moneyValue(ctx, sa.box1, X_BOXES, Y_NAME);
   cell(ctx, X_NAME_CELL, Y_ROW_2, X_GRID_END, Y_NAME, "2 Earnings on excess cont.");
-  moneyValue(ctx, sa.box2, X_NAME_CELL, Y_NAME, "box2");
+  moneyValue(ctx, sa.box2, X_NAME_CELL, Y_NAME);
   cell(ctx, X_BOXES, Y_NAME, X_NAME_CELL, Y_BOX_5, "3 Distribution code");
-  value(ctx, sa.box3, X_BOXES, Y_NAME + 20, "box3");
+  value(ctx, sa.box3, X_BOXES, Y_NAME + 20);
   cell(ctx, X_NAME_CELL, Y_NAME, X_GRID_END, Y_BOX_5, "4 FMV on date of death");
-  moneyValue(ctx, sa.box4, X_NAME_CELL, Y_BOX_5, "box4");
+  moneyValue(ctx, sa.box4, X_NAME_CELL, Y_BOX_5);
   cell(ctx, X_BOXES, Y_BOX_5, X_NAME_CELL, Y_ACCOUNT, "5");
   ACCOUNT_TYPES.forEach((type, index) => {
     const yRow = Y_BOX_5 + 4 + index * 15;
     drawText(ctx, type, X_BOXES + 14, yRow + 1, { size: 6.5 });
-    checkbox(ctx, X_BOXES + 52, yRow, sa.box5 === type, "box5");
+    checkbox(ctx, X_BOXES + 52, yRow, sa.box5 === type);
   });
   grayCell(ctx, X_NAME_CELL, Y_BOX_5, X_GRID_END, Y_ACCOUNT);
   grayCell(ctx, X_BOXES, Y_ACCOUNT, X_GRID_END, Y_END);
@@ -245,46 +233,16 @@ function drawTitleAndCopy(ctx: Ctx) {
 }
 
 /* Prints only what the fact holds: a box the fact leaves out prints blank. */
-function drawForm(
-  ctx: Ctx,
-  sa: HsaDistributionFactValue,
-  parties: Form1099SAParties,
-  year: number,
-) {
-  drawParties(ctx, sa, parties);
-  drawBoxes(ctx, sa);
-  drawFormName(ctx, { omb: "OMB No. 1545-1517", number: "1099-SA", year });
-  drawTitleAndCopy(ctx);
-  drawEdges(ctx, { number: "1099-SA", url: "www.irs.gov/Form1099SA" });
-}
-
-export const form1099SALayout: DrawLayout<HsaDistributionFactValue> = (
-  ctx,
-  sa,
-  { issuer, recipient },
-  taxYear,
-) =>
-  drawForm(
-    ctx,
-    sa,
-    {
-      payerStreet: issuer.street,
-      payerCityStateZip: issuer.cityStateZip,
-      payerPhone: issuer.phone ?? "",
-      recipientName: recipient.name,
-      recipientTin: recipient.tin,
-      recipientStreet: recipient.street,
-      recipientCityStateZip: recipient.cityStateZip,
-    },
-    taxYear,
-  );
-
 export async function form1099SAPdf(
   sa: HsaDistributionFactValue,
   parties: Form1099SAParties,
   year: number,
 ): Promise<Uint8Array> {
   const { doc, ctx } = await newFormPage();
-  drawForm(ctx, sa, parties, year);
+  drawParties(ctx, sa, parties);
+  drawBoxes(ctx, sa);
+  drawFormName(ctx, { omb: "OMB No. 1545-1517", number: "1099-SA", year });
+  drawTitleAndCopy(ctx);
+  drawEdges(ctx, { number: "1099-SA", url: "www.irs.gov/Form1099SA" });
   return doc.save();
 }
