@@ -1,7 +1,7 @@
 /*
- * An IRA or plan custodian's statement in place of Form 1099-R: one row for each
- * distribution, with the less common boxes under it. A dark band, small type,
- * no grid. The samples it was compared with are in README.md.
+ * An IRA or plan custodian's statement in place of Form 1099-R: a dark band, then
+ * a block for each distribution with every box in two lists of dotted lines.
+ * The samples it was compared with are in README.md.
  */
 
 import { rgb } from "@cantoo/pdf-lib";
@@ -11,7 +11,6 @@ import {
   drawBox,
   drawLine,
   drawText,
-  drawTextCenter,
   drawTextRight,
   drawWrapped,
   fmtMoney,
@@ -20,7 +19,7 @@ import {
 } from "./draw.js";
 import type { Distribution, PrintedDistribution } from "./form1099R.js";
 import type { DocumentParties, DrawLayout } from "./layout.js";
-import { drawFitted, drawParts, maskTin } from "./printing.js";
+import { drawFitted, maskTin } from "./printing.js";
 
 const NAVY = rgb(0.11, 0.2, 0.36);
 const PALE = rgb(0.92, 0.94, 0.97);
@@ -28,50 +27,49 @@ const WHITE = rgb(1, 1, 1);
 
 const X_LEFT = 36;
 const X_END = 576;
-const Y_BOTTOM = 690;
+const Y_BOTTOM = 706;
 
-type Column = { xEnd: number; box: string; title: string } & (
-  | { kind: "amount"; key: "box1" | "box2a" | "box4" | "box14" | "box16" }
-  | { kind: "text"; key: "box7" | "box15" }
-  | { kind: "check"; key: "taxableAmountNotDetermined" | "totalDistribution" | "box7IraSepSimple" }
-);
+/* A line of a list: the box number, its label and where its value is. */
+type Line = [box: string, label: string, field: string];
 
-const COLUMNS: Column[] = [
-  { xEnd: 118, box: "1", title: "Gross distribution", kind: "amount", key: "box1" },
-  { xEnd: 182, box: "2a", title: "Taxable amount", kind: "amount", key: "box2a" },
-  {
-    xEnd: 222,
-    box: "2b",
-    title: "Taxable amt. not determined",
-    kind: "check",
-    key: "taxableAmountNotDetermined",
-  },
-  { xEnd: 258, box: "2b", title: "Total distrib.", kind: "check", key: "totalDistribution" },
-  { xEnd: 322, box: "4", title: "Federal tax withheld", kind: "amount", key: "box4" },
-  { xEnd: 354, box: "7", title: "Distrib. code(s)", kind: "text", key: "box7" },
-  { xEnd: 390, box: "7", title: "IRA/SEP/ SIMPLE", kind: "check", key: "box7IraSepSimple" },
-  { xEnd: 446, box: "14", title: "State tax withheld", kind: "amount", key: "box14" },
-  { xEnd: 510, box: "15", title: "State/Payer's state no.", kind: "text", key: "box15" },
-  { xEnd: X_END, box: "16", title: "State distribution", kind: "amount", key: "box16" },
+const LEFT: Line[] = [
+  ["1", "Gross distribution", "box1"],
+  ["2a", "Taxable amount", "box2a"],
+  ["2b", "Taxable amount not determined", "box2b.taxableAmountNotDetermined"],
+  ["", "Total distribution", "box2b.totalDistribution"],
+  ["3", "Capital gain (included in box 2a)", "box3"],
+  ["4", "Federal income tax withheld", "box4"],
+  ["5", "Employee/designated Roth contrib. or insurance", "box5"],
+  ["6", "Net unrealized appreciation in securities", "box6"],
+  ["7", "Distribution code(s)", "box7"],
+  ["", "IRA/SEP/SIMPLE", "box7IraSepSimple"],
+  ["8", "Other", "box8"],
+  ["", "Other, percentage", "box8Percent"],
 ];
-
-const DETAILS: Array<[key: keyof Distribution, label: string]> = [
-  ["planName", "Plan"],
-  ["box3", "Box 3 Capital gain (included in box 2a)"],
-  ["box5", "Box 5 Employee contributions/Roth contributions/insurance premiums"],
-  ["box6", "Box 6 Net unrealized appreciation in employer's securities"],
-  ["box8", "Box 8 Other"],
-  ["box8Percent", "Box 8 Share of the annuity contract"],
-  ["box9a", "Box 9a Your percentage of total distribution"],
-  ["box9b", "Box 9b Total employee contributions"],
-  ["box10", "Box 10 Amount allocable to IRR within 5 years"],
-  ["box11", "Box 11 1st year of designated Roth contributions"],
-  ["box12", "Box 12 FATCA filing requirement"],
-  ["box13", "Box 13 Date of payment"],
-  ["box17", "Box 17 Local tax withheld"],
-  ["box18", "Box 18 Name of locality"],
-  ["box19", "Box 19 Local distribution"],
+const RIGHT: Line[] = [
+  ["9a", "Your percentage of total distribution", "box9a"],
+  ["9b", "Total employee contributions", "box9b"],
+  ["10", "Amount allocable to IRR within 5 years", "box10"],
+  ["11", "1st year of designated Roth contributions", "box11"],
+  ["12", "FATCA filing requirement", "box12"],
+  ["13", "Date of payment", "box13"],
+  ["14", "State tax withheld", "box14"],
+  ["15", "State/Payer's state no.", "box15"],
+  ["16", "State distribution", "box16"],
+  ["17", "Local tax withheld", "box17"],
+  ["18", "Name of locality", "box18"],
+  ["19", "Local distribution", "box19"],
 ];
+const CHECKBOXES = [
+  "box2b.taxableAmountNotDetermined",
+  "box2b.totalDistribution",
+  "box7IraSepSimple",
+  "box12",
+];
+const PERCENTAGES = ["box8Percent", "box9a"];
+
+const LINE = 11;
+const BLOCK = 34 + LEFT.length * LINE;
 
 /* What the codes of box 7 mean, in short. */
 const CODES: Record<string, string> = {
@@ -93,13 +91,18 @@ const CODES: Record<string, string> = {
   T: "Roth IRA distribution, exception applies",
 };
 
-const isPercent = (key: string) => key === "box8Percent" || key === "box9a";
+type Value = string | number | boolean | undefined;
 
-function detailText(key: string, value: string | number | boolean): string {
-  if (typeof value === "boolean") return "X";
-  if (typeof value === "string") return value;
-  if (isPercent(key)) return `${value}%`;
-  return key === "box11" ? String(value) : fmtMoney(value);
+function valueOf(form: Distribution, field: string): Value {
+  const [, inside] = field.split(".");
+  if (inside === undefined) return form[field as keyof Distribution] as Value;
+  return form.box2b?.[inside as keyof NonNullable<Distribution["box2b"]>];
+}
+
+function textOf(field: string, value: Value): string {
+  if (typeof value !== "number") return String(value ?? "");
+  if (PERCENTAGES.includes(field)) return `${value}%`;
+  return field === "box11" ? String(value) : `$${fmtMoney(value)}`;
 }
 
 function drawBand(ctx: Ctx, payerName: string, taxYear: number) {
@@ -110,12 +113,23 @@ function drawBand(ctx: Ctx, payerName: string, taxYear: number) {
     color: WHITE,
     field: "issuer.name",
   });
-  drawTextRight(ctx, `${taxYear} Tax Reporting Statement`, X_END, 13, {
+  drawTextRight(ctx, `${taxYear} Retirement Tax Statement`, X_END, 13, {
     size: 11,
     bold: true,
     color: WHITE,
   });
   drawTextRight(ctx, "Form 1099-R", X_END, 27, { size: 9, color: WHITE });
+}
+
+function drawCheck(
+  ctx: Ctx,
+  xPos: number,
+  yPos: number,
+  checked: boolean | undefined,
+  field: string,
+) {
+  drawBox(ctx, xPos, yPos, 7.5, 7.5);
+  if (checked === true) drawText(ctx, "X", xPos + 1.4, yPos + 0.3, { size: 7, bold: true, field });
 }
 
 function drawParties(ctx: Ctx, form: PrintedDistribution, parties: DocumentParties) {
@@ -151,18 +165,7 @@ function drawParties(ctx: Ctx, form: PrintedDistribution, parties: DocumentParti
   drawCheck(ctx, 556, 131, form.corrected, "corrected");
 }
 
-function drawCheck(
-  ctx: Ctx,
-  xPos: number,
-  yPos: number,
-  checked: boolean | undefined,
-  field: string,
-) {
-  drawBox(ctx, xPos, yPos, 7.5, 7.5);
-  if (checked === true) drawText(ctx, "X", xPos + 1.4, yPos + 0.3, { size: 7, bold: true, field });
-}
-
-function drawTableHead(ctx: Ctx, yPos: number): number {
+function drawTitle(ctx: Ctx, yPos: number) {
   drawText(
     ctx,
     "Distributions From Pensions, Annuities, Retirement or Profit-Sharing Plans, IRAs, Insurance Contracts, etc.",
@@ -170,65 +173,56 @@ function drawTableHead(ctx: Ctx, yPos: number): number {
     yPos,
     { size: 9, bold: true, color: NAVY },
   );
-  const note = "OMB No. 1545-0119.  Copy B, for the recipient.  Substitute statement.";
-  drawText(ctx, note, X_LEFT, yPos + 12, { size: 7 });
-  let xPos = X_LEFT + 14;
-  for (const { xEnd, box, title } of COLUMNS) {
-    const center = (xPos + xEnd) / 2 + 2;
-    drawTextCenter(ctx, `Box ${box}`, center, yPos + 28, { size: 6.5, bold: true });
-    const words = title.split(" ");
-    const half = Math.ceil(words.length / 2);
-    [words.slice(0, half), words.slice(half)].forEach((line, index) =>
-      drawTextCenter(ctx, line.join(" "), center, yPos + 36 + index * 7, { size: 5.8 }),
-    );
-    xPos = xEnd;
-  }
-  drawLine(ctx, X_LEFT, yPos + 52, X_END, yPos + 52, { thickness: 1.2 });
-  return yPos + 54;
+  drawText(ctx, "Copy B, for the recipient. Substitute statement.", X_LEFT, yPos + 12, { size: 7 });
+  drawTextRight(ctx, "OMB No. 1545-0119", X_END, yPos + 12, { size: 7 });
 }
 
-/* The boxes that have no column, three to a line. */
-function detailLines(ctx: Ctx, form: Distribution, path: string) {
-  const lines: Array<Array<{ text: string; field?: string }>> = [];
-  let width = Infinity;
-  for (const [key, label] of DETAILS) {
-    const value = form[key] as string | number | boolean | undefined;
-    if (value === undefined || value === false) continue;
-    const parts = [
-      { text: `${label}  ` },
-      { text: detailText(key, value), field: `${path}${key}` },
-      { text: "      " },
-    ];
-    const added = parts.reduce((sum, { text }) => sum + widthOf(ctx.reg, text, 7), 0);
-    if (width + added > X_END - X_LEFT - 14) {
-      lines.push([]);
-      width = 0;
-    }
-    lines[lines.length - 1].push(...parts);
-    width += added;
-  }
-  return lines;
-}
-
-function drawDistribution(ctx: Ctx, form: Distribution, path: string, index: number, yPos: number) {
-  drawText(ctx, String(index + 1), X_LEFT + 2, yPos + 5, { size: 8.5, bold: true });
-  let xPos = X_LEFT + 14;
-  for (const column of COLUMNS) {
-    const { xEnd, kind, key } = column;
-    const center = (xPos + xEnd) / 2 + 2;
-    if (kind === "check") {
-      const [checked, field] =
-        key === "box7IraSepSimple" ? [form[key], key] : [form.box2b?.[key], `box2b.${key}`];
-      drawCheck(ctx, center - 4, yPos + 5, checked, `${path}${field}`);
+/* 4   Federal income tax withheld ........ $2,400.00 */
+function drawLines(
+  ctx: Ctx,
+  lines: Line[],
+  form: Distribution,
+  path: string,
+  [xPos, yPos]: [number, number],
+) {
+  const xEnd = xPos + 252;
+  lines.forEach(([box, label, field], index) => {
+    const yLine = yPos + index * LINE;
+    const value = valueOf(form, field);
+    /* The two amounts a reader looks for first. */
+    const bold = field === "box1" || field === "box4";
+    const font = bold ? ctx.bold : ctx.reg;
+    drawText(ctx, box, xPos, yLine, { size: 7.5, bold });
+    drawText(ctx, label, xPos + 16, yLine, { size: 7.5, bold });
+    let width = 7.5;
+    if (CHECKBOXES.includes(field)) {
+      drawCheck(ctx, xEnd - width, yLine - 0.5, value === true, `${path}${field}`);
     } else {
-      const value = form[key];
-      const text = typeof value === "number" ? fmtMoney(value) : (value ?? "");
-      const style = { size: 8.5, field: `${path}${key}`, bold: key === "box7" };
-      if (key === "box7") drawTextCenter(ctx, text, center, yPos + 5, style);
-      else drawFitted(ctx, text, xPos + 4, yPos + 5, xEnd - xPos - 4, { ...style, right: true });
+      const text = textOf(field, value);
+      const style = { size: 8.5, bold, right: true, field: `${path}${field}` };
+      drawFitted(ctx, text, xEnd - 92, yLine - 1, 92, style);
+      width = Math.min(widthOf(font, text, 8.5), 92);
     }
-    xPos = xEnd;
+    const xDots = xEnd - width - 3;
+    const room = xDots - (xPos + 19 + widthOf(font, label, 7.5));
+    const dots = Math.floor(room / widthOf(ctx.reg, ".", 6));
+    if (dots > 2) drawTextRight(ctx, ".".repeat(dots), xDots, yLine + 1.5, { size: 6 });
+  });
+}
+
+/* One distribution: a Form 1099-R of its own. */
+function drawDistribution(ctx: Ctx, form: Distribution, path: string, title: string, yPos: number) {
+  const height = BLOCK - 8;
+  drawBox(ctx, X_LEFT, yPos, X_END - X_LEFT, 14, { fill: PALE, borderWidth: 0 });
+  drawBox(ctx, X_LEFT, yPos, X_END - X_LEFT, height, { borderWidth: 0.8, borderColor: NAVY });
+  drawText(ctx, title, X_LEFT + 6, yPos + 3, { size: 8, bold: true });
+  if (form.planName !== undefined) {
+    drawText(ctx, "Plan", 150, yPos + 3.5, { size: 7.5 });
+    drawFitted(ctx, form.planName, 172, yPos + 3, 398, { size: 8, field: `${path}planName` });
   }
+  drawLine(ctx, 306, yPos + 14, 306, yPos + height);
+  drawLines(ctx, LEFT, form, path, [X_LEFT + 6, yPos + 20]);
+  drawLines(ctx, RIGHT, form, path, [316, yPos + 20]);
 }
 
 /* The codes on this statement, each with its meaning. */
@@ -236,16 +230,15 @@ function drawLegend(ctx: Ctx, forms: Distribution[], yPos: number) {
   const codes = [...new Set(forms.flatMap(({ box7 }) => box7.split("")))].filter(
     (code) => code in CODES,
   );
-  const meanings = codes.map((code) => `${code} = ${CODES[code]}`).join(";  ");
   const width = X_END - X_LEFT;
   let yLine = yPos;
-  if (codes.length > 0)
-    yLine =
-      drawWrapped(ctx, `Box 7 codes on this statement:  ${meanings}.`, X_LEFT, yPos, width, {
-        size: 7.5,
-      }) + 6;
+  if (codes.length > 0) {
+    const meanings = codes.map((code) => `${code} = ${CODES[code]}`).join(";  ");
+    const legend = `Box 7 codes on this statement:  ${meanings}.`;
+    yLine = drawWrapped(ctx, legend, X_LEFT, yPos, width, { size: 7.5 }) + 4;
+  }
   const notice =
-    "Report this income on your federal tax return. If this statement shows federal income tax withheld in box 4, attach this copy to your return. This information is being furnished to the IRS. Each numbered line is a separate Form 1099-R.";
+    "Report this income on your federal tax return. If this statement shows federal income tax withheld in box 4, attach this copy to your return. This information is being furnished to the IRS. Each block above is a separate Form 1099-R.";
   drawWrapped(ctx, notice, X_LEFT, yLine, width, { size: 7.5 });
 }
 
@@ -258,27 +251,18 @@ export const distributionCustodian: DrawLayout<PrintedDistribution> = (
   const forms: Distribution[] = [form, ...(form.more ?? [])];
   drawBand(ctx, form.payerName, taxYear);
   drawParties(ctx, form, parties);
-  let yPos = drawTableHead(ctx, 162);
-  const newPage = () => {
-    ctx.page = ctx.page.doc.addPage([PAGE_W, PAGE_H]);
-    drawBand(ctx, form.payerName, taxYear);
-  };
+  drawTitle(ctx, 160);
+  let yPos = 184;
   forms.forEach((distribution, index) => {
-    const path = index === 0 ? "" : `more.${index - 1}.`;
-    const details = detailLines(ctx, distribution, path);
-    const height = 20 + details.length * 10;
-    if (yPos + height > Y_BOTTOM) {
-      newPage();
-      yPos = drawTableHead(ctx, 62);
+    if (yPos + BLOCK > Y_BOTTOM) {
+      ctx.page = ctx.page.doc.addPage([PAGE_W, PAGE_H]);
+      drawBand(ctx, form.payerName, taxYear);
+      yPos = 62;
     }
-    if (index % 2 === 1)
-      drawBox(ctx, X_LEFT, yPos, X_END - X_LEFT, height, { fill: PALE, borderWidth: 0 });
-    drawDistribution(ctx, distribution, path, index, yPos);
-    details.forEach((parts, line) =>
-      drawParts(ctx, parts, X_LEFT + 14, yPos + 18 + line * 10, { size: 7 }),
-    );
-    yPos += height;
+    const path = index === 0 ? "" : `more.${index - 1}.`;
+    const title = `Distribution ${index + 1} of ${forms.length}`;
+    drawDistribution(ctx, distribution, path, title, yPos);
+    yPos += BLOCK;
   });
-  drawLine(ctx, X_LEFT, yPos + 1, X_END, yPos + 1);
-  drawLegend(ctx, forms, yPos + 12);
+  drawLegend(ctx, forms, yPos + 2);
 };

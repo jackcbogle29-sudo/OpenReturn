@@ -214,7 +214,7 @@ function drawAmounts(ctx: Ctx, { form, path }: Slip) {
     "5 Employee contributions/ Designated Roth contributions or insurance premiums",
     contributions,
     `${path}box5`,
-    fitLines(ctx.reg, contributions, 45, VALUE.size).size,
+    fitLines(ctx.reg, contributions, 42, VALUE.size).size,
   );
   amountCell(4, 1, "6 Net unrealized appreciation in employer’s securities", "box6");
   amountCell(6, 1, "9b Total employee contributions", "box9b");
