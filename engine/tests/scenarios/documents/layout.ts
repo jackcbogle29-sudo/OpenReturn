@@ -15,7 +15,8 @@ export interface PrintedAddress {
 
 /* What a document prints that its value object does not hold. */
 export interface DocumentParties {
-  issuer: PrintedAddress;
+  /* The number is here only for a form whose fact holds none. */
+  issuer: PrintedAddress & { tin?: string };
   recipient: PrintedAddress & { name: string; tin: string };
   accountNumber?: string;
 }
@@ -27,6 +28,24 @@ export type DrawLayout<Value> = (
   parties: DocumentParties,
   taxYear: number,
 ) => void;
+
+/* The name and address lines of one party, each recorded under the contract's field. */
+export function drawParty(
+  ctx: Ctx,
+  party: "issuer" | "recipient",
+  xPos: number,
+  yTop: number,
+  lines: Array<string | undefined>,
+  { size = 9, lineHeight = 12 } = {},
+) {
+  const parts = ["name", "street", "cityStateZip", "phone"];
+  lines.forEach((line, index) =>
+    drawText(ctx, line ?? "", xPos, yTop + index * lineHeight, {
+      size,
+      field: `${party}.${parts[index]}`,
+    }),
+  );
+}
 
 const TEST_MARK = "Made-up document for software tests. Not a real person, business or tax form.";
 const GREY = rgb(0.6, 0.6, 0.6);
