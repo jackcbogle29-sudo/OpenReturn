@@ -21,6 +21,8 @@ The documents the IRS and FTB publish, stored by tax year and then by document t
 - The instruction and publication files (PDF or HTML) are **not committed**. `corpus.db` stores them with the extracted text (it ships as a release asset), and `npm run corpus -- sync` restores or downloads a file when it has to ingest. A source file or `*.canonical.txt` next to a sidecar is a gitignored build file.
 - `tax-table.source.*`: the published tax table. `form-engine ingest-*-tax-table` parses it into the engine's `src/data/`.
 
+`2024/` holds only blank forms. The test families' last-year returns are drawn on them (`engine/tests/scenarios/families/return2024.ts`). The engine fills no 2024 form, and the app's runtime copy leaves them out (`cade/scripts/syncSources.ts`).
+
 Files we generate do not go here. A form's `catalog.json` sits next to its bindings in `engine/src/<relativeDir>/`.
 
 For a new tax year, add a `<year>/` folder. For a new state, add `<year>/forms/state/<st>/` (and `<year>/publications/state/<st>/` for its publications).
