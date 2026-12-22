@@ -5,17 +5,30 @@ import { rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 export const PAGE_W = 612; // US Letter, points
 export const PAGE_H = 792;
 
+/* One value as it was drawn: the truth for a scan or a photo made from the page. */
+export interface DrawnValue {
+  /** Path in the value object: "box1", "box12.0.amount". */
+  field: string;
+  text: string;
+  /** From 1. */
+  page: number;
+  /** Points, from the top left of the page. Height is the capitals only. */
+  box: [x: number, y: number, width: number, height: number];
+}
+
 export interface Ctx {
   page: PDFPage;
   reg: PDFFont;
   bold: PDFFont;
   italic: PDFFont;
+  /** When present, drawText() adds each text that names its field. */
+  drawn?: DrawnValue[];
 }
 
 export const BLACK = rgb(0, 0, 0);
 export const SHADE = rgb(0.93, 0.95, 0.97);
 
-type TextOpts = { size?: number; bold?: boolean; italic?: boolean };
+type TextOpts = { size?: number; bold?: boolean; italic?: boolean; field?: string };
 
 /* ty() turns a y-down coordinate (top of the em-box) into pdf-lib's bottom-up baseline. */
 export function ty(yTopDown: number, fontSize = 0): number {
@@ -44,8 +57,17 @@ export function drawText(
   yTopDown: number,
   opts: TextOpts & { color?: ReturnType<typeof rgb> } = {},
 ) {
-  const { size = 9, color = BLACK } = opts;
-  ctx.page.drawText(str, { x: xPos, y: ty(yTopDown, size), size, font: fontOf(ctx, opts), color });
+  const { size = 9, color = BLACK, field } = opts;
+  const font = fontOf(ctx, opts);
+  ctx.page.drawText(str, { x: xPos, y: ty(yTopDown, size), size, font, color });
+  if (field === undefined || str === "" || ctx.drawn === undefined) return;
+  const capitals = size * 0.72;
+  ctx.drawn.push({
+    field,
+    text: str,
+    page: ctx.page.doc.getPages().indexOf(ctx.page) + 1,
+    box: [xPos, yTopDown + size - capitals, widthOf(font, str, size), capitals],
+  });
 }
 
 export function drawTextRight(
