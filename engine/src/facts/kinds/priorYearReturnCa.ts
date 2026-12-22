@@ -125,18 +125,28 @@ export interface PriorYearEntityCarryoversFactValue {
   businesses?: PriorYearBusinessCarryover[];
 }
 
+/** A payer as last year's return prints it: one entry for each printed row or form. */
+export interface PriorYearPayer {
+  name: string;
+  /** The amount next to the name. */
+  amount?: number;
+  /** Only where the page prints one: a Form W-2 or 1099-R copy. */
+  ein?: string;
+}
+
 /**
- * Lightweight 2024 payer/activity map used by Cade as an intake organizer
- * ("Last year you had interest from Goldman Sachs and a household employee...").
+ * Who paid the taxpayer in 2024, and the 2024 activities. This year's documents are
+ * held against it: a payer with no form this year may be a form that is missing.
  */
 export interface PriorYearRecurringSourcesFactValue {
   returnYear: number;
-  w2Employers?: string[];
-  interestPayers?: string[];
-  dividendPayers?: string[];
-  retirementPayers?: string[];
-  childcareProviders?: string[];
-  mortgageLenders?: string[];
+  /** Form W-2 box 1. Form 1040 names no employer, so only a packet with the copies has them. */
+  w2Employers?: PriorYearPayer[];
+  interestPayers?: PriorYearPayer[];
+  dividendPayers?: PriorYearPayer[];
+  /** Form 1099-R box 1, from copies in the packet. */
+  retirementPayers?: PriorYearPayer[];
+  childcareProviders?: PriorYearPayer[];
   hasHouseholdEmployee?: boolean;
   hasForeignAccounts?: boolean;
   /** Form codes detected in the uploaded 2024 return packet. */

@@ -190,9 +190,18 @@ describe("buildPriorYearTaxFacts", () => {
               },
             ],
             businesses: [],
-            interestPayers: ["Sierra Savings Bank"],
-            dividendPayers: ["Capitol Brokerage"],
+            interestPayers: [
+              { name: "Sierra Savings Bank", amount: 1_240 },
+              { name: "Sierra Savings Bank", amount: 310 },
+              { name: " ", amount: 1_550 },
+            ],
+            dividendPayers: [{ name: "Capitol Brokerage", amount: 0 }],
             childcareProviders: [],
+            w2Employers: [
+              { name: "State of California", ein: "00-0000101", amount: 210_563.4 },
+              { name: "STATE OF CALIFORNIA", ein: "", amount: 210_563.4 },
+            ],
+            retirementPayers: [{ name: "Delta Pension Plan", ein: "", amount: 9_000 }],
             hasHouseholdEmployee: "no",
             hasForeignAccounts: "no",
           },
@@ -224,6 +233,20 @@ describe("buildPriorYearTaxFacts", () => {
     expect((form1040?.value as { address?: unknown }).address).toBeUndefined();
     expect(byKey.has(PRIOR_YEAR_RETURN_KEYS.schedule2)).toBe(true);
     expect(byKey.has(PRIOR_YEAR_RETURN_KEYS.entityCarryovers)).toBe(true);
-    expect(byKey.has(PRIOR_YEAR_RETURN_KEYS.recurringSources)).toBe(true);
+    /*
+     * Each printed row stays with its amount: two accounts at one bank are two rows. An amount of 0
+     * was not printed. Two copies of one W-2 are one form.
+     */
+    expect(byKey.get(PRIOR_YEAR_RETURN_KEYS.recurringSources)?.value).toEqual({
+      returnYear: 2024,
+      interestPayers: [
+        { name: "Sierra Savings Bank", amount: 1_240 },
+        { name: "Sierra Savings Bank", amount: 310 },
+      ],
+      dividendPayers: [{ name: "Capitol Brokerage" }],
+      w2Employers: [{ name: "State of California", amount: 210_563.4, ein: "00-0000101" }],
+      retirementPayers: [{ name: "Delta Pension Plan", amount: 9_000 }],
+      formsPresent: ["form_1040", "schedule_2", "schedule_b", "schedule_e"],
+    });
   });
 });

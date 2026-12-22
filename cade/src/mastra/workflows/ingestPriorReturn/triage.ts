@@ -47,6 +47,7 @@ For every page image provided, identify:
 - title: brief form heading printed at the top (e.g. "Form 1040 (2024)", "Schedule E Part I", "Cover Letter")
 
 Use "boilerplate" for cover letters, filing instructions, client summaries with no carryovers, e-file Form 8879 / FTB 8453, payment vouchers (1040-V / 540-ES), privacy notices, and blank pages.
+Use "form_w2" for Form W-2 copies and W-2 summary pages, and "form_1099r" for Form 1099-R copies and 1099-R summary pages.
 Use "carryover_worksheet" for Capital Loss Carryover Worksheets, QBI Loss Tracking, or Carryforward Summary pages.
 Use "basis_worksheet" for Partner Basis Worksheets or Shareholder Basis Worksheets.
 Use "supporting_statement" for numbered CPA supporting statements (e.g. "Statement 1", "Federal Statements").`;
@@ -75,6 +76,8 @@ const GROUP_MAP: Partial<Record<FormCode, ExtractionGroupKind>> = {
   form_8829: "federal_entities",
   form_2441: "federal_entities",
   schedule_h: "federal_entities",
+  form_w2: "federal_entities",
+  form_1099r: "federal_entities",
   basis_worksheet: "federal_entities",
   form_540: "california_core",
   schedule_ca: "california_core",

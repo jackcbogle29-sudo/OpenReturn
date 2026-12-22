@@ -22,7 +22,12 @@ import { runPriorReturnIngestFromBytes } from "../../src/mastra/workflows/ingest
 import { modelsFromArgs, useModel, type EvalModel } from "../lib/models";
 import { freshScope } from "../lib/scope";
 import "../lib/tempDb";
-import { loadPriorYearCases, type PriorYearEvalCase, type PriorYearEvalTier } from "./cases";
+import {
+  loadPriorYearCases,
+  type PriorYearEvalCase,
+  type PriorYearEvalExpectations,
+  type PriorYearEvalTier,
+} from "./cases";
 
 const REPO = path.resolve(__dirname, "../../..");
 const DEFAULT_OUT_DIR = path.join(REPO, ".scratch/evals/prior-year");
@@ -74,6 +79,17 @@ function scoreMeta(
       dep.firstName?.toLowerCase().includes(name.toLowerCase()),
     );
     checkEqual(checks, `dependent.${name}`, true, found);
+  }
+  const payersInWords = (rows: ReadonlyArray<{ name: string; amount?: number }> = []) =>
+    rows
+      .map(({ name, amount }) => `${name.toLowerCase()}: ${amount}`)
+      .sort()
+      .join("; ");
+  for (const list of Object.keys(exp.payers ?? {}) as Array<
+    keyof NonNullable<PriorYearEvalExpectations["payers"]>
+  >) {
+    const [expected, read] = [exp.payers?.[list], recurring?.[list]];
+    checkEqual(checks, `payers.${list}`, payersInWords(expected), payersInWords(read));
   }
   for (const formCode of exp.mustDetectForms ?? []) {
     checkEqual(checks, `triage.${formCode}`, true, formsDetected.includes(formCode));

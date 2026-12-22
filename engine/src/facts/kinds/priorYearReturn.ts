@@ -77,6 +77,8 @@ export interface PriorYearForm1040Lines {
   line3b?: number;
   line4b?: number;
   line5b?: number;
+  /** Social Security benefits before the taxable part (line 6b). */
+  line6a?: number;
   line6b?: number;
   line7?: number;
   line8?: number;
@@ -148,6 +150,8 @@ export interface PriorYearSchedule1FactValue {
   line15?: number;
   line16?: number;
   line17?: number;
+  /** Alimony paid. */
+  line19a?: number;
   line20?: number;
   line21?: number;
   line26?: number;
@@ -192,11 +196,15 @@ export interface PriorYearSchedule2FactValue {
   line21?: number;
 }
 
-/** 2024 Schedule 3 (Form 1040) lines needed by Form 2210 line 8 and Form 8801 line 12. */
+/** 2024 Schedule 3 (Form 1040) lines needed by Form 2210 line 8, Form 8801 line 12 and the comparison of the two years. */
 export interface PriorYearSchedule3FactValue {
   returnYear: number;
   /** Foreign tax credit (Form 8801 line 12 when election without Form 1116). */
   line1?: number;
+  /** Child and dependent care credit (Form 2441). */
+  line2?: number;
+  /** Education credits (Form 8863). */
+  line3?: number;
   line8?: number;
   /** Net premium tax credit (Form 8962) — subtracted on Form 2210 line 8. */
   line9?: number;
