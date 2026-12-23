@@ -143,6 +143,9 @@ do now, (3) a pattern change. Item numbers stay as they were.
   does not have them yet. A business rental with only a carried loss is one
   more business with a loss (`businessLosses.ts`). Form 4835 still sorts into
   no business or nonbusiness part, so line 5 is a gap while it files.
+  The investment interest of a fund that trades counts the same way, at the
+  most it can be: the K-1s' interest and last year's disallowed part, before
+  Form 4952 line 8 limits it (`4952/onScheduleE.ts`).
 
 ## Kind 3: a pattern change
 

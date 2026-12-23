@@ -137,11 +137,24 @@ export function line5bWaits(info: Form8960FilingInfo): boolean {
 }
 
 /*
+ * A K-1's gains, on Form 4797 line 10 or Form 4684 line 34, of a business the
+ * owner works in (k1OtherFormIncome.ts); line 7 names the gap of one that cannot
+ * be placed. A Form 4684 gain is netted on Schedule D: with a capital loss
+ * carried in it is the same gap as the other parts'.
+ */
+function k1Line5b(info: Form8960FilingInfo): number | Unsupported | undefined {
+  const k1s = info.k1OtherFormIncome;
+  if (k1s === undefined || k1s.line5b === 0) return undefined;
+  return k1s.onScheduleD && info.capitalLossCarriedIn ? unsupported(CARRYOVER_GAP) : k1s.line5b;
+}
+
+/*
  * The line: the Form 4797 part (worksheet lines 2(a) and 2(b)), the Form 6252
- * part (line 2(d)), the NUA part (line 2(e)) and, with a fund fact, a QEF's
- * line 7c (worksheet line 2(f), pficLines.ts). Any part's gap makes the line a
- * gap, the fund's first; the line waits while Form 4797 or Form 6252 waits.
- * With no fund fact the line is the three other parts.
+ * part (line 2(d)), the NUA part (line 2(e)), a K-1's gains and, with a fund
+ * fact, a QEF's line 7c (worksheet line 2(f), pficLines.ts). Any part's gap
+ * makes the line a gap, the fund's first; the line waits while Form 4797 or Form
+ * 6252 waits.
+ * With no fund fact the line is the other parts.
  */
 export function line5b(
   form: FormAccessor<Form8960>,
@@ -151,8 +164,9 @@ export function line5b(
   const form6252 = form6252Line5b(info);
   if (form4797 === "waiting" || form6252 === "waiting") return undefined;
   const nua = nuaLine5b(info);
-  const gap = [form4797, form6252, nua].find((part) => typeof part === "object");
-  const sales = gap ?? sumOrBlank(form4797, form6252, nua);
+  const k1s = k1Line5b(info);
+  const gap = [form4797, form6252, nua, k1s].find((part) => typeof part === "object");
+  const sales = gap ?? sumOrBlank(form4797, form6252, nua, k1s);
   if (info.form8621Totals === undefined) return sales;
   const pfic = pficLine5b(form, info, info.form8621Totals);
   if (typeof pfic === "object") return pfic;

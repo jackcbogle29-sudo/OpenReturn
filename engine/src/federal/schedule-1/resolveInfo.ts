@@ -46,6 +46,7 @@ import {
 } from "./adjustments.js";
 import { schedule1Answers } from "./answers.js";
 import type { Schedule1FilingInfo } from "./filingInfo.js";
+import { k1ScheduleOneFallback, k1ScheduleOneIncome } from "./k1Income.js";
 import { remainingLinesInfo } from "./statedLines.js";
 import { resolveStudentLoanInterest } from "./studentLoanInterest.js";
 
@@ -135,6 +136,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
   // irs-8814-inst-2025::sec::line-12::b01: every Form 8814 line 12 goes on line 8z.
   const form8814Line12 = figuredForm8814(form8814Totals(inputs))?.line12 ?? 0;
   const canceledDebt = canceledDebtLine8c(inputs);
+  const k1Income = k1ScheduleOneIncome(inputs);
   const remaining = remainingLinesInfo(inputs);
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_1",
@@ -172,6 +174,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
       form4797Fallback(inputs),
       form4684Fallback(inputs),
       canceledDebt.fallback,
+      k1ScheduleOneFallback(inputs),
       // Schedule F line 34 goes on line 6 (irs-1040sf-inst-2025::sec::line-34::b02).
       {
         rule: "fallback: a farm fact (Schedule F line 34 on line 6)",
@@ -206,6 +209,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
         ...(answers.missingInputs?.["schedule-1"] ?? []),
         ...studentLoan.missing,
         ...canceledDebt.missing,
+        ...new Set([...k1Income.canceledDebt.waitsOn, ...k1Income.portfolio.waitsOn]),
         ...remaining.missing,
         ...(line8lOpen ? [OTHER_INCOME_KEYS.personalPropertyRental] : []),
       ],
@@ -219,6 +223,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
     rtaaPayments,
     gamblingWinnings,
     miscOtherIncome,
+    k1ScheduleOneIncome: k1Income,
     alaskaPermanentFundDividends,
     educatorExpenses,
     educatorExpensesPaid: educatorExpensesPaid(inputs, jointReturn),

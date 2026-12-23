@@ -4,7 +4,7 @@ import { defineForm } from "../../defineForm.js";
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { SSN } from "../../values.js";
 import type { Form4952FilingInfo } from "./filingInfo.js";
-import { line4a, line4b, line5 } from "./incomeLines.js";
+import { line1, line4a, line4b, line5 } from "./incomeLines.js";
 import {
   netCapitalGainFromDispositions,
   netGainFromDispositions,
@@ -21,7 +21,7 @@ export function register(): void {
           ? `${info.taxpayerFirstName} ${info.taxpayerLastName}`
           : undefined,
       "0.header.identifying_number": (_, info) => info.taxpayerSSN,
-      "0.line.1_investment_interest_paid": (_, info) => info.investmentInterestPaid,
+      "0.line.1_investment_interest_paid": (_, info) => line1(info),
       "0.line.2_disallowed_prior_year_interest": (_, info) => info.disallowedInterestCarryover,
       // A subtotal stays blank, not "0", when every addend is blank.
       "0.line.3_total_investment_interest": (form) => {
@@ -103,9 +103,9 @@ export function register(): void {
         return atLeast(0, line3 - line6);
       },
       /*
-       * MANUAL EDIT: An individual enters line 8 on Schedule A line 9. The parts
-       * routed to Form 6198 line 4, Schedule E (royalties) or a non-passive
-       * trade or business are not modeled.
+       * MANUAL EDIT: An individual enters line 8 on Schedule A line 9, and the part
+       * of a fund that trades on Schedule E (onScheduleE.ts). The parts routed to
+       * Form 6198 line 4 or to a royalty on Schedule E are not modeled.
        */
       "0.line.8_investment_interest_deduction": (form) => {
         const line3 = form["0.line.3_total_investment_interest"];

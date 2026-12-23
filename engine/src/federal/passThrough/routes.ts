@@ -26,15 +26,26 @@ import type { ItemType } from "./itemTypes.js";
  * - qbi: the section 199A statement on Form 8995 or 8995-A;
  * - schedule_a_line_11: a cash charitable contribution, with the return's own
  *   cash gifts (another kind of contribution is unsupported there);
- * - schedule_a_line_16: a beneficiary's estate tax deduction;
+ * - schedule_a_line_16: a beneficiary's estate tax deduction, and an expense of
+ *   a partnership or an S corporation that line 16 lists;
  * - schedule_a_excess_deductions: an ended trust's itemized deductions, each on
  *   the Schedule A line its statement names (schedule-a/trustDeductions.ts);
  * - form_1040_line_2a: tax-exempt interest;
  * - form_1040_line_25c: backup withholding, with a copy of the K-1 attached;
  * - form_1040_line_26: estimated tax a trust paid for the beneficiary, which
  *   Form 2210 counts on January 15, 2026 (2210/payments.ts);
- * - form_4952_line_4a: a trust's net investment income, for the part that line
- *   4a does not have yet (4952/otherIncome.ts);
+ * - form_4952_line_1: investment interest expense (4952/k1Items.ts); the part of
+ *   a fund that trades goes on from line 8 to Schedule E;
+ * - form_4952_line_4a: a K-1's investment income or a trust's net investment
+ *   income, for the part that line 4a does not have yet (4952/otherIncome.ts);
+ * - form_4952_line_5: investment expenses, less the ones nobody can deduct;
+ * - form_6781_line_1: a net gain or loss from section 1256 contracts, one row
+ *   for each K-1 (6781/resolveInfo.ts);
+ * - form_4684_line_34: a net gain from involuntary conversions, column (c) of
+ *   Section B Part II (4684/k1Conversions.ts); a net loss is a gap (routing.ts);
+ * - form_4797_line_10: an ordinary gain or loss (4797/k1Gains.ts);
+ * - schedule_1_line_8c, schedule_1_line_8z: canceled debt, and portfolio income
+ *   that has no line of its own (schedule-1/k1Income.ts);
  * - form_7203: an item that only moves the shareholder's basis (Form 7203);
  * - partner_basis: an item that only moves the partner's basis (the Partner's
  *   Basis Worksheet, partnerBasis.ts);
@@ -88,7 +99,14 @@ export type Route =
   | "form_1040_line_2a"
   | "form_1040_line_25c"
   | "form_1040_line_26"
+  | "form_4952_line_1"
   | "form_4952_line_4a"
+  | "form_4952_line_5"
+  | "form_6781_line_1"
+  | "form_4684_line_34"
+  | "form_4797_line_10"
+  | "schedule_1_line_8c"
+  | "schedule_1_line_8z"
   | "form_7203"
   | "partner_basis"
   | "schedule_3_line_1"
@@ -160,6 +178,24 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     undistributed_capital_gains_credit: "schedule_3_line_13a",
     // irs-1120sk1-inst-2025::sec::box-13-credits::b06: code O, "the total you enter on Form 1040 or 1040-SR, line 25c"
     backup_withholding: "form_1040_line_25c",
+    // irs-1120sk1-inst-2025::sec::box-10-other-income-loss::b01: code B, "columns (b)(i), (b)(ii), and (c) of Form 4684 ... line 34"
+    involuntary_conversion_gain: "form_4684_line_34",
+    // irs-1120sk1-inst-2025::sec::box-10-other-income-loss::b02: code C, "Report this amount on Form 6781"
+    section_1256_gain: "form_6781_line_1",
+    // irs-1120sk1-inst-2025::sec::box-12-other-deductions::b08: code H, "Report this amount on Form 4952, line 1"
+    investment_interest_expense: "form_4952_line_1",
+    // irs-1120sk1-inst-2025::sec::box-17-other-information::b01: codes A and B, "Form 4952, line 4a" and "line 5"
+    investment_income: "form_4952_line_4a",
+    investment_expenses: "form_4952_line_5",
+    /*
+     * The kinds of a statement (statementItems.ts): decision passThrough-5;
+     * irs-1040-inst-2025::sec::line-8z::b01; irs-1120sk1-inst-2025::sec::box-12-other-deductions::b11;
+     * a deduction that no individual takes has no line.
+     */
+    trading_income: "schedule_e_part_ii",
+    other_portfolio_income: "schedule_1_line_8z",
+    listed_itemized_deduction: "schedule_a_line_16",
+    nondeductible_portfolio_deduction: "no_line",
   },
   "1065": {
     // irs-1065k1-inst-2025::sec::income-loss::b01, ::b02: column (h), (k), (g) or (i) by participation
@@ -226,6 +262,28 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     undistributed_capital_gains_credit: "schedule_3_line_13a",
     // irs-1065k1-inst-2025::sec::box-15-credits::b07: code O, "the total you enter on Form 1040 or 1040-SR, line 25c"
     backup_withholding: "form_1040_line_25c",
+    // irs-1065k1-inst-2025::sec::box-11-other-income-loss::b01: code B, "columns (b)(i), (b)(ii), and (c) of Form 4684, line 34"
+    involuntary_conversion_gain: "form_4684_line_34",
+    // irs-1065k1-inst-2025::sec::box-11-other-income-loss::b02: code C, "Report this amount on Form 6781"
+    section_1256_gain: "form_6781_line_1",
+    // the same block: code E, "included in your gross income (Schedule 1 (Form 1040), line 8c)"
+    cancellation_of_debt: "schedule_1_line_8c",
+    // irs-1065k1-inst-2025::sec::box-11-other-income-loss::b05 (code L), ::b13 (code R): "Form 4797, Part II, line 10"
+    form_4797_ordinary_gain: "form_4797_line_10",
+    // irs-1065k1-inst-2025::sec::box-13-other-deductions::b08: code H, "Include this amount on Form 4952, line 1"
+    investment_interest_expense: "form_4952_line_1",
+    // irs-1065k1-inst-2025::sec::box-20-other-information::b01: codes A and B, "Form 4952, Part II, line 4a" and "line 5"
+    investment_income: "form_4952_line_4a",
+    investment_expenses: "form_4952_line_5",
+    /*
+     * The kinds of a statement (statementItems.ts): decision passThrough-5;
+     * irs-1040-inst-2025::sec::line-8z::b01; irs-1065k1-inst-2025::sec::box-13-other-deductions::b11.
+     */
+    trading_income: "schedule_e_part_ii",
+    other_portfolio_income: "schedule_1_line_8z",
+    listed_itemized_deduction: "schedule_a_line_16",
+    // irs-1065k1-inst-2025::sec::box-13-other-deductions::b18: code AE, "formerly deductible"; no line
+    nondeductible_portfolio_deduction: "no_line",
   },
   "1041": {
     // irs-1041k1-inst-2025::sec::box-1-interest-income::b01

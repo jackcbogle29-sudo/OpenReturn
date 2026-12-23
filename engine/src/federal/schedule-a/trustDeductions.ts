@@ -1,5 +1,9 @@
 /*
- * A beneficiary's itemized deductions from a Schedule K-1 (Form 1041):
+ * The itemized deductions of a Schedule K-1. A partnership's or an S
+ * corporation's expense that its statement says line 16 lists, such as "Amortizable
+ * bond premium on bonds acquired before October 23, 1986", goes on line 16
+ * (irs-1040sa-inst-2025::sec::other-itemized-deductions-2::b01). A beneficiary's
+ * (Form 1041) are:
  *
  * - box 10, the estate tax on income in respect of a decedent: "You may claim
  *   this amount on line 16 of Schedule A"
@@ -29,7 +33,9 @@ export interface TrustDeductions {
   realEstateTax: number;
   personalPropertyTax: number;
   estateTax: number;
-  /* A trust K-1 with one of these items waits: lines 5, 7, 16 and 17 wait with it. */
+  /* Line 16: each listed expense of a partnership or an S corporation, cents kept. */
+  listedExpenses: Array<{ description: string; amount: number }>;
+  /* A K-1 with one of these items waits: lines 5, 7, 16 and 17 wait with it. */
   waits?: boolean;
   /* An item this file has no line for, or a K-1 that is a gap itself. */
   gap?: string;
@@ -40,6 +46,7 @@ const NONE: TrustDeductions = {
   realEstateTax: 0,
   personalPropertyTax: 0,
   estateTax: 0,
+  listedExpenses: [],
 };
 
 const TAX_KINDS: ReadonlyArray<K1BoxKind | undefined> = [
@@ -58,12 +65,14 @@ function unplacedReason({ entity, item }: ReceivedItem): string {
   return `${entityTitle(entity)}: the excess deductions on termination (box 11 code B) include ${what}, and the engine takes only state income, real estate and personal property taxes from that box.`;
 }
 
-/* The two receipts as Schedule A's amounts. */
-export function trustDeductions(estateTax: Receipt, excess: Receipt): TrustDeductions {
-  const joined = joinReceipts(estateTax, excess);
+/* The two receipts as Schedule A's amounts: the items for line 16, and an ended trust's excess deductions. */
+export function trustDeductions(line16: Receipt, excess: Receipt): TrustDeductions {
+  const joined = joinReceipts(line16, excess);
   if (joined.kind === "waiting") return { ...NONE, waits: true };
   if (joined.kind === "unsupported") return { ...NONE, gap: joined.reason };
   const itemized = excess.kind === "received" ? excess.items : [];
+  const onLine16 = line16.kind === "received" ? line16.items : [];
+  const isEstateTax = ({ item }: ReceivedItem) => item.type === "estate_tax_deduction";
   const total = (items: readonly ReceivedItem[]) => sum(...items.map(({ item }) => item.amount));
   const ofKind = (kind: K1BoxKind) => total(itemized.filter(({ item }) => item.kind === kind));
   const unplaced = itemized.filter(({ item }) => !TAX_KINDS.includes(item.kind));
@@ -71,7 +80,13 @@ export function trustDeductions(estateTax: Receipt, excess: Receipt): TrustDeduc
     stateIncomeTax: ofKind("state_income_tax"),
     realEstateTax: ofKind("real_estate_tax"),
     personalPropertyTax: ofKind("personal_property_tax"),
-    estateTax: estateTax.kind === "received" ? total(estateTax.items) : 0,
+    estateTax: total(onLine16.filter(isEstateTax)),
+    listedExpenses: onLine16
+      .filter((each) => !isEstateTax(each))
+      .map(({ entity, item }) => ({
+        description: item.description ?? `Itemized deduction, ${entity.name}`,
+        amount: item.amount ?? 0,
+      })),
     gap: unplaced.length > 0 ? unplaced.map(unplacedReason).join(" ") : undefined,
   };
 }

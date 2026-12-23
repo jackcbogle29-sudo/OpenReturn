@@ -66,11 +66,67 @@ export const ITEM_TYPES = {
   unrecaptured_section_1250_gain: subset("unrecaptured section 1250 gain"),
   net_section_1231_gain: income("net section 1231 gain (loss)"),
   other_portfolio_income: income("other portfolio income (loss)", true),
+  /*
+   * A net gain or loss from section 1256 contracts, for Form 6781.
+   *
+   * DECISION (2026-12-23, by the author, passThrough-4): portfolio, so a K-1
+   * with a passive business does not make it passive.
+   * - Text A: the K-1's instructions count as portfolio income only what is
+   *   "shown in boxes 5 through 9b and in box 11, code A"
+   *   (irs-1065k1-inst-2025::sec::portfolio-income::b01), and code C is not there.
+   * - Text B: passive activity income leaves out "gain or loss from the
+   *   disposition of property that ... is held for investment"
+   *   (irs-8582-inst-2025::sec::passive-activity-income::b01), and trading for
+   *   the owners' account is not passive
+   *   (irs-1065k1-inst-2025::sec::passive-activity-limitations::b03, item 5).
+   * The engine follows text B, the rule itself; the K-1 states the net amount
+   * apart from its business. A hedge's gain is ordinary and not in the box
+   * (usc-26-2025::sec::s1256::f-3, (B)).
+   */
+  section_1256_gain: income("net gain (loss) from section 1256 contracts", true),
+  /*
+   * What the entity's own trade of trading securities or commodities made or
+   * lost, stated apart from its ordinary business income. Never passive
+   * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b03, item 5).
+   *
+   * DECISION (2026-12-23, by the author, passThrough-5): it goes on Schedule E
+   * line 28, column (i) or (k), on a line of its own.
+   * - Text A: no text gives a statement's trading amount a line. Of the boxes it
+   *   can be in, box 13 code L says "Generally, you should report these amounts
+   *   on Schedule A (Form 1040), line 16"
+   *   (irs-1065k1-inst-2025::sec::box-13-other-deductions::b11), and Schedule 1
+   *   line 8z takes "any taxable income not reported elsewhere"
+   *   (irs-1040-inst-2025::sec::line-8z::b01).
+   * - Text B: "Report each related item required to be reported on Schedule E
+   *   (including items of income or loss stated separately on Schedule K-1) in
+   *   the applicable column of a separate line"
+   *   (irs-1040se-inst-2025::sec::line-28::b01).
+   * The engine follows text B: the entity's statement says that the amount is
+   * its trade's, as box 1 is.
+   */
+  trading_income: income("income (loss) from trading securities or commodities"),
+  /* Canceled debt of the partnership, for Schedule 1 line 8c. */
+  cancellation_of_debt: income("cancellation of debt"),
+  /* An ordinary gain or loss that the K-1 sends to Form 4797 line 10. */
+  form_4797_ordinary_gain: income("ordinary gain (loss) for Form 4797"),
+  /* A net gain from casualties and thefts of business property, for Form 4684 line 34 column (c). */
+  involuntary_conversion_gain: income("net gain (loss) from involuntary conversions"),
   other_income: income("other income (loss)"),
   section_179_deduction: deduction("section 179 deduction"),
   charitable_contribution: deduction("charitable contribution"),
   investment_interest_expense: deduction("investment interest expense", true),
   portfolio_deduction: deduction("deduction related to portfolio income", true),
+  /*
+   * A deduction "formerly deductible by individuals under section 67 subject to
+   * the 2% AGI floor" (irs-1065k1-inst-2025::sec::box-13-other-deductions::b18),
+   * such as a fund's management fee: it lowers the basis and nothing else.
+   */
+  nondeductible_portfolio_deduction: deduction(
+    "deduction related to portfolio income that an individual cannot take",
+    true,
+  ),
+  /* An expense that Schedule A line 16 lists, such as bond premium. */
+  listed_itemized_deduction: deduction("itemized deduction listed on Schedule A line 16", true),
   other_deduction: deduction("other deduction"),
   directly_apportioned_deduction: deduction("directly apportioned deduction"),
   estate_tax_deduction: deduction("estate tax deduction"),
@@ -160,6 +216,17 @@ export const RENTAL_DESCRIPTION: Partial<Record<ItemType, string>> = {
   net_rental_real_estate_income: "rental real estate",
   other_net_rental_income: "other rental",
 };
+
+/*
+ * Income that a K-1 sends to a form other than Schedule E Part II: no passive
+ * stage sorts it here. A gain of a passive activity can still free a passive
+ * loss on Form 8582, which the engine does not figure (otherFormIncome.ts).
+ */
+export const ON_ANOTHER_FORM: ReadonlyArray<ItemType> = [
+  "cancellation_of_debt",
+  "form_4797_ordinary_gain",
+  "involuntary_conversion_gain",
+];
 
 /*
  * A trust K-1's deductions that no activity gave the beneficiary, so neither

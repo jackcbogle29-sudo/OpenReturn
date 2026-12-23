@@ -113,6 +113,10 @@ describe("a box printed STMT with no amount (irs-1120sk1-inst-2025::sec::specifi
     ["1065", "20", "AG"],
     ["1065", "20", "Y"],
     ["1065", "15", "J"],
+    ["1065", "20", "A"],
+    ["1065", "20", "B"],
+    ["1120-S", "17", "A"],
+    ["1120-S", "17", "B"],
     ["1120-S", "17", "U"],
     ["1120-S", "17", "AJ"],
   ])("Form %s box %s code %s: no line needs the amount, so the K-1 goes on", (form, box, code) => {
@@ -127,9 +131,9 @@ describe("a box printed STMT with no amount (irs-1120sk1-inst-2025::sec::specifi
   });
 
   it("stays a gap that names the item when it has no route", () => {
-    const entry = routed(entity("1065", [{ box: "11", code: "ZZ" }, { box: "5" }]));
+    const entry = routed(entity("1065", [{ box: "13", code: "J" }, { box: "5" }]));
     expect(entry.kind).toBe("unsupported");
-    if (entry.kind === "unsupported") expect(entry.reasons.join(" ")).toContain("box 11 code ZZ");
+    if (entry.kind === "unsupported") expect(entry.reasons.join(" ")).toContain("box 13 code J");
   });
 
   it("holds Form 8582 open for the other K-1s: the missing amount may free their losses", () => {

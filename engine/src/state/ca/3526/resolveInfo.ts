@@ -1,4 +1,5 @@
 import { INVESTMENT_INTEREST_KEYS } from "../../../facts/index.js";
+import { k1InvestmentExpenses, k1InvestmentInterest } from "../../../federal/4952/k1Items.js";
 import { resolve4952Info } from "../../../federal/4952/resolveInfo.js";
 import { sum } from "../../../money.js";
 import {
@@ -19,7 +20,7 @@ import {
 
 const FILES_540_KEY = "decisions.scope.must_file_ca_540";
 
-/* Line 1: California's own amount when stated, else the Form 4952 answer. */
+/* Line 1's stated part: California's own amount, else the Form 4952 answer (a K-1's interest files both forms). */
 const californiaExpensePaid = (inputs: ResolverInputs) =>
   num(inputs, INVESTMENT_INTEREST_KEYS.caExpensePaid) ??
   num(inputs, INVESTMENT_INTEREST_KEYS.expensePaid);
@@ -77,9 +78,14 @@ export function resolve3526Info(inputs: ResolverInputs): Form3526FilingInfo {
   const files = resolution.value === true;
   const difference = californiaCapitalDifference(inputs);
   const royaltyExpenses = portfolioRoyaltyExpenses(inputs);
+  const caExpensePaid = num(inputs, INVESTMENT_INTEREST_KEYS.caExpensePaid);
+  const k1Waits = [
+    ...(caExpensePaid === undefined ? k1InvestmentInterest(inputs).waitsOn : []),
+    ...k1InvestmentExpenses(inputs).waitsOn,
+  ];
   /*
    * Lines 1, 2 and 5 are the taxpayer's answers; 0 is an answer. The California
-   * carryover is its own answer (last year's FTB 3526 line 7). Lines 4a to 5
+   * carryover is its own answer (last year's FTB 3526 line 7). Lines 1 and 4a to 5
    * also wait on a K-1, a royalty or a carryover answer they read.
    */
   const asked = [
@@ -97,11 +103,12 @@ export function resolve3526Info(inputs: ResolverInputs): Form3526FilingInfo {
     ...income.waitsOn,
     ...difference.waitsOn,
     ...royaltyExpenses.waitsOn,
+    ...k1Waits,
   ];
   return {
     mustFile: { "form-3526": resolution },
     missingInputs: { "form-3526": files ? [...new Set(asked)] : [] },
-    caInvestmentInterestPaid: num(inputs, INVESTMENT_INTEREST_KEYS.caExpensePaid),
+    caInvestmentInterestPaid: caExpensePaid,
     caDisallowedInterestCarryover: num(inputs, INVESTMENT_INTEREST_KEYS.caDisallowedCarryover),
     caGrossInvestmentIncome: income.amount,
     caGrossInvestmentIncomeGap: income.gap,

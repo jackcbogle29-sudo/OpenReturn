@@ -123,7 +123,7 @@ export function receivedAmounts(receipt: Receipt | undefined): ReceivedItem[] {
 }
 
 /* The K-1s on this return, for a resolver. */
-const entitiesOnReturn = (inputs: ResolverInputs) =>
+export const entitiesOnReturn = (inputs: ResolverInputs) =>
   passThroughEntitiesOnReturn(inputs.facts, spousePropertiesOnReturn(filingStatusOf(inputs)))
     .entities;
 

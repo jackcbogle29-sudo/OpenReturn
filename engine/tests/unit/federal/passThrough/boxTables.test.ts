@@ -7,14 +7,15 @@ import type {
   StockBasisAnswers,
 } from "../../../../src/facts/index.js";
 import { rowFor, type BoxRow } from "../../../../src/federal/passThrough/boxTable.js";
-import { labelOf } from "../../../../src/federal/passThrough/itemTypes.js";
 import {
   BOX_TABLES,
   itemsOf,
   type PassThroughEntity,
 } from "../../../../src/federal/passThrough/items.js";
+import { labelOf } from "../../../../src/federal/passThrough/itemTypes.js";
 import { routeOf } from "../../../../src/federal/passThrough/routes.js";
 import { routeEntities } from "../../../../src/federal/passThrough/routing.js";
+import { kindMissing } from "../../../../src/federal/passThrough/statementItems.js";
 import { passThroughGaps } from "../../../../src/federal/schedule-e/partII.js";
 
 const FORMS: K1Form[] = ["1120-S", "1065", "8865", "1041"];
@@ -39,6 +40,8 @@ function entityFor(form: K1Form, row: BoxRow, amount: number | undefined): PassT
         amount,
         // Box 11 code B: the trust's statement says which Schedule A line it is for.
         ...(row.type === "termination_deduction" ? { kind: "real_estate_tax" } : {}),
+        // A box whose statement says what the amount is; "other" is a kind with no line.
+        ...(kindMissing(form, row) ? { kind: "other" } : {}),
       },
     ],
     ...(row.type === "section_199a_information" ? { section199A: STATEMENT } : {}),
@@ -110,7 +113,7 @@ describe("every row of the three K-1 box tables is routed or reported", () => {
       const gaps = passThroughGaps(gapInfo(entity));
       expect(gaps.length).toBeGreaterThan(0);
       expect(gaps.join(" ")).toContain(entity.name);
-      expect(gaps.join(" ")).toContain(labelOf(row.type));
+      expect(gaps.join(" ")).toContain(labelOf(entity.items[0].type));
     }
   });
 });
@@ -123,8 +126,10 @@ describe("no row printed STMT with no amount is read as 0", () => {
     const [routed] = routeEntities([entityFor(form, row, undefined)], CONTEXT);
     if (routed.kind !== "routed") return;
     const route = routeOf(form, row.type);
-    const statementGap = route === "form_8960_line_7" && form !== "1041";
-    expect(statementGap || NOT_READ.includes(route ?? "")).toBe(true);
+    // Forms 8960 and 4952 name or ask for a partnership's or an S corporation's own.
+    const statementOnly = ["form_8960_line_7", "form_4952_line_4a", "form_4952_line_5"];
+    const onItsForm = form !== "1041" && statementOnly.includes(route ?? "");
+    expect(onItsForm || NOT_READ.includes(route ?? "")).toBe(true);
   });
 });
 
@@ -202,6 +207,9 @@ describe("the box tables", () => {
       "1120-S box 8a (net_long_term_capital_gain)",
       "1120-S box 8b (collectibles_gain)",
       "1120-S box 8c (unrecaptured_section_1250_gain)",
+      "1120-S box 10 code A (other_portfolio_income)",
+      "1120-S box 10 code B (involuntary_conversion_gain)",
+      "1120-S box 10 code C (section_1256_gain)",
       "1120-S box 12 code A (charitable_contribution)",
       "1120-S box 12 code B (charitable_contribution)",
       "1120-S box 12 code C (charitable_contribution)",
@@ -209,6 +217,7 @@ describe("the box tables", () => {
       "1120-S box 12 code E (charitable_contribution)",
       "1120-S box 12 code F (charitable_contribution)",
       "1120-S box 12 code G (charitable_contribution)",
+      "1120-S box 12 code H (investment_interest_expense)",
       "1120-S box 13 code H (undistributed_capital_gains_credit)",
       "1120-S box 13 code O (backup_withholding)",
       "1120-S box 16 code A (tax_exempt_interest)",
@@ -217,6 +226,8 @@ describe("the box tables", () => {
       "1120-S box 16 code D (distribution)",
       "1120-S box 16 code E (loan_repayment)",
       "1120-S box 16 code F (foreign_tax_paid)",
+      "1120-S box 17 code A (investment_income)",
+      "1120-S box 17 code B (investment_expenses)",
       "1120-S box 17 code E (low_income_housing_recapture_42j5)",
       "1120-S box 17 code F (low_income_housing_recapture)",
       "1120-S box 17 code U (net_investment_income)",
@@ -239,6 +250,12 @@ describe("the box tables", () => {
       "1065 box 9a (net_long_term_capital_gain)",
       "1065 box 9b (collectibles_gain)",
       "1065 box 9c (unrecaptured_section_1250_gain)",
+      "1065 box 11 code A (other_portfolio_income)",
+      "1065 box 11 code B (involuntary_conversion_gain)",
+      "1065 box 11 code C (section_1256_gain)",
+      "1065 box 11 code E (cancellation_of_debt)",
+      "1065 box 11 code L (form_4797_ordinary_gain)",
+      "1065 box 11 code R (form_4797_ordinary_gain)",
       "1065 box 13 code A (charitable_contribution)",
       "1065 box 13 code B (charitable_contribution)",
       "1065 box 13 code C (charitable_contribution)",
@@ -246,7 +263,9 @@ describe("the box tables", () => {
       "1065 box 13 code E (charitable_contribution)",
       "1065 box 13 code F (charitable_contribution)",
       "1065 box 13 code G (charitable_contribution)",
+      "1065 box 13 code H (investment_interest_expense)",
       "1065 box 13 code K (excess_business_interest_expense)",
+      "1065 box 13 code AE (nondeductible_portfolio_deduction)",
       "1065 box 14 code A (self_employment_earnings)",
       "1065 box 14 code B (gross_farming_fishing_income)",
       "1065 box 14 code C (gross_nonfarm_income)",
@@ -261,6 +280,8 @@ describe("the box tables", () => {
       "1065 box 19 code D (distribution)",
       "1065 box 19 code F (distribution)",
       "1065 box 19 code G (distribution)",
+      "1065 box 20 code A (investment_income)",
+      "1065 box 20 code B (investment_expenses)",
       "1065 box 20 code F (low_income_housing_recapture_42j5)",
       "1065 box 20 code G (low_income_housing_recapture)",
       "1065 box 20 code N (information_only)",

@@ -3,6 +3,7 @@ import type { Form1040FilingInfo } from "../1040/filingInfo.js";
 import type { Form1116FilingInfo } from "../1116/filingInfo.js";
 import type { Form4684FilingInfo } from "../4684/filingInfo.js";
 import type { Form4952FilingInfo } from "../4952/filingInfo.js";
+import type { InterestSplitInfo } from "../4952/onScheduleE.js";
 import type { Form4972FilingInfo } from "../4972/filingInfo.js";
 import type { Form7206FilingInfo } from "../7206/filingInfo.js";
 import type { Receipt } from "../passThrough/receipts.js";
@@ -11,14 +12,15 @@ import type { TrustDeductions } from "./trustDeductions.js";
 
 /*
  * Line 9 reads Form 4952 line 8 through the form accessor; the 4952 answer
- * covers the no-file exception. Line 16 figures the standard deduction (line
- * 12b's MFS answer) for the increased standard deduction, and line 18 reads
- * whether the federal return itemizes.
+ * covers the no-file exception and the part Schedule E takes. Line 16 figures
+ * the standard deduction (line 12b's MFS answer) for the increased standard
+ * deduction, and line 18 reads whether the federal return itemizes.
  */
 export interface ScheduleAFilingInfo
   extends
     BaseFilingInfo,
     Pick<Form4952FilingInfo, "investmentInterestPaid" | "noFormException">,
+    InterestSplitInfo,
     Pick<Form7206FilingInfo, "form7206Plans">,
     Pick<Form4684FilingInfo, "form4684SectionB">,
     Pick<Form4972FilingInfo, "form4972EstateTaxDeduction">,
@@ -47,7 +49,7 @@ export interface ScheduleAFilingInfo
   /** Line 5c. */
   personalPropertyTaxes?: number;
 
-  /** Lines 5a to 5c and 16: a trust or estate K-1's itemized deductions, apart from the filer's own (trustDeductions.ts). */
+  /** Lines 5a to 5c and 16: the K-1s' itemized deductions, apart from the filer's own (trustDeductions.ts). */
   trustDeductions?: TrustDeductions;
 
   /**

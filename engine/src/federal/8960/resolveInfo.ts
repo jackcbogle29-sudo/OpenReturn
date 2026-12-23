@@ -15,6 +15,7 @@ import { k1KeysWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
 import { resolveScheduleAInfo } from "../schedule-a/resolveInfo.js";
 import { resolveScheduleEInfo } from "../schedule-e/resolveInfo.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
+import { k1OtherFormIncome } from "./k1OtherFormIncome.js";
 import { NIIT_THRESHOLDS } from "./lines.js";
 import {
   investmentSignals,
@@ -69,17 +70,18 @@ function form8960Resolution(inputs: ResolverInputs) {
 
 /*
  * What an itemizer states: the taxes of line 9b, and for line 10 the part of a
- * trust K-1's estate tax deduction (box 10, Schedule A line 16) that belongs to
- * net investment income: "Deductions for estate and generation-skipping taxes
+ * K-1's deductions on Schedule A line 16 that belongs to net investment income:
+ * an expense of a partnership or an S corporation that line 16 lists, and a
+ * trust's estate tax deduction (box 10), "Deductions for estate and generation-skipping taxes
  * allowed by section 691(c) that are allocable to net investment income"
  * (cfr-26-2025::sec::s1.1411-4::f-3-v).
  */
 function itemizerAnswers(inputs: ResolverInputs, allocableTax: number | undefined): string[] {
   const key = NET_INVESTMENT_INCOME_KEYS.additionalModifications;
-  const estateTax = k1KeysWithRoute(inputs, "schedule_a_line_16").length > 0;
+  const onLine16 = k1KeysWithRoute(inputs, "schedule_a_line_16").length > 0;
   return missingInputs({
     [ALLOCABLE_TAX_KEY]: allocableTax,
-    ...(estateTax ? { [key]: num(inputs, key) } : {}),
+    ...(onLine16 ? { [key]: num(inputs, key) } : {}),
   });
 }
 
@@ -94,12 +96,14 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
   const rentalProperties =
     scheduleE.mustFile?.["schedule-e"]?.value === true ? scheduleE.rentalProperties : undefined;
   const openAnswers = files ? tradeOrBusinessAnswersMissing(inputs, rentalProperties) : [];
+  const onOtherForms = k1OtherFormIncome(inputs);
   return {
     mustFile: { "form-8960": resolution },
     missingInputs: {
       "form-8960": [
         ...(files && itemizes ? itemizerAnswers(inputs, allocableTax) : []),
         ...openAnswers,
+        ...(files ? onOtherForms.waitsOn : []),
         ...(files ? statedAnswersMissing(inputs, stated) : []),
       ],
     },
@@ -111,6 +115,7 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by itemizerAnswers.
     additionalModifications: num(inputs, NET_INVESTMENT_INCOME_KEYS.additionalModifications),
     passThroughBusiness: receivedOnReturn(inputs, "schedule_e_part_ii"),
+    k1OtherFormIncome: onOtherForms,
     passThroughNetInvestmentAdjustment: receivedOnReturn(inputs, "form_8960_line_7"),
   };
 }

@@ -8,13 +8,18 @@
  */
 
 import type { Form4952FilingInfo } from "../../../federal/4952/filingInfo.js";
+import type { InterestSplitInfo } from "../../../federal/4952/onScheduleE.js";
 import type { BaseFilingInfo } from "../../../filingInfo.js";
 import type { CaliforniaCapitalDifference } from "./dispositions.js";
 
 export interface Form3526FilingInfo
   extends
     BaseFilingInfo,
-    Pick<Form4952FilingInfo, "investmentInterestPaid" | "investmentExpenses"> {
+    InterestSplitInfo,
+    Pick<
+      Form4952FilingInfo,
+      "investmentInterestPaid" | "investmentExpenses" | "k1InvestmentExpenses"
+    > {
   /** Line 1 when California's amount is not the federal one (investment_interest.ca_expense_paid). */
   caInvestmentInterestPaid?: number;
   /** Line 2: last year's FTB 3526 line 7 (investment_interest.ca_disallowed_carryover). */

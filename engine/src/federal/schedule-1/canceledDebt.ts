@@ -5,17 +5,21 @@
  * 8c, if the debt is a nonbusiness debt", irs-pub-4681-2025::sec::general-rules::b03).
  * An excluded amount stays off the line: "You don't include any of the $5,000
  * canceled debt on Schedule 1 (Form 1040), line 8c" (price-reduced-after::b06).
- * The amount comes from federal/982/resolveInfo.ts, cents kept, rounded once.
+ * The amount comes from federal/982/resolveInfo.ts, with a partnership K-1's
+ * canceled debt (k1Income.ts), cents kept, rounded once.
  */
 
-import { roundDollars } from "../../money.js";
+import { roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { Schedule1FilingInfo } from "./filingInfo.js";
+import { k1CanceledDebt } from "./k1Income.js";
 
 export function line8c(_: unknown, info: Schedule1FilingInfo): number | Unsupported | undefined {
   if (info.canceledDebtGap) return unsupported(info.canceledDebtGap);
   if (info.canceledDebtWaits) return undefined;
-  const amount = info.canceledDebtIncome ?? 0;
+  const onK1s = k1CanceledDebt(info.k1ScheduleOneIncome);
+  if (typeof onK1s !== "number") return onK1s;
+  const amount = sum(info.canceledDebtIncome, onK1s);
   return amount > 0 ? roundDollars(amount) : undefined;
 }
 

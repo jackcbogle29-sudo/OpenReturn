@@ -31,7 +31,10 @@ layers, and each layer reads only the one before it.
    table turns a box and code into an item `{ entity, type, amount }`. The
    tables are the only place that knows a box number: box 1 is business
    income on an S corporation's K-1 and interest on a trust's. A box or code
-   a table does not list becomes a `not_modeled` item, never nothing.
+   a table does not list becomes a `not_modeled` item, never nothing. For a box
+   whose meaning is on its statement (box 11 codes A and ZZ, box 13 codes L and
+   ZZ, box 20 codes AK and ZZ, and the S corporation's), `statementItems.ts`
+   turns the entry's `kind` into the type; without a kind the K-1 waits.
    Schedule K-1 (Form 8865) has the Form 1065 K-1's boxes and codes
    (`irs-8865-inst-2025::sec::item-a2::b02`): its table
    (`foreignPartnershipBoxes.ts`) is the Form 1065 table's rows less the six
@@ -98,6 +101,15 @@ layers, and each layer reads only the one before it.
 | 1065 | box 5, box 6a, box 6b | `interest_list`, `dividend_list`, `qualified_dividends` | Schedule B payer rows; Form 1040 lines 2b, 3b, 3a |
 | 1065 | box 8, box 9a; boxes 9b, 9c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5 (lines 18 and 19) |
 | 1065 | box 13 codes A to G | `schedule_a_line_11` | code A on line 11; the others are unsupported there |
+| 1065, 1120-S | box 13 (box 12) code H, or a statement line of that kind: investment interest | `form_4952_line_1` | Form 4952 line 1 (`4952/k1Items.ts`); its allowed part goes on Schedule A line 9, or for a fund that trades on a line 28 row of its own, column (i) (`4952/onScheduleE.ts`) |
+| 1065, 1120-S | box 20 (box 17) codes A and B | `form_4952_line_4a`, `form_4952_line_5` | line 4a, only the part above the K-1's interest, dividend and royalty boxes (`investmentIncome.ts`, decision passThrough-6); line 5, less the K-1's expenses that nobody can deduct. They count only when Form 4952 files, so a K-1 with these codes and no interest is complete |
+| 1065, 1120-S | box 11 (box 10) code C, or a statement line of that kind: section 1256 contracts | `form_6781_line_1` | one Form 6781 line 1 row for each K-1; never passive (decision passThrough-4) |
+| 1065, 1120-S | a statement line of kind `trading` (box 11 ZZ, box 13 L and ZZ, box 20 AK and ZZ) | `schedule_e_part_ii` | a line 28 row of its own, column (k) or (i), for every owner (decision passThrough-5) |
+| 1065, 1120-S | a statement line of kind `ordinary_portfolio` | `schedule_1_line_8z` | Schedule 1 line 8z (`schedule-1/k1Income.ts`) and Form 8960 line 7; a loss has no line |
+| 1065, 1120-S | a statement line of kind `listed_itemized`; of kind `not_deductible`, and box 13 code AE | `schedule_a_line_16`; `no_line` | Schedule A line 16; none: it lowers the basis only |
+| 1065, 1120-S | box 11 (box 10) code B, a net gain from casualties and thefts | `form_4684_line_34` | Form 4684 line 34 column (c), so Form 4797 line 3 (`4684/k1Conversions.ts`); a net loss makes the K-1 a gap |
+| 1065 | box 11 code E canceled debt | `schedule_1_line_8c` | Schedule 1 line 8c in full (`schedule-1/k1Income.ts`); a gap when the return files Form 982 |
+| 1065 | box 11 codes L and R | `form_4797_line_10` | one Form 4797 line 10 row for each K-1 (`4797/k1Gains.ts`) |
 | 1065 | box 14 code A; code C | `schedule_se` | Schedule SE line 2, or line 1a for a farm partnership, on the copy of the person the holding names; code C is the nonfarm optional method's gross income (`schedule-se/partnerships.ts`, QUESTIONS.md item 11 there) |
 | 1065 | box 14 code B | `schedule_e_line_42` | Schedule E line 42; Schedule SE reads it as a farm partnership's gross farm income |
 | 1065 | box 18 code A; codes B, C; box 19 | `form_1040_line_2a`; `partner_basis` | Form 1040 line 2a; the Partner's Basis Worksheet only (box 19 code C is line 8c, Form 7217 column (e) of each distribution fact, `federal/7217`; codes other than A and C are unsupported there) |
@@ -117,7 +129,7 @@ layers, and each layer reads only the one before it.
 | 1041 | box 13 code A estimated tax | `form_1040_line_26` | Form 1040 line 26, and Forms 2210 and 2210-F as a payment of January 15, 2026 (`2210/payments.ts`) |
 | 1041, 1065, 1120-S | box 13 code B, box 15 code O, box 13 code O: backup withholding | `form_1040_line_25c` | Form 1040 line 25c, with a copy of the K-1 attached (`1040/requiredAttachments.ts`) |
 | 1041 | box 14 code A tax-exempt interest | `form_1040_line_2a` | Form 1040 line 2a |
-| 1041 | box 14 code E net investment income | `form_4952_line_4a` | Form 4952 line 4a and FTB 3526 line 4a, only the part above boxes 1, 2a and 5 (`trustInvestmentIncome.ts`) |
+| 1041 | box 14 code E net investment income | `form_4952_line_4a` | Form 4952 line 4a and FTB 3526 line 4a, only the part above boxes 1, 2a and 5 (`investmentIncome.ts`) |
 | 1041 | box 14 code I statement | `qbi` | its section 199A dividends on Form 8995 line 6 or 8995-A line 28; QBI from a trust's business is a gap there |
 | 1041 | box 14 code B foreign taxes | `schedule_3_line_1` | one Form 1116 source, passive category (`1116/sources.ts`): the election on Schedule 3 line 1, or Form 1116 with the trustee's statement (the K-1 fact's `foreignIncome`) |
 | 1041 | box 14 code H | `form_8960_line_7` | Form 8960 line 7; a positive amount also raises line 13, a negative one moves it by the trust's MAGI change the taxpayer states (`8960/modifications.ts`) |
@@ -162,6 +174,10 @@ waits while one is missing (`state/ca/k1California.ts`).
 | `form_1040_line_2a` | `californiaTaxExemptInterestAdjustment` | Schedule CA line 2 column C and FTB 3526 line 4a |
 | `dividend_list` | `californiaDividendAdjustment` | Schedule CA line 3 and FTB 3526 line 4a |
 | `schedule_d_line_5`, `schedule_d_line_12` | `californiaCapitalGain` | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
+
+The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
+no answer yet: California takes the federal amount (`schedule-ca/QUESTIONS.md`
+item 15).
 
 ## What this first step handles
 
@@ -345,9 +361,25 @@ waits while one is missing (`state/ca/k1California.ts`).
 - The 28% rate gain and unrecaptured section 1250 gain worksheets.
 - **The special allowance below line 5's limit** next to a K-1's passive loss
   (QUESTIONS.md item 33).
-- **The other partnership items**: box 7 royalties (Schedule E Part I), boxes 10 to 12 (Form 4797 and
-  Form 4562), box 15 codes H, AP to AU and ZZ, box 17 (Form 6251), box 20 codes A and B (Form
-  4952), and a partial sale.
+- **The other partnership items** (QUESTIONS.md item 39): box 7 royalties (Schedule
+  E Part I), box 10 (Form 4797), the rest of box 11, box 12 (Form 4562), box 15
+  codes AP to AU and ZZ, box 17 (Form 6251), and a partial sale.
+
+## What the fund step handles
+
+- An investment fund's K-1 (scenario `ryma`): margin interest, section 1256
+  gains, trading results stated apart from box 1, portfolio income and expenses
+  by their statement's kind, and investment income and expenses for Form 4952.
+- **A fund that trades** (the holding's `tradesFinancialInstruments`): its
+  investment interest passes Form 4952's limit and then goes on Schedule E for an
+  owner who does not work in the fund, not on Schedule A; Form 6251 line 2c, Form
+  8960 and FTB 3526 follow it there. An owner who works in it, and line 3 with
+  other interest that line 8 allows only in part, are gaps (`4952/QUESTIONS.md`).
+- **Amounts of a business that another form reports** (`ON_ANOTHER_FORM` in
+  `itemTypes.ts`: canceled debt and Form 4797 ordinary gain): the K-1 is a gap, or
+  asks who worked in the business, only when Form 8582 could read them
+  (`otherFormIncome.ts`); Form 8960 sorts them by participation
+  (`8960/k1OtherFormIncome.ts`).
 
 ## What the at-risk step handles
 

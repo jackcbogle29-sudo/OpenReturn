@@ -11,6 +11,7 @@ import { unsupported, type Unsupported } from "../../types.js";
 import type { FilingStatus } from "../../values.js";
 import { computeQdcg, type QdcgBreakdown } from "../../worksheets/qdcg.js";
 import { qdcgInputsFromReturn } from "../1040/qdcgInputs.js";
+import { interestOnScheduleE } from "../4952/onScheduleE.js";
 import { rowWaits, type BoxedTrade } from "../8949/copyPlan.js";
 import { columnH } from "../8949/lines.js";
 import { negativeReportingYearTax } from "../8978/receivers.js";
@@ -278,12 +279,14 @@ const RENTAL_INTEREST_LINES = ["a", "b", "c"].flatMap((column) => [
  * student loan interest, and qualified passenger vehicle loan interest"
  * (irs-1116-inst-2025::sec::line-4b::b01): Schedule A line 9, Schedule C lines
  * 16a and 16b, Schedule E lines 12 and 13 (a rental is a business or passive
- * activity: 26 CFR 1.861-9T(d)(1)(i), (iii), (iv)), Schedule 1 line 21 and
+ * activity: 26 CFR 1.861-9T(d)(1)(i), (iii), (iv)), a trading fund's investment
+ * interest on Schedule E line 28 (4952/onScheduleE.ts), Schedule 1 line 21 and
  * Schedule 1-A line 30. More than one Schedule C is already a line 3e gap.
  */
-function otherInterestExpense(form: Accessor, itemizes: boolean): number {
+function otherInterestExpense(form: Accessor, info: Form1116FilingInfo, itemizes: boolean): number {
   return sum(
     itemizes ? form["schedule-a.0.line.9_investment_interest"] : 0,
+    numberOrBlank(interestOnScheduleE((fieldId) => form[fieldId], info)),
     form["schedule-c.0.line.16a"],
     form["schedule-c.0.line.16b"],
     ...RENTAL_INTEREST_LINES.map((line) => form[line]),
@@ -319,7 +322,7 @@ export function returnAmounts(
     homeMortgageInterest: itemizes
       ? sum(form["schedule-a.0.line.8e_total_mortgage_interest_points"])
       : 0,
-    otherInterestExpense: otherInterestExpense(form, itemizes),
+    otherInterestExpense: otherInterestExpense(form, info, itemizes),
     limitTaxableIncome:
       line11b - line14 + sum(form["schedule-1-a.1.line.37_enhanced_senior_deduction"]),
     qdcg: qdcg as QdcgBreakdown,

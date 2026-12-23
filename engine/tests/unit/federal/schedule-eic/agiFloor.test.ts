@@ -4,8 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   ADJUSTMENT_KEYS,
   FEDERAL_RETURN_KEYS,
+  INVESTMENT_INTEREST_KEYS,
   makeBusinessFactKey,
   makeInterestFactKey,
+  makeK1HoldingFactKey,
+  makePartnershipK1FactKey,
   makeRetirementDistributionFactKey,
   makeSelfEmployedHealthPlanFactKey,
   makeW2FactKey,
@@ -80,5 +83,37 @@ describe("agiFloor", () => {
       value: { payerName: "Local Bank", box1: 1000, box2: 250 },
     };
     expect(floor([w2, healthPlan, cd])).toBe(30000 + 1000 - 4200 - 250);
+  });
+  it("takes off a trading fund's investment interest, last year's disallowed part included", () => {
+    const k1 = {
+      key: makePartnershipK1FactKey("fund"),
+      category: "k1",
+      value: {
+        form: "1065",
+        entityName: "Tule Canyon Trend Fund LP",
+        entityEin: "00-0004952",
+        finalK1: false,
+        amendedK1: false,
+        partnerType: "limited",
+        boxes: [{ box: "13", code: "H", amount: 2500 }],
+      },
+    };
+    const holding = {
+      key: makeK1HoldingFactKey("fund"),
+      category: "k1",
+      value: {
+        owner: "taxpayer",
+        tradesFinancialInstruments: true,
+        materiallyParticipated: false,
+        allInvestmentAtRisk: true,
+        partnershipBasisAtStart: 50000,
+      },
+    };
+    const carried = {
+      key: INVESTMENT_INTEREST_KEYS.disallowedCarryover,
+      category: "investment_income",
+      value: 1000,
+    };
+    expect(floor([w2, k1, holding, carried])).toBe(30000 - 2500 - 1000);
   });
 });

@@ -9,6 +9,7 @@ import { standardDeduction } from "../1040/deductions.js";
 import { files2555 } from "../2555/results.js";
 import { scheduleAGap } from "../4563/receivers.js";
 import { scheduleALine16FromForm4684 } from "../4684/receivers.js";
+import { interestOnScheduleA } from "../4952/onScheduleE.js";
 import { boycottTaxesPart, line6Description } from "./boycottTaxes.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftBindings, giftGap } from "./giftLines.js";
@@ -41,7 +42,8 @@ interface Line16Item {
  * Schedule 1 line 8b (other-itemized-deductions-2::b01), and impairment-related
  * work expenses (::b03), casualty losses of income-producing property, and the
  * federal estate tax on income in respect of a decedent: a Form 4972 Part II
- * alone, and a trust K-1's box 10. The list's other expenses have no fact.
+ * alone, and a trust K-1's box 10, and an expense that a partnership's or an S
+ * corporation's statement says the list has. The list's other expenses have no fact.
  */
 function line16Items(
   form: FormAccessor<ScheduleA>,
@@ -68,6 +70,7 @@ function line16Items(
     ...(gambling > 0 ? [{ description: GAMBLING_LOSSES, amount: gambling }] : []),
     ...casualty,
     ...(estateTax > 0 ? [{ description: ESTATE_TAX_ON_IRD, amount: estateTax }] : []),
+    ...(info.trustDeductions?.listedExpenses ?? []).filter(({ amount }) => amount > 0),
   ];
 }
 
@@ -284,14 +287,14 @@ export function register(): void {
         return sum(line8a, line8b, line8c);
       },
       /*
-       * MANUAL EDIT: Form 4952 line 8 (irs-4952-form-2025::sec::part-iii-investment-interest-expense::b01).
+       * MANUAL EDIT: Form 4952 line 8 (irs-4952-form-2025::sec::part-iii-investment-interest-expense::b01),
+       * less the part of a fund that trades, which Schedule E takes (4952/onScheduleE.ts).
        * The no-file exception (irs-1040sa-inst-2025::sec::line-9::b01) deducts the
        * interest paid without the form. Waits for line 8 while the form is filed.
        */
       "0.line.9_investment_interest": (form, info) => {
         if (info.mustFile?.["form-4952"]?.value === true) {
-          const line8 = form["form-4952.0.line.8_investment_interest_deduction"];
-          return typeof line8 === "number" ? line8 : undefined;
+          return interestOnScheduleA((fieldId) => form[fieldId], info);
         }
         // Without the form, only the exception allows the deduction (an opt-out decision does not).
         return info.noFormException === true ? info.investmentInterestPaid : undefined;

@@ -7,11 +7,16 @@ import type { Form8621FilingInfo } from "../8621/filingInfo.js";
 import type { Form8814FilingInfo } from "../8814/filingInfo.js";
 import type { Form8992FilingInfo } from "../8992/filingInfo.js";
 import type { Receipt } from "../passThrough/receipts.js";
+import type { Schedule1FilingInfo } from "../schedule-1/filingInfo.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
 import type { ScheduleSEFilingInfo } from "../schedule-se/filingInfo.js";
+import type { K1OtherFormIncome } from "./k1OtherFormIncome.js";
 import type { TradingBusiness } from "./traders.js";
 
-/* Line 7 reads Form 8814's totals; lines 5b and 6 read Form 8621's; line 5b reads Form 4797's activities and Form 6252's sales. */
+/*
+ * Line 7 reads Form 8814's totals and the K-1s' line 8z income; lines 5b and 6
+ * read Form 8621's; line 5b reads Form 4797's activities and Form 6252's sales.
+ */
 export interface Form8960FilingInfo
   extends
     BaseFilingInfo,
@@ -21,6 +26,7 @@ export interface Form8960FilingInfo
     Pick<Form6252FilingInfo, "form6252Totals">,
     Pick<Form5471FilingInfo, "form5471" | "form5471BoycottSubpartF">,
     Pick<Form8992FilingInfo, "form8992Figures" | "form8992Gap">,
+    Pick<Schedule1FilingInfo, "k1ScheduleOneIncome">,
     Pick<ScheduleSEFilingInfo, "scheduleSEPeople"> {
   /** Some Schedule C business has line G "Yes" (materially participated): line 4b takes its income out. */
   scheduleCNonpassive?: boolean;
@@ -40,6 +46,8 @@ export interface Form8960FilingInfo
   additionalModifications?: number;
   /** Line 4b: the K-1 trade or business items on Schedule E Part II (the schedule_e_part_ii route). */
   passThroughBusiness?: Receipt;
+  /** Lines 5b and 7: a K-1's canceled debt and Form 4797 gain (k1OtherFormIncome.ts). */
+  k1OtherFormIncome?: K1OtherFormIncome;
   /** Lines 7 and 13: each K-1's net investment income adjustment (Schedule K-1 (Form 1041) box 14 code H). */
   passThroughNetInvestmentAdjustment?: Receipt;
   /** Line 3: the 1099-R box 2a amounts with code D in box 7, or "undetermined" when one leaves box 2a blank (box 2b). */

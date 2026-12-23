@@ -1,6 +1,7 @@
 import type { BaseFilingInfo } from "../../filingInfo.js";
 import type { Unsupported } from "../../types.js";
 import type { Form461FilingInfo } from "../461/filingInfo.js";
+import type { InterestSplitInfo } from "../4952/onScheduleE.js";
 import type { BoycottCreditReduction } from "../5713-schedule-c/family.js";
 import type { Form8949FilingInfo } from "../8949/filingInfo.js";
 import type { Form8978FilingInfo } from "../8978/filingInfo.js";
@@ -98,6 +99,7 @@ export interface Form1116FilingInfo
     Pick<Form461FilingInfo, "form461">,
     Pick<Form8949FilingInfo, "form8949Copies">,
     Pick<Form8978FilingInfo, "form8978">,
+    InterestSplitInfo,
     TrustLossCarryoverInfo,
     Omit<Section962Info, keyof BaseFilingInfo> {
   foreignTax?: ForeignTaxInfo;

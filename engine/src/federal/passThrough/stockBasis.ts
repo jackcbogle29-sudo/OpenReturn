@@ -28,6 +28,9 @@ export const INCREASE_LINES: Partial<Record<ItemType, IncreaseLine>> = {
   net_section_1231_gain: "3h",
   other_income: "3i",
   other_portfolio_income: "3i",
+  section_1256_gain: "3i",
+  involuntary_conversion_gain: "3i",
+  trading_income: "3i",
   tax_exempt_interest: "3k",
   other_tax_exempt_income: "3k",
 };

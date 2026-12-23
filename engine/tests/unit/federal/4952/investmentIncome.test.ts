@@ -111,7 +111,7 @@ describe("4952-F1: line 4a takes a K-1's interest, dividends and trust portfolio
  * publicly traded partnership" (part-ii-net-investment-income::b01).
  */
 describe("a publicly traded partnership's net income is investment income", () => {
-  const units = (publiclyTraded: boolean, box1: number) =>
+  const units = (publiclyTraded: boolean, box1: number, more: K1Box[] = []) =>
     evaluate({
       [makePartnershipK1FactKey("saltgrass")]: {
         form: "1065",
@@ -119,7 +119,7 @@ describe("a publicly traded partnership's net income is investment income", () =
         entityEin: "00-0004953",
         partnerType: "limited",
         publiclyTraded,
-        boxes: [{ box: "1", amount: box1 }],
+        boxes: [{ box: "1", amount: box1 }, ...more],
       },
       [makeK1HoldingFactKey("saltgrass")]: {
         owner: "taxpayer",
@@ -128,6 +128,7 @@ describe("a publicly traded partnership's net income is investment income", () =
         allInvestmentAtRisk: true,
         partnershipBasisAtStart: 50000,
         californiaScheduleEAdjustment: -1000,
+        californiaInterestAdjustment: 0,
       },
       [KEYS.expensePaid]: 30000,
     });
@@ -146,6 +147,22 @@ describe("a publicly traded partnership's net income is investment income", () =
   it("with a net loss adds nothing", () => {
     expect(units(true, -8000).value(line("4a_gross_investment_income"))).toBe(5200);
   });
+
+  it("is counted once next to the investment income the K-1 states (box 20 code A)", () => {
+    const line4a = (codeA: number) => {
+      const interest = { box: "5", amount: 500 };
+      const run = units(true, 8000, [interest, { box: "20", code: "A", amount: codeA }]);
+      return [run.value(line("4a_gross_investment_income")), run.value(CA_LINE_4A)];
+    };
+    // 5,200 + 500 + 8,000; code A of 9,500 is 1,000 above the interest and the net income.
+    const [federal, california] = line4a(9500);
+    expect(federal).toBe(14700);
+    // Code A of 8,500 or less holds nothing that line 4a does not have.
+    const [federalRepeated, californiaRepeated] = line4a(8500);
+    expect(federalRepeated).toBe(13700);
+    expect(line4a(500)[0]).toBe(13700);
+    expect((california as number) - (californiaRepeated as number)).toBe(1000);
+  });
 });
 
 /* Schedule K-1 (Form 1041) 2025, page 2: box 14 code E, "Net investment income", "Form 4952, line 4a". */
@@ -156,7 +173,12 @@ describe("a trust's net investment income (box 14 code E) adds only what its box
         ...boxes,
         { box: "14", code: "E", amount: netInvestmentIncome },
       ]),
-      [makeK1HoldingFactKey(TRUST)]: { owner: "taxpayer" },
+      [makeK1HoldingFactKey(TRUST)]: {
+        owner: "taxpayer",
+        californiaInterestAdjustment: 0,
+        californiaDividendAdjustment: 0,
+        californiaScheduleEAdjustment: 0,
+      },
       [KEYS.expensePaid]: 30000,
     });
   const boxes: K1Box[] = [

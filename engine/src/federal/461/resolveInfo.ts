@@ -151,8 +151,9 @@ export function businessLossesWithoutIncome(inputs: ResolverInputs) {
  * business losses added without any income: the K-1s' as the loss limits
  * allow them before the excess business loss stage, the Schedule C losses,
  * the rentals' losses with their prior-year unallowed losses, Form 4835's
- * losses, a Form 4797 or Form 4684 ordinary loss, the farm losses and a
- * stated line 8 loss (excessBusinessLoss.ts, form461Required; otherLosses.ts).
+ * losses, a trading fund's investment interest, a Form 4797 or Form 4684
+ * ordinary loss, the farm losses and a stated line 8 loss
+ * (excessBusinessLoss.ts, form461Required; otherLosses.ts).
  * The explicit decision wins.
  */
 export function resolve461Info(inputs: ResolverInputs): Form461FilingInfo {

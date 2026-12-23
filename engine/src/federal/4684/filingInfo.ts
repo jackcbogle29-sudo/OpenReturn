@@ -23,6 +23,8 @@ export interface Form4684FilingInfo extends BaseFilingInfo {
   form4684SectionDGap?: string;
   /** Line 15's net gain as Schedule D lines 4 and 11 take it. */
   form4684CapitalGains?: CasualtyCapitalGains;
+  /** The K-1s with involuntary conversions on Section B line 34 (k1Conversions.ts). */
+  form4684K1Keys?: string[];
   /** The copy being filled: 0 for the first, which also carries lines 13–18, Part II and Section D. */
   form4684CopyIndex?: number;
 }

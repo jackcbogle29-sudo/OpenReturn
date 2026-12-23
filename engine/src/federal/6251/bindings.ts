@@ -6,6 +6,7 @@ import { atLeast, formatDollars, numberOrBlank, roundDollars, sum } from "../../
 import { unsupported, type Unsupported } from "../../types.js";
 import { SSN } from "../../values.js";
 import { files2555 } from "../2555/results.js";
+import { interestOnScheduleE, tradingInterestOnLine3 } from "../4952/onScheduleE.js";
 import { withForm8814 } from "../8814/totals.js";
 import { excessInclusionFloor } from "../schedule-e/excessInclusion.js";
 import {
@@ -69,20 +70,44 @@ function amtInvestmentInterestDeduction(form: Form, info: AmtInfo): number | und
 }
 
 /* Line 2c either waits on an input or has its amount (blank when it does not apply). */
-type Line2cOutcome = { waits: true } | { waits: false; amount: number | undefined };
+type Line2cOutcome = { waits: true } | { waits: false; amount: number | Unsupported | undefined };
+
+const SCHEDULE_E_INTEREST_GAP =
+  "Form 6251 line 2c without itemized deductions is the difference in the investment interest on Schedule E, and the AMT disallowed interest from 2024 does not say which part of it is a trading fund's.";
+
+/*
+ * MANUAL EDIT: line 2c of a filer who does not itemize: "don't enter an amount
+ * ... unless you reported investment interest expense on Schedule E"
+ * (irs-6251-inst-2025::sec::line-2c-investment-interest::b03), and then the
+ * difference between Schedule E's two amounts (4952/onScheduleE.ts). When all of
+ * line 3 is a trading fund's, that is line 8 less AMT line 8. With other
+ * interest too, Schedule E takes a part of a line 8 that is all of line 3 (less
+ * is its gap), and the AMT part is the same unless a carryover differs.
+ */
+function scheduleELine2c(form: Form, info: AmtInfo): Line2cOutcome {
+  const read = (fieldId: string) => form[fieldId];
+  const trading = tradingInterestOnLine3(read, info);
+  if (trading === 0) return { waits: false, amount: undefined };
+  const onScheduleE = interestOnScheduleE(read, info);
+  if (typeof onScheduleE === "object") return { waits: false, amount: onScheduleE };
+  const line3 = numberOrBlank(read("form-4952.0.line.3_total_investment_interest"));
+  const amtLine8 = amtInvestmentInterestDeduction(form, info);
+  if (trading === undefined || onScheduleE === undefined) return { waits: true };
+  if (line3 === undefined || amtLine8 === undefined) return { waits: true };
+  if (trading >= line3) return { waits: false, amount: nonZeroOrBlank(onScheduleE - amtLine8) };
+  if (amtLine8 === line3) return { waits: false, amount: undefined };
+  return { waits: false, amount: unsupported(SCHEDULE_E_INTEREST_GAP) };
+}
 
 /*
  * MANUAL EDIT: irs-6251-inst-2025::sec::line-2c-investment-interest::b03: regular
- * Form 4952 line 8 less AMT line 8, negative when the AMT amount is larger. A filer
- * who does not itemize enters nothing unless Schedule E reports investment interest
- * (::b03); the engine sends Form 4952 line 8 only to Schedule A line 9, so such a
- * filer has none. No regular Form 4952 means no AMT one. With both, the line waits
- * while either Form 4952's line 8 is still waiting on an input.
+ * Form 4952 line 8 less AMT line 8, negative when the AMT amount is larger. No
+ * regular Form 4952 means no AMT one. With both, the line waits while either
+ * Form 4952's line 8 is still waiting on an input.
  */
 function line2cOutcome(form: Form, info: AmtInfo): Line2cOutcome {
-  if (info.itemizesDeductions !== true || info.mustFile?.["form-4952"]?.value !== true) {
-    return { waits: false, amount: undefined };
-  }
+  if (info.mustFile?.["form-4952"]?.value !== true) return { waits: false, amount: undefined };
+  if (info.itemizesDeductions !== true) return scheduleELine2c(form, info);
   const regularLine8 = numberOrBlank(form["form-4952.0.line.8_investment_interest_deduction"]);
   const amtLine8 = amtInvestmentInterestDeduction(form, info);
   if (regularLine8 === undefined || amtLine8 === undefined) return { waits: true };

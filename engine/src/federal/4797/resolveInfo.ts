@@ -41,6 +41,7 @@ import {
   reachesEmployeeVehicle,
 } from "./employeeVehicle.js";
 import type { Form4797FilingInfo } from "./filingInfo.js";
+import { k1OrdinaryGains } from "./k1Gains.js";
 import {
   form4797Lines,
   type Form4797Inputs,
@@ -283,7 +284,8 @@ function partIVIncomeGap(
 }
 
 /*
- * Who files: a sale or exchange of business property, a K-1 section 1231 item,
+ * Who files: a sale or exchange of business property, a K-1 section 1231 item
+ * or an ordinary gain for line 10 (k1Gains.ts),
  * a recapture when business use drops to 50% or less
  * (irs-4797-inst-2025::sec::general-instructions::b01,
  * ::where-to-make-first-entry-for-certain-items::b04), a Form 6252 amount for
@@ -319,6 +321,7 @@ function mustFile4797(inputs: ResolverInputs, joint: boolean, exchangeKeys: stri
   const sales = withBasisIncreases(readBusinessPropertySaleFacts(inputs.facts), inputs.facts);
   const recaptures = readSection179RecaptureFacts(inputs.facts);
   const k1Keys = section1231K1s(inputs, joint).map(({ entity }) => entity.key);
+  const k1Gains = k1OrdinaryGains(inputs);
   const installment = installmentFeeds(inputs);
   const casualty = casualtyFeeds(inputs);
   const keys = [
@@ -327,13 +330,14 @@ function mustFile4797(inputs: ResolverInputs, joint: boolean, exchangeKeys: stri
     ...recaptures.recaptures.map((each) => each.key),
     ...recaptures.malformedKeys,
     ...k1Keys,
+    ...k1Gains.keys,
     ...installment.keys,
   ];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: MUST_FILE_KEY,
     fallbacks: [
       {
-        rule: `fallback: ${keys.length} business property sale, K-1 section 1231, Part IV recapture or Form 6252 installment sale fact(s)`,
+        rule: `fallback: ${keys.length} business property sale, K-1 section 1231 or line 10, Part IV recapture or Form 6252 installment sale fact(s)`,
         value: keys.length > 0,
         triggeredByFactKeys: keys,
       },
@@ -363,6 +367,7 @@ function mustFile4797(inputs: ResolverInputs, joint: boolean, exchangeKeys: stri
     resolution,
     sales,
     recaptures,
+    k1Gains,
     installment,
     casualty,
     factCount,
@@ -481,8 +486,17 @@ function qbiGapOf(limit: PassiveLimit | undefined): string | undefined {
 export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
   const receipt = form4797Receipt(resolve8824Info(inputs).form8824Totals);
-  const { resolution, sales, recaptures, installment, casualty, factCount, noFacts, sellerGap } =
-    mustFile4797(inputs, joint, receipt.keys);
+  const {
+    resolution,
+    sales,
+    recaptures,
+    k1Gains,
+    installment,
+    casualty,
+    factCount,
+    noFacts,
+    sellerGap,
+  } = mustFile4797(inputs, joint, receipt.keys);
   const filed: Form4797FilingInfo = { mustFile: { "form-4797": resolution } };
   if (resolution.value !== true) return filed;
   const { activities, unanswered: unansweredSales } = saleActivities(inputs, joint, sales.sales);
@@ -519,6 +533,7 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     nonrecapturedLosses: num(inputs, SECTION_1231_KEYS.nonrecapturedLosses),
     recaptures: recaptures.recaptures.map((each) => each.value),
     installment: installment.amounts,
+    k1Gains: { rows: k1Gains.rows, waits: k1Gains.waitsOn.length > 0 },
     likeKindExchanges: { line5: receipt.line5, line16: receipt.line16 },
     casualty: casualty.amounts,
   };
@@ -529,6 +544,7 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const summary =
     sellerGap ??
     summaryGap(inputs, joint, receipt.gap) ??
+    k1Gains.gap ??
     installment.gap ??
     casualty.gap ??
     atRisk.gap ??
@@ -539,6 +555,7 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const asksLine8 =
     lines.waitsForLine8 &&
     !installment.amounts.waits &&
+    k1Gains.waitsOn.length === 0 &&
     !casualty.amounts?.waits &&
     !lineInputs.atRiskWaits;
   return {
@@ -564,6 +581,7 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     missingInputs: {
       "form-4797": [
         ...unanswered,
+        ...k1Gains.waitsOn,
         ...atRisk.waitsOn,
         ...(asksLine8 ? [SECTION_1231_KEYS.nonrecapturedLosses] : []),
       ],

@@ -5,7 +5,6 @@
 
 import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
-  form6781AmountFactKeys,
   isDividendFactKey,
   readBusinessPropertySaleFacts,
 } from "../../facts/index.js";
@@ -20,6 +19,7 @@ import {
 import { form4684ScheduleDFallback } from "../4684/receivers.js";
 import { resolve4797Info } from "../4797/resolveInfo.js";
 import { form6252TotalsOf } from "../6252/resolveInfo.js";
+import { form6781AmountKeys } from "../6781/resolveInfo.js";
 import { form8621Feeds } from "../8621/totals.js";
 import {
   k1KeysWithRoute,
@@ -45,9 +45,11 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
   const carryoverKeys = Object.values(CAPITAL_LOSS_CARRYOVER_KEYS).filter(
     (key) => (num(inputs, key) ?? 0) > 0,
   );
-  const section1256Keys = form6781AmountFactKeys(inputs.facts);
-  // irs-1041k1-inst-2025::sec::boxes-3-and-4a-net-short-term-and-net::b01,
-  // ::box-11-codes-c-and-d-unused-capital-loss::b01: lines 5 and 12.
+  const section1256Keys = form6781AmountKeys(inputs);
+  /*
+   * irs-1041k1-inst-2025::sec::boxes-3-and-4a-net-short-term-and-net::b01,
+   * ::box-11-codes-c-and-d-unused-capital-loss::b01: lines 5 and 12.
+   */
   const k1Keys = [...new Set(SCHEDULE_D_ROUTES.flatMap((route) => k1KeysWithRoute(inputs, route)))];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_d",

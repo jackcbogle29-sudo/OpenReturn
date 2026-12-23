@@ -15,6 +15,7 @@ import {
   caScheduleCaAdditionKey,
   californiaBasisKeyOf,
   makeK1HoldingFactKey,
+  makePartnershipK1FactKey,
   makeRentalFactKey,
   makeTrustK1FactKey,
 } from "../../../../../src/facts/index.js";
@@ -184,6 +185,68 @@ describe("3526-F6: line 4a takes the K-1s' interest, dividends and trust portfol
     const waits = withAnswers({ californiaInterestAdjustment: -400 });
     expect(waits.value(line("4a_gross_investment_income"))).toBeUndefined();
     expect(waits.pending.pendingFacts).toContain(makeK1HoldingFactKey(TRUST));
+  });
+});
+
+/*
+ * A fund's K-1 (Form 1065): $4,000 of interest, $3,000 of investment interest
+ * expense and $200 of investment expenses. The couple's own $1,250 and the
+ * $650 carryover make line 3 $4,900, less than net investment income, so all of
+ * it is allowed on both forms.
+ */
+describe("lines 1, 5, 9 and 10 with a fund's K-1", () => {
+  const FUND = "lin-fund";
+  const withFund = (tradesFinancialInstruments: boolean, caCarryover: number) =>
+    evaluate({
+      [makePartnershipK1FactKey(FUND)]: {
+        form: "1065",
+        entityName: "Lin Fund LP",
+        entityEin: "00-0003527",
+        finalK1: false,
+        amendedK1: false,
+        partnerType: "limited",
+        boxes: [
+          { box: "5", amount: 4000 },
+          { box: "13", code: "H", amount: 3000 },
+          { box: "20", code: "B", amount: 200 },
+        ],
+      },
+      [makeK1HoldingFactKey(FUND)]: {
+        owner: "taxpayer",
+        materiallyParticipated: false,
+        allInvestmentAtRisk: true,
+        partnershipBasisAtStart: 50000,
+        tradesFinancialInstruments,
+        californiaInterestAdjustment: 0,
+        californiaScheduleEAdjustment: 0,
+      },
+      [KEYS.tradingFundDisallowedCarryover]: 0,
+      [KEYS.caDisallowedCarryover]: caCarryover,
+    });
+
+  it("adds the K-1's interest to line 1 and its expenses to line 5, as Form 4952 does", () => {
+    const run = withFund(false, 650);
+    expect(run.value(line("1_investment_interest_paid"))).toBe(4250);
+    expect(run.value(line("5_investment_expenses"))).toBe(200);
+    expect(run.value(line("8_investment_interest_deduction"))).toBe(4900);
+    expect(run.value(line("9_federal_4952_line_8"))).toBe(4900);
+    expect(run.value("schedule-a.0.line.9_investment_interest")).toBe(4900);
+    expect(run.value(line("10_california_adjustment"))).toBe(0);
+  });
+
+  it("compares with all of Form 4952 line 8 when a fund that trades has a part on Schedule E", () => {
+    const run = withFund(true, 650);
+    expect(run.value("schedule-a.0.line.9_investment_interest")).toBe(1900);
+    expect(run.value(line("9_federal_4952_line_8"))).toBe(4900);
+    expect(run.value(line("10_california_adjustment"))).toBe(0);
+  });
+
+  it("splits no difference between Schedule CA's two parts for a fund that trades", () => {
+    expect(withFund(false, 1000).value(line("10_california_adjustment"))).toBe(350);
+    const run = withFund(true, 1000);
+    expect(run.value(line("8_investment_interest_deduction"))).toBe(5250);
+    expect(run.gap(line("10_california_adjustment"))).toContain("Schedule E");
+    expect(run.value("schedule-ca.4.page2.interest_9_additions")).toBeUndefined();
   });
 });
 

@@ -367,7 +367,7 @@ Each question has its source and the default the code uses now.
     with net income is a gap, and so is a gain or loss on the sale of an
     interest with two, which belongs in part to each
     (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). A publicly traded partnership is figured
-    apart from Form 8582 (::b10, item 48). Only box 1, 2 and 3 items can be
+    apart from Form 8582 (::b10, item 58). Only box 1, 2 and 3 items can be
     in the activity; another passive item (box 10, 11, 12 or 13) is
     unsupported. A carried passive loss of a business the owner now works in (a
     former passive activity) is unsupported.
@@ -396,14 +396,14 @@ Each question has its source and the default the code uses now.
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b02).
     A trust's Part III column (f) income counts, and the gain on an interest
     sold at an overall gain does not (item 43).
-39. **Partnership items with no route.** Box 7 royalties go on Schedule E line
-    4 (irs-1065k1-inst-2025::sec::box-7-royalties::b01), a Part I
-    column the engine fills from rental facts only. Box 14 goes on Schedule SE
-    (irs-1040se-inst-2025::sec::domestic-partnerships::b02), which reads
-    Schedule C only today. Box 20 codes A and B are Form 4952 amounts. Boxes
-    10, 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
-    unrouted, each a named gap on Schedule E line 41, as the business-tax
-    depth rule asks.
+39. **K-1 items with no route.** A partnership's box 7 royalties go on
+    Schedule E line 4 (irs-1065k1-inst-2025::sec::box-7-royalties::b01), a
+    Part I column the engine fills from rental facts only; box 10 goes on Form
+    4797 Part I and box 12 on Form 4562. Box 11 codes D, F, I to K, M to Q and
+    S, box 13 codes I, J and M to AD, box 17 and the rest of box 20 stay
+    unrouted: each is a named gap on Schedule E line 41, as the business-tax
+    depth rule asks. An S corporation's boxes 9, 11 and 15 and the rest of 10,
+    12 and 17 are the same.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
     loss goes on one line; "each related item ... (including items of income
     or loss stated separately on Schedule K-1)" goes "on a separate line
@@ -411,8 +411,10 @@ Each question has its source and the default the code uses now.
     (irs-1040se-inst-2025::sec::line-28::b01). Default: a partnership K-1's
     first line takes the first kind it has of box 1, box 2, box 3 and boxes 4a
     to 4c; each other kind is a line of its own named "<entity>, rental real
-    estate", "<entity>, other rental" or "<entity>, guaranteed payments"; the
-    PYA row comes last. Columns (e) and (f) are on the first line only. A
+    estate", "<entity>, other rental" or "<entity>, guaranteed payments". A
+    statement's trading or business amount and a trading fund's investment
+    interest are "<entity>, trading gain or loss", "<entity>, other business
+    items" and "<entity>, investment interest". The PYA row comes last. Columns (e) and (f) are on the first line only. A
     sheet of page 2 prints four lines; more go on "a continuation sheet using
     the same format" with the totals on the first
     (irs-1040se-inst-2025::sec::parts-ii-and-iii::b01), so a K-1's lines can
@@ -554,7 +556,58 @@ Each question has its source and the default the code uses now.
     itemized deductions, which are not in code B
     (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01); the
     taxpayer states California's with the other Part II amounts.
-48. **A publicly traded partnership (PTP).** Its items are limited alone
+52. **A statement kind with no line.** The kind of a box 11 code A or ZZ, box
+    13 code L or ZZ, or box 20 code AK or ZZ amount decides its line
+    (`statementItems.ts`; the S corporation's codes the same way). Default: a
+    gap that names the item for a kind that no text gives a line for that box:
+    "other", a rental amount or a tax, an income kind in a deduction box
+    (except the entity's own trading or business expense) and the reverse, and
+    a loss of ordinary portfolio income, because Schedule 1 line 8z takes only
+    "taxable income" (irs-1040-inst-2025::sec::line-8z::b01).
+53. **Canceled debt from a K-1 (box 11 code E).** "Generally, this
+    cancellation of debt (COD) amount is included in your gross income
+    (Schedule 1 (Form 1040), line 8c)"
+    (irs-1065k1-inst-2025::sec::box-11-other-income-loss::b02), and the
+    exclusions of section 108 are "applied at the partner level"
+    (usc-26-2025::sec::s108::d-6). Default: the whole amount is on line 8c. A
+    return that files Form 982 has a gap there, because the engine does not
+    know whether its exclusion covers the partnership's debt too. A partner
+    without Form 982 is not asked about insolvency: with an exclusion the tax
+    would be lower, never higher.
+54. **Involuntary conversions (box 11 code B, S corporation box 10 code B).**
+    "The partnership will give you a statement that shows the amounts to be
+    reported in columns (b)(i), (b)(ii), and (c) of Form 4684 ... line 34"
+    (irs-1065k1-inst-2025::sec::box-11-other-income-loss::b01;
+    irs-1120sk1-inst-2025::sec::box-10-other-income-loss::b01). The K-1 fact has
+    one signed amount. Default: a net gain goes in column (c); a net loss is a
+    gap, because its column depends on what the property was. The S
+    corporation's text calls the amount "your net loss", but the box is "Other
+    income (loss)", so a positive amount is read as a gain, as in every box of
+    the K-1.
+55. **The passive rules for an amount on another form.** A canceled debt or a
+    Form 4797 ordinary gain of a passive business is passive activity income
+    (irs-8582-inst-2025::sec::passive-activity-income::b01, ::b04). Default: it
+    is on its own form in full; when the return has, or may have, a passive
+    loss that it could free, or the amount is a loss, the K-1 is a gap
+    (`otherFormIncome.ts`). An owner whose participation is not known is asked
+    only then. A publicly traded partnership's amount meets only its own losses
+    (item 58), and its part of the net gain is not on Form 4952 line 4a: line
+    4a is then lower, never higher.
+56. **Net investment income of those amounts.** Form 8960 line 4a takes
+    Schedule 1 line 5 and line 5a takes Form 4797's gain; Schedule 1 lines 8c
+    and 8z are on neither. Default (`8960/k1OtherFormIncome.ts`): portfolio
+    income on line 8z and a passive or trading business's canceled debt are on
+    line 7; a working owner's Form 4797 or Form 4684 gain comes out on line 5b;
+    next to a rental, whose share of the amount the K-1 does not state, a gap.
+57. **QBI of a fund that trades.** The statement's QBI (box 20 code Z) is used
+    as given (item 5); the owner's investment interest on Schedule E does not
+    lower it, because no text here says whether the fund already took it off.
+    "Trading or dealing in securities, partnership interests, commodities" is a
+    specified service business
+    (irs-8995-inst-2025::sec::determining-your-qualified-trades-or::b04), so the
+    amount counts only up to the income threshold and in part above it. Dollars:
+    at most a deduction too large by 20% of that interest.
+58. **A publicly traded partnership (PTP).** Its items are limited alone
     (irs-1065k1-inst-2025::sec::passive-activity-limitations::b10 to ::b14).
     Own readings:
     - The net gain portion is "nonpassive income" on "the form or schedule you
@@ -570,3 +623,7 @@ Each question has its source and the default the code uses now.
       The passive stage has the amount. To do: show it to the owner.
     - The owner is asked whether they materially participated, as for any
       partnership: a holder of units does not, but no box says so.
+    - Box 20 code A next to a net gain: no text says whether the stated
+      investment income holds the net gain too. Default: it does (decision
+      passThrough-6), so Form 4952 line 4a adds only the part of code A above
+      the boxes and the net gain. The deduction can be too low, never too high.

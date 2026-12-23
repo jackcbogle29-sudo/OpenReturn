@@ -16,8 +16,10 @@ import {
   type PassThroughItem,
 } from "./items.js";
 import { applyLossLimits, type LimitContext } from "./limits.js";
+import { form8582MayReadIt } from "./otherFormIncome.js";
 import { routeOf, type Route } from "./routes.js";
 import { treatedAsPaidReason } from "./section163j.js";
+import { kindMissing } from "./statementItems.js";
 
 /*
  * One entity after the limits and the routes:
@@ -54,10 +56,16 @@ function iraPartnerReason(entity: PassThroughEntity): string | undefined {
     : `${entityTitle(entity)}: ${describeItem(named)} says that the partner is an IRA. An IRA's K-1 does not go on its owner's return: take this K-1 off the return.`;
 }
 
-/* The entity's items with no route, each named by its type and box; whatever the limits did. */
+/*
+ * The entity's items with no route, each named by its type and box; whatever the
+ * limits did. A box that waits for its statement's kind has none yet.
+ */
 function unroutedReason(entity: PassThroughEntity): string | undefined {
   const unrouted = everyItem(entity).filter(
-    (item) => routeOf(entity.form, item.type) === undefined && !namesAnIra(item),
+    (item) =>
+      routeOf(entity.form, item.type) === undefined &&
+      !namesAnIra(item) &&
+      !kindMissing(entity.form, item),
   );
   if (unrouted.length === 0) return undefined;
   return `${entityTitle(entity)}: ${unrouted.map(describeItem).join(", ")} has no route in the engine yet.`;
@@ -84,6 +92,21 @@ function partIIILossReason(entity: PassThroughEntity): string | undefined {
   );
   if (losses.length === 0) return undefined;
   return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")}: a loss on Schedule E Part III is not modeled.`;
+}
+
+/*
+ * A net loss from involuntary conversions: Form 4684 line 34 takes it in column
+ * (b)(i) or (b)(ii), business or income-producing property, "amounts to be
+ * reported" that only the entity's statement gives
+ * (irs-1065k1-inst-2025::sec::box-11-other-income-loss::b01,
+ * irs-1120sk1-inst-2025::sec::box-10-other-income-loss::b01). A gain has one column.
+ */
+function conversionLossReason(entity: PassThroughEntity): string | undefined {
+  const losses = everyItem(entity).filter(
+    (item) => item.type === "involuntary_conversion_gain" && (item.amount ?? 0) < 0,
+  );
+  if (losses.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is a loss, and the K-1 fact does not say how much of it goes in column (b)(i) and how much in column (b)(ii) of Form 4684 line 34.`;
 }
 
 /*
@@ -136,14 +159,17 @@ export function routeEntities(
   return applyLossLimits(entities, context).map((limited): RoutedEntity => {
     const { entity } = limited;
     const allowed = limited.kind === "allowed" ? limited.allowed : [];
+    const passiveIncome = form8582MayReadIt(entity, entities, context);
     const reasons = defined([
       limited.kind === "unsupported" ? limited.reason : undefined,
       iraPartnerReason(entity),
       unroutedReason(entity),
       scheduleK3Reason(entity),
       partIIILossReason(entity),
+      conversionLossReason(entity),
       treatedAsPaidReason(entity),
       reportedDifferentlyReason(entity),
+      passiveIncome === "asks" ? undefined : passiveIncome?.reason,
     ]);
     if (limited.kind === "unsupported" || reasons.length > 0) {
       // A K-1 reported differently on Form 8082 sends no printed amount to a line.
@@ -156,6 +182,9 @@ export function routeEntities(
     }
     if (scheduleK3Unread(entity) || statementMissing(entity, limited.allowed)) {
       return { entity, kind: "waiting", factKeys: [entity.key] };
+    }
+    if (passiveIncome === "asks") {
+      return { entity, kind: "waiting", factKeys: [entity.holdingKey] };
     }
     return { entity, kind: "routed", allowed: limited.allowed };
   });

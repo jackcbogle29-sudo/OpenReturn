@@ -125,16 +125,20 @@ const UNSETTLED: ReadonlyArray<ItemType> = [
   "not_modeled",
 ];
 
-/* Capital gains and losses, reported on Schedule D: Form 6198 line 2a. */
-const CAPITAL: ReadonlyArray<ItemType> = [
-  "net_short_term_capital_gain",
-  "net_long_term_capital_gain",
-];
+/* Gains and losses by the form they are reported on: Schedule D on Form 6198 line 2a, Form 4797 on 2b, another on 2c. */
+const LINE_OF_GAIN: Partial<Record<ItemType, PartILine>> = {
+  net_short_term_capital_gain: "2a",
+  net_long_term_capital_gain: "2a",
+  net_section_1231_gain: "2b",
+  form_4797_ordinary_gain: "2b",
+  section_1256_gain: "2c",
+  involuntary_conversion_gain: "2c",
+};
 
 /*
  * The Part I line of a K-1 item: box 1 on line 1 (irs-6198-inst-2025::sec::line-1::b01);
- * a capital gain or loss, reported on Schedule D, on line 2a, and a section
- * 1231 gain or loss, reported on Form 4797, on line 2b (::lines-2a-2b-and-2c::b01);
+ * a gain or loss on the line of the form it is reported on (LINE_OF_GAIN,
+ * ::lines-2a-2b-and-2c::b01, ::b02);
  * "other income and gains from Schedule K-1 that you did not include on lines 1
  * through 2c" on line 3, and its other deductions and losses on line 4
  * (::line-3::b01, ::line-4::b01): portfolio income and deductions and
@@ -143,8 +147,8 @@ const CAPITAL: ReadonlyArray<ItemType> = [
  */
 function partILineOf(item: PassThroughItem): PartILine | undefined {
   if (item.type === "ordinary_business_income") return "1";
-  if (CAPITAL.includes(item.type)) return "2a";
-  if (item.type === "net_section_1231_gain") return "2b";
+  const gain = LINE_OF_GAIN[item.type];
+  if (gain !== undefined) return gain;
   const role = roleOf(item.type);
   if (role === "deduction") return "4";
   if (role !== "income") return undefined;
