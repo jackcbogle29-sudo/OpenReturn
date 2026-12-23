@@ -18,6 +18,7 @@ import {
   makePartnershipK1FactKey,
   makeSCorporationK1FactKey,
   makeSocialSecurityFactKey,
+  NET_INVESTMENT_INCOME_KEYS,
   type K1Box,
 } from "../../../../src/facts/index.js";
 import { resolve2210FInfo } from "../../../../src/federal/2210-f/resolveInfo.js";
@@ -43,7 +44,13 @@ const LAST_YEAR: K1Box[] = [
 const num = (value: unknown) => value as number;
 
 describe("the whole K-1 of a trust's last year, wages of $450,000", () => {
-  const { value, gap, pending, result } = trustReturn({ boxes: LAST_YEAR });
+  /* None of box 11 code A is for investment income (Form 8960 line 10). */
+  const none = trustFact(
+    "investment_income",
+    NET_INVESTMENT_INCOME_KEYS.additionalModifications,
+    0,
+  );
+  const { value, gap, pending, result } = trustReturn({ boxes: LAST_YEAR, facts: [none] });
 
   it("puts the unused capital losses on Schedule D lines 5 and 12", () => {
     // 0 - 2,000; 7,000 - 9,000.
