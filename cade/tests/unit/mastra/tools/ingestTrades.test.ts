@@ -19,6 +19,16 @@ describe("uniqueTradeId", () => {
   });
 });
 
+describe("TradeInputSchema", () => {
+  it("refuses a sale date as YYYY-MM-DD, which the engine cannot read", () => {
+    const { dateSold } = TradeInputSchema.shape;
+    expect(dateSold.safeParse("2025-03-14").error?.issues[0]?.message).toContain("MM/DD/YY");
+    for (const date of ["03/14/25", "3/14/2025", "VARIOUS"]) {
+      expect(dateSold.safeParse(date).success, date).toBe(true);
+    }
+  });
+});
+
 describe("columnsFG", () => {
   it("refuses a wash sale loss below 0, which would add to the loss", () => {
     const loss = TradeInputSchema.shape.washSaleLossDisallowed;

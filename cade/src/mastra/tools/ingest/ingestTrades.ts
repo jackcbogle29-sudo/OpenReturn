@@ -22,7 +22,10 @@ export const TradeInputSchema = z.object({
     .string()
     .optional()
     .describe("MM/DD/YY as printed, or 'VARIOUS' when the form prints VARIOUS. Omit when blank."),
-  dateSold: z.string().describe("MM/DD/YY as printed"),
+  dateSold: z
+    .string()
+    .refine((date) => !/^\d{4}-/.test(date), "Write the date as MM/DD/YY")
+    .describe("MM/DD/YY as printed"),
   proceeds: z.number(),
   costBasis: z
     .number()
