@@ -240,6 +240,11 @@ describe("the rules find", () => {
       /no fact has the key/,
     ],
     [
+      "a fact in a category that nothing reads",
+      ({ family }) => family.answers.push(["wages", "business.studio", { grossReceipts: 5 }]),
+      /read in the category "self_employment", not "wages"/,
+    ],
+    [
       "an amount as text",
       ({ family }) => family.answers.push(["medical", "medical.expenses_total", "500"]),
       /is the text "500"/,

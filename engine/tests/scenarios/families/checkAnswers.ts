@@ -4,7 +4,7 @@ import { yearOverYearSlug } from "../../../src/index.js";
 import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
 import type { Family, FamilyScenario } from "./family.js";
 import { familyDocuments } from "./familyDocuments.js";
-import { isKnownKey } from "./knownKeys.js";
+import { categoryOf, isKnownKey } from "./knownKeys.js";
 
 const isWordOrNumber = (value: unknown): boolean =>
   typeof value === "string" && /^(yes|no|true|false|[\d,]*\.?\d+)$/i.test(value);
@@ -25,6 +25,12 @@ function answerProblems(family: Family): string[] {
     ...keys
       .filter((key) => !isKnownKey(key))
       .map((key) => `no fact has the key ${key} (src/facts/kinds/)`),
+    ...typed
+      .filter(([category, key]) => (categoryOf(key) ?? category) !== category)
+      .map(
+        ([category, key]) =>
+          `${key} is read in the category "${categoryOf(key)}", not "${category}"`,
+      ),
     ...typed
       .filter(([, , value]) => isWordOrNumber(value))
       .map(([, key, value]) => `${key} is the text "${value}": type a number, true or false`),

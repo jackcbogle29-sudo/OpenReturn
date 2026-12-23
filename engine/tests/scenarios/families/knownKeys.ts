@@ -26,16 +26,16 @@ function factKeys(): string[] {
 
 /* A key also stands in the code that reads it: "use_tax.owed_amount", `decisions.x.${id}`. */
 const KEYS = /["`]([a-z][a-z0-9_]*(?:\.(?:[A-Za-z0-9_-]|\$\{[^}]*\})+)+\.?)["`]/g;
-function keysInCode(): string[] {
-  const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((file) =>
-    file.endsWith(".ts"),
+const keysOf = (code: string): string[] =>
+  [...code.matchAll(KEYS)].map(([, key = ""]) =>
+    key.replace(/\$\{[^}]*\}/g, ANY).replace(/\.$/, `.${ANY}`),
   );
-  return files.flatMap((file) =>
-    [...readFileSync(join(SRC, file), "utf8").matchAll(KEYS)].map(([, key = ""]) =>
-      key.replace(/\$\{[^}]*\}/g, ANY).replace(/\.$/, `.${ANY}`),
-    ),
-  );
-}
+
+/* The engine's code, by its path from src. */
+const readCode = (folder: string): string[] =>
+  (readdirSync(join(SRC, folder), { recursive: true }) as string[])
+    .filter((file) => file.endsWith(".ts"))
+    .map((file) => readFileSync(join(SRC, folder, file), "utf8"));
 
 const matcher = (keys: string[]): RegExp =>
   new RegExp(
@@ -53,4 +53,18 @@ let known: RegExp | undefined;
 
 /** Whether a fact or a decision has the key: "use_tax.owed_amount", "decisions.scope.use_tax_zero_reason". */
 export const isKnownKey = (key: string): boolean =>
-  (known ??= matcher([...factKeys(), ...keysInCode()])).test(key);
+  (known ??= matcher([...factKeys(), ...readCode("").flatMap(keysOf)])).test(key);
+
+const CATEGORY = /(?:_CATEGORY = |category === )"([a-z0-9_]+)"/g;
+let categories: Array<[keys: RegExp, category: string]> | undefined;
+
+/** The category of a key with a name in it, such as "business.studio": a list of them is read by category. */
+export function categoryOf(key: string): string | undefined {
+  categories ??= readCode("facts/kinds").flatMap((code): Array<[RegExp, string]> => {
+    const named = new Set([...code.matchAll(CATEGORY)].map(([, category = ""]) => category));
+    const keys = keysOf(code).filter((each) => each.includes(ANY));
+    const [only] = named;
+    return named.size === 1 && only && keys.length > 0 ? [[matcher(keys), only]] : [];
+  });
+  return categories.find(([keys]) => keys.test(key))?.[1];
+}
