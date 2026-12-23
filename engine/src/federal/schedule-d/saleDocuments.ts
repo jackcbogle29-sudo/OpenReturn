@@ -95,33 +95,6 @@ export function saleDocuments(facts: ReadonlyArray<FactRow>, joint = true): Sale
   };
 }
 
-/* A sale that waits: the key it is recorded under, and what is missing or cannot be right, in one plain sentence. */
-export interface RealEstateSaleWait {
-  key: string;
-  reason: string;
-}
-
-/*
- * Why each real estate sale that waits does, for the person who answers: the
- * sale facts that lack an answer and the Forms 1099-S that no sale names. `joint`:
- * the return is married filing jointly, which decides what the spouse must answer.
- */
-export function realEstateSaleWaits(
-  facts: ReadonlyArray<FactRow>,
-  joint: boolean,
-): RealEstateSaleWait[] {
-  return [
-    ...realEstateSales(facts, joint).waitingFor.map((key) => ({
-      key,
-      reason: "The sale lacks an answer, or two of its answers cannot both be right.",
-    })),
-    ...unnamedForms1099S(facts).map(([formKey, key]) => ({
-      key,
-      reason: `No sale on the return names the Form 1099-S ${formKey}.`,
-    })),
-  ];
-}
-
 /*
  * Section 45D(h) and Regulations section 1.45D-1(f)(1) require reducing basis
  * in a qualified equity investment by the new markets credits determined; the

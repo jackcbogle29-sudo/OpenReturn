@@ -50,7 +50,7 @@ import {
 } from "./lines.js";
 import type { PassiveLimit } from "./passiveLimit.js";
 import { placeProperty, saleGap, type PlacedProperty } from "./properties.js";
-import { priceOf, sharedForms } from "./saleAmount.js";
+import { priceOf, salesToCorrect, sharedForms } from "./saleAmount.js";
 
 export { priceOf, sharedForms };
 
@@ -495,14 +495,18 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     inputs.facts,
     rentalsOnReturn(inputs.facts, joint).properties,
   );
-  const asks = { "form-4797": [...unanswered, ...openDisposals] };
+  const toCorrect = salesToCorrect(inputs.facts);
+  const asks = {
+    "form-4797": [...new Set([...unanswered, ...openDisposals, ...toCorrect.keys()])],
+  };
   const waiting = unanswered.length > 0;
   const malformed = [...sales.malformedKeys, ...recaptures.malformedKeys];
   const forms = getForm1099SFacts(inputs.facts);
-  const shared = sharedForms(sales.sales);
+  const shared = sharedForms(inputs.facts);
   const gap =
     (factCount === 0 ? noFacts : undefined) ??
     (malformed.length > 0 ? `Malformed Form 4797 fact(s): ${malformed.join(", ")}.` : undefined) ??
+    [...toCorrect.values()][0] ??
     sharedFormGap(sales.sales, shared) ??
     sales.sales.map((sale) => saleGap(sale.value, priceOf(sale, forms, shared))).find(Boolean);
   if (gap) {

@@ -13,7 +13,11 @@
  * cannot settle is a named gap, never a guess.
  */
 
-import type { MainHomeExclusion, PartialExclusionPeriods } from "../../facts/index.js";
+import type {
+  MainHomeExclusion,
+  NonqualifiedUsePeriod,
+  PartialExclusionPeriods,
+} from "../../facts/index.js";
 import { atLeast, atMost, sum } from "../../money.js";
 import { daysBetween } from "../8824/lines.js";
 
@@ -25,19 +29,21 @@ const FULL_MONTHS = 24;
 /* Nonqualified use before 2009 does not count (usc-26-2025::sec::s121::b-5-C). */
 const NONQUALIFIED_USE_START = "2009-01-01";
 
-/* The dates the home was owned, YYYY-MM-DD; an inherited home has no first date. */
+/* The dates of the sale, YYYY-MM-DD; an inherited home has no date acquired. */
 export interface HomeHeld {
   acquired: string | undefined;
   sold: string;
 }
 
-/* How much of the gain is excluded, or why the engine cannot say yet. */
+/* How much of the gain is excluded, why the engine cannot figure it, or what the answers lack. */
 export type HomeExclusion =
-  { kind: "excluded"; amount: number } | { kind: "gap"; reason: string } | { kind: "waits" };
+  | { kind: "excluded"; amount: number }
+  | { kind: "gap"; reason: string }
+  | { kind: "waits"; reason: string };
 
 const excluded = (amount: number): HomeExclusion => ({ kind: "excluded", amount });
 const gap = (reason: string): HomeExclusion => ({ kind: "gap", reason });
-const WAITS: HomeExclusion = { kind: "waits" };
+const waits = (reason: string): HomeExclusion => ({ kind: "waits", reason });
 
 const GAPS = {
   separatePart:
@@ -50,8 +56,30 @@ const GAPS = {
     "The home came in a like-kind exchange in the 5 years before the sale, and the engine does not figure the basis and gain of such a home (Pub. 544).",
   expatriate:
     "The seller is subject to the expatriate tax, which takes away the exclusion and has its own rules (section 877A) that the engine does not figure.",
-  inheritedNonqualifiedUse:
-    "The home was inherited, so no date starts the days it was owned, and the engine cannot allocate the gain to its nonqualified use (Pub. 523 Worksheet 3, section B).",
+} as const;
+
+/* What an answer that is missing, or that another answer contradicts, asks. */
+const ASKS = {
+  spouse:
+    "The gain is more than the taxpayer alone can exclude, and the spouse's answers are missing: whether the spouse lived in the home for 2 of the 5 years, and whether the spouse excluded the gain on another home in the 2 years before.",
+  lateSpouse:
+    "The gain is more than $250,000 and the spouse died in the 2 years before the sale: whether the couple met the requirements just before the death is missing.",
+  claimsPartial:
+    "A requirement for the exclusion is not met, and the gain is more than the others exclude: whether the main reason for the sale was a change of workplace, health or an unforeseeable event is missing.",
+  periods: (person: string) =>
+    `A partial exclusion is claimed, and the months the ${person} owned the home and lived there are missing.`,
+  sinceLastSale: (person: string) =>
+    `The ${person} excluded the gain on another home in the 2 years before, and the months since that sale are missing.`,
+  fullPeriods: (person: string) =>
+    `The ${person} does not meet a requirement, but each of their periods is 24 months or more: one of the two answers is wrong.`,
+  nonqualifiedTimes:
+    "The home was not the main home for a time after 2008, and the dates of that time are missing.",
+  ownedFrom:
+    "The home was a gift or inherited and was not the main home for a time after 2008, so the date the seller or the spouse became an owner is missing.",
+  ownedFromDates:
+    "The date the seller or the spouse became an owner is not between the date acquired and the date of the sale.",
+  neverMainHome:
+    "The times it was not the main home cover every day it was owned, so it was never the main home in that time: one of the answers is wrong.",
 } as const;
 
 /* $250,000 for one person who meets the ownership, residence and look-back requirements. */
@@ -107,57 +135,69 @@ function monthsOwned(answers: MainHomeExclusion, own: number, joint: boolean): n
 /*
  * The reduced limit of a person who does not meet a test: $250,000 times the
  * shortest of their periods over 24 months (irs-pub-523-2025::sec::basis-adjustments-details-and::b02,
- * b03; cfr-26-2025::sec::s1.121-3::g-1). Undefined while a period is missing,
+ * b03; cfr-26-2025::sec::s1.121-3::g-1). A sentence while a period is missing,
  * or when each is 24 months or more, which a person who fails a test cannot have.
  */
 function partialLimit(
   { person, excludedBefore }: Person,
   answers: MainHomeExclusion,
   joint: boolean,
-): number | undefined {
+): number | string {
   const periods: PartialExclusionPeriods | undefined = answers.partialExclusion?.[person];
-  if (periods === undefined) return undefined;
+  if (periods === undefined) return ASKS.periods(person);
   const since = periods.monthsSinceLastExcludedSale;
-  if (excludedBefore === true && since === undefined) return undefined;
+  if (excludedBefore === true && since === undefined) return ASKS.sinceLastSale(person);
   const owned = monthsOwned(answers, periods.monthsOwned, joint);
   const months = Math.min(owned, periods.monthsLived, since ?? FULL_MONTHS);
-  return months < FULL_MONTHS ? (MAXIMUM_EXCLUSION * months) / FULL_MONTHS : undefined;
+  if (months >= FULL_MONTHS) return ASKS.fullPeriods(person);
+  return (MAXIMUM_EXCLUSION * months) / FULL_MONTHS;
 }
 
 /*
  * The limit on this gain: each person's own, a partial one for a person who
  * does not meet a test and claims it, or $500,000 for a surviving spouse whose
  * couple met the tests just before the death (usc-26-2025::sec::s121::b-4).
- * Undefined while an answer that could raise a limit below the gain is missing.
+ * A sentence while an answer that could raise a limit below the gain is missing.
  */
-function exclusionLimit(
-  answers: MainHomeExclusion,
-  gain: number,
-  joint: boolean,
-): number | undefined {
+function exclusionLimit(answers: MainHomeExclusion, gain: number, joint: boolean): number | string {
   const people = peopleOf(answers, joint);
   const known = sum(...people.map(({ limit }) => limit));
   if (gain <= known) return known;
-  if (people.some(({ limit }) => limit === undefined)) return undefined;
+  if (people.some(({ limit }) => limit === undefined)) return ASKS.spouse;
   if (people.every(meetsTests)) {
     if (joint || answers.survivingSpouseWithinTwoYears !== true) return known;
-    if (answers.lateSpouseMetTests === undefined) return undefined;
+    if (answers.lateSpouseMetTests === undefined) return ASKS.lateSpouse;
     return answers.lateSpouseMetTests ? 2 * MAXIMUM_EXCLUSION : known;
   }
   if (answers.claimsPartialExclusion !== true) {
-    return answers.claimsPartialExclusion === undefined ? undefined : known;
+    return answers.claimsPartialExclusion === undefined ? ASKS.claimsPartial : known;
   }
   const limits = people.map((each) =>
-    meetsTests(each) ? each.limit : partialLimit(each, answers, joint),
+    meetsTests(each) ? MAXIMUM_EXCLUSION : partialLimit(each, answers, joint),
   );
-  const total = sum(...limits);
-  return gain > total && limits.includes(undefined) ? undefined : total;
+  const total = sum(...limits.filter((limit) => typeof limit === "number"));
+  const missing = limits.find((limit) => typeof limit === "string");
+  return gain > total && missing !== undefined ? missing : total;
+}
+
+/*
+ * The first day the seller or the spouse owned the home: the date acquired,
+ * except for a gift, which holds the giver's date, and an inherited home, which
+ * holds none (MainHomeExclusion.ownedFrom). A sentence while it is not known.
+ */
+function firstDayOwned(
+  { ownedFrom, gift }: MainHomeExclusion,
+  { acquired, sold }: HomeHeld,
+): { from: string } | { waits: string } {
+  const from = ownedFrom ?? (gift === true ? undefined : acquired);
+  if (from === undefined) return { waits: ASKS.ownedFrom };
+  const fits = from < sold && (acquired === undefined || acquired <= from);
+  return fits ? { from } : { waits: ASKS.ownedFromDates };
 }
 
 /*
  * The part of the time the home was owned that is nonqualified use, "nonuse
  * days" over "number of days owned" (irs-pub-523-2025::sec::recapturing-depreciation::b06).
- * Undefined while the times are missing.
  *
  * DECISION (2026-12-23, by the author, schedule-d-5): the engine counts days.
  * Text A, Worksheet 3: "Enter the total number of days after 2008 and before
@@ -167,15 +207,9 @@ function exclusionLimit(
  * (irs-pub-523-2025::sec::business-or-rental-use-of-home::b03). The worksheet's
  * own lines say days, which give $120,033 (731 of 1,827).
  */
-function nonqualifiedShare(
-  answers: MainHomeExclusion,
-  acquired: string,
-  sold: string,
-): number | undefined {
-  const times = answers.nonqualifiedUse ?? [];
-  if (times.length === 0) return undefined;
+function nonqualifiedShare(times: NonqualifiedUsePeriod[], owned: string, sold: string): number {
   let days = 0;
-  let counted = acquired < NONQUALIFIED_USE_START ? NONQUALIFIED_USE_START : acquired;
+  let counted = owned < NONQUALIFIED_USE_START ? NONQUALIFIED_USE_START : owned;
   for (const time of [...times].sort((one, other) => one.from.localeCompare(other.from))) {
     const from = time.from < counted ? counted : time.from;
     const to = time.to > sold ? sold : time.to;
@@ -184,7 +218,7 @@ function nonqualifiedShare(
       counted = to;
     }
   }
-  return days === 0 ? 0 : days / daysBetween(acquired, sold);
+  return days === 0 ? 0 : days / daysBetween(owned, sold);
 }
 
 /*
@@ -211,6 +245,18 @@ function settledBeforeTests(answers: MainHomeExclusion): HomeExclusion | undefin
   return undefined;
 }
 
+/* The nonqualified part of the gain, 0 with no such use, or the sentence for what is missing. */
+function shareOf(answers: MainHomeExclusion, held: HomeHeld): number | string {
+  if (!answers.nonqualifiedUseAfter2008) return 0;
+  const owned = firstDayOwned(answers, held);
+  if ("waits" in owned) return owned.waits;
+  const times = answers.nonqualifiedUse ?? [];
+  if (times.length === 0) return ASKS.nonqualifiedTimes;
+  const share = nonqualifiedShare(times, owned.from, held.sold);
+  // A time after the last day it was the main home is not nonqualified use (usc-26-2025::sec::s121::b-5-C), so not every day owned can be.
+  return share < 1 ? share : ASKS.neverMainHome;
+}
+
 /*
  * The exclusion of a gain above 0 by the tests: the gain that is not from
  * depreciation or allocated to nonqualified use (Worksheet 3, sections A to C),
@@ -221,18 +267,15 @@ function byTheTests(
   answers: MainHomeExclusion,
   gain: number,
   joint: boolean,
-  { acquired, sold }: HomeHeld,
+  held: HomeHeld,
 ): HomeExclusion {
   const netGain = atLeast(0, gain - answers.depreciationAfterMay1997);
-  const allocates = answers.nonqualifiedUseAfter2008;
-  const share =
-    allocates && acquired !== undefined ? nonqualifiedShare(answers, acquired, sold) : 0;
-  const eligible = netGain * (1 - (share ?? 0));
+  const share = shareOf(answers, held);
+  const eligible = netGain * (typeof share === "number" ? 1 - share : 1);
   const limit = exclusionLimit(answers, eligible, joint);
-  if (limit === undefined) return WAITS;
+  if (typeof limit === "string") return waits(limit);
   if (limit === 0 || eligible === 0) return excluded(0);
-  if (allocates && acquired === undefined) return gap(GAPS.inheritedNonqualifiedUse);
-  return share === undefined ? WAITS : excluded(atMost(limit, eligible));
+  return typeof share === "string" ? waits(share) : excluded(atMost(limit, eligible));
 }
 
 /*

@@ -8,19 +8,52 @@
  */
 
 import {
+  INHERITED,
   readBusinessPropertySaleFacts,
   type BusinessPropertySaleFact,
   type BusinessPropertySaleFactValue,
 } from "../../facts/kinds/businessPropertySale.js";
 import { getForm1099SFacts, type Form1099SFactValue } from "../../facts/kinds/form1099S.js";
+import { TAX_YEAR, yearOf } from "../8824/lines.js";
+import {
+  namesForm,
+  salesAndExchanges,
+  salesShortOfBox2,
+} from "../schedule-d/realEstateProceeds.js";
 import { saleGap, saleRow } from "./properties.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
-/* The Form 1099-S keys that more than one sale names (a building and its land in one closing). */
-export function sharedForms(sales: BusinessPropertySaleFact[]): Set<string> {
-  const keys = sales.flatMap((sale) => sale.value.form1099SKey ?? []);
-  return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
+/* The Form 1099-S keys that more than one sale names: a building and its land in one closing, or a home beside them. */
+export function sharedForms(facts: ReadonlyArray<FactRow>): Set<string> {
+  const sales = salesAndExchanges(facts);
+  const isShared = (formKey: string) => sales.filter((row) => namesForm(row, formKey)).length > 1;
+  return new Set([...getForm1099SFacts(facts).keys()].filter(isShared));
+}
+
+/* Why the dates of a sale cannot be right: another year's sale, or a property acquired after it was sold. */
+function datesReason({ description, dateAcquired, dateSold }: BusinessPropertySaleFactValue) {
+  if (yearOf(dateSold) !== TAX_YEAR) {
+    return `${description}: sold on ${dateSold}, which is not in ${TAX_YEAR}.`;
+  }
+  return dateAcquired !== INHERITED && dateAcquired > dateSold
+    ? `${description}: the date acquired, ${dateAcquired}, is after the date of the sale, ${dateSold}.`
+    : undefined;
+}
+
+/*
+ * The sales with an answer that cannot be right, by key, each with the reason:
+ * its dates, or a price that leaves a part of a shared Form 1099-S to no one
+ * (schedule-d/realEstateProceeds.ts). Form 4797 is a gap and asks for the sale again.
+ */
+export function salesToCorrect(facts: ReadonlyArray<FactRow>): Map<string, string> {
+  const short = salesShortOfBox2(getForm1099SFacts(facts), salesAndExchanges(facts));
+  return new Map(
+    readBusinessPropertySaleFacts(facts).sales.flatMap(({ key, value }): [string, string][] => {
+      const reason = datesReason(value) ?? short.get(key);
+      return reason === undefined ? [] : [[key, reason]];
+    }),
+  );
 }
 
 /*
@@ -53,12 +86,13 @@ export function saleAmounts(
 ): Map<string, SaleAmount> {
   const { sales } = readBusinessPropertySaleFacts(facts);
   const forms = getForm1099SFacts(facts);
-  const shared = sharedForms(sales);
+  const shared = sharedForms(facts);
+  const toCorrect = salesToCorrect(facts);
   return new Map(
     sales.map((sale) => {
       const price = priceOf(sale, forms, shared);
       const value = valueOf(sale.value);
-      const gap = saleGap(value, price);
+      const gap = toCorrect.get(sale.key) ?? saleGap(value, price);
       const amount: SaleAmount =
         gap !== undefined || price === undefined
           ? { gap: gap ?? `${value.description}: no gross sales price.` }
