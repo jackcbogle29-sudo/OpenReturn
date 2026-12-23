@@ -2,7 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import {
   AMT_KEYS,
   caScheduleCaAdditionKey,
-  isTaxableOidKey,
+  isOidFactKey,
   makeOidFactKey,
   OID_AS_PRINTED_KEY,
   oidKindOf,
@@ -92,13 +92,16 @@ const contentOf = (form: OidFactValue) =>
     ...(Object.keys(BOXES) as Array<keyof OidBoxes>).map((box) => form[box] || null),
   ]);
 
-/* The bonds on file whose fact key starts so, the latest reading of each. */
-async function bondsOnFile(ctx: IngestCtx, keyStart: string): Promise<Map<string, OidFactValue>> {
+/* The user's bonds on file, or one child's (`isTheirs`), in every account: the latest reading of each. */
+async function bondsOnFile(
+  ctx: IngestCtx,
+  isTheirs: (key: string) => boolean,
+): Promise<Map<string, OidFactValue>> {
   const newestFirst = await listFacts(ctx.scope, { taxYear: ctx.year, limit: MAX_FACTS_ON_FILE });
   return new Map(
     [...newestFirst]
       .reverse()
-      .filter((row) => row.key.startsWith(keyStart) && !isTaxableOidKey(row.key))
+      .filter((row) => isTheirs(row.key))
       .map((row) => [row.key, row.value as OidFactValue]),
   );
 }
@@ -123,10 +126,31 @@ function refuseBadRows(bonds: Bond[], child: boolean): void {
   }
 }
 
-/* The bonds on file that this call did not name. One that was taken back has no amount. */
-function otherBondsOf(onFile: Map<string, OidFactValue>, named: string[]) {
+/* A CUSIP without the spaces or dashes some statements print. */
+const cusipOf = (form: OidFactValue) => slugify(form.cusip ?? "").replaceAll("-", "");
+
+/* One CUSIP and one amount: the same form read under two accounts, or two holdings of one bond. */
+const looksLike = (form: OidFactValue, other: OidFactValue) =>
+  cusipOf(form) !== "" &&
+  cusipOf(form) === cusipOf(other) &&
+  printedOid(form) === printedOid(other);
+
+/*
+ * The bonds on file that this call did not name: the account's others, and one
+ * of another account that looks like a bond of this call. One that was taken
+ * back has no amount.
+ */
+function otherBondsOf(
+  onFile: Map<string, OidFactValue>,
+  accountKeyStart: string,
+  forms: { formKey: string; value: OidFactValue }[],
+) {
   return [...onFile]
-    .filter(([factKey]) => !named.includes(factKey))
+    .filter(([factKey]) => !forms.some(({ formKey }) => formKey === factKey))
+    .filter(
+      ([factKey, form]) =>
+        factKey.startsWith(accountKeyStart) || forms.some(({ value }) => looksLike(value, form)),
+    )
     .filter(([, form]) => Object.values(form).some((box) => typeof box === "number" && box !== 0))
     .map(([factKey, form]) => ({
       factKey,
@@ -165,7 +189,7 @@ export const ingest1099Oid = createTool({
         }),
       )
       .describe(
-        "The account's bonds from earlier calls that this call did not name: they still count. Take back one that is a bond of this call under another name, or is gone from a corrected form: pass it again with the same description and CUSIP and 0 in its OID box.",
+        "The account's bonds from earlier calls that this call did not name, and any bond of another account with the CUSIP and OID of one in this call: they still count. Take back one that is a bond of this call under another name or `accountSlug`, or is gone from a corrected form: pass it again with the `accountSlug` in its `factKey`, the same description and CUSIP, and 0 in its OID box.",
       ),
     askAgain: askAgainField,
     boxesNotOnChildFact: boxesNotOnChildFactField,
@@ -177,7 +201,10 @@ export const ingest1099Oid = createTool({
     const keyStart = dependentSlug
       ? childFormFactKey(dependentSlug, "1099-OID", `${slug}--`)
       : makeOidFactKey(slug, "");
-    const onFile = await bondsOnFile(ctx, keyStart);
+    const childKeyStart = dependentSlug && childFormFactKey(dependentSlug, "1099-OID", "");
+    const onFile = await bondsOnFile(ctx, (key) =>
+      childKeyStart ? key.startsWith(childKeyStart) : isOidFactKey(key),
+    );
     const ids: string[] = [];
     for (const bond of input.bonds) {
       ids.push(uniqueTradeId(slugify(bond.cusip || bond.description) || "bond", new Set(ids)));
@@ -198,7 +225,7 @@ export const ingest1099Oid = createTool({
     const result = {
       accountSlug: slug,
       replaced: changed.filter(({ before }) => before).map((form) => form.formKey),
-      otherBonds: otherBondsOf(onFile, factKeys),
+      otherBonds: otherBondsOf(onFile, keyStart, forms),
     };
     if (dependentSlug) {
       const childForms = forms.map((form) => ({ ...form, form: "1099-OID" as const }));

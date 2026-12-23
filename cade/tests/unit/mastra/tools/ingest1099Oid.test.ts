@@ -130,6 +130,35 @@ describe("ingest-1099-oid", () => {
     expect((await ingest(corrected)).otherBonds).toEqual([]);
   });
 
+  it("names the same bond recorded under another account's slug", async () => {
+    const elsewhere = { accountSlug: "granite-peak-brokerage" };
+    await run(ingest1099Oid, { ...elsewhere, bonds: [NOTE] });
+    // Another bond, another amount, or no CUSIP to compare: nothing to name.
+    const others = [
+      { ...NOTE, cusip: "00077ALD2" },
+      { ...NOTE, box1: 1261 },
+      { ...NOTE, cusip: undefined },
+    ];
+    for (const other of others) {
+      const { otherBonds } = await run(ingest1099Oid, { accountSlug: "cobalt", bonds: [other] });
+      expect(otherBonds.map((bond) => bond.factKey)).not.toContain(
+        makeOidFactKey(elsewhere.accountSlug, "00077ald1"),
+      );
+    }
+    expect((await ingest({ ...NOTE, cusip: "00077-ALD1" })).otherBonds).toEqual([
+      {
+        factKey: makeOidFactKey(elsewhere.accountSlug, "00077ald1"),
+        description: NOTE.description,
+        cusip: NOTE.cusip,
+        oid: 1260,
+      },
+    ]);
+    await run(ingest1099Oid, { ...elsewhere, bonds: [{ ...NOTE, box1: 0, box2: undefined }] });
+    expect((await ingest(NOTE)).otherBonds.map((bond) => bond.factKey)).toEqual([
+      key("00077-ald1"),
+    ]);
+  });
+
   it("refuses a form with no bond", async () => {
     await expect(ingest()).rejects.toThrow(/Nothing was recorded/);
   });
@@ -275,6 +304,19 @@ describe("a child's 1099-OID", () => {
     expect(askAgain).toBeUndefined();
     await ingestChild({ description: NOTE.description, cusip: NOTE.cusip, box1: 0 });
     expect(store.get(childKey)?.value).toMatchObject({ taxableInterest: 90 });
+  });
+
+  it("names the child's same bond under another account's slug, and not the user's", async () => {
+    await ingest(NOTE);
+    expect((await ingestChild(NOTE)).otherBonds).toEqual([]);
+    const { otherBonds } = await run(ingest1099Oid, {
+      dependentSlug: JUNE,
+      accountSlug: "ugma",
+      bonds: [NOTE],
+    });
+    expect(otherBonds.map((bond) => bond.factKey)).toEqual([
+      "dependent.june-arlo.form_1099_oid.granite--00077ald1",
+    ]);
   });
 
   it("counts a form read twice once, and names one that a later call replaces", async () => {
