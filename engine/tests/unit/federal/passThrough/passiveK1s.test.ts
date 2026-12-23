@@ -357,31 +357,31 @@ describe("a business and a rental on one K-1", () => {
    * The statement's −3,000 is 5,000 less 8,000. The K-1 does not say how much of
    * the 3,000 held back is QBI, so the deduction is not figured from a guess.
    */
-  it("leave the QBI deduction a gap when a limit holds back part of the loss", () => {
-    const statement = {
-      businessName: "Delta Fund LP",
-      qualifiedBusinessIncome: -3000,
-      w2Wages: 0,
-      qualifiedPropertyUbia: 0,
-      specifiedService: false,
-    };
-    const k1 = { section199A: statement };
-    const run = evaluate(
-      500000,
-      partnership(
-        [
-          { box: "1", amount: 5000 },
-          { box: "2", amount: -8000 },
-          { box: "20", code: "Z" },
-        ],
-        {},
-        k1,
-      ),
-    );
-    const form = run.files("form-8995-a") ? "form-8995-a" : "form-8995";
-    expect(JSON.stringify(run.result.forms.get(form)?.fields)).toContain(
-      "the held-back loss is QBI",
-    );
+  it("give the QBI of the loss that is allowed, or a gap when the statement does not show it", () => {
+    const withQbi = (qualifiedBusinessIncome: number) =>
+      evaluate(
+        500000,
+        partnership(
+          [
+            { box: "1", amount: 5000 },
+            { box: "2", amount: -8000 },
+            { box: "20", code: "Z" },
+          ],
+          {},
+          {
+            section199A: {
+              businessName: "Delta Fund LP",
+              qualifiedBusinessIncome,
+              w2Wages: 0,
+              qualifiedPropertyUbia: 0,
+              specifiedService: false,
+            },
+          },
+        ),
+      ).result.filingInfo.qbiBusinesses?.[0];
+    // The boxes added up: 5,000 of the 8,000 is allowed, so -3,000 + 3,000.
+    expect(withQbi(-3000)).toMatchObject({ statementQbi: 0, qbiGap: undefined });
+    expect(withQbi(-1000)?.qbiGap).toMatch(/the held-back loss is QBI/);
   });
 
   it("wait for whose the carried loss is", () => {

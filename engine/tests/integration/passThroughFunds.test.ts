@@ -296,8 +296,15 @@ describe("a working partner's guaranteed payments (irs-8960-inst-2025::sec::spec
     expect(part.reason("form-8960.0.line.4b")).toContain("(box 1)");
   });
 
+  // Decision 8960-2: 150,000 is box 4a and box 1, so the 10,000 stays, with 1,000 of interest: 3.8% of 11,000.
+  it("stay for capital (box 4b), which the earnings do not hold", () => {
+    const { value } = run(partnership("Firm", [...boxes, { box: "4b", amount: 10000 }], works));
+    expect(value("form-8960.0.line.4a")).toBe(160000);
+    expect(value("form-8960.0.line.4b")).toBe(-150000);
+    expect(value("form-8960.0.line.17")).toBe(418);
+  });
+
   it.each([
-    ["for capital (box 4b)", [...boxes, { box: "4b", amount: 10000 }]],
     ["printed only as a larger total (box 4c)", boxes.filter(({ box }) => box !== "4a")],
     ["for services with no box 14 code A", boxes.filter(({ box }) => box !== "14")],
   ])("stay a gap %s", (_, printed) => {
