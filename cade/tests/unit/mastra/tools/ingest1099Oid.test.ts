@@ -185,10 +185,19 @@ describe("an answer for the whole return given before a bond came in", () => {
     expect((await ingest({ ...NEW_YORK, box11: 0 })).askAgain).toEqual([CALIFORNIA]);
   });
 
-  it("a bond with a box 2 is no private activity bond, and a false stands: each bond asks its own", async () => {
+  it("can count a tax-exempt bond's box 2 too, with or without OID", async () => {
+    const { askAgain } = await ingest({ ...NEW_YORK, box2: 90 });
+    expect(askAgain).toEqual([CALIFORNIA, PRIVATE_ACTIVITY]);
+    keep(factOf(CALIFORNIA, 90, "state_local_tax"));
+    keep(factOf(PRIVATE_ACTIVITY, 0, "other"));
+    const couponOnly = { description: "Harlow Water 3% 2035", box11: 0, box2: 75 };
+    expect((await ingest(couponOnly)).askAgain).toEqual([CALIFORNIA]);
+  });
+
+  it("stands when it is a false: each bond then asks its own", async () => {
     keep(factOf(OID_AS_PRINTED_KEY, false));
-    expect((await ingest(NOTE, { ...NEW_YORK, box2: 90 })).askAgain).toEqual([CALIFORNIA]);
-    expect(answers()).toEqual([false, null, 0]);
+    expect((await ingest(NOTE)).askAgain).toEqual([]);
+    expect(answers()).toEqual([false, 0, 0]);
   });
 });
 

@@ -104,10 +104,10 @@ async function bondsOnFile(ctx: IngestCtx, keyStart: string): Promise<Map<string
 function answersAbout(form: OidFactValue): string[] {
   const oid = printedOid(form);
   if (oidKindOf(form) !== "exempt") return oid === 0 ? [] : [OID_AS_PRINTED_KEY];
-  const california = caScheduleCaAdditionKey("2b");
-  // A bond with a box 2 is no private activity bond (AMT_KEYS.privateActivityBondOid).
-  if (form.box2) return [california];
-  return oid === 0 ? [] : [california, AMT_KEYS.privateActivityBondOid];
+  return [
+    ...(oid === 0 && !form.box2 ? [] : [caScheduleCaAdditionKey("2b")]),
+    ...(oid === 0 ? [] : [AMT_KEYS.privateActivityBondOid]),
+  ];
 }
 
 function refuseBadRows(bonds: Bond[], child: boolean): void {

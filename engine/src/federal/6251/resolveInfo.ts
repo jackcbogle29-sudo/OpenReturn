@@ -138,23 +138,24 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
   };
 }
 
-/* A tax-exempt Form 1099-OID that may be a private activity bond's: it has no box 2 (AMT_KEYS.privateActivityBondOid). */
-function mayBePrivateActivityOid(fact: ResolverInputs["facts"][number]): boolean {
-  if (!isOidFactKey(fact.key)) return false;
-  const { box8, oid } = fact.value as OidAsInterest;
-  return sum(box8) > 0 && oid.statedInterest === 0;
-}
-
 /*
- * The part of the tax-exempt OID that is from private activity bonds, as stated.
- * More than all of that OID is no answer: it is asked for again.
+ * The part of the tax-exempt OID that is from private activity bonds, as
+ * stated. It is asked for when a tax-exempt Form 1099-OID has no box 2
+ * (AMT_KEYS.privateActivityBondOid). The answer can count a bond with a box 2
+ * too, if its payer put the interest there. An answer that ingest-1099-oid took
+ * back (null), or that is more than all the interest on those forms, is asked
+ * for again.
  */
 function statedPrivateActivityOid(inputs: ResolverInputs): number | undefined {
-  const forms = inputs.facts.filter(mayBePrivateActivityOid);
-  if (forms.length === 0) return 0;
+  const forms = inputs.facts
+    .filter((fact) => isOidFactKey(fact.key))
+    .map((fact) => fact.value as OidAsInterest)
+    .filter(({ box8 }) => sum(box8) > 0);
   const stated = num(inputs, AMT_KEYS.privateActivityBondOid);
-  const all = sum(...forms.map((fact) => (fact.value as OidAsInterest).box8));
-  return stated !== undefined && roundDollars(stated) > roundDollars(all) ? undefined : stated;
+  const all = roundDollars(sum(...forms.map(({ box8 }) => box8)));
+  if (stated !== undefined && roundDollars(stated) <= all) return stated;
+  const askedBefore = inputs.factByKey.has(AMT_KEYS.privateActivityBondOid);
+  return forms.some(({ oid }) => askedBefore || oid.statedInterest === 0) ? undefined : 0;
 }
 
 /*

@@ -63,10 +63,10 @@ describe("line 2g: tax-exempt OID that may be a private activity bond's", () => 
     category: "investment_income",
     value,
   });
-  const oid = (boxes: OidBoxes) =>
-    investment(makeOidFactKey("granite", "muni"), { payerName: "Granite Peak", ...boxes });
+  const oid = (boxes: OidBoxes, bond = "muni") =>
+    investment(makeOidFactKey("granite", bond), { payerName: "Granite Peak", ...boxes });
   const box9 = investment(makeInterestFactKey("granite"), { payerName: "Granite Peak", box9: 200 });
-  const answer = (value: number) => ({
+  const answer = (value: number | null) => ({
     key: AMT_KEYS.privateActivityBondOid,
     category: "other",
     value,
@@ -91,6 +91,21 @@ describe("line 2g: tax-exempt OID that may be a private activity bond's", () => 
     expect(asks([form, answer(5000)])).toBe(true);
     expect(info([form, answer(5000)]).privateActivityBondInterest).toBe("waits");
     expect(info([form, answer(600)]).privateActivityBondInterest).toBe(600);
+  });
+
+  it("takes an answer that counts a bond with a box 2 as well", () => {
+    // Two "AMT bonds": 500 and 400 of OID, and 300 of stated interest on the second.
+    const forms = [oid({ box11: 500 }), oid({ box11: 400, box2: 300 }, "coupon")];
+    expect(info([...forms, answer(900)]).privateActivityBondInterest).toBe(900);
+    expect(asks([...forms, answer(900)])).toBe(false);
+    expect(asks([...forms, answer(1201)])).toBe(true);
+    expect(info([forms[1], answer(400)]).privateActivityBondInterest).toBe(400);
+    expect(info([forms[1]]).privateActivityBondInterest).toBe(0);
+    // Taken back when the first bond went: the answer counted the second one.
+    expect(info([forms[1], answer(null)]).privateActivityBondInterest).toBe("waits");
+    expect(info([forms[1], answer(701)]).privateActivityBondInterest).toBe("waits");
+    // With no such form left there is nothing to ask.
+    expect(info([box9, answer(900)]).privateActivityBondInterest).toBe(200);
   });
 
   it("does not ask beside a box 2 (that bond's interest is on Form 1099-INT), nor for a taxable bond", () => {
