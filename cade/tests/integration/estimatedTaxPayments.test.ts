@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CadeRequestContext } from "../../src/mastra/server/requestContext";
+import { withEveryAnswer } from "./everyReturnFixtures";
 
 /* Set before the db modules load: they read the paths when they first open. */
 const dir = mkdtempSync(path.join(tmpdir(), "openreturn-estimated-tax-test-"));
@@ -25,7 +26,7 @@ const { getCaseState } = await import("../../src/mastra/tools/core/caseState");
 const { generateTaxDocuments } = await import("../../src/mastra/tools/core/generateTaxDocuments");
 const { recordTaxFacts } = await import("../../src/mastra/tools/core/taxFacts");
 
-const wren = await loadScenario("wren");
+const wren = withEveryAnswer(await loadScenario("wren"));
 const YEAR = wren.taxYear;
 const Q1 = "estimated_tax.payment.q1";
 

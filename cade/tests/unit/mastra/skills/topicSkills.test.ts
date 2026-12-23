@@ -6,13 +6,16 @@ import {
   type HomePurchaseDistribution,
   isDisasterRetirementFactKey,
   makeDisasterRetirementFactKey,
+  makeEstimatedTaxPaymentFactKey,
   type PlanAndIraAmounts,
   type QualifiedDisaster,
 } from "@openreturn/engine/facts";
 import { describe, expect, it } from "vitest";
 import { topicSkills } from "../../../../src/mastra/skills";
 import { creditQuestionsSkill } from "../../../../src/mastra/skills/creditQuestions";
+import { everyReturnSkill } from "../../../../src/mastra/skills/everyReturn";
 import { form1099RSkill } from "../../../../src/mastra/skills/form1099R";
+import { EVERY_RETURN_KEYS } from "../../../../src/mastra/tools/core/everyReturnQuestions";
 import { ingestTools, ingestToolSet } from "../../../../src/mastra/tools/ingest/ingestTools";
 
 const toolIdsOf = (tools: Record<string, { id: string }>) =>
@@ -58,6 +61,16 @@ describe("topic skills", () => {
     const missing = eicKeys.filter((key) => !creditQuestionsSkill.skill.instructions.includes(key));
     expect(missing).toEqual([]);
     expect(creditQuestionsSkill.skill.instructions).toContain("not allowed again since");
+  });
+
+  /* The return waits for each of these; a key the skill leaves out is a question Cade cannot ask. */
+  it("names every key of the every-return questions", () => {
+    const total = makeEstimatedTaxPaymentFactKey("total");
+    const keys = EVERY_RETURN_KEYS.map((key) =>
+      key === total ? makeEstimatedTaxPaymentFactKey("<slug>") : key,
+    );
+    const { instructions } = everyReturnSkill.skill;
+    expect(keys.filter((key) => !instructions.includes(`\`${key}\``))).toEqual([]);
   });
 
   /*

@@ -2,10 +2,11 @@ import { evaluateScenario } from "@openreturn/engine";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import { buildCaseStateForScenario } from "../../src/mastra/tools/core/caseState";
+import { withEveryAnswer } from "./everyReturnFixtures";
 
 const alexScenario = await loadScenario("alex");
 
-const { facts: alexFacts, decisions: alexDecisions } = alexScenario;
+const { facts: alexFacts, decisions: alexDecisions } = withEveryAnswer(alexScenario);
 
 /* generate-tax-documents renders only when nothing is pending, so these lists gate the hand-off. */
 function caseStateFor(

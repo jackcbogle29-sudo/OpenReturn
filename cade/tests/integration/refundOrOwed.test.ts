@@ -7,8 +7,9 @@ import {
   FEDERAL_PAYMENT_LINES,
   refundOrOwed,
 } from "../../src/mastra/tools/core/refundOrOwed";
+import { withEveryAnswer } from "./everyReturnFixtures";
 
-const alex = await loadScenario("alex");
+const alex = withEveryAnswer(await loadScenario("alex"));
 
 /* Alex with a different value for one decision, and extra facts. */
 function alexWith(decisionKey: string, decision: unknown, extraFacts: typeof alex.facts = []) {
