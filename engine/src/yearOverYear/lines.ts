@@ -71,10 +71,13 @@ const GIFTS_FELL: Drop = { share: 0.5, floor: 500 };
 const REAL_ESTATE_TAX = "state_local_tax.real_estate";
 const WAGES_AND_PENSIONS = ["form-1040.line.1z", "form-1040.line.4b", "form-1040.line.5b"];
 
-/* This year's wages and pensions at last year's rate, so a lower wage is not a fall. */
+/*
+ * This year's wages and pensions at last year's rate, so a lower wage is not a fall.
+ * More withheld than was paid is no rate: other income had tax withheld, or an amount was misread.
+ */
 function withheldAtLastYearsRate({ lines }: LastYear, now: ThisYear): number | undefined {
   const paidLastYear = sum(lines.line1z, lines.line4b, lines.line5b);
-  if (!lines.line25d || paidLastYear <= 0) return undefined;
+  if (!lines.line25d || lines.line25d >= paidLastYear) return undefined;
   return (lines.line25d / paidLastYear) * sum(...WAGES_AND_PENSIONS.map(now.line));
 }
 
@@ -166,7 +169,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.self_employment": {
     title: "Profit from self-employment",
-    asks: "Is all that customers paid you in {year} here, what came with no form included?",
+    asks: "Is everything that customers paid you in {year} here, even what came with no form?",
     drop: PROFIT_HALVED,
     prior: ({ schedule1 }) => schedule1.line3,
     current: (now) => now.line("schedule-1.0.line.3"),

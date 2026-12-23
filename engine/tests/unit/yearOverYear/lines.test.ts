@@ -148,6 +148,15 @@ describe("a line that fell", () => {
     expect(asked(years(4))).toEqual([]);
   });
 
+  it("asks nothing of a loss that shrinks or turns into a profit: it is more income", () => {
+    const years = (rent: number, profit: number): TwoYears => ({
+      last: { schedule1: { line3: -9_000, line5: -27_000 } },
+      lines: { "schedule-1.0.line.5": rent, "schedule-1.0.line.3": profit },
+    });
+    expect(asked(years(-5_000, -1_000))).toEqual([]);
+    expect(asked(years(3_000, 3_500))).toEqual([]);
+  });
+
   it("asks about the rent, and not about a K-1, which shows its own income", () => {
     const years = (entities: object): TwoYears => ({
       last: { schedule1: { line5: 48_000 }, entityCarryovers: entities },
@@ -181,6 +190,15 @@ describe("a line that fell", () => {
       expect(asked({ last })).toEqual(["household.marketplace"]);
       expect(asked({ last, facts: [form] })).toEqual([]);
     }
+  });
+
+  it("takes no rate from a year with more withheld than was paid", () => {
+    const years = (withheld: number): TwoYears => ({
+      last: { form1040: { lines: { line1z: 212_300, line25d: withheld } } },
+      lines: { "form-1040.line.1z": 220_000, "form-1040.line.25d": 40_000 },
+    });
+    expect(asked(years(387_750))).toEqual([]);
+    expect(asked(years(87_750))).toEqual(["line.withholding"]);
   });
 
   it("asks nothing more about withholding when the pay fell", () => {
