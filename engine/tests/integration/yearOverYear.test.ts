@@ -48,13 +48,9 @@ const TRUE_ALARMS: Record<string, string[]> = {
  * What the check does not find, in every scenario. Under $300 of interest or
  * dividends with no Schedule B, which names no payer; a fund that paid only
  * capital gains; a tax-free rollover; and one Form 1099-R of a custodian whose
- * other forms still show more than half of what it paid.
+ * other forms still show more than 70% of what it paid.
  */
 const MISSED: Record<string, string[]> = {
-  aeron: [
-    "payer.lake-mead-trust.distributions.distributions",
-    "payer.black-mountain.distributions.roth",
-  ],
   bera: ["account.saipan-savings.interest"],
   carter: ["account.example-reit-fund.dividends"],
   jordan: [
