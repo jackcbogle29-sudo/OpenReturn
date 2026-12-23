@@ -100,10 +100,27 @@ export const expected: FamilyExpected = {
       20_973,
       { cite: `${SCHEDULE_D}i::b01`, work: "the value at vest: 210 x 99.87 = 20,972.70" },
     ],
+    /*
+     * Column (h) combines the whole dollars of columns (d), (e) and (g): line 2 is 21,844 -
+     * 20,973 = 871, line 8b 23,789 - 12,046 - 1,103 = 10,640. With cents kept to the end,
+     * as tenforty does, line 7 is 1,132 and line 15 -5,971.
+     */
+    "schedule-d.0.line.2_gain_loss": [
+      871,
+      { cite: `${SCHEDULE_D}i::b01`, work: "21,844 - 20,973 + 0 = 871" },
+    ],
     "schedule-d.0.line.7_net_short_term_gain_loss": [
-      1132,
-      "tenforty",
-      { cite: `${SCHEDULE_D}i::b02`, work: "260.40 + 871.50 = 1,131.90" },
+      1131,
+      { cite: `${SCHEDULE_D}i::b02`, work: "260 + 871 = 1,131" },
+    ],
+    /* Both lots of box D are on Form 8949: line 8a, for a lot with no adjustment, is a choice. */
+    "schedule-d.0.line.8b_proceeds": [
+      23_789,
+      { cite: `${SCHEDULE_D}ii::b01`, work: "12,482.40 + 11,306.24 = 23,788.64" },
+    ],
+    "schedule-d.0.line.8b_cost": [
+      12_046,
+      { cite: `${SCHEDULE_D}ii::b01`, work: "5,898.00 + 6,148.19 = 12,046.19" },
     ],
     "schedule-d.0.line.8b_adjustments": [
       -1103,
@@ -111,6 +128,10 @@ export const expected: FamilyExpected = {
         cite: "irs-8949-face-2025::sec::face-part-ii::b03",
         work: "120 x 15% x 61.30 = 1,103.40, code B",
       },
+    ],
+    "schedule-d.0.line.8b_gain_loss": [
+      10_640,
+      { cite: `${SCHEDULE_D}ii::b01`, work: "23,789 - 12,046 - 1,103 = 10,640" },
     ],
     "schedule-d.0.line.13_capital_gain_distributions": [
       1420,
@@ -124,17 +145,16 @@ export const expected: FamilyExpected = {
       },
     ],
     "schedule-d.0.line.15_net_long_term_gain_loss": [
-      -5971,
-      "tenforty",
+      -5970,
       {
-        cite: `${SCHEDULE_D}ii::b02`,
-        work: "5,481.00 + 5,158.05 + 1,420.16 - 18,030 = -5,970.79",
+        cite: "irs-8949-inst-2025::sec::line-2::b01",
+        work: "10,640 of line 8b + 1,420 - 18,030 = -5,970",
       },
     ],
     "schedule-d.1.line.16_combined_gain_loss": [
       -4839,
       "tenforty",
-      { cite: `${SCHEDULE_D}iii::b01`, work: "1,131.90 - 5,970.79 = -4,838.89" },
+      { cite: `${SCHEDULE_D}iii::b01`, work: "1,131 - 5,970 = -4,839; with cents -4,838.89" },
     ],
     "schedule-d.1.line.21_allowable_loss": [
       3000,
@@ -229,18 +249,22 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
     ],
     "form-1040.line.15": [487_020, "taxcalc", "tenforty", "policyengine"], // 565,438 - 78,418
-    /* No gain is left for the lower rates: Schedule D line 15 is a loss. The dividends have them. */
+    /*
+     * No gain is left for the lower rates: Schedule D line 15 is a loss. The dividends have
+     * them. Each worksheet line is in whole dollars. The three tools round once, at the end:
+     * 109,104.89, so they are $1 higher here and on lines 18, 22, 24 and 37.
+     */
     "form-1040.line.16": [
-      109_105,
+      109_104,
       "taxcalc",
       "tenforty",
       "policyengine",
       {
         cite: TAX_WORKSHEET,
-        work: "481,917 x 32% - 45,874 = 108,339.44; 5,103 x 15% = 765.45; 109,104.89",
+        work: "481,917 x 32% - 45,874 = 108,339; 5,103 x 15% = 765; 108,339 + 765 = 109,104",
       },
     ],
-    "form-1040.line.18": [109_105, "taxcalc", "tenforty", "policyengine"],
+    "form-1040.line.18": [109_104, "taxcalc", "tenforty", "policyengine"],
     "schedule-3.0.line.1": [
       91,
       {
@@ -255,7 +279,7 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.20": [91, "taxcalc", "tenforty"],
     "form-1040.line.21": [91, "taxcalc", "tenforty"],
-    "form-1040.line.22": [109_014, "taxcalc", "tenforty"], // 109,105 - 91
+    "form-1040.line.22": [109_013, "taxcalc", "tenforty"], // 109,104 - 91
 
     "form-8959.0.line.1_medicare_wages_tips": [
       603_155,
@@ -328,7 +352,7 @@ export const expected: FamilyExpected = {
     "schedule-2.0.line.12_net_investment_income_tax": [167, "taxcalc", "policyengine"],
     "schedule-2.1.line.21_total_other_taxes": [3345, "taxcalc", "tenforty"], // 3,178 + 167
     "form-1040.line.23": [3345, "taxcalc", "tenforty"],
-    "form-1040.line.24": [112_359, "taxcalc", "tenforty"], // 109,014 + 3,345
+    "form-1040.line.24": [112_358, "taxcalc", "tenforty"], // 109,013 + 3,345
 
     "form-1040.line.25a": [
       110_190,
@@ -347,9 +371,9 @@ export const expected: FamilyExpected = {
     ],
     /* No penalty: less than $1,000 is owed. */
     "form-1040.line.37": [
-      341,
+      340,
       "tenforty",
-      { cite: `${FORM_1040}2::b03`, work: "112,359 - 112,018 = 341" },
+      { cite: `${FORM_1040}2::b03`, work: "112,358 - 112,018 = 340" },
     ],
 
     "schedule-ca.0.line.1a_federal": [
