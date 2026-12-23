@@ -281,8 +281,9 @@ interface GroupAmounts {
 
 /*
  * Each source's income after deductions: its own definitely related expenses
- * and interest (lines 2 and 4b), and its column's other deductions (lines 3g and 4a) in proportion
- * to its gross income, as the column apportions them on line 3f (c-2-i).
+ * and interest (lines 2 and 4b), and its column's other deductions (lines 3g
+ * and 4a) in proportion to its gross income, as the column apportions them on
+ * line 3f (c-2-i).
  */
 function sourceAmounts(column: PartIColumn, sources: ReadonlyArray<ForeignTaxSource>) {
   const apportioned = column.line6 - sum(column.line2, column.line4b);

@@ -115,9 +115,9 @@ function interestPerDollar(entity: PassThroughEntity): number | string | undefin
  * A: "Include these amounts on line 2" (::b07). Text B: without itemizing,
  * "don't enter on lines 2 through 5 any deductions that would have been
  * reported on Schedule A" (irs-1116-inst-2025::sec::lines-2-through-5-deductions-and-losses::b01),
- * and an individual cannot deduct a fund's management fee at all. The engine
+ * and an investor cannot deduct a fund's management fee at all. The engine
  * follows Text A: it is the text for this schedule, and the schedule does not
- * say which part an individual cannot deduct.
+ * say which part the owner cannot deduct.
  */
 function k3Sources(entity: PassThroughEntity, schedule: K1ScheduleK3): ForeignTaxSource[] {
   const interestRate = interestPerDollar(entity);
