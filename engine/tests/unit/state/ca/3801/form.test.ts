@@ -12,6 +12,7 @@ import {
   makeRetirementDistributionFactKey,
   makeW2FactKey,
   SPOUSE_KEYS,
+  type PartnershipK1FactValue,
 } from "../../../../../src/facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../../../../../src/facts/rows.js";
 import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
@@ -217,6 +218,37 @@ describe("FTB 3801 gaps", () => {
     const { result } = run(factsWith({}, [], k1Facts(cadsuaneScenario.facts)));
     expect(result(LINE_3)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
     expect(result(LINE_5_C)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
+  });
+
+  /*
+   * "do not include passive income, gains, or losses from a PTP on form FTB 3801,
+   * Side 1" (passive-activity-loss-rules-for-partners-in-ptps::b01). Its loss is
+   * limited alone, on California amounts the engine does not read. With income
+   * only, line 6 takes its net gain: wages 138,000 + 9,000.
+   */
+  it("a publicly traded partnership is off Side 1 with income, and a gap with a loss", () => {
+    const units = (amount: number) =>
+      k1Facts(cadsuaneScenario.facts)
+        .filter(({ key }) => key.endsWith("tar-valon-boatworks"))
+        .map((fact) =>
+          fact.key.startsWith("k1.partnership.")
+            ? {
+                ...fact,
+                value: {
+                  ...(fact.value as PartnershipK1FactValue),
+                  publiclyTraded: true,
+                  boxes: [{ box: "1", amount }],
+                  section199A: undefined,
+                },
+              }
+            : fact,
+        );
+    const income = run(factsWith({}, [], units(9000)));
+    expect(income.value(LINE_3)).toBe(-9500);
+    expect(income.value(LINE_6)).toBe(147000);
+    const loss = run(factsWith({}, [], units(-9000)));
+    expect(loss.result(LINE_3)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
+    expect(loss.result(LINE_5_C)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
   });
 
   it("excluded adoption benefits make line 6 a gap", () => {

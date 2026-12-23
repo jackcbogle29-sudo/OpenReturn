@@ -19,7 +19,10 @@
 import { atLeast, numberOrBlank, roundDollars, sum } from "../../money.js";
 import type { Form4835FilingInfo } from "../4835/filingInfo.js";
 import { isGap } from "../4835/lines.js";
+import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
 import { limitContextFrom } from "../passThrough/limits.js";
+import { isPassiveItem } from "../passThrough/passiveGroups.js";
+import { isPubliclyTraded } from "../passThrough/publiclyTraded.js";
 import { allowedWithRoute, routeEntities } from "../passThrough/routing.js";
 import { isRentalActivity, selfRentalState } from "../rentals/passive.js";
 import { educatorExpensesBeforeExclusion } from "../schedule-1/adjustments.js";
@@ -189,34 +192,58 @@ function nonpassiveFarmRentals(form: MagiFields, info: MagiInfo): number | undef
   return nets.includes(undefined) ? undefined : sum(...nets);
 }
 
+type K1Info = Pick<MagiInfo, "passThroughEntities" | "passThroughLimitContext" | "filingStatus">;
+
+/* The Schedule E Part II amounts to count from the K-1s of these entities; undefined while one is not routed. */
+function partIIAmounts(
+  info: K1Info,
+  ofEntity: (entity: PassThroughEntity) => boolean,
+  counts: (entity: PassThroughEntity, item: PassThroughItem) => boolean,
+): number | undefined {
+  const entities = info.passThroughEntities ?? [];
+  if (!entities.some(ofEntity)) return 0;
+  const amounts = routeEntities(entities, limitContextFrom(info))
+    .filter(({ entity }) => ofEntity(entity))
+    .map((entry) =>
+      entry.kind === "routed"
+        ? sum(
+            ...allowedWithRoute(entry, "schedule_e_part_ii")
+              .filter((item) => counts(entry.entity, item))
+              .map((item) => item.amount),
+          )
+        : undefined,
+    );
+  return amounts.includes(undefined) ? undefined : roundDollars(sum(...amounts));
+}
+
 /*
  * The losses an entire disposition releases (Schedule E column (g), its own row
  * and its PYA row): line 6 takes "into account the overall loss from the
  * disposition" (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b02);
  * the gain is already in Form 1040 line 7a. Only the released activity's items:
  * the K-1's nonpassive amounts (guaranteed payments, a materially participated
- * box 1) are already in columns (k) and (i) (line-6::b01). Undefined while a
- * sold K-1 is not routed. Form 8582-CR reads it too (8582-cr/returnInputs.ts).
+ * box 1) are already in columns (k) and (i) (line-6::b01). Form 8582-CR reads it
+ * too (8582-cr/returnInputs.ts).
  */
-export function releasedLosses(
-  info: Pick<MagiInfo, "passThroughEntities" | "passThroughLimitContext" | "filingStatus">,
-): number | undefined {
-  const entities = info.passThroughEntities ?? [];
-  if (!entities.some((entity) => entity.holding?.disposedOfEntirely)) return 0;
-  const sold = routeEntities(entities, limitContextFrom(info)).filter(
-    ({ entity }) => entity.holding?.disposedOfEntirely,
+export const releasedLosses = (info: K1Info): number | undefined =>
+  partIIAmounts(
+    info,
+    (entity) => entity.holding?.disposedOfEntirely === true && !isPubliclyTraded(entity),
+    (_, item) => item.releasedByDisposition === true,
   );
-  const amounts = sold.map((entry) =>
-    entry.kind === "routed"
-      ? sum(
-          ...allowedWithRoute(entry, "schedule_e_part_ii")
-            .filter((item) => item.releasedByDisposition)
-            .map((item) => item.amount),
-        )
-      : undefined,
-  );
-  return amounts.includes(undefined) ? undefined : roundDollars(sum(...amounts));
-}
+
+/*
+ * A publicly traded partnership is not on Form 8582, and its net gain "is
+ * included in modified adjusted gross income (MAGI) for purposes of figuring on
+ * Form 8582 the special allowance"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11). That gain is all
+ * of its income less all of its losses: column (k), already counted, and
+ * columns (h) less (g), with a gain on the sale of the interest in Form 1040
+ * line 7a. With an overall loss (h) and (g) are equal, unless its sale released
+ * every loss.
+ */
+const publiclyTradedPassive = (info: K1Info): number | undefined =>
+  partIIAmounts(info, isPubliclyTraded, isPassiveItem);
 
 /*
  * Form 1040 line 7a without the gain on a K-1 interest sold at an overall gain:
@@ -247,19 +274,22 @@ function trustOtherIncome(form: MagiFields, info: MagiInfo): number | undefined 
 
 /*
  * Schedule E Part II's nonpassive columns: column (k) less column (i). Line 6
- * leaves out passive income and loss only; a nonpassive K-1 amount, and the
- * overall loss of an entire disposition (releasedLosses), count. Undefined
- * while Part II has a row and its total is not a number.
+ * leaves out passive income and loss only; a nonpassive K-1 amount, the overall
+ * loss of an entire disposition (releasedLosses) and a publicly traded
+ * partnership's amounts (publiclyTradedPassive) count. Undefined while Part II
+ * has a row and its total is not a number.
  */
 function nonpassivePartII(form: MagiFields, info: MagiInfo) {
   if (!hasPartII(info)) return 0;
   const line32 = numberOrBlank(form["schedule-e.1.line.32_total_partnership_s_corp_income"]);
   const released = releasedLosses(info);
-  if (line32 === undefined || released === undefined) return undefined;
+  const traded = publiclyTradedPassive(info);
+  if (line32 === undefined || released === undefined || traded === undefined) return undefined;
   return (
     sum(form["schedule-e.1.line.29a_totals_col_k"]) -
     sum(form["schedule-e.1.line.29b_totals_col_i"]) +
-    released
+    released +
+    traded
   );
 }
 

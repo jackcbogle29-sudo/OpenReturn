@@ -117,8 +117,14 @@ const OUT_OF_NII_SOURCES: ReadonlyArray<K1NetIncomeSource> = [
   "significant_participation",
 ];
 
-/* A K-1 item that Schedule E reports as nonpassive because its activity's net income is recharacterized. */
+/*
+ * A K-1 item that Schedule E reports as nonpassive because its activity's net
+ * income is recharacterized. The net gain portion of a publicly traded
+ * partnership is not such income: its business is still a passive activity
+ * (usc-26-2025::sec::s1411::c-2, (A)), so it stays in NII.
+ */
 function recharacterizedOutOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
+  if (item.ptpNetGain === true) return false;
   const source = entity.holding?.netIncomeSource;
   if (source === undefined || !OUT_OF_NII_SOURCES.includes(source)) return false;
   const activityItem = item.type === "ordinary_business_income" || RENTAL_TYPES.includes(item.type);

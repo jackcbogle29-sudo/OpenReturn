@@ -3,7 +3,8 @@
  * IV and V rows of its passive activities (passiveGroups.ts;
  * irs-8582-inst-2025::sec::part-iv-2::b01, ::part-v::b01), the items that pass
  * the stage as they are, or why it stops. The stage that allows the losses is
- * passive.ts; Form 8582 reads the same rows (form8582Rows.ts).
+ * passive.ts; Form 8582 reads the same rows (form8582Rows.ts). A publicly traded
+ * partnership's rows are for its own pool, never the form (publiclyTraded.ts).
  */
 
 import { SPOUSE_KEYS } from "../../facts/index.js";
@@ -23,6 +24,7 @@ import {
   recharacterizationsIn,
   type PassiveGroup,
 } from "./passiveGroups.js";
+import { isPubliclyTraded } from "./publiclyTraded.js";
 import { unsupportedFor } from "./stageHelpers.js";
 
 /* The passive items a Schedule E Part II column takes; the others have no Form 8582 row here. */
@@ -98,13 +100,6 @@ function caseStop(
   const passive = passiveItemsOf(entity, items);
   const several = severalActivitiesOf(entity, passive.length > 0);
   if (several !== undefined) return unsupportedFor(entity, passive, several);
-  if (k1.form === "1065" && k1.publiclyTraded === true && passive.length > 0) {
-    return unsupportedFor(
-      entity,
-      passive,
-      "a publicly traded partnership's passive items are figured apart from Form 8582 (irs-1065k1-inst-2025::sec::passive-activity-limitations::b10), which is not modeled.",
-    );
-  }
   const unrouted = passive.filter((item) => !ROUTED_PASSIVE_TYPES.includes(item.type));
   if (unrouted.length === 0) return undefined;
   return unsupportedFor(
@@ -132,7 +127,7 @@ function recharacterizationStop(
 }
 
 /* The gain (a loss negative) on the sale of the entire interest; 0 with no sale. */
-const saleGainOf = ({ holding }: PassThroughEntity) =>
+export const saleGainOf = ({ holding }: PassThroughEntity) =>
   holding?.disposedOfEntirely === true ? roundDollars(holding.gainOnDisposition ?? 0) : 0;
 
 const netOf = (group: PassiveGroup) => roundDollars(sum(...group.items.map((item) => item.amount)));
@@ -141,10 +136,18 @@ const netOf = (group: PassiveGroup) => roundDollars(sum(...group.items.map((item
  * An entire disposition with an overall loss (this year's items, the gain on
  * the sale and the carried loss together) is not entered on Form 8582: every
  * loss is allowed in full (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
+ * A publicly traded partnership's activities are taken together
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b14; usc-26-2025::sec::s469::k-3).
  */
-const isReleased = (entity: PassThroughEntity, group: PassiveGroup) =>
-  entity.holding?.disposedOfEntirely === true &&
-  netOf(group) + saleGainOf(entity) - group.carried < 0;
+function isReleased(
+  entity: PassThroughEntity,
+  group: PassiveGroup,
+  groups: ReadonlyArray<PassiveGroup>,
+): boolean {
+  if (entity.holding?.disposedOfEntirely !== true) return false;
+  const pool = isPubliclyTraded(entity) ? groups : [group];
+  return sum(...pool.map((each) => netOf(each) - each.carried)) + saleGainOf(entity) < 0;
+}
 
 const SHARED_GAIN_GAP =
   "a gain or loss on the sale of the interest belongs in part to each of its activities (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and the K-1 does not say how much to each.";
@@ -173,8 +176,10 @@ function dispositionStop(
       (type) => type !== undefined,
     ),
   );
-  if (gain !== 0 && activities.size > 1) return unsupportedFor(entity, [], SHARED_GAIN_GAP);
-  return sCorporation && gain === 0 && groups.some((group) => isReleased(entity, group))
+  if (gain !== 0 && activities.size > 1 && !isPubliclyTraded(entity)) {
+    return unsupportedFor(entity, [], SHARED_GAIN_GAP);
+  }
+  return sCorporation && gain === 0 && groups.some((group) => isReleased(entity, group, groups))
     ? unsupportedFor(entity, [], NOT_TAXABLE_GAP)
     : undefined;
 }
@@ -194,7 +199,8 @@ const PART_V: Placement = { current: "part5", prior: "part5" };
  * "Married individuals who file separate returns and lived with their spouses
  * at any time during the tax year ... must use Part V", and a carried loss is
  * in Part IV only with active participation in the year it arose too (the
- * block of Part IV). Or the fact that has the missing answer.
+ * block of Part IV). No special allowance for a publicly traded partnership
+ * (usc-26-2025::sec::s469::k-1). Or the fact that has the missing answer.
  */
 function placementOf(
   entity: PassThroughEntity,
@@ -204,6 +210,7 @@ function placementOf(
   const { k1, holding } = entity;
   const limitedPartner = k1.form === "1065" && k1.partnerType === "limited";
   if (group.type !== "net_rental_real_estate_income" || limitedPartner) return PART_V;
+  if (isPubliclyTraded(entity)) return PART_V;
   if (holding?.activelyParticipated === undefined) return entity.holdingKey;
   if (!holding.activelyParticipated) return PART_V;
   if (context.filingStatus === "married_filing_separately") {
@@ -216,7 +223,11 @@ function placementOf(
   return { current: "part4", prior: then ? "part4" : "part5" };
 }
 
-/* The activity's rows, columns (a) to (c); the gain on an entire disposition is apart from this year's net. */
+/*
+ * The activity's rows, columns (a) to (c); the gain on an entire disposition is
+ * apart from this year's net. A publicly traded partnership's gain belongs to
+ * all of its activities, so its pool adds it once (passive.ts).
+ */
 function rowsOf(
   entity: PassThroughEntity,
   group: PassiveGroup,
@@ -224,7 +235,7 @@ function rowsOf(
   { current, prior }: Placement,
 ): PassiveActivity[] {
   const net = netOf(group);
-  const gain = saleGainOf(entity);
+  const gain = isPubliclyTraded(entity) ? 0 : saleGainOf(entity);
   const base = {
     factKey: `${entity.key}:${group.type}`,
     k1: { key: entity.key, type: group.type },
@@ -281,7 +292,7 @@ export function sortPassiveK1(
   const activities: PassiveK1Activity[] = [];
   for (const group of passive) {
     const carried = carriedItem(entity, group);
-    if (isReleased(entity, group)) {
+    if (isReleased(entity, group, passive)) {
       const released = [...group.items, ...(carried ? [carried] : [])];
       passed.push(...released.map((item) => ({ ...item, releasedByDisposition: true })));
       continue;

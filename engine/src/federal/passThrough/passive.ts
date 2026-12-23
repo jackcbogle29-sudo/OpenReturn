@@ -4,7 +4,8 @@
  * partnership's or an S corporation's passive activities go on Form 8582 Parts
  * IV and V with the return's rentals (passiveActivity.ts sorts them), and the
  * stage allows what Part VIII allows (irs-8582-inst-2025::sec::how-to-report-allowed-losses::b02;
- * irs-1120sk1-inst-2025::sec::passive-activity-limitations::b09).
+ * irs-1120sk1-inst-2025::sec::passive-activity-limitations::b09). Each publicly
+ * traded partnership is limited alone (publiclyTraded.ts).
  */
 
 import { prorateDollars, roundDollars, sum } from "../../money.js";
@@ -15,7 +16,8 @@ import { withAmount } from "./basis.js";
 import type { PassThroughItem } from "./items.js";
 import { isLossOrDeduction, isPortfolio, TRUST_OWN_DEDUCTIONS } from "./itemTypes.js";
 import type { EntityItems, LimitContext, LimitStage, StageOutcome } from "./limits.js";
-import { sortPassiveK1, type PassiveK1Activity } from "./passiveActivity.js";
+import { saleGainOf, sortPassiveK1, type PassiveK1Activity } from "./passiveActivity.js";
+import { isPubliclyTraded, withNetGainPortion } from "./publiclyTraded.js";
 import { passAll, unsupportedFor } from "./stageHelpers.js";
 
 /*
@@ -158,12 +160,34 @@ function together(passed: PassThroughItem[], outcomes: StageOutcome[]): StageOut
   };
 }
 
+/*
+ * One publicly traded partnership's activities, "Combine any current-year
+ * income, gains, and losses, and any prior-year unallowed losses"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11). An overall
+ * loss is allowed to the extent of its income, the rest shared among its losing
+ * activities as Parts VII and VIII share it (::b12, ::b13); an overall gain
+ * allows every loss.
+ */
+function inOwnPool(activities: PassiveK1Activity[]): StageOutcome[] {
+  if (activities.length === 0) return [];
+  const rows = activities.flatMap((activity) => activity.rows);
+  const overall = combined(rows) + saleGainOf(activities[0].entity);
+  if (overall < 0) return activities.map(limitedBy({ part4: [], part5: rows }, overall));
+  const items = activities.flatMap((activity) => [
+    ...activity.passive,
+    ...(activity.carried ? [activity.carried] : []),
+  ]);
+  return [passAll(withNetGainPortion(items, overall))];
+}
+
 export const passiveLimit: LimitStage = (entities, context) => {
   const owned = entities
     .filter((entry) => entry.entity.form !== "1041")
     .map((entry) => ({ entity: entry.entity, sorted: sortPassiveK1(entry, context) }));
   const decide = onForm8582(
-    owned.flatMap(({ sorted }) => (sorted.kind === "sorted" ? sorted.activities : [])),
+    owned.flatMap(({ entity, sorted }) =>
+      sorted.kind === "sorted" && !isPubliclyTraded(entity) ? sorted.activities : [],
+    ),
     context,
   );
   return new Map([
@@ -174,7 +198,10 @@ export const passiveLimit: LimitStage = (entities, context) => {
       entity.key,
       sorted.kind === "stopped"
         ? sorted.outcome
-        : together(sorted.passed, sorted.activities.map(decide)),
+        : together(
+            sorted.passed,
+            isPubliclyTraded(entity) ? inOwnPool(sorted.activities) : sorted.activities.map(decide),
+          ),
     ]),
   ]);
 };

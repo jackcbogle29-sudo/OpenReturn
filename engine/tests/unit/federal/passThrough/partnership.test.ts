@@ -381,13 +381,6 @@ describe("the passive stage and Form 8582", () => {
     expect(limited([general(false)]).get("k1.partnership.general")?.kind).toBe("allowed");
   });
 
-  it("reports a publicly traded partnership", () => {
-    const ptp = partnership("ptp", [{ box: "1", amount: -500 }], INVESTOR, {
-      publiclyTraded: true,
-    });
-    expect(limited([ptp]).get(ptp.key)?.kind).toBe("unsupported");
-  });
-
   it("passes a materially participating partner's business, and keeps the rental passive", () => {
     const worker = partnership(
       "worker",

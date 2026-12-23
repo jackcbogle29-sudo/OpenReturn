@@ -19,6 +19,7 @@ import {
   type RentalFactValue,
 } from "../../../facts/index.js";
 import type { TaxFactRow } from "../../../facts/rows.js";
+import { ptpNetIncome } from "../../../federal/passThrough/ptpInvestmentIncome.js";
 import {
   k1ItemsWithRoute,
   receivedAmounts,
@@ -141,12 +142,28 @@ function k1Difference(inputs: ResolverInputs): Figured {
 }
 
 /*
+ * "Also, include on line 4a ... net passive income from a passive activity of a
+ * publicly traded partnership" (ca-3526-inst-2025::sec::line-4a::b01): the
+ * federal amount with the difference the K-1's California schedule shows for
+ * Schedule E. One with a loss is a gap on FTB 3801 (3801/formScope.ts).
+ */
+function publiclyTradedIncome(inputs: ResolverInputs): Figured {
+  const receipt = ptpNetIncome(inputs);
+  const entities = new Set(receivedAmounts(receipt).map(({ entity }) => entity));
+  const differences = [...entities].map(({ holding, holdingKey }): Figured => {
+    const difference = holding?.californiaScheduleEAdjustment;
+    return difference === undefined ? { waitsOn: [holdingKey] } : known(difference);
+  });
+  return addFigured(fromReceipt(receipt), ...differences);
+}
+
+/*
  * Line 4a: Form 1099-INT box 1 and Form 1099-DIV box 1a (California has no
  * qualified-dividend split), the interest, ordinary dividends and trust
  * portfolio income the K-1s send to the return with their California
- * differences, the rest of a trust's net investment income, portfolio
- * royalties, and the stated California interest
- * differences.
+ * differences, the rest of a trust's net investment income, the net income of
+ * a publicly traded partnership, portfolio royalties, and the stated California
+ * interest differences.
  */
 export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured {
   return addFigured(
@@ -159,6 +176,7 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
     fromReceipt(trustIncomeAboveBoxes(inputs)),
+    publiclyTradedIncome(inputs),
     k1Difference(inputs),
     portfolioRoyalties(inputs),
     known(statedInterestDifference(inputs)),
@@ -166,8 +184,9 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
 }
 
 /*
- * A K-1 sends a capital gain or a trust's other investment income: investment
- * income other than interest or dividends. A capital loss carryover is no income.
+ * A K-1 sends a capital gain, a trust's other investment income or a publicly
+ * traded partnership's net income: investment income other than interest or
+ * dividends. A capital loss carryover is no income.
  */
 function k1OtherInvestmentIncome(inputs: ResolverInputs): boolean {
   const gains = [
@@ -177,8 +196,8 @@ function k1OtherInvestmentIncome(inputs: ResolverInputs): boolean {
       (item) => item.type === TRUST_PORTFOLIO_TYPE,
     ),
   ];
-  const trustIncome = receivedAmounts(trustIncomeAboveBoxes(inputs)).length > 0;
-  return trustIncome || gains.some((item) => (item.amount ?? 0) !== 0);
+  const other = [trustIncomeAboveBoxes(inputs), ptpNetIncome(inputs)].flatMap(receivedAmounts);
+  return other.length > 0 || gains.some((item) => (item.amount ?? 0) !== 0);
 }
 
 /* A royalty that is, or may be, portfolio income. */

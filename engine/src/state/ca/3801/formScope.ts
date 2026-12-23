@@ -20,8 +20,10 @@ import { factKeyOfRow } from "../../../federal/8582/activities.js";
 import {
   form8582K1Activities,
   hasPassiveDeductions,
+  withPassiveDeductions,
 } from "../../../federal/passThrough/form8582Rows.js";
 import { passThroughEntitiesOnReturn } from "../../../federal/passThrough/items.js";
+import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
 import { limitContextOf } from "../../../federal/passThrough/receipts.js";
 import { booleanFact, spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { rentalColumnsOf } from "../../../federal/schedule-e/columns.js";
@@ -71,18 +73,27 @@ export const OVERFLOW_GAP =
 export const K1_WORKSHEET_GAP =
   "The California Adjustment Worksheet for Schedule E includes each Schedule K-1 activity on federal Schedule E with its California amount (ca-3801-inst-2025::sec::step-4-figuring-the-california-adjustment::b02); the engine does not read California K-1 amounts.";
 
-/* The return's K-1s and what they add: a passive one is a gap; one with a passive loss files the form. */
+/*
+ * The return's K-1s and what they add: a passive one is a gap; one with a passive
+ * loss files the form. A publicly traded partnership with a loss or a carried
+ * loss is a gap too: California limits it alone, on its own amounts and its own
+ * carryover (ca-3801-inst-2025::sec::passive-activity-loss-rules-for-partners-in-ptps::b01, ::b03).
+ */
 function k1Scope(inputs: ResolverInputs, joint: boolean) {
   const entities = passThroughEntitiesOnReturn(inputs.facts, joint).entities;
   const k1 = form8582K1Activities(entities, limitContextOf(inputs));
-  const passive = k1 !== undefined && (k1.rows.length > 0 || k1.gap !== undefined || !k1.settled);
+  const onForm = k1 !== undefined && (k1.rows.length > 0 || k1.gap !== undefined || !k1.settled);
+  const publiclyTraded = entities.filter(
+    (entity) => isPubliclyTraded(entity) && withPassiveDeductions(entity),
+  );
   return {
     any: entities.length > 0,
-    passive,
+    passive: onForm || publiclyTraded.length > 0,
     settled: k1?.settled ?? true,
     triggers: [
       ...new Set((k1?.rows ?? []).filter(hasPassiveDeductions).map(factKeyOfRow)),
       ...(k1?.unmodeledWithDeductions ?? []),
+      ...publiclyTraded.map((entity) => entity.key),
     ],
   };
 }

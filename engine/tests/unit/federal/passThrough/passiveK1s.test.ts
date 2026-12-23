@@ -277,6 +277,23 @@ describe("a K-1's rental real estate with active participation", () => {
   });
 });
 
+describe("a K-1 with nothing in boxes 1 to 3 but a passive loss carried from an earlier year", () => {
+  // Another fund's 5,000 frees the 3,000: AGI = 500,000 + 5,000 − 3,000.
+  it("has a Schedule E row for the loss another K-1's income frees", () => {
+    const run = evaluate(
+      500000,
+      managedLlc([], {
+        carriedLosses: { passive: 3000, passiveByItem: { netRentalRealEstateLoss: 3000 } },
+        activelyParticipatedWhenLossArose: true,
+      }),
+      partnership([{ box: "1", amount: 5000 }]),
+    );
+    expect(run.value("schedule-e", "1.line.28_row_a_col_a_name")).toBe("Quarry Row LLC");
+    expect(run.line28("a")).toEqual([3000, undefined, undefined, undefined]);
+    expect(run.agi).toBe(502000);
+  });
+});
+
 describe("a passive S corporation", () => {
   // Line 3 = 6,000 − 10,000; 6,000 allowed, 4,000 carried; the two cancel in AGI.
   it("takes the partnership's income: 6,000 of its 10,000 loss is allowed", () => {

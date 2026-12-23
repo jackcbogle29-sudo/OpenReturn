@@ -9,7 +9,8 @@
  * A K-1 that is or may be passive and that the engine cannot put on the form (a
  * beneficiary's boxes 6 to 8, a K-1 that a limit stops) leaves the form's
  * amounts unknown: it is a gap that names the K-1, or the form's parts wait
- * while its answer is missing.
+ * while its answer is missing. A publicly traded partnership is never on the
+ * form (publiclyTraded.ts), so nothing here looks at one.
  */
 
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
@@ -26,6 +27,7 @@ import {
 } from "./limits.js";
 import { sortPassiveK1, type SortedPassiveK1 } from "./passiveActivity.js";
 import { BUSINESS_TYPES } from "./passiveGroups.js";
+import { isPubliclyTraded } from "./publiclyTraded.js";
 
 /* The K-1s that are or may be passive and are not on Form 8582. */
 export interface OtherPassiveActivities {
@@ -52,8 +54,11 @@ function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boo
 const mayBePassive = (entity: PassThroughEntity) =>
   carriedPassive(entity) || entity.items.some((item) => mayBePassiveItem(entity, item));
 
-/* Such a K-1 with a passive loss or deduction: Form 8582 must file for it (who-must-file::b01). */
-const withDeductions = (entity: PassThroughEntity) =>
+/*
+ * A K-1 with a passive loss or deduction, or one that may be: for one that is
+ * not a publicly traded partnership, Form 8582 must file for it (who-must-file::b01).
+ */
+export const withPassiveDeductions = (entity: PassThroughEntity) =>
   carriedPassive(entity) ||
   entity.items.some((item) => mayBePassiveItem(entity, item) && (item.amount ?? 0) < 0);
 
@@ -89,12 +94,12 @@ export function otherPassiveActivitiesOf(
 ): OtherPassiveActivities {
   const out: OtherPassiveActivities = { gaps: [], waitingKeys: [], withDeductionsKeys: [] };
   for (const limited of beforePassiveLimit(entities, context)) {
-    if (!mayBePassive(limited.entity)) continue;
+    if (isPubliclyTraded(limited.entity) || !mayBePassive(limited.entity)) continue;
     const outcome = stoppedOutcome(limited, context);
     if (outcome === undefined) continue;
     if (outcome.kind === "waiting") out.waitingKeys.push(...outcome.factKeys);
     else out.gaps.push(outcome.reason);
-    if (withDeductions(limited.entity)) out.withDeductionsKeys.push(limited.entity.key);
+    if (withPassiveDeductions(limited.entity)) out.withDeductionsKeys.push(limited.entity.key);
   }
   return out;
 }
@@ -116,7 +121,7 @@ export function form8582K1Activities(
   context: LimitContext,
 ): PassiveK1Activities | undefined {
   const others = otherPassiveActivitiesOf(entities, context);
-  const owned = entities.filter((entity) => entity.form !== "1041");
+  const owned = entities.filter((entity) => entity.form !== "1041" && !isPubliclyTraded(entity));
   const blocked = others.gaps.length + others.waitingKeys.length > 0;
   if (owned.length === 0 && !blocked) return undefined;
   const rows = beforePassiveLimit(owned, context).flatMap((limited): PassiveActivity[] => {

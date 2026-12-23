@@ -18,7 +18,7 @@ import { needsForm7203 } from "../passThrough/basis.js";
 import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
 import { RENTAL_DESCRIPTION, type ItemType } from "../passThrough/itemTypes.js";
 import { k1sOnForm6198, limitContextFrom } from "../passThrough/limits.js";
-import { activityTypeOf, isPassiveItem } from "../passThrough/passiveGroups.js";
+import { activityTypeOf, carriedPassiveLoss, isPassiveItem } from "../passThrough/passiveGroups.js";
 import {
   allowedWithRoute,
   itemsWithRoute,
@@ -80,6 +80,7 @@ export function onPartII(routed: RoutedEntity): boolean {
     itemsWithRoute(entity, "schedule_e_part_ii").length > 0 ||
     itemsWithRoute(entity, "schedule_e_line_42").length > 0 ||
     entity.priorYearItems.length > 0 ||
+    carriedPassiveLoss(entity) > 0 ||
     needsForm7203(entity) ||
     k1sOnForm6198([entity], {}).length > 0
   );

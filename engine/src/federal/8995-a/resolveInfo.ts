@@ -1,5 +1,4 @@
-import { QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY } from "../../facts/index.js";
-import { num, type ResolverInputs } from "../../resolverInputs.js";
+import type { ResolverInputs } from "../../resolverInputs.js";
 import {
   farmsWithoutQualifiedItemsAnswer,
   farmsWithoutQualifiedPaymentsAnswer,
@@ -11,6 +10,7 @@ import { nolWithoutExcessBusinessLossAnswer } from "../qbi/nolExcessBusinessLoss
 import {
   k1sWithoutCarriedQbiAnswer,
   qbiBusinesses,
+  reitPtpLossCarryforward,
   rentalsWithUnmodeledQbi,
   rentalsWithoutQbiAnswer,
 } from "../qbi/resolveInfo.js";
@@ -28,7 +28,7 @@ export function resolve8995AInfo(inputs: ResolverInputs): Form8995AFilingInfo {
   return {
     mustFile: { "form-8995-a": qbiMustFile(inputs, "form-8995-a") },
     // Optional by design: absent means no carryforward (optionalInputs/federal-8995-a.ts).
-    reitPtpLossCarryforward: num(inputs, QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY),
+    reitPtpLossCarryforward: reitPtpLossCarryforward(inputs),
     missingInputs: {
       "form-8995-a": [
         ...missingBusinessAnswers(inputs, businesses),

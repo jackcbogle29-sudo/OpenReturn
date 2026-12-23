@@ -30,12 +30,7 @@ const START = 180000 - 3000 - 20;
 
 const floorOf = (...facts: TaxFactRow[][]) =>
   limitContextOf(
-    makeResolverInputs({
-      filing: { id: "magi-floor-test", taxYear: base.taxYear },
-      facts: [...own, ...facts.flat()],
-      decisions: base.decisions,
-      authEmail: null,
-    }),
+    makeResolverInputs({ facts: [...own, ...facts.flat()], decisions: base.decisions }),
   ).modifiedAgiFloor;
 
 const k1 = (boxes: K1Box[], answers: K1HoldingFactValue) => [

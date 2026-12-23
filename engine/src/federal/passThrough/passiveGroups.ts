@@ -18,7 +18,8 @@ import { roundDollars, sum } from "../../money.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { RENTAL_TYPES, type ItemType } from "./itemTypes.js";
 import type { StoppedOutcome } from "./limits.js";
-import { recharacterizationsOf } from "./recharacterization.js";
+import { isPubliclyTraded } from "./publiclyTraded.js";
+import { recharacterizationsOf, type Recharacterization } from "./recharacterization.js";
 import { unsupportedFor } from "./stageHelpers.js";
 
 /* The activities one K-1 can report: the item type and number of each box, and the name of its carried loss. */
@@ -123,12 +124,13 @@ export function passiveGroupsOf(
     }));
 }
 
-/* What recharacterization.ts decides for each activity, in order. */
-export const recharacterizationsIn = (
+/* What recharacterization.ts decides for each activity, in order; not asked of a publicly traded partnership. */
+export function recharacterizationsIn(
   entity: PassThroughEntity,
   groups: ReadonlyArray<PassiveGroup>,
-) =>
-  recharacterizationsOf(
+): Recharacterization[] {
+  if (isPubliclyTraded(entity)) return groups.map(() => ({ kind: "passive" }));
+  return recharacterizationsOf(
     entity.holding,
     groups.map(({ type, own, carried }) => ({
       rental: RENTAL_TYPES.includes(type),
@@ -136,6 +138,7 @@ export const recharacterizationsIn = (
       carried,
     })),
   );
+}
 
 /* The activities whose net income is nonpassive after all, from the K-1's own items. */
 function recharacterizedTypes(entity: PassThroughEntity): ItemType[] {
@@ -149,11 +152,12 @@ function recharacterizedTypes(entity: PassThroughEntity): ItemType[] {
 
 /*
  * An allowed item of a K-1 that Schedule E Part II reports as passive (columns
- * (g) and (h)); a released disposition's losses stay passive. A beneficiary's
- * K-1 has no row there.
+ * (g) and (h)); a released disposition's losses stay passive, and the net gain
+ * portion of a publicly traded partnership is not. A beneficiary's K-1 has no
+ * row there.
  */
 export function isPassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
-  if (entity.form === "1041") return false;
+  if (entity.form === "1041" || item.ptpNetGain === true) return false;
   if (item.passiveCarryover === true) return true;
   const type = activityTypeOf(item);
   return (
