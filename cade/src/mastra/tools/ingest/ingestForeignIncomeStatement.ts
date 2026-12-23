@@ -8,7 +8,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /* The engine reads the statement from the 1099's category. */
 const CATEGORY = "investment_income";
@@ -37,7 +38,7 @@ export function foreignIncomeStatementFact(input: ForeignIncomeStatementInput): 
   key: string;
   value: ForeignIncomeStatementValue;
 } {
-  const slug = input.accountSlug || slugify(input.payerName) || "account";
+  const slug = idFor(input.accountSlug, slugify(input.payerName), "account");
   const printed = Object.entries({
     qualifiedDividends: input.qualifiedDividends,
     capitalGainDistributions: input.capitalGainDistributions,
@@ -86,9 +87,10 @@ export const ingestForeignIncomeStatement = createTool({
       .describe(
         "The one foreign country the statement or 1099-DIV box 8 names. Leave it out for a mutual fund that lists many countries or none.",
       ),
+    ...correctsField,
     sourceNote: z.string().default("Foreign income statement ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -99,7 +101,12 @@ export const ingestForeignIncomeStatement = createTool({
       sourceNote: input.sourceNote,
     };
     const { key, value } = foreignIncomeStatementFact(input);
-    await recordIngestFact(ctx, CATEGORY, key, value);
-    return { factKey: key };
+    const { note } = await recordDocument(ctx, {
+      name: `Foreign income statement from ${input.payerName}`,
+      facts: [{ category: CATEGORY, key, value }],
+      ifAnother: `call again with the accountSlug that the ${input.form} call for that account returned`,
+      corrects: input.corrects,
+    });
+    return { factKey: key, note };
   },
 });

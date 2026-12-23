@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, type IngestCtx } from "./ingestShared";
+import { slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, formIdField, noteField, recordDocument } from "./recordDocument";
 
 export const SavingsBondRowSchema = z.object({
   serialNumber: z
@@ -41,6 +42,8 @@ export type SavingsBondRow = z.infer<typeof SavingsBondRowSchema>;
 export const SavingsBondRecordSchema = z.object({
   year: z.number().int(),
   bonds: z.array(SavingsBondRowSchema).describe("Every bond on the record, one entry per row"),
+  ...formIdField,
+  ...correctsField,
   sourceNote: z.string().default("Savings bond record ingested via structured payload"),
 });
 export type SavingsBondRecordInput = z.input<typeof SavingsBondRecordSchema>;
@@ -93,15 +96,20 @@ function bondValueOf(row: SavingsBondRow): SavingsBondCashedFactValue {
   });
 }
 
-/* One fact per bond, keyed by the bond's kind and issue year ("paper-ee-2004"). */
+/*
+ * One fact per bond, keyed by the bond's kind and issue year ("paper-ee-2004").
+ * A second record's bonds start with its formId.
+ */
 export function savingsBondFactsOf(
   rows: SavingsBondRow[],
+  formId?: string,
 ): { key: string; value: SavingsBondCashedFactValue }[] {
   const slugs: string[] = [];
   return rows.map((row) => {
     const value = bondValueOf(row);
     const issueYear = value.issueDate.split("-")[0];
-    const slug = uniqueSlug(`${kindSlugOf(row)}-${issueYear}`, new Set(slugs));
+    const base = slugify([formId, kindSlugOf(row), issueYear].join("-"));
+    const slug = uniqueSlug(base, new Set(slugs));
     slugs.push(slug);
     return { key: makeSavingsBondCashedFactKey(slug), value };
   });
@@ -113,20 +121,28 @@ export const ingestSavingsBondRecord = createTool({
   description:
     "Ingest a record of U.S. savings bonds cashed (Form 8818, or a redemption record from the bank or TreasuryDirect) for the education savings bond exclusion (Form 8815). Call ONCE per record with every row in `bonds`. Writes one fact per bond under category 'education'. Copy each row as printed, including a bond issued before 1990; do not work out interest or totals. Each bond also needs the user's answer to the ownership test (`ownerQualifies`). The bonds' interest still comes from the Form 1099-INT, box 3.",
   inputSchema: SavingsBondRecordSchema,
-  outputSchema: z.object({ factKeys: z.array(z.string()) }),
+  outputSchema: z.object({ factKeys: z.array(z.string()), ...noteField }),
   execute: async (input, context) => {
+    if (input.bonds.length === 0) return { factKeys: [] };
     const { scope, userId, filingId } = await requireUserContext(context);
-    const facts = savingsBondFactsOf(input.bonds);
-    for (const [index, { key, value }] of facts.entries()) {
-      const ctx: IngestCtx = {
-        scope,
-        userId,
-        filingId,
-        year: input.year,
-        sourceNote: `${input.sourceNote} (savings bond record, row ${index + 1})`,
-      };
-      await recordIngestFact(ctx, "education", key, value);
-    }
-    return { factKeys: facts.map((fact) => fact.key) };
+    const ctx: IngestCtx = {
+      scope,
+      userId,
+      filingId,
+      year: input.year,
+      sourceNote: input.sourceNote,
+    };
+    const facts = savingsBondFactsOf(input.bonds, input.formId).map((fact, index) => ({
+      ...fact,
+      category: "education",
+      sourceNote: `${input.sourceNote} (savings bond record, row ${index + 1})`,
+    }));
+    const { note } = await recordDocument(ctx, {
+      name: "Savings bond record",
+      facts,
+      ifAnother: "call again with a new formId",
+      corrects: input.corrects,
+    });
+    return { factKeys: facts.map((fact) => fact.key), note };
   },
 });

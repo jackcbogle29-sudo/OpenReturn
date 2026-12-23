@@ -3,7 +3,8 @@ import { makeLtcBenefitsFactKey, type LtcBenefitsFactValue } from "@openreturn/e
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /*
  * One Form 1099-LTC: the boxes as printed. The Form 8853 Section C answers the
@@ -42,6 +43,7 @@ export const form1099LtcInput = z.object({
     .optional()
     .describe("The box 5 checkbox, when one is checked"),
   box5DateCertified: z.string().optional().describe("Box 5 date certified, when printed"),
+  ...correctsField,
   sourceNote: z.string().default("Form 1099-LTC ingested via structured payload"),
 });
 
@@ -54,8 +56,8 @@ export function form1099LtcFact(input: Form1099LtcInput): {
   key: string;
   value: LtcBenefitsFactValue;
 } {
-  const payerSlug = input.payerSlug || slugify(input.payer.name) || "payer";
-  const formId = input.formId || slugify(input.insuredName) || "insured";
+  const payerSlug = idFor(input.payerSlug, slugify(input.payer.name), "payer");
+  const formId = idFor(input.formId, slugify(input.insuredName), "insured");
   const value = withoutBlanks<LtcBenefitsFactValue>({
     payerName: input.payer.name,
     payerTin: input.payer.tin,
@@ -78,7 +80,7 @@ export const ingest1099Ltc = createTool({
   description:
     "Ingest one Form 1099-LTC (long-term care and accelerated death benefits). Call ONCE per form. Writes one fact under category 'medical'. Copy the boxes as printed. On a joint return, set owner from the POLICYHOLDER'S name.",
   inputSchema: form1099LtcInput,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -89,7 +91,12 @@ export const ingest1099Ltc = createTool({
       sourceNote: input.sourceNote,
     };
     const { key, value } = form1099LtcFact(input);
-    await recordIngestFact(ctx, "medical", key, value);
-    return { factKey: key };
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1099-LTC from ${input.payer.name}`,
+      facts: [{ category: "medical", key, value }],
+      ifAnother: "call again with a new formId",
+      corrects: input.corrects,
+    });
+    return { factKey: key, note };
   },
 });

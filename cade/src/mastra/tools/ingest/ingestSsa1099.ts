@@ -3,7 +3,16 @@ import { makeSocialSecurityFactKey, type SocialSecurityFactValue } from "@openre
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, type IngestCtx } from "./ingestShared";
+import type { IngestCtx } from "./ingestShared";
+import {
+  correctsField,
+  formIdField,
+  noteField,
+  ownerFirst,
+  ownersKeyOf,
+  recordDocument,
+  withFormId,
+} from "./recordDocument";
 
 /* One fact per beneficiary: the spouse's SSA-1099 must not replace the taxpayer's. */
 export const ssaSlug = (owner: "taxpayer" | "spouse"): string =>
@@ -24,9 +33,11 @@ export const ingestSsa1099 = createTool({
     box4: z.number().optional().describe("Benefits repaid to SSA in the year"),
     box5: z.number().describe("Net benefits (box 3 minus box 4)"),
     box6: z.number().optional().describe("Voluntary federal income tax withheld"),
+    ...formIdField,
+    ...correctsField,
     sourceNote: z.string().default("Form SSA-1099 ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -43,8 +54,14 @@ export const ingestSsa1099 = createTool({
       box5: input.box5,
       box6: input.box6,
     };
-    const factKey = makeSocialSecurityFactKey(ssaSlug(input.owner));
-    await recordIngestFact(ctx, "retirement", factKey, value);
-    return { factKey };
+    const keyOf = (id: string) => makeSocialSecurityFactKey(withFormId(id, input.formId));
+    const factKey = await ownersKeyOf(ctx, ownerFirst(input.owner).map(ssaSlug).map(keyOf), value);
+    const { note } = await recordDocument(ctx, {
+      name: "Form SSA-1099",
+      facts: [{ category: "retirement", key: factKey, value }],
+      ifAnother: "set owner when it is the spouse's, or call again with a new formId",
+      corrects: input.corrects,
+    });
+    return { factKey, note };
   },
 });

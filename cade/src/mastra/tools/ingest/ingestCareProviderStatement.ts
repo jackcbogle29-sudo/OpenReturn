@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 const ProviderAddressSchema = z.object({
   line1: z.string(),
@@ -59,6 +60,7 @@ const inputSchema = z.object({
     .describe(
       "The taxpayer's answer: true when the provider is the child's other parent, or the taxpayer's child under 19 whom no one on this return claims. Payments to them do not count. Leave it out otherwise; the spouse and the dependents on the return are found by their SSN.",
     ),
+  ...correctsField,
   sourceNote: z.string().default("Care provider statement ingested via structured payload"),
 });
 
@@ -82,7 +84,7 @@ export function careProviderFact(input: Omit<CareProviderInput, "year" | "source
     employerProvided: input.employerProvided,
     barredRelative: input.barredRelative,
   };
-  const slug = input.providerSlug || slugify(input.name) || "provider";
+  const slug = idFor(input.providerSlug, slugify(input.name), "provider");
   return { factKey: makeDependentCareProviderFactKey(slug), value };
 }
 
@@ -92,7 +94,7 @@ export const ingestCareProviderStatement = createTool({
   description:
     "Ingest one care provider's year-end statement or Form W-10 (Form 2441 line 1, FTB 3506 line 1). Call ONCE per provider. Copy the provider's name, address, TIN, phone and total paid as printed; Form W-10 prints no amount, so take the total paid from the user. Writes one fact under category 'dependents'. householdEmployee is the user's answer, not printed.",
   inputSchema,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -103,7 +105,12 @@ export const ingestCareProviderStatement = createTool({
       sourceNote: input.sourceNote,
     };
     const { factKey, value } = careProviderFact(input);
-    await recordIngestFact(ctx, "dependents", factKey, value);
-    return { factKey };
+    const { note } = await recordDocument(ctx, {
+      name: `Care provider statement from ${input.name}`,
+      facts: [{ category: "dependents", key: factKey, value }],
+      ifAnother: "call again with a new providerSlug",
+      corrects: input.corrects,
+    });
+    return { factKey, note };
   },
 });

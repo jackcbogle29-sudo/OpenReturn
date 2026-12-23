@@ -16,6 +16,7 @@ import { cadeRequestContextSchema } from "../../server/requestContext";
 import { added, type Amounts } from "../core/amounts";
 import { k1ProgressFields, k1ProgressOf } from "../core/k1Questions";
 import { requireUserContext } from "../core/userContext";
+import { idFor } from "../ingest/ingestShared";
 import { recordedK1 } from "../ingest/recordedK1";
 import type { AtRiskInput, StockBasisInput } from "./k1BasisSchema";
 import {
@@ -189,8 +190,10 @@ export const recordK1Holding = createTool({
     holding: z.record(z.string(), z.unknown()),
     ...k1ProgressFields,
   }),
-  execute: async (input, context) => {
+  execute: async (given, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
+    /* As ingest-schedule-k1 spells the id, so the answers stay with their K-1. */
+    const input = { ...given, entityId: idFor(given.entityId) };
     const { year, sourceNote, entityId } = input;
     const k1 = await recordedK1(scope, year, entityId);
     if (k1 === undefined) {

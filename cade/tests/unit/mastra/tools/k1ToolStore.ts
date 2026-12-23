@@ -20,10 +20,16 @@ const put = (fact: Written) => store.facts.unshift(fact as TaxFactRow);
 export const taxFactsStub = {
   recordFact: async (_scope: unknown, fact: Written) => void put(fact),
   recordFacts: async (_scope: unknown, facts: Written[]) => facts.forEach(put),
-  listFacts: async () => {
-    if (store.broken) throw new Error("the database is away");
-    return store.facts;
+  recordPlannedFacts: async (
+    _scope: unknown,
+    plan: () => Promise<{ facts: Written[]; note?: string }>,
+  ) => {
+    const planned = await plan();
+    planned.facts.forEach(put);
+    return planned;
   },
+  listFacts: async (_scope: unknown, { category }: { category?: string } = {}) =>
+    store.facts.filter((fact) => category === undefined || fact.category === category),
   /* The newest row of each key, as the db module gives them. */
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
     keys.flatMap((key) => store.facts.filter((fact) => fact.key === key).slice(0, 1)),
@@ -32,7 +38,11 @@ export const assumptionsStub = { listAssumptions: async () => [] };
 export const decisionsStub = {
   recordDecision: async (_scope: unknown, decision: AIDecisionRow) =>
     void store.decisions.unshift(decision),
-  listDecisions: async () => store.decisions,
+  /* Only the engine's evaluation reads them: broken, the tools write and cannot read the questions. */
+  listDecisions: async () => {
+    if (store.broken) throw new Error("the database is away");
+    return store.decisions;
+  },
 };
 export const filingsStub = {
   resolveOwnerFilingForYear: async () => ({ id: "filing-test", taxYear: 2025 }),

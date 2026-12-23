@@ -16,6 +16,7 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { amountsOf, type Amounts } from "../core/amounts";
+import { correctsField } from "./recordDocument";
 
 /*
  * The input schema of ingest-schedule-k1: the parts of a Schedule K-1 as
@@ -310,13 +311,20 @@ export const ingestScheduleK1Input = z.object({
     .string()
     .optional()
     .describe(
-      "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the same id to correct this K-1 and to record-k1-holding.",
+      "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the same id to correct this K-1 and to record-k1-holding. A second K-1 from the same entity has an id of its own.",
     ),
+  secondK1: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only for another K-1 from an entity that has one recorded: the other spouse's, or a second interest or account of the same owner. Pass a new entityId with it. Never for a corrected or amended K-1",
+    ),
+  ...correctsField,
   onlyChanges: z
     .boolean()
     .optional()
     .describe(
-      "True to add to or correct a K-1 recorded before, with the same form and entityId. Pass only what changes, and boxes [] when no box does. An entry in boxes replaces every recorded entry of the same box and code, so pass all the lines of that box. Any other part replaces the recorded one. The rest stays",
+      "True to add a statement to a K-1 recorded before, or to fix a box of it that was read wrong, with the same form and entityId. Not for an amended K-1: that is a whole new K-1 (corrects: true). Pass only what changes, and boxes [] when no box does. An entry in boxes replaces every recorded entry of the same box and code, so pass all the lines of that box. Any other part replaces the recorded one. The rest stays",
     ),
   entityName: z.string().describe("Part I: the entity's name as printed"),
   entityEin: z.string().describe("Part I item A: the entity's EIN"),

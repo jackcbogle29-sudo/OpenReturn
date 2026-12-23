@@ -3,7 +3,8 @@ import { makeForm1098TFactKey, type Form1098TFactValue } from "@openreturn/engin
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { AddressSchema, recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { AddressSchema, idFor, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 const amountBox = (label: string) =>
   z.number().optional().describe(`${label}. Leave it out when the box is blank.`);
@@ -42,6 +43,7 @@ export const form1098TInput = z.object({
   box8: checkBox("Box 8: at least half-time student"),
   box9: checkBox("Box 9: graduate student"),
   box10: amountBox("Box 10: insurance contract reimbursement or refund"),
+  ...correctsField,
   sourceNote: z.string().default("Form 1098-T ingested via structured payload"),
 });
 
@@ -58,8 +60,8 @@ const withoutBlanks = <T extends object>(value: T): T =>
 
 /* The fact one Form 1098-T produces: the boxes as printed, under the institution and the student. */
 export function form1098TFact(input: Form1098TInput): { key: string; value: Form1098TFactValue } {
-  const institution = input.institutionSlug || slugify(input.filer.name) || "institution";
-  const student = input.studentSlug || slugify(firstName(input.student.name)) || "student";
+  const institution = idFor(input.institutionSlug, slugify(input.filer.name), "institution");
+  const student = idFor(input.studentSlug, slugify(firstName(input.student.name)), "student");
   const value = withoutBlanks<Form1098TFactValue>({
     filerName: input.filer.name,
     filerAddress: withoutBlanks(input.filer.address),
@@ -84,7 +86,7 @@ export const ingest1098T = createTool({
   description:
     "Ingest one Form 1098-T (Tuition Statement) from an educational institution. Call ONCE per form: each student gets one form from each institution. Writes one fact under category 'education'. Copy the boxes as printed; do not work out what was paid. The credit then needs the student's answers, which the form does not carry (education.credit_student.<studentSlug>).",
   inputSchema: form1098TInput,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -95,7 +97,13 @@ export const ingest1098T = createTool({
       sourceNote: `${input.sourceNote} (Form 1098-T from ${input.filer.name})`,
     };
     const { key, value } = form1098TFact(input);
-    await recordIngestFact(ctx, "education", key, value);
-    return { factKey: key };
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1098-T from ${input.filer.name}`,
+      facts: [{ category: "education", key, value }],
+      ifAnother:
+        "call again with a new studentSlug for another student, or a new institutionSlug for the same student",
+      corrects: input.corrects,
+    });
+    return { factKey: key, note };
   },
 });

@@ -4,7 +4,14 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
-import { recordIngestFact, slugify } from "./ingestShared";
+import { slugify } from "./ingestShared";
+import {
+  correctsField,
+  formIdField,
+  noteField,
+  recordDocument,
+  withFormId,
+} from "./recordDocument";
 
 /*
  * Form 1098-C prints the donee, the vehicle, the sale and the exception boxes.
@@ -124,6 +131,8 @@ export const ingest1098C = createTool({
     year: z.number().int(),
     form: formSchema,
     answers: answersSchema.default({}),
+    ...formIdField,
+    ...correctsField,
     sourceNote: z.string().default("Form 1098-C ingested via structured payload"),
   }),
   outputSchema: z.object({
@@ -131,6 +140,7 @@ export const ingest1098C = createTool({
     factKey: z.string().optional(),
     missingAnswers: z.array(z.string()).optional(),
     unsupported: z.string().optional(),
+    ...noteField,
   }),
   execute: async (input, context) => {
     const result = vehicleGiftFrom(input.form, input.answers);
@@ -139,8 +149,13 @@ export const ingest1098C = createTool({
     if (result.kind === "unsupported") return { recorded: false, unsupported: result.reason };
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx = { scope, userId, filingId, year: input.year, sourceNote: input.sourceNote };
-    const factKey = makeNoncashGiftFactKey(result.giftSlug);
-    await recordIngestFact(ctx, "charitable", factKey, result.gift);
-    return { recorded: true, factKey };
+    const factKey = makeNoncashGiftFactKey(withFormId(result.giftSlug, input.formId));
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1098-C from ${input.form.donee.name}`,
+      facts: [{ category: "charitable", key: factKey, value: result.gift }],
+      ifAnother: "call again with a new formId",
+      corrects: input.corrects,
+    });
+    return { recorded: true, factKey, note };
   },
 });
