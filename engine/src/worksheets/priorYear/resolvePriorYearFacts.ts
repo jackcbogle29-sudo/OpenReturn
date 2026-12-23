@@ -69,6 +69,17 @@ function divisionWarnings(
   ];
 }
 
+/* Why nothing of the return on file is used: it is somebody else's, or another year's. */
+function whyNotUsed(
+  lastTaxYear: number,
+  last: { returnYear: number } | undefined,
+  isOthers: boolean,
+): string | undefined {
+  if (!isOthers && (last?.returnYear ?? lastTaxYear) === lastTaxYear) return undefined;
+  const whose = isOthers ? "another person" : `${last?.returnYear}, not for ${lastTaxYear}`;
+  return `The return on file is for ${whose}, so nothing of it is used.`;
+}
+
 /* The facts with each share as the forms read it, less one that they cannot read. */
 const asRead = (facts: readonly TaxFactRow[], restated: ReadonlyMap<string, unknown>) =>
   facts.flatMap((fact) => {
@@ -120,14 +131,9 @@ export function resolvePriorYearFacts(
   const schedA = byKey.get(PRIOR_YEAR_RETURN_KEYS.scheduleA)?.value as
     PriorYearScheduleAFactValue | undefined;
 
-  const lastTaxYear = anchor.taxYear - 1;
-  const year = form1040?.returnYear ?? form540?.returnYear ?? lastTaxYear;
   const isOthers = isAnotherPersons(form1040, now, (key) => byKey.get(key)?.value);
-  if (year !== lastTaxYear || isOthers) {
-    const whose = isOthers ? "another person" : `${year}, not for ${lastTaxYear}`;
-    const warnings = [`The return on file is for ${whose}, so nothing of it is used.`];
-    return { facts, derived: [], unstated: [], toDivide: [], warnings };
-  }
+  const whyNot = whyNotUsed(anchor.taxYear - 1, form1040 ?? form540, isOthers);
+  if (whyNot) return { facts, derived: [], unstated: [], toDivide: [], warnings: [whyNot] };
 
   const ctx: EmitContext = {
     existingKeys: new Set(facts.map((fact) => fact.key)),
