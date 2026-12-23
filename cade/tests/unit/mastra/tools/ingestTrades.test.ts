@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { columnsFG, uniqueTradeId } from "../../../../src/mastra/tools/ingest/ingestTrades.js";
+import {
+  columnsFG,
+  TradeInputSchema,
+  uniqueTradeId,
+} from "../../../../src/mastra/tools/ingest/ingestTrades.js";
 
 describe("uniqueTradeId", () => {
   it("keeps an id no earlier lot used", () => {
@@ -16,6 +20,12 @@ describe("uniqueTradeId", () => {
 });
 
 describe("columnsFG", () => {
+  it("refuses a wash sale loss below 0, which would add to the loss", () => {
+    const loss = TradeInputSchema.shape.washSaleLossDisallowed;
+    expect(loss.safeParse(-400).success).toBe(false);
+    expect(loss.safeParse(400).success).toBe(true);
+  });
+
   it("takes a disallowed wash sale loss as code W", () => {
     const code = { adjustmentCode: "W", adjustmentAmount: 120.5 };
     expect(columnsFG({ washSaleLossDisallowed: 120.5 })).toEqual(code);

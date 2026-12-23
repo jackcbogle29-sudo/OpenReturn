@@ -46,6 +46,7 @@ export const TradeInputSchema = z.object({
     ),
   washSaleLossDisallowed: z
     .number()
+    .nonnegative()
     .optional()
     .describe(
       "Form 1099-B box 1g (1099-DA box 1i), a positive number. Form 8949 then takes it as code W; do not also work it into adjustmentAmount.",
