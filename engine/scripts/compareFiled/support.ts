@@ -41,6 +41,7 @@ import {
   STUDENT_LOAN_KEYS,
   isBusinessFactKey,
   isCasualtyEventFactKey,
+  isCorrectBasisFact,
   isDependentCareProviderFactKey,
   isDependentCareQualifyingPersonFactKey,
   isDependentFact,
@@ -50,12 +51,15 @@ import {
   isEducationCreditStudentFactKey,
   isElectiveDeferralAnswerKey,
   isEnergyInvoiceFact,
+  isEsppAnswerKey,
+  isEsppPurchaseFact,
   isForm1098TFactKey,
   isGamblingWinningsFactKey,
   isGovernmentPaymentsFactKey,
   isHouseholdEmployeeFact,
   isHsaDistributionFact,
   isInterestFact,
+  isIsoExerciseFact,
   isK1FactKey,
   isK1HoldingFactKey,
   isLiquidationDistributionFactKey,
@@ -63,6 +67,7 @@ import {
   isMiscIncomeFact,
   isNondividendDistributionFactKey,
   isNonemployeeCompensationFactKey,
+  isOtherSharesFactKey,
   isPaymentTransactionsFactKey,
   isPlanDistributionAnswerKey,
   isRealEstateSaleFactKey,
@@ -76,6 +81,7 @@ import {
   isTradeFact,
   isTrustAccumulationDistributionFactKey,
   isW2Fact,
+  makeIsoExerciseTermsKey,
   makeRothContributionFor2020OrEarlierKey,
   makeRothIraFactKey,
   makeTraditionalIraFactKey,
@@ -97,6 +103,7 @@ const DOCUMENT_FACTS = [
   isTradeFact,
   isStatedQuantityFact,
   isReportedBasisFact,
+  isCorrectBasisFact,
   isRetirementDistributionFact,
   isHsaDistributionFact,
   isSocialSecurityFact,
@@ -133,6 +140,12 @@ const DOCUMENT_FACTS = [
   // Form 4970: a trust's Schedule J (Form 1041) Part IV, and the five earlier years it reads.
   (fact: TaxFactRow) => isTrustAccumulationDistributionFactKey(fact.key),
   (fact: TaxFactRow) => isEarlierYearReturnFactKey(fact.key),
+  // Forms 3921 and 3922, and what the owner answers about each one's shares.
+  isIsoExerciseFact,
+  (fact: TaxFactRow) => fact.key.startsWith(makeIsoExerciseTermsKey("")),
+  isEsppPurchaseFact,
+  (fact: TaxFactRow) => isEsppAnswerKey(fact.key),
+  (fact: TaxFactRow) => isOtherSharesFactKey(fact.key),
 ];
 
 /* support.test.ts fails when a resolver reads a key that is missing here. */
@@ -250,10 +263,14 @@ const OUT_OF_SCOPE: { key: string; supported: (v: unknown) => boolean; detail: s
 ];
 
 export function maskKey(key: string): string {
-  return key
-    .replace(/^(account|employer|payer)\.[^.]+/, "$1.<name>")
-    .replace(/\.trades\.[^.]+/, ".trades.<id>")
-    .replace(/^decisions\.trade\.[^.]+/, "decisions.trade.<id>");
+  return (
+    key
+      // An answer's key can hold the document's whole key: espp.sales.employer.<name>.…
+      .replace(/(^|\.)(account|employer|payer)\.[^.]+/, "$1$2.<name>")
+      .replace(/^(espp\.income_in_w2)\..+/, "$1.<name>")
+      .replace(/\.trades\.[^.]+/, ".trades.<id>")
+      .replace(/^decisions\.trade\.[^.]+/, "decisions.trade.<id>")
+  );
 }
 
 function isKnownFact(fact: TaxFactRow): boolean {
