@@ -61,41 +61,42 @@ B. **Attached statements.** Line 5c needs a statement for the year of the dispos
 
 C. **Last year's worksheet line 2(i).** Line 5b's worksheet line 2(h) is last year's line 2(i) (`::line-5b-net-gain-or-loss-from-disposition-of::b06`). A prior-year fact would close the carryover gap.
 
+
 ## Second opinions
 
 **Blind fill (2026-12-01).** A preparer filled 13 cases from the blank form and the instructions only (both 6013 boxes, the 1.1411-10(g) box with and without the election, line 3 with cents, a negative code H with its MAGI change, the section 1411 NOL, line 9b, lines 5c, 9c and 10, every filing status threshold). All 195 values match the engine: no dollar difference and no blank-against-0 difference. The preparer's doubts are items 7, 8, 10 and 15 above.
 
 **PolicyEngine-US 2.162.1** (commit 50af7fba69; `net_investment_income_tax`, `net_investment_income`, `niit_magi`, `niit_magi_section_911_addition`, `net_investment_income_excess_business_loss`, parameters `investment/net_investment_income_tax`).
 
-| What                                  | PolicyEngine                                                      | Engine                                                      | IRS text                                                       | Result                                    |
-| ------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------- |
-| Rate                                  | 0.038                                                             | 0.038                                                       | line 17                                                        | same                                      |
-| Thresholds                            | MFJ, QSS 250,000; MFS 125,000; single, HoH 200,000                | same                                                        | line 14 instructions                                           | same                                      |
-| Lines 15 to 17                        | rate × min(max(0, NII), max(0, MAGI − threshold))                 | same                                                        | form arithmetic                                                | same                                      |
-| Line 3, annuities                     | not a source                                                      | box 2a of code D 1099-R                                     | `::line-7-other-modifications-to-investment-income-later::b02` | their gap                                 |
-| Lines 9a to 11, deductions            | none                                                              | Schedule A lines, stated 9b, 9c, 10                         | lines 9a to 10                                                 | their gap                                 |
-| Line 13, CFC and PFIC                 | "not modeled"                                                     | CFC inclusions out without the election                     | `::line-13-modified-adjusted-gross-income-magi::b02`           | their gap                                 |
-| Line 13, code H                       | one stated MAGI change per person                                 | positive code H automatic, stated change for a negative one | `::line-7-other-modifications-to-investment-income::b04`       | same in substance (item 8)                |
-| Line 13, Form 2555                    | line 42 less allocable line 44, floored at 0                      | same, no floor                                              | worksheet line 2(c)                                            | item 14                                   |
-| Excess business loss (section 461(l)) | adds back the part that falls on rental, trust and passive losses | none; line 7 is the stated number                           | the instructions do not name it                                | no change; a taxpayer states it on line 7 |
+| What | PolicyEngine | Engine | IRS text | Result |
+| --- | --- | --- | --- | --- |
+| Rate | 0.038 | 0.038 | line 17 | same |
+| Thresholds | MFJ, QSS 250,000; MFS 125,000; single, HoH 200,000 | same | line 14 instructions | same |
+| Lines 15 to 17 | rate × min(max(0, NII), max(0, MAGI − threshold)) | same | form arithmetic | same |
+| Line 3, annuities | not a source | box 2a of code D 1099-R | `::line-7-other-modifications-to-investment-income-later::b02` | their gap |
+| Lines 9a to 11, deductions | none | Schedule A lines, stated 9b, 9c, 10 | lines 9a to 10 | their gap |
+| Line 13, CFC and PFIC | "not modeled" | CFC inclusions out without the election | `::line-13-modified-adjusted-gross-income-magi::b02` | their gap |
+| Line 13, code H | one stated MAGI change per person | positive code H automatic, stated change for a negative one | `::line-7-other-modifications-to-investment-income::b04` | same in substance (item 8) |
+| Line 13, Form 2555 | line 42 less allocable line 44, floored at 0 | same, no floor | worksheet line 2(c) | item 14 |
+| Excess business loss (section 461(l)) | adds back the part that falls on rental, trust and passive losses | none; line 7 is the stated number | the instructions do not name it | no change; a taxpayer states it on line 7 |
 
 No constant or formula of the engine changed.
 
 ## Confidence by field group
 
-| Field group                              | Confidence                                     |
-| ---------------------------------------- | ---------------------------------------------- |
-| Header name, SSN                         | stated rule                                    |
-| 6013(g), 6013(h) boxes and effect        | stated rule                                    |
-| 1.1411-10(g) box                         | stated rule                                    |
-| Lines 1, 2, 4a–4c, 5a, 5b, 5d (existing) | stated rule                                    |
-| Line 3                                   | stated rule                                    |
-| Line 5c                                  | stated answer                                  |
-| Line 6 (PFIC existing, CFC new)          | stated rule                                    |
-| Line 7 (Form 8814, code H, stated)       | published example with numbers (the NOL)       |
-| Lines 8, 9d, 11, 12, 15–17               | form arithmetic                                |
-| Lines 9a, 9b, 10 (existing)              | published example with numbers (9b allocation) |
-| Line 9c                                  | stated answer                                  |
-| Line 13 (2555, code H, CFC)              | stated rule                                    |
-| Line 14                                  | stated rule                                    |
-| Lines 18a–21                             | blank by rule (estates and trusts)             |
+| Field group | Confidence |
+| --- | --- |
+| Header name, SSN | stated rule |
+| 6013(g), 6013(h) boxes and effect | stated rule |
+| 1.1411-10(g) box | stated rule |
+| Lines 1, 2, 4a–4c, 5a, 5b, 5d (existing) | stated rule |
+| Line 3 | stated rule |
+| Line 5c | stated answer |
+| Line 6 (PFIC existing, CFC new) | stated rule |
+| Line 7 (Form 8814, code H, stated) | published example with numbers (the NOL) |
+| Lines 8, 9d, 11, 12, 15–17 | form arithmetic |
+| Lines 9a, 9b, 10 (existing) | published example with numbers (9b allocation) |
+| Line 9c | stated answer |
+| Line 13 (2555, code H, CFC) | stated rule |
+| Line 14 | stated rule |
+| Lines 18a–21 | blank by rule (estates and trusts) |
