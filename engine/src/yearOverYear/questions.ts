@@ -1,5 +1,6 @@
 /* The words of the questions that hold several changes of one cause. */
 
+import { isSplit, type FilersChange } from "../worksheets/priorYear/index.js";
 import { listed, type Change } from "./types.js";
 import type { Source } from "./views.js";
 
@@ -9,8 +10,8 @@ export interface Asking {
   year: number;
   /* This year's payers that last year's return does not have. */
   fresh: readonly Source[];
-  /* Last year's return was joint and this one is not. */
-  isSplitYear: boolean;
+  /* How last year's filers became this year's. */
+  filers: FilersChange;
 }
 
 const inWords = (changes: readonly Change[]) => listed(changes.map(({ ask }) => ask));
@@ -26,11 +27,13 @@ const forEach = (changes: readonly Change[], question: string): string =>
  * the question is whether it paid anything, not whether it ended. A partner gets
  * a K-1 paid or not, and nobody sends a form for day care.
  */
-function askAboutForms(changes: readonly Change[], { year, fresh, isSplitYear }: Asking): string {
+function askAboutForms(changes: readonly Change[], { year, fresh, filers }: Asking): string {
   const isOf = (family: string) => (change: Change) => change.id.startsWith(`form.${family}.`);
   const missing = changes.filter(({ current }) => current === null);
   const fell = changes.filter(({ current }) => current !== null);
-  const [k1s, care] = [missing.filter(isOf("k1")), missing.filter(isOf("childcare"))];
+  const isEmployee = ({ id }: Change) => id === "household.employee";
+  const k1s = missing.filter(isOf("k1"));
+  const care = missing.filter((change) => isOf("childcare")(change) || isEmployee(change));
   const payers = missing.filter((change) => !k1s.includes(change) && !care.includes(change));
   /* A renamed bank or a moved account: the new name may answer the question. */
   const replacing = fresh.filter(({ family }) => payers.some(isOf(family)));
@@ -48,13 +51,15 @@ function askAboutForms(changes: readonly Change[], { year, fresh, isSplitYear }:
     ],
     care.length > 0 && [
       `In ${year - 1} you paid ${inWords(care)}, and nothing is here for ${year}.`,
-      `Did you pay ${care.length > 1 ? "any of them" : "them"} in ${year}?`,
+      care.some(isEmployee)
+        ? `Did you pay anyone for such work in ${year}?`
+        : `Did you pay ${care.length > 1 ? "any of them" : "them"} in ${year}?`,
     ],
     fell.length > 0 && [
       `The ${year} forms from ${inWords(fell)} show less than last year.`,
       forEach(fell, "is there another form from them?"),
     ],
-    isSplitYear && [
+    isSplit(filers) && [
       `That return was joint, so say if any of this was your spouse's and not yours.`,
     ],
   ];
@@ -76,6 +81,11 @@ export function questionFor(changes: readonly Change[], asking: Asking): string 
   switch (group) {
     case "forms":
       return askAboutForms(changes, asking);
+    case "lines":
+      return (
+        `${lastReturn} was joint. It had ${inWords(changes)}, and this one has none of it. ` +
+        `Did you have any of it in ${asking.year}, yourself${asking.filers === "widowed" ? " or as a survivor" : ""}?`
+      );
     case "activities":
       return (
         `${lastReturn} had ${inWords(changes)}, and this one does not. ` +

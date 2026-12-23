@@ -186,7 +186,8 @@ describe("a joint return last year, not a joint one this year", () => {
       /* An account that the two divided. */
       recurringSources: { interestPayers: [{ name: "Harbor Ridge", amount: 3_000 }] },
     },
-    lines: { "form-1040.line.1z": 80_000 },
+    /* Both fell by more than half, and are still here. */
+    lines: { "form-1040.line.1z": 80_000, "form-1040.line.26": 2_000 },
     info: { interestPayers: [{ payerName: "Harbor Ridge", amount: 1_200 }] },
   };
 
@@ -210,6 +211,51 @@ describe("a joint return last year, not a joint one this year", () => {
     );
     expect(notes.map(({ id }) => id)).toContain("note.status");
     expect(lines).toEqual([]);
+  });
+
+  it.each([
+    ["single", "yourself"],
+    ["qualifying_surviving_spouse", "yourself or as a survivor"],
+  ])("asks a %s filer once about every line that is gone, and about no fall", (status, whose) => {
+    const years = (line6a: number): TwoYears => ({
+      last: {
+        form1040: {
+          filingStatus: "married_filing_jointly",
+          lines: { line1z: 90_000, line2b: 4_000, line5b: 9_600, line6a: 21_000, line6b: 3_000 },
+        },
+        schedule1: { line20: 400, line21: 900 },
+      },
+      lines: {
+        "form-1040.line.1z": 30_000,
+        "form-1040.line.2b": 300,
+        "form-1040.line.6a": line6a,
+      },
+      info: { filingStatus: status } as TwoYears["info"],
+    });
+    expect(check(years(0)).questions).toEqual([
+      {
+        ids: ["line.social_security", "line.pension", "line.student_loan"],
+        ask:
+          "Your 2024 return was joint. It had Social Security benefits ($21,000), pensions and " +
+          "annuities ($9,600) and student loan interest ($900), and this one has none of it. Did " +
+          `you have any of it in 2025, ${whose}?`,
+      },
+    ]);
+    expect(asked(years(8_000))).toEqual(["line.pension", "line.student_loan"]);
+  });
+
+  it("asks a surviving spouse about no wages, and anyone else once", () => {
+    const wages = (filingStatus: string): TwoYears => ({
+      last: {
+        form1040: {
+          filingStatus: "married_filing_jointly",
+          lines: { line1z: 90_000, line25d: 9_000 },
+        },
+      },
+      info: { filingStatus } as TwoYears["info"],
+    });
+    expect(asked(wages("single"))).toEqual(["line.wages"]);
+    expect(asked(wages("qualifying_surviving_spouse"))).toEqual([]);
   });
 
   it("asks for each share until it is stated, 0 included", () => {

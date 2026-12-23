@@ -344,7 +344,14 @@ function isNamed(last: LastYear, list: PayerList): boolean {
   return named > 0 && named >= 0.8 * whole;
 }
 
-/* covered: the kinds of source that are gone, and the changes already found, which explain a fall. */
+const inAList = (title: string): string =>
+  title.replace(/^(?!Social )[A-Z](?=[a-z])/, (first) => first.toLowerCase());
+
+/*
+ * covered: the kinds of source that are gone, and the changes already found, which explain a fall.
+ * When one of two filers is not on this return, a fall is that person's share: only a line of which
+ * nothing is left is asked about, and one question asks about all of them.
+ */
 export function compareLines(
   last: LastYear,
   now: ThisYear,
@@ -356,7 +363,8 @@ export function compareLines(
   const [before, after] = [last.year, last.year + 1];
   for (const [id, rule] of Object.entries(LINE_RULES)) {
     const { title, weight = TAX_ON_A_DOLLAR, unnamed } = rule;
-    const drop = typeof rule.drop === "function" ? rule.drop(now) : (rule.drop ?? GONE);
+    const own = typeof rule.drop === "function" ? rule.drop(now) : rule.drop;
+    const drop = last.isSplit || !own ? GONE : own;
     const [prior, current] = [rule.prior(last) ?? null, rule.current(now) ?? null];
     const expected = rule.expected ? rule.expected(last, now) : prior;
     if (!prior || !expected) continue;
@@ -377,6 +385,11 @@ export function compareLines(
     }
     if (!fell) continue;
     found.add(id);
+    if (last.isSplit) {
+      const change = { prior, current, group: "lines" } as const;
+      out.changes.push(changeOf(id, `${inAList(title)} (${dollars(prior)})`, change));
+      continue;
+    }
     const states = rule.expected
       ? `Your ${after} forms show ${dollars(current)} of federal tax withheld. At the ${before} rate it would be about ${dollars(expected)}`
       : amounts;

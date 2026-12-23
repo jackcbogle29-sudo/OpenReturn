@@ -19,7 +19,6 @@ import { sum } from "../money.js";
 import { pendingInputs } from "../pendingInputs.js";
 import {
   amountInWords,
-  filersOf,
   formerSpouse,
   hasNewSpouse,
   isAnotherPersons,
@@ -65,7 +64,7 @@ function jointSplit({ scenario: { facts, filing, filingInfo }, fact }: ThisYear)
  * papers can be out of reach, so "not sure" leaves the form to the CPA.
  */
 function newSpouse(last: LastYear, { scenario, fact }: ThisYear): Change[] {
-  if (!hasNewSpouse(filersOf(last.form1040, scenario.filingInfo))) return [];
+  if (!hasNewSpouse(last.filers)) return [];
   const keys: string[] = [PRIOR_YEAR_KEYS.federalTax, PRIOR_YEAR_KEYS.federalAgi];
   const waits = pendingInputs(scenario).pendingFacts.some((key) => keys.includes(key));
   if (!waits && !isNewSpouseUnknown(fact, ...keys)) return [];
@@ -166,10 +165,9 @@ export function compareHousehold(last: LastYear, now: ThisYear, isRead: boolean)
     ...homeGone(last, now, isRead),
   ];
   if (hasHouseholdEmployee && !facts.some(({ category }) => category === "household_employment")) {
-    const ask =
-      `You paid a household employee in ${last.year}, such as a nanny or a housekeeper. ` +
-      `Did you pay one in ${last.year + 1}?`;
-    changes.push(changeOf("household.employee", ask));
+    /* A nanny is a care provider too, and one question asks about both. */
+    const ask = "a household employee, such as a nanny or a housekeeper";
+    changes.push(changeOf("household.employee", ask, { group: "forms" }));
   }
   if (hasForeignAccounts && !filingInfo.hasForeignFinancialAccount) {
     const ask =

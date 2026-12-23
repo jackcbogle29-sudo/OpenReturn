@@ -281,6 +281,22 @@ describe("who paid the taxpayer", () => {
     expect(question!.ask).toMatch(/say if any of this was your spouse's and not yours\.$/);
   });
 
+  it("asks a surviving spouse about no job of last year", () => {
+    const last = {
+      form1040: { filingStatus: "married_filing_jointly", lines: { line1z: 96_000 } },
+      recurringSources: { w2Employers: [{ name: "Lakeside Dental", amount: 96_000 }] },
+    };
+    const info = { filingStatus: "qualifying_surviving_spouse" } as TwoYears["info"];
+    const { questions, checklist } = yearOverYear(twoYears({ last, info }));
+    expect(questions).toEqual([]);
+    expect(checklist).toMatchObject([
+      {
+        status: "not_expected",
+        why: "The 2024 return was joint, so it may have been your spouse's job.",
+      },
+    ]);
+  });
+
   it("asks a parent about day care, not about a form", () => {
     const last = {
       recurringSources: { childcareProviders: [{ name: "Oak Day Camp", amount: 900 }] },
@@ -289,6 +305,20 @@ describe("who paid the taxpayer", () => {
       "In 2024 you paid Oak Day Camp ($900 of child care), and nothing is here for 2025. Did you " +
         "pay them in 2025?",
     );
+  });
+
+  it("asks once about a nanny, who is a care provider and a household employee", () => {
+    const childcareProviders = [{ name: "Hattie Brindlemoor", amount: 18_000 }];
+    const last = { recurringSources: { childcareProviders, hasHouseholdEmployee: true } };
+    expect(yearOverYear(twoYears({ last })).questions).toEqual([
+      {
+        ids: ["form.childcare.hattie-brindlemoor", "household.employee"],
+        ask:
+          "In 2024 you paid Hattie Brindlemoor ($18,000 of child care) and a household employee, " +
+          "such as a nanny or a housekeeper, and nothing is here for 2025. Did you pay anyone for " +
+          "such work in 2025?",
+      },
+    ]);
   });
 
   it.each<[string, TwoYears]>([
@@ -367,6 +397,18 @@ describe("a page that prints no name or address", () => {
   });
 
   /* Most sole proprietors have no business name: line C is blank, and line A says what they do. */
+  it("tells two oil leases apart, which have no house number", () => {
+    const rentals = ["Ranger Flat Unit, Albany, TX 76430", "Tullis Draw Lease, Rankin, TX 79778"];
+    const last = {
+      entityCarryovers: {
+        rentals: rentals.map((address) => ({ description: "Royalty", address })),
+      },
+    };
+    expect(asked({ last, facts: [rental("Tullis Draw Lease")] })).toEqual([
+      "form.rental.ranger-flat",
+    ]);
+  });
+
   it("matches a business with no name by its code", () => {
     const years = (code: string): TwoYears => ({
       last: {

@@ -58,18 +58,18 @@ function iraBasis({ scenario, fact }: ThisYear): Change[] {
  * A rental's or a K-1's held-back loss and depreciation, once its activity is found
  * again this year. A slug is one of its family only: a rental and a K-1 can share it.
  */
-function activities({ slug, last, now }: SourcePair, year: number, isSplitYear: boolean): Change[] {
+function activities({ slug, last, now }: SourcePair, { year, isSplit }: LastYear): Change[] {
   if (!now) return [];
   const { family, passiveLoss: held = 0, depreciation = 0, name } = last;
   const lossId = `carry.passive_loss.${family}.${slug}`;
-  const changes = isSplitYear
+  const changes = isSplit
     ? []
     : conflict(lossId, `the loss held back on ${name}`, last.passiveLoss, now.passiveLoss);
   if (held >= WORTH_ASKING && now.passiveLoss === undefined) {
     const ask =
       `Your ${year} return held back a loss of ${dollars(held)} on ${name} for a later year, and ` +
       "none is entered here. " +
-      (isSplitYear
+      (isSplit
         ? `How much of it is yours to carry into ${year + 1}?`
         : `Is ${dollars(held)} still the amount to carry into ${year + 1}?`);
     changes.push(changeOf(lossId, ask, { prior: held }));
@@ -92,9 +92,8 @@ function activities({ slug, last, now }: SourcePair, year: number, isSplitYear: 
  * cut the deduction by at least the refund.
  */
 function stateRefund(
-  { scheduleA, form540, form1040, year }: LastYear,
+  { scheduleA, form540, form1040, year, isSplit }: LastYear,
   now: ThisYear,
-  isSplitYear: boolean,
 ): Change[] {
   const refund = sum(form540.line97);
   const isDeducted = (scheduleA.line5a ?? 0) > 0 && scheduleA.electedGeneralSalesTax !== true;
@@ -104,22 +103,21 @@ function stateRefund(
   if (forms.some(({ box2 }) => box2 !== undefined)) return [];
   const ask =
     `Your ${year} California return shows a refund of ${dollars(refund)} of tax that you deducted. ` +
-    `${isSplitYear ? "How much of it did you get" : "Did you get it"} in ${year + 1}, or have put ` +
+    `${isSplit ? "How much of it did you get" : "Did you get it"} in ${year + 1}, or have put ` +
     `toward your ${year + 1} tax? Part of it may be income, with or without a Form 1099-G.`;
   return [changeOf("carry.state_refund", ask, { prior: refund })];
 }
 
-/* isSplitYear: what a joint return says of one spouse or of both is not this filer's. */
 export function compareCarryovers(
   last: LastYear,
   now: ThisYear,
   pairs: readonly SourcePair[],
-  isSplitYear: boolean,
 ): Change[] {
   return [
     ...statedAgainstTheReturn(now),
-    ...pairs.flatMap((pair) => activities(pair, last.year, isSplitYear)),
-    ...stateRefund(last, now, isSplitYear),
-    ...(isSplitYear ? [] : iraBasis(now)),
+    ...pairs.flatMap((pair) => activities(pair, last)),
+    ...stateRefund(last, now),
+    /* What a joint return says of one spouse can be the other's here. */
+    ...(last.isSplit ? [] : iraBasis(now)),
   ];
 }

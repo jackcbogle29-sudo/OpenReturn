@@ -12,6 +12,7 @@ export {
   isAnotherPersons,
   isSamePerson,
   isSplit,
+  type FilersChange,
   marksOf,
 } from "./filers.js";
 export { computePriorYearFederalTax, type PriorYearFederalTaxResult } from "./form2210PriorTax.js";

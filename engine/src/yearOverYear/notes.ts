@@ -9,7 +9,7 @@ import {
 } from "../facts/index.js";
 import { COMMUNITY_PROPERTY_STATES } from "../federal/8958/lines.js";
 import { roundToPlaces, sum } from "../money.js";
-import { dividesPayments, filersOf } from "../worksheets/priorYear/index.js";
+import { dividesPayments } from "../worksheets/priorYear/index.js";
 import { isCalifornia } from "./household.js";
 import { yearOverYearSlug } from "./payerNames.js";
 import { dollars, type Note } from "./types.js";
@@ -65,7 +65,7 @@ function communityEnded(last: LastYear, { scenario, fact }: ThisYear): Note[] {
     [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules, SPOUSE_KEYS.livedApartAllYear].some(
       (key) => fact(key) === true,
     );
-  if (!dividesPayments(filersOf(last.form1040, filingInfo)) || isKnown) return [];
+  if (!dividesPayments(last.filers) || isKnown) return [];
   if (!inCalifornia && !COMMUNITY_PROPERTY_STATES.has(state)) return [];
   const [where, ends] = inCalifornia
     ? ["California", "on the day the two separated for good"]
@@ -113,14 +113,10 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
 }
 
 /* useLines: last year's amounts can be compared with this year's. */
-export function explainedChanges(
-  last: LastYear,
-  now: ThisYear,
-  { useLines, isSplitYear }: { useLines: boolean; isSplitYear: boolean },
-): Note[] {
-  const text = `The ${last.year} return was joint and one of the two is not on this one, so the lines are not compared.`;
+export function explainedChanges(last: LastYear, now: ThisYear, useLines: boolean): Note[] {
+  const text = `The ${last.year} return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.`;
   return [
-    ...(isSplitYear ? [{ id: "note.status", text }] : []),
+    ...(last.isSplit ? [{ id: "note.status", text }] : []),
     ...communityEnded(last, now),
     ...(useLines ? deductionMethod(last, now) : []),
     ...turned17(last, now),

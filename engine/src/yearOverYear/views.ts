@@ -26,6 +26,7 @@ import {
   type W2FactValue,
 } from "../facts/index.js";
 import { numberOrBlank, sum } from "../money.js";
+import { filersOf, isSplit, type FilersChange } from "../worksheets/priorYear/index.js";
 import { addressWords, payerWords, sameWords } from "./payerNames.js";
 import type { ComparedScenario, PayerList, SourceFamily } from "./types.js";
 
@@ -54,6 +55,10 @@ export interface Source {
 /* A form that last year's return does not have is empty. */
 export interface LastYear {
   year: number;
+  /* How its filers became this year's. */
+  filers: FilersChange;
+  /* It was joint, and one of the two is not on this return: an amount of it can be the other's. */
+  isSplit: boolean;
   form1040: Partial<Omit<PriorYearForm1040FactValue, "lines">>;
   lines: PriorYearForm1040FactValue["lines"];
   schedule1: Partial<PriorYearSchedule1FactValue>;
@@ -232,7 +237,7 @@ function thisYearsSources({ facts, filingInfo }: ComparedScenario): Source[] {
 }
 
 /* Undefined when no return is on file for last year. */
-export function readLastYear({ facts }: ComparedScenario): LastYear | undefined {
+export function readLastYear({ facts, filingInfo }: ComparedScenario): LastYear | undefined {
   const byKey = new Map(facts.map((fact) => [fact.key, fact.value]));
   const stored = <Form>(key: string) => (byKey.get(key) ?? {}) as Partial<Form>;
   const { lines = {}, ...form1040 } = stored<PriorYearForm1040FactValue>(LAST.form1040);
@@ -240,8 +245,11 @@ export function readLastYear({ facts }: ComparedScenario): LastYear | undefined 
   const year = form1040.returnYear ?? form540.returnYear;
   if (year === undefined) return undefined;
   const recurring = stored<PriorYearRecurringSourcesFactValue>(LAST.recurringSources);
+  const filers = filersOf(form1040, filingInfo);
   return {
     year,
+    filers,
+    isSplit: isSplit(filers),
     form1040,
     lines,
     form540: form540.lines ?? {},

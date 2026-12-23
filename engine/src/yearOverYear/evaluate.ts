@@ -8,7 +8,6 @@
 import { makeYearOverYearAnswerKey, type YearOverYearAnswerFactValue } from "../facts/index.js";
 import { sum } from "../money.js";
 import { pendingInputs, readyToFile } from "../pendingInputs.js";
-import { filersOf, isSplit } from "../worksheets/priorYear/index.js";
 import { compareCarryovers } from "./carryovers.js";
 import { anotherPersons, compareHousehold } from "./household.js";
 import { bothYears, compareLines } from "./lines.js";
@@ -67,7 +66,7 @@ function compare(scenario: ComparedScenario): Comparison {
   const last = readLastYear(scenario);
   const now = readThisYear(scenario);
   const lastTaxYear = scenario.filing.taxYear - 1;
-  const asking: Asking = { year: scenario.filing.taxYear, fresh: [], isSplitYear: false };
+  const asking: Asking = { year: scenario.filing.taxYear, fresh: [], filers: "none" };
   const nothing = (whyNot: string | null, changes: Change[] = []): Comparison => {
     return { compared: "nothing", whyNot, changes, notes: [], checklist: [], lines: [], asking };
   };
@@ -82,14 +81,13 @@ function compare(scenario: ComparedScenario): Comparison {
 
   const table = bothYears(last, now);
   const notRead = linesNotRead(last, table);
-  /* Half the household left, so the two years' amounts are not comparable. */
-  const isSplitYear = isSplit(filersOf(last.form1040, scenario.filingInfo));
   const isRead = notRead.length === 0;
-  const useLines = isRead && !isSplitYear;
-  const sources = compareSources(last, now, { isRead, isSplitYear });
+  /* Half the household left, so the two years' amounts are not comparable. */
+  const useLines = isRead && !last.isSplit;
+  const sources = compareSources(last, now, isRead);
   const household = compareHousehold(last, now, isRead);
   const found = [...sources.gone, ...[...sources.changes, ...household].map(({ id }) => id)];
-  const lines = useLines ? compareLines(last, now, found) : { changes: [], unnamed: [], notes: [] };
+  const lines = isRead ? compareLines(last, now, found) : { changes: [], unnamed: [], notes: [] };
 
   return {
     compared: isRead ? "all" : "sources_only",
@@ -98,16 +96,12 @@ function compare(scenario: ComparedScenario): Comparison {
       ...sources.changes,
       ...household,
       ...lines.changes,
-      ...compareCarryovers(last, now, sources.pairs, isSplitYear),
+      ...compareCarryovers(last, now, sources.pairs),
     ],
-    notes: [
-      ...sources.notes,
-      ...lines.notes,
-      ...explainedChanges(last, now, { useLines, isSplitYear }),
-    ],
+    notes: [...sources.notes, ...lines.notes, ...explainedChanges(last, now, useLines)],
     checklist: [...sources.checklist, ...lines.unnamed],
     lines: useLines ? table : [],
-    asking: { ...asking, fresh: sources.fresh, isSplitYear },
+    asking: { ...asking, fresh: sources.fresh, filers: last.filers },
   };
 }
 

@@ -220,6 +220,10 @@ const SMALL: Reason = {
 
 function explained(gone: Source, last: LastYear, now: ThisYear): Reason | undefined {
   const { family } = gone;
+  /* Nobody is asked about a job that may have been the late spouse's. */
+  if (family === "wages" && last.filers === "widowed") {
+    return { why: `The ${last.year} return was joint, so it may have been your spouse's job.` };
+  }
   if (gone.endedLastYear) return { why: `The ${last.year} K-1 was the final one.` };
   if (family === "investment" && (totalOf(gone) ?? SMALL_ACCOUNT) < SMALL_ACCOUNT) return SMALL;
   if (family === "retirement" && sum(last.lines.line4b, last.lines.line5b) < SMALL_ACCOUNT) {
@@ -258,21 +262,14 @@ const buildingsSold = ({ scenario }: ThisYear): number =>
       (value as BusinessPropertySaleFactValue).kind === "section_1250",
   ).length;
 
-/*
- * isRead: last year's lines add up, so its amounts are told and compared.
- * isSplitYear: an account that the two divided pays each of them less, and no form of it is missing.
- */
-export function compareSources(
-  last: LastYear,
-  now: ThisYear,
-  { isRead, isSplitYear }: { isRead: boolean; isSplitYear: boolean },
-): ComparedSources {
+/* isRead: last year's lines add up, so its amounts are told and compared. */
+export function compareSources(last: LastYear, now: ThisYear, isRead: boolean): ComparedSources {
   const { pairs, fresh } = matchSources(last.sources, now.sources);
   let unmatchedSales = buildingsSold(now);
 
   const checklist: ExpectedSource[] = [];
   const changes: Change[] = [];
-  const gone = new Set<string>();
+  const gone = new Set<string>(last.filers === "widowed" ? ["wages"] : []);
   const noted = new Map<string, string[]>();
   for (const pair of pairs) {
     const { family, name } = pair.last;
@@ -282,7 +279,8 @@ export function compareSources(
     const entry = { id, family, name: name || null, amount: prior, matchedTo: null, why: null };
     if (pair.now) {
       checklist.push({ ...entry, status: "in", matchedTo: pair.now.name || null });
-      const fell = isKnown && !isSplitYear ? fellChanges(id, pair, fresh, last.year) : [];
+      /* An account that the two divided pays each of them less, and no form of it is missing. */
+      const fell = isKnown && !last.isSplit ? fellChanges(id, pair, fresh, last.year) : [];
       changes.push(...fell);
       if (fell.length > 0) gone.add(`${family}.fell`);
       continue;

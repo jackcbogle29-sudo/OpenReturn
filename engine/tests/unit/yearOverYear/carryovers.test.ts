@@ -150,7 +150,7 @@ describe("what last year's return carries over", () => {
       },
     ]);
     expect(notes.map(({ text }) => text)).toContain(
-      "The 2024 return was joint and one of the two is not on this one, so the lines are not compared.",
+      "The 2024 return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.",
     );
     expect(asked(years("Alex"))).toEqual([]);
   });
