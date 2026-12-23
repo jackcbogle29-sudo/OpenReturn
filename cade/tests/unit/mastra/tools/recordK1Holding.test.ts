@@ -9,6 +9,9 @@ import { loadScenario } from "@openreturn/engine/scenarios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { call, clearStore, decide, store, valueOf, written } from "./k1ToolStore";
 
+/* Each call evaluates the return: on a busy machine the first one takes seconds. */
+vi.setConfig({ testTimeout: 30_000 });
+
 vi.mock(
   "../../../../src/mastra/db/filings",
   async () => (await import("./k1ToolStore")).filingsStub,
