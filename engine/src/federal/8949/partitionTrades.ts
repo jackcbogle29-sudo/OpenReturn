@@ -12,6 +12,7 @@ import {
   type TradeFactValue,
 } from "../../facts/index.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
+import { roundDollars } from "../../money.js";
 import { isDigitalAssetBox } from "./boxes.js";
 import type { BoxedTrade } from "./copyPlan.js";
 import { withCorrectBasis } from "./correctBasis.js";
@@ -49,6 +50,8 @@ type PlanFigures = Pick<EsppResult, "correctBases" | "sharesBoughtNear">;
 /* What the taxpayer states about a sale: its basis, its share count, and how many other shares they got. */
 interface StatedAnswers {
   numbers: Map<string, number>;
+  /* Every fact as recorded, a value no line can read too. */
+  values: ReadonlyMap<string, unknown>;
   /* Every sale on file by its fact key, with its stated share count. */
   sales: Map<string, TradeFactValue>;
   unreadCorrectBases: ReadonlySet<string>;
@@ -59,6 +62,7 @@ interface StatedAnswers {
 function statedAnswers(facts: ReadonlyArray<FactRow>, plan: PlanFigures): StatedAnswers {
   const stated: StatedAnswers = {
     numbers: new Map(),
+    values: new Map(facts.map((fact) => [fact.key, fact.value])),
     sales: new Map(),
     unreadCorrectBases: new Set(unreadCorrectBases(facts)),
     plan,
@@ -96,6 +100,21 @@ function unreadCorrectBases(facts: ReadonlyArray<FactRow>): string[] {
         fact.value < 0,
     )
     .map((fact) => fact.key);
+}
+
+/*
+ * Whether a basis is stated in the place of a blank box 1e while box 1e shows
+ * another amount: no line reads it, and what the taxpayer meant is the correct
+ * basis. The same dollars, or a null, say nothing.
+ */
+function hasUnreadReportedBasis(
+  trade: TradeFactValue,
+  key: string,
+  values: ReadonlyMap<string, unknown>,
+): boolean {
+  const reported = values.get(`${key}.reported_basis`) ?? undefined;
+  if (trade.costBasis === undefined || reported === undefined) return false;
+  return typeof reported !== "number" || roundDollars(reported) !== roundDollars(trade.costBasis);
 }
 
 /*
@@ -190,9 +209,11 @@ function corrected(
   const converted = exchangeRateGap(trade) === undefined && !waitsForExchangeRate(trade);
   if (!converted) return { trade };
   if (correct === undefined) {
-    return unread || stated.plan.correctBases.has(key)
-      ? { trade, waitsFor: correctBasisKey }
-      : { trade };
+    const waits =
+      unread ||
+      stated.plan.correctBases.has(key) ||
+      hasUnreadReportedBasis(trade, key, stated.values);
+    return waits ? { trade, waitsFor: correctBasisKey } : { trade };
   }
   const sale = withCorrectBasis(trade, box, correct);
   if (sale.adjustmentGap !== undefined || !isUntestedLoss(trade, sale, box)) {

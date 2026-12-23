@@ -253,6 +253,41 @@ describe("partitionTrades with a stated correct basis", () => {
     expect(basis(null, "capital_gains", mistyped).asked).toEqual([]);
   });
 
+  it("asks for the correct basis when one is stated in the place of a blank box 1e, and box 1e is shown", () => {
+    const row = { key: KEY, category: "investment_income", value: { ...sale, costBasis: 0 } };
+    const asked = (
+      reported: unknown,
+      more: { value: unknown }[] = [],
+      category = "capital_gains",
+    ) => {
+      const facts = [
+        row,
+        { key: `${KEY}.reported_basis`, category, value: reported },
+        ...more.map((fact) => ({
+          key: correctBasisKeyOf(KEY),
+          category: "capital_gains",
+          ...fact,
+        })),
+      ];
+      const { boxed, missingCorrectionKeys } = partitionTrades(facts, new Map());
+      expect(boxed[0]!.waitsForAnswer === true).toBe(missingCorrectionKeys.length > 0);
+      return missingCorrectionKeys;
+    };
+    for (const reported of [980, "980", -980]) {
+      expect(asked(reported)).toEqual([correctBasisKeyOf(KEY)]);
+    }
+    expect(asked(980, [], "investment_income")).toEqual([correctBasisKeyOf(KEY)]);
+    /* The same dollars as box 1e, one taken back, and the answer in its place: a new basis, or box 1e. */
+    expect(asked(0.4)).toEqual([]);
+    expect(asked(null)).toEqual([]);
+    expect(asked(980, [{ value: 980 }])).toEqual([]);
+    expect(asked(980, [{ value: 0 }])).toEqual([]);
+    /* What the forms say of plan shares wins over any stated basis. */
+    const plan = { correctBases: new Map([[KEY, 980]]), sharesBoughtNear: new Map() };
+    const wrong = { key: `${KEY}.reported_basis`, category: "capital_gains", value: 500 };
+    expect(partitionTrades([row, wrong], new Map(), plan).missingCorrectionKeys).toEqual([]);
+  });
+
   it("does not ask a sale that nobody corrected", () => {
     expect(boxed({ trade: { costBasis: 1050 } }).asked).toEqual([]);
   });
