@@ -1,7 +1,7 @@
 /*
- * What the return cannot take from a Schedule K-1, and what Cade says. This is the
- * one list: the schedule-k1 skill prints it, and Cade's scope line points to the
- * skill. When the engine learns an item, take its line out here.
+ * What the return cannot take from a Schedule K-1, and what Cade says. This file is
+ * the one list: the schedule-k1 skill prints it, and Cade's scope line points to
+ * the skill. When the engine learns an item, take its line out here.
  *
  * The engine decides, K-1 by K-1 (the tools' notHandled): the list only gives the
  * words, and an item that is not on it gets the opening sentence.
@@ -16,6 +16,9 @@ export interface K1Limit {
   /* What Cade adds after the opening sentence. */
   say?: string;
 }
+
+/* An item the tools do not name, because the rest of the K-1 is on the return: Cade looks for it and says the line. */
+export type K1Unnamed = Required<K1Limit>;
 
 export const K1_LIMITS: ReadonlyArray<K1Limit> = [
   {
@@ -53,15 +56,22 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "This fund holds foreign companies with their own tax rules.",
   },
   {
-    item: "The net investment income statement (1065 box 20 code Y, 1120-S box 17 code U)",
-    say: "Your income is complete. The 3.8% tax needs a CPA.",
-  },
-  {
-    item: "A credit taken back, a bond credit or a transferred credit; for a user who itemizes, a gift in 1065 box 13 codes B to G or 1120-S box 12 codes B to G",
+    item: "A credit taken back, a bond credit or a transferred credit",
   },
   {
     item: "A trust or estate: a loss in boxes 5 to 8, an amount in box 9, box 11 code E or F, or box 13 codes C to ZZ, or business income on the section 199A statement",
     say: "This part of a trust's K-1 needs a CPA.",
+  },
+];
+
+export const K1_UNNAMED: ReadonlyArray<K1Unnamed> = [
+  {
+    item: "The net investment income statement (1065 box 20 code Y, 1120-S box 17 code U)",
+    say: "Your income is complete. The 3.8% tax needs a CPA.",
+  },
+  {
+    item: "For a user who itemizes, a gift in 1065 box 13 codes B to G or 1120-S box 12 codes B to G",
+    say: "A CPA must figure your deduction for these gifts.",
   },
   {
     item: "A California return with a loss from a K-1's business or rental that the user does not work in, this year's or an earlier year's",
@@ -76,3 +86,6 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
 export const k1LimitLines = K1_LIMITS.map(({ item, say }) =>
   say === undefined ? `  - ${item}.` : `  - ${item} → "${say}"`,
 ).join("\n");
+export const k1UnnamedLines = K1_UNNAMED.map(({ item, say }) => `  - ${item} → "${say}"`).join(
+  "\n",
+);

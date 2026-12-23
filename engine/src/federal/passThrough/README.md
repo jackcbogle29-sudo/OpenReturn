@@ -73,6 +73,13 @@ layers, and each layer reads only the one before it.
    page 2; more K-1s take more sheets (`schedule-e/spec.ts`), and more than five
    passive activities more copies of Form 8582 (`8582/copies.ts`).
 
+**A new wait needs a question.** A K-1 that waits names a fact key, and one
+fact holds many answers. `engine/src/k1Questions/` says which answer is missing,
+in words for the user; Cade returns the questions from both K-1 tools and from
+`get-case-state`. `tests/integration/k1Questions.test.ts` puts every box and code
+of the box tables on a return and answers the questions until nothing waits, so
+a wait with no rule there fails.
+
 **Routes today.**
 
 | Form | Item | Route | Where |

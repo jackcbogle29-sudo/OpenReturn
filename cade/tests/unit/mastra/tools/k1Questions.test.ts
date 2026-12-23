@@ -2,7 +2,7 @@ import type { K1AnswerField } from "@openreturn/engine";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { scheduleK1Skill } from "../../../../src/mastra/skills/scheduleK1";
-import { K1_LIMITS, K1_STOP } from "../../../../src/mastra/skills/scheduleK1Limits";
+import { K1_LIMITS, K1_STOP, K1_UNNAMED } from "../../../../src/mastra/skills/scheduleK1Limits";
 import { RECORD, recordOf } from "../../../../src/mastra/tools/core/k1Questions";
 import { recordK1Holding } from "../../../../src/mastra/tools/entities/recordK1Holding";
 import { ingestScheduleK1 } from "../../../../src/mastra/tools/ingest/ingestScheduleK1";
@@ -61,7 +61,7 @@ describe("the schedule-k1 skill", () => {
 
   it("says every limit, and the sentence that opens each", () => {
     expect(instructions).toContain(K1_STOP);
-    const missing = K1_LIMITS.filter(
+    const missing = [...K1_LIMITS, ...K1_UNNAMED].filter(
       ({ item, say = "" }) => !instructions.includes(item) || !instructions.includes(say),
     );
     expect(missing).toEqual([]);
