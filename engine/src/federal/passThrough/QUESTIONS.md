@@ -299,9 +299,11 @@ Each question has its source and the default the code uses now.
     The same rule takes out box 1 of a partner who does not materially
     participate (a general partner, some LLC members) when box 14 code A less
     box 4a covers all of it: the K-1 prints one amount and does not say what is
-    in it. A box 1 it covers only in part, or a loss next to such earnings,
-    box 4b, a box 4c total above boxes 4a and 4b, and box 4a with no box 14
-    code A above 0 make line 4b a gap that names the K-1.
+    in it. Box 4b stays in net investment income unless code A covers it too
+    (decision 8960-2). A box 1 that code A covers only in part, or a loss next
+    to such earnings, a box 4c total above boxes 4a and 4b, and box 4a with no
+    box 14 code A above 0 make line 4b a gap that names the K-1. Each of them
+    files Form 8960 above the threshold, with no other investment income too.
 32. **An entire disposition: which column.** With an overall loss the
     activity is not entered on Form 8582 and every loss is allowed
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).

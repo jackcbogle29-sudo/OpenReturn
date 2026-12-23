@@ -48,7 +48,7 @@ The numbered items below keep their numbers. Each one sits under one of three he
 
 - Lines 8, 12, 13: a couple with a section 6013(g) or (h) election who do not apply it for the NIIT (Proposals, item A).
 - Line 3: a code D 1099-R with box 2a blank (item 6).
-- Line 4b: a partner's guaranteed payments for capital, or for services with no self-employment earnings, and a passive partner's box 1 that such earnings hold only in part (passThrough QUESTIONS.md item 31).
+- Line 4b: a partner's guaranteed payments for services with no self-employment earnings, or printed only as a total, and a passive partner's box 1 that such earnings hold only in part (passThrough QUESTIONS.md item 31).
 - Lines 7 and 13: a partnership's or an S corporation's net investment income statement (box 20 code Y, box 17 code U).
 - Line 5b: a rental sold while line 4b treats it as a nonpassive trade or business; a capital loss carried in (worksheet line 2(h)); a PFIC return with another worksheet item (pficLines.ts).
 - Line 6: a section 962 election with the section 1.1411-10(g) election. With the 962 election alone, lines 8n and 8o are blank, so line 13 takes nothing off for the inclusions.

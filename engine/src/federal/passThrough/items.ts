@@ -551,9 +551,24 @@ const isOtherFormInvestmentIncome = (
 ) => ON_ANOTHER_FORM.includes(item.type) && holding?.materiallyParticipated !== true;
 
 /*
+ * A guaranteed payment that Form 8960 line 4b does not take out, or cannot place
+ * (8960/lines.ts byEarnings): one for capital, a total above boxes 4a and 4b, or
+ * one for services that no self-employment earnings hold.
+ */
+function isGuaranteedInvestmentIncome(items: PassThroughItem[], item: PassThroughItem): boolean {
+  if (item.type === "guaranteed_payment_capital") return true;
+  if (item.type === "guaranteed_payments_total") return guaranteedPaymentsOnlyInTotal(items) > 0;
+  const earnings = items.filter((each) => each.type === "self_employment_earnings");
+  return (
+    item.type === "guaranteed_payment_services" && sum(...earnings.map((each) => each.amount)) <= 0
+  );
+}
+
+/*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio
  * item (interest, dividends, gains, other portfolio income), income from a
- * passive activity or a trading business, canceled debt or a Form 4797 gain
+ * passive activity or a trading business, a guaranteed payment that is or may be
+ * such income, canceled debt or a Form 4797 gain
  * unless the owner works in the business, or net investment income the K-1
  * names itself: a beneficiary's adjustment
  * (irs-1041k1-inst-2025::sec::box-14-other-information::b03), or a partnership's
@@ -571,6 +586,7 @@ export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): b
           (isPortfolio(item.type) ||
             isTradingIncome(holding, item) ||
             isOtherFormInvestmentIncome(holding, item) ||
+            isGuaranteedInvestmentIncome(items, item) ||
             isPassiveActivityIncome(value.form, holding, item))),
     );
   });
