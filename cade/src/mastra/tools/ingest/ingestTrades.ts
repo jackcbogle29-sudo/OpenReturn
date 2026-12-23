@@ -6,7 +6,16 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { recordDecision } from "../../db/aiDecisions";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { recordFacts } from "../../db/taxFacts";
+import type { IngestCtx } from "./ingestShared";
+import {
+  baseTradeId,
+  matchSales,
+  recordedSales,
+  repeatedSalesNote,
+  salesOnReturn,
+  type Sale,
+} from "./recordedSales";
 
 export const TradeInputSchema = z.object({
   description: z.string().describe("Security or digital asset description, e.g. 'APPLE INC'"),
@@ -56,24 +65,35 @@ export const TradeInputSchema = z.object({
     .describe(
       "True for 'Covered Securities' (basis reported to IRS), false for 'Noncovered Securities'. Read from the section header.",
     ),
+  corrects: z
+    .string()
+    .optional()
+    .describe(
+      "Only when this sale corrects a recorded one: the trade id of that sale, as an earlier call returned it. This sale then replaces it.",
+    ),
 });
 export type TradeInput = z.infer<typeof TradeInputSchema>;
 
-const tradeIdFor = (trade: TradeInput): string => {
-  const ticker = trade.symbol ?? trade.cusip ?? slugify(trade.description);
-  const slugDate = (date: string) => {
-    const match = date.match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
-    if (!match) return slugify(date);
-    const [, mm, dd, yy] = match;
-    return `20${yy}-${mm}-${dd}`;
-  };
-  return `${slugify(ticker)}-${slugDate(trade.dateSold)}-q${trade.quantity ?? "none"}`;
-};
+interface IngestTradesOptions {
+  digitalAsset: boolean;
+  /* The statement lists the call's sales besides recorded ones they look like (recordedSales.ts). */
+  additionalLots?: boolean;
+}
+
+interface IngestedTrades {
+  /* One for each sale of the call, in its order. */
+  tradeIds: string[];
+  factsWritten: number;
+  decisionsWritten: number;
+  /* What the call did not record again. */
+  note?: string;
+}
 
 /*
  * Two lots of the same security sold the same day in the same quantity share a
  * base id; the second and later ones take a -2, -3 suffix so each lot keeps its
- * own fact.
+ * own fact. `used` holds the ids of every account on the return: the Form 8949
+ * box decision has the trade id in its key, and no account.
  */
 export const uniqueTradeId = (base: string, used: ReadonlySet<string>): string => {
   if (!used.has(base)) return base;
@@ -100,17 +120,10 @@ const boxFor = (
 const termLabel = (term: TradeInput["term"]): string =>
   term === "long_term" ? "long-term" : term === "short_term" ? "short-term" : "unknown-term";
 
-/* The box decision skips the grounding review: the broker classified the sale, not Cade. */
-async function ingestOneTrade(
-  ctx: IngestCtx,
-  slug: string,
-  input: TradeInput,
-  digitalAsset: boolean,
-  used: ReadonlySet<string>,
-): Promise<string> {
-  const tradeId = uniqueTradeId(tradeIdFor(input), used);
+/* The sale as the return keeps it, with its base id. */
+function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
   const trade: TradeFactValue = {
-    tradeId,
+    tradeId: baseTradeId(input),
     description: input.description,
     cusip: input.cusip,
     symbol: input.symbol,
@@ -124,17 +137,31 @@ async function ingestOneTrade(
     ...(input.notStock === true && { noShareCount: true }),
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
   };
-  const factKey = makeTradeFactKey(slug, tradeId);
-  await recordIngestFact(ctx, "investment_income", factKey, trade);
-
   const box = boxFor(input.term, input.basisReported, digitalAsset);
-  const form = digitalAsset ? "1099-DA" : "1099-B";
+  return { trade, box, corrects: input.corrects || undefined };
+}
+
+interface PlacedSale {
+  input: TradeInput;
+  factKey: string;
+  trade: TradeFactValue;
+  box: Form8949Box;
+  /* The return already has it with the same figures: nothing to write. */
+  repeated: boolean;
+}
+
+/* The box decision skips the grounding review: the broker classified the sale, not Cade. */
+async function recordBoxDecision(
+  ctx: IngestCtx,
+  { input, factKey, trade, box }: PlacedSale,
+  form: string,
+): Promise<void> {
   await recordDecision(ctx.scope, {
     id: crypto.randomUUID(),
     userId: ctx.userId,
     filingId: ctx.filingId,
     taxYear: ctx.year,
-    decisionKey: makeForm8949BoxDecisionKey(tradeId),
+    decisionKey: makeForm8949BoxDecisionKey(trade.tradeId),
     decision: box,
     rationale:
       `${form} reports a ${termLabel(input.term)} ` +
@@ -143,7 +170,6 @@ async function ingestOneTrade(
     confidence: "high",
     sourceNote: `Auto-classified during ${form} ingest (broker-reported section)`,
   });
-  return tradeId;
 }
 
 async function recordScopeDecision(
@@ -166,35 +192,89 @@ async function recordScopeDecision(
   });
 }
 
-export async function ingestTrades(
+/* Gives each sale of the call its fact: the recorded one it is or corrects, else a new one. */
+async function placeSales(
+  ctx: IngestCtx,
+  slug: string,
+  trades: TradeInput[],
+  { digitalAsset, additionalLots }: IngestTradesOptions,
+): Promise<PlacedSale[]> {
+  const sales = trades.map((trade) => saleOf(trade, digitalAsset));
+  const onReturn = await salesOnReturn(ctx.scope);
+  const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
+  const matches = matchSales(sales, recorded, additionalLots === true);
+  const used = new Set(onReturn.map((sale) => sale.tradeId));
+  return sales.map(({ trade, box, corrects }, i) => {
+    const match = matches[i];
+    const tradeId = match?.tradeId ?? uniqueTradeId(trade.tradeId, used);
+    used.add(tradeId);
+    return {
+      input: trades[i],
+      factKey: match?.sourceFact.key ?? makeTradeFactKey(slug, tradeId),
+      trade: { ...trade, tradeId },
+      box,
+      repeated: match !== undefined && corrects === undefined,
+    };
+  });
+}
+
+async function ingestInTurn(
   ctx: IngestCtx,
   slug: string,
   trades: TradeInput[],
   payerName: string,
-  opts: { digitalAsset: boolean },
-): Promise<{ tradeIds: string[]; decisionsWritten: number }> {
-  const tradeIds: string[] = [];
-  for (const trade of trades) {
-    tradeIds.push(await ingestOneTrade(ctx, slug, trade, opts.digitalAsset, new Set(tradeIds)));
-  }
-  const factKeys = tradeIds.map((id) => makeTradeFactKey(slug, id));
-  const form = opts.digitalAsset ? "1099-DA" : "1099-B";
+  opts: IngestTradesOptions,
+): Promise<IngestedTrades> {
+  const placed = await placeSales(ctx, slug, trades, opts);
+  const tradeIds = placed.map((sale) => sale.trade.tradeId);
+  const repeatedIds = tradeIds.filter((_, i) => placed[i].repeated);
+  const note = repeatedIds.length > 0 ? repeatedSalesNote(repeatedIds) : undefined;
+  const written = placed.filter((sale) => !sale.repeated);
+  if (written.length === 0) return { tradeIds, factsWritten: 0, decisionsWritten: 0, note };
 
+  const form = opts.digitalAsset ? "1099-DA" : "1099-B";
+  for (const sale of written) await recordBoxDecision(ctx, sale, form);
+  const factKeys = written.map((sale) => sale.factKey);
   await recordScopeDecision(
     ctx,
     "decisions.scope.has_reportable_sales",
-    `${form} from ${payerName} reports ${trades.length} sale(s).`,
+    `${form} from ${payerName} reports ${written.length} sale(s).`,
     factKeys,
   );
-  let decisionsWritten = tradeIds.length + 1;
+  let decisionsWritten = written.length + 1;
   if (opts.digitalAsset) {
     await recordScopeDecision(
       ctx,
       "decisions.scope.has_digital_assets",
-      `1099-DA from ${payerName} reports ${trades.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
+      `1099-DA from ${payerName} reports ${written.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
       factKeys,
     );
     decisionsWritten++;
   }
-  return { tradeIds, decisionsWritten };
+  /* Last, and in one transaction: a call that fails has recorded no sale, so it can be sent again as it is. */
+  await recordFacts(
+    ctx.scope,
+    written.map(({ factKey, trade }) => ({
+      id: crypto.randomUUID(),
+      userId: ctx.userId,
+      filingId: ctx.filingId,
+      taxYear: ctx.year,
+      category: "investment_income",
+      key: factKey,
+      value: trade,
+      sourceNote: ctx.sourceNote,
+    })),
+  );
+  return { tradeIds, factsWritten: written.length, decisionsWritten, note };
+}
+
+/* One call at a time: Cade can send two in one turn, and the second must see the sales of the first. */
+let queue: Promise<unknown> = Promise.resolve();
+
+export function ingestTrades(
+  ...call: Parameters<typeof ingestInTurn>
+): ReturnType<typeof ingestInTurn> {
+  const run = queue.then(() => ingestInTurn(...call));
+  queue = run.catch(() => undefined);
+  return run;
 }
