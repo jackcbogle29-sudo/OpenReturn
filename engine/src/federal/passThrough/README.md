@@ -91,6 +91,12 @@ in words for the user; Cade returns the questions from both K-1 tools and from
 of the box tables on a return and answers the questions until nothing waits, so
 a wait with no rule there fails.
 
+**A new gap says that it is a K-1's.** A gap outside the K-1's own stages (a gift
+on Schedule A, Form 8960's statement, FTB 3801) reaches Cade only when its reason
+has the K-1's name or the word K-1 (`k1Questions/partGaps.ts`, `partsNotHandled`).
+`tests/integration/k1Gaps.test.ts` puts every box and code on a return and fails
+when a total tax is blank with no such reason and no question.
+
 **Routes today.**
 
 | Form | Item | Route | Where |

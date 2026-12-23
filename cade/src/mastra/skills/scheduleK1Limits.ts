@@ -33,7 +33,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
   },
   {
     item: "A distribution of more than the owner's basis, a distribution of property, the sale of a part of a partnership interest, or a gain or loss that is left when a partnership closed",
-    say: "You may have a taxable gain on the distribution or the sale. A CPA must figure it.",
+    say: "You may have a gain or a loss on this. A CPA must figure it.",
   },
   {
     item: "A sold partnership interest with an amount in 1065 box 20 codes AB to AD",
@@ -86,7 +86,11 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "A credit taken back, a bond credit or a transferred credit",
   },
   {
-    item: "A trust or estate: an amount below 0 in boxes 3 to 8, an amount in box 9, box 11 code E, or box 13 codes C to ZZ",
+    item: "A K-1 that names an IRA as the partner (1065 box 20 code AR)",
+    say: "An IRA's K-1 does not go on your own return. Did it come for your IRA?",
+  },
+  {
+    item: "A trust or estate: an amount below 0 in boxes 3 to 8, an amount in box 9, box 11 code E, box 13 codes C to ZZ, or box 14 codes C, D, G and J to M",
     say: "This part of a trust's K-1 needs a CPA.",
   },
 ];
