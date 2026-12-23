@@ -20,7 +20,15 @@ import {
   type Note,
   type SourceFamily,
 } from "./types.js";
-import { added, dropped, einsDiffer, type LastYear, type Source, type ThisYear } from "./views.js";
+import {
+  added,
+  dropped,
+  einsDiffer,
+  type AmountKind,
+  type LastYear,
+  type Source,
+  type ThisYear,
+} from "./views.js";
 
 /* A source of last year, with this year's when its form is in. */
 export interface SourcePair {
@@ -101,13 +109,24 @@ function inWords(source: Source): string {
   return `${name} (${total === null ? kinds : `${dollars(total)} of ${kinds}`})`;
 }
 
+/* What can fall by half while the payer is in: the amount, its name, and the end of the id. */
+const CAN_FALL: Partial<Record<SourceFamily, Array<[AmountKind, what: string, idEnd: string]>>> = {
+  investment: [
+    ["interest", "interest", "interest_fell"],
+    ["dividends", "dividends", "dividends_fell"],
+  ],
+  retirement: [["other", PAID_FOR.retirement, "fell"]],
+  wages: [["other", PAID_FOR.wages, "fell"]],
+};
+
+/* A second form of a payer can be missing: another account, or a second W-2 after a change of payroll. */
 const fellChanges = (id: string, { last, now }: SourcePair, year: number): Change[] =>
-  (["interest", "dividends"] as const).flatMap((kind) => {
+  (CAN_FALL[last.family] ?? []).flatMap(([kind, what, idEnd]) => {
     const [prior, current] = [last.amounts[kind] ?? 0, now?.amounts[kind] ?? 0];
     if (!dropped(prior, current, HALVED)) return [];
-    const amounts = `${dollars(prior)} of ${kind} in ${year}, ${dollars(current)} in ${year + 1}`;
+    const amounts = `${dollars(prior)} of ${what} in ${year}, ${dollars(current)} in ${year + 1}`;
     const ask = `${last.name} (${amounts})`;
-    return [changeOf(`${id}.${kind}_fell`, ask, { prior, current, group: "forms" })];
+    return [changeOf(`${id}.${idEnd}`, ask, { prior, current, group: "forms" })];
   });
 
 /* A payer must send a form from $10 of interest or dividends, so a $15 account can end with none. */
@@ -172,8 +191,8 @@ const buildingsSold = ({ scenario }: ThisYear): number =>
 
 export function compareSources(last: LastYear, now: ThisYear): ComparedSources {
   const { pairs, fresh } = matchSources(last.sources, now.sources);
-  const newJob =
-    fresh.some(({ family }) => family === "wages") && wagesOf(now.sources) >= wagesOf(last.sources);
+  const isNewEmployer = fresh.some(({ family }) => family === "wages");
+  const newJob = isNewEmployer && wagesOf(now.sources) >= wagesOf(last.sources);
   let unmatchedSales = buildingsSold(now);
 
   const checklist: ExpectedSource[] = [];
@@ -187,7 +206,9 @@ export function compareSources(last: LastYear, now: ThisYear): ComparedSources {
     const entry = { id, family, name: name || null, amount: prior, matchedTo: null, why: null };
     if (pair.now) {
       checklist.push({ ...entry, status: "in", matchedTo: pair.now.name || null });
-      changes.push(...fellChanges(id, pair, last.year));
+      /* After a change of job the old employer pays less, and the new W-2 explains it. */
+      const isExplained = family === "wages" && isNewEmployer;
+      if (!isExplained) changes.push(...fellChanges(id, pair, last.year));
       continue;
     }
     const isSold = family === "rental" && unmatchedSales-- > 0;

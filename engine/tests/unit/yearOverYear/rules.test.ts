@@ -171,19 +171,29 @@ describe("who paid the taxpayer", () => {
     expect(asked(years(1_001))).toEqual([]);
   });
 
-  it("asks about a pension that fell though its payer is in: one custodian can send two forms", () => {
+  it("asks about a second form when half of what a custodian or an employer paid is gone", () => {
     const years = (box1: number): TwoYears => ({
       last: {
-        form1040: { lines: { line5b: 40_000 } },
-        recurringSources: { retirementPayers: [{ name: "Prairie Custody", amount: 40_000 }] },
+        form1040: { lines: { line1z: 90_000, line5b: 40_000 } },
+        recurringSources: {
+          w2Employers: [{ name: "Old Mill Co", amount: 90_000 }],
+          retirementPayers: [
+            { name: "Prairie Custody", amount: 25_000 },
+            { name: "Prairie Custody", amount: 15_000 },
+          ],
+        },
       },
-      lines: { "form-1040.line.5a": box1, "form-1040.line.5b": box1 },
+      lines: { "form-1040.line.1z": 2 * box1, "form-1040.line.5a": box1 },
       facts: [
+        w2("Old Mill", 2 * box1),
         ["retirement", "payer.a.distributions.code-7", { payerName: "Prairie Custody", box1 }],
       ],
     });
-    expect(asked(years(20_000))).toEqual(["line.pension"]);
-    expect(asked(years(38_000))).toEqual([]);
+    expect(asked(years(20_000))).toEqual([
+      "form.wages.old-mill.fell",
+      "form.retirement.prairie-custody.fell",
+    ]);
+    expect(asked(years(46_000))).toEqual([]);
   });
 
   it("takes a new job for the old one while the wages hold", () => {
@@ -199,6 +209,12 @@ describe("who paid the taxpayer", () => {
     expect(asked(years(61_000))).toEqual([]);
     expect(notes(years(61_000))).toContain("note.job_change");
     expect(asked(years(30_000))).toEqual(["form.wages.old-mill"]);
+    /* Both W-2s of the year are in: the old employer paid less, and nothing is missing. */
+    const both = {
+      ...years(61_000),
+      facts: [w2("New Mill Works", 30_000), w2("Old Mill", 20_000, "00-0000102")],
+    };
+    expect(asked(both)).toEqual([]);
   });
 
   it("matches on the EIN first, and never two different ones", () => {

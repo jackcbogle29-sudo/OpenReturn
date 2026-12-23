@@ -28,7 +28,7 @@ import { addressWords, payerWords, sameWords } from "./payerNames.js";
 import type { ComparedScenario, PayerList, SourceFamily } from "./types.js";
 
 /* Interest and dividends stay apart: a broker's dividends can stop while its interest goes on. */
-type AmountKind = "interest" | "dividends" | "other";
+export type AmountKind = "interest" | "dividends" | "other";
 
 export interface Source {
   family: SourceFamily;
