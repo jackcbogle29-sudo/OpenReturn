@@ -76,8 +76,10 @@ const sale = {
 
 /*
  * The house: $136,480 in March 2016, paid with what an aunt of Garrick's left him,
- * $19,800 of it the land. Rented from April 1, 2016 until the tenant left on June 30, 2025,
- * then painted and sold for $189,500, $26,500 of it the land by the county's own shares.
+ * $19,800 of it the land. Rented from April 1, 2016 until the tenant left on June 30, 2025.
+ * Then it was painted and stood empty, up for rent or for sale, until it sold for $189,500,
+ * $26,500 of it the land by the county's own shares. Its costs and depreciation run to that
+ * day only because it was still up for rent (Pub. 527, "Vacant while listed for sale").
  *
  * Depreciation, straight line over 27.5 years from the middle of the month:
  * - the house, $116,680: 3,005.39 in 2016, 8 years of 4,242.91, 2,651.82 to the

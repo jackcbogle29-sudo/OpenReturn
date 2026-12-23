@@ -6,7 +6,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "form.rental.731-juneberry-lane",
       why: "The house was rented in 2024, and nobody has said a word of it for 2025. If it was sold, the gain is taxed, a part of it at up to 25%, and the $10,486 of losses held back on it comes out.",
       answer: {
-        says: "We sold it in August. The title company's papers and its Form 1099-S are in Leonie's desk, with the bills of the paint and the plumber.",
+        says: "We sold it in August. It had stood empty since the end of June, up for rent or for sale. The title company's papers and its Form 1099-S are in Leonie's desk, with the bills of the paint and the plumber.",
         outcome: "document_arrives",
       },
     },
