@@ -115,6 +115,14 @@ export interface Section199AStatement {
    * (irs-1041k1-inst-2025::sec::box-14-other-information::b05).
    */
   qualifiedBusinessIncome?: number;
+  /*
+   * The statement's section 1231 gain or loss of the trade or business, signed.
+   * It is a line of its own and no part of qualifiedBusinessIncome: "a section
+   * 1231 gain or loss is only includible in QBI if it isn't capital gain or
+   * loss" (irs-8995-inst-2025::sec::determining-your-qualified-business::b06),
+   * and Form 4797 decides that on the owner's return (federal/qbi/form4797.ts).
+   */
+  section1231Income?: number;
   /* W-2 wages allocable to the QBI (Form 8995-A line 4). */
   w2Wages?: number;
   /* UBIA of qualified property (Form 8995-A line 7). */
@@ -521,6 +529,7 @@ const isStatement = (value: unknown): boolean =>
   value === undefined ||
   (isRecord(value) &&
     isOptionalSigned(value.qualifiedBusinessIncome) &&
+    isOptionalSigned(value.section1231Income) &&
     isOptionalText(value.businessName) &&
     isOptionalAmount(value.w2Wages) &&
     isOptionalAmount(value.qualifiedPropertyUbia) &&
