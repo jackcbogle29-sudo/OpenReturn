@@ -255,13 +255,13 @@ describe("FTB 3801-CR on the leonin return (no FTB 3801, no Schedule P)", () => 
   });
 
   /* A sale's gain is passive income too (decision 3801-2); it is in Form 1040 line 7a, so line 10 would count it twice. */
-  it("line 6 counts a $10,000 gain on the rental's sold equipment; line 10 is a gap", () => {
+  it("line 6 counts an $8,000 gain on the rental's sold equipment; line 10 is a gap", () => {
     const value: BusinessPropertySaleFactValue = {
       description: "Laundry equipment",
       kind: "section_1245",
       dateAcquired: "2018-05-01",
       dateSold: "2025-05-01",
-      grossSalesPrice: 10000,
+      grossSalesPrice: 8000,
       costOrOtherBasis: 8000,
       depreciationAllowed: 8000,
       rentalId: "olive-house",
@@ -272,8 +272,8 @@ describe("FTB 3801-CR on the leonin return (no FTB 3801, no Schedule P)", () => 
       { ...leonin.facts[0], category: "other", key, value },
     ]);
     expect(run.files("form-3801")).toBe(false);
-    // 9.3% of 14,000 + 10,000.
-    expect(run.line("0.line.6_tax_on_net_passive_income")).toBe(2232);
+    // 9.3% of 14,000 + 8,000.
+    expect(run.line("0.line.6_tax_on_net_passive_income")).toBe(2046);
     const line10 = run.field("form-3801-cr", "0.line.10_federal_modified_agi");
     expect(line10).toMatchObject({ ok: false, unsupported: true });
   });
