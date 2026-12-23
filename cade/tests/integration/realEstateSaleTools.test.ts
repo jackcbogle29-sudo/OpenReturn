@@ -75,6 +75,19 @@ const RENTAL_SALE = {
   rentalOrBusiness: { landCost: 80_000, landValue: 1, buildingValue: 2 },
 };
 
+/* Two properties told or sold together: nothing takes the place of the first in silence. */
+const LOT = {
+  ...NO_COSTS,
+  use: "investment",
+  buyer: "unrelated",
+  personalUseBefore: false,
+  howAcquired: "bought",
+  dateAcquired: "2012-03-01",
+  dateSold: "2025-07-18",
+  sellingExpenses: [],
+};
+const gainOf = async (filing: Filing) => lineOf(await evaluate(filing), "form-1040.line.7a");
+
 /* Each sale evaluates the return twice. */
 const SLOW = { timeout: 60_000 };
 
@@ -128,6 +141,49 @@ describe("theodrin's rental", SLOW, () => {
     expect(stillNeeded).toEqual([expect.stringContaining("disposedOfEntirely false")]);
     const pending = pendingInputs(await evaluate(filing)).pendingFacts;
     expect(pending).toEqual([makeBusinessPropertySaleFactKey("612-sycamore-avenue")]);
+  });
+});
+
+describe("two properties", SLOW, () => {
+  it("on one form are two sales, when the tool's own sentence is followed", async () => {
+    const { filing } = await untold("alivia", "two-lots");
+    const { factKey, saleId } = await ingest(filing, {
+      filer: { name: "Quail Bend Title Co" },
+      box1: "2025-07-18",
+      box2: 800_000,
+      box3: "Lot 9 Pine Road, Austin, TX 78701",
+    });
+    const lot = { ...LOT, form1099SKey: factKey, formAlsoCovers: "another_property" };
+    const lot9 = { ...lot, description: "Lot 9 Pine Road", sellersPrice: 500_000 };
+    const first = await sell(filing, { ...lot9, startingBasis: 200_000 });
+    expect(first.saleId).toBe(saleId);
+    expect(first.stillNeeded.at(-1)).toBe(
+      "The sale of the other property on the form is not recorded: record it with the same form1099SKey and no saleId, its own address and sellersPrice, formAlsoCovers another_property and differentProperty true.",
+    );
+    const lot10 = { ...lot, description: "Lot 10 Pine Road", sellersPrice: 300_000 };
+    const other = { ...lot10, startingBasis: 100_000, differentProperty: true };
+    await expect(sell(filing, { ...other, saleId })).rejects.toThrow(/leave out saleId/);
+    const second = await sell(filing, other);
+    expect(second).toMatchObject({ saleId: `${saleId}-lot-10-pine-road`, stillNeeded: [] });
+    expect(await gainOf(filing)).toBe(500_000);
+    expect(await isReady(filing)).toBe(true);
+  });
+
+  it("told before any form are two sales", async () => {
+    const { filing } = await untold("alivia", "two-units");
+    const unit = (number: number, sellersPrice: number) => ({
+      ...LOT,
+      description: `500 Bay Street, Unit ${number}, Austin, TX`,
+      sellersPrice,
+      startingBasis: 200_000,
+    });
+    await sell(filing, unit(5, 300_000));
+    await expect(sell(filing, unit(6, 350_000))).rejects.toThrow(
+      /saleId 500-bay-street-unit-5 .*differentProperty true/,
+    );
+    await sell(filing, { ...unit(6, 350_000), differentProperty: true });
+    expect(await gainOf(filing)).toBe(250_000);
+    expect(await isReady(filing)).toBe(true);
   });
 });
 
@@ -205,11 +261,11 @@ describe("alivia's home and lot", SLOW, () => {
 
   it("say what a CPA must finish, again when the answer is given again", async () => {
     const { filing } = await untold("alivia", "guest-house");
-    const { factKey } = await ingest(filing, HOME_FORM);
+    const { factKey, saleId } = await ingest(filing, HOME_FORM);
     const mainHome = { ...HOME_SALE.mainHome, businessOrRentalPartOutsideLivingArea: true };
     const sale = { ...HOME_SALE, mainHome, form1099SKey: factKey };
-    for (const _ of [1, 2]) {
-      const { needsCpa } = await sell(filing, sale);
+    for (const again of [{}, { saleId }]) {
+      const { needsCpa } = await sell(filing, { ...sale, ...again });
       expect(needsCpa).toEqual([expect.stringContaining("outside the living area")]);
     }
   });

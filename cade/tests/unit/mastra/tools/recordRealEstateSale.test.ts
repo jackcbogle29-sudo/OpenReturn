@@ -215,13 +215,14 @@ describe("a rental or a business property", () => {
 
 it("corrects a sale on its own keys, and takes back the facts of another use", () => {
   const before = [form(), rentalFact()];
+  const saleId = saleIdOfForm(FORM_KEY);
   const land = after(realEstateSaleRecord(LAND, before), before);
-  const asRental = realEstateSaleRecord(RENTAL, land);
+  const asRental = realEstateSaleRecord({ ...RENTAL, saleId }, land);
   expect(asRental.factKeys).toEqual([BUILDING_KEY, LAND_KEY]);
   expect(valueOf(asRental, SALE_KEY)).toEqual({ replacedBy: BUILDING_KEY });
 
   const rental = after(asRental, land);
-  const again = realEstateSaleRecord({ ...LAND, startingBasis: 1 }, rental);
+  const again = realEstateSaleRecord({ ...LAND, saleId, startingBasis: 1 }, rental);
   expect(again.factKeys).toEqual([SALE_KEY]);
   expect(valueOf(again, BUILDING_KEY)).toEqual({ replacedBy: SALE_KEY });
   expect(valueOf(again, LAND_KEY)).toEqual({ replacedBy: SALE_KEY });

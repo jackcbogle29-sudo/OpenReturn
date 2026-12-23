@@ -247,7 +247,12 @@ describe("which sale it is", () => {
     const otherKey = makeForm1099SFactKey("juniper-title-co", "2025-08-01-9-elm-st");
     const other = form(otherKey, { box1: "2025-08-01" });
     const recorded = [...after(realEstateSaleRecord(LAND, facts), facts), other];
-    const second = { ...LAND, form1099SKey: otherKey, dateSold: "2025-08-01" };
+    const second = {
+      ...LAND,
+      description: "9 Elm St",
+      form1099SKey: otherKey,
+      dateSold: "2025-08-01",
+    };
     expect(realEstateSaleRecord(second, recorded).factKeys).toEqual([
       makeRealEstateSaleFactKey(saleIdOfForm(otherKey)),
     ]);

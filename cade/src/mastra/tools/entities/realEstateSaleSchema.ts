@@ -125,7 +125,7 @@ export const realEstateSaleInput = z.object({
     .string()
     .optional()
     .describe(
-      "The saleId that ingest-1099-s returned. For a sale that is already recorded, the saleId of that sale: to correct it, and to add the form that came later",
+      "Only for a sale that is already recorded, its saleId: to correct it, and to add the form that came later",
     ),
   form1099SKey: z.string().optional().describe("The factKey of the sale's Form 1099-S"),
   secondForm1099SKey: z
@@ -255,7 +255,7 @@ export const realEstateSaleInput = z.object({
     .optional()
     .describe("use rental or business: how the cost and the price split"),
   differentProperty: flag.describe(
-    "True only when another sale is recorded and the user said that this one is a different property",
+    "true: another sale is recorded, and the user said that this one is a different property (then no saleId). false: the property of the saleId, with its address corrected",
   ),
   sourceNote: z.string().default("Real estate sale answers stated by the user"),
 });

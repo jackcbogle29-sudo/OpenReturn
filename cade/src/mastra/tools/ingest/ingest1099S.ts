@@ -13,6 +13,7 @@ import {
   SPOUSES_FORM,
   saleIdOfForm,
   salesOnReturn,
+  streetOf,
   takenBack,
 } from "../entities/realEstateSaleIdentity";
 import { recordIngestRows, slugify } from "./ingestShared";
@@ -69,11 +70,6 @@ export const form1099SInput = z.object({
 
 export type Form1099SInput = z.input<typeof form1099SInput>;
 
-const CITY_STATE_ZIP = /,[^,]+,\s*[A-Z]{2}\.?(\s+\d{5}(-\d{4})?)?\s*$/;
-
-/* "500 Bay Street, Unit 5, Oakland, CA 94607" without its city, so the unit is kept; any other text whole. */
-const streetOf = (box3: string): string => box3.replace(CITY_STATE_ZIP, "");
-
 /*
  * The filer, the closing date and the property's address name the form, so a
  * second reading lands on the same key and the forms of two units do not.
@@ -81,7 +77,7 @@ const streetOf = (box3: string): string => box3.replace(CITY_STATE_ZIP, "");
 export function form1099SFact(input: Form1099SInput): { key: string; value: Form1099SFactValue } {
   const formId = [
     input.box1,
-    slugify(streetOf(input.box3 ?? "")) || "property",
+    streetOf(input.box3 ?? ""),
     ...(input.transferor === "spouse" ? [SPOUSES_FORM] : []),
     slugify(input.accountNumber ?? ""),
   ];
@@ -148,7 +144,7 @@ export const ingest1099S = createTool({
   id: "ingest-1099-s",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-S (Proceeds From Real Estate Transactions), from the title or escrow company, attorney or lender that closed a sale. Call ONCE per form. Writes one fact under category 'other'. Copy the boxes as printed, by their titles: the box numbers differ between revisions of the form. The form does not say what the property was, what it cost or whether the gain is taxed: record-real-estate-sale records that, with the factKey this call returns, and its saleId unless the sale is already recorded.",
+    "Ingest one Form 1099-S (Proceeds From Real Estate Transactions), from the title or escrow company, attorney or lender that closed a sale. Call ONCE per form. Writes one fact under category 'other'. Copy the boxes as printed, by their titles: the box numbers differ between revisions of the form. The form does not say what the property was, what it cost or whether the gain is taxed: record-real-estate-sale records that, with the factKey this call returns, and the saleId of the sale only when it is already recorded.",
   inputSchema: form1099SInput,
   outputSchema: z.object({
     factKey: z.string(),

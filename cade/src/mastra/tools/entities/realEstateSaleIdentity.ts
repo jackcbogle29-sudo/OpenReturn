@@ -8,6 +8,7 @@ import {
   type RealEstateSaleFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
+import { slugify } from "../ingest/ingestShared";
 
 /* Which sale a call is about: the saleId and its facts, and the sales already on the return. */
 
@@ -19,6 +20,12 @@ export const refuse = (reason: string): never => {
 };
 
 const slugOf = (key: string) => key.split(".")[1] ?? "";
+
+const CITY_STATE_ZIP = /,[^,\d#]+,\s*[A-Z]{2}\.?(\s+\d{5}(-\d{4})?)?\s*$/;
+
+/* "500 Bay Street, Unit 5, Oakland, CA 94607" without its city, so the unit is kept; any other text whole. */
+export const streetOf = (address: string): string =>
+  slugify(address.replace(CITY_STATE_ZIP, "")) || "property";
 
 /* The id of the sale that reports a form: real_estate_sale.<id>. */
 export const saleIdOfForm = (formKey: string): string => slugOf(realEstateSaleKeyForForm(formKey));
@@ -82,7 +89,7 @@ export function salesOnReturn(facts: readonly TaxFactRow[]): SaleOnReturn[] {
       category: BUSINESS_PROPERTY,
       key,
       dateSold: value.dateSold,
-      description: value.description,
+      description: value.description.replace(/ \((building|land)\)$/, ""),
       forms: formsOfSale(value),
     }));
   return [...realEstate, ...business];
@@ -105,22 +112,88 @@ export function givenSaleId(given: string): string {
   return saleId;
 }
 
+export interface SaleCall {
+  saleId?: string;
+  form1099SKey?: string;
+  description: string;
+  dateSold: string;
+  differentProperty?: boolean;
+}
+
+const nameOf = ({ saleId, description, dateSold }: SaleOnReturn) =>
+  `saleId ${saleId} (${description ?? "no address"}, closed ${dateSold ?? "on an unknown day"})`;
+
+const isAt = ({ description }: SaleOnReturn, street: string) =>
+  description !== undefined && streetOf(description) === street;
+
+/* The id, or the first of <id>-2, <id>-3 that no sale has. */
+function freeId(id: string, recorded: readonly SaleOnReturn[]): string {
+  const taken = new Set(recorded.map(({ saleId }) => saleId));
+  let free = id;
+  for (let number = 2; taken.has(free); number += 1) free = `${id}-${number}`;
+  return free;
+}
+
+/*
+ * The id for a property that the user calls a different one. It is the id of its
+ * form, or its street; the second property on one form gets both. An address
+ * that is already recorded is the same sale told again, or another unit there:
+ * two units that closed on two forms are two.
+ */
+function idOfDifferentProperty(call: SaleCall, recorded: readonly SaleOnReturn[]): string {
+  const street = streetOf(call.description);
+  const hasOtherForm = ({ forms }: SaleOnReturn) =>
+    forms.length > 0 && call.form1099SKey !== undefined && !forms.includes(call.form1099SKey);
+  const same = recorded.find((sale) => isAt(sale, street) && !hasOtherForm(sale));
+  if (same !== undefined) {
+    refuse(
+      `This address is already recorded as ${nameOf(same)}: pass that saleId to correct it, or, for another property at the same address, pass saleId ${freeId(street, recorded)} and differentProperty true.`,
+    );
+  }
+  if (call.form1099SKey === undefined) return freeId(street, recorded);
+  const formsId = saleIdOfForm(call.form1099SKey);
+  const isTaken = recorded.some(({ saleId }) => saleId === formsId);
+  return isTaken ? freeId(`${formsId}-${street}`, recorded) : formsId;
+}
+
 /*
  * A new sale can be one that is already recorded: told first and then read from
  * its form, with a day that differs. Two sales that each name a form and closed
  * on different days are two sales; any other pair is asked about.
  */
-export function refuseSecondRecord(
-  sale: { dateSold: string; form1099SKey?: string; differentProperty?: boolean },
-  recorded: readonly SaleOnReturn[],
-): void {
-  if (sale.differentProperty === true) return;
-  const same = recorded.find(
-    ({ dateSold, forms }) =>
-      dateSold === sale.dateSold || forms.length === 0 || sale.form1099SKey === undefined,
-  );
+function refuseSecondRecord(call: SaleCall, id: string, recorded: readonly SaleOnReturn[]): void {
+  const same =
+    recorded.find((sale) => sale.saleId === id || isAt(sale, streetOf(call.description))) ??
+    recorded.find(
+      ({ dateSold, forms }) =>
+        dateSold === call.dateSold || forms.length === 0 || call.form1099SKey === undefined,
+    );
   if (same === undefined) return;
   refuse(
-    `A sale is already recorded as saleId ${same.saleId} (${same.description ?? "no address"}, closed ${same.dateSold ?? "on an unknown day"}): pass that saleId to correct it or to add its form, or differentProperty true when the user says that this is a different property.`,
+    `A sale is already recorded as ${nameOf(same)}: pass that saleId to correct it or to add its form, or differentProperty true, and no saleId, when the user says that this is a different property.`,
   );
+}
+
+/*
+ * The id of the sale a call is about. A call never lands on a recorded sale
+ * unless it passes that sale's id, and then only with that sale's address: the
+ * property next to it can be told with the id of the form that both share.
+ */
+export function saleIdOf(call: SaleCall, recorded: readonly SaleOnReturn[]): string {
+  const { form1099SKey, description, differentProperty } = call;
+  const given = givenSaleId(call.saleId ?? "");
+  if (given === "" && differentProperty === true) return idOfDifferentProperty(call, recorded);
+  const id = given || (form1099SKey ? saleIdOfForm(form1099SKey) : streetOf(description));
+  const named = given === "" ? undefined : recorded.find(({ saleId }) => saleId === given);
+  if (named === undefined) {
+    if (differentProperty !== true) refuseSecondRecord(call, id, recorded);
+    return id;
+  }
+  const isSame = named.description === undefined || isAt(named, streetOf(description));
+  if (!isSame && differentProperty !== false) {
+    refuse(
+      `${given} is recorded as the sale of ${named.description}, not of ${description}: pass differentProperty false when this is the same property with its address corrected, or, for a different property, leave out saleId and pass differentProperty true.`,
+    );
+  }
+  return id;
 }

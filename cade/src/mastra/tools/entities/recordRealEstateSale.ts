@@ -14,16 +14,14 @@ import { listFacts, newestFacts } from "../../db/taxFacts";
 import { loadScenarioInputs } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestRows, slugify } from "../ingest/ingestShared";
+import { recordIngestRows } from "../ingest/ingestShared";
 import { checkGainOrLoss, checkProperty, formsOf, priceOf, toCents } from "./realEstateSaleChecks";
 import {
   BUSINESS_PROPERTY,
   REAL_ESTATE,
   businessPropertyKeys,
-  givenSaleId,
   refuse,
-  refuseSecondRecord,
-  saleIdOfForm,
+  saleIdOf,
   salesOnReturn,
 } from "./realEstateSaleIdentity";
 import { saleOutcome } from "./realEstateSaleOutcome";
@@ -258,13 +256,9 @@ export function realEstateSaleRecord(
     refuse(`The closing date is ${input.dateSold}: this sale is not on the ${year} return.`);
   }
   const facts = newestFacts(rows);
-  const saleId =
-    givenSaleId(input.saleId ?? "") ||
-    (form1099SKey ? saleIdOfForm(form1099SKey) : slugify(input.description.split(",")[0] ?? "")) ||
-    "property";
   const sales = salesOnReturn(facts);
+  const saleId = saleIdOf(input, sales);
   const ofThisSale = sales.filter((sale) => sale.saleId === saleId);
-  if (ofThisSale.length === 0) refuseSecondRecord(input, sales);
   checkProperty(input, facts);
   const record = saleFacts(input, saleId, formsOf(input, facts));
   const factKeys = record.rows.map(({ key }) => key);
@@ -347,7 +341,7 @@ export const recordRealEstateSale = createTool({
     const { stillNeeded, needsCpa } = saleOutcome(inputs, saleKeys);
     const otherProperty = otherPropertyToRecord
       ? [
-          "The sale of the other property on the form is not recorded: record it with the same form1099SKey, its own sellersPrice, formAlsoCovers another_property and differentProperty true.",
+          "The sale of the other property on the form is not recorded: record it with the same form1099SKey and no saleId, its own address and sellersPrice, formAlsoCovers another_property and differentProperty true.",
         ]
       : [];
     return { ...result, stillNeeded: [...stillNeeded, ...otherProperty], needsCpa };
