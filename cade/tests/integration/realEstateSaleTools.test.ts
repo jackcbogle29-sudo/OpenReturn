@@ -19,14 +19,23 @@ const { takeBackRealEstateSale } =
 
 const SALE_FACT = /\.1099s\.|^real_estate_sale\.|^business_property_sale\..*-(building|land)$/;
 
-/* A scenario before its forms and its sales, with some decisions changed, and the facts that the tools must write. */
-async function untold(name: string, userId: string, decided: Record<string, unknown> = {}) {
+/*
+ * A scenario before its forms and its sales, and the facts that the tools must
+ * write. `decided`: decisions that differ; `without`: more facts to leave out.
+ */
+async function untold(
+  name: string,
+  userId: string,
+  { decided = {}, without }: { decided?: Record<string, unknown>; without?: RegExp } = {},
+) {
   const scenario = await loadScenario(name);
   const decisions = scenario.decisions.map((row) => ({
     ...row,
     decision: decided[row.decisionKey] ?? row.decision,
   }));
-  const facts = scenario.facts.filter(({ key }) => !SALE_FACT.test(key));
+  const facts = scenario.facts.filter(
+    ({ key }) => !SALE_FACT.test(key) && without?.test(key) !== true,
+  );
   const written = scenario.facts.filter(({ key }) => SALE_FACT.test(key));
   const expected = new Map(written.map(({ key, value }) => [key, value as object]));
   return { filing: await filingOf({ ...scenario, facts, decisions }, userId), expected };
@@ -54,7 +63,13 @@ const sell = (filing: Filing, sale: object) => call<Sale>(recordRealEstateSale, 
 
 const isReady = async (filing: Filing) => readyToFile(pendingInputs(await evaluate(filing)));
 
-const NO_COSTS = { buyingCosts: [], improvements: [], basisReductions: [], depreciation: 0 };
+const NO_COSTS = {
+  ownedWithLateSpouse: false,
+  buyingCosts: [],
+  improvements: [],
+  basisReductions: [],
+  depreciation: 0,
+};
 
 /* theodrin: a rental sold for $600,000 (README.md there). */
 const RENTAL_FORM = {
@@ -77,6 +92,21 @@ const RENTAL_SALE = {
   sellingExpenses: [{ what: "commission and escrow", amount: 36_000 }],
   depreciation: 100_000,
   rentalOrBusiness: { landCost: 80_000, landValue: 1, buildingValue: 2 },
+};
+
+/* A widow's home: bought for 300,000, worth 1,500,000 when her husband died, sold for 1,550,000 less 80,000. */
+const WIDOWS_HOME = {
+  ...NO_COSTS,
+  description: "4 Oak Street, Austin, TX",
+  use: "main_home",
+  buyer: "unrelated",
+  howAcquired: "bought",
+  dateAcquired: "1995-03-01",
+  dateSold: "2025-07-18",
+  sellersPrice: 1_550_000,
+  startingBasis: 300_000,
+  sellingExpenses: [{ what: "commission", amount: 80_000 }],
+  ownedWithLateSpouse: true,
 };
 
 /* Two properties told or sold together: nothing takes the place of the first in silence. */
@@ -145,6 +175,35 @@ describe("theodrin's rental", SLOW, () => {
     expect(stillNeeded).toEqual([expect.stringContaining("disposedOfEntirely false")]);
     const pending = pendingInputs(await evaluate(filing)).pendingFacts;
     expect(pending).toEqual([makeBusinessPropertySaleFactKey("612-sycamore-avenue")]);
+  });
+});
+
+describe("a widow's home", SLOW, () => {
+  const taxed = async (userId: string, diedOn: string, communityProperty: boolean) => {
+    const { filing } = await untold("theodrin", userId, { without: /^(rental|ca_passive)\./ });
+    const isRecent = diedOn > "2023-07-18";
+    const sale = await sell(filing, {
+      ...WIDOWS_HOME,
+      lateSpouse: { diedOn, communityProperty, valueAtDeath: 1_500_000 },
+      mainHome: {
+        ownershipTestMet: true,
+        useTestMet: true,
+        excludedGainOnAnotherHomeWithinTwoYears: false,
+        nonqualifiedUseAfter2008: false,
+        survivingSpouseWithinTwoYears: isRecent,
+        ...(isRecent ? { lateSpouseMetTests: true } : {}),
+      },
+    });
+    expect(sale).toMatchObject({ stillNeeded: [], needsCpa: [] });
+    const gain = lineOf(await evaluate(filing), "schedule-d.1.line.16_combined_gain_loss") ?? 0;
+    return [sale.adjustedBasis, gain];
+  };
+
+  it("has no taxable gain in community property, and half of the old basis elsewhere", async () => {
+    expect(await taxed("community", "2024-02-10", true)).toEqual([1_500_000, 0]);
+    // 1,470,000 less 900,000 is a gain of 570,000: 500,000 of it is excluded, or 250,000 after 2 years.
+    expect(await taxed("half-each", "2024-02-10", false)).toEqual([900_000, 70_000]);
+    expect(await taxed("long-ago", "2009-02-10", false)).toEqual([900_000, 320_000]);
   });
 });
 
@@ -230,6 +289,7 @@ const HOME_SALE = {
   dateAcquired: "2012-08-15",
   dateSold: "2025-04-25",
   startingBasis: 820_000,
+  ownedWithLateSpouse: false,
   buyingCosts: [{ what: "title and escrow", amount: 9500 }],
   improvements: [
     { what: "kitchen", amount: 64_000 },
@@ -302,8 +362,8 @@ describe("alivia's home and lot", SLOW, () => {
       "decisions.itemize_vs_standard": "standard",
       "decisions.scope.must_file_schedule_a": false,
     };
-    const stillNeeded = async (userId: string, decisions?: Record<string, unknown>) => {
-      const { filing } = await untold("alivia", userId, decisions);
+    const stillNeeded = async (userId: string, decided?: Record<string, unknown>) => {
+      const { filing } = await untold("alivia", userId, { decided });
       const { factKey } = await ingest(filing, LOT_FORM);
       const sale = { ...LOT_SALE, form1099SKey: factKey, buyersPartOfTax: 99_000 };
       return (await sell(filing, sale)).stillNeeded;

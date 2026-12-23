@@ -15,6 +15,13 @@ import { loadScenarioInputs } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { recordIngestRows } from "../ingest/ingestShared";
+import {
+  basisOf,
+  checkLateSpouse,
+  missingAboutLateSpouse,
+  total,
+  type SaleBasis,
+} from "./realEstateSaleBasis";
 import { checkGainOrLoss, checkProperty, formsOf, priceOf, toCents } from "./realEstateSaleChecks";
 import {
   BUSINESS_PROPERTY,
@@ -25,7 +32,7 @@ import {
   salesOnReturn,
 } from "./realEstateSaleIdentity";
 import { saleOutcome } from "./realEstateSaleOutcome";
-import { realEstateSaleInput, type Cost, type RealEstateSaleInput } from "./realEstateSaleSchema";
+import { realEstateSaleInput, type RealEstateSaleInput } from "./realEstateSaleSchema";
 
 type Row = Pick<TaxFactRow, "category" | "key" | "value">;
 
@@ -41,8 +48,6 @@ export interface SaleRecord {
   otherPropertyToRecord: boolean;
 }
 
-const total = (costs: Cost[]) => toCents(costs.reduce((sum, { amount }) => sum + amount, 0));
-
 /* YYYY-MM-DD as the real estate sale fact holds it: MM/DD/YYYY. */
 function printedDate(iso: string): string {
   const [year, month, day] = iso.split("-");
@@ -54,6 +59,7 @@ const NEEDED = [
   "buyer",
   "howAcquired",
   "startingBasis",
+  "ownedWithLateSpouse",
   "buyingCosts",
   "improvements",
   "basisReductions",
@@ -66,7 +72,8 @@ type Figured = Required<
     RealEstateSaleInput,
     (typeof NEEDED)[number] | "dateAcquired" | "mainHome" | "rentalOrBusiness"
   >
->;
+> &
+  Pick<RealEstateSaleInput, "lateSpouse">;
 
 const isBusinessUse = (use: RealEstateSaleInput["use"]) => use === "rental" || use === "business";
 
@@ -85,45 +92,16 @@ function figuredAnswers(input: RealEstateSaleInput): Figured {
     ...(use !== undefined && !isPersonal ? (["personalUseBefore"] as const) : []),
     ...(wasRented ? (["rentalLossesNotAllowed"] as const) : []),
   ];
-  const missing = needed.filter((name) => answers[name] === undefined);
+  const missing = [
+    ...needed.filter((name) => answers[name] === undefined),
+    ...missingAboutLateSpouse(input),
+  ];
   if (missing.length > 0) refuse(`The sale still needs: ${missing.join(", ")}.`);
   if (dateAcquired !== INHERITED && dateAcquired !== undefined && dateAcquired > dateSold) {
     refuse(`dateAcquired ${dateAcquired} is after the sale, ${dateSold}: ask for the right date.`);
   }
+  checkLateSpouse(input);
   return answers as Figured;
-}
-
-/* What the property cost, before depreciation, and the note that lists each item. */
-function costOf(answers: Figured) {
-  const groups: Array<[string, Cost[]]> = [
-    ["buying costs", answers.buyingCosts],
-    ["improvements", answers.improvements],
-    ["taken off the basis", answers.basisReductions],
-    ["selling expenses", answers.sellingExpenses],
-  ];
-  const lists = groups
-    .filter(([, costs]) => costs.length > 0)
-    .map(
-      ([name, costs]) =>
-        `${name}: ${costs.map((cost) => `${cost.what} ${cost.amount}`).join(", ")}`,
-    );
-  const cost = toCents(
-    answers.startingBasis +
-      total(answers.buyingCosts) +
-      total(answers.improvements) -
-      total(answers.basisReductions),
-  );
-  const before1997 = answers.mainHome?.depreciationBeforeMay1997 ?? 0;
-  const adjustedBasis = toCents(cost - answers.depreciation - before1997);
-  if (adjustedBasis < 0) {
-    refuse("The depreciation and the amounts taken off the basis are more than the property cost.");
-  }
-  const note = [
-    `starting basis ${answers.startingBasis}`,
-    ...lists,
-    `depreciation ${toCents(answers.depreciation + before1997)}`,
-  ];
-  return { cost, adjustedBasis, note: note.join("; ") };
 }
 
 const namedForms = ({ form1099SKey, secondForm1099SKey }: RealEstateSaleInput) => ({
@@ -137,8 +115,13 @@ const restOfForm = ({ formAlsoCovers }: RealEstateSaleInput) => ({
 });
 
 /* A home, a second home or an investment: one real_estate_sale fact. */
-function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Figured): Row[] {
-  const { use, depreciation, mainHome, howAcquired } = answers;
+function realEstateRows(
+  input: RealEstateSaleInput,
+  saleId: string,
+  answers: Figured,
+  { adjustedBasis, depreciation, depreciationBeforeMay1997 }: SaleBasis,
+): Row[] {
+  const { use, mainHome, howAcquired } = answers;
   const value = {
     description: input.description,
     dateAcquired:
@@ -148,7 +131,7 @@ function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Fig
     ...restOfForm(input),
     grossProceeds: input.sellersPrice,
     buyersTax: input.buyersPartOfTax,
-    basis: costOf(answers).adjustedBasis,
+    basis: adjustedBasis,
     sellingExpenses: total(answers.sellingExpenses),
     use,
     ...(use === "main_home"
@@ -156,6 +139,7 @@ function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Fig
           mainHome: {
             ...mainHome,
             depreciationAfterMay1997: depreciation,
+            depreciationBeforeMay1997: depreciationBeforeMay1997 || undefined,
             gift: howAcquired === "gift" ? true : undefined,
           },
         }
@@ -179,14 +163,14 @@ function propertyOnReturn({ use, rentalId, businessId }: RealEstateSaleInput) {
 }
 
 /* The land's part of the cost, the price and the selling expenses; the building has the rest. */
-function landParts(answers: Figured, price: number) {
-  const { landCost, landValue, buildingValue } = answers.rentalOrBusiness;
+function landParts(answers: Figured, { cost, landCost, depreciation }: SaleBasis, price: number) {
+  const { landValue, buildingValue } = answers.rentalOrBusiness;
   if (landValue + buildingValue <= 0) refuse("landValue and buildingValue are both 0.");
   if ((landValue === 0) !== (landCost === 0)) {
     refuse("landCost and landValue go together: both are 0 when no land came with the property.");
   }
-  const buildingCost = toCents(costOf(answers).cost - landCost);
-  if (buildingCost < answers.depreciation || (buildingValue === 0 && buildingCost > 0)) {
+  const buildingCost = toCents(cost - landCost);
+  if (buildingCost < depreciation || (buildingValue === 0 && buildingCost > 0)) {
     refuse("The building's part of the cost does not fit landCost, the depreciation or its value.");
   }
   const share = landValue / (landValue + buildingValue);
@@ -204,17 +188,18 @@ function businessPropertyRows(
   input: RealEstateSaleInput,
   saleId: string,
   answers: Figured,
+  basis: SaleBasis,
   price: number,
 ): Row[] {
-  const { landCost, landValue, buildingValue, ...split } = answers.rentalOrBusiness;
-  const { buildingCost, landPrice, landExpenses } = landParts(answers, price);
+  const { landValue, buildingValue, partOfHome } = answers.rentalOrBusiness;
+  const { buildingCost, landPrice, landExpenses } = landParts(answers, basis, price);
   const shared = {
     dateAcquired: answers.dateAcquired,
     dateSold: input.dateSold,
     ...namedForms(input),
     ...restOfForm(input),
     ...propertyOnReturn(input),
-    partOfHome: split.partOfHome,
+    partOfHome,
   };
   const building: BusinessPropertySaleFactValue = {
     ...shared,
@@ -223,15 +208,15 @@ function businessPropertyRows(
     grossSalesPrice: toCents(price - landPrice),
     costOrOtherBasis: buildingCost,
     expenseOfSale: toCents(total(answers.sellingExpenses) - landExpenses),
-    depreciationAllowed: answers.depreciation,
-    californiaDepreciationAllowed: split.californiaDepreciation,
+    depreciationAllowed: basis.depreciation,
+    californiaDepreciationAllowed: basis.californiaDepreciation,
   };
   const land: BusinessPropertySaleFactValue = {
     ...shared,
     description: `${input.description} (land)`,
     kind: "land",
     grossSalesPrice: landPrice,
-    costOrOtherBasis: landCost,
+    costOrOtherBasis: basis.landCost,
     expenseOfSale: landExpenses,
   };
   const [buildingKey, landKey] = businessPropertyKeys(saleId);
@@ -292,13 +277,14 @@ function saleFacts(input: RealEstateSaleInput, saleId: string, forms: Form1099SF
   }
   const answers = figuredAnswers(input);
   const price = priceOf(input, forms);
-  const { adjustedBasis, note } = costOf(answers);
+  const basis = basisOf(answers);
+  const { adjustedBasis, note } = basis;
   const totalSellingExpenses = total(answers.sellingExpenses);
   checkGainOrLoss(input, toCents(price - totalSellingExpenses - adjustedBasis));
   return {
     rows: isBusinessUse(answers.use)
-      ? businessPropertyRows(input, saleId, answers, price)
-      : realEstateRows(input, saleId, answers),
+      ? businessPropertyRows(input, saleId, answers, basis, price)
+      : realEstateRows(input, saleId, answers, basis),
     sourceNote: `${input.sourceNote} (${note})`,
     adjustedBasis,
     totalSellingExpenses,

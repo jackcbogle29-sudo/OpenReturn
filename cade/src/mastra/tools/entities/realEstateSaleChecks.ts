@@ -140,7 +140,7 @@ export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFac
 }
 
 /* A sale the return cannot figure from these answers: the caller records it as one. */
-const notFigured = (gap: RealEstateSaleGap, why: string): never =>
+export const notFigured = (gap: RealEstateSaleGap, why: string): never =>
   refuse(
     `${why} Record the sale with notSupported "${gap}" instead, and tell the user that a CPA must finish it.`,
   );

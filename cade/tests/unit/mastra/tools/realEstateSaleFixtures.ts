@@ -57,6 +57,7 @@ export const LAND: RealEstateSaleInput = {
   dateAcquired: "2015-03-01",
   dateSold: "2025-05-14",
   startingBasis: 250_000,
+  ownedWithLateSpouse: false,
   buyingCosts: [
     { what: "title insurance", amount: 1200.1 },
     { what: "recording", amount: 95.2 },

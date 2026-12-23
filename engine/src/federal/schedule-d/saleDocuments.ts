@@ -130,6 +130,8 @@ const REAL_ESTATE_SALE_REASONS: Record<RealEstateSaleGap, string> = {
     "a loss on a sale to a relative, or to a company or trust of the owner, is not deductible (section 267), and a gain on depreciable property sold to such a company or trust is ordinary income (section 1239); the engine does not figure either from a real estate sale.",
   rental_losses_not_used:
     "the property was once a rental or a business property and still has losses that were never allowed; the sale releases them (section 469(g)), which the engine does not figure from a real estate sale.",
+  late_spouse_basis:
+    "the owner had it with a spouse who has died, and the basis after the death (Pub. 523, Surviving spouse; Pub. 551, Qualified Joint Interest and Community Property) is not one of the two that Cade figures: half each, or community property.",
 };
 
 /*

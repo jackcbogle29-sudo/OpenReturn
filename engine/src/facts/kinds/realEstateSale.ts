@@ -83,6 +83,7 @@ export const REAL_ESTATE_SALE_GAPS = [
   "former_home_sold_at_loss",
   "sold_to_related_party",
   "rental_losses_not_used",
+  "late_spouse_basis",
 ] as const;
 
 export type RealEstateSaleGap = (typeof REAL_ESTATE_SALE_GAPS)[number];

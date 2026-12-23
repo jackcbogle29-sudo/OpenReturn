@@ -11,8 +11,14 @@ import { z } from "zod";
 const amount = z.number().nonnegative();
 const flag = z.boolean().optional();
 
-const costs = z.array(
-  z.object({ what: z.string().describe("What it was, in a few words"), amount }),
+const cost = z.object({ what: z.string().describe("What it was, in a few words"), amount });
+const costs = z.array(cost);
+const datedCosts = z.array(
+  cost.extend({
+    afterDeath: flag.describe(
+      "Only with ownedWithLateSpouse true, and then needed: whether it was after the death",
+    ),
+  }),
 );
 
 /*
@@ -119,6 +125,30 @@ const mainHome: SchemasOf<MainHomeAnswers> = {
   ),
 };
 
+/* The two shares that Publications 523 and 551 give a surviving spouse's basis for (realEstateSaleBasis.ts). */
+const lateSpouse = z.object({
+  diedOn: z.iso.date().describe("The date of death, YYYY-MM-DD"),
+  communityProperty: z
+    .boolean()
+    .describe(
+      "true: community property. They got it while married and living in Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington or Wisconsin, and no deed or agreement made it joint tenancy or one spouse's own. false: joint tenants or tenants by the entirety, half each. Not sure: ask for the deed",
+    ),
+  valueAtDeath: amount.describe(
+    "The whole property's value on the date of death, from an appraisal or the estate's papers, or on the later date that the estate chose. The tool takes the half. With other owners, their part only",
+  ),
+  landValueAtDeath: amount
+    .optional()
+    .describe("A rental or business property: the land's part of valueAtDeath; 0 with no land"),
+  depreciationAfterDeath: amount
+    .optional()
+    .describe(
+      "With depreciation: the part of it from after the death, when it runs on the new basis; 0 if none",
+    ),
+  californiaDepreciationAfterDeath: amount
+    .optional()
+    .describe("With californiaDepreciation: the part of it from after the death"),
+});
+
 export const realEstateSaleInput = z.object({
   year: z.number().int(),
   saleId: z
@@ -149,7 +179,7 @@ export const realEstateSaleInput = z.object({
     .enum(REAL_ESTATE_SALE_GAPS)
     .optional()
     .describe(
-      "Only when one applies; the return then says that this sale needs a CPA, and only description, dateSold, the forms and a rental's rentalId are needed. paid_over_time: the buyer pays in later years too (for a main home whose whole gain is excluded, record the sale with mainHome.sellerFinanced instead); exchange: a section 1031 exchange; foreclosure_or_short_sale: a foreclosure, or a sale for less than the loan; home_rented_when_sold: a rental when sold, in which they lived for 2 of the last 5 years; other_depreciation: bonus or accelerated depreciation, or appliances or furniture sold with it; held_for_resale: bought to fix and resell; price_not_final: part of the price depends on something later; gift_below_basis: a gift worth less than the giver had paid; condemned: sold to a government, or under its threat to take it; former_home_sold_at_loss: once it was theirs they lived in it or used it themselves, then rented it out or held it as an investment, and sold it at a loss; sold_to_related_party: sold at a loss to a relative, or sold to a company or trust of their own; rental_losses_not_used: a former rental, not one when sold, whose losses of earlier years were never allowed",
+      "Only when one applies; the return then says that this sale needs a CPA, and only description, dateSold, the forms and a rental's rentalId are needed. paid_over_time: the buyer pays in later years too (for a main home whose whole gain is excluded, record the sale with mainHome.sellerFinanced instead); exchange: a section 1031 exchange; foreclosure_or_short_sale: a foreclosure, or a sale for less than the loan; home_rented_when_sold: a rental when sold, in which they lived for 2 of the last 5 years; other_depreciation: bonus or accelerated depreciation, or appliances or furniture sold with it; held_for_resale: bought to fix and resell; price_not_final: part of the price depends on something later; gift_below_basis: a gift worth less than the giver had paid; condemned: sold to a government, or under its threat to take it; former_home_sold_at_loss: once it was theirs they lived in it or used it themselves, then rented it out or held it as an investment, and sold it at a loss; sold_to_related_party: sold at a loss to a relative, or sold to a company or trust of their own; rental_losses_not_used: a former rental, not one when sold, whose losses of earlier years were never allowed; late_spouse_basis: owned with a spouse who has died, and not half each and no community property either (other shares, a half that went to someone else, a property that one of them had inherited), a registered domestic partner instead of a spouse, or a death in 2010 for which the estate chose to pay no estate tax",
     ),
   howAcquired: z
     .enum(["bought", "inherited", "gift"])
@@ -189,17 +219,25 @@ export const realEstateSaleInput = z.object({
     .describe(
       "What they paid. Inherited: the value on the date of death. Gift: what the giver had paid. With other owners, their part only",
     ),
+  ownedWithLateSpouse: flag.describe(
+    "Ask every seller: true when they owned it together with a spouse who has died since, however long ago. The basis is then a new one from that day",
+  ),
+  lateSpouse: lateSpouse
+    .optional()
+    .describe(
+      "With ownedWithLateSpouse true. Every other answer stays what it was for the couple, as if no one had died: howAcquired and dateAcquired when they got it, startingBasis and landCost what they paid, all of the depreciation. The tool figures the new basis",
+    ),
   buyingCosts: costs
     .optional()
     .describe(
       "Title, escrow, recording and transfer costs of the purchase, not the costs of a loan. An empty list when there are none",
     ),
-  improvements: costs
+  improvements: datedCosts
     .optional()
     .describe(
       "Additions and improvements that were still there, not repairs. An empty list when none",
     ),
-  basisReductions: costs
+  basisReductions: datedCosts
     .optional()
     .describe(
       "Casualty losses deducted and insurance payments, energy credits taken, points the seller paid for them. An empty list when there are none",
@@ -261,4 +299,5 @@ export const realEstateSaleInput = z.object({
 });
 
 export type RealEstateSaleInput = z.output<typeof realEstateSaleInput>;
-export type Cost = z.output<typeof costs>[number];
+export type Cost = z.output<typeof cost>;
+export type DatedCost = z.output<typeof datedCosts>[number];
