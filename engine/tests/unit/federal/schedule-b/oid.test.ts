@@ -20,6 +20,7 @@ import {
   type OidBoxes,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
+import { PREMIUM_OVER_INTEREST_GAP } from "../../../../src/federal/schedule-b/bondPremium.js";
 import { OID_LOSS_GAP } from "../../../../src/incomeForForms.js";
 import { isGap, scenarioHarness } from "../../../helpers/scenarioHarness.js";
 import { alexScenario as base } from "../../../scenarios/alex/index.js";
@@ -114,6 +115,47 @@ describe("Schedule B line 1", () => {
     ]);
     expect(value("form-1040", "line.2b")).toBe(102);
     expect(value("schedule-ca", "0.line.2b_subtractions")).toBe(102);
+  });
+});
+
+describe("Treasury bond premium above the stated interest (decision schedule-b-1)", () => {
+  // The interest and the premium on Form 1099-INT, the inflation adjustment on Form 1099-OID.
+  const coupon = form1099Int("granite", { box3: 1187.5, box12: 1903.25 });
+  const tips = oid("granite", "tips", { box8: 2914.5 });
+
+  it("reduces the account's OID: no gap", () => {
+    const { rows, value } = run(coupon, tips, asPrinted(true), amortizes);
+    expect(rows.slice(2)).toEqual([
+      ["Subtotal", 4102],
+      ["ABP Adjustment", 1903],
+    ]);
+    expect(value("form-1040", "line.2b")).toBe(2199);
+    expect(value("schedule-ca", "0.line.2b_subtractions")).toBe(2199);
+  });
+
+  it("is a gap with no OID, and with another account's", () => {
+    const elsewhere = oid("cobalt", "tips", { box8: 2914.5 });
+    for (const facts of [[coupon], [coupon, elsewhere, asPrinted(true)]]) {
+      expect(run(...facts, amortizes).reason("form-1040", "line.2b")).toBe(
+        PREMIUM_OVER_INTEREST_GAP,
+      );
+    }
+  });
+
+  it("waits while the OID waits, and is no gap", () => {
+    const view = run(coupon, tips, amortizes);
+    expect(view.pendingFacts).toContain(OID_AS_PRINTED_KEY);
+    expect(isGap(view.field("schedule-b", LINE_2))).toBe(false);
+    expect(view.value("schedule-b", LINE_2)).toBeUndefined();
+  });
+
+  it("another taxable bond's premium offsets box 2 only, and only with the election", () => {
+    const note = oid("granite", "note", { box1: 1260, box2: 50, box10: 80 });
+    expect(run(note, asPrinted(true), amortizes).reason("form-1040", "line.2b")).toBe(
+      PREMIUM_OVER_INTEREST_GAP,
+    );
+    const keepsPremium = income(BOND_PREMIUM_ELECTION_KEY, false);
+    expect(run(note, asPrinted(true), keepsPremium).value("form-1040", "line.2b")).toBe(1310);
   });
 });
 

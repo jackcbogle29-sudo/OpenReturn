@@ -1,6 +1,7 @@
 /*
  * The ABP Adjustment on Schedule B line 1, from Form 1099-INT box 11 (bond
- * premium) and box 12 (bond premium on Treasury obligations). The payer
+ * premium) and box 12 (bond premium on Treasury obligations), and Form 1099-OID
+ * box 10, which reads as one of them (incomeForForms.ts). The payer
  * reports the gross interest in box 1 or box 3 when it fills box 11 or 12
  * (irs-1099int-inst-2025::sec::box-11-bond-premium::b01,
  * ::box-12-bond-premium-on-treasury-obligations::b01). A taxpayer who amortizes
@@ -16,7 +17,13 @@
  * Schedule B.
  */
 
-import { BOND_PREMIUM_ELECTION_KEY, isInterestFactKey } from "../../facts/index.js";
+import {
+  BOND_PREMIUM_ELECTION_KEY,
+  isInterestFactKey,
+  type InterestBoxes,
+} from "../../facts/index.js";
+import type { OidOnReturn } from "../../incomeForForms.js";
+import { boxNotKnown } from "../../incomeInDollars.js";
 import { roundDollars, sum } from "../../money.js";
 import { factsInCategory, type ResolverInputs } from "../../resolverInputs.js";
 import type { PayerAmount } from "./filingInfo.js";
@@ -24,20 +31,46 @@ import type { PayerAmount } from "./filingInfo.js";
 export const ABP_ADJUSTMENT = "ABP Adjustment";
 
 export const PREMIUM_OVER_INTEREST_GAP =
-  "A Form 1099-INT reports more bond premium (box 11 or 12) than interest (box 1 or 3): the excess is a deduction on Schedule A line 16, limited by the bond's interest and premium of earlier accrual periods (irs-pub-550-2025::sec::how-to-report-amortization-taxable::b01), which the engine does not have.";
+  "A Form 1099-INT or 1099-OID reports more bond premium than interest: the excess is a deduction on Schedule A line 16, limited by the bond's interest and premium of earlier accrual periods (irs-pub-550-2025::sec::how-to-report-amortization-taxable::b01), which the engine does not have.";
 
-interface PremiumBoxes {
-  box1?: number;
-  box3?: number;
-  box11?: number;
-  box12?: number;
+interface InterestForm {
+  key: string;
+  value: InterestBoxes & { oid?: OidOnReturn };
 }
 
-const premiumOf = (boxes: PremiumBoxes) => sum(boxes.box11, boxes.box12);
+const premiumOf = ({ value }: InterestForm) => sum(value.box11, value.box12);
 
-/* Box 11 offsets the interest of box 1, box 12 that of box 3. */
-const premiumOverInterest = (boxes: PremiumBoxes) =>
-  sum(boxes.box11) > sum(boxes.box1) || sum(boxes.box12) > sum(boxes.box3);
+/* Box 11 offsets the interest of box 1; on a Form 1099-OID, the stated interest and not the OID. */
+const overInterest = ({ value }: InterestForm) =>
+  sum(value.box11) > sum(value.oid?.statedInterest ?? value.box1);
+
+const accountOf = (form: InterestForm) => form.key.split(".")[1];
+
+/*
+ * DECISION (2026-12-23, by the author, schedule-b-1): Treasury premium above the
+ * stated interest reduces the account's Treasury OID before any of it is an
+ * excess. Pub. 550: "If the amount of your bond premium amortization for an
+ * accrual period is more than the qualified stated interest for the period, you
+ * can include the difference in Other Itemized Deductions on Schedule A (Form
+ * 1040), line 16" (irs-pub-550-2025::sec::how-to-report-amortization-taxable::b01).
+ * The regulation for inflation-indexed bonds: "Notwithstanding § 1.171-2(a)(4)
+ * ... the excess is treated as a deflation adjustment under § 1.1275-7(f)(1)(i)"
+ * (cfr-26-2025::sec::s1.171-3::b), which reduces the bond's OID. The engine
+ * follows the regulation, which Pub. 550 names for these bonds
+ * (::how-to-figure-amortization::b03): a Treasury bond pays less interest than
+ * its premium only when its principal follows inflation.
+ *
+ * The account's forms are compared together: a payer may put the interest and
+ * the premium on Form 1099-INT and the OID on Form 1099-OID. Not compared while
+ * a bond's OID is not known; line 2 waits with it.
+ */
+function overTreasuryInterest(form: InterestForm, forms: InterestForm[]): boolean {
+  if (sum(form.value.box12) === 0) return false;
+  const account = forms.filter((each) => accountOf(each) === accountOf(form));
+  if (account.some(({ value }) => boxNotKnown(value, "box3"))) return false;
+  const total = (box: "box3" | "box12") => sum(...account.map(({ value }) => value[box]));
+  return total("box12") > total("box3");
+}
 
 export interface BondPremium {
   /* The ABP Adjustment row: a negative amount, undefined while the election waits, or a gap. */
@@ -47,11 +80,12 @@ export interface BondPremium {
 }
 
 export function bondPremium(inputs: ResolverInputs): BondPremium {
-  const facts = factsInCategory(inputs, "investment_income").filter(
-    (row) => isInterestFactKey(row.key) && premiumOf(row.value as PremiumBoxes) > 0,
-  );
-  const factKeys = facts.map((row) => row.key);
-  if (facts.length === 0) return { rows: [], missingInputs: [], factKeys };
+  const forms = factsInCategory(inputs, "investment_income").filter((row) =>
+    isInterestFactKey(row.key),
+  ) as InterestForm[];
+  const withPremium = forms.filter((form) => premiumOf(form) > 0);
+  const factKeys = withPremium.map((form) => form.key);
+  if (withPremium.length === 0) return { rows: [], missingInputs: [], factKeys };
   const election = inputs.factByKey.get(BOND_PREMIUM_ELECTION_KEY);
   const row = (fields: Partial<PayerAmount>): PayerAmount => ({
     payerName: ABP_ADJUSTMENT,
@@ -63,10 +97,9 @@ export function bondPremium(inputs: ResolverInputs): BondPremium {
     return { rows: [row({})], missingInputs: [BOND_PREMIUM_ELECTION_KEY], factKeys };
   }
   if (!election) return { rows: [], missingInputs: [], factKeys };
-  const boxes = facts.map((fact) => fact.value as PremiumBoxes);
-  if (boxes.some(premiumOverInterest)) {
+  if (withPremium.some((form) => overInterest(form) || overTreasuryInterest(form, forms))) {
     return { rows: [row({ gap: PREMIUM_OVER_INTEREST_GAP })], missingInputs: [], factKeys };
   }
-  const premium = roundDollars(sum(...boxes.map(premiumOf)));
+  const premium = roundDollars(sum(...withPremium.map(premiumOf)));
   return { rows: [row({ amount: -premium })], missingInputs: [], factKeys };
 }
