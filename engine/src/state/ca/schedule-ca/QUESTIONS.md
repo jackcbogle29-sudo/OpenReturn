@@ -97,11 +97,15 @@ with its row in DECISIONS.md), should we do this now, and pattern change.
 - Source: "Enter in column B the interest you received from: U.S. savings
   bonds ... U.S. Treasury bills, notes, and bonds"
   (`ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b01`).
-- Default: box 3 of every 1099-INT, less the Form 8815 exclusion on Schedule
-  B line 3, plus the stated other U.S. obligations. Box 12 (bond premium on
-  Treasury obligations) is not taken off: federal Schedule B does not take it
-  off either.
-- Changes dollars: no, for the returns the engine models.
+- Default: box 3 of every 1099-INT, less box 12 (bond premium on Treasury
+  obligations) when the taxpayer amortizes it under section 171, less the
+  Form 8815 exclusion on Schedule B line 3, plus the stated other U.S.
+  obligations. FTB Pub. 1001 puts in column B "the amount of federal bond
+  interest included in federal income"
+  (`ftb-pub-1001-2025::sec::nontaxable-combat-pay-election::b02`), and federal
+  Schedule B takes the premium off (its ABP Adjustment).
+- Changes dollars: yes. With box 3 of $1,000 and box 12 of $300, column A
+  holds $700, so column B is $700, not $1,000.
 
 ### 3. Line 1 column B and local income tax refunds (done)
 

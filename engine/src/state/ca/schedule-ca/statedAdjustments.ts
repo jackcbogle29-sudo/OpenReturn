@@ -1,12 +1,13 @@
 /*
  * The Schedule CA (540) answers the taxpayer states (facts/kinds/caScheduleCaAdjustments.ts,
- * the line 19 and 20 amounts of caMiscellaneousDeductions.ts), and the 1099-INT
- * box 3 total that line 2 column B starts from. Each is optional: absent means
- * no California difference, so none is a missing input
+ * the line 19 and 20 amounts of caMiscellaneousDeductions.ts), and the Treasury
+ * interest that line 2 column B starts from. Each stated answer is optional:
+ * absent means no California difference, so none is a missing input
  * (tests/integration/optionalInputs/ca-schedule-ca.ts).
  */
 
 import {
+  BOND_PREMIUM_ELECTION_KEY,
   CA_MISC_DEDUCTION_KEYS,
   CA_SCHEDULE_CA_TEXT_KEYS,
   isInterestFactKey,
@@ -23,7 +24,7 @@ import { factsInCategory, num, text, type ResolverInputs } from "../../../resolv
 export interface ScheduleCaStatedInfo {
   /** Columns B and C as stated, by line; absent lines have no California difference. */
   caStatedAmounts?: CaScheduleCaStatedAmounts;
-  /** Line 2 column B: 1099-INT box 3 in total; "waits" while a 1099-INT waits for its exchange rate. */
+  /** Line 2 column B: the Treasury interest in federal income; "waits" while a 1099-INT waits for its exchange rate, or the premium for its answer. */
   caTreasuryInterest?: number | "waits";
   /** Line 19b: the last name of the person paid alimony. */
   caAlimonyRecipientLastName?: string;
@@ -40,17 +41,36 @@ export interface ScheduleCaStatedInfo {
   caOtherExpenses?: number;
 }
 
-/* The box 3 total of every 1099-INT, in dollars. */
+const interestForms = (inputs: ResolverInputs) =>
+  factsInCategory(inputs, "investment_income").filter((row) => isInterestFactKey(row.key));
+
+const boxTotal = (rows: ReadonlyArray<{ value: unknown }>, box: "box3" | "box12") =>
+  sum(...rows.map((row) => (row.value as Record<string, unknown>)[box]));
+
+/*
+ * The Treasury interest "included in federal income"
+ * (ftb-pub-1001-2025::sec::nontaxable-combat-pay-election::b02), in dollars:
+ * box 3 of every 1099-INT, less the premium of box 12 when Schedule B takes it
+ * off (the section 171 election, federal/schedule-b/bondPremium.ts).
+ */
 function treasuryInterest(inputs: ResolverInputs): number | "waits" {
-  const rows = factsInCategory(inputs, "investment_income").filter((row) =>
-    isInterestFactKey(row.key),
-  );
+  const rows = interestForms(inputs);
   const waits = rows.some(
     (row) => waitsForExchangeRate(row.value) || exchangeRateGap(row.value) !== undefined,
   );
   if (waits) return "waits";
-  return sum(...rows.map((row) => (row.value as { box3?: unknown }).box3));
+  const premium = boxTotal(rows, "box12");
+  if (premium === 0) return boxTotal(rows, "box3");
+  const election = inputs.factByKey.get(BOND_PREMIUM_ELECTION_KEY);
+  if (typeof election !== "boolean") return "waits";
+  return sum(boxTotal(rows, "box3"), election ? -premium : 0);
 }
+
+/* The section 171 answer line 2 column B reads, on a return with Treasury bond premium. */
+export const treasuryPremiumAnswer = (inputs: ResolverInputs): Record<string, unknown> =>
+  boxTotal(interestForms(inputs), "box12") > 0
+    ? { [BOND_PREMIUM_ELECTION_KEY]: inputs.factByKey.get(BOND_PREMIUM_ELECTION_KEY) }
+    : {};
 
 export function resolveStatedAdjustments(inputs: ResolverInputs): ScheduleCaStatedInfo {
   return {

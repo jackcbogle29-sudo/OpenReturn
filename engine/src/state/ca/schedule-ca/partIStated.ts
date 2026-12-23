@@ -14,7 +14,7 @@
 
 import type { FormAccessor, FormSpec } from "../../../defineForm.js";
 import { hasBenefits } from "../../../federal/2441/lines.js";
-import { atLeast, numberOrBlank, sum, sumOrBlank } from "../../../money.js";
+import { atLeast, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
 import { assumedNone } from "../../../types.js";
 import type { Form3805pFilingInfo } from "../3805p/filingInfo.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
@@ -113,16 +113,17 @@ function copiedSchedule1Lines(): Bindings {
  * series EE U.S. savings bonds issued after 1989 that qualified for the
  * Education Savings Bond Program exclusion). U.S. Treasury bills, notes, and
  * bonds" (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b01). Form
- * 1099-INT box 3 holds that interest; the part Form 8815 excludes (Schedule B
- * line 3) is not in column A, so it comes off. The taxpayer states the other
- * U.S. obligations (a K-1's Treasury interest). Blank while a 1099-INT waits.
+ * 1099-INT box 3 holds that interest, less its bond premium (statedAdjustments.ts);
+ * the part Form 8815 excludes (Schedule B line 3) is not in column A, so it
+ * comes off too. The taxpayer states the other U.S. obligations (a K-1's
+ * Treasury interest). Blank while a 1099-INT or the premium's answer waits.
  */
 export function treasuryInterestColumnB(input: {
   treasuryInterest: number;
   educationExclusion: number;
   statedOther: number | undefined;
 }): number | undefined {
-  const taxedTreasury = atLeast(0, input.treasuryInterest - input.educationExclusion);
+  const taxedTreasury = roundDollars(atLeast(0, input.treasuryInterest - input.educationExclusion));
   return sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther);
 }
 

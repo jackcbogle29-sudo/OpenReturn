@@ -38,5 +38,6 @@ export function run(facts: TaxFactRow[], decisions: AIDecisionRow[] = jisao.deci
     const found = field(fieldId) as { behindGap?: { fieldId: string } } | undefined;
     return found?.behindGap?.fieldId;
   };
-  return { value, gap, behindGapOf };
+  const missing = (formId: string) => result.forms.get(formId)?.missingInputs ?? [];
+  return { value, gap, behindGapOf, missing };
 }
