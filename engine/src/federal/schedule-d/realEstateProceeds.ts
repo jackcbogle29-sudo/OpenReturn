@@ -9,7 +9,14 @@
  * (irs-1099s-inst-2025::sec::multiple-transferors::b02).
  */
 
-import type { Form1099SFactValue, RealEstateSaleFactValue } from "../../facts/index.js";
+import {
+  getRealEstateSaleFacts,
+  readBusinessPropertySaleFacts,
+  readInstallmentSaleFacts,
+  readLikeKindExchangeFacts,
+  type Form1099SFactValue,
+  type RealEstateSaleFactValue,
+} from "../../facts/index.js";
 import { atLeast, sum } from "../../money.js";
 
 type FactRow = { key: string; value: unknown; category: string };
@@ -23,6 +30,30 @@ export interface SaleProceeds {
   notTheirs: number;
   /* The sellers' own part of box 6, the buyer's part of real estate tax. */
   buyersTax: number;
+}
+
+/*
+ * The facts whose form1099SKey counts: each sale or exchange that a form's reader
+ * takes, one that lacks an answer included, because it waits on its own key. A
+ * fact under another key or category reaches no form, so its Form 1099-S still
+ * asks for its sale.
+ */
+export function salesAndExchanges(facts: ReadonlyArray<FactRow>): FactRow[] {
+  const business = readBusinessPropertySaleFacts(facts);
+  const installment = readInstallmentSaleFacts(facts);
+  const exchanges = readLikeKindExchangeFacts(facts);
+  const read = new Set([
+    ...[
+      ...getRealEstateSaleFacts(facts),
+      ...business.sales,
+      ...installment.sales,
+      ...exchanges.facts,
+    ].map(({ key }) => key),
+    ...business.malformedKeys,
+    ...installment.malformedKeys,
+    ...exchanges.malformedKeys,
+  ]);
+  return facts.filter(({ key }) => read.has(key));
 }
 
 /* A fact names a Form 1099-S by its form1099SKey field (businessPropertySale.ts and others). */
@@ -39,18 +70,18 @@ const formKeysOf = (sale: RealEstateSaleFactValue): string[] =>
 /*
  * Undefined while the sale must state its price: no form came, a form is not on
  * the return or has box 4 checked, or another sale names the form too, so box 2
- * is not this sale's alone. Undefined too while the sale must state its part of
+ * is not this sale's alone (`sales`: salesAndExchanges). Undefined too while the sale must state its part of
  * a box 6 that also holds another owner's or another sale's.
  */
 export function proceedsOf(
   saleKey: string,
   sale: RealEstateSaleFactValue,
   forms: ReadonlyMap<string, Form1099SFactValue>,
-  facts: ReadonlyArray<FactRow>,
+  sales: readonly FactRow[],
 ): SaleProceeds | undefined {
   const keys = formKeysOf(sale);
   const printed = keys.flatMap((key) => forms.get(key) ?? []);
-  const isShared = facts.some(
+  const isShared = sales.some(
     (row) => row.key !== saleKey && keys.some((key) => namesForm(row, key)),
   );
   const boxTwoIsThePrice =

@@ -17,6 +17,7 @@ import {
   readBusinessPropertySaleFacts,
   type RealEstateSaleFactValue,
 } from "../../../../src/facts/index.js";
+import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import {
   realEstateSaleWaits,
   saleDocumentHold,
@@ -145,6 +146,29 @@ describe("one form that two facts name counts once", () => {
     expect(both.value("schedule-d", "0.line.10_proceeds")).toBe(1520000);
     expect(both.value("schedule-d", LINE_16)).toBe(320000);
     expect(both.value("form-8949", partIIRow(3).proceeds)).toBeUndefined();
+  });
+});
+
+describe("a fact that no form reads names no Form 1099-S", () => {
+  const strays: Array<[string, TaxFactRow]> = [
+    ["a sale's key with a third part", factRow("capital_gains", `${SALE_KEY}.lot`, LOT)],
+    ["a sale in another category", factRow("other", makeRealEstateSaleFactKey("lot"), LOT)],
+    [
+      "a business property sale in another category",
+      factRow("capital_gains", makeBusinessPropertySaleFactKey("lot"), LOT),
+    ],
+  ];
+
+  it.each(strays)("%s: the form still asks for its sale", (_, stray) => {
+    const asks = run({ sale: undefined, more: [stray] });
+    expect(asks.pendingFacts).toContain(SALE_KEY);
+    expect(asks.value("schedule-d", LINE_16)).toBeUndefined();
+  });
+
+  it("a stray fact takes no part of a real sale's form", () => {
+    const sold = run({ sale: LOT, more: [strays[1][1]] });
+    expect(sold.pendingFacts).not.toContain(SALE_KEY);
+    expect(sold.value("schedule-d", LINE_16)).toBe(1113000);
   });
 });
 
