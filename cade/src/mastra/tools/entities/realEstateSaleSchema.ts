@@ -185,7 +185,7 @@ export const realEstateSaleInput = z.object({
     .enum(["bought", "inherited", "gift"])
     .optional()
     .describe(
-      "bought: also built, or an exchange. gift: also from a spouse, or from a former spouse because of a divorce",
+      "bought: also built, or an exchange. inherited: not a property that they owned together with a spouse who died (ownedWithLateSpouse). gift: also from a spouse, or from a former spouse because of a divorce",
     ),
   dateAcquired: z.iso
     .date()
