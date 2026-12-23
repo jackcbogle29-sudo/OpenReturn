@@ -92,6 +92,13 @@ describe("the forms and the price", () => {
     expect(() => realEstateSaleRecord({ ...couple, ...answers }, both)).toThrow(reason);
   });
 
+  it("refuses a corrected copy as the other spouse's form", () => {
+    const copyKey = makeForm1099SFactKey("juniper-title-company", "2025-05-14-88-alder-court");
+    const forms = [form(), form(copyKey, { box2: 610_000 })];
+    const sale = { ...LAND, secondForm1099SKey: copyKey };
+    expect(() => realEstateSaleRecord(sale, forms)).toThrow(/correctedCopyOf/);
+  });
+
   it("takes the whole price that both spouses' forms show, or each one's half", () => {
     for (const sellersPrice of [600_000.5, 1_200_001]) {
       const { rows } = realEstateSaleRecord({ ...couple, sellersPrice }, both);

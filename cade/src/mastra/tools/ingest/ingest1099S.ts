@@ -9,7 +9,12 @@ import { z } from "zod";
 import { listFacts, newestFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { saleIdOfForm, salesOnReturn, takenBack } from "../entities/realEstateSaleIdentity";
+import {
+  SPOUSES_FORM,
+  saleIdOfForm,
+  salesOnReturn,
+  takenBack,
+} from "../entities/realEstateSaleIdentity";
 import { recordIngestRows, slugify } from "./ingestShared";
 
 /*
@@ -77,7 +82,7 @@ export function form1099SFact(input: Form1099SInput): { key: string; value: Form
   const formId = [
     input.box1,
     slugify(streetOf(input.box3 ?? "")) || "property",
-    ...(input.transferor === "spouse" ? ["spouse"] : []),
+    ...(input.transferor === "spouse" ? [SPOUSES_FORM] : []),
     slugify(input.accountNumber ?? ""),
   ];
   const filerSlug = slugify(input.filerSlug ?? "") || slugify(input.filer.name) || "filer";

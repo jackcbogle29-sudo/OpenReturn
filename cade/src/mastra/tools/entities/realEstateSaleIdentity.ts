@@ -23,6 +23,11 @@ const slugOf = (key: string) => key.split(".")[1] ?? "";
 /* The id of the sale that reports a form: real_estate_sale.<id>. */
 export const saleIdOfForm = (formKey: string): string => slugOf(realEstateSaleKeyForForm(formKey));
 
+/* The part of a form's id that says it is the spouse's (ingest-1099-s, transferor). */
+export const SPOUSES_FORM = "spouse";
+export const isSpousesForm = (formKey: string | undefined): boolean =>
+  formKey?.split(".").at(-1)?.split("-").includes(SPOUSES_FORM) === true;
+
 /* A rental's or a business's sale: the building's fact and the land's. */
 export const businessPropertyKeys = (saleId: string): [string, string] => [
   makeBusinessPropertySaleFactKey(`${saleId}-building`),

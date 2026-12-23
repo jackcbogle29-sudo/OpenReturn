@@ -10,7 +10,7 @@ import {
   type RentalFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
-import { refuse } from "./realEstateSaleIdentity";
+import { isSpousesForm, refuse } from "./realEstateSaleIdentity";
 import type { RealEstateSaleInput } from "./realEstateSaleSchema";
 
 /*
@@ -33,6 +33,12 @@ export function formsOf(
   }
   if (secondForm1099SKey !== undefined && form1099SKey === undefined) {
     refuse("secondForm1099SKey goes with form1099SKey: pass the only form as form1099SKey.");
+  }
+  /* Two copies of one form (the first reading and a corrected copy) would count the price twice. */
+  if (secondForm1099SKey !== undefined && ![form1099SKey, secondForm1099SKey].some(isSpousesForm)) {
+    refuse(
+      `Neither form was read as the spouse's. ${secondForm1099SKey} is the other spouse's form: ingest it again with transferor "spouse" and correctedCopyOf that key. It is a corrected copy or a second reading: ingest it again with correctedCopyOf ${form1099SKey}, and take back ${secondForm1099SKey}.`,
+    );
   }
   const recorded = getForm1099SFacts(facts);
   const forms = [form1099SKey, secondForm1099SKey]
