@@ -357,8 +357,9 @@ Each question has its source and the default the code uses now.
     kinds on one K-1, is unsupported. A publicly traded partnership is figured
     apart from Form 8582 (::b10): unsupported. Only box 1, 2 and 3 items and a
     section 1231 gain can be in the activity; another passive item (a box 10
-    loss, box 11, 12 or 13) is unsupported. A carried passive loss with no passive item this year (a
-    former passive activity, or one whose kind is not known) is unsupported.
+    loss, box 11, 12 or 13) is unsupported. A carried passive loss with no
+    passive item this year (a former passive activity, or one whose kind is not
+    known) is unsupported.
 36. **A basis loss and the passive limit.** The limits apply in order
     (irs-1040se-inst-2025::sec::special-rules-that-limit-losses::b02: "After
     applying the basis rules, the loss ... may be further reduced by the
@@ -386,8 +387,8 @@ Each question has its source and the default the code uses now.
     of line 6 stay in the code but are not reached: with a K-1, a line 6 that
     is used is a gap (item 43).
 39. **Partnership items with no route.** Box 20 codes A and B are Form 4952
-    amounts. Boxes 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
-    unrouted, each a named gap on Schedule E line 41, as the business-tax
+    amounts. Boxes 11 (other than code A), 12, 15, 17 and the rest of box 20
+    stay unrouted, each a named gap on Schedule E line 41, as the business-tax
     depth rule asks.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
     loss goes on one line; "each related item ... (including items of income

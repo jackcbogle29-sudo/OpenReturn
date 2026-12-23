@@ -7,8 +7,8 @@
 
 import type { StockBasisAdjustments } from "../../facts/index.js";
 import { isOilAndGasDepletion } from "./depletion.js";
-import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { roleOf } from "./itemTypes.js";
+import type { PassThroughEntity, PassThroughItem } from "./items.js";
 
 /* Box 17 codes whose property takes a credit that reduces stock basis (sections 50(c)(1) and (5)). */
 const INVESTMENT_CREDIT_PROPERTY: ReadonlyArray<string> = [

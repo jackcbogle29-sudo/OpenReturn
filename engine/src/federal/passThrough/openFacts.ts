@@ -1,8 +1,8 @@
 /*
  * The facts a K-1 waits on before its first loss limit (limits.ts): an amount
  * the K-1 prints only as "STMT", the activity of a section 1231 amount, and the
- * recorded sale of an interest the owner disposed of. Each would otherwise be read as 0, or left out, with no
- * question to the owner.
+ * recorded sale of an interest the owner disposed of. Each would otherwise be
+ * read as 0, left out or guessed, with no question to the owner.
  */
 
 import type { K1Form } from "../../facts/kinds/scheduleK1.js";

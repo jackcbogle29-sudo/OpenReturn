@@ -7,7 +7,8 @@
  * builds line 6 from AGI's parts and does not yet count every K-1 amount the
  * way irs-8582-inst-2025::sec::line-6::b01 asks (QUESTIONS.md item 43), and it
  * reads Schedule 1 line 4 and Form 1040 line 7a, which carry a passive rental's
- * (or a passive K-1's) Form 4797 amount that line 6 leaves out (irs-pub-925-2025::sec::rental-activities::b10).
+ * (or a passive K-1's) Form 4797 amount that line 6 leaves out
+ * (irs-pub-925-2025::sec::rental-activities::b10).
  * So line 6, the lines that read it (7 to 9, 11, Parts VI to IX) and Schedule
  * E's allowed rental loss are this gap rather than an amount from a blank. A
  * return with neither, or with no Part IV loss, is unchanged. The name stays
@@ -23,7 +24,7 @@ export const MAGI_WITH_K1_GAP =
   "Modified adjusted gross income (Form 8582 line 6) is not modeled for a return with both a rental real estate loss that takes the special allowance and a Schedule K-1.";
 
 export const MAGI_WITH_FORM_4797_GAP =
-  "Modified adjusted gross income (Form 8582 line 6) leaves out passive activity income and loss, and the engine does not take a passive rental's Form 4797 gain or loss back out of Schedule 1 line 4 and Form 1040 line 7a.";
+  "Modified adjusted gross income (Form 8582 line 6) leaves out passive activity income and loss, and the engine does not take a passive rental's or K-1's Form 4797 gain or loss back out of Schedule 1 line 4 and Form 1040 line 7a.";
 
 /* What the gap reads besides Form 8582's lines: the K-1s, the rentals' Form 4797 amounts and the MFS caution's answers. */
 export interface MagiGapInfo {
