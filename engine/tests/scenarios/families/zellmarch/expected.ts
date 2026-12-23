@@ -35,6 +35,8 @@ export const expected: FamilyExpected = {
      * Schedule B" (irs-1040sb-inst-2025::sec::general-instructions::b02). The order
      * is the documents'. Kestrel Row Bank is the new name of Marshgate Savings Bank:
      * one form, one row. Vellacott's $4,125 of Treasury interest is taxable here.
+     * The engine fills the 14 rows and makes no statement: the return shows neither
+     * Juniper Flat's $1,394 for Beatrix nor Vellacott's $4,296. No total is wrong.
      */
     "schedule-b.0.line.1_amount_1": [
       8092,
