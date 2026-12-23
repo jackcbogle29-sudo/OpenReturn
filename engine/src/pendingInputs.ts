@@ -1,11 +1,17 @@
 import type { FilingInfo } from "./filingInfo.js";
-import type { BaseFormField, EvaluatedForm } from "./types.js";
+import { resultGaps } from "./resultGaps.js";
+import type { BaseFormField, EvaluatedForm, GapRoot } from "./types.js";
 
 export interface PendingInputs {
   pendingDecisions: string[];
   pendingFacts: string[];
   /** Keys of the assumptions in use: each needs its fact before the return is ready to file. */
   pendingAssumptions: string[];
+  /**
+   * Why the engine could not figure the tax, the refund or the amount owed
+   * (resultGaps.ts). Empty while an input is pending: an answer can still settle it.
+   */
+  notHandled: GapRoot[];
 }
 
 export function pendingInputs(scenario: {
@@ -18,20 +24,26 @@ export function pendingInputs(scenario: {
   const { pendingDecisions, pendingFacts } = collectPending(scenario.forms.values());
   addPendingIdentityFacts(scenario.filingInfo, pendingFacts);
   scenario.factsWaitingForRate?.forEach((key) => pendingFacts.add(key));
-  return {
+  const pending = {
     pendingDecisions: Array.from(pendingDecisions).sort(),
     pendingFacts: Array.from(pendingFacts).sort(),
     pendingAssumptions: scenario.assumptionsInUse.map((assumption) => assumption.key).sort(),
   };
+  return { ...pending, notHandled: nothingToAsk(pending) ? resultGaps(scenario.forms) : [] };
 }
 
-/* Nothing pending: no decision, no fact and no assumption in use. A CPA still reviews. */
-export function readyToFile(pending: PendingInputs): boolean {
+/* No decision, no fact and no assumption in use is pending. */
+export function nothingToAsk(pending: Omit<PendingInputs, "notHandled">): boolean {
   return (
     pending.pendingDecisions.length === 0 &&
     pending.pendingFacts.length === 0 &&
     pending.pendingAssumptions.length === 0
   );
+}
+
+/* Nothing is pending and the engine figured the result. A CPA still reviews. */
+export function readyToFile(pending: PendingInputs): boolean {
+  return nothingToAsk(pending) && pending.notHandled.length === 0;
 }
 
 function collectPending(forms: Iterable<EvaluatedForm<BaseFormField>>): {

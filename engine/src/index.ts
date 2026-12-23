@@ -27,7 +27,7 @@ export {
 export type { DeductionsComparison, JurisdictionComparison } from "./deductions/compare.js";
 export type { DeductionsSummary } from "./deductions/evaluate.js";
 export type { ItemState, ItemStatus } from "./deductions/items.js";
-export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
+export { nothingToAsk, pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
 export type { AttachmentKind, RequiredAttachment } from "./requiredAttachments.js";
 export type { AnyFormField, BaseFormField, EngineDerivation, EvaluatedForm } from "./types.js";
