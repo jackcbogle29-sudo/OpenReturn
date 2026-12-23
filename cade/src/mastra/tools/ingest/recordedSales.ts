@@ -163,6 +163,7 @@ const HOW_TO_CALL_AGAIN = `Read the statement again, then call again. For each s
 - It is recorded and right: leave it out.
 - It corrects the recorded sale: add correctsTradeId with the recorded id to it.
 - It is another sale, which the statement lists besides the recorded one: pass additionalLots: true. When the rows have the same amounts, or the recorded one was replaced since, send all of them in that call, the recorded one too.
+- It is a sale in another account of the same broker: send that account's sales with an accountSlug of its own.
 Any other sale of this call counts as new. If it is a recorded sale whose security, sale date or quantity was wrong, add correctsTradeId with that sale's id to it.`;
 
 /*

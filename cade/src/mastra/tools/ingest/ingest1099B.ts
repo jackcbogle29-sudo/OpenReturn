@@ -18,8 +18,10 @@ export const MAX_TRADES_PER_CALL = 20;
  * names its sale, and a dropped corrects would add the corrected sale: the
  * schema lets it through, so that the call can say so.
  */
-function refuseCorrects(input: { trades: object[] }): void {
-  if (![input, ...input.trades].some((each) => "corrects" in each)) return;
+function refuseCorrects(
+  input: Record<string, unknown> & { trades: Record<string, unknown>[] },
+): void {
+  if (![input, ...input.trades].some((each) => each.corrects)) return;
   throw new Error(
     `Nothing was recorded. This tool takes no corrects: it corrects sale by sale. Call again without it, with only the sales that changed, and in each the correctsTradeId of the recorded sale it replaces. ${WHERE_IDS_ARE}`,
   );
@@ -43,7 +45,7 @@ export const ingest1099B = createTool({
       .boolean()
       .optional()
       .describe(
-        "True when the statement lists sales of this call besides the recorded ones they look like. Omit otherwise; an error says when a sale looks like a recorded one.",
+        "True when the statement lists sales of this call besides the recorded ones they look like. A statement with several sales of one security on one day needs it on each call after the first. Omit otherwise; an error says when a sale looks like a recorded one.",
       ),
   }),
   outputSchema: z.object({
