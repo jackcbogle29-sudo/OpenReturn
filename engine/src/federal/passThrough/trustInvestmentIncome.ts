@@ -6,7 +6,7 @@
  * already holds the K-1's interest (box 1), ordinary dividends (box 2a) and
  * other portfolio income (box 5), so only the part of code E above those is
  * new. A smaller code E takes nothing off: expenses are line 5's, not line
- * 4a's (QUESTIONS.md item 47). FTB 3526 line 4a names the same income
+ * 4a's (QUESTIONS.md, "Box 14 code E"). FTB 3526 line 4a names the same income
  * (ca-3526-inst-2025::sec::line-4a::b01).
  */
 

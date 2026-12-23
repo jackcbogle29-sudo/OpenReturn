@@ -254,6 +254,25 @@ describe("the two rate worksheets take the long-term carryover (box 11 code D)",
     expect(value("schedule-d.1.line.19_unrecaptured_sec1250_gain")).toBe(5500);
   });
 
+  it("follows example 2 of the regulation on the short-term loss", () => {
+    /*
+     * cfr-26-2025::sec::s1.642(h)-1::c-ex2: gains of 4,000 short-term and 6,000
+     * long-term, half of the trust's carryovers of 20,000 and 12,000. The
+     * short-term loss of 6,000 is left: 1,000 was deducted in 1966, 3,000 is now.
+     */
+    const { value } = trustReturn({
+      boxes: [
+        { box: "3", amount: 4000 },
+        { box: "4a", amount: 6000 },
+        { box: "11", code: "C", amount: 10000 },
+        { box: "11", code: "D", amount: 6000 },
+      ],
+    });
+    expect(value("schedule-d.0.line.5_net_short_term_passthrough")).toBe(-6000);
+    expect(value("schedule-d.0.line.12_net_long_term_passthrough")).toBe(0);
+    expect(value("schedule-d.1.line.21_allowable_loss")).toBe(3000);
+  });
+
   it("the short-term carryover alone goes on line 5 and files Schedule D", () => {
     const { value, files } = trustReturn({ boxes: [{ box: "11", code: "C", amount: 1200.4 }] });
     expect(files("schedule-d")).toBe(true);

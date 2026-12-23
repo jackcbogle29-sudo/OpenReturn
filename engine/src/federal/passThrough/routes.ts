@@ -20,7 +20,7 @@ import type { ItemType } from "./itemTypes.js";
  *   the two worksheets take the long-term one on a line of its own and
  *   California's goes on Schedule D (540) line 6, not line 2;
  * - schedule_d_line_18, schedule_d_line_19: the 28% rate gain and unrecaptured
- *   section 1250 gain worksheets (not modeled: unsupported there);
+ *   section 1250 gain worksheets;
  * - schedule_e_part_ii: Schedule E line 28 column (i) or (k);
  * - schedule_e_part_iii: Schedule E line 33 column (d) or (f);
  * - qbi: the section 199A statement on Form 8995 or 8995-A;
@@ -256,7 +256,7 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     backup_withholding: "form_1040_line_25c",
     // Schedule K-1 (Form 1041) 2025, page 2: box 14 code A, "Form 1040 or 1040-SR, line 2a" (QUESTIONS.md item 1)
     tax_exempt_interest: "form_1040_line_2a",
-    // Schedule K-1 (Form 1041) 2025, page 2: box 14 code E, "Form 4952, line 4a" (QUESTIONS.md item 47)
+    // Schedule K-1 (Form 1041) 2025, page 2: box 14 code E, "Form 4952, line 4a" (QUESTIONS.md, "Box 14 code E")
     investment_income: "form_4952_line_4a",
   },
 };
