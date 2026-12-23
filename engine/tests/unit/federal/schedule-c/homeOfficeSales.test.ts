@@ -109,8 +109,8 @@ describe("withForm4797Sales (schedule-c-F19)", () => {
       category: "capital_gains",
       value: {
         description: "main home",
-        dateAcquired: "2015-03-01",
-        dateSold: "2025-08-01",
+        dateAcquired: "03/01/2015",
+        dateSold: "08/01/2025",
         grossProceeds: 700000,
         basis: 400000,
         use: "main_home",
