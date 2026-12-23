@@ -43,7 +43,11 @@ layers, and each layer reads only the one before it.
    and K1, boxes 22 and 23) reads it as not printed. Its face prints no
    share of liabilities, so the Partner's Basis Worksheet asks the holding
    (`foreignLiabilitiesAtStart`, `foreignLiabilitiesAtEnd`) when it runs.
-4. **The loss limits** (`limits.ts`). Four pure stages in the order the law
+4. **The loss limits** (`limits.ts`). A K-1 with an open fact waits before the
+   first one (`openFacts.ts`): a box printed `STMT` whose line reads its
+   amount waits on the K-1, and an interest disposed of waits on the holding
+   until it names the recorded sales (`dispositionSaleKeys`) that add up to
+   its `gainOnDisposition`. Then four pure stages in the order the law
    sets: basis, at-risk, passive, excess business loss. Each takes the items
    still allowed and returns, for each K-1, the items it allows and the items
    it carries to next year, or why it waits or cannot decide. Portfolio items
@@ -80,6 +84,8 @@ layers, and each layer reads only the one before it.
 | 1120-S | box 16 code F foreign taxes | `schedule_3_line_1` | unsupported there: the credit comes from Schedule K-3, which the engine does not read; Form 7203 line 46 still takes it |
 | 1120-S | box 17 code V statement | `qbi` | one more business on Form 8995 or 8995-A (`qbi/`), its QBI scaled to the allowed loss |
 | 1120-S, 1065 | box 17 code AC, box 20 code AG: gross receipts for section 448(c) | `no_line` | none: it informs Form 8990 only |
+| 1120-S, 1065 | box 17 code AJ; box 6c and box 20 codes N, U, V, X, AA, AJ, AO, AX, AY (`information_only`) | `no_line` | none: for another kind of partner, or already in another box (QUESTIONS.md item 24). Code N makes the K-1 a gap when the partner's basis does not cover every loss |
+| 1120-S, 1065 | box 17 code U, box 20 code Y: net investment income statement | `form_8960_line_7` | unsupported there and on line 13: AGI is complete, the net investment income tax is not figured (`8960/modifications.ts`) |
 | 1065, 1120-S | box 13 code K excess business interest expense; box 20 codes AE and AF, box 17 codes AA and AB: excess taxable income and excess business interest income | `form_8990` | Form 8990 Schedule A or B (`section163j.ts`), with the carried amount in column (d) from the Form 8990 answers (`businessInterestLimit.ts`, `partnershipCarryforwards`, set on the entity by `items.ts`); none is deducted this year, and an amount treated as paid (column (h)) makes the K-1's Schedule E row a gap |
 | 1065 | box 1, boxes 2 and 3 | `schedule_e_part_ii` | Schedule E line 28: (h) passive income, (g) the passive loss Form 8582 allows, (k) or (i) for a business the partner materially participated in; an entire disposition with an overall loss in (g), its carried passive loss on a "PYA" row |
 | 1065 | boxes 4a, 4b, 4c guaranteed payments | `schedule_e_part_ii` | column (k); box 4c only for the part above 4a and 4b. Rentals and guaranteed payments next to box 1 go on separate line 28 rows that follow it, described in column (a) (irs-1040se-inst-2025::sec::line-28::b01) |
@@ -225,6 +231,10 @@ holds the owner's estimates and nothing changes.
   expenses, then each loss and deduction in proportion). A loss over the basis
   carries to next year by item, as Form 7203 does; once allowed, a carried
   nonpassive loss is a "PYA" row.
+- A business that trades securities or commodities for its owners' account
+  (the holding's `tradesFinancialInstruments`) is never passive, whoever works
+  in it (`businessIsPassive` in `k1Holding.ts`), and its income is net
+  investment income.
 - A passive partnership K-1 on Form 8582 (scenarios `tam`, `cadsuane`): a
   business the partner does not materially participate in, or a rental, is
   one Part V activity with its carried passive loss in column (c). Its passive
@@ -245,9 +255,12 @@ holds the owner's estimates and nothing changes.
   S corporation's carried basis loss uses; line 27 Yes. One with an overall
   gain is a Part V
   row with the gain in column (a). The holding gives the gain; the sale itself
-  is a Form 8949 row from a trade fact.
+  is a Form 8949 row from a trade fact, and the K-1 waits until the holding
+  names it.
 - Readers: Form 8960 keeps passive K-1 income in net investment income and
-  takes out only a materially participating partner's box 1 on line 4b; Form
+  takes out on line 4b a materially participating partner's box 1, and the
+  boxes 4a and 1 that are in the K-1's self-employment earnings (box 14 code
+  A, QUESTIONS.md item 31); Form
   8995 scales the statement's QBI to the allowed loss; Form 8582 line 6 counts
   Schedule E Part II's nonpassive columns.
 

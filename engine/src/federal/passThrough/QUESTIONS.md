@@ -195,13 +195,29 @@ Each question has its source and the default the code uses now.
     Default: Form 8960's must-file bound adds a positive code H; lines 7 and 13
     are unsupported when code H is not 0, and line 15 waits on line 13, so line
     17 never shows a tax it did not figure.
-24. **Items with no line.** Only the gross receipts for section 448(c) (S
-    corporation box 17 code AC, partnership box 20 code AG) route to
-    `no_line`: they help figure Form 8990
-    (irs-1120sk1-inst-2025::sec::box-17-other-information::b16). Excess taxable
-    income and excess business interest income (codes AA, AB; AE, AF) go on
-    Form 8990 "if you are required to file" it (::b15,
-    irs-1065k1-inst-2025::sec::part-xiii::b02), so they stay unrouted.
+24. **Items with no line.** Two types route to `no_line`, with an amount or
+    printed "STMT". The gross receipts for section 448(c) (S corporation box 17
+    code AC, partnership box 20 code AG) help figure Form 8990
+    (irs-1120sk1-inst-2025::sec::box-17-other-information::b16). The other,
+    `information_only`, is what an individual enters nowhere. After
+    irs-1065k1-inst-2025::sec:: the text of each is:
+    - box 6c, dividend equivalents "aren't reported on Form 1040"
+      (box-6c-dividend-equivalents::b01);
+    - code N, business interest expense, "for information only"
+      (box-20-other-information::b08; item 29 has the exception);
+    - code U, what is left of a section 743(b) adjustment (::b12): its effect on
+      income is box 11 code F or box 13 code V, each a gap;
+    - code V, for "a partner that's a tax-exempt organization" (::b13);
+    - code X, payment obligations that are part of item K1 (::b14);
+    - code AA, "included elsewhere in other income or deduction items" (::b20);
+    - code AJ, and S corporation box 17 code AJ, the gross amounts behind the
+      K-1's boxes, for Form 461 (part-xiii::b05): the engine figures Form 461
+      from the return's lines (item 12) and does not check them against it;
+    - codes AO, AX and AY, for a partner that is a publicly traded
+      partnership, a corporation or a foreign person (part-xiii::b07, ::b10, ::b11).
+    Code AR is not one of them. It gives "an IRA partner's unique EIN"
+    (part-xiii::b09): the partner is the IRA and the income is not its owner's,
+    so the K-1 is a gap that says to take it off the return.
 25. **Splitting an allowed amount between this year's item and a carried one.**
     Form 7203 Part III prorates each line's columns (a) plus (b) together
     (irs-7203-inst-2025::sec::part-iii::b01, ::b02). The routes need the two
@@ -244,7 +260,9 @@ Each question has its source and the default the code uses now.
     depletion (lines 6 and 13): no fact holds them. A K-1 that gives item K1
     at one end of the year only waits on the K-1 fact; neither end means no
     share of liabilities. Business interest expense (box 20 code N, line 4n and
-    line 15q), excess business interest expense (box 13 code K), a
+    line 15q) is left out while the basis covers every loss, and is a gap when
+    it does not or when a Form 7217 prints line 7 (decision passThrough-3).
+    Excess business interest expense (box 13 code K), a
     distribution other than cash (box 19 codes B to G), a distribution above
     basis (line 11b), nondeductible expenses above basis (line 12 column E)
     and a loss held back in the year the interest is sold are each a gap that
@@ -262,9 +280,9 @@ Each question has its source and the default the code uses now.
     K-1 items on Schedule E Part II columns (i) and (k) (nonpassive ordinary
     business income or loss, a "PYA" row included) of an owner who materially
     participated are a section 162 business that does not trade, so line 4b
-    takes them out: income negative, a loss positive. No fact marks a trading
-    entity; one would need its own answer. A partnership's self-employment
-    income (::special-rule-for-self-employed::b01) has no route yet. The
+    takes them out: income negative, a loss positive. The holding's
+    `tradesFinancialInstruments` marks a trading entity: its business income
+    stays in, and by itself files Form 8960 (item 47). The
     corpus has no rule on working capital for line 4b. Passive K-1 income (a
     trust's Part III column (d), a partnership's column (h)) stays in NII, and
     so does a partnership's rental, which is passive for every partner but a
@@ -276,8 +294,17 @@ Each question has its source and the default the code uses now.
     them in. The Form 8960 instructions in the corpus do not name guaranteed
     payments; line 4b removes income "taken into account in determining
     self-employment income" (irs-8960-inst-2025::sec::line-4b-adjustment-for-net-income-or-loss::b01),
-    which may cover box 4a but not box 4b. Default: a K-1 with guaranteed
-    payments makes line 4b a gap that names it.
+    which covers box 4a when the K-1 has self-employment earnings (box 14 code
+    A): a partner's amounts "should include the amount of net earnings from
+    self-employment reported on your Schedule K-1 (Form 1065)"
+    (::special-rule-for-self-employed::b01; cfr-26-2025::sec::s1.1411-9::a).
+    Default (`byEarnings` in `8960/lines.ts`): line 4b takes box 4a out then.
+    The same rule takes out box 1 of a partner who does not materially
+    participate (a general partner, some LLC members) when box 14 code A less
+    box 4a covers all of it: the K-1 prints one amount and does not say what is
+    in it. A box 1 it covers only in part, or a loss next to such earnings,
+    box 4b, a box 4c total above boxes 4a and 4b, and box 4a with no box 14
+    code A above 0 make line 4b a gap that names the K-1.
 32. **An entire disposition: which column.** With an overall loss the
     activity is not entered on Form 8582 and every loss is allowed
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
@@ -299,11 +326,17 @@ Each question has its source and the default the code uses now.
     allocable deduction" (irs-8960-inst-2025::sec::disposition-of-entire-interest::b01).
     Form 8582 line 6 still counts them (::b02 of the Form 8582 block above).
     The overall gain or loss needs the gain on the
-    sale, which no K-1 prints: the holding's `gainOnDisposition`. The engine
-    does not check it against the Form 8949 row, which is a trade fact with
-    the box F decision (no 1099-B reports a private sale). How Cade records a
-    sale with no 1099-B is open. A disposition with an overall gain is a Part
-    V row with the gain in column (a) (::b02, Example 1).
+    sale, which no K-1 prints: the holding's `gainOnDisposition`. The Form 8949
+    row, a trade fact (box C or F when no 1099-B reports the sale), puts that
+    gain on the return, so the K-1 waits on the holding until
+    `dispositionSaleKeys` names recorded sales whose column (h) adds up to it
+    (`openFacts.ts`). An interest bought at different times has a row for each
+    part. A gain of 0 needs no row. An S corporation shareholder who disposed
+    of all of the stock is asked the same, unless it went to a spouse. The gain
+    on a sale of part of the stock (`partialDisposal`) is not asked, so nothing
+    waits when its row is missing. How Cade records a sale with no 1099-B is
+    open. A disposition with an overall gain is a Part V row with the gain in
+    column (a) (::b02, Example 1).
 33. **The special allowance next to a K-1 loss.** Form 8582 line 9 needs
     modified AGI (line 6), which the limit stage, run from the facts, does
     not have. Default: when the return's Part IV rentals have a loss (line 1d)
@@ -354,10 +387,8 @@ Each question has its source and the default the code uses now.
     A trust's Part III column (f) income is still not added. These K-1 parts
     of line 6 stay in the code but are not reached: with a K-1, a line 6 that
     is used is a gap (item 43).
-39. **Partnership items with no route.** Box 6c dividend equivalents are not
-    reported on Form 1040 (irs-1065k1-inst-2025::sec::box-6c-dividend-equivalents::b01)
-    but share a type with other box 20 information, so they stay unrouted.
-    Box 7 royalties go on Schedule E line 4 (::box-7-royalties::b01), a Part I
+39. **Partnership items with no route.** Box 7 royalties go on Schedule E line
+    4 (irs-1065k1-inst-2025::sec::box-7-royalties::b01), a Part I
     column the engine fills from rental facts only. Box 14 goes on Schedule SE
     (irs-1040se-inst-2025::sec::domestic-partnerships::b02), which reads
     Schedule C only today. Box 20 codes A and B are Form 4952 amounts. Boxes
@@ -457,3 +488,23 @@ Each question has its source and the default the code uses now.
     amount. Default: the owner splits it by item in
     `carriedLosses.passiveByItem`, with the names of the carried basis losses;
     the parts add up to `passive`, which stays the total that every bound reads.
+47. **A fund that trades for its own account.** Its business is not passive for
+    any partner or shareholder: "treat such amounts as nonpassive"
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b18, item 3;
+    irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03, item 4;
+    cfr-26-2025::sec::s1.469-1t::e-6-i), and it is net investment income for
+    every one (usc-26-2025::sec::s1411::c-2, (B)). No K-1 box says that an
+    entity is one: the holding's `tradesFinancialInstruments` does, from the
+    statement or the fund's letter. Default: absent means no. A carried passive
+    loss of such a K-1 contradicts the answer and stays a gap (item 35).
+48. **A box printed "STMT".** The entity enters it "for those informational
+    items that can't be reported as a single dollar amount"
+    (irs-1065k1-inst-2025::sec::part-iii::b04), and the K-1 fact has no amount
+    for it. Default (`openFacts.ts`): the K-1 waits on its own key when the
+    item's line reads an amount, and none of its other items reach their lines
+    until the owner gives the statement's total. It does not wait for a
+    section 199A statement (its own fields), an item with no line, a box 16
+    amount of an S corporation that moves only basis (asked through the Form
+    7203 answers), a general business credit or a section 163(j) amount (each
+    form's own gap), or a net investment income statement. An item with no
+    route stays a gap.

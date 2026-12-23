@@ -2,7 +2,11 @@ import type { FormAccessor } from "../../defineForm.js";
 import type { K1NetIncomeSource } from "../../facts/index.js";
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
-import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
+import {
+  describeItem,
+  type PassThroughEntity,
+  type PassThroughItem,
+} from "../passThrough/items.js";
 import { RENTAL_TYPES, type ItemType } from "../passThrough/itemTypes.js";
 import { isPassiveItem } from "../passThrough/passiveActivity.js";
 import type { Receipt } from "../passThrough/receipts.js";
@@ -20,12 +24,6 @@ export const NIIT_THRESHOLDS: Record<string, number> = {
   qualifying_surviving_spouse: 250000,
   married_filing_separately: 125000,
 };
-
-const GUARANTEED_PAYMENTS: ReadonlyArray<ItemType> = [
-  "guaranteed_payment_services",
-  "guaranteed_payment_capital",
-  "guaranteed_payments_total",
-];
 
 /* Line 12: the form says "If zero or less, enter -0-". */
 export const netInvestmentIncome = (
@@ -72,9 +70,9 @@ export function section162Nonpassive(property: RentalProperty): boolean | undefi
  * tradesFinancialInstruments; usc-26-2025::sec::s1411::c-2). Only the box 1
  * business counts, and the net income a partnership's passive activity has
  * recharacterized as nonpassive (recharacterizedOutOfNii): a partnership's
- * other rentals are passive (column (h) or (g)) and stay in NII. A partner's
- * guaranteed payments are a gap: the corpus has no rule on them for line 4b
- * (QUESTIONS.md item 31).
+ * other rentals are passive (column (h) or (g)) and stay in NII. What a
+ * partner's self-employment earnings take in comes out too (byEarnings), a
+ * guaranteed payment on a row of its own; the gap names an item no rule places.
  */
 export function nonpassiveK1Adjustments(
   receipt: Receipt | undefined,
@@ -82,17 +80,17 @@ export function nonpassiveK1Adjustments(
   if (receipt === undefined) return [];
   if (receipt.kind === "unsupported") return unsupported(receipt.reason);
   if (receipt.kind === "waiting") return undefined;
-  const guaranteed = receipt.items.filter(({ item }) => GUARANTEED_PAYMENTS.includes(item.type));
-  if (guaranteed.length > 0) {
-    const names = [...new Set(guaranteed.map(({ entity }) => entity.name))].join(", ");
+  const unknown = receipt.items.filter(({ entity, item }) => placeOf(entity, item) === "unknown");
+  if (unknown.length > 0) {
+    const names = unknown.map(({ entity, item }) => `${entity.name}, ${describeItem(item)}`);
     return unsupported(
-      `${names}: whether a partner's guaranteed payments are net investment income (Form 8960 line 4b) is not modeled.`,
+      `${names.join("; ")}: whether it is net investment income (Form 8960 line 4b) is not modeled: only guaranteed payments for services, and all of a partner's ordinary business income, come out with the self-employment earnings in box 14 code A.`,
     );
   }
   const rows = new Map<string, number[]>();
   for (const { entity, item } of receipt.items) {
-    if (!outOfNii(entity, item)) continue;
-    const row = `${entity.key}:${item.fromPriorYear === true}`;
+    if (placeOf(entity, item) !== "out") continue;
+    const row = `${entity.key}:${isServicePayment(item)}:${item.fromPriorYear === true}`;
     rows.set(row, [...(rows.get(row) ?? []), item.amount ?? 0]);
   }
   return [...rows.values()]
@@ -127,7 +125,7 @@ function recharacterizedOutOfNii(entity: PassThroughEntity, item: PassThroughIte
   return activityItem && !isPassiveItem(entity, item);
 }
 
-/* A K-1 item that line 4b takes out of NII. */
+/* A K-1 item that line 4b takes out of NII whatever the K-1's self-employment earnings. */
 function outOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (entity.holding?.tradesFinancialInstruments === true || item.passiveCarryover === true) {
     return false;
@@ -135,6 +133,45 @@ function outOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
   const business =
     entity.holding?.materiallyParticipated === true && item.type === "ordinary_business_income";
   return business || recharacterizedOutOfNii(entity, item);
+}
+
+/* What line 4b does with a K-1 item that line 4a took in: "unknown" is the gap. */
+type Place = "in" | "out" | "unknown";
+
+const placeOf = (entity: PassThroughEntity, item: PassThroughItem): Place =>
+  outOfNii(entity, item) ? "out" : byEarnings(entity, item);
+
+const isServicePayment = (item: PassThroughItem) => item.type === "guaranteed_payment_services";
+
+/*
+ * A partner's guaranteed payments, and the business income that would stay in
+ * NII (a passive or a trading business), next to the K-1's self-employment
+ * earnings (box 14 code A). NII "doesn't include any item taken into account in
+ * determining self-employment income subject to tax under section 1401(b)",
+ * and a partner's amounts "should include the amount of net earnings from
+ * self-employment reported on your Schedule K-1 (Form 1065)"
+ * (irs-8960-inst-2025::sec::special-rule-for-self-employed::b01;
+ * ::line-4b-adjustment-for-net-income-or-loss::b01, "a section 1411 trade or
+ * business that's taken into account in determining self-employment income";
+ * cfr-26-2025::sec::s1.1411-9::a). The K-1 prints the earnings as one amount:
+ * they hold the payments for services (box 4a) first, and box 1 with the rest
+ * when the rest covers all of it. A part of box 1, a loss, a payment for
+ * capital (box 4b) and a total (box 4c) above boxes 4a and 4b are not placed.
+ */
+function byEarnings(entity: PassThroughEntity, item: PassThroughItem): Place {
+  const amountOf = (type: ItemType) =>
+    sum(...entity.items.filter((each) => each.type === type).map((each) => each.amount));
+  const earnings = amountOf("self_employment_earnings");
+  const services = amountOf("guaranteed_payment_services");
+  const amount = item.amount ?? 0;
+  if (isServicePayment(item)) return earnings > 0 ? "out" : "unknown";
+  if (item.type === "guaranteed_payment_capital") return "unknown";
+  if (item.type === "guaranteed_payments_total") {
+    return amount > services + amountOf("guaranteed_payment_capital") ? "unknown" : "in";
+  }
+  const rest = earnings - services;
+  if (item.type !== "ordinary_business_income" || rest === 0) return "in";
+  return amount > 0 && rest >= amount ? "out" : "unknown";
 }
 
 /* Nonpassive properties whose section 162 answer is missing: Cade asks for the property again. */
