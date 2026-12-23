@@ -66,6 +66,18 @@ export function receivedAt(routed: ReadonlyArray<RoutedEntity>, route: Route): R
   return { kind: "received", items };
 }
 
+/* Several routes that one line adds: a K-1 that stopped or waits on any of them holds the line. */
+export function joinReceipts(...receipts: Receipt[]): Receipt {
+  const reasons = receipts.flatMap((each) => (each.kind === "unsupported" ? [each.reason] : []));
+  if (reasons.length > 0) return { kind: "unsupported", reason: [...new Set(reasons)].join(" ") };
+  const factKeys = receipts.flatMap((each) => (each.kind === "waiting" ? each.factKeys : []));
+  if (factKeys.length > 0) return { kind: "waiting", factKeys: [...new Set(factKeys)] };
+  return {
+    kind: "received",
+    items: receipts.flatMap((each) => (each.kind === "received" ? each.items : [])),
+  };
+}
+
 /* A received item's signed amount; a statement-only item adds nothing. */
 const itemAmount = (received: ReceivedItem) => received.item.amount ?? 0;
 

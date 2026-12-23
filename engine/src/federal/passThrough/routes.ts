@@ -15,6 +15,10 @@ import type { ItemType } from "./itemTypes.js";
  * - dividend_list: one more payer row on Schedule B line 5, and Form 1040 line 3b;
  * - qualified_dividends: Form 1040 line 3a, and the tax worksheet that reads it;
  * - schedule_d_line_5, schedule_d_line_12: net short-term and long-term gain;
+ * - schedule_d_line_5_carryover, schedule_d_line_12_carryover: an ended trust's
+ *   unused capital loss, on the same two lines. Apart from the gains, because
+ *   the two worksheets take the long-term one on a line of its own and
+ *   California's goes on Schedule D (540) line 6, not line 2;
  * - schedule_d_line_18, schedule_d_line_19: the 28% rate gain and unrecaptured
  *   section 1250 gain worksheets (not modeled: unsupported there);
  * - schedule_e_part_ii: Schedule E line 28 column (i) or (k);
@@ -22,7 +26,15 @@ import type { ItemType } from "./itemTypes.js";
  * - qbi: the section 199A statement on Form 8995 or 8995-A;
  * - schedule_a_line_11: a cash charitable contribution, with the return's own
  *   cash gifts (another kind of contribution is unsupported there);
+ * - schedule_a_line_16: a beneficiary's estate tax deduction;
+ * - schedule_a_excess_deductions: an ended trust's itemized deductions, each on
+ *   the Schedule A line its statement names (schedule-a/trustDeductions.ts);
  * - form_1040_line_2a: tax-exempt interest;
+ * - form_1040_line_25c: backup withholding, with a copy of the K-1 attached;
+ * - form_1040_line_26: estimated tax a trust paid for the beneficiary, which
+ *   Form 2210 counts on January 15, 2026 (2210/payments.ts);
+ * - form_4952_line_4a: a trust's net investment income, for the part that line
+ *   4a does not have yet (4952/otherIncome.ts);
  * - form_7203: an item that only moves the shareholder's basis (Form 7203);
  * - partner_basis: an item that only moves the partner's basis (the Partner's
  *   Basis Worksheet, partnerBasis.ts);
@@ -60,13 +72,20 @@ export type Route =
   | "qualified_dividends"
   | "schedule_d_line_5"
   | "schedule_d_line_12"
+  | "schedule_d_line_5_carryover"
+  | "schedule_d_line_12_carryover"
   | "schedule_d_line_18"
   | "schedule_d_line_19"
   | "schedule_e_part_ii"
   | "schedule_e_part_iii"
   | "qbi"
   | "schedule_a_line_11"
+  | "schedule_a_line_16"
+  | "schedule_a_excess_deductions"
   | "form_1040_line_2a"
+  | "form_1040_line_25c"
+  | "form_1040_line_26"
+  | "form_4952_line_4a"
   | "form_7203"
   | "partner_basis"
   | "schedule_3_line_1"
@@ -128,6 +147,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     business_credit: "form_3800",
     // irs-1120sk1-inst-2025::sec::box-13-credits::b05: code H, "Report these taxes on Schedule 3 (Form 1040) ... line 13a"
     undistributed_capital_gains_credit: "schedule_3_line_13a",
+    // irs-1120sk1-inst-2025::sec::box-13-credits::b06: code O, "the total you enter on Form 1040 or 1040-SR, line 25c"
+    backup_withholding: "form_1040_line_25c",
   },
   "1065": {
     // irs-1065k1-inst-2025::sec::income-loss::b01, ::b02: column (h), (k), (g) or (i) by participation
@@ -188,6 +209,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     business_credit: "form_3800",
     // irs-1065k1-inst-2025::sec::box-15-credits::b04: code H, "Report these taxes on Schedule 3 (Form 1040), Part II, line 13a"
     undistributed_capital_gains_credit: "schedule_3_line_13a",
+    // irs-1065k1-inst-2025::sec::box-15-credits::b07: code O, "the total you enter on Form 1040 or 1040-SR, line 25c"
+    backup_withholding: "form_1040_line_25c",
   },
   "1041": {
     // irs-1041k1-inst-2025::sec::box-1-interest-income::b01
@@ -220,6 +243,21 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     amt_item: "form_6251",
     // irs-1041k1-inst-2025::sec::box-11-code-a-excess-deductions-on::b01: "Report this amount on Schedule 1 (Form 1040), Part II, line 24k"
     section_67e_termination_deduction: "schedule_1_line_24k",
+    // irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01: "on the applicable line of Schedule A (Form 1040)"
+    termination_deduction: "schedule_a_excess_deductions",
+    // irs-1041k1-inst-2025::sec::box-11-codes-c-and-d-unused-capital-loss::b01: code C on line 5, code D on line 12
+    short_term_loss_carryover: "schedule_d_line_5_carryover",
+    long_term_loss_carryover: "schedule_d_line_12_carryover",
+    // irs-1041k1-inst-2025::sec::box-10-estate-tax-deduction-including-certain::b01: "line 16 of Schedule A (Form 1040)"
+    estate_tax_deduction: "schedule_a_line_16",
+    // irs-1041k1-inst-2025::sec::box-13-credits-and-credit-recapture::b01; irs-1040se-inst-2025::sec::part-iii::b02: "line 26"
+    estimated_tax_payment: "form_1040_line_26",
+    // irs-1041k1-inst-2025::sec::note-form-1041-t-allocation-of-estimated-tax-payments-to::b01: "line 25c"
+    backup_withholding: "form_1040_line_25c",
+    // Schedule K-1 (Form 1041) 2025, page 2: box 14 code A, "Form 1040 or 1040-SR, line 2a" (QUESTIONS.md item 1)
+    tax_exempt_interest: "form_1040_line_2a",
+    // Schedule K-1 (Form 1041) 2025, page 2: box 14 code E, "Form 4952, line 4a" (QUESTIONS.md item 47)
+    investment_income: "form_4952_line_4a",
   },
 };
 

@@ -79,7 +79,14 @@ export const ITEM_TYPES = {
   section_67e_termination_deduction: deduction(
     "excess deduction on termination (section 67(e) expenses)",
   ),
-  capital_loss_carryover: deduction("capital loss carryover"),
+  /*
+   * An ended trust's unused capital loss (box 11 codes C and D), a capital loss
+   * of the beneficiary: "The net operating loss carryover and the capital loss
+   * carryover are the same in the hands of a beneficiary as in the estate or
+   * trust" (cfr-26-2025::sec::s1.642(h)-1::b).
+   */
+  short_term_loss_carryover: deduction("short-term capital loss carryover", true),
+  long_term_loss_carryover: deduction("long-term capital loss carryover", true),
   net_operating_loss_carryover: deduction("net operating loss carryover"),
   self_employment_earnings: kind("net earnings (loss) from self-employment", "information"),
   gross_farming_fishing_income: kind("gross farming or fishing income", "information"),
@@ -137,6 +144,21 @@ export type ItemType = keyof typeof ITEM_TYPES;
 export const RENTAL_TYPES: ReadonlyArray<ItemType> = [
   "net_rental_real_estate_income",
   "other_net_rental_income",
+];
+
+/*
+ * A trust K-1's deductions that no activity gave the beneficiary, so neither
+ * the at-risk nor the passive rules read them: the ended trust's own excess
+ * deductions, on Schedule 1 line 24k
+ * (irs-1041k1-inst-2025::sec::box-11-code-a-excess-deductions-on::b01) and
+ * Schedule A (::box-11-code-b-excess-deductions-on::b01), and the deduction for
+ * the estate tax on income in respect of a decedent
+ * (::box-10-estate-tax-deduction-including-certain::b01).
+ */
+export const TRUST_OWN_DEDUCTIONS: ReadonlyArray<ItemType> = [
+  "section_67e_termination_deduction",
+  "termination_deduction",
+  "estate_tax_deduction",
 ];
 
 export function roleOf(type: ItemType): ItemRole {

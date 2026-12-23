@@ -32,7 +32,15 @@ function entityFor(form: K1Form, row: BoxRow, amount: number): PassThroughEntity
     form,
     entityName: `Row ${row.box} ${row.code ?? ""} Co.`,
     entityEin: "00-0000000",
-    boxes: [{ box: row.box, code: row.code, amount }],
+    boxes: [
+      {
+        box: row.box,
+        code: row.code,
+        amount,
+        // Box 11 code B: the trust's statement says which Schedule A line it is for.
+        ...(row.type === "termination_deduction" ? { kind: "real_estate_tax" } : {}),
+      },
+    ],
     ...(row.type === "section_199a_information" ? { section199A: STATEMENT } : {}),
   } as K1FactValue;
   const holding: K1HoldingFactValue = {
@@ -133,7 +141,7 @@ describe("the box tables", () => {
 
   it("maps a box or code the table does not know to not_modeled, never to nothing", () => {
     expect(rowFor(BOX_TABLES["1120-S"], "17", "W").type).toBe("not_modeled");
-    expect(rowFor(BOX_TABLES["1041"], "14", "A").type).toBe("not_modeled");
+    expect(rowFor(BOX_TABLES["1041"], "14", "N").type).toBe("not_modeled");
     expect(rowFor(BOX_TABLES["1065"], "99", undefined).label).toBe("box 99");
   });
 
@@ -187,6 +195,7 @@ describe("the box tables", () => {
       "1120-S box 12 code F (charitable_contribution)",
       "1120-S box 12 code G (charitable_contribution)",
       "1120-S box 13 code H (undistributed_capital_gains_credit)",
+      "1120-S box 13 code O (backup_withholding)",
       "1120-S box 16 code A (tax_exempt_interest)",
       "1120-S box 16 code B (other_tax_exempt_income)",
       "1120-S box 16 code C (nondeductible_expenses)",
@@ -224,6 +233,7 @@ describe("the box tables", () => {
       "1065 box 14 code B (gross_farming_fishing_income)",
       "1065 box 14 code C (gross_nonfarm_income)",
       "1065 box 15 code H (undistributed_capital_gains_credit)",
+      "1065 box 15 code O (backup_withholding)",
       "1065 box 18 code A (tax_exempt_interest)",
       "1065 box 18 code B (other_tax_exempt_income)",
       "1065 box 18 code C (nondeductible_expenses)",
@@ -251,9 +261,17 @@ describe("the box tables", () => {
       "1041 box 6 (ordinary_business_income)",
       "1041 box 7 (net_rental_real_estate_income)",
       "1041 box 8 (other_net_rental_income)",
+      "1041 box 10 (estate_tax_deduction)",
       "1041 box 11 code A (section_67e_termination_deduction)",
+      "1041 box 11 code B (termination_deduction)",
+      "1041 box 11 code C (short_term_loss_carryover)",
+      "1041 box 11 code D (long_term_loss_carryover)",
       ..."ABCDEFGHIJ".split("").map((code) => `1041 box 12 code ${code} (amt_item)`),
+      "1041 box 13 code A (estimated_tax_payment)",
+      "1041 box 13 code B (backup_withholding)",
+      "1041 box 14 code A (tax_exempt_interest)",
       "1041 box 14 code B (foreign_tax_paid)",
+      "1041 box 14 code E (investment_income)",
       "1041 box 14 code H (net_investment_income)",
       "1041 box 14 code I (section_199a_information)",
     ]);
