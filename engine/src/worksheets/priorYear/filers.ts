@@ -11,6 +11,11 @@ import type { FilingStatus } from "../../values.js";
  */
 export type FilersChange = "none" | "separated" | "widowed" | "joined" | "remarried";
 
+/* Who filed last year, and how. */
+type LastYearsFilers = Partial<
+  Pick<PriorYearForm1040FactValue, "filingStatus" | "taxpayer" | "spouse">
+>;
+
 /* What this pass reads of this year's return. */
 export type ThisYearsFilers = Pick<
   BaseFilingInfo,
@@ -48,7 +53,7 @@ export function marksOf({ firstName, ssn }: { firstName?: string; ssn?: string }
  * not; with neither found, it is another couple's return.
  */
 export function formerSpouse(
-  last: PriorYearForm1040FactValue | undefined,
+  last: LastYearsFilers | undefined,
   now: ThisYearsFilers,
 ): PriorYearPersonInfo | undefined {
   if (last?.filingStatus !== JOINT || now.filingStatus !== JOINT) return undefined;
@@ -62,10 +67,7 @@ export function formerSpouse(
   return couple.length === 2 && gone.length === 1 ? gone[0] : undefined;
 }
 
-export const filersOf = (
-  last: PriorYearForm1040FactValue | undefined,
-  now: ThisYearsFilers,
-): FilersChange =>
+export const filersOf = (last: LastYearsFilers | undefined, now: ThisYearsFilers): FilersChange =>
   formerSpouse(last, now) ? "remarried" : filersChange(last?.filingStatus, now.filingStatus);
 
 /* Last year's return was joint, and one of the two is not on this one: each keeps what is their own. */
