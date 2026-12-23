@@ -7,10 +7,7 @@
  * in the comment next to it.
  */
 
-import { PDFDocument } from "@cantoo/pdf-lib";
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { evaluateForm } from "../../../../src/engine.js";
 import {
   isK1FactKey,
   isK1HoldingFactKey,
@@ -27,10 +24,7 @@ import {
   type W2FactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
-import type { EvaluatedScenario } from "../../../../src/index.js";
-import { catalog, getFormSpec } from "../../../../src/registry.js";
-import { renderFormCopies } from "../../../../src/render/renderCopies.js";
-import { blankPdfPath } from "../../../helpers/formPaths.js";
+import { laterCopy, pagesOf } from "../../../helpers/laterCopies.js";
 import { scenarioHarness } from "../../../helpers/scenarioHarness.js";
 import { cadsuaneScenario as base } from "../../../scenarios/synthetic/cadsuane/index.js";
 
@@ -72,40 +66,6 @@ const box1 = (amounts: number[]) =>
   amounts.flatMap((amount, index) => partnership(index + 1, [{ box: "1", amount }]));
 
 const evaluate = (facts: TaxFactRow[]) => harness.evaluate([...own, ...facts]);
-
-/* A line of a later copy, evaluated as render/renderCopies.ts does. */
-function laterCopy({ filingInfo, ctx, forms }: EvaluatedScenario, formId: string, index: number) {
-  const others = [...forms].filter(([id]) => id !== formId);
-  const { fields } = evaluateForm(
-    formId,
-    { ...ctx, filingInfo: getFormSpec(formId).copies?.select(filingInfo, index) },
-    catalog,
-    {
-      fieldResults: new Map(
-        others.flatMap(([, form]) => form.fields.map((each) => [each.fieldId, each.result])),
-      ),
-      formMustFiles: new Map([...forms].map(([id, form]) => [id, form.mustFile])),
-      settling: true,
-    },
-  );
-  return (id: string) => {
-    const found = fields.find((each) => each.fieldId === `${formId}.${id}`)?.result;
-    return found?.ok ? found.value : undefined;
-  };
-}
-
-async function pagesOf(result: EvaluatedScenario, formId: string): Promise<number> {
-  const spec = getFormSpec(formId);
-  const { pdfBytes } = await renderFormCopies({
-    spec,
-    form: result.forms.get(formId)!,
-    ctx: result.ctx,
-    catalog,
-    blankPdfBytes: await readFile(blankPdfPath({ relativeDir: spec.relativeDir, taxYear: 2025 })),
-    forms: result.forms,
-  });
-  return (await PDFDocument.load(pdfBytes)).getPageCount();
-}
 
 describe("a K-1 with nothing for Schedule E", () => {
   it("six funds with $100 of interest each: no Schedule E, and AGI has the $600", () => {
