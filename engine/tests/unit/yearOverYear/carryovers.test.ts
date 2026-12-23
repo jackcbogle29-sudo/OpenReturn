@@ -67,6 +67,7 @@ describe("what last year's return carries over", () => {
 
   it("keeps the held-back losses of a rental and a K-1 of one name apart", () => {
     const entityName = "12 Oak Street";
+    const k1 = { form: "1065", entityName, entityEin: "00-0000103", boxes: [] };
     const years: TwoYears = {
       last: {
         entityCarryovers: {
@@ -76,7 +77,7 @@ describe("what last year's return carries over", () => {
       },
       facts: [
         ["rental", "rental.property.oak", { address: { street: entityName } }],
-        ["k1", makePartnershipK1FactKey("oak"), { entityName }],
+        ["k1", makePartnershipK1FactKey("oak"), k1],
       ],
     };
     expect(asked(years)).toEqual([

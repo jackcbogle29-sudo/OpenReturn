@@ -71,8 +71,10 @@ function divisionWarnings(
  * while the filing status is undecided the amounts are used whole.
  *
  * DECISION (2026-12-22, by the author, priorYear-1): last year's return was joint and
- * this year's is not. An amount that one of the spouses carries stays off this return
- * until this filer's share is stated: each is a pending fact, and a stated 0 counts.
+ * this year's is not, or is joint with another spouse (filers.ts). An amount that one of
+ * the spouses carries stays off this return until this filer's share is stated: each
+ * that a form of this return reads (amountsRead.ts) is a pending fact, and a stated 0
+ * counts.
  * Every text divides by figures of each spouse that a joint return does not print. A
  * capital loss "can be deducted only on the return of the spouse who actually had the
  * loss" (irs-1040sd-inst-2025::sec::capital-loss-carryover-worksheet-lines-6-and-14::b01);
