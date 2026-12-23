@@ -104,7 +104,10 @@ export const tamsinger = defineFamily(
         },
       ],
       ["other", "nol.carryovers", []],
-      /* It would go to 2024, a year with no tax to give back. */
+      /*
+       * It could go back only to years with a gain on futures, and the restaurant's
+       * loss left no tax in those to give back.
+       */
       ["capital_gains", "capital_gains.form_6781_loss_carryback", { elects: false }],
     ],
     answersWhenAsked: [["other", "nol.carryovers", [LOSS_LEFT]]],
