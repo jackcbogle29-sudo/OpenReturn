@@ -292,6 +292,17 @@ describe("the rules find", () => {
 describe("the rules pass", () => {
   it.each<[string, (family: Family) => void]>([
     [
+      "a job in Texas before a move to California",
+      (it) => {
+        it.address = {
+          lastYear: TEXAS,
+          thisYear: { ...TEXAS, city: "Fresno", state: "CA", zip: "93704" },
+        };
+        const none = { box14: undefined, box15: undefined, box16: undefined, box17: undefined };
+        boxes(it, "marrowfield", none);
+      },
+    ],
+    [
       "a W-2 whose reason stands in box 14",
       (it) =>
         boxes(it, "delverton", {

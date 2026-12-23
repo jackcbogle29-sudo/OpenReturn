@@ -59,7 +59,8 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
   const deferred = ofCodes(DEFERRALS.filter((code) => !ROTH.includes(code)));
   const limit = deferralLimit(ageIn(personOf(family, source), year), year);
   const cappedPay = Math.min(box5, socialSecurityCap);
-  const livesIn = inYear(family.address, year).state;
+  /* This year's address is the one after a move: a job before it can be in the other state. */
+  const homes = [inYear(family.address, "lastYear").state, inYear(family.address, year).state];
   const states = [box15, ...moreStates.map((state) => state.box15)].filter(Boolean) as string[];
   return broken([
     [isNear(box4, socialSecurityTax(box3 + box7)), "box 4 is not 6.2% of boxes 3 and 7"],
@@ -90,8 +91,9 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
       `${box15} has no tax on wages: leave boxes 15 to 17 out (no \`state\` in pay())`,
     ],
     [
-      NO_WAGE_TAX.includes(livesIn) || states.length > 0,
-      `boxes 15 to 17 are blank, and the family lives in ${livesIn}`,
+      homes.some((home) => NO_WAGE_TAX.includes(home)) ||
+        states.some((state) => !NO_WAGE_TAX.includes(state)),
+      `boxes 15 to 17 name no state that taxes wages, and the family lives in ${homes[1]}`,
     ],
   ]);
 }
