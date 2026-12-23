@@ -23,3 +23,6 @@ export const makeYearOverYearAnswerKey = (itemId: string): string => `year_over_
 
 /* The change that asks for this filer's share of a joint return's amounts (DECISION priorYear-1). */
 export const JOINT_SPLIT_ITEM_ID = "household.joint_split";
+
+/* The change that asks whether last year's return is this taxpayer's. Until they say so, nothing of it is used. */
+export const ANOTHER_PERSON_ITEM_ID = "household.another_person";

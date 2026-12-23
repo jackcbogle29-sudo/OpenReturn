@@ -114,6 +114,27 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
     expect(derivedFacts.map((fact) => fact.key)).toContain(PRIOR_YEAR_KEYS.federalAgi);
   });
 
+  it("uses nothing of another person's return until the taxpayer says that it is theirs", () => {
+    const delphine = { firstName: "Delphine", lastName: "Okoro", ssn: "400-00-0999" };
+    const ari = { firstName: "Ari", lastName: "Okoro", ssn: "400-00-0998" };
+    const answered = (outcome?: string) =>
+      evaluate("single", {
+        stored: [form1040({ taxpayer: delphine, spouse: ari }), ...LAST_YEAR.slice(1)],
+        facts: outcome ? [stated("year_over_year.household.another_person", { outcome })] : [],
+      });
+    const withNone = pendingFacts(evaluate("single", { stored: [] }));
+    for (const scenario of [answered(), answered("not_sure")]) {
+      expect(pendingFacts(scenario)).toEqual(withNone);
+      expect(line26(scenario)).toBeUndefined();
+      const { derivedFacts, warnings } = priorYearWorkpaper(scenario);
+      expect(derivedFacts).toEqual([]);
+      expect(warnings).toEqual([
+        "The return on file is for another person, so nothing of it is used.",
+      ]);
+    }
+    expect(pendingFacts(answered("expected"))).toEqual(waiting);
+  });
+
   it("takes each stated share, 0 included, and stops asking", () => {
     const facts = waiting.map((key, index) => stated(key, index * 1_000));
     const scenario = evaluate("single", { facts });
@@ -345,6 +366,15 @@ describe("the facts derived when the filers changed", () => {
     );
     expect(valueOf(resolved, CA_NOL_KEYS.priorYearCarryovers)).toEqual([
       { ...californian, carryoverFrom2024: 3_000 },
+    ]);
+  });
+
+  it("uses nothing of a return for another year: its refund went to that year's tax", () => {
+    const stored = [form1040({ returnYear: 2023, filingStatus: "single" }), ...LAST_YEAR.slice(1)];
+    const { derived, warnings } = resolvePriorYearFacts(stored, { filingStatus: "single" });
+    expect(derived).toEqual([]);
+    expect(warnings).toEqual([
+      "The return on file is for 2023, not for 2024, so nothing of it is used.",
     ]);
   });
 

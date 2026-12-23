@@ -1,7 +1,13 @@
 /* How last year's filers became this year's (DECISION priorYear-1). */
 
 import type { BaseFilingInfo } from "../../baseFilingInfo.js";
-import type { PriorYearForm1040FactValue, PriorYearPersonInfo } from "../../facts/index.js";
+import {
+  ANOTHER_PERSON_ITEM_ID,
+  makeYearOverYearAnswerKey,
+  type PriorYearForm1040FactValue,
+  type PriorYearPersonInfo,
+  type YearOverYearAnswerFactValue,
+} from "../../facts/index.js";
 import type { FilingStatus } from "../../values.js";
 
 /*
@@ -45,6 +51,36 @@ export function marksOf({ firstName, ssn }: { firstName?: string; ssn?: string }
   const name = (firstName ?? "").trim().toLowerCase().split(/[\s-]/)[0]!;
   const digits = (ssn ?? "").replace(/\D/g, "").slice(-4);
   return [name, ...(digits.length === 4 ? [digits] : [])];
+}
+
+/*
+ * Nobody on last year's return is on this one, by name or by number: the wrong
+ * file, unless the taxpayer said that it is theirs. A joint return can list
+ * either spouse first, and a page can mask a number: then nothing is decided.
+ */
+export function isAnotherPersons(
+  last: LastYearsFilers | undefined,
+  now: ThisYearsFilers,
+  fact: (key: string) => unknown,
+): boolean {
+  const answer = fact(makeYearOverYearAnswerKey(ANOTHER_PERSON_ITEM_ID)) as
+    YearOverYearAnswerFactValue | undefined;
+  const filers = [
+    { firstName: now.taxpayerFirstName, ssn: now.taxpayerSSN },
+    { firstName: now.spouseFirstName, ssn: now.spouseSSN },
+  ];
+  const marks = filers.filter(({ firstName }) => firstName).flatMap(marksOf);
+  const isOther = (person: PriorYearPersonInfo) => {
+    const [name, number] = marksOf(person);
+    return Boolean(name && number) && !marks.includes(name!) && !marks.includes(number!);
+  };
+  const couple = [last?.taxpayer, last?.spouse].filter((person) => person !== undefined);
+  return (
+    answer?.outcome !== "expected" &&
+    marks.length >= 2 &&
+    last?.taxpayer !== undefined &&
+    couple.every(isOther)
+  );
 }
 
 /*

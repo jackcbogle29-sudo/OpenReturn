@@ -39,6 +39,7 @@ export {
   computeCapitalLossCarryoverFrom2024,
   computePriorYearCaTax,
   computePriorYearFederalTax,
+  marksOf,
   priorYearWorkpaper,
   resolvePriorYearFacts,
   type CapitalLossCarryoverResult,

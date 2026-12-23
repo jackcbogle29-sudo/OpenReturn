@@ -14,6 +14,7 @@ import {
 import type { TriagedPage } from "../../../../src/mastra/workflows/ingestPriorReturn/schemas";
 import {
   buildPriorYearTaxFacts,
+  formsLeftBehind,
   type FactCollector,
 } from "../../../../src/mastra/workflows/ingestPriorReturn/toFacts";
 import { addRecurringSources } from "../../../../src/mastra/workflows/ingestPriorReturn/toFactsSecondary";
@@ -288,5 +289,38 @@ describe("buildPriorYearTaxFacts", () => {
     expect(sourcesOf([12_000, 310], 12_310, 2)).toEqual([[12_000, 310], [9_600]]);
     /* Two accounts at one bank can pay the same: the line says that both count. */
     expect(sourcesOf([500, 500], 1_000, 1)[0]).toEqual([500, 500]);
+  });
+});
+
+describe("formsLeftBehind", () => {
+  const dorian = { firstName: "Dorian", lastName: "Chen", ssn: "400-00-0902" };
+  const marcus = { firstName: "Marcus", lastName: "Chen", ssn: "400-00-0901" };
+  const row = (key: string, value: unknown) => {
+    const rest = { userId: "u", filingId: "f", taxYear: 2025, category: "prior_year_return" };
+    return { ...rest, id: key, key, value, sourceNote: null, createdAt: "2026-02-01T00:00:00Z" };
+  };
+  const returnOf = (taxpayer: object, returnYear = 2024) =>
+    row(PRIOR_YEAR_RETURN_KEYS.form1040, { returnYear, taxpayer, lines: { line15: 60_000 } });
+  const lossesOf = (returnYear: number) =>
+    row(PRIOR_YEAR_RETURN_KEYS.scheduleD, { returnYear, line15: -30_000, line16: -30_000 });
+  const left = (onFile: ReturnType<typeof row>[], uploaded: ReturnType<typeof row>[]) =>
+    formsLeftBehind(
+      onFile,
+      uploaded.map((fact) => ({ ...fact, sourceNote: undefined })),
+    ).map(({ key, value }) => [key, value]);
+
+  it("empties the forms of another person's or another year's return that the right one lacks", () => {
+    const gone = [[PRIOR_YEAR_RETURN_KEYS.scheduleD, null]];
+    expect(left([returnOf(dorian), lossesOf(2024)], [returnOf(marcus)])).toEqual(gone);
+    expect(left([returnOf(marcus, 2023), lossesOf(2023)], [returnOf(marcus)])).toEqual(gone);
+    const both = [returnOf(marcus), lossesOf(2024)];
+    expect(left([returnOf(dorian), lossesOf(2024)], both)).toEqual([]);
+  });
+
+  it("keeps the forms of the same return when another file of it comes in", () => {
+    const onFile = [returnOf(marcus), lossesOf(2024)];
+    expect(left(onFile, [returnOf(marcus)])).toEqual([]);
+    expect(left(onFile, [row(PRIOR_YEAR_RETURN_KEYS.form540, { returnYear: 2024 })])).toEqual([]);
+    expect(left([], [returnOf(marcus)])).toEqual([]);
   });
 });

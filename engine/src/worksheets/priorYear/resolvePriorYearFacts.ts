@@ -21,7 +21,7 @@ import {
 } from "../../facts/index.js";
 import { amountInWords } from "./carriedAmounts.js";
 import { emit, type DerivedPriorYearFact, type EmitContext } from "./emitContext.js";
-import { filersChange, filersOf, type ThisYearsFilers } from "./filers.js";
+import { filersChange, filersOf, isAnotherPersons, type ThisYearsFilers } from "./filers.js";
 import { resolveCalifornia } from "./resolveCalifornia.js";
 import {
   resolveFederalAmt,
@@ -119,6 +119,15 @@ export function resolvePriorYearFacts(
     PriorYearForm540FactValue | undefined;
   const schedA = byKey.get(PRIOR_YEAR_RETURN_KEYS.scheduleA)?.value as
     PriorYearScheduleAFactValue | undefined;
+
+  const lastTaxYear = anchor.taxYear - 1;
+  const year = form1040?.returnYear ?? form540?.returnYear ?? lastTaxYear;
+  const isOthers = isAnotherPersons(form1040, now, (key) => byKey.get(key)?.value);
+  if (year !== lastTaxYear || isOthers) {
+    const whose = isOthers ? "another person" : `${year}, not for ${lastTaxYear}`;
+    const warnings = [`The return on file is for ${whose}, so nothing of it is used.`];
+    return { facts, derived: [], unstated: [], toDivide: [], warnings };
+  }
 
   const ctx: EmitContext = {
     existingKeys: new Set(facts.map((fact) => fact.key)),

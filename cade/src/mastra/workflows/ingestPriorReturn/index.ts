@@ -6,6 +6,7 @@
  */
 
 import { createStep, createWorkflow } from "@mastra/core/workflows";
+import { PRIOR_YEAR_RETURN_KEYS } from "@openreturn/engine/facts";
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
 import { readBlob } from "../../db/blobStore";
@@ -15,11 +16,11 @@ import {
   failPriorYearRun,
   updatePriorYearProgress,
 } from "../../db/priorYearIngestRuns";
-import { recordFacts } from "../../db/taxFacts";
+import { listFactsByKeys, recordFacts } from "../../db/taxFacts";
 import { getDocumentById } from "../../db/userDocuments";
 import { extractAllGroups } from "./extractors";
 import { inspectPdf } from "./pdfPages";
-import { buildPriorYearTaxFacts } from "./toFacts";
+import { buildPriorYearTaxFacts, formsLeftBehind } from "./toFacts";
 import { triagePriorReturnPdf } from "./triage";
 
 export const ingestPriorReturnInputSchema = z.object({
@@ -63,7 +64,9 @@ async function saveRunResult(params: {
     plan.groups,
     plan.formsDetected,
   );
-  if (facts.length > 0) await recordFacts(scope, facts);
+  const keys = Object.values(PRIOR_YEAR_RETURN_KEYS);
+  const onFile = await listFactsByKeys(scope, filingTaxYear, keys);
+  if (facts.length > 0) await recordFacts(scope, [...facts, ...formsLeftBehind(onFile, facts)]);
   const factsWritten = facts.map((fact) => fact.key);
   const durationMs = Date.now() - started;
   await completePriorYearRun(scope, runId, {
