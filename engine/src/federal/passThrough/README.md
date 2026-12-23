@@ -171,6 +171,10 @@ waits while one is missing (`state/ca/k1California.ts`).
 | `dividend_list` | `californiaDividendAdjustment` | Schedule CA line 3 and FTB 3526 line 4a |
 | `schedule_d_line_5`, `schedule_d_line_12` | `californiaCapitalGain` | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
 
+The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
+no answer yet: California takes the federal amount (`schedule-ca/QUESTIONS.md`
+item 15).
+
 ## What this first step handles
 
 - One or more S corporation K-1s with box 1 income and an owner

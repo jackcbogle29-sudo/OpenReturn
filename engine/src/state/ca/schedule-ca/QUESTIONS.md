@@ -196,6 +196,27 @@ deduct. No doubt changes a dollar amount.
   the federal K-1's gain; with both a short-term and a long-term amount, FTB
   3526 is a gap (`3526/dispositions.ts`).
 
+### 15. A K-1's other income in California (open)
+
+- Source: "Report the adjustment amount from column (c) on Schedule CA"
+  (`ca-565-sched-k1-inst-2025::sec::line-11a-other-portfolio-income-loss::b01`),
+  and the column (c) amounts of lines 11b and 11c go on Schedule CA Part I,
+  Section B, line 8z
+  (`::line-11b-and-line-11c-total-other-income-and-total-other-loss::b02`).
+- Default: a K-1's canceled debt (line 8c), other portfolio income (line 8z)
+  and section 1256 gain (federal Form 6781) are taken at the federal amount,
+  and no question asks for a California one: the holding has no answer for
+  them yet, as it has for interest, dividends and capital gains (item 13). An
+  ordinary gain on Form 4797 line 10 and a casualty gain on Form 4684 are gaps
+  on Schedule D-1.
+- Changes dollars: only when the California Schedule K-1 has an amount in
+  column (c) for one of these lines.
+- A partnership's portfolio expenses (box 13 code AE) are deductible in
+  California: "enter this amount on Schedule CA (540), Part II, line 21"
+  (`::line-13e-deductions-related-to-portfolio-income::b01`). The taxpayer
+  states them with the other investment fees
+  (`misc_deductions.investment_fees`); the engine does not add them itself.
+
 ## Pattern change: proposals for a discussion
 
 1. **Gaps that read as "nothing applies".** Before: several lines answer
