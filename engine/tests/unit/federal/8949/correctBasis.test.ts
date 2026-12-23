@@ -146,6 +146,24 @@ describe("partitionTrades with a stated correct basis", () => {
     expect(boxed({ correct: 1100, box: "partI.boxG" }).asked).toEqual([]);
   });
 
+  it("asks again for a correct basis it cannot read, and the sale waits; a null takes it back", () => {
+    const row = { key: KEY, category: "investment_income", value: sale };
+    const basis = (value: unknown, category = "capital_gains", key = KEY) => {
+      const fact = { key: correctBasisKeyOf(key), category, value };
+      const { boxed, unreadCorrectBasisKeys } = partitionTrades([row, fact], new Map());
+      return { asked: unreadCorrectBasisKeys, waits: boxed[0]!.waitsForAnswer === true };
+    };
+    const askedAgain = { asked: [correctBasisKeyOf(KEY)], waits: true };
+    for (const value of ["14,000", "980", true, -980]) expect(basis(value)).toEqual(askedAgain);
+    expect(basis(980, "investment_income")).toEqual(askedAgain);
+    expect(basis(980)).toEqual({ asked: [], waits: false });
+    expect(basis(0)).toEqual({ asked: [], waits: false });
+    expect(basis(null)).toEqual({ asked: [], waits: false });
+    const mistyped = makeTradeFactKey("harborline", "s-2");
+    expect(basis(980, "capital_gains", mistyped).asked).toEqual([correctBasisKeyOf(mistyped)]);
+    expect(basis(null, "capital_gains", mistyped).asked).toEqual([]);
+  });
+
   it("does not ask a sale that nobody corrected", () => {
     expect(boxed({ trade: { costBasis: 1050 } }).asked).toEqual([]);
   });

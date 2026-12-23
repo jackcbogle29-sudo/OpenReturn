@@ -5,10 +5,13 @@ import { topicSkill } from "./topicSkill";
 /* One question, two ways to it: a stated correct basis, and a Form 3922 (form3922.ts). */
 export const otherSharesRule = `- **Other shares** (\`capital_gains.other_shares_within_30_days.<trade key>\`): the correct basis makes the sale a loss that the broker did not check for a wash sale. Ask whether they, their spouse or an IRA got any other shares of the same company within 30 days before or after the sale (another vesting, a plan purchase, reinvested dividends). A Form 3922 of another purchase with a box 2 date in those days means yes. Record a boolean, category \`capital_gains\`. If yes, say that we do not figure that wash sale yet and a CPA must.`;
 
+/* The engine asks again for a stated basis it cannot read (engine/src/federal/8949/partitionTrades.ts). */
+export const correctBasisRule = `- **\`<trade key>.correct_basis\` is listed after you recorded it**: the return could not read it. Record a plain number of 0 or more (14000, not "14,000"), category \`capital_gains\`, under the key of a sale on file: the whole basis, never the income alone. For a key you mistyped, record \`null\` under it to take it back.`;
+
 export const brokerage1099Skill = topicSkill({
   name: "forms-1099-int-div-misc-b",
   description:
-    "A 1099-INT, 1099-DIV, 1099-MISC, 1099-B or 1099-DA, alone or on one consolidated broker statement. Also when `pendingFacts` lists a `capital_gains.other_shares_within_30_days.*` key.",
+    "A 1099-INT, 1099-DIV, 1099-MISC, 1099-B or 1099-DA, alone or on one consolidated broker statement. Also when `pendingFacts` lists a `capital_gains.other_shares_within_30_days.*` or `*.correct_basis` key.",
   tools: { ingest1099Int, ingest1099Div, ingest1099Misc, ingest1099B },
   instructions: `- **Consolidated 1099** (one broker statement that holds several forms) → one call per form on it. First list the forms the statement holds, then make every call:
   - 1099-DIV → \`ingest-1099-div\`, 1099-INT → \`ingest-1099-int\`, 1099-MISC → \`ingest-1099-misc\` (box 3 "other income" etc.).
@@ -18,6 +21,7 @@ export const brokerage1099Skill = topicSkill({
   - The Copy B summary page gives the box totals; the 1099-B detail pages give the sale rows. The engine reads \`box1a\` (ordinary dividends), \`box1b\` (qualified), and \`box4\` (federal withholding) automatically. Also pass the foreign tax paid (1099-DIV box 7, 1099-INT box 6) when the form prints it: Form 1116 and Schedule 3 read it.
   - A noncovered sale with a blank box 1e: **omit \`costBasis\`** (never pass 0), then ask the user for their basis and record it with \`record-tax-facts\` (category \`capital_gains\`, key \`account.{slug}.trades.{tradeId}.reported_basis\`, numeric value).
 - **A sale of the user's own employer's stock**: ask whether the shares came from an employee stock purchase plan or vested as restricted stock (RSUs). A plan: load the \`form-3922\` skill. RSUs: box 1e often leaves out the income already on their W-2, which taxes it twice. Ask for the broker's supplemental statement, compare its adjusted cost basis with box 1e, and when they differ record it as \`<trade key>.correct_basis\`, category \`capital_gains\`, a number. The return enters code B and the adjustment; keep box 1e as printed in \`costBasis\`.
+${correctBasisRule}
 ${otherSharesRule}
 - **Standalone 1099-INT / 1099-DIV / 1099-MISC / 1099-B** → the matching tool above, one form per call. A 1099-MISC that pays one of the user's businesses for its work: pass that business's \`businessId\`; its amounts belong in the business's gross receipts.
 - **A form in a child's name** (the recipient is a dependent child, not the user or spouse) → pass the child's \`dependentId\` as \`dependentSlug\`, then load the \`dependents\` skill for the Form 8814 questions.

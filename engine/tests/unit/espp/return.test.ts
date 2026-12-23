@@ -137,6 +137,18 @@ describe("Form 8949", () => {
     expect(stated.line(`${LONG_ROW}gain_loss`)).toBe(7830);
   });
 
+  it("asks again for a correct basis no sale can read, also with no sale on file", () => {
+    const mistyped = correctBasisKeyOf(`${MARCH}-2`);
+    expect(evaluate({ [mistyped]: 16000 }).pending).toEqual([mistyped]);
+    expect(evaluate({ [mistyped]: null }).pending).toEqual([]);
+    const noPlan = Object.fromEntries(
+      base.facts
+        .filter((fact) => /espp|trades/.test(fact.key))
+        .map((fact) => [fact.key, undefined]),
+    );
+    expect(evaluate({ ...noPlan, [mistyped]: 16000 }).pending).toEqual([mistyped]);
+  });
+
   it("the form's basis wins over a stated one that disagrees", () => {
     const run = evaluate({ [correctBasisKeyOf(SEPTEMBER)]: 11220 });
     expect(run.line(`${LONG_ROW}gain_loss`)).toBe(7830);

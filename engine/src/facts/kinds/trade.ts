@@ -120,8 +120,10 @@ const CORRECT_BASIS_SUFFIX = ".correct_basis";
 export const correctBasisKeyOf = (tradeFactKey: string): string =>
   `${tradeFactKey}${CORRECT_BASIS_SUFFIX}`;
 
+export const isCorrectBasisKey = (key: string): boolean => key.endsWith(CORRECT_BASIS_SUFFIX);
+
 export function isCorrectBasisFact(fact: Pick<TaxFactRow, "key" | "category">): boolean {
-  return fact.category === REPORTED_BASIS_CATEGORY && fact.key.endsWith(CORRECT_BASIS_SUFFIX);
+  return fact.category === REPORTED_BASIS_CATEGORY && isCorrectBasisKey(fact.key);
 }
 
 /*

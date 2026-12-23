@@ -1,6 +1,6 @@
 import { recordEsppSales } from "../tools/entities/recordEsppSales";
 import { ingest3922 } from "../tools/ingest/ingest3922";
-import { otherSharesRule } from "./brokerage1099";
+import { correctBasisRule, otherSharesRule } from "./brokerage1099";
 import { topicSkill } from "./topicSkill";
 
 export const form3922Skill = topicSkill({
@@ -16,6 +16,7 @@ export const form3922Skill = topicSkill({
 - **Never work out the income, the basis or a code.** The return figures them. Do not record this income as \`other_income.stock_options\`, and do not enter code B on the sale.
 - **The W-2** (\`espp.income_in_w2.<employer>\`): ask how much of W-2 box 1 is income from selling these shares, and record that number with \`record-tax-facts\` under the key, category \`other\`. 0 is an answer. Box 14 often shows it (ESPP, DISQ), but an ESPP amount in box 14 can also be what they paid into the plan: ask which. If they do not know, ask them to check the last 2025 pay stub or ask payroll. Do not guess.
 - **A basis the form does not explain** (\`<trade key>.correct_basis\`): the 1099-B's basis is not what box 5 says the shares cost. Check the form, the share count and a stock split first. If they are right, ask for the broker's supplemental statement and record its adjusted cost basis for the sale, the income included, under that key, category \`capital_gains\`, a number.
+${correctBasisRule}
 ${otherSharesRule}
 - **Not figured yet**: shares given away or owned by someone who died in 2025, and a plan sale with its own 1099-B adjustment code that has an amount (a wash sale, code W). Record what the form and the user say, and tell the user that a CPA must figure that sale.
 - **No form at hand**: ask for the Form 3922 first; the plan's website has it under tax documents. If they cannot get it, the plan's purchase confirmation prints the same numbers: record it with \`ingest-3922\` and say so in \`sourceNote\`. Never fill a box from memory.
