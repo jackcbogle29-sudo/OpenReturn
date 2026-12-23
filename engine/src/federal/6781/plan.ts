@@ -34,6 +34,8 @@ import {
 
 export interface Form6781Inputs {
   rows: Line1Row[];
+  /* A line 1 row that is not known: a K-1 that waits for an answer, or a gap (resolveInfo.ts). */
+  openRow?: "waits" | Unsupported;
   adjustments: KeyedFact<Form6781AdjustmentFactValue>[];
   positions: KeyedFact<StraddlePositionFactValue>[];
   yearEnd: KeyedFact<YearEndPositionFactValue>[];
@@ -226,29 +228,44 @@ function electionBoxes(inputs: Form6781Inputs) {
   };
 }
 
+/* Lines 5 to 9 and box D while a line 1 row waits or is a gap. */
+const openPartI = (openRow: "waits" | Unsupported): PartILines => {
+  const open = openRow === "waits" ? undefined : openRow;
+  return { boxD: open, ...allLines(open) };
+};
+
+/* Lines 5 to 9 and box D: blank with no Part I. */
+function partIOfPlan(inputs: Form6781Inputs, hasPartI: boolean, line3: number, line4: Line4) {
+  if (inputs.openRow !== undefined) return openPartI(inputs.openRow);
+  return hasPartI ? partILines(inputs, line3, line4) : { boxD: false, ...allLines(undefined) };
+}
+
 export function form6781Plan(inputs: Form6781Inputs): Form6781Plan {
   const straddles = partII(inputs.positions);
   const line4 = line4Of(inputs, straddles);
   const parts: Parts = {
-    hasPartI: inputs.rows.length > 0 || inputs.adjustments.length > 0 || straddles.generalRuleRows,
+    hasPartI:
+      inputs.rows.length > 0 ||
+      inputs.openRow !== undefined ||
+      inputs.adjustments.length > 0 ||
+      straddles.generalRuleRows,
     hasPositions: inputs.positions.length > 0,
     waits: straddles.incompleteKeys.length > 0,
   };
   const base = partI(inputs.rows.map((row) => row.amount));
-  const partIOf = parts.hasPartI
-    ? partILines(inputs, base.line3, line4)
-    : { boxD: false, ...allLines(undefined) };
+  const partIOf = partIOfPlan(inputs, parts.hasPartI, base.line3, line4);
+  const rowsKnown = parts.hasPartI && inputs.openRow === undefined;
   const partIIOf = partIILines(straddles);
   const hasRecognizedLoss =
     inputs.rows.some((row) => roundDollars(row.amount) < 0) ||
     straddles.lossRows.some((row) => row.recognizedLoss > 0);
   const asksElections = parts.hasPositions && inputs.elections === undefined;
-  const asksBoxD = parts.hasPartI && asksCarryback(inputs, base.line3, line4);
+  const asksBoxD = rowsKnown && asksCarryback(inputs, base.line3, line4);
   const partIIOnly = { ...parts, hasPartI: false };
   return {
     rows: inputs.rows,
     ...electionBoxes(inputs),
-    partIBase: parts.hasPartI
+    partIBase: rowsKnown
       ? { line2Loss: base.line2Loss, line2Gain: base.line2Gain, line3: base.line3 }
       : undefined,
     line4: line4.amount,
