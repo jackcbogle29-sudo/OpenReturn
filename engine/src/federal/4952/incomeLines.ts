@@ -1,5 +1,5 @@
 /*
- * Form 4952 lines 4a, 4b and 5 (law audit 4952-F1, F2, F6). Each line names
+ * Form 4952 lines 1, 4a, 4b and 5 (law audit 4952-F1, F2, F6). Each line names
  * its parts and adds them with sumWhenAllKnown, so a part that waits leaves
  * the line blank and a part that is a gap is the line's gap.
  */
@@ -48,8 +48,8 @@ function form1040Part(
  *   dividends, which line 4b takes out again unless elected
  *   (irs-pub-550-2025::sec::net-investment-income::b03).
  * - Form 8814 line 12 less its Alaska Permanent Fund dividend share (::b03–b05).
- * - Portfolio royalties, a trust's box 5 portfolio income and the rest of its
- *   box 14 code E net investment income (otherIncome.ts).
+ * - Portfolio royalties, a trust's box 5 portfolio income and the rest of the
+ *   investment income the K-1s state (otherIncome.ts).
  * Annuities have no fact that tells an investment annuity apart.
  */
 export function line4a(form: Form, info: Form4952FilingInfo): LineAmount {
@@ -84,13 +84,25 @@ export function line4b(form: Form): LineAmount {
   return form["0.line.4a_gross_investment_income"] === undefined ? undefined : 0;
 }
 
+/* Line 1: the taxpayer's answer plus the K-1s' interest (k1Items.ts). Blank while either waits. */
+export function line1(
+  info: Pick<Form4952FilingInfo, "investmentInterestPaid" | "k1InvestmentInterest">,
+): LineAmount {
+  return sumWhenAllKnown(
+    roundDollars(info.investmentInterestPaid),
+    figuredPart(info.k1InvestmentInterest),
+  );
+}
+
 /*
  * Line 5: the taxpayer's answer, plus the Schedule E expenses of the portfolio
- * royalties (otherIncome.ts). Blank while the answer is missing.
+ * royalties (otherIncome.ts) and the K-1s' investment expenses (k1Items.ts).
+ * Blank while one of them waits.
  */
 export function line5(_: Form, info: Form4952FilingInfo): LineAmount {
   return sumWhenAllKnown(
     roundDollars(info.investmentExpenses),
     figuredPart(info.form4952RoyaltyExpenses),
+    figuredPart(info.k1InvestmentExpenses),
   );
 }

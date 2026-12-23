@@ -113,7 +113,12 @@ describe("a trust's net investment income (box 14 code E) adds only what its box
         ...boxes,
         { box: "14", code: "E", amount: netInvestmentIncome },
       ]),
-      [makeK1HoldingFactKey(TRUST)]: { owner: "taxpayer" },
+      [makeK1HoldingFactKey(TRUST)]: {
+        owner: "taxpayer",
+        californiaInterestAdjustment: 0,
+        californiaDividendAdjustment: 0,
+        californiaScheduleEAdjustment: 0,
+      },
       [KEYS.expensePaid]: 30000,
     });
   const boxes: K1Box[] = [

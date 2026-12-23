@@ -1,7 +1,11 @@
 /* Drafted by the write-binding-rules skill. Mark hand edits with // MANUAL EDIT:. */
 
 import { defineForm } from "../../../defineForm.js";
+import { line1 } from "../../../federal/4952/incomeLines.js";
 import { netCapitalGainFromDispositions } from "../../../federal/4952/lines.js";
+import { tradingInterestOnLine3 } from "../../../federal/4952/onScheduleE.js";
+import { figuredPart } from "../../../federal/4952/otherIncome.js";
+import { sumWhenAllKnown } from "../../../lineAmount.js";
 import { atLeast, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
 import { unsupported } from "../../../types.js";
 import { withRdpPartnerGaps } from "../schedule-rdp/rdpFiling.js";
@@ -12,6 +16,9 @@ import {
 } from "./federalLines.js";
 import type { Form3526FilingInfo } from "./filingInfo.js";
 import type { Form3526 } from "./types.js";
+
+const TRADING_FUND_DIFFERENCE =
+  "California's investment interest deduction is not the federal one, and part of it is the interest of a fund that trades, which is on Schedule E. The engine does not split the difference between Schedule CA Part I and Part II.";
 
 /*
  * ca-3526-inst-2025::sec::specific-line-instructions::b01: "California law for
@@ -35,10 +42,11 @@ export function register(): void {
        * ca-3526-inst-2025::sec::line-1::b01: "the investment interest paid or
        * accrued during the taxable year"; ::line-1::b02: not "Interest expense
        * related to tax-exempt interest income under R&TC Section 17280".
-       * California's own amount when the taxpayer states one, else the federal line 1.
+       * California's own amount when the taxpayer states one, else the federal
+       * line 1, the K-1s' interest included.
        */
       "0.line.1_investment_interest_paid": (_, info) =>
-        info.caInvestmentInterestPaid ?? info.investmentInterestPaid,
+        info.caInvestmentInterestPaid ?? line1(info),
       // ca-3526-inst-2025::sec::face-page-1::b01: "from 2024 form FTB 3526, line 7. If zero or less, enter 0".
       "0.line.2_disallowed_prior_year_interest": (_, info) =>
         info.caDisallowedInterestCarryover === undefined
@@ -122,8 +130,9 @@ export function register(): void {
        * investment expenses included on Schedule CA (540), Part II, line 21 ...
        * or the total on ... line 25" (the 2% floor), and expenses "on a form or
        * schedule other than federal Schedule A". MANUAL EDIT: the Form 4952
-       * answer (depreciation, depletion, K-1 expenses), the Schedule E expenses
-       * of portfolio royalties (income.ts), and that smaller amount. Line 21 is
+       * answer (depreciation, depletion), the K-1s' investment expenses that
+       * federal line 5 takes (4952/k1Items.ts), the Schedule E expenses of
+       * portfolio royalties (income.ts), and that smaller amount. Line 21 is
        * blank (no fees deducted) without Part II; with fees on it, line 25 is
        * waited for. Line 21 holds only the stated investment fees today; if it
        * ever carries other expenses, read the investment part, not the whole line.
@@ -137,7 +146,8 @@ export function register(): void {
         const line25 = numberOrBlank(form["schedule-ca.5.page2.job_expenses_25_net"]);
         if (fees > 0 && line25 === undefined) return undefined;
         const allowedFees = Math.min(fees, line25 ?? 0);
-        return roundDollars(sum(info.investmentExpenses, info.caRoyaltyExpenses, allowedFees));
+        const own = roundDollars(sum(info.investmentExpenses, info.caRoyaltyExpenses, allowedFees));
+        return sumWhenAllKnown(own, figuredPart(info.k1InvestmentExpenses));
       },
       /*
        * ca-3526-inst-2025::sec::face-page-1::b01: "Subtract line 5 from line 4f."
@@ -174,13 +184,18 @@ export function register(): void {
        * ca-3526-inst-2025::sec::line-10::b01: "the difference between the
        * deduction allowed by California and federal law": the larger less the
        * smaller. Schedule CA Part II line 9 takes it in column C when line 8 is
-       * more, column B when line 9 is more.
+       * more, column B when line 9 is more. MANUAL EDIT: a difference with a
+       * trading fund's interest belongs, in part or in whole, to Schedule E's
+       * line on Schedule CA Part I, and no text splits it: a gap.
        */
-      "0.line.10_california_adjustment": (form) => {
+      "0.line.10_california_adjustment": (form, info) => {
         const line8 = form["0.line.8_investment_interest_deduction"];
         const line9 = form["0.line.9_federal_4952_line_8"];
         if (line8 === undefined || line9 === undefined) return undefined;
-        return Math.max(line8, line9) - Math.min(line8, line9);
+        const difference = Math.max(line8, line9) - Math.min(line8, line9);
+        const trading = tradingInterestOnLine3((fieldId) => form[fieldId], info);
+        if (difference === 0 || trading === 0) return difference;
+        return trading === undefined ? undefined : unsupported(TRADING_FUND_DIFFERENCE);
       },
     }),
   });

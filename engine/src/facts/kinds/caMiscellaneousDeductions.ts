@@ -6,8 +6,10 @@
 export const CA_MISC_DEDUCTION_KEYS = {
   /*
    * Line 21, "Other expenses": fees paid to produce or collect investment income
-   * or manage investments (advisory, custodial and management fees). Federal
-   * Form 4952 line 5 excludes them; FTB 3526 line 5 takes them after the floor.
+   * or manage investments (advisory, custodial and management fees), a fund's on
+   * a Schedule K-1 (Form 1065 box 13 code AE) included: the engine does not add
+   * those itself. Federal Form 4952 line 5 excludes them; FTB 3526 line 5 takes
+   * them after the floor.
    */
   investmentFees: "misc_deductions.investment_fees",
   /*

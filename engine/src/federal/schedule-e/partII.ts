@@ -10,8 +10,14 @@
  */
 
 import type { FormAccessor } from "../../defineForm.js";
+import { isUnsupported, type LineAmount } from "../../lineAmount.js";
 import { numberOrBlank, roundDollars, stepsOf, sum, sumOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
+import {
+  fundInterestAllowed,
+  hasScheduleEInterest,
+  type InterestSplitInfo,
+} from "../4952/onScheduleE.js";
 import { magiWithK1Gap } from "../8582/magiGap.js";
 import { needsForm7203 } from "../passThrough/basis.js";
 import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
@@ -35,10 +41,8 @@ type Form = FormAccessor<ScheduleE>;
 type Info = ScheduleEFilingInfo;
 type Fn = (form: Form, info: Info) => unknown;
 /* What the K-1 rows read; other forms that report a K-1 gap pass the same slots. */
-export type PassThroughInfo = Pick<
-  ScheduleEFilingInfo,
-  "passThroughEntities" | "filingStatus" | "passThroughLimitContext"
->;
+export type PassThroughInfo = InterestSplitInfo &
+  Pick<ScheduleEFilingInfo, "passThroughEntities" | "filingStatus" | "passThroughLimitContext">;
 
 const ROWS = ["a", "b", "c", "d"] as const;
 type Row = (typeof ROWS)[number];
@@ -53,8 +57,9 @@ function routedEntities(info: PassThroughInfo): RoutedEntity[] {
 
 /*
  * A partnership or S corporation K-1 with something for Part II or line 42: an
- * item with a route there, a loss carried from an earlier year (line 27), or a
- * box of column (e) or (f) to check. One with a missing answer or an item the
+ * item with a route there, a loss carried from an earlier year (line 27), a
+ * box of column (e) or (f) to check, or a trading fund's investment interest
+ * (4952/onScheduleE.ts). One with a missing answer or an item the
  * engine does not route keeps its row, which shows the gap.
  *
  * DECISION (2026-12-23, by the author, schedule-e-4): a K-1 whose items all go
@@ -85,7 +90,10 @@ export function onPartII(routed: RoutedEntity): boolean {
 }
 
 /* The K-1s with a line 28 row, in fact order. */
-const partIIK1s = (info: PassThroughInfo): RoutedEntity[] => routedEntities(info).filter(onPartII);
+const partIIK1s = (info: PassThroughInfo): RoutedEntity[] =>
+  routedEntities(info).filter(
+    (routed) => onPartII(routed) || hasScheduleEInterest(info, routed.entity.key),
+  );
 
 /* Part II is in use; line 32 is then a number once every K-1 is routed. */
 export const hasPartII = (info: PassThroughInfo): boolean => partIIK1s(info).length > 0;
@@ -95,12 +103,24 @@ export const hasPartII = (info: PassThroughInfo): boolean => partIIK1s(info).len
  * line, and "each related item ... stated separately on Schedule K-1" on a
  * separate line that follows it, described in column (a)
  * (irs-1040se-inst-2025::sec::line-28::b01): a partnership's rentals (boxes 2
- * and 3) and guaranteed payments (boxes 4a to 4c). Losses carried from earlier
+ * and 3), guaranteed payments (boxes 4a to 4c), trading gain or loss, and an
+ * amount that the entity's statement gives to its business (box 11, 13 or 20).
+ * A trading fund's investment interest is one more: Form 4952 line 8's part for
+ * "the schedule where you report other expenses for that trade or business"
+ * (irs-4952-form-2025::sec::part-iii-investment-interest-expense::b01). Losses carried from earlier
  * years and allowed now go "on a separate line" with "PYA" in column (a), never
  * netted against the current year
  * (irs-1040se-inst-2025::sec::losses-not-allowed-in-prior-years-due-to-the-basis::b01).
  */
-type RowKind = "ordinary" | "rental_real_estate" | "other_rental" | "guaranteed" | "pya";
+type RowKind =
+  | "ordinary"
+  | "rental_real_estate"
+  | "other_rental"
+  | "guaranteed"
+  | "trading"
+  | "business_statement"
+  | "investment_interest"
+  | "pya";
 
 const ROW_KIND_OF: Partial<Record<ItemType, RowKind>> = {
   ordinary_business_income: "ordinary",
@@ -109,7 +129,14 @@ const ROW_KIND_OF: Partial<Record<ItemType, RowKind>> = {
   guaranteed_payment_services: "guaranteed",
   guaranteed_payment_capital: "guaranteed",
   guaranteed_payments_total: "guaranteed",
+  trading_income: "trading",
 };
+
+/* An item's kind: an amount of the business that is not box 1 is on a line of its own. */
+const kindOfItem = (item: PassThroughItem): RowKind | undefined =>
+  item.type === "ordinary_business_income" && item.kind === "business"
+    ? "business_statement"
+    : ROW_KIND_OF[item.type];
 
 /* The current-year kinds in line order; the first a K-1 has takes its first line. */
 const CURRENT_KINDS: ReadonlyArray<RowKind> = [
@@ -117,6 +144,9 @@ const CURRENT_KINDS: ReadonlyArray<RowKind> = [
   "rental_real_estate",
   "other_rental",
   "guaranteed",
+  "trading",
+  "business_statement",
+  "investment_interest",
 ];
 
 /* Column (a)'s description of a related item's line. */
@@ -124,6 +154,9 @@ const RELATED_DESCRIPTION: Partial<Record<RowKind, string>> = {
   rental_real_estate: "rental real estate",
   other_rental: "other rental",
   guaranteed: "guaranteed payments",
+  trading: "trading gain or loss",
+  business_statement: "other business items",
+  investment_interest: "investment interest",
 };
 
 interface PartIIRow {
@@ -182,7 +215,7 @@ function guaranteedPaymentsOnce(items: PassThroughItem[]): PassThroughItem[] {
 
 /* The row an item goes on: its kind, or the PYA row. */
 const rowKindOf = (entity: PassThroughEntity, item: PassThroughItem): RowKind =>
-  onPriorYearRow(entity, item) ? "pya" : (ROW_KIND_OF[item.type] ?? "ordinary");
+  onPriorYearRow(entity, item) ? "pya" : (kindOfItem(item) ?? "ordinary");
 
 /* The allowed Part II items of one kind of row. */
 const partIIItems = (routed: RoutedEntity, kind: RowKind) =>
@@ -199,18 +232,20 @@ const priorYearLoss = (routed: RoutedEntity) =>
  * go on a line of their kind: a passive loss the at-risk limit carried from an
  * earlier year is "a deduction allocable to such activity" this year
  * (usc-26-2025::sec::s465::a), on the activity's own line, though the K-1 may
- * print no item of that kind (atRisk.ts adds it at the at-risk stage).
+ * print no item of that kind (atRisk.ts adds it at the at-risk stage). A trading
+ * fund's investment interest comes from Form 4952.
  */
-function currentKinds(routed: RoutedEntity): RowKind[] {
+function currentKinds(info: PassThroughInfo, routed: RoutedEntity): RowKind[] {
   const { entity } = routed;
   const allowed = allowedWithRoute(routed, "schedule_e_part_ii");
   const ownLine = allowed.filter((item) => !onPriorYearRow(entity, item));
   const present = new Set(
     [...entity.items, ...entity.priorYearItems, ...ownLine]
       .filter((item) => (item.amount ?? 0) !== 0)
-      .map((item) => ROW_KIND_OF[item.type])
+      .map(kindOfItem)
       .filter((kind) => kind !== undefined),
   );
+  if (hasScheduleEInterest(info, entity.key)) present.add("investment_interest");
   const kinds = CURRENT_KINDS.filter((kind) => present.has(kind));
   return kinds.length > 0 ? kinds : ["ordinary"];
 }
@@ -219,7 +254,7 @@ function currentKinds(routed: RoutedEntity): RowKind[] {
 function partIIRows(info: PassThroughInfo): PartIIRow[] {
   return partIIK1s(info).flatMap((routed) => {
     const pya = (priorYearLoss(routed) ?? 0) !== 0;
-    const kinds: RowKind[] = [...currentKinds(routed), ...(pya ? (["pya"] as const) : [])];
+    const kinds: RowKind[] = [...currentKinds(info, routed), ...(pya ? (["pya"] as const) : [])];
     return kinds.map((kind, index) => ({ routed, kind, first: index === 0 }));
   });
 }
@@ -267,18 +302,19 @@ export function passThroughGaps(info: PassThroughInfo): string[] {
 const gapOf = (routed: RoutedEntity): Unsupported | undefined =>
   routed.kind === "unsupported" ? unsupported(routed.reasons.join(" ")) : undefined;
 
-/* What a column holds for a routed row. */
-type Column = (row: PartIIRow) => unknown;
+/* What a column holds for a routed row; only a trading fund's interest reads the form. */
+type Column = (row: PartIIRow, form: Form, info: Info) => unknown;
 
 /*
  * An amount column of a row: blank with no K-1 in the row, the gap when the
  * K-1 is unsupported, blank while it waits, else the routed amount.
  */
 function amountColumn(read: Column, row: Row): Fn {
-  return (_, info) => {
+  return (form, info) => {
     const current = rowAt(info, row);
     if (!current) return undefined;
-    return gapOf(current.routed) ?? (current.routed.kind === "routed" ? read(current) : undefined);
+    if (current.routed.kind !== "routed") return gapOf(current.routed);
+    return read(current, form, info);
   };
 }
 
@@ -300,6 +336,10 @@ function columnAmount(
   return income ? total : -total;
 }
 
+/* The part of Form 4952 line 8 on a trading fund's interest row: its gap, or blank while it waits. */
+const interestAmount = ({ routed }: PartIIRow, form: Form, info: Info): LineAmount =>
+  fundInterestAllowed((fieldId) => form[fieldId], info, routed.entity.key);
+
 /*
  * Column (k): nonpassive income, box 1 of an owner who materially participated
  * and a partner's guaranteed payments (irs-1065k1-inst-2025::sec::box-4a-guaranteed-payments-for-services::b01,
@@ -312,11 +352,15 @@ function columnAmount(
  * irs-8582-inst-2025::sec::how-to-report-allowed-losses::b04), or, for an
  * entire disposition off Form 8582, this year's passive loss in full (the
  * applicable column, irs-1040se-inst-2025::sec::line-28::b01) and the carried
- * one on its PYA row. Column (j), section 179, has no route: a K-1 with it is
+ * one on its PYA row. Column (i) also takes a trading fund's investment
+ * interest, which is not passive. Column (j), section 179, has no route: a K-1 with it is
  * unsupported.
  */
 const nonpassiveIncome: Column = (row) => columnAmount(row, false, true);
-const nonpassiveLoss: Column = (row) => columnAmount(row, false, false);
+const nonpassiveLoss: Column = (row, form, info) =>
+  row.kind === "investment_interest"
+    ? interestAmount(row, form, info) || undefined
+    : columnAmount(row, false, false);
 const passiveIncome: Column = (row) => columnAmount(row, true, true);
 const passiveLoss: Column = (row) => columnAmount(row, true, false);
 const noRouteYet: Column = () => undefined;
@@ -373,29 +417,39 @@ function rowBindings(row: Row): Record<string, Fn> {
   };
 }
 
+/* What Form 4952 allows on each trading fund's interest row. */
+const interestRows = (form: Form, info: Info): LineAmount[] =>
+  partIIRows(info)
+    .filter((row) => row.kind === "investment_interest")
+    .map((row) => interestAmount(row, form, info));
+
 /*
  * The Part II gap, or undefined. Waiting rows leave the totals blank
- * (partIIReady); a K-1 that is unsupported makes them unsupported.
+ * (partIIReady); a K-1 that is unsupported makes them unsupported, and so does
+ * a gap in a trading fund's interest.
  */
-function partIIGap(info: Info): Unsupported | undefined {
+function partIIGap(form: Form, info: Info): Unsupported | undefined {
   const gaps = partIIK1s(info).flatMap((routed) =>
     routed.kind === "unsupported" ? routed.reasons : [],
   );
-  return gaps.length > 0 ? unsupported(gaps.join(" ")) : undefined;
+  if (gaps.length > 0) return unsupported(gaps.join(" "));
+  return interestRows(form, info).find(isUnsupported);
 }
 
-/* Every Part II row is routed: the totals can be added. */
-function partIIReady(info: Info): boolean {
+/* Every Part II row is routed and has its amount: the totals can be added. */
+function partIIReady(form: Form, info: Info): boolean {
   const k1s = partIIK1s(info);
-  return k1s.length > 0 && k1s.every((routed) => routed.kind === "routed");
+  const routed = k1s.length > 0 && k1s.every((each) => each.kind === "routed");
+  return routed && !interestRows(form, info).includes(undefined);
 }
 
 /* Lines 29a and 29b: one column over every row on every copy, once every row is routed. */
 function columnTotal(read: Column): Fn {
-  return (_, info) => {
-    const gap = partIIGap(info);
+  return (form, info) => {
+    const gap = partIIGap(form, info);
     if (gap) return gap;
-    return partIIReady(info) ? sumOrBlank(...partIIRows(info).map(read)) : undefined;
+    if (!partIIReady(form, info)) return undefined;
+    return sumOrBlank(...partIIRows(info).map((row) => read(row, form, info)));
   };
 }
 
@@ -421,11 +475,11 @@ function priorYearLossAllowed(info: Info): boolean {
 }
 
 function line27(yes: boolean): Fn {
-  return (_, info) => {
+  return (form, info) => {
     if (!hasPartII(info)) return undefined;
-    const gap = partIIGap(info);
+    const gap = partIIGap(form, info);
     if (gap) return gap;
-    return partIIReady(info) ? priorYearLossAllowed(info) === yes : undefined;
+    return partIIReady(form, info) ? priorYearLossAllowed(info) === yes : undefined;
   };
 }
 
@@ -480,14 +534,14 @@ export function partIIBindings(): PartIBindings {
     "1.line.29b_totals_col_j": columnTotal(noRouteYet),
     // Line 30: the income columns of line 29a.
     "1.line.30_add_income_columns": (form, info) =>
-      partIIGap(info) ??
-      (partIIReady(info)
+      partIIGap(form, info) ??
+      (partIIReady(form, info)
         ? sumOrBlank(form["1.line.29a_totals_col_h"], form["1.line.29a_totals_col_k"])
         : undefined),
     // Line 31: the loss columns of line 29b, a positive amount.
     "1.line.31_add_loss_columns": (form, info) =>
-      partIIGap(info) ??
-      (partIIReady(info)
+      partIIGap(form, info) ??
+      (partIIReady(form, info)
         ? sumOrBlank(
             form["1.line.29b_totals_col_g"],
             form["1.line.29b_totals_col_i"],
@@ -496,8 +550,8 @@ export function partIIBindings(): PartIBindings {
         : undefined),
     // Line 32: line 30 less line 31; 0 when both are blank.
     "1.line.32_total_partnership_s_corp_income": (form, info) =>
-      partIIGap(info) ??
-      (partIIReady(info)
+      partIIGap(form, info) ??
+      (partIIReady(form, info)
         ? sum(form["1.line.30_add_income_columns"]) - sum(form["1.line.31_add_loss_columns"])
         : undefined),
     // MANUAL EDIT: Part III, lines 33–37 (partIII.ts).

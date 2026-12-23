@@ -11,6 +11,7 @@ import type { FormsPass } from "../evaluateForms.js";
 import { MORTGAGE_KEYS } from "../facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../facts/rows.js";
 import { standardDeduction } from "../federal/1040/deductions.js";
+import { interestOnScheduleA } from "../federal/4952/onScheduleE.js";
 import type { FilingInfo } from "../filingInfo.js";
 import { sumOrBlank } from "../money.js";
 import { DEDUCTION_ITEMS, type DeductionItem, type ItemId } from "./catalog.js";
@@ -97,15 +98,16 @@ const investmentInterestAsks = (info: FilingInfo): string[] => [
 ];
 
 /*
- * Schedule A line 9: Form 4952 line 8 when the form files and the item has
- * its answers, the interest paid under its no-file exception, and nothing when no
- * expense or carryover is stated above 0 (the item then closes instead of
- * staying open).
+ * Schedule A line 9: Form 4952 line 8 (less a trading fund's part, which goes on
+ * Schedule E) when the form files and the item has its answers, the interest
+ * paid under its no-file exception, and nothing when no expense or carryover is
+ * stated above 0 (the item then closes instead of staying open).
  */
 function investmentInterest(info: FilingInfo, forms: Forms): number | undefined {
   if (files(info, "form-4952")) {
     if (investmentInterestAsks(info).length > 0) return undefined;
-    return evaluatedNumber(forms, "form-4952.0.line.8_investment_interest_deduction");
+    const onScheduleA = interestOnScheduleA((fieldId) => evaluatedNumber(forms, fieldId), info);
+    return typeof onScheduleA === "number" ? onScheduleA : undefined;
   }
   if (info.noFormException === true) return info.investmentInterestPaid;
   const paid = info.investmentInterestPaid;

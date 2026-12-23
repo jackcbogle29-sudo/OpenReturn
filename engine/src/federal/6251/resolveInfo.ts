@@ -15,6 +15,7 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import { generalBusinessCreditNeedsTmt } from "../3800/resolveInfo.js";
+import { k1InvestmentInterest } from "../4952/k1Items.js";
 import { resolve8801Info } from "../8801/resolveInfo.js";
 import { resolve8834Info } from "../8834/resolveInfo.js";
 import { refuelingPersonalPart } from "../8911/resolveInfo.js";
@@ -88,8 +89,10 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
     inputs,
     INVESTMENT_INTEREST_KEYS.amtDisallowedCarryover,
   );
+  // Without Schedule A, a trading fund's interest on Schedule E still has a line 2c (bindings.ts).
+  const onScheduleE = k1InvestmentInterest(inputs).tradingFunds.length > 0;
   const needsAmtCarryover =
-    itemizesDeductions === true &&
+    (itemizesDeductions === true || onScheduleE) &&
     (num(inputs, INVESTMENT_INTEREST_KEYS.disallowedCarryover) ?? 0) > 0;
   const amtAdjustments = statedAdjustments(inputs);
   const trust = trustAmtItems(inputs);

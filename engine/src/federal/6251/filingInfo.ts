@@ -2,6 +2,7 @@ import type { AmtWellGroup } from "../../facts/index.js";
 import type { BaseFilingInfo } from "../../filingInfo.js";
 import type { Form1040FilingInfo } from "../1040/filingInfo.js";
 import type { Form1116FilingInfo } from "../1116/filingInfo.js";
+import type { InterestSplitInfo } from "../4952/onScheduleE.js";
 import type { Form4972FilingInfo } from "../4972/filingInfo.js";
 import type { Form8814FilingInfo } from "../8814/filingInfo.js";
 import type { ScheduleAFilingInfo } from "../schedule-a/filingInfo.js";
@@ -56,6 +57,7 @@ export interface Form6251FilingInfo
   extends
     BaseFilingInfo,
     Pick<ScheduleAFilingInfo, "increasedStandardDeduction">,
+    InterestSplitInfo,
     Pick<Form1040FilingInfo, "spouseItemizesSeparately" | "remicResidualInterests">,
     Pick<Form8814FilingInfo, "form8814Totals">,
     Pick<Form4972FilingInfo, "form4972Tax">,

@@ -1,8 +1,9 @@
 /*
  * Who files Form 461 for a business loss that reaches Schedule 1 line 5 outside
- * Schedule E line 21 and the K-1s (otherLosses.ts): Form 4835's deductible
- * farm rental loss (Schedule E line 40), and a rental's prior-year unallowed
- * loss that Form 8582 allows this year (Schedule E line 22). "File Form 461
+ * Schedule E line 21 and the K-1s' own losses (otherLosses.ts): Form 4835's
+ * deductible farm rental loss (Schedule E line 40), a rental's prior-year
+ * unallowed loss that Form 8582 allows this year (Schedule E line 22), and the
+ * investment interest of a fund that trades (Schedule E line 28). "File Form 461
  * if ... you would report a loss of more than $156,500 on any one of Form 461,
  * lines 1 through 8" (irs-461-inst-2025::sec::who-must-file::b01).
  */
@@ -21,6 +22,7 @@ import { evaluateScenario } from "../../../../src/index.js";
 import { juilinScenario } from "../../../scenarios/synthetic/juilin/index.js";
 import { keilleScenario } from "../../../scenarios/synthetic/keille/index.js";
 import type { Scenario } from "../../../types.js";
+import { fundReturn, TRADES } from "../passThrough/fundReturn.js";
 
 function evaluate(base: Scenario, facts: TaxFactRow[]) {
   const result = evaluateScenario({
@@ -129,5 +131,30 @@ describe("a rental's prior-year unallowed loss", () => {
     expect(run.value("form-461.0.line.14_net_business_income_loss")).toBe(-362000);
     expect(run.value("form-461.0.line.16_excess_business_loss")).toBe(-49000);
     expect(run.value("schedule-1.0.line.8p")).toBe(49000);
+  });
+});
+
+describe("the investment interest of a fund that trades", () => {
+  /* A $200,000 trading loss, and interest that $150,000 of interest income covers: $37,000 over the threshold. */
+  const boxes = (interest: number) => [
+    { box: "5", amount: 150000 },
+    { box: "11", code: "ZZ", amount: -200000, kind: "trading" as const },
+    { box: "13", code: "H", amount: interest },
+  ];
+  const holding = { ...TRADES, partnershipBasisAtStart: 400000 };
+
+  it("counts with the trading loss toward the threshold", () => {
+    const run = fundReturn({ boxes: boxes(150000), holding });
+    expect(run.value("schedule-1.0.line.5")).toBe(-350000);
+    expect(run.value("form-461.0.line.16_excess_business_loss")).toBe(-37000);
+    expect(run.value("schedule-1.0.line.8p")).toBe(37000);
+  });
+
+  it("files nothing more when the losses stay small", () => {
+    const small = [
+      { box: "5", amount: 9000 },
+      { box: "13", code: "H", amount: 9000 },
+    ];
+    expect(fundReturn({ boxes: small, holding }).files("form-461")).toBe(false);
   });
 });

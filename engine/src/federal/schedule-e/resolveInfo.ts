@@ -14,6 +14,7 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import { resolve4835Info } from "../4835/resolveInfo.js";
+import { k1InvestmentInterest, type TradingFund } from "../4952/k1Items.js";
 import { ITEMIZE_KEY } from "../8829/deductionChoice.js";
 import { withDeclinedRefuelingGap } from "../8911/declined.js";
 import { form8582K1Activities } from "../passThrough/form8582Rows.js";
@@ -164,7 +165,8 @@ function passThroughOpenKeys(inputs: ResolverInputs): string[] {
 
 /*
  * The K-1s that file Schedule E: a partnership or S corporation K-1 with a
- * Part II row (partII.ts), and a trust K-1 with an item for Part III
+ * Part II row (partII.ts; a trading fund's may be its investment interest, from
+ * 4952/k1Items.ts), and a trust K-1 with an item for Part III
  * (irs-1040se-inst-2025::sec::part-iii::b01). A K-1 whose items all go
  * elsewhere (Schedule B, Schedule D, Form 1040) files it only while it is
  * unsupported (line 41 shows the gap) or waits on an answer.
@@ -172,12 +174,14 @@ function passThroughOpenKeys(inputs: ResolverInputs): string[] {
 function k1sOnScheduleE(
   k1: ReturnType<typeof passThroughEntitiesOnReturn>,
   context: LimitContext,
+  tradingFunds: ReadonlyArray<TradingFund>,
 ): string[] {
   const routed = routeEntities(k1.entities, context);
   return routed
     .filter(
       (each) =>
         onPartII(each) ||
+        tradingFunds.some((fund) => fund.entityKey === each.entity.key) ||
         itemsWithRoute(each.entity, "schedule_e_part_iii").length > 0 ||
         each.kind !== "routed" ||
         k1.missingHoldingKeys.includes(each.entity.holdingKey),
@@ -231,7 +235,7 @@ export function resolveScheduleEInfo(inputs: ResolverInputs): ScheduleEFilingInf
   const professional = booleanFact(inputs.factByKey.get(RENTAL_KEYS.realEstateProfessional));
   const rentalFiles = properties.length + spouseKeys.length > 0;
   const context = limitContextOf(inputs);
-  const k1Keys = k1sOnScheduleE(k1, context);
+  const k1Keys = k1sOnScheduleE(k1, context, k1InvestmentInterest(inputs).tradingFunds);
   // MANUAL EDIT: Form 4835's net goes on line 40 (irs-4835-inst-2025::sec::face-part-ii::b02).
   const form4835 = resolve4835Info(inputs).mustFile?.["form-4835"];
   const farmRental = form4835?.value === true;
