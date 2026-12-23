@@ -4,11 +4,12 @@ import {
   FARMER_ESTIMATED_TAX_KEYS,
   getDatedWithholdingFacts,
   getEstimatedTaxPaymentFacts,
+  isAnnualizedPeriod,
   isWaiverRequest,
   makeAnnualizedPeriodFactKey,
   PRIOR_YEAR_KEYS,
-  type AnnualizedPeriodFactValue,
-  type DatedAmountFact,
+  undatedPaymentKeys,
+  type EstimatedTaxPaymentFact,
 } from "../../facts/index.js";
 import type { MustFileResolution } from "../../filingInfo.js";
 import { roundDollars, sum } from "../../money.js";
@@ -28,11 +29,11 @@ import type { DatedPayment } from "./penaltyWorksheet.js";
 const BAD_DATE =
   "A payment or withholding date is not a calendar date (YYYY-MM-DD), so the payments cannot be placed in the Part III columns.";
 
-/* Each dated fact on the day it counts, whole dollars; undefined when a date cannot be read. */
-function datedPayments(facts: readonly DatedAmountFact[]): DatedPayment[] | undefined {
+/* Each dated fact on the day it counts, whole dollars; undefined when a date is not stated or cannot be read. */
+function datedPayments(facts: readonly EstimatedTaxPaymentFact[]): DatedPayment[] | undefined {
   const out: DatedPayment[] = [];
   for (const fact of facts) {
-    const day = dayNumber(fact.value.date);
+    const day = dayNumber(fact.value.date ?? "");
     if (day === undefined) return undefined;
     out.push({ day: countedDay(day), amount: roundDollars(fact.value.amount) });
   }
@@ -41,9 +42,13 @@ function datedPayments(facts: readonly DatedAmountFact[]): DatedPayment[] | unde
 
 function annualizedPeriods(inputs: ResolverInputs) {
   const keys = ANNUALIZED_PERIODS.map(makeAnnualizedPeriodFactKey);
-  const values = keys.map((key) => inputs.factByKey.get(key) as AnnualizedPeriodFactValue);
-  const stated = keys.filter((_, index) => values[index] !== undefined);
-  return { keys, values, stated, complete: stated.length === keys.length };
+  const raw = keys.map((key) => inputs.factByKey.get(key));
+  const values = raw.filter(isAnnualizedPeriod);
+  return {
+    stated: keys.filter((_, index) => raw[index] !== undefined),
+    values: values.length === keys.length ? values : undefined,
+    waiting: keys.filter((_, index) => !isAnnualizedPeriod(raw[index])),
+  };
 }
 
 /*
@@ -112,8 +117,8 @@ function answers(
     returnFiledAndPaidOn,
     section1062NetTaxLiability: num(inputs, FARMER_ESTIMATED_TAX_KEYS.section1062NetTaxLiability),
     section1062IncomeDay,
-    annualizedPeriods: periods.complete ? periods.values : undefined,
-    annualizedPeriodsIncomplete: periods.stated.length > 0 && !periods.complete,
+    annualizedPeriods: periods.values,
+    annualizedPeriodsIncomplete: periods.stated.length > 0 && periods.values === undefined,
     farmerTestWaits: farmer.waitingKeys.length > 0,
   };
 }
@@ -199,7 +204,7 @@ function required(
   }
   if (form.waiver?.request === "part") asked[ESTIMATED_TAX_KEYS.waiverAmount] = form.waiver.amount;
   if (periods.stated.length > 0) {
-    periods.keys.forEach((key, index) => (asked[key] = periods.values[index]));
+    for (const key of periods.waiting) asked[key] = undefined;
     /* Schedule AI line 14 takes the section 1062 reduction from the periods that include the sale. */
     if (form.section1062NetTaxLiability !== undefined) {
       asked[FARMER_ESTIMATED_TAX_KEYS.section1062IncomeDate] = form.section1062IncomeDay;
@@ -222,6 +227,9 @@ export function resolve2210Info(inputs: ResolverInputs): Form2210FilingInfo {
         explicitKey: MUST_FILE_2210_KEY,
         fallbacks: mustFileFallbacks(inputs),
       }));
+  const files = mustFile.value === true;
+  /* The day of a payment is asked only here and by Form 2210-F (facts/kinds/estimatedTax.ts). */
+  const undated = files ? undatedPaymentKeys(paymentFacts) : [];
   const dated = datedPayments(paymentFacts);
   const overpaidOn = statedDay(inputs, ESTIMATED_TAX_KEYS.priorYearOverpaymentPaidOn);
   const payments = dated &&
@@ -231,12 +239,12 @@ export function resolve2210Info(inputs: ResolverInputs): Form2210FilingInfo {
         : [{ day: overpaymentDay(overpaidOn), amount: roundDollars(overpayment) }]),
       ...dated,
     ];
-  const form = mustFile.value === true && payments ? answers(inputs, payments, farmer) : undefined;
+  const form = files && payments ? answers(inputs, payments, farmer) : undefined;
   return {
     mustFile: { "form-2210": mustFile },
-    missingInputs: { "form-2210": required(inputs, form, farmer) },
+    missingInputs: { "form-2210": [...undated, ...required(inputs, form, farmer)] },
     estimatedTaxPaid,
     form2210: form,
-    form2210Gap: mustFile.value === true && form === undefined ? BAD_DATE : undefined,
+    form2210Gap: files && undated.length === 0 && form === undefined ? BAD_DATE : undefined,
   };
 }

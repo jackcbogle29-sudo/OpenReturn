@@ -8,6 +8,7 @@ import { fillGaps } from "./assumptions.js";
 import { evaluateDeductions, type DeductionsSummary } from "./deductions/evaluate.js";
 import { bindingKind as registeredBindingKind } from "./engine.js";
 import { evaluateForms } from "./evaluateForms.js";
+import { isUnreadableEstimatedTaxFact } from "./facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "./facts/rows.js";
 import type { FilingInfo } from "./filingInfo.js";
 import { incomeInDollars } from "./incomeInDollars.js";
@@ -82,6 +83,8 @@ export interface EvaluatedScenario {
   assumptionsInUse: TaxFactRow[];
   /** Foreign-currency income facts that lack a rate (incomeInDollars.ts): each is a pending fact. */
   factsWaitingForRate: string[];
+  /** Estimated tax facts with a value no form can read (facts/kinds/estimatedTaxShapes.ts): each is a pending fact. */
+  unreadableFacts: string[];
   decisions: AIDecisionRow[];
   filingInfo: FilingInfo;
   authEmail: string | null;
@@ -144,6 +147,7 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
     facts,
     assumptionsInUse,
     factsWaitingForRate: waitingForRate,
+    unreadableFacts: filled.facts.filter(isUnreadableEstimatedTaxFact).map((fact) => fact.key),
     decisions,
     filingInfo,
     authEmail,

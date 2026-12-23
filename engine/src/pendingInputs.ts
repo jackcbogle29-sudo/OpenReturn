@@ -14,10 +14,13 @@ export function pendingInputs(scenario: {
   assumptionsInUse: ReadonlyArray<{ key: string }>;
   /* Foreign-currency income facts that lack a rate (incomeInDollars.ts). */
   factsWaitingForRate?: ReadonlyArray<string>;
+  /* Stated facts whose value no form can read (facts/kinds/estimatedTaxShapes.ts). */
+  unreadableFacts?: ReadonlyArray<string>;
 }): PendingInputs {
   const { pendingDecisions, pendingFacts } = collectPending(scenario.forms.values());
   addPendingIdentityFacts(scenario.filingInfo, pendingFacts);
   scenario.factsWaitingForRate?.forEach((key) => pendingFacts.add(key));
+  scenario.unreadableFacts?.forEach((key) => pendingFacts.add(key));
   return {
     pendingDecisions: Array.from(pendingDecisions).sort(),
     pendingFacts: Array.from(pendingFacts).sort(),
