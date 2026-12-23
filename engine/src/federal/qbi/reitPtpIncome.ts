@@ -10,8 +10,8 @@
  * line 40 carries the loss.
  */
 
-import { isDividendFactKey } from "../../facts/index.js";
-import { sum } from "../../money.js";
+import { isDividendFactKey, section199AStatementsOf } from "../../facts/index.js";
+import { sum, sumOrBlank } from "../../money.js";
 import { factsInCategory, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { isLossOrDeduction, isPortfolio } from "../passThrough/itemTypes.js";
@@ -50,14 +50,12 @@ function form1099ReitDividends(inputs: ResolverInputs): number | undefined {
  * PTP income or loss (partnership statements). Undefined with neither.
  */
 function statementAmount(entity: PassThroughEntity): number | undefined {
-  const statement = entity.k1.section199A;
-  if (
-    statement?.section199ADividends === undefined &&
-    statement?.qualifiedPtpIncome === undefined
-  ) {
-    return undefined;
-  }
-  return sum(statement.section199ADividends, statement.qualifiedPtpIncome);
+  return sumOrBlank(
+    ...section199AStatementsOf(entity.k1).flatMap((statement) => [
+      statement.section199ADividends,
+      statement.qualifiedPtpIncome,
+    ]),
+  );
 }
 
 const statementReitPtp = ({ entity }: ReceivedItem) => statementAmount(entity);
@@ -71,15 +69,18 @@ const statementReitPtp = ({ entity }: ReceivedItem) => statementAmount(entity);
  *   Schedule A (Form 8995-A) Part II, which the engine does not fill.
  */
 function ptpGapOf(routed: RoutedEntity, inputs: ResolverInputs): string | undefined {
-  const statement = routed.entity.k1.section199A;
-  const ptp = statement?.qualifiedPtpIncome ?? 0;
-  if (ptp === 0 || routed.kind === "waiting") return undefined;
+  const withPtp = section199AStatementsOf(routed.entity.k1).filter(
+    (statement) => (statement.qualifiedPtpIncome ?? 0) !== 0,
+  );
+  if (withPtp.length === 0 || routed.kind === "waiting") return undefined;
   const title = entityTitle(routed.entity);
   const current = routed.allowed.filter((item) => item.fromPriorYear !== true);
-  if (ptp < 0 && lossTotal(current) < lossTotal(routed.entity.items)) {
+  const ptpLoss = withPtp.some((statement) => (statement.qualifiedPtpIncome ?? 0) < 0);
+  if (ptpLoss && lossTotal(current) < lossTotal(routed.entity.items)) {
     return `${title}: a limit holds back part of the K-1's losses, and the allowed part of its qualified PTP loss is not modeled.`;
   }
-  if (statement?.specifiedService === true && qbiIncomeMayExceedThreshold(inputs)) {
+  const ofSstb = withPtp.some((statement) => statement.specifiedService === true);
+  if (ofSstb && qbiIncomeMayExceedThreshold(inputs)) {
     return `${title}: qualified PTP income of a specified service trade or business, with taxable income that may be above the threshold, needs Schedule A (Form 8995-A) Part II, which is not modeled.`;
   }
   return undefined;

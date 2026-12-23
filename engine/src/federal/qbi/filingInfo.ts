@@ -11,6 +11,11 @@ import type { ScheduleSEFilingInfo } from "../schedule-se/filingInfo.js";
 export interface QbiBusiness {
   factKey: string;
   /*
+   * The place (0, 1, ...) on a K-1's section 199A statement with several trades
+   * or businesses, whose rows share its factKey; undefined for every other row.
+   */
+  statementRow?: number;
+  /*
    * A Schedule C business, a rental or royalty property that is a trade or
    * business (Schedule E, or a Form 4835 farm rental), or a K-1's section 199A
    * statement (passThrough).

@@ -155,11 +155,35 @@ describe("3526-F6: line 4a takes the K-1s' interest, dividends and trust portfol
         { box: "2a", amount: 3000 },
         { box: "5", amount: 2000 },
       ]),
-      [makeK1HoldingFactKey(TRUST)]: { owner: "taxpayer" },
+      [makeK1HoldingFactKey(TRUST)]: {
+        owner: "taxpayer",
+        californiaInterestAdjustment: 0,
+        californiaDividendAdjustment: 0,
+      },
       [KEYS.expensePaid]: 20000,
     });
     expect(run.value(line("4a_gross_investment_income"))).toBe(20200);
     expect(run.value(line("8_investment_interest_deduction"))).toBe(20200);
+  });
+
+  it("takes the California Schedule K-1's amounts: 400 of Treasury interest less, 100 of dividends more", () => {
+    const withAnswers = (holding: object) =>
+      evaluate({
+        [makeTrustK1FactKey(TRUST)]: trustK1([
+          { box: "1", amount: 10000 },
+          { box: "2a", amount: 3000 },
+        ]),
+        [makeK1HoldingFactKey(TRUST)]: { owner: "taxpayer", ...holding },
+      });
+    const run = withAnswers({
+      californiaInterestAdjustment: -400,
+      californiaDividendAdjustment: 100,
+    });
+    // 5,200 + 10,000 - 400 + 3,000 + 100
+    expect(run.value(line("4a_gross_investment_income"))).toBe(17900);
+    const waits = withAnswers({ californiaInterestAdjustment: -400 });
+    expect(waits.value(line("4a_gross_investment_income"))).toBeUndefined();
+    expect(waits.pending.pendingFacts).toContain(makeK1HoldingFactKey(TRUST));
   });
 });
 
@@ -172,6 +196,39 @@ describe("3526-F7: lines 4b and 4c are California's gains", () => {
     const run = evaluate({ [californiaBasisKeyOf(SALE_KEY!)]: sale.costBasis - 10000 });
     expect(run.value(line("4b_net_gain_investment_property"))).toBe(47109);
     expect(run.value(line("4c_net_capital_gain_investment_property"))).toBe(47109);
+  });
+
+  // The base's long-term gain is 37,109; a K-1's federal gain joins it on Schedule D.
+  const k1Gain = (boxes: Array<{ box: string; amount: number }>, californiaCapitalGain?: number) =>
+    evaluate({
+      [makeTrustK1FactKey(TRUST)]: trustK1(boxes),
+      [makeK1HoldingFactKey(TRUST)]: { owner: "taxpayer", californiaCapitalGain },
+    });
+
+  it("takes a K-1's California gain in the holding period of its federal gain", () => {
+    const run = k1Gain([{ box: "4a", amount: 5000 }], 9000);
+    expect(run.value(line("4b_net_gain_investment_property"))).toBe(46109);
+    expect(run.value(line("4c_net_capital_gain_investment_property"))).toBe(46109);
+    const shortTerm = k1Gain([{ box: "3", amount: 5000 }], 9000);
+    expect(shortTerm.value(line("4b_net_gain_investment_property"))).toBe(46109);
+    expect(shortTerm.value(line("4c_net_capital_gain_investment_property"))).toBe(37109);
+  });
+
+  it("is a gap when the K-1 has both terms and California's net gain is another amount", () => {
+    const both = [
+      { box: "3", amount: 2000 },
+      { box: "4a", amount: 3000 },
+    ];
+    expect(k1Gain(both, 9000).gap(line("4b_net_gain_investment_property"))).toContain(
+      "long-term part",
+    );
+    expect(k1Gain(both, 5000).value(line("4b_net_gain_investment_property"))).toBe(42109);
+  });
+
+  it("waits for a K-1's California gain", () => {
+    const run = k1Gain([{ box: "4a", amount: 5000 }]);
+    expect(run.value(line("4b_net_gain_investment_property"))).toBeUndefined();
+    expect(run.pending.pendingFacts).toContain(makeK1HoldingFactKey(TRUST));
   });
 
   it("takes California's capital loss carryover, and asks for its long-term part", () => {

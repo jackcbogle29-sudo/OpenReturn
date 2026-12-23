@@ -1,5 +1,5 @@
 import { QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY } from "../../facts/index.js";
-import { missingInputs, num, type ResolverInputs } from "../../resolverInputs.js";
+import { num, type ResolverInputs } from "../../resolverInputs.js";
 import {
   farmsWithoutQualifiedItemsAnswer,
   farmsWithoutQualifiedPaymentsAnswer,
@@ -56,9 +56,7 @@ function missingBusinessAnswers(inputs: ResolverInputs, businesses: QbiBusiness[
     business.specifiedService !== undefined &&
     (!mayBeAbove ||
       (business.w2WagesPaid !== undefined && business.qualifiedPropertyUbia !== undefined));
-  return missingInputs(
-    Object.fromEntries(
-      businesses.map((business) => [business.factKey, answered(business) ? true : undefined]),
-    ),
-  );
+  // One K-1 can have several rows: any unanswered one asks for it.
+  const unanswered = businesses.filter((business) => !answered(business));
+  return [...new Set(unanswered.map((business) => business.factKey))];
 }

@@ -23,6 +23,8 @@ export const LINE_7A_ADDITIONS_GAP =
  * line 8z is (childIncome.ts). A main home sale whose seller served in the
  * Peace Corps and did not meet a federal test may exclude more in California
  * (ca-rtc-2025::sec::s17152::a): column B is that gap (schedule-d/homeExclusion.ts).
+ * Blank while a K-1's California gain is not stated and no other difference
+ * files Schedule D (540) (schedule-d-ca/mustFile.ts k1GainsBeforeScheduleD).
  */
 export function scheduleDCaAdjustment(
   form: Record<string, unknown>,
@@ -32,6 +34,7 @@ export function scheduleDCaAdjustment(
 ) {
   const homeGaps = info.scheduleDSaleDocuments?.californiaHomeSaleGaps ?? [];
   if (line === "12a" && homeGaps.length > 0) return unsupported(homeGaps.join(" "));
+  if (info.caK1GainWaits === true) return undefined;
   // No input says this applies: a reader counts the gap as nothing (gapsOnRead.ts).
   if (info.mustFile?.["schedule-d-ca"]?.value !== true) return assumedNone(noScheduleD);
   const gap = info.scheduleDCaFigures?.gap;

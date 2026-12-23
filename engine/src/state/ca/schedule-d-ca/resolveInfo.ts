@@ -14,7 +14,7 @@ import {
   type ResolverInputs,
 } from "../../../resolverInputs.js";
 import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
-import { californiaK1Amount, type CaliforniaK1Amount } from "../k1California.js";
+import { californiaK1CapitalGain } from "../k1CapitalGain.js";
 import { californiaTrustCarryover } from "../k1LossCarryover.js";
 import type { CaliforniaSection1231Gain } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
@@ -78,7 +78,7 @@ export function californiaCapitalFigures(
     carryover,
     carryoverMissing,
     section1231,
-    k1CapitalGain(inputs),
+    californiaK1CapitalGain(inputs),
     {
       rows: [...other.rows, ...qof.rows],
       gap: other.gap,
@@ -101,14 +101,6 @@ export function distributionsNotConverted(inputs: ResolverInputs) {
 }
 
 /*
- * Line 2: the California Schedule K-1 gains of the K-1s whose federal net
- * short-term or long-term gain reaches federal Schedule D lines 5 and 12
- * (k1California.ts).
- */
-const k1CapitalGain = (inputs: ResolverInputs) =>
-  californiaK1Amount(inputs, ["schedule_d_line_5", "schedule_d_line_12"], "californiaCapitalGain");
-
-/*
  * The same lines with the Schedule D-1 gain given. Schedule D (540NR) gives
  * the gain a full-year resident would have (schedule-d-540nr/resolveInfo.ts).
  * Line 6 adds each ended trust's California carryover to the filer's own
@@ -119,7 +111,7 @@ export function capitalFiguresWith(
   carryover: number | undefined,
   carryoverMissing: boolean,
   section1231: CaliforniaSection1231Gain | undefined,
-  passThrough?: CaliforniaK1Amount,
+  passThrough?: ReturnType<typeof californiaK1CapitalGain>,
   other?: { rows: Line1Row[]; gap?: string; waits: boolean },
 ): ScheduleDCaFigures {
   const distributions = sumInvestmentBox(inputs, "box2a", isDividendFactKey);
@@ -140,7 +132,7 @@ export function capitalFiguresWith(
     passThroughGain: passThrough?.amount,
     passThroughWaits: (passThrough?.waitingKeys.length ?? 0) > 0,
     otherRows: other?.rows,
-    otherGap: other?.gap ?? unconverted.gap,
+    otherGap: other?.gap ?? passThrough?.gap ?? unconverted.gap,
     otherWaits: other?.waits === true || unconverted.waits,
   });
   return { ...figures, gap: figures.gap ?? installments.gap };
@@ -162,7 +154,7 @@ export function resolveScheduleDCaInfo(inputs: ResolverInputs): ScheduleDCaFilin
     ? [
         ...carryoverAsked,
         ...new Set([
-          ...k1CapitalGain(inputs).waitingKeys,
+          ...californiaK1CapitalGain(inputs).waitingKeys,
           ...californiaTrustCarryover(inputs).waitingKeys,
         ]),
         ...qofInclusionRows(inputs).waitingKeys,

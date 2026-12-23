@@ -84,7 +84,7 @@ layers, and each layer reads only the one before it.
 | 1120-S | box 16 code A tax-exempt interest | `form_1040_line_2a` | Form 1040 line 2a |
 | 1120-S | box 16 codes B, C, D, E | `form_7203` | the basis computation only (Form 7203 lines 3k, 8a, 6, and Part II line 19); a gain on the repayment stops the K-1 |
 | 1120-S | box 16 code F foreign taxes | `schedule_3_line_1` | the item moves only the basis (Form 7203 line 46); the credit's Form 1116 sources are the rows of Schedule K-3 (`1116/k3Sources.ts`), and the line waits for the schedule |
-| 1120-S | box 17 code V statement | `qbi` | one more business on Form 8995 or 8995-A (`qbi/`), its QBI scaled to the allowed loss |
+| 1120-S | box 17 code V statement | `qbi` | one more business on Form 8995 or 8995-A (`qbi/`) for each trade on the statement, its QBI scaled to the allowed loss (a gap with several trades) |
 | 1120-S, 1065 | box 17 code AC, box 20 code AG: gross receipts for section 448(c) | `no_line` | none: it informs Form 8990 only |
 | 1120-S, 1065 | box 17 code AJ; box 6c and box 20 codes N, U, V, X, AA, AJ, AO, AX, AY (`information_only`) | `no_line` | none: for another kind of partner, or already in another box (QUESTIONS.md item 24). Code N makes the K-1 a gap when the partner's basis does not cover every loss |
 | 1120-S, 1065 | box 17 code U, box 20 code Y: net investment income statement | `form_8960_line_7` | unsupported there and on line 13: AGI is complete, the net investment income tax is not figured (`8960/modifications.ts`) |
@@ -97,7 +97,7 @@ layers, and each layer reads only the one before it.
 | 1065 | box 14 code A; code C | `schedule_se` | Schedule SE line 2, or line 1a for a farm partnership, on the copy of the person the holding names; code C is the nonfarm optional method's gross income (`schedule-se/partnerships.ts`, QUESTIONS.md item 11 there) |
 | 1065 | box 14 code B | `schedule_e_line_42` | Schedule E line 42; Schedule SE reads it as a farm partnership's gross farm income |
 | 1065 | box 18 code A; codes B, C; box 19 | `form_1040_line_2a`; `partner_basis` | Form 1040 line 2a; the Partner's Basis Worksheet only (box 19 code C is line 8c, Form 7217 column (e) of each distribution fact, `federal/7217`; codes other than A and C are unsupported there) |
-| 1065 | box 20 code Z statement | `qbi` | one more business on Form 8995 or 8995-A, its QBI scaled to the allowed loss |
+| 1065 | box 20 code Z statement | `qbi` | the same rows as an S corporation's |
 | 1065 | box 21 foreign taxes | `schedule_3_line_1` | as an S corporation's box 16 code F: the basis worksheet takes the item, Form 1116 the rows of Schedule K-3 |
 | 1065, 1120-S | box 15 (box 13) general business credits (`business_credit`) | `form_3800` | Form 3800 Part III, the line by the item's detail (`3800/k1Credits.ts`); codes P to U also print on Form 3468's cooperative lines (`3468/copies.ts`); code E reaches line 4k through a Form 3468 property fact that names the K-1 (`k1Key`); code AC (biodiesel) goes through Form 8864's sources to lines 1l and 1ff, with the owner's answer (`8864/form3800.ts`); a credit that needs Form 3468 with no such fact, or the entity's statement, is unsupported on its line, and a passive one needs Form 8582-CR. Codes AP to AU and ZZ stay `credit`, with no route |
 | 1065, 1120-S | box 15 (box 13) code H, the undistributed capital gains credit | `schedule_3_line_13a` | Schedule 3 line 13a (`schedule-3/resolvePartTwo.ts`); an S corporation's also asks for the stock basis reduction (Form 7203 line 8c) |
@@ -145,6 +145,19 @@ treatment, an item with no single K-1 box) makes the K-1 unsupported with
 no item allowed, so the return never uses the printed amounts
 (`federal/8082/QUESTIONS.md`). With no K-1 by the due date, the K-1 fact
 holds the owner's estimates and nothing changes.
+
+**California takes its own amounts.** The holding states what the California
+Schedule K-1 (100S, 541, 565 or 568) gives, one answer for each federal item
+that California can take differently; 0 is an answer, and California income
+waits while one is missing (`state/ca/k1California.ts`).
+
+| Route of the federal item | Answer | California line |
+| --- | --- | --- |
+| `schedule_e_part_ii`, `schedule_e_part_iii` | `californiaScheduleEAdjustment` | Schedule CA line 5, unless FTB 3801 files |
+| `interest_list` | `californiaInterestAdjustment` | Schedule CA line 2 (`schedule-ca/k1Differences.ts`) and FTB 3526 line 4a |
+| `form_1040_line_2a` | `californiaTaxExemptInterestAdjustment` | Schedule CA line 2 column C and FTB 3526 line 4a |
+| `dividend_list` | `californiaDividendAdjustment` | Schedule CA line 3 and FTB 3526 line 4a |
+| `schedule_d_line_5`, `schedule_d_line_12` | `californiaCapitalGain` | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
 
 ## What this first step handles
 

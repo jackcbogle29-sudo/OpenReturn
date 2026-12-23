@@ -238,6 +238,13 @@ export interface K1ScheduleK3 {
   otherParts: boolean;
 }
 
+/* Every trade, business or aggregation on the K-1's section 199A statement, in order. */
+export function section199AStatementsOf(
+  k1: Pick<K1Entity, "section199A" | "moreSection199A">,
+): Section199AStatement[] {
+  return [...(k1.section199A === undefined ? [] : [k1.section199A]), ...(k1.moreSection199A ?? [])];
+}
+
 /* Schedule K-1 (Form 1120-S): a shareholder's share. */
 export interface SCorporationK1FactValue extends K1Entity {
   form: "1120-S";

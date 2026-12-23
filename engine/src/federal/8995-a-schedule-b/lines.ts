@@ -83,6 +83,9 @@ export function aggregationProblem(
   if (new Set(keys).size < keys.length) {
     return "The aggregation lists the same trade or business more than once; each trade or business may appear once (26 CFR 1.199A-2(b)(5)).";
   }
+  if (members.some((member) => member.statementRow !== undefined)) {
+    return "The aggregation names a Schedule K-1 whose section 199A statement has several trades or businesses, and the answer does not say which of them it takes.";
+  }
   if (keys.length < MEMBERS_NEEDED) return "An aggregation needs two or more trades or businesses.";
   if (members.some((member) => member.specifiedService === true)) {
     return "None of the trades or businesses in an aggregation can be an SSTB (irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b13, item 2).";

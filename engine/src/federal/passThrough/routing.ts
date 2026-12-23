@@ -7,6 +7,7 @@
  * (receipts.ts).
  */
 
+import { section199AStatementsOf } from "../../facts/index.js";
 import { scheduleK3Of } from "../../facts/kinds/scheduleK1.js";
 import {
   describeItem,
@@ -114,7 +115,7 @@ const unsortedDeduction = (item: PassThroughItem) =>
 function statementMissing(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
   const statement199A =
     items.some((item) => item.type === "section_199a_information") &&
-    entity.k1.section199A === undefined;
+    section199AStatementsOf(entity.k1).length === 0;
   return statement199A || items.some(unsortedDeduction);
 }
 

@@ -25,6 +25,7 @@ import type { ScheduleDCaFilingInfo } from "../schedule-d-ca/filingInfo.js";
 import type { ScheduleG1FilingInfo } from "../schedule-g-1/filingInfo.js";
 import type { CaEmployeeAmounts, DepreciationAdjustment } from "./activities.js";
 import type { HsaEarningsInfo } from "./hsaEarnings.js";
+import type { K1DifferencesInfo } from "./k1Differences.js";
 import type { ScheduleCaStatedInfo } from "./statedAdjustments.js";
 
 /*
@@ -106,7 +107,9 @@ export interface ScheduleCaFilingInfo
     // The columns B and C the taxpayer states, and lines 19, 20 and 27 of Part II.
     ScheduleCaStatedInfo,
     // Lines 2b and 3b column C: the HSA's interest and dividends (hsaEarnings.ts).
-    HsaEarningsInfo {
+    HsaEarningsInfo,
+    // Lines 2b, 3b and 7a: the K-1s' California differences (k1Differences.ts).
+    K1DifferencesInfo {
   /** Part II line 21: investment fees (misc_deductions.investment_fees), a California-only deduction. */
   caInvestmentFees?: number;
   /** Lines 1a, 3, 15 and 17: a contractor who is an employee for California; undefined when not one. */
