@@ -367,4 +367,21 @@ describe("a publicly traded partnership's section 1231 gain", () => {
     // 400,000 + 5,000 + 4,000 − 2,000.
     expect(agi(run)).toBe(407000);
   });
+
+  it("a loss is allowed as far as the partnership's own income goes", () => {
+    // 900 - 3: all of it. 400,000 + 900 - 3.
+    const small = units([
+      { box: "1", amount: 900 },
+      { box: "10", amount: -3 },
+    ]);
+    expect(form4797(small, "0.line.2_row1_col_g")).toBe(-3);
+    expect(agi(small)).toBe(400897);
+    // 100 - 300: 100 of it.
+    const large = units([
+      { box: "1", amount: 100 },
+      { box: "10", amount: -300 },
+    ]);
+    expect(form4797(large, "0.line.2_row1_col_g")).toBe(-100);
+    expect(agi(large)).toBe(400000);
+  });
 });

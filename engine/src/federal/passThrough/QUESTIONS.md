@@ -614,7 +614,9 @@ Each question has its source and the default the code uses now.
       Schedule E first, up to its income. Dollars: none in AGI or in Form 8582
       line 6; Form 4952 line 4a or line 4d can differ. A section 1231 gain (box 10)
       frees the partnership's own losses the same way, and none of the net gain is
-      taken from it: line 4a is then lower, never higher.
+      taken from it: line 4a is then lower, never higher. A section 1231 loss is in
+      the pool too; what is held back of it carries with its activity's loss, and
+      the holding has no place for its kind next year (`passiveByItem`).
     - "To the left of the entry space, enter 'From PTP'" (::b11): Schedule E has
       no field for it, so nothing prints. Dollars: no.
     - No worksheet prints the loss carried to next year: Form 8582 is not filed

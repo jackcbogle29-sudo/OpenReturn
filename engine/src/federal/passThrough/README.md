@@ -383,7 +383,8 @@ item 15).
 - The 28% rate gain and unrecaptured section 1250 gain worksheets.
 - **The special allowance below line 5's limit** next to a K-1's passive loss
   (QUESTIONS.md item 33).
-- **A passive section 1231 loss** (box 10 or 9): Form 4797 takes it only as Form
+- **A passive section 1231 loss** (box 10 or 9) that is not a publicly traded
+  partnership's (its pool allows it): Form 4797 takes it only as Form
   8582 allows it, which needs the K-1's loss on two forms (Part IX). It is a gap.
 - **The other partnership items** (QUESTIONS.md item 39): the rest of box 11, box
   12 (Form 4562), box 15 codes AP to AU and ZZ, box 17 (Form 6251), and a partial

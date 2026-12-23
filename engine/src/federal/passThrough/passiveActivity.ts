@@ -32,12 +32,15 @@ import { unsupportedFor } from "./stageHelpers.js";
  * The passive items with a place on Form 8582: the ones a Schedule E Part II
  * column takes, and a section 1231 gain, which goes on Form 4797 in full. A
  * passive section 1231 loss is allowed on Form 4797 only as Form 8582 allows it
- * (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01).
+ * (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01). A publicly
+ * traded partnership's is in its own pool, which splits what it holds back "on a
+ * pro rata basis to figure the amount allowed from each activity or on each form"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b13).
  */
-const isRouted = (item: PassThroughItem) =>
+const isRouted = (entity: PassThroughEntity, item: PassThroughItem) =>
   item.type === "ordinary_business_income" ||
   RENTAL_TYPES.includes(item.type) ||
-  (isSection1231(item) && (item.amount ?? 0) > 0);
+  (isSection1231(item) && ((item.amount ?? 0) > 0 || isPubliclyTraded(entity)));
 
 /* One passive activity of one K-1: its Form 8582 rows and the items in it. */
 export interface PassiveK1Activity {
@@ -116,7 +119,7 @@ function caseStop(
   const passive = passiveItemsOf(entity, items);
   const several = severalActivitiesOf(entity, passive.length > 0);
   if (several !== undefined) return unsupportedFor(entity, passive, several);
-  const unrouted = passive.filter((item) => !isRouted(item));
+  const unrouted = passive.filter((item) => !isRouted(entity, item));
   if (unrouted.length === 0) return undefined;
   if (unrouted.some(isSection1231)) return unsupportedFor(entity, unrouted, SECTION_1231_LOSS_GAP);
   return unsupportedFor(
