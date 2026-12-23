@@ -12,12 +12,13 @@ import {
 } from "../../../facts/index.js";
 import { rentalAnswerKey } from "../../../federal/461/classify.js";
 import { businessLossesWithoutIncome } from "../../../federal/461/resolveInfo.js";
-import { RENTAL_TYPES } from "../../../federal/passThrough/itemTypes.js";
+import { RENTAL_TYPES, roleOf } from "../../../federal/passThrough/itemTypes.js";
 import { receivedOnReturn } from "../../../federal/passThrough/receipts.js";
-import { roundDollars } from "../../../money.js";
+import { itemsWithRoute } from "../../../federal/passThrough/routing.js";
+import { atLeast, roundDollars, sum } from "../../../money.js";
 import { num, resolveMustFile, type ResolverInputs } from "../../../resolverInputs.js";
 import { californiaBusinessLosses } from "../3461/mustFile.js";
-import { SCHEDULE_E_ROUTES, californiaK1Amount } from "../k1California.js";
+import { SCHEDULE_E_ROUTES, k1sForCalifornia } from "../k1California.js";
 import { scheduleDCaMustFile } from "../schedule-d-ca/mustFile.js";
 import {
   californiaCapitalFigures,
@@ -32,6 +33,25 @@ export const FORM_540NR_GAP =
   "Form 540NR files: FTB 3805V then takes Part I Section B, whose columns split each business and nonbusiness amount by California source and by the part of the year as a resident (ca-3805v-inst-2025::sec::section-b-nonresidents-and-part-year-residents::b01, ::b02), and Part II reads Schedule CA (540NR) Part IV; the engine figures neither.";
 export const BUSINESS_CAPITAL_CA_GAP =
   "The return states a federal business capital gain or loss while Schedule D (540) differs from federal Schedule D, and no California business capital amount is stated (ca_business_loss_limit.business_capital_gain), so lines 4, 5, 13 and 14 cannot be sorted.";
+
+/*
+ * The K-1s that California's column (c) makes a loss: the K-1's Schedule E items
+ * with a negative adjustment, below 0 in total. Income that California only
+ * lowers is no loss, and files nothing.
+ */
+function californiaK1Loss(inputs: ResolverInputs): number {
+  const field = "californiaScheduleEAdjustment";
+  const totals = k1sForCalifornia(inputs, SCHEDULE_E_ROUTES, field).map((entity) => {
+    const adjustment = entity.holding?.[field] ?? 0;
+    if (adjustment >= 0) return 0;
+    const items = SCHEDULE_E_ROUTES.flatMap((route) => itemsWithRoute(entity, route));
+    const federal = items.map(({ type, amount = 0 }) =>
+      roleOf(type) === "deduction" ? -Math.abs(amount) : amount,
+    );
+    return sum(...federal, adjustment);
+  });
+  return sum(...totals.map((total) => atLeast(0, -total)));
+}
 
 /*
  * Who files (ca-3805v-inst-2025::sec::a-purpose::b01): the form figures "the
@@ -136,12 +156,7 @@ export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
   const priorRows = (getCaNolCarryoverRows(inputs.facts) ?? []).filter(
     (row) => row.carryoverFrom2024 > 0,
   );
-  const caK1ScheduleE = californiaK1Amount(
-    inputs,
-    SCHEDULE_E_ROUTES,
-    "californiaScheduleEAdjustment",
-  ).amount;
-  const caK1Loss = caK1ScheduleE !== undefined && caK1ScheduleE < 0 ? -caK1ScheduleE : 0;
+  const caK1Loss = californiaK1Loss(inputs);
   const mustFile = mustFileOf(inputs, priorRows.length > 0, caK1Loss);
   if (mustFile.value !== true) return { mustFile: { "form-3805v": mustFile } };
   const carryover =
