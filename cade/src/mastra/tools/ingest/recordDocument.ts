@@ -97,10 +97,12 @@ async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promis
   const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
   const same = rows.find((row) => sameValue(row.value, value));
   if (same === undefined) return;
+  const isLatest = rows.find((row) => row.key === same.key) === same;
+  const found = isLatest
+    ? `this form is already recorded under ${same.key}`
+    : `${same.key} held these values until a correction replaced them`;
   throw new Error(
-    same.key === key
-      ? `${document.name}: ${key} held these values until a correction replaced them. Nothing was recorded. Leave this form out. Only if the correction was wrong, call again with corrects: true.`
-      : `${document.name}: this form is already recorded under ${same.key}. Nothing was recorded. If it is another form with the same numbers, ${document.ifAnother}.`,
+    `${document.name}: ${found}. Nothing was recorded. Leave this form out, unless it corrects the form that ${key} holds (call again with corrects: true) or is another form with the same numbers (${document.ifAnother}).`,
   );
 }
 
@@ -204,8 +206,8 @@ export async function ownersKeyOf(
   [own, other]: string[],
   value: object,
 ): Promise<string> {
-  const [held] = await listFactsByKeys(ctx.scope, ctx.year, [other]);
-  return held && sameValue(held.value, value) ? other : own;
+  const [held, both] = await listFactsByKeys(ctx.scope, ctx.year, [own, other]);
+  return !both && held?.key === other && sameValue(held.value, value) ? other : own;
 }
 
 export const ownerFirst = (owner: Owner): Owner[] =>
