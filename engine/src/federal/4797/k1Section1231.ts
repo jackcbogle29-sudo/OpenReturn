@@ -46,7 +46,7 @@ export const k1Row = (description: string, amount: number): PlacedProperty => ({
     grossSalesPrice: 0,
     costPlusExpense: 0,
     gainOrLoss: amount,
-    fromK1: true,
+    fromScheduleK1: true,
   },
 });
 

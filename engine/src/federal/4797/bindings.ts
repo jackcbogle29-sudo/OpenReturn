@@ -10,7 +10,7 @@ import { printedDate } from "./dates.js";
 import type { Form4797FilingInfo } from "./filingInfo.js";
 import type { Form4797Lines, PartIVColumn } from "./lines.js";
 import { form4797AfterPassiveLimit } from "./passiveLimit.js";
-import { isAmountOnly, type PartIIIColumn, type SaleRow } from "./properties.js";
+import { amountOnly, type PartIIIColumn, type SaleRow } from "./properties.js";
 import type { Form4797 } from "./types.js";
 
 type Value = number | string | undefined;
@@ -84,11 +84,11 @@ function exchangeLineOf(pick: (lines: Form4797Lines) => number | undefined): Lin
 const LIMITED_COLUMNS = new Set(["a", "g"]);
 const ROW_COLUMNS: Array<[string, (row: SaleRow) => Value]> = [
   ["a", (row) => row.description],
-  ["b", (row) => (isAmountOnly(row) ? undefined : printedDate(row.dateAcquired))],
-  ["c", (row) => (isAmountOnly(row) ? undefined : printedDate(row.dateSold))],
-  ["d", (row) => (isAmountOnly(row) ? undefined : row.grossSalesPrice)],
+  ["b", (row) => (amountOnly(row) ? undefined : printedDate(row.dateAcquired))],
+  ["c", (row) => (amountOnly(row) ? undefined : printedDate(row.dateSold))],
+  ["d", (row) => (amountOnly(row) ? undefined : row.grossSalesPrice)],
   ["e", (row) => row.depreciation],
-  ["f", (row) => (isAmountOnly(row) ? undefined : row.costPlusExpense)],
+  ["f", (row) => (amountOnly(row) ? undefined : row.costPlusExpense)],
   ["g", (row) => row.gainOrLoss],
 ];
 
