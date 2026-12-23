@@ -125,7 +125,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     ["section199A"],
     (k1) =>
       has(k1, "section_199a_information") && section199AStatementsOf(k1.entity.k1).length === 0,
-    "The K-1 points to a section 199A (qualified business income) statement. Can you upload that page? If not, for each business on it: its name, the qualified business income, the W-2 wages, the property amount (UBIA), and whether it is marked as a specified service business.",
+    "The K-1 points to a section 199A (qualified business income) statement. Can you upload that page? If not, for each business on it: its name, the qualified business income or every income and deduction line, a section 1231 gain or loss apart, the W-2 wages, the property amount (UBIA), and whether it is marked as a specified service business.",
     { always: true },
   ),
   ofPaper(

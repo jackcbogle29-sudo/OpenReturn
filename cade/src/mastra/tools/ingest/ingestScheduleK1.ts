@@ -8,6 +8,7 @@ import {
   type K1FactValue,
   type K1Form,
   type K1ScheduleK3,
+  type Section199AStatement,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
@@ -19,6 +20,7 @@ import {
   ingestScheduleK1Input,
   type IngestScheduleK1Input,
   type ScheduleK3Input,
+  type Section199AInput,
 } from "./ingestScheduleK1Schema";
 import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
 import { recordDocument } from "./recordDocument";
@@ -83,6 +85,17 @@ const withK3 = <Part extends { scheduleK3?: ScheduleK3Input }>(part: Part | unde
   return { ...part, scheduleK3: k3Of(part.scheduleK3) };
 };
 
+/* The statement's lines of one business as their total. */
+const statementOf = ({
+  qualifiedBusinessIncome,
+  ...statement
+}: Section199AInput): Section199AStatement => ({
+  ...statement,
+  ...(qualifiedBusinessIncome === undefined
+    ? {}
+    : { qualifiedBusinessIncome: added(qualifiedBusinessIncome) }),
+});
+
 /* The fact value: the entity, the boxes as printed and the form's own items. */
 function k1ValueOf(input: IngestScheduleK1Input): K1FactValue {
   const entity = {
@@ -91,8 +104,10 @@ function k1ValueOf(input: IngestScheduleK1Input): K1FactValue {
     ...(input.finalK1 === undefined ? {} : { finalK1: input.finalK1 }),
     ...(input.amendedK1 === undefined ? {} : { amendedK1: input.amendedK1 }),
     boxes: input.boxes.map(printedBox),
-    ...(input.section199A === undefined ? {} : { section199A: input.section199A }),
-    ...(input.moreSection199A === undefined ? {} : { moreSection199A: input.moreSection199A }),
+    ...(input.section199A === undefined ? {} : { section199A: statementOf(input.section199A) }),
+    ...(input.moreSection199A === undefined
+      ? {}
+      : { moreSection199A: input.moreSection199A.map(statementOf) }),
   };
   switch (input.form) {
     case "1120-S":

@@ -69,9 +69,23 @@ const box: { [K in keyof K1Box]-?: z.ZodType<K1Box[K]> } = {
 
 export const boxSchema = z.object(box);
 
-const section199A: { [K in keyof Section199AStatement]-?: z.ZodType<Section199AStatement[K]> } = {
+/* A statement can print one QBI amount or its lines: the tool adds the lines (statementOf). */
+export type Section199AInput = Omit<Section199AStatement, "qualifiedBusinessIncome"> & {
+  qualifiedBusinessIncome?: Amounts;
+};
+
+const section199A: { [K in keyof Section199AInput]-?: z.ZodType<Section199AInput[K]> } = {
   businessName: z.string().optional().describe("The trade or business the statement names"),
-  qualifiedBusinessIncome: signed.optional().describe("QBI or qualified business loss, signed"),
+  qualifiedBusinessIncome: amountsOf(signed)
+    .optional()
+    .describe(
+      "QBI or qualified business loss, signed. A statement that lists its items one by one: the ordinary business, rental, royalty and other income or loss, each as printed, and the section 179 and other deductions, each as a negative amount, as a list. Leave out the section 1231 line (section1231Income), the W-2 wages, the UBIA, and what is not from this business",
+    ),
+  section1231Income: signed
+    .optional()
+    .describe(
+      "The statement's section 1231 gain or loss line for this business, signed; 0 when the statement lists its items and has no such line. Never part of qualifiedBusinessIncome: Form 4797 decides what of it counts",
+    ),
   w2Wages: amount.optional().describe("W-2 wages"),
   qualifiedPropertyUbia: amount.optional().describe("UBIA of qualified property"),
   specifiedService: z
