@@ -47,11 +47,18 @@ do now, (3) a pattern change. Item numbers stay as they were.
 - **Item 2. Which capital gains are business gains.** Gains count only up to
   "the lesser of ... capital gain net income limited to only gains and losses
   attributable to a trade or business, or ... capital gain net income"
-  (::line-3::b01, ::who-must-file::b02). The engine cannot tell a business
-  capital asset from an investment. Default: the answer
-  `business_loss_limit.business_capital_gain`; absent means no capital gain
-  comes from a business, so the whole gain goes on line 10. Dollars: yes, when
-  a K-1 or a sale holds a business capital gain and no answer says so. Done
+  (::line-3::b01, ::who-must-file::b02). Default: the answer
+  `business_loss_limit.business_capital_gain`. With no answer (2026-12-23,
+  `businessGain.ts`), a K-1 gives two kinds: every capital gain of a fund that
+  trades for its owners' account, and a section 1231 gain of the entity's
+  business (a rental's by its item 4 answer), as far as Form 4797 sends it to
+  Schedule D. No other capital gain comes from a business, so it goes on line
+  10. Dollars: yes, when an S corporation or a partnership sold a business
+  capital asset such as goodwill (box 7 or 8a, box 8 or 9a), or the taxpayer's
+  own business did, and no answer says so; also a trading fund's interest and
+  dividends, which are on no Part I line and count only by the line 8 answer
+  (item 7), and a casualty gain (box 11 or 10 code B), which can be of
+  income-producing property. Done
   now: the fact's comment gives the question and what the taxpayer looks at
   (`facts/kinds/businessLossLimit.ts`). Not now: no Cade skill names this
   answer or the line 8 answer, so Cade never asks them; adding them to the

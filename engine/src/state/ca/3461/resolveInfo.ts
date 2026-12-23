@@ -1,4 +1,5 @@
 import { BUSINESS_LOSS_LIMIT_KEYS, CA_BUSINESS_LOSS_LIMIT_KEYS } from "../../../facts/index.js";
+import { businessCapitalGain } from "../../../federal/461/businessGain.js";
 import { form461Figures } from "../../../federal/461/resolveInfo.js";
 import { resolveScheduleDInfo } from "../../../federal/schedule-d/resolveInfo.js";
 import { roundDollars } from "../../../money.js";
@@ -65,7 +66,7 @@ function mustFileOf(inputs: ResolverInputs) {
  */
 function californiaAnswers(inputs: ResolverInputs) {
   const keys = CA_BUSINESS_LOSS_LIMIT_KEYS;
-  const federalCapital = roundDollars(num(inputs, BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain));
+  const federalCapital = businessCapitalGain(inputs).amount;
   const californiaCapital = roundDollars(num(inputs, keys.businessCapitalGain));
   const capitalDiffers = scheduleDCaMustFile(inputs).value === true && federalCapital !== undefined;
   const federalLine8 = num(inputs, BUSINESS_LOSS_LIMIT_KEYS.otherBusinessIncome);

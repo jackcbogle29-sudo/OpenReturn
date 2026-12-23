@@ -1,5 +1,4 @@
 import {
-  BUSINESS_LOSS_LIMIT_KEYS,
   CAPITAL_LOSS_CARRYOVER_KEYS,
   farmsOnReturn,
   getCasualtyEventFacts,
@@ -18,6 +17,7 @@ import {
   resolveMustFile,
   type ResolverInputs,
 } from "../../resolverInputs.js";
+import { businessCapitalGain } from "../461/businessGain.js";
 import { form172MissingInputs, type CarrybackYears } from "./answers.js";
 import type { Form172FilingInfo } from "./filingInfo.js";
 import { wagesRuleOutNol } from "./lines.js";
@@ -133,7 +133,7 @@ export function resolve172Info(inputs: ResolverInputs): Form172FilingInfo {
         filingStatusOf(inputs) === "married_filing_jointly",
       ).farms.map((farm) => farm.key),
       passThroughOnReturn: entityKeys.length > 0,
-      businessCapitalNet: num(inputs, BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) ?? 0,
+      businessCapitalNet: businessCapitalGain(inputs).amount ?? 0,
       businessCapitalLossCarryover: carried.amount,
     },
   };

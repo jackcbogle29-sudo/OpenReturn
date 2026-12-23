@@ -11,6 +11,7 @@ import { spousePropertiesOnReturn } from "../rentals/passive.js";
 import { passThroughGaps } from "../schedule-e/partII.js";
 import { resolveScheduleEInfo } from "../schedule-e/resolveInfo.js";
 import { farmsTotal } from "../schedule-f/totals.js";
+import { businessCapitalGain } from "./businessGain.js";
 import { businessLossesOnReturn } from "./businessLosses.js";
 import { rentalAnswerKey, sortK1Items, sortProperties } from "./classify.js";
 import type { Form461Figures, Form461FilingInfo, Form461LineGaps } from "./filingInfo.js";
@@ -80,7 +81,8 @@ function scheduleFGap(inputs: ResolverInputs): string | undefined {
 }
 
 /*
- * What the lines read: the threshold (line 15), the two stated answers, and
+ * What the lines read: the threshold (line 15), the business part of the capital
+ * gains (businessGain.ts), the stated line 8 amount, and
  * Schedule E's amounts sorted into business and not business (classify.ts),
  * with the facts whose answer is still missing.
  */
@@ -101,17 +103,16 @@ export function form461Figures(inputs: ResolverInputs): {
     receivedOnReturn(inputs, "schedule_e_part_iii"),
   ];
   const k1 = sortK1Items(receipts, rentalAnswer);
+  const capitalGain = businessCapitalGain(inputs);
   const missing = [
     ...(properties.kind === "waiting" ? properties.factKeys : []),
     ...(k1.kind === "waiting" ? k1.factKeys : []),
+    ...capitalGain.waitsOn,
   ];
   return {
     figures: {
       threshold: excessBusinessLossThreshold(filingStatusOf(inputs)),
-      // Stated amounts in whole dollars, like the lines they join.
-      businessCapitalGain: roundDollars(
-        num(inputs, BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) ?? 0,
-      ),
+      businessCapitalGain: capitalGain.amount ?? 0,
       otherBusinessIncome: roundDollars(num(inputs, BUSINESS_LOSS_LIMIT_KEYS.otherBusinessIncome)),
       nonbusinessColumns: properties.kind === "sorted" ? properties.value : undefined,
       k1Nonbusiness: k1.kind === "sorted" ? k1.value : undefined,
