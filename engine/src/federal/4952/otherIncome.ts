@@ -20,8 +20,13 @@ import { unsupported } from "../../types.js";
 import { investmentIncomeAboveBoxes } from "../passThrough/investmentIncome.js";
 import { ptpNetIncome } from "../passThrough/ptpInvestmentIncome.js";
 import { receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
+import {
+  k1RoyaltiesOnReturn,
+  k1RoyaltyExpenses,
+  type K1RoyaltyProperty,
+} from "../passThrough/royalties.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
-import { netIncomeOrLoss, rentalDepreciationGap } from "../schedule-e/lines.js";
+import { k1AmountsGap, netIncomeOrLoss, rentalDepreciationGap } from "../schedule-e/lines.js";
 
 /* An amount, or the fact keys it waits on, or why the engine cannot figure it. */
 export interface Figured {
@@ -56,6 +61,13 @@ function royaltyProperties(inputs: ResolverInputs): Property[] {
   return rentalsOnReturn(inputs.facts, joint).properties.filter(
     ({ value }) => value.propertyType === "royalties",
   );
+}
+
+/* A K-1's royalty column on line 4a, gross (passThrough/royalties.ts). */
+function k1RoyaltyIncome({ value }: K1RoyaltyProperty): Figured {
+  if (value.k1Hold?.kind === "waits") return { waitsOn: value.k1Hold.factKeys };
+  const gap = k1AmountsGap(value);
+  return gap === undefined ? known(sum(value.royaltiesReceived)) : { waitsOn: [], gap };
 }
 
 /*
@@ -104,6 +116,7 @@ export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
   addFigured(
     known(0),
     ...royaltyProperties(inputs).map(royaltyIncome),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyIncome),
     fromReceipt(
       receivedOnReturn(inputs, "schedule_e_part_iii"),
       (type) => type === TRUST_PORTFOLIO_TYPE,
@@ -114,4 +127,8 @@ export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
 
 /* Line 5's portfolio royalty expenses. */
 export const royaltyInvestmentExpenses = (inputs: ResolverInputs): Figured =>
-  addFigured(known(0), ...royaltyProperties(inputs).map(royaltyExpenses));
+  addFigured(
+    known(0),
+    ...royaltyProperties(inputs).map(royaltyExpenses),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyExpenses),
+  );

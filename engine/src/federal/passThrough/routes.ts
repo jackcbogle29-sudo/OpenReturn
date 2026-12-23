@@ -21,6 +21,8 @@ import type { ItemType } from "./itemTypes.js";
  *   California's goes on Schedule D (540) line 6, not line 2;
  * - schedule_d_line_18, schedule_d_line_19: the 28% rate gain and unrecaptured
  *   section 1250 gain worksheets;
+ * - schedule_e_part_i: royalties and their deductions, a Schedule E Part I column
+ *   of the K-1's own, lines 4 and 19 (royalties.ts);
  * - schedule_e_part_ii: Schedule E line 28 columns (g) to (i) and (k);
  * - schedule_e_part_iii: Schedule E line 33 column (d) or (f);
  * - qbi: the section 199A statement on Form 8995 or 8995-A;
@@ -34,11 +36,14 @@ import type { ItemType } from "./itemTypes.js";
  * - form_1040_line_25c: backup withholding, with a copy of the K-1 attached;
  * - form_1040_line_26: estimated tax a trust paid for the beneficiary, which
  *   Form 2210 counts on January 15, 2026 (2210/payments.ts);
+ * - form_4797_line_2: a net section 1231 gain or loss, a line 2 row of its own
+ *   (4797/k1Section1231.ts);
  * - form_4952_line_1: investment interest expense (4952/k1Items.ts); the part of
  *   a fund that trades goes on from line 8 to Schedule E;
  * - form_4952_line_4a: a K-1's investment income or a trust's net investment
  *   income, for the part that line 4a does not have yet (4952/otherIncome.ts);
- * - form_4952_line_5: investment expenses, less the ones nobody can deduct;
+ * - form_4952_line_5: investment expenses, less the ones nobody can deduct and
+ *   the ones line 5 has as a royalty's;
  * - form_6781_line_1: a net gain or loss from section 1256 contracts, one row
  *   for each K-1 (6781/resolveInfo.ts);
  * - form_4684_line_34: a net gain from involuntary conversions, column (c) of
@@ -90,6 +95,7 @@ export type Route =
   | "schedule_d_line_12_carryover"
   | "schedule_d_line_18"
   | "schedule_d_line_19"
+  | "schedule_e_part_i"
   | "schedule_e_part_ii"
   | "schedule_e_part_iii"
   | "qbi"
@@ -99,6 +105,7 @@ export type Route =
   | "form_1040_line_2a"
   | "form_1040_line_25c"
   | "form_1040_line_26"
+  | "form_4797_line_2"
   | "form_4952_line_1"
   | "form_4952_line_4a"
   | "form_4952_line_5"
@@ -138,6 +145,10 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     ordinary_dividends: "dividend_list",
     // irs-1120sk1-inst-2025::sec::box-5b-qualified-dividends::b01
     qualified_dividends: "qualified_dividends",
+    // irs-1120sk1-inst-2025::sec::box-6-royalties::b01: "on Schedule E (Form 1040), line 4"
+    royalties: "schedule_e_part_i",
+    // irs-1120sk1-inst-2025::sec::box-12-other-deductions::b09: code I, "on Schedule E (Form 1040), line 19"
+    royalty_deduction: "schedule_e_part_i",
     // irs-1120sk1-inst-2025::sec::box-7-net-short-term-capital-gain-loss::b01
     net_short_term_capital_gain: "schedule_d_line_5",
     // irs-1120sk1-inst-2025::sec::box-8a-net-long-term-capital-gain-loss::b01
@@ -146,6 +157,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     collectibles_gain: "schedule_d_line_18",
     // irs-1120sk1-inst-2025::sec::box-8c-unrecaptured-section-1250-gain::b01: the worksheet's line 5
     unrecaptured_section_1250_gain: "schedule_d_line_19",
+    // irs-1120sk1-inst-2025::sec::box-9-net-section-1231-gain-loss::b02: "in column (g) of Form 4797 ... line 2"
+    net_section_1231_gain: "form_4797_line_2",
     // irs-1120sk1-inst-2025::sec::box-12-other-deductions::b06: code A on Schedule A line 11
     charitable_contribution: "schedule_a_line_11",
     // irs-1120sk1-inst-2025::sec::box-16-items-affecting-shareholder-basis::b01: code A on Form 1040 line 2a
@@ -216,6 +229,10 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     ordinary_dividends: "dividend_list",
     // irs-1065k1-inst-2025::sec::box-6b-qualified-dividends::b01
     qualified_dividends: "qualified_dividends",
+    // irs-1065k1-inst-2025::sec::box-7-royalties::b01: "on Schedule E (Form 1040), line 4"
+    royalties: "schedule_e_part_i",
+    // irs-1065k1-inst-2025::sec::box-13-other-deductions::b09: code I, "on Schedule E (Form 1040), line 19"
+    royalty_deduction: "schedule_e_part_i",
     // irs-1065k1-inst-2025::sec::box-8-net-short-term-capital-gain-loss::b01
     net_short_term_capital_gain: "schedule_d_line_5",
     // irs-1065k1-inst-2025::sec::box-9a-net-long-term-capital-gain-loss::b01
@@ -224,6 +241,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     collectibles_gain: "schedule_d_line_18",
     // irs-1065k1-inst-2025::sec::box-9c-unrecaptured-section-1250-gain::b01
     unrecaptured_section_1250_gain: "schedule_d_line_19",
+    // irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01: "in column (g) of Form 4797, line 2"
+    net_section_1231_gain: "form_4797_line_2",
     // irs-1065k1-inst-2025::sec::box-13-other-deductions::b01: code A on Schedule A line 11
     charitable_contribution: "schedule_a_line_11",
     // irs-1065k1-inst-2025::sec::box-18-tax-exempt-income-and::b01: code A on Form 1040 line 2a

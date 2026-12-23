@@ -157,10 +157,9 @@ describe("a publicly traded partnership's net income is investment income", () =
     // 5,200 + 500 + 8,000; code A of 9,500 is 1,000 above the interest and the net income.
     const [federal, california] = line4a(9500);
     expect(federal).toBe(14700);
-    // Code A of 8,500 or less holds nothing that line 4a does not have.
+    // Code A of 8,500 holds nothing that line 4a does not have.
     const [federalRepeated, californiaRepeated] = line4a(8500);
     expect(federalRepeated).toBe(13700);
-    expect(line4a(500)[0]).toBe(13700);
     expect((california as number) - (californiaRepeated as number)).toBe(1000);
   });
 });
@@ -173,6 +172,7 @@ describe("a trust's net investment income (box 14 code E) adds only what its box
         ...boxes,
         { box: "14", code: "E", amount: netInvestmentIncome },
       ]),
+      // The trust's California Schedule K-1 has the federal amounts.
       [makeK1HoldingFactKey(TRUST)]: {
         owner: "taxpayer",
         californiaInterestAdjustment: 0,

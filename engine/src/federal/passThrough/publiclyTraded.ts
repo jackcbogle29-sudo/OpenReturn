@@ -11,6 +11,7 @@
  */
 
 import { prorateDollars, roundDollars, sum } from "../../money.js";
+import { isSection1231 } from "./activityType.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 
 export const isPubliclyTraded = ({ k1 }: Pick<PassThroughEntity, "k1">): boolean =>
@@ -21,16 +22,17 @@ export const isPubliclyTraded = ({ k1 }: Pick<PassThroughEntity, "k1">): boolean
  * losses) is nonpassive income. ... report the net gain portion as nonpassive
  * income and the remaining income and the total losses as passive income and
  * loss" (::b11): column (k) and columns (h) and (g) of Schedule E line 28. A
- * gain on the sale of the interest is on Schedule D, so the net gain portion
- * here is no more than the income on Schedule E (own reading: the text does
- * not say which form's income is the net gain portion). Several income items
- * share it in proportion. An item with both parts becomes two.
+ * gain on the sale of the interest is on Schedule D and a section 1231 gain on
+ * Form 4797, so the net gain portion here is no more than the income on Schedule
+ * E (own reading: the text does not say which form's income is the net gain
+ * portion). Several income items share it in proportion. An item with both parts
+ * becomes two.
  */
 export function withNetGainPortion(
   items: ReadonlyArray<PassThroughItem>,
   overallGain: number,
 ): PassThroughItem[] {
-  const income = items.filter((item) => (item.amount ?? 0) > 0);
+  const income = items.filter((item) => (item.amount ?? 0) > 0 && !isSection1231(item));
   const amounts = income.map((item) => roundDollars(item.amount ?? 0));
   const shares = prorateDollars(Math.min(overallGain, sum(...amounts)), amounts);
   return items.flatMap((item) => {

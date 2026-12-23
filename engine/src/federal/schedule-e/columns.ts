@@ -100,10 +100,18 @@ export function copyCountForProperties(propertyCount: number): number {
   return Math.max(1, (propertyCount - remainder) / perCopy + (remainder > 0 ? 1 : 0));
 }
 
-export function rentalColumnsOf(inputs: ResolverInputs): RentalColumns {
+/*
+ * MANUAL EDIT: k1Royalties are the K-1s' royalty columns, after the return's own
+ * properties (passThrough/royalties.ts). Form 8582's rows and FTB 3801's leave
+ * them out: portfolio income is on neither form, and the K-1s' limits read those rows.
+ */
+export function rentalColumnsOf(
+  inputs: ResolverInputs,
+  k1Royalties: ReadonlyArray<{ key: string; value: RentalFactValue }> = [],
+): RentalColumns {
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
   // MANUAL EDIT: a Form 7205 deduction, Form 3115 adjustment, or Form 8911 basis cut the decision keeps off the return is a gap (7205/declined.ts, 3115/declined.ts, 8911/declined.ts).
-  const properties = withDeductionChoice(
+  const own = withDeductionChoice(
     withDeclinedRefuelingGap(
       withDeclinedRentals(
         withDeclinedBuildingGap(rentalsOnReturn(inputs.facts, joint).properties, inputs, joint),
@@ -113,6 +121,7 @@ export function rentalColumnsOf(inputs: ResolverInputs): RentalColumns {
     ),
     inputs,
   );
+  const properties = [...own, ...k1Royalties];
   const professional = booleanFact(inputs.factByKey.get(RENTAL_KEYS.realEstateProfessional));
   const perCopy = PROPERTY_COLUMNS.length;
   return {

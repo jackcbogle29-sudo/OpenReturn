@@ -23,6 +23,7 @@ import {
   type Form6198Outcome,
 } from "../6198/figure.js";
 import { partILines, type PartIEntry, type PartILine } from "../6198/lines.js";
+import { withSection1231Kind } from "./activityType.js";
 import { withAmount } from "./basis.js";
 import {
   atRiskCarriedItemsOf,
@@ -86,7 +87,7 @@ const atRiskLosses = (items: PassThroughItem[]) =>
  * loss on line 1 (::part-i-2::b01), the others on the lines of their kind.
  */
 export const carriedAtRiskItems = (entity: PassThroughEntity) =>
-  atRiskCarriedItemsOf(entity.key, entity.holding, entity.form);
+  withSection1231Kind(atRiskCarriedItemsOf(entity.key, entity.holding, entity.form), entity.items);
 
 /* Any amount in carriedLosses.atRisk, a beneficiary's too (which has no items: its stage is a gap). */
 const hasCarriedAtRiskLoss = (entity: PassThroughEntity) =>

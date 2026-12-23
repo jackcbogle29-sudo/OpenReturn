@@ -11,12 +11,13 @@ import { SPOUSE_KEYS } from "../../facts/index.js";
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars, sum } from "../../money.js";
 import type { ActivityPart, PassiveActivity } from "../8582/activities.js";
+import { activityKey, isSection1231 } from "./activityType.js";
 import { disposedOfAllStock } from "./disposal.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
-import { labelOf, RENTAL_DESCRIPTION, RENTAL_TYPES, type ItemType } from "./itemTypes.js";
+import { labelOf, RENTAL_DESCRIPTION, RENTAL_TYPES } from "./itemTypes.js";
 import type { EntityItems, LimitContext, StoppedOutcome } from "./limits.js";
 import {
-  activityTypeOf,
+  activityWithAmount,
   carriedPassiveLoss,
   K1_ACTIVITIES,
   passiveGroupsOf,
@@ -27,8 +28,16 @@ import {
 import { isPubliclyTraded } from "./publiclyTraded.js";
 import { unsupportedFor } from "./stageHelpers.js";
 
-/* The passive items a Schedule E Part II column takes; the others have no Form 8582 row here. */
-const ROUTED_PASSIVE_TYPES: ReadonlyArray<ItemType> = ["ordinary_business_income", ...RENTAL_TYPES];
+/*
+ * The passive items with a place on Form 8582: the ones a Schedule E Part II
+ * column takes, and a section 1231 gain, which goes on Form 4797 in full. A
+ * passive section 1231 loss is allowed on Form 4797 only as Form 8582 allows it
+ * (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01).
+ */
+const isRouted = (item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  (isSection1231(item) && (item.amount ?? 0) > 0);
 
 /* One passive activity of one K-1: its Form 8582 rows and the items in it. */
 export interface PassiveK1Activity {
@@ -53,7 +62,7 @@ export type SortedPassiveK1 =
 const waitingFor = (factKey: string): StoppedOutcome => ({ kind: "waiting", factKeys: [factKey] });
 
 const isRentalItem = (item: PassThroughItem) =>
-  (item.amount ?? 0) !== 0 && RENTAL_TYPES.includes(item.type);
+  RENTAL_TYPES.some((type) => type === activityWithAmount(item));
 
 /* The answers that say which of the K-1's activities are passive; waiting while one is missing. */
 function participationStop(
@@ -61,7 +70,7 @@ function participationStop(
   items: ReadonlyArray<PassThroughItem>,
 ): StoppedOutcome | undefined {
   const { holding } = entity;
-  const business = items.some((item) => activityTypeOf(item) === "ordinary_business_income");
+  const business = items.some((item) => activityWithAmount(item) === "ordinary_business_income");
   const asksBusiness = business || carriedPassiveLoss(entity) > 0;
   const missing =
     holding === undefined ||
@@ -84,6 +93,9 @@ function severalActivitiesOf({ k1 }: PassThroughEntity, passive: boolean): strin
   return `more than one passive activity (box ${k1.form === "1065" ? 23 : 19}) needs the entity's statement of each activity, which is not modeled.`;
 }
 
+const SECTION_1231_LOSS_GAP =
+  "a passive section 1231 loss goes through Form 8582 before Form 4797 line 2 (irs-4797-inst-2025::sec::passive-loss-limitations::b01), which is not modeled for a K-1.";
+
 /* A case the engine does not handle, whatever the K-1's amounts add up to. */
 function caseStop(
   entity: PassThroughEntity,
@@ -100,8 +112,9 @@ function caseStop(
   const passive = passiveItemsOf(entity, items);
   const several = severalActivitiesOf(entity, passive.length > 0);
   if (several !== undefined) return unsupportedFor(entity, passive, several);
-  const unrouted = passive.filter((item) => !ROUTED_PASSIVE_TYPES.includes(item.type));
+  const unrouted = passive.filter((item) => !isRouted(item));
   if (unrouted.length === 0) return undefined;
+  if (unrouted.some(isSection1231)) return unsupportedFor(entity, unrouted, SECTION_1231_LOSS_GAP);
   return unsupportedFor(
     entity,
     unrouted,
@@ -130,7 +143,10 @@ function recharacterizationStop(
 export const saleGainOf = ({ holding }: PassThroughEntity) =>
   holding?.disposedOfEntirely === true ? roundDollars(holding.gainOnDisposition ?? 0) : 0;
 
-const netOf = (group: PassiveGroup) => roundDollars(sum(...group.items.map((item) => item.amount)));
+const totalOf = (items: ReadonlyArray<PassThroughItem>) =>
+  roundDollars(sum(...items.map((item) => item.amount)));
+
+const netOf = (group: PassiveGroup) => totalOf(group.items);
 
 /*
  * An entire disposition with an overall loss (this year's items, the gain on
@@ -172,7 +188,7 @@ function dispositionStop(
   if (holding.gainOnDisposition === undefined && !toSpouse) return waitingFor(entity.holdingKey);
   const gain = saleGainOf(entity);
   const activities = new Set(
-    [...entity.items.map(activityTypeOf), ...groups.map((group) => group.type)].filter(
+    [...entity.items.map(activityWithAmount), ...groups.map((group) => group.type)].filter(
       (type) => type !== undefined,
     ),
   );
@@ -224,9 +240,12 @@ function placementOf(
 }
 
 /*
- * The activity's rows, columns (a) to (c); the gain on an entire disposition is
- * apart from this year's net. A publicly traded partnership's gain belongs to
- * all of its activities, so its pool adds it once (passive.ts).
+ * The activity's rows, columns (a) to (c). Apart from this year's net on Schedule
+ * E are the section 1231 gain on Form 4797 ("If an activity has net income on one
+ * form or schedule and a net loss on another form or schedule, report the net
+ * amounts separately", irs-8582-inst-2025::sec::part-iv-2::b02) and the gain on
+ * an entire disposition. A publicly traded partnership's gain on its sale belongs
+ * to all of its activities, so its pool adds it once (passive.ts).
  */
 function rowsOf(
   entity: PassThroughEntity,
@@ -234,18 +253,20 @@ function rowsOf(
   name: string,
   { current, prior }: Placement,
 ): PassiveActivity[] {
-  const net = netOf(group);
+  const net = totalOf(group.items.filter((item) => !isSection1231(item)));
+  const section1231 = totalOf(group.items.filter(isSection1231));
   const gain = isPubliclyTraded(entity) ? 0 : saleGainOf(entity);
+  const amounts = [net, section1231, gain];
   const base = {
-    factKey: `${entity.key}:${group.type}`,
+    factKey: activityKey(entity, group.type),
     k1: { key: entity.key, type: group.type },
     name,
   };
   const thisYear = {
     ...base,
     part: current,
-    netIncome: Math.max(0, net) + Math.max(0, gain),
-    netLoss: Math.max(0, -net) + Math.max(0, -gain),
+    netIncome: sum(...amounts.map((amount) => Math.max(0, amount))),
+    netLoss: sum(...amounts.map((amount) => Math.max(0, -amount))),
     ...(gain === 0 ? {} : { saleGain: gain }),
   };
   if (prior === current) return [{ ...thisYear, priorUnallowedLoss: group.carried }];
@@ -275,7 +296,7 @@ export function sortPassiveK1(
   context: LimitContext,
 ): SortedPassiveK1 {
   const stopped = (outcome: StoppedOutcome): SortedPassiveK1 => ({ kind: "stopped", outcome });
-  if (!items.some((item) => activityTypeOf(item)) && carriedPassiveLoss(entity) === 0) {
+  if (!items.some((item) => activityWithAmount(item)) && carriedPassiveLoss(entity) === 0) {
     return { kind: "sorted", passed: items, activities: [] };
   }
   const early = participationStop(entity, items) ?? caseStop(entity, items);

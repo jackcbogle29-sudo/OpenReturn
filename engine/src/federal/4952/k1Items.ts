@@ -18,7 +18,9 @@
  * Line 5: code B less every deduction the K-1 says an individual cannot take:
  * "only if you are allowed a deduction on your return for the expense ...
  * Don't include any miscellaneous itemized deductions" (::line-5::b01). Code B
- * repeats the K-1's own portfolio deductions (QUESTIONS.md item 6).
+ * repeats the K-1's own portfolio deductions (QUESTIONS.md item 6). It is also
+ * less the expenses of its royalties (code I), which line 5 has as far as the
+ * limits allow them (passThrough/royalties.ts).
  */
 
 import { INVESTMENT_INTEREST_KEYS } from "../../facts/index.js";
@@ -26,6 +28,7 @@ import { atLeast, roundDollars, sum } from "../../money.js";
 import { num, type ResolverInputs } from "../../resolverInputs.js";
 import { savingsBondExclusionScope } from "../8815/resolveInfo.js";
 import { entityTitle, type PassThroughEntity } from "../passThrough/items.js";
+import type { ItemType } from "../passThrough/itemTypes.js";
 import {
   entitiesOnReturn,
   k1EntitiesWithRoute,
@@ -142,13 +145,14 @@ export function fundCarryoverCeiling(inputs: ResolverInputs): number {
   );
 }
 
-/* The K-1's own deductions that an individual cannot take, which its code B repeats. */
-const notDeductible = (entity: PassThroughEntity) =>
-  sum(
-    ...entity.items
-      .filter((item) => item.type === "nondeductible_portfolio_deduction")
-      .map((item) => item.amount),
-  );
+/* The K-1's own deductions that code B repeats: one that nobody can take, and one that line 5 has already. */
+const NOT_FROM_CODE_B: ReadonlyArray<ItemType> = [
+  "nondeductible_portfolio_deduction",
+  "royalty_deduction",
+];
+
+const notFromCodeB = ({ items }: PassThroughEntity) =>
+  sum(...items.filter((item) => NOT_FROM_CODE_B.includes(item.type)).map((item) => item.amount));
 
 export function k1InvestmentExpenses(inputs: ResolverInputs): Figured {
   const receipt = receivedOnReturn(inputs, "form_4952_line_5");
@@ -156,7 +160,7 @@ export function k1InvestmentExpenses(inputs: ResolverInputs): Figured {
   const unread = receipt.items.filter(({ item }) => item.amount === undefined);
   if (unread.length > 0) return { waitsOn: unread.map(({ entity }) => entity.key) };
   const amounts = byEntity(receipt.items).map(([entity, stated]) =>
-    atLeast(0, sum(stated, -notDeductible(entity))),
+    atLeast(0, sum(stated, -notFromCodeB(entity))),
   );
   return { amount: sum(...amounts), waitsOn: [] };
 }

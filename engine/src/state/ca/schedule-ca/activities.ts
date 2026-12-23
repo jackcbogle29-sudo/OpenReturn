@@ -27,7 +27,7 @@ import { resolve3801Info } from "../3801/resolveInfo.js";
 import type { Form3885AActivity } from "../3885a/filingInfo.js";
 import { californiaAdjustment, form3885AFigures } from "../3885a/lines.js";
 import { caDepreciationActivities } from "../3885a/resolveInfo.js";
-import { californiaK1Amount } from "../k1California.js";
+import { californiaK1Amount, SCHEDULE_E_ROUTES } from "../k1California.js";
 import { farmPlanCreditReduction } from "./farmPlanCredit.js";
 import { section280EAddBack } from "./section280E.js";
 import {
@@ -202,11 +202,7 @@ function employeeDepreciation(
  * not state it and FTB 3801 does not file.
  */
 function k1ScheduleEAdjustment(inputs: ResolverInputs) {
-  const k1 = californiaK1Amount(
-    inputs,
-    ["schedule_e_part_ii", "schedule_e_part_iii"],
-    "californiaScheduleEAdjustment",
-  );
+  const k1 = californiaK1Amount(inputs, SCHEDULE_E_ROUTES, "californiaScheduleEAdjustment");
   if (k1.waitingKeys.length === 0) return { amount: k1.amount, waitingKeys: [] };
   const files3801 = resolve3801Info(inputs).mustFile?.["form-3801"]?.value === true;
   if (files3801) return { amount: undefined, waitingKeys: [] };

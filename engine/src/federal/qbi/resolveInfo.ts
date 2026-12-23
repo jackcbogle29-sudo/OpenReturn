@@ -13,7 +13,6 @@ import { sumOrBlank } from "../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
 import { atRiskCarriedItemsOf, entityTitle, type PassThroughEntity } from "../passThrough/items.js";
-import { activityTypeOf } from "../passThrough/passiveGroups.js";
 import { receivedOnReturn, routedOnReturn } from "../passThrough/receipts.js";
 import type { RoutedEntity } from "../passThrough/routing.js";
 import { netProfit } from "../schedule-c/lines.js";
@@ -28,6 +27,7 @@ import { withHealthPlanGaps } from "./healthInsurance.js";
 import { qbiIncomeMayExceedThreshold } from "./incomeBound.js";
 import {
   carriedPassiveLossNeedsAnswer,
+  hasActivityIncome,
   isBusinessLoss,
   lossTotal,
   reitPtpWithK1s,
@@ -108,7 +108,7 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   const whole = lossTotal(routed.entity.items);
   const allowed = lossTotal(current);
   if (allowed >= whole) return { qbi: statementQbi };
-  if (routed.entity.items.some((item) => activityTypeOf(item) && (item.amount ?? 0) > 0)) {
+  if (hasActivityIncome(routed.entity)) {
     return { gap: INCOME_AND_LOSS_GAP(entityTitle(routed.entity)) };
   }
   const trades = tradesOf(routed.entity);

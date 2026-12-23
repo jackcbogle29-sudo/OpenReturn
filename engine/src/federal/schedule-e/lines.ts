@@ -5,7 +5,6 @@
 
 import type { BindingFn, FormAccessor } from "../../defineForm.js";
 import type { RentalFactValue } from "../../facts/index.js";
-import { roundDollars } from "../../money.js";
 import { unsupported } from "../../types.js";
 import { methodChangeGapOf } from "../3115/receivers.js";
 import { propertiesOnCopy, propertyInCopy } from "./columns.js";
@@ -19,10 +18,12 @@ import {
   INTEREST_KEYS,
   interestHeld,
   interestLimitGap,
+  k1AmountsGap,
   personalUseGap,
   rentalDepreciationGap,
   rentalLine21Gap,
   rents,
+  royalties,
   totalExpenses,
 } from "./rentalLines.js";
 import type { ScheduleE } from "./types.js";
@@ -33,6 +34,7 @@ export {
   expense,
   expenseResult,
   interestLimitGap,
+  k1AmountsGap,
   line21Amount,
   line21OfProperty,
   netIncomeOrLoss,
@@ -104,9 +106,8 @@ export function partIColumnBindings(column: PropertyColumn): PartIBindings {
   );
   const out: Record<string, Fn> = {
     [`0.line.3_rents_received_${column}`]: amount(rents),
-    [`0.line.4_royalties_received_${column}`]: amount((property) =>
-      roundDollars(property.royaltiesReceived),
-    ),
+    // MANUAL EDIT: a K-1's royalties with no known amount (federal/passThrough/royalties.ts).
+    [`0.line.4_royalties_received_${column}`]: withGap(k1AmountsGap)(royalties),
     [`0.line.20_total_expenses_${column}`]: afterDepreciation(totalExpenses),
     [`0.line.21_income_or_loss_${column}`]: withGap(rentalLine21Gap)(incomeOrLoss),
   };
@@ -121,6 +122,7 @@ export function partIColumnBindings(column: PropertyColumn): PartIBindings {
             withGap(
               (property) =>
                 methodChangeGapOf(property.methodChangeHold) ??
+                k1AmountsGap(property) ??
                 buildingDeductionGap(property) ??
                 personalUseGap(property),
             )((property) => (property.methodChangeHold ? undefined : read(property)))

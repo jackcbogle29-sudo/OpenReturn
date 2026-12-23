@@ -24,7 +24,11 @@ import { needsForm7203 } from "../passThrough/basis.js";
 import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
 import { RENTAL_DESCRIPTION, type ItemType } from "../passThrough/itemTypes.js";
 import { k1sOnForm6198, limitContextFrom } from "../passThrough/limits.js";
-import { activityTypeOf, carriedPassiveLoss, isPassiveItem } from "../passThrough/passiveGroups.js";
+import {
+  activityWithAmount,
+  carriedPassiveLoss,
+  isPassiveItem,
+} from "../passThrough/passiveGroups.js";
 import { isPubliclyTraded } from "../passThrough/publiclyTraded.js";
 import {
   allowedWithRoute,
@@ -290,7 +294,7 @@ export function passiveActivityLine(info: PassThroughInfo, activity: K1ActivityR
     if (entity.key !== activity.key || kind === "pya") return false;
     // A carried loss allowed this year is on its activity's line too (currentKinds).
     return [...entity.items, ...allowedWithRoute(routed, "schedule_e_part_ii")].some(
-      (item) => activityTypeOf(item) === activity.type && rowKindOf(entity, item) === kind,
+      (item) => activityWithAmount(item) === activity.type && rowKindOf(entity, item) === kind,
     );
   });
   if (index < 0) return "28";

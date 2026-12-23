@@ -14,9 +14,10 @@ import { isDividendFactKey, section199AStatementsOf } from "../../facts/index.js
 import { sum, sumOrBlank } from "../../money.js";
 import { factsInCategory, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../types.js";
+import { isSection1231 } from "../passThrough/activityType.js";
 import { isLossOrDeduction, isPortfolio } from "../passThrough/itemTypes.js";
 import { entityTitle, type PassThroughEntity, type PassThroughItem } from "../passThrough/items.js";
-import { activityTypeOf } from "../passThrough/passiveGroups.js";
+import { activityWithAmount } from "../passThrough/passiveGroups.js";
 import { isPubliclyTraded } from "../passThrough/publiclyTraded.js";
 import {
   receivedOnReturn,
@@ -35,6 +36,13 @@ export const isBusinessLoss = (item: PassThroughItem) =>
 
 export const lossTotal = (items: PassThroughItem[]) =>
   sum(...items.filter(isBusinessLoss).map((item) => Math.abs(item.amount ?? 0)));
+
+/* Income in one of boxes 1 to 3; a section 1231 gain is not one (form4797.ts places it). */
+export const hasActivityIncome = ({ items }: PassThroughEntity) =>
+  items.some(
+    (item) =>
+      activityWithAmount(item) !== undefined && !isSection1231(item) && (item.amount ?? 0) > 0,
+  );
 
 /* 1099-DIV box 5, cents kept. Undefined with no 1099-DIV. */
 function form1099ReitDividends(inputs: ResolverInputs): number | undefined {
@@ -77,12 +85,11 @@ export const statesPtpIncome = (entity: PassThroughEntity): boolean =>
 function ptpLossHeldBack(routed: RoutedEntity): boolean {
   const { entity } = routed;
   if (routed.kind !== "routed" || !statesPtpIncome(entity)) return false;
-  const income = entity.items.some((item) => activityTypeOf(item) && (item.amount ?? 0) > 0);
   const onlyLosses = section199AStatementsOf(entity.k1).every(
     (statement) => (statement.qualifiedPtpIncome ?? 0) <= 0,
   );
   const allowed = lossTotal(routed.allowed.filter((item) => item.fromPriorYear !== true));
-  return !income && onlyLosses && lossTotal(entity.items) > 0 && allowed === 0;
+  return !hasActivityIncome(entity) && onlyLosses && lossTotal(entity.items) > 0 && allowed === 0;
 }
 
 /*

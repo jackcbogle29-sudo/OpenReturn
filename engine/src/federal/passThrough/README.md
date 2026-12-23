@@ -99,7 +99,9 @@ layers, and each layer reads only the one before it.
 | 1065 | box 1, boxes 2 and 3 | `schedule_e_part_ii` | Schedule E line 28: (h) passive income, (g) the passive loss Form 8582 allows, (k) or (i) for a business the partner materially participated in; an entire disposition with an overall loss in (g), its carried passive loss on a "PYA" row |
 | 1065 | boxes 4a, 4b, 4c guaranteed payments | `schedule_e_part_ii` | column (k); box 4c only for the part above 4a and 4b. Rentals and guaranteed payments next to box 1 go on separate line 28 rows that follow it, described in column (a) (irs-1040se-inst-2025::sec::line-28::b01) |
 | 1065 | box 5, box 6a, box 6b | `interest_list`, `dividend_list`, `qualified_dividends` | Schedule B payer rows; Form 1040 lines 2b, 3b, 3a |
+| 1065, 1120-S | box 7 (box 6) royalties; box 13 (box 12) code I, the deductions from them, allowed | `schedule_e_part_i` | one Schedule E Part I column for each K-1, code 6, after the return's own properties: lines 4 and 19 (`royalties.ts`). Forms 8960, 461, 8582 line 6 and the EIC worksheet read the columns; Form 4952 and FTB 3526 take the royalties gross on line 4a and code I on line 5 |
 | 1065 | box 8, box 9a; boxes 9b, 9c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5 (lines 18 and 19) |
+| 1065, 1120-S | box 10 (box 9) net section 1231 gain or nonpassive loss | `form_4797_line_2` | a Form 4797 line 2 row for each allowed amount (`4797/k1Section1231.ts`), so Schedule D line 11 or Schedule 1 line 4; a nonpassive business's comes out of net investment income on Form 8960 line 5b. The passive rules ask which activity it is from: the K-1's only one of boxes 1 to 3, or the one its statement names (`activityType.ts`) |
 | 1065 | box 13 codes A to G | `schedule_a_line_11` | code A on line 11; the others are unsupported there |
 | 1065, 1120-S | box 13 (box 12) code H, or a statement line of that kind: investment interest | `form_4952_line_1` | Form 4952 line 1 (`4952/k1Items.ts`); its allowed part goes on Schedule A line 9, or for a fund that trades on a line 28 row of its own, column (i) (`4952/onScheduleE.ts`) |
 | 1065, 1120-S | box 20 (box 17) codes A and B | `form_4952_line_4a`, `form_4952_line_5` | line 4a, only the part above the K-1's interest, dividend and royalty boxes (`investmentIncome.ts`, decision passThrough-6); line 5, less the K-1's expenses that nobody can deduct. They count only when Form 4952 files, so a K-1 with these codes and no interest is complete |
@@ -150,6 +152,9 @@ type. AGI then stays blank, so the return cannot look finished. The items
 that do have a route still reach their lines. A test runs every row of the
 three tables through the limits and routes, and fails when a row is neither
 routed nor reported (`tests/unit/federal/passThrough/boxTables.test.ts`).
+Oil and gas depletion information (box 20 code T, box 17 code R) has a reason
+of its own (`depletion.ts`): the owner figures that deduction, so the K-1's
+royalties are before it, and lines 18, 20 and 21 of their column are the gap too.
 
 **A K-1 reported differently takes the owner's amounts.** A Form 8082
 notice (`facts/kinds/inconsistentTreatment.ts`) that reports a box of a
@@ -169,10 +174,11 @@ waits while one is missing (`state/ca/k1California.ts`).
 
 | Route of the federal item | Answer | California line |
 | --- | --- | --- |
-| `schedule_e_part_ii`, `schedule_e_part_iii` | `californiaScheduleEAdjustment` | Schedule CA line 5, unless FTB 3801 files |
+| `schedule_e_part_i`, `schedule_e_part_ii`, `schedule_e_part_iii` | `californiaScheduleEAdjustment` | Schedule CA line 5, unless FTB 3801 files; for royalties FTB 3526 line 4a too |
 | `interest_list` | `californiaInterestAdjustment` | Schedule CA line 2 (`schedule-ca/k1Differences.ts`) and FTB 3526 line 4a |
 | `form_1040_line_2a` | `californiaTaxExemptInterestAdjustment` | Schedule CA line 2 column C and FTB 3526 line 4a |
 | `dividend_list` | `californiaDividendAdjustment` | Schedule CA line 3 and FTB 3526 line 4a |
+| `form_4797_line_2` | `californiaSection1231Gain` | Schedule D-1 line 2 (`schedule-d-1/k1Rows.ts`); an amount that is not the federal K-1's files Schedule D-1 |
 | `schedule_d_line_5`, `schedule_d_line_12` | `californiaCapitalGain` | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
 
 The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
@@ -361,9 +367,11 @@ item 15).
 - The 28% rate gain and unrecaptured section 1250 gain worksheets.
 - **The special allowance below line 5's limit** next to a K-1's passive loss
   (QUESTIONS.md item 33).
-- **The other partnership items** (QUESTIONS.md item 39): box 7 royalties (Schedule
-  E Part I), box 10 (Form 4797), the rest of box 11, box 12 (Form 4562), box 15
-  codes AP to AU and ZZ, box 17 (Form 6251), and a partial sale.
+- **A passive section 1231 loss** (box 10 or 9): Form 4797 takes it only as Form
+  8582 allows it, which needs the K-1's loss on two forms (Part IX). It is a gap.
+- **The other partnership items** (QUESTIONS.md item 39): the rest of box 11, box
+  12 (Form 4562), box 15 codes AP to AU and ZZ, box 17 (Form 6251), and a partial
+  sale.
 
 ## What the fund step handles
 

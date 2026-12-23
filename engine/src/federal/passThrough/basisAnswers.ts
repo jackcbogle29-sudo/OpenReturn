@@ -6,6 +6,7 @@
  */
 
 import type { StockBasisAdjustments } from "../../facts/index.js";
+import { isOilAndGasDepletion } from "./depletion.js";
 import { roleOf } from "./itemTypes.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 
@@ -31,10 +32,6 @@ const isInvestmentCreditRecapture = (item: PassThroughItem) =>
 /* Box 15 code C: depletion other than oil and gas (irs-1120sk1-inst-2025::sec::box-15-alternative-minimum-tax-amt-items::b02). */
 const isDepletion = (item: PassThroughItem) =>
   item.type === "amt_item" && item.detail === "depletion";
-
-/* Box 17 code R: oil and gas depletion information (irs-1120sk1-inst-2025::sec::box-17-other-information::b09). */
-const isOilAndGasDepletion = (item: PassThroughItem) =>
-  item.type === "other_information" && item.detail === "oil_gas_depletion";
 
 /*
  * Each stated line a K-1 item asks for:

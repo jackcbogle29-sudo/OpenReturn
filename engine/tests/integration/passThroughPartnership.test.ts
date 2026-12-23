@@ -222,8 +222,7 @@ describe("partnership items the engine does not handle are named", () => {
     );
 
   it.each([
-    [{ box: "7", amount: 300 }, "royalties (box 7)"],
-    [{ box: "10", amount: 800 }, "net section 1231 gain (loss) (box 10)"],
+    [{ box: "17", code: "A", amount: 300 }, "alternative minimum tax item (box 17 code A)"],
     [{ box: "12", amount: 700 }, "section 179 deduction (box 12)"],
   ])("%o makes Schedule E line 41 a gap that names it", (box, named) => {
     const line41 = withBox(box).field("schedule-e.1.line.41_total_income_or_loss");

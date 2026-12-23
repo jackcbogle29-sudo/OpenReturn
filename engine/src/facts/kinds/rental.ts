@@ -53,6 +53,9 @@ export interface RentalExpenses {
   otherDescription?: string; // 19 (list)
 }
 
+/* Why the royalty column of a Schedule K-1 is not complete: the facts it waits on, or its gap. */
+export type K1Hold = { kind: "waits"; factKeys: string[] } | { kind: "gap"; reason: string };
+
 /*
  * How a royalty counts under the passive activity rules. Most royalties are
  * portfolio income (not on Form 8582). A royalty from a trade or business is
@@ -65,6 +68,8 @@ export interface RentalFactValue {
   methodChangeHold?: MethodChangeHold;
   /* Never stated: the business interest limit holds lines 12 and 13 (federal/8990/reduction.ts). */
   interestLimitHold?: BusinessInterestHold;
+  /* Never stated: a Schedule K-1's royalties, held while the K-1 waits or is a gap (federal/passThrough/royalties.ts). */
+  k1Hold?: K1Hold;
   /* On a joint return, whose property it is. */
   owner?: "taxpayer" | "spouse" | "joint";
   /* Line 1b. */

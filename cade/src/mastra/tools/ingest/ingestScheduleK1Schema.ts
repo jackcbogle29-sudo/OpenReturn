@@ -32,7 +32,7 @@ const percent = z.number().nonnegative();
 type OwnFields<T> = Exclude<keyof T, keyof K1FactValue>;
 type PartShape<T> = { [K in OwnFields<T>]-?: z.ZodType<T[K]> };
 
-const kindDescription = `Only for a box that its statement explains, and copied from that statement, never worked out: Form 1065 box 11 codes A and ZZ, box 13 codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ, box 12 codes L and ZZ, box 17 code ZZ; Form 1041 box 11 code B; and the section 1231 gain (1065 box 10, 1120-S box 9) of a K-1 that also has two of business, rental real estate and other rental income. Leave it out while the statement is missing, and ask for the statement. The kinds:
+const kindDescription = `Only for a box that its statement explains, and copied from that statement, never worked out: Form 1065 box 11 codes A and ZZ, box 13 codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ, box 12 codes L and ZZ, box 17 code ZZ; Form 1041 box 11 code B; and the section 1231 gain (1065 box 10, 1120-S box 9) of a K-1 that also has two of business, rental real estate and other rental income, or none of the three. Leave it out while the statement is missing, and ask for the statement. The kinds:
 - trading: gain, loss, income or expense of the entity's own business of trading securities or commodities, a mark-to-market (section 475) gain included
 - ordinary_portfolio: ordinary income from investments that is not interest, a dividend, a royalty or a capital gain
 - short_term_gain, long_term_gain: a capital gain or loss

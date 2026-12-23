@@ -1,11 +1,12 @@
 /*
  * Form 8582 line 6 (modified AGI) is a gap on a return that needs it and has a
- * passive rental with a Form 4797 gain or loss. Line 6 is used only in Part II,
+ * passive rental or K-1 with a Form 4797 gain or loss. Line 6 is used only in Part II,
  * when Part IV's rental real estate with active participation has a loss (line
  * 1d) and line 3 is a loss
  * (irs-8582-inst-2025::sec::part-ii-special-allowance-for-rental::b01). magi.ts
- * reads Schedule 1 line 4 and Form 1040 line 7a, which carry the rental's Form
- * 4797 amount that line 6 leaves out (irs-pub-925-2025::sec::rental-activities::b10).
+ * reads Schedule 1 line 4 and Form 1040 line 7a, which carry the rental's or the
+ * K-1's Form 4797 amount that line 6 leaves out
+ * (irs-pub-925-2025::sec::rental-activities::b10).
  * So line 6, the lines that read it (7 to 9, 11, Parts VI to IX) and Schedule
  * E's allowed rental loss are this gap rather than an amount from a blank. A
  * return with no Part IV loss is unchanged.
@@ -16,11 +17,12 @@ import { unsupported, type Unsupported } from "../../types.js";
 import type { FieldReader } from "./allocation.js";
 
 export const MAGI_WITH_FORM_4797_GAP =
-  "Modified adjusted gross income (Form 8582 line 6) leaves out passive activity income and loss, and the engine does not take a passive rental's Form 4797 gain or loss back out of Schedule 1 line 4 and Form 1040 line 7a.";
+  "Modified adjusted gross income (Form 8582 line 6) leaves out passive activity income and loss, and the engine does not take a passive rental's or K-1's Form 4797 gain or loss back out of Schedule 1 line 4 and Form 1040 line 7a.";
 
-/* What the gap reads besides Form 8582's lines: the rentals' Form 4797 amounts and the MFS caution's answers. */
+/* What the gap reads besides Form 8582's lines: the Form 4797 amounts by activity and the MFS caution's answers. */
 export interface MagiGapInfo {
   rentalProperties?: ReadonlyArray<{ factKey: string; passive?: boolean }>;
+  passiveK1Activities?: { rows: ReadonlyArray<{ factKey: string }> };
   form4797Activities?: {
     amounts: ReadonlyArray<{ key: string; total: number }>;
     section1231?: ReadonlyArray<{ key: string; amount: number }>;
@@ -30,25 +32,27 @@ export interface MagiGapInfo {
 }
 
 /*
- * A passive rental on the return with a Form 4797 gain or loss (4797/activities.ts):
- * a total, or a Part I amount that a Part II amount offsets. Form 4797 takes such
- * a rental's allowed loss from Parts VII to IX (4797/passiveLimit.ts), which read
- * line 9, so line 6 must not read Schedule 1 line 4 then.
+ * A passive rental or K-1 on the return with a Form 4797 gain or loss
+ * (4797/activities.ts): a total, or a Part I amount that a Part II amount offsets.
+ * Form 4797 takes such a rental's allowed loss from Parts VII to IX
+ * (4797/passiveLimit.ts), which read line 9, so line 6 must not read Schedule 1
+ * line 4 then.
  */
 function passiveForm4797Amount(info: MagiGapInfo): boolean {
   const passive = new Set(
-    (info.rentalProperties ?? []).flatMap((property) =>
-      property.passive === true ? [property.factKey] : [],
-    ),
+    [
+      ...(info.rentalProperties ?? []).filter((property) => property.passive === true),
+      ...(info.passiveK1Activities?.rows ?? []),
+    ].map((activity) => activity.factKey),
   );
   const activities = info.form4797Activities;
   return [
     ...(activities?.amounts ?? []).map((entry) => ({ key: entry.key, amount: entry.total })),
     ...(activities?.section1231 ?? []),
-  ].some((entry) => entry.amount !== 0 && passive.has(entry.key));
+  ].some(({ key, amount }) => amount !== 0 && passive.has(key));
 }
 
-/* The gap, or undefined when line 6 is not needed or no passive rental has such an amount. */
+/* The gap, or undefined when line 6 is not needed or no passive activity has such an amount. */
 export function line6Gap(read: FieldReader, info: MagiGapInfo): Unsupported | undefined {
   if (!passiveForm4797Amount(info)) return undefined;
   const line3 = numberOrBlank(read("form-8582.0.line.3_combined"));

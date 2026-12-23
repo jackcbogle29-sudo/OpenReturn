@@ -56,9 +56,14 @@ default the engine applies, and whether the default can change a dollar amount.
    take Form 8824's amounts (`federal/8824/QUESTIONS.md`); an exchange amount
    the engine cannot carry makes lines 5, 16 and 7–18b a gap.
 
-9. **A K-1 section 1231 item** (1065 box 10, 1120-S box 9; line-7::b01). The
-   pass-through layers have no route for it. Default: lines 7–18b and Schedule D
-   line 11 and Schedule 1 line 4 are a gap. Changes dollars: no (a gap).
+9. **A K-1 section 1231 item** (1065 box 10, 1120-S box 9; line-7::b01) is a
+   line 2 row for each amount the loss limits allow (`k1Section1231.ts`). "Enter
+   'From Schedule K-1 (Form 1065)' across these columns" ((b) through (f),
+   irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01): the PDF has
+   a field for each column and none across them, so column (a) has the words and
+   the entity's name. A K-1 the limits stop makes lines 7–18b a gap, and one that
+   waits leaves them blank: a passive loss is such a gap until Form 8582 has a
+   Part VIII or IX row for it. Changes dollars: no.
 
 10. **QBI: the split of line 11 or 12 among activities.** "Ordinary business
     income or loss is generally included in QBI ... a section 1231 gain or loss
@@ -74,7 +79,10 @@ default the engine applies, and whether the default can change a dollar amount.
     has a business or a rental; the QBI waits. Open: when line 11 or 12 holds
     an amount and the section 1231 amounts come from two or more activities, the
     text does not say how the ordinary part splits. Default: that activity's QBI
-    is a gap (`activities.ts` SHARE_GAP). Changes dollars: no (a gap). Berelain:
+    is a gap (`activities.ts` SHARE_GAP). A K-1's activity counts among them, and
+    a K-1 with a section 199A statement whose own section 1231 amount ends
+    ordinary is a gap too: the statement does not say whether its QBI has it.
+    Changes dollars: no (a gap). Berelain:
     every sale is the shop's, so line 12's 15,000 is the shop's QBI, and Form
     8995 line 15 is 17,746 (the line 14 limit; line 10 is 18,416).
 

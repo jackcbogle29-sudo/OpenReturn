@@ -54,6 +54,7 @@ const PART_III_LINES: Partial<Record<ItemType, PartIIILine>> = {
   portfolio_deduction: "45",
   listed_itemized_deduction: "45",
   nondeductible_portfolio_deduction: "45",
+  royalty_deduction: "45",
   foreign_tax_paid: "46",
 };
 

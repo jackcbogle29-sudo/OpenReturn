@@ -147,7 +147,7 @@ const BOXES_12_AND_13: BoxTable = [
   // box-13-other-deductions::b08
   coded("13", "H", "investment_interest_expense", "Investment interest expense"),
   // box-13-other-deductions::b09
-  coded("13", "I", "portfolio_deduction", "Deductions—royalty income", "royalty_deductions"),
+  coded("13", "I", "royalty_deduction", "Deductions—royalty income"),
   // box-13-other-deductions::b09
   deduction("J", "Section 59(e)(2) expenditures", "section_59e_expenditures"),
   // box-13-other-deductions::b11

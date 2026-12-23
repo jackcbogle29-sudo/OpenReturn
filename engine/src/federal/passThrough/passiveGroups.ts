@@ -15,6 +15,7 @@
 
 import { businessIsPassive, type K1CarriedPassiveLosses } from "../../facts/kinds/k1Holding.js";
 import { roundDollars, sum } from "../../money.js";
+import { activityTypeOf } from "./activityType.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { RENTAL_TYPES, type ItemType } from "./itemTypes.js";
 import type { StoppedOutcome } from "./limits.js";
@@ -33,21 +34,9 @@ export const K1_ACTIVITIES: ReadonlyArray<{
   { type: "other_net_rental_income", box: "3", carriedAs: "otherNetRentalLoss" },
 ];
 
-/* The items of the trade or business: ordinary income, section 1231, other income and deductions. */
-export const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
-  "ordinary_business_income",
-  "other_income",
-  "net_section_1231_gain",
-  "section_179_deduction",
-  "other_deduction",
-];
-
-/* The activity an item of the K-1 belongs to, by the item type of its box; undefined for any other item. */
-export function activityTypeOf(item: PassThroughItem): ItemType | undefined {
-  if ((item.amount ?? 0) === 0) return undefined;
-  if (RENTAL_TYPES.includes(item.type)) return item.type;
-  return BUSINESS_TYPES.includes(item.type) ? "ordinary_business_income" : undefined;
-}
+/* The activity of an item that has an amount (activityType.ts); undefined for any other item. */
+export const activityWithAmount = (item: PassThroughItem): ItemType | undefined =>
+  (item.amount ?? 0) === 0 ? undefined : activityTypeOf(item);
 
 /* Whether an activity of this K-1 is passive for its owner, before any recharacterization. */
 const isPassiveType = (entity: PassThroughEntity, type: ItemType | undefined): boolean =>
@@ -55,7 +44,7 @@ const isPassiveType = (entity: PassThroughEntity, type: ItemType | undefined): b
 
 /* The items of the K-1's passive activities, before any recharacterization. */
 export const passiveItemsOf = (entity: PassThroughEntity, items: ReadonlyArray<PassThroughItem>) =>
-  items.filter((item) => isPassiveType(entity, activityTypeOf(item)));
+  items.filter((item) => isPassiveType(entity, activityWithAmount(item)));
 
 export const carriedPassiveLoss = (entity: PassThroughEntity) =>
   roundDollars(entity.holding?.carriedLosses?.passive ?? 0);
@@ -106,7 +95,7 @@ export function passiveGroupsOf(
   items: ReadonlyArray<PassThroughItem>,
 ): PassiveGroup[] | StoppedOutcome {
   const present = new Set(
-    passiveItemsOf(entity, [...entity.items, ...items]).map((item) => activityTypeOf(item)),
+    passiveItemsOf(entity, [...entity.items, ...items]).map((item) => activityWithAmount(item)),
   );
   const types = K1_ACTIVITIES.map(({ type }) => type);
   const carried = carriedByActivity(
@@ -118,8 +107,8 @@ export function passiveGroupsOf(
     .filter((type) => present.has(type) || carried.has(type))
     .map((type) => ({
       type,
-      items: items.filter((item) => activityTypeOf(item) === type),
-      own: entity.items.filter((item) => activityTypeOf(item) === type),
+      items: items.filter((item) => activityWithAmount(item) === type),
+      own: entity.items.filter((item) => activityWithAmount(item) === type),
       carried: carried.get(type) ?? 0,
     }));
 }
@@ -159,7 +148,7 @@ function recharacterizedTypes(entity: PassThroughEntity): ItemType[] {
 export function isPassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (entity.form === "1041" || item.ptpNetGain === true) return false;
   if (item.passiveCarryover === true) return true;
-  const type = activityTypeOf(item);
+  const type = activityWithAmount(item);
   return (
     type !== undefined &&
     isPassiveType(entity, type) &&

@@ -78,7 +78,8 @@ const answersToAsk = (
  * when the exception holds changes no amount (line 8 is then all of line 3). The exception needs both answers: while one is missing, the form
  * files and asks for it, so the engine never takes an unanswered question for 0.
  * A K-1's investment interest or expenses always file the form: its lines ask
- * what the K-1 leaves open.
+ * what the K-1 leaves open. A royalty's expenses, a K-1's too, are investment
+ * expenses (line 5), so the exception needs that there are none.
  */
 export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   const answers = {
@@ -105,10 +106,12 @@ export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   const expense = sum(answers.expensePaid, answers.disallowedCarryover);
   const k1HasInterest = hasK1InvestmentInterest(inputs);
   const hasExpense = expense > 0 || k1HasInterest;
+  const royaltyExpenses = royaltyInvestmentExpenses(inputs);
   const exception =
     !k1HasInterest &&
     !hasK1InvestmentExpenses(inputs) &&
     answers.investmentExpenses === 0 &&
+    royaltyExpenses.amount === 0 &&
     answers.disallowedCarryover === 0 &&
     sum(interest, ordinaryDividends, -qualifiedDividends) > expense;
   const resolution = resolveMustFile(inputs.decisionByKey, {
@@ -127,7 +130,6 @@ export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   });
   const files = resolution.value === true;
   const otherIncome = otherInvestmentIncome(inputs);
-  const royaltyExpenses = royaltyInvestmentExpenses(inputs);
   const k1Interest = k1InvestmentInterest(inputs);
   const k1Expenses = k1InvestmentExpenses(inputs);
   const figured = [k1Interest, otherIncome, royaltyExpenses, k1Expenses];

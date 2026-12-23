@@ -9,6 +9,9 @@
 
 import { section199AStatementsOf } from "../../facts/index.js";
 import { scheduleK3Of } from "../../facts/kinds/scheduleK1.js";
+import { section1231WithoutActivity } from "./activityType.js";
+import { carriedAtRiskItems } from "./atRisk.js";
+import { depletionReason, isOilAndGasDepletion } from "./depletion.js";
 import {
   describeItem,
   entityTitle,
@@ -56,6 +59,9 @@ function iraPartnerReason(entity: PassThroughEntity): string | undefined {
     : `${entityTitle(entity)}: ${describeItem(named)} says that the partner is an IRA. An IRA's K-1 does not go on its owner's return: take this K-1 off the return.`;
 }
 
+/* An item with no route that a reason of its own names. */
+const hasOwnReason = (item: PassThroughItem) => namesAnIra(item) || isOilAndGasDepletion(item);
+
 /*
  * The entity's items with no route, each named by its type and box; whatever the
  * limits did. A box that waits for its statement's kind has none yet.
@@ -64,7 +70,7 @@ function unroutedReason(entity: PassThroughEntity): string | undefined {
   const unrouted = everyItem(entity).filter(
     (item) =>
       routeOf(entity.form, item.type) === undefined &&
-      !namesAnIra(item) &&
+      !hasOwnReason(item) &&
       !kindMissing(entity.form, item),
   );
   if (unrouted.length === 0) return undefined;
@@ -107,6 +113,25 @@ function conversionLossReason(entity: PassThroughEntity): string | undefined {
   );
   if (losses.length === 0) return undefined;
   return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is a loss, and the K-1 fact does not say how much of it goes in column (b)(i) and how much in column (b)(ii) of Form 4684 line 34.`;
+}
+
+/*
+ * A royalty below 0 (one paid back): Schedule E line 4 takes royalties "from oil,
+ * gas, or mineral properties ... copyrights, and patents"
+ * (irs-1040se-inst-2025::sec::line-4::b01), and no text places a loss there.
+ */
+export function negativeRoyaltyReason(entity: PassThroughEntity): string | undefined {
+  const losses = entity.items.filter((item) => item.type === "royalties" && (item.amount ?? 0) < 0);
+  if (losses.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0; Schedule E line 4 takes no negative royalty, and the engine does not place it.`;
+}
+
+/* A section 1231 amount whose activity nobody can tell: passive or not decides its lines (activityType.ts). */
+function section1231Reason(entity: PassThroughEntity): string | undefined {
+  const carried = [...entity.priorYearItems, ...carriedAtRiskItems(entity)];
+  const open = section1231WithoutActivity(entity, carried);
+  if (open.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${open.map(describeItem).join(", ")}: whether it is from the entity's trade or business, its rental real estate or another rental is not known, so the passive rules cannot place it.`;
 }
 
 /*
@@ -164,9 +189,12 @@ export function routeEntities(
       limited.kind === "unsupported" ? limited.reason : undefined,
       iraPartnerReason(entity),
       unroutedReason(entity),
+      depletionReason(entity),
       scheduleK3Reason(entity),
       partIIILossReason(entity),
       conversionLossReason(entity),
+      negativeRoyaltyReason(entity),
+      section1231Reason(entity),
       treatedAsPaidReason(entity),
       reportedDifferentlyReason(entity),
       passiveIncome === "asks" ? undefined : passiveIncome?.reason,

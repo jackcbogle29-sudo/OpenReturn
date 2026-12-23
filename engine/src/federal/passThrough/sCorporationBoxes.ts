@@ -134,7 +134,7 @@ const DEDUCTIONS: BoxTable = [
   // box-12-other-deductions::b08
   coded("12", "H", "investment_interest_expense", "Investment interest expense"),
   // box-12-other-deductions::b09
-  coded("12", "I", "portfolio_deduction", "Deductions—royalty income", "royalty_deductions"),
+  coded("12", "I", "royalty_deduction", "Deductions—royalty income"),
   // box-12-other-deductions::b09
   coded("12", "J", "other_deduction", "Section 59(e)(2) expenditures", "section_59e_expenditures"),
   // box-12-other-deductions::b11; the statement's kind decides the type (statementItems.ts)

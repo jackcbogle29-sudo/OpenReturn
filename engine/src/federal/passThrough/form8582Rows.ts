@@ -16,6 +16,7 @@
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars } from "../../money.js";
 import type { PassiveActivity, PassiveK1Activities } from "../8582/activities.js";
+import { activityTypeOf } from "./activityType.js";
 import { entityTitle, type PassThroughEntity, type PassThroughItem } from "./items.js";
 import { RENTAL_TYPES } from "./itemTypes.js";
 import {
@@ -26,7 +27,6 @@ import {
   type StoppedOutcome,
 } from "./limits.js";
 import { sortPassiveK1, type SortedPassiveK1 } from "./passiveActivity.js";
-import { BUSINESS_TYPES } from "./passiveGroups.js";
 import { isPubliclyTraded } from "./publiclyTraded.js";
 
 /* The K-1s that are or may be passive and are not on Form 8582. */
@@ -45,8 +45,9 @@ const carriedPassive = (entity: PassThroughEntity) =>
 /* A business or rental item that is or may be passive for this owner; one with no amount yet (STMT) counts. */
 function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (item.amount === 0) return false;
-  if (RENTAL_TYPES.includes(item.type)) return true;
-  if (!BUSINESS_TYPES.includes(item.type)) return false;
+  const type = activityTypeOf(item);
+  if (type === undefined) return false;
+  if (RENTAL_TYPES.includes(type)) return true;
   return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
 }
 

@@ -85,6 +85,8 @@ const RENTAL_AMORTIZATION_GAP =
 function knownLine18(property: RentalFactValue): { amount: number | undefined } | undefined {
   // MANUAL EDIT: a Form 3115 change that waits for an answer holds lines 18 to 21 (federal/3115/placement.ts).
   if (property.methodChangeHold?.kind === "waits") return undefined;
+  // MANUAL EDIT: a K-1's royalty column that waits or is a gap (federal/passThrough/royalties.ts) holds them too.
+  if (property.k1Hold !== undefined) return undefined;
   const result = line18(property);
   if (result.kind !== "amount" || (line44(property.depreciation) ?? 0) > 0) return undefined;
   return { amount: result.amount };
@@ -131,10 +133,17 @@ export function personalUseGap(property: RentalFactValue): string | undefined {
 
 /* Why the property's line 18 (and the lines after it) is a case the engine does not handle. */
 export function rentalDepreciationGap(property: RentalFactValue): string | undefined {
+  if (property.k1Hold?.kind === "gap") return property.k1Hold.reason;
   const result = line18(property);
   if (result.kind === "gap") return result.reason;
   return (line44(property.depreciation) ?? 0) > 0 ? RENTAL_AMORTIZATION_GAP : undefined;
 }
+
+/* MANUAL EDIT: a K-1's royalty column with no known amount: the gap is on lines 4 and 19 too. */
+export const k1AmountsGap = (property: RentalFactValue) =>
+  property.royaltiesReceived === undefined && property.k1Hold?.kind === "gap"
+    ? property.k1Hold.reason
+    : undefined;
 
 /* MANUAL EDIT: a Form 7205 deduction the engine cannot place on line 19 (federal/7205/figures.ts). */
 export const buildingDeductionGap = (property: RentalFactValue) =>

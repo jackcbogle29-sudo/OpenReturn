@@ -367,9 +367,9 @@ Each question has its source and the default the code uses now.
     with net income is a gap, and so is a gain or loss on the sale of an
     interest with two, which belongs in part to each
     (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). A publicly traded partnership is figured
-    apart from Form 8582 (::b10, item 58). Only box 1, 2 and 3 items can be
-    in the activity; another passive item (box 10, 11, 12 or 13) is
-    unsupported. A carried passive loss of a business the owner now works in (a
+    apart from Form 8582 (::b10, item 58). Only box 1, 2 and 3 items and a
+    section 1231 gain (item 60) can be in the activity; another passive item (a
+    box 10 loss, box 11, 12 or 13) is unsupported. A carried passive loss of a business the owner now works in (a
     former passive activity) is unsupported.
 36. **A basis loss and the passive limit.** The limits apply in order
     (irs-1040se-inst-2025::sec::special-rules-that-limit-losses::b02: "After
@@ -396,14 +396,11 @@ Each question has its source and the default the code uses now.
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b02).
     A trust's Part III column (f) income counts, and the gain on an interest
     sold at an overall gain does not (item 43).
-39. **K-1 items with no route.** A partnership's box 7 royalties go on
-    Schedule E line 4 (irs-1065k1-inst-2025::sec::box-7-royalties::b01), a
-    Part I column the engine fills from rental facts only; box 10 goes on Form
-    4797 Part I and box 12 on Form 4562. Box 11 codes D, F, I to K, M to Q and
-    S, box 13 codes I, J and M to AD, box 17 and the rest of box 20 stay
-    unrouted: each is a named gap on Schedule E line 41, as the business-tax
-    depth rule asks. An S corporation's boxes 9, 11 and 15 and the rest of 10,
-    12 and 17 are the same.
+39. **K-1 items with no route.** A partnership's box 12 goes on Form 4562. Box 11
+    codes D, F, I to K, M to Q and S, box 13 codes J and M to AD, box 17 and the
+    rest of box 20 stay unrouted: each is a named gap on Schedule E line 41, as
+    the business-tax depth rule asks. An S corporation's boxes 11 and 15 and the
+    rest of 10, 12 and 17 are the same.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
     loss goes on one line; "each related item ... (including items of income
     or loss stated separately on Schedule K-1)" goes "on a separate line
@@ -614,7 +611,9 @@ Each question has its source and the default the code uses now.
       normally use" (::b11), and the text does not say which form's income it
       comes from when Schedule E and Schedule D both have some. Default: from
       Schedule E first, up to its income. Dollars: none in AGI or in Form 8582
-      line 6; Form 4952 line 4a or line 4d can differ.
+      line 6; Form 4952 line 4a or line 4d can differ. A section 1231 gain (box 10)
+      frees the partnership's own losses the same way, and none of the net gain is
+      taken from it: line 4a is then lower, never higher.
     - "To the left of the entry space, enter 'From PTP'" (::b11): Schedule E has
       no field for it, so nothing prints. Dollars: no.
     - No worksheet prints the loss carried to next year: Form 8582 is not filed
@@ -627,3 +626,21 @@ Each question has its source and the default the code uses now.
       investment income holds the net gain too. Default: it does (decision
       passThrough-6), so Form 4952 line 4a adds only the part of code A above
       the boxes and the net gain. The deduction can be too low, never too high.
+59. **K-1 royalties.** "Use a separate column (A, B, or C) for each royalty
+    property" (irs-1040se-inst-2025::sec::line-4::b01), and a K-1 prints one
+    total. Default: one column for each K-1. A carried basis loss of code I has
+    no line of its own on the holding (`otherDeductions` holds it), so next
+    year it is a gap, not a line 19 amount. Code T or code R missing on the K-1
+    of an entity with oil and gas income: nothing is asked, because code T is
+    where the K-1 gives it
+    (irs-1065k1-inst-2025::sec::box-20-other-information::b12).
+    Leaving out a deduction nobody reported makes income higher, not lower.
+60. **Which activity a section 1231 amount is from.** "If the partnership had net
+    section 1231 gain (loss) from more than one activity, it'll attach a
+    statement" (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01);
+    with one activity the K-1 says nothing more. Default: the K-1's only one of
+    boxes 1, 2 and 3 (`activityType.ts`). With two of them the K-1 fact is asked
+    for the box's `kind`. With none it is asked only of an owner whose business
+    is not passive (they work in it, or it trades for its owners' account) or who
+    is a real estate professional: for any other the amount is passive either way. A section 1231 loss carried from an earlier year has no kind on
+    the holding, so where the kind decides it is a gap.

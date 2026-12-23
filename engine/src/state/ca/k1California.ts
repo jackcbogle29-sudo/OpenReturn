@@ -21,12 +21,20 @@ import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 export type CaliforniaK1Field = keyof Pick<
   K1HoldingFactValue,
   | "californiaCapitalGain"
+  | "californiaSection1231Gain"
   | "californiaCapitalLossCarryover"
   | "californiaScheduleEAdjustment"
   | "californiaInterestAdjustment"
   | "californiaTaxExemptInterestAdjustment"
   | "californiaDividendAdjustment"
 >;
+
+/* The items of Schedule E, whose one stated amount is californiaScheduleEAdjustment. */
+export const SCHEDULE_E_ROUTES: readonly Route[] = [
+  "schedule_e_part_i",
+  "schedule_e_part_ii",
+  "schedule_e_part_iii",
+];
 
 export interface CaliforniaK1Amount {
   /* The stated amounts in total; undefined while one is not stated, or with no such K-1. */

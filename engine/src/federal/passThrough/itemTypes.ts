@@ -127,6 +127,12 @@ export const ITEM_TYPES = {
   ),
   /* An expense that Schedule A line 16 lists, such as bond premium. */
   listed_itemized_deduction: deduction("itemized deduction listed on Schedule A line 16", true),
+  /*
+   * Code I of box 13 or box 12: "deductions allocable to royalties", on the
+   * royalties' own Schedule E column
+   * (irs-1065k1-inst-2025::sec::box-13-other-deductions::b09).
+   */
+  royalty_deduction: deduction("deduction related to royalty income", true),
   other_deduction: deduction("other deduction"),
   directly_apportioned_deduction: deduction("directly apportioned deduction"),
   estate_tax_deduction: deduction("estate tax deduction"),

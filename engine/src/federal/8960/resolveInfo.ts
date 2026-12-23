@@ -16,7 +16,7 @@ import { resolveScheduleAInfo } from "../schedule-a/resolveInfo.js";
 import { resolveScheduleEInfo } from "../schedule-e/resolveInfo.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
 import { k1OtherFormIncome } from "./k1OtherFormIncome.js";
-import { NIIT_THRESHOLDS } from "./lines.js";
+import { NIIT_THRESHOLDS, nonpassiveK1Sales } from "./lines.js";
 import {
   investmentSignals,
   missingBasisGain,
@@ -110,6 +110,10 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     ...stated,
     // Line 4b's scheduleCNonpassive; line 5b's nonpassiveBusinessKeys and capitalLossCarriedIn.
     ...signals,
+    nonpassiveBusinessKeys: [
+      ...signals.nonpassiveBusinessKeys,
+      ...nonpassiveK1Sales(receivedOnReturn(inputs, "form_4797_line_2")),
+    ],
     rentalProperties,
     stateLocalTaxAllocableToInvestmentIncome: allocableTax,
     // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by itemizerAnswers.

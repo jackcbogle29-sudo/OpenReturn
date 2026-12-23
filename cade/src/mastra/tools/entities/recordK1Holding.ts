@@ -253,6 +253,12 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .describe(
       "California return: the net capital gain on the entity's California Schedule K-1 (100S, 541, 565 or 568), signed: a loss is negative. Only when the federal K-1 has a capital gain or loss",
     ),
+  californiaSection1231Gain: z
+    .number()
+    .optional()
+    .describe(
+      "California return: the net section 1231 gain (loss) on the entity's California Schedule K-1, column (d) of lines 10a and 10b together (565 or 568) or of line 9 (100S), signed: a loss is negative. Only when the federal K-1 has a section 1231 amount (Form 1065 box 10, Form 1120-S box 9)",
+    ),
   californiaCapitalLossCarryover: amount
     .optional()
     .describe(
@@ -262,7 +268,7 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .number()
     .optional()
     .describe(
-      "California return: the total California adjustment, column (c) of the California Schedule K-1, on the items that go on federal Schedule E (ordinary business income, rental income, guaranteed payments, section 179), signed: negative when California's amount is less income; 0 when none",
+      "California return: the total California adjustment, column (c) of the California Schedule K-1, on the items that go on federal Schedule E (ordinary business income, rental income, guaranteed payments, royalties, section 179), signed: negative when California's amount is less income; 0 when none",
     ),
   californiaInterestAdjustment: z
     .number()
