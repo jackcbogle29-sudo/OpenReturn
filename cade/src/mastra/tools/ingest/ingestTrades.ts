@@ -5,8 +5,7 @@ import {
   type TradeFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { recordDecision } from "../../db/aiDecisions";
-import { recordFacts } from "../../db/taxFacts";
+import { recordFactsAndDecisions, type AIDecision } from "../../db/aiDecisions";
 import type { IngestCtx } from "./ingestShared";
 import {
   baseTradeId,
@@ -15,6 +14,7 @@ import {
   repeatedSalesNote,
   salesOnReturn,
   type Sale,
+  type SaleOnReturn,
 } from "./recordedSales";
 
 export const TradeInputSchema = z.object({
@@ -65,11 +65,11 @@ export const TradeInputSchema = z.object({
     .describe(
       "True for 'Covered Securities' (basis reported to IRS), false for 'Noncovered Securities'. Read from the section header.",
     ),
-  corrects: z
+  correctsTradeId: z
     .string()
     .optional()
     .describe(
-      "Only when this sale corrects a recorded one: the trade id of that sale, as an earlier call returned it. This sale then replaces it.",
+      "Only when this sale corrects a recorded one (a statement marked CORRECTED, a row read wrong): the trade id of that sale, as an earlier call returned it. This sale then replaces it.",
     ),
 });
 export type TradeInput = z.infer<typeof TradeInputSchema>;
@@ -138,29 +138,35 @@ function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
   };
   const box = boxFor(input.term, input.basisReported, digitalAsset);
-  return { trade, box, corrects: input.corrects || undefined };
+  return { trade, box, correctsTradeId: input.correctsTradeId || undefined };
 }
 
 interface PlacedSale {
   input: TradeInput;
+  tradeId: string;
   factKey: string;
+  /* Its own tradeId names the box decision (boxIdOf). */
   trade: TradeFactValue;
   box: Form8949Box;
   /* The return already has it with the same figures: nothing to write. */
   repeated: boolean;
 }
 
+const rowOf = (ctx: IngestCtx) => ({
+  id: crypto.randomUUID(),
+  userId: ctx.userId,
+  filingId: ctx.filingId,
+  taxYear: ctx.year,
+});
+
 /* The box decision skips the grounding review: the broker classified the sale, not Cade. */
-async function recordBoxDecision(
+function boxDecision(
   ctx: IngestCtx,
   { input, factKey, trade, box }: PlacedSale,
   form: string,
-): Promise<void> {
-  await recordDecision(ctx.scope, {
-    id: crypto.randomUUID(),
-    userId: ctx.userId,
-    filingId: ctx.filingId,
-    taxYear: ctx.year,
+): AIDecision {
+  return {
+    ...rowOf(ctx),
     decisionKey: makeForm8949BoxDecisionKey(trade.tradeId),
     decision: box,
     rationale:
@@ -169,27 +175,35 @@ async function recordBoxDecision(
     supportingFactKeys: [factKey],
     confidence: "high",
     sourceNote: `Auto-classified during ${form} ingest (broker-reported section)`,
-  });
+  };
 }
 
-async function recordScopeDecision(
+function scopeDecision(
   ctx: IngestCtx,
   decisionKey: string,
   rationale: string,
   supportingFactKeys: string[],
-): Promise<void> {
-  await recordDecision(ctx.scope, {
-    id: crypto.randomUUID(),
-    userId: ctx.userId,
-    filingId: ctx.filingId,
-    taxYear: ctx.year,
+): AIDecision {
+  return {
+    ...rowOf(ctx),
     decisionKey,
     decision: true,
     rationale,
     supportingFactKeys,
     confidence: "high",
     sourceNote: "Auto-recorded during 1099 ingest",
-  });
+  };
+}
+
+/*
+ * The id in a corrected sale's value, which names its Form 8949 box decision.
+ * Earlier versions gave the sales of two brokers one id, and so one box: the
+ * corrected one then takes an id of its own. Its fact key stays.
+ */
+function boxIdOf(match: SaleOnReturn, onReturn: SaleOnReturn[], used: ReadonlySet<string>): string {
+  const { tradeId } = match.trade;
+  const sharesIt = onReturn.filter((sale) => sale.trade.tradeId === tradeId).length > 1;
+  return sharesIt ? uniqueTradeId(tradeId, used) : tradeId;
 }
 
 /* Gives each sale of the call its fact: the recorded one it is or corrects, else a new one. */
@@ -203,17 +217,19 @@ async function placeSales(
   const onReturn = await salesOnReturn(ctx.scope);
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
   const matches = matchSales(sales, recorded, additionalLots === true);
-  const used = new Set(onReturn.map((sale) => sale.tradeId));
-  return sales.map(({ trade, box, corrects }, i) => {
+  const used = new Set(onReturn.flatMap((sale) => [sale.tradeId, sale.trade.tradeId]));
+  return sales.map(({ trade, box, correctsTradeId }, i) => {
     const match = matches[i];
-    const tradeId = match?.tradeId ?? uniqueTradeId(trade.tradeId, used);
-    used.add(tradeId);
+    const boxId = match ? boxIdOf(match, onReturn, used) : uniqueTradeId(trade.tradeId, used);
+    used.add(boxId);
+    const tradeId = match?.tradeId ?? boxId;
     return {
       input: trades[i],
+      tradeId,
       factKey: match?.sourceFact.key ?? makeTradeFactKey(slug, tradeId),
-      trade: { ...trade, tradeId },
+      trade: { ...trade, tradeId: boxId },
       box,
-      repeated: match !== undefined && corrects === undefined,
+      repeated: match !== undefined && correctsTradeId === undefined,
     };
   });
 }
@@ -226,46 +242,42 @@ async function ingestInTurn(
   opts: IngestTradesOptions,
 ): Promise<IngestedTrades> {
   const placed = await placeSales(ctx, slug, trades, opts);
-  const tradeIds = placed.map((sale) => sale.trade.tradeId);
+  const tradeIds = placed.map((sale) => sale.tradeId);
   const repeatedIds = tradeIds.filter((_, i) => placed[i].repeated);
   const note = repeatedIds.length > 0 ? repeatedSalesNote(repeatedIds) : undefined;
   const written = placed.filter((sale) => !sale.repeated);
   if (written.length === 0) return { tradeIds, factsWritten: 0, decisionsWritten: 0, note };
 
   const form = opts.digitalAsset ? "1099-DA" : "1099-B";
-  for (const sale of written) await recordBoxDecision(ctx, sale, form);
-  const factKeys = written.map((sale) => sale.factKey);
-  await recordScopeDecision(
-    ctx,
-    "decisions.scope.has_reportable_sales",
-    `${form} from ${payerName} reports ${written.length} sale(s).`,
-    factKeys,
-  );
-  let decisionsWritten = written.length + 1;
-  if (opts.digitalAsset) {
-    await recordScopeDecision(
+  const facts = written.map(({ factKey, trade }) => ({
+    ...rowOf(ctx),
+    category: "investment_income",
+    key: factKey,
+    value: trade,
+    sourceNote: ctx.sourceNote,
+  }));
+  const factKeys = facts.map((fact) => fact.key);
+  const decisions = [
+    ...written.map((sale) => boxDecision(ctx, sale, form)),
+    scopeDecision(
       ctx,
-      "decisions.scope.has_digital_assets",
-      `1099-DA from ${payerName} reports ${written.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
+      "decisions.scope.has_reportable_sales",
+      `${form} from ${payerName} reports ${written.length} sale(s).`,
       factKeys,
+    ),
+  ];
+  if (opts.digitalAsset)
+    decisions.push(
+      scopeDecision(
+        ctx,
+        "decisions.scope.has_digital_assets",
+        `1099-DA from ${payerName} reports ${written.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
+        factKeys,
+      ),
     );
-    decisionsWritten++;
-  }
-  /* Last, and in one transaction: a call that fails has recorded no sale, so it can be sent again as it is. */
-  await recordFacts(
-    ctx.scope,
-    written.map(({ factKey, trade }) => ({
-      id: crypto.randomUUID(),
-      userId: ctx.userId,
-      filingId: ctx.filingId,
-      taxYear: ctx.year,
-      category: "investment_income",
-      key: factKey,
-      value: trade,
-      sourceNote: ctx.sourceNote,
-    })),
-  );
-  return { tradeIds, factsWritten: written.length, decisionsWritten, note };
+  /* In one transaction: a call that fails has changed no sale and no box, so it can be sent again as it is. */
+  await recordFactsAndDecisions(ctx.scope, facts, decisions);
+  return { tradeIds, factsWritten: facts.length, decisionsWritten: decisions.length, note };
 }
 
 /* One call at a time: Cade can send two in one turn, and the second must see the sales of the first. */

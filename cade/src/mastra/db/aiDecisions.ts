@@ -10,6 +10,7 @@ import {
   nowIso,
   type Scope,
 } from "./appDb";
+import { insertFact, type TaxFact } from "./taxFacts";
 
 /* Explicit Scope everywhere: reads filter on filing_id, writes stamp user_id and filing_id. */
 
@@ -57,9 +58,8 @@ function rowToDecision(row: Row): AIDecisionRow {
   };
 }
 
-export async function recordDecision(scope: Scope, decision: AIDecision): Promise<void> {
-  await ensureAppSchema();
-  await getAppDb().execute({
+function insertDecision(decision: AIDecision) {
+  return {
     sql: `INSERT INTO ai_decisions
             (id, user_id, filing_id, tax_year, decision_key, decision, rationale,
              supporting_fact_keys, confidence, dissenting_considerations,
@@ -80,7 +80,26 @@ export async function recordDecision(scope: Scope, decision: AIDecision): Promis
       decision.sourceNote ?? null,
       nowIso(),
     ],
-  });
+  };
+}
+
+export async function recordDecision(scope: Scope, decision: AIDecision): Promise<void> {
+  await ensureAppSchema();
+  await getAppDb().execute(insertDecision(decision));
+  void scope;
+}
+
+/** One transaction: every fact and decision is stored, or none. */
+export async function recordFactsAndDecisions(
+  scope: Scope,
+  facts: TaxFact[],
+  decisions: AIDecision[],
+): Promise<void> {
+  await ensureAppSchema();
+  await getAppDb().batch(
+    [...facts.map((fact) => insertFact(fact)), ...decisions.map(insertDecision)],
+    "write",
+  );
   void scope;
 }
 

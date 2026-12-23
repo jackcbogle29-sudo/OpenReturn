@@ -178,6 +178,18 @@ export function isTradeFact(fact: TaxFactRow): boolean {
   return fact.category === TRADE_CATEGORY && TRADE_KEY_RE.test(fact.key);
 }
 
+/*
+ * Earlier versions read no sale whose account has a dot ("j.p.morgan"). A
+ * statement sent again as "j-p-morgan" is then saved twice, and only the second
+ * was on the return: the first still does not count.
+ */
+export function isResavedTradeKey(key: string, keys: { has(key: string): boolean }): boolean {
+  const [, accountSlug, tradeId] = TRADE_KEY_RE.exec(key) ?? [];
+  if (!accountSlug?.includes(".")) return false;
+  const words = accountSlug.toLowerCase().split(/[^a-z0-9]+/);
+  return keys.has(makeTradeFactKey(words.filter(Boolean).join("-"), tradeId));
+}
+
 /* Trusts the value shape: ingest writes it through typed helpers. */
 export function parseTradeFact(fact: TaxFactRow): TradeFact | null {
   if (fact.category !== TRADE_CATEGORY) return null;

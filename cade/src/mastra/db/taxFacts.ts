@@ -43,7 +43,7 @@ function rowToFact(row: Row): TaxFactRow {
 /* tax_facts and assumptions share one shape: one SQL path writes and reads both. */
 export type FactTable = "tax_facts" | "assumptions";
 
-function insertFact(fact: TaxFact, table: FactTable = "tax_facts") {
+export function insertFact(fact: TaxFact, table: FactTable = "tax_facts") {
   return {
     sql: `INSERT INTO ${table}
             (id, user_id, filing_id, tax_year, category, fact_key, fact_value, source_note, created_at)

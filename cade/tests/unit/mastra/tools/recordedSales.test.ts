@@ -20,13 +20,16 @@ const trade = (value: Partial<TradeFactValue> = {}): TradeFactValue => {
   };
   return { ...sale, tradeId: baseTradeId(sale) };
 };
-const sale = (value?: Partial<TradeFactValue>, corrects?: string): Sale => ({
+const sale = (value?: Partial<TradeFactValue>, correctsTradeId?: string): Sale => ({
   trade: trade(value),
   box: "partII.boxD",
-  corrects,
+  correctsTradeId,
 });
-const recorded = (tradeId: string, value?: Partial<TradeFactValue>): RecordedSale =>
-  ({ tradeId, trade: trade(value), box: "partII.boxD" }) as RecordedSale;
+const recorded = (
+  tradeId: string,
+  value?: Partial<TradeFactValue>,
+  earlier: TradeFactValue[] = [],
+): RecordedSale => ({ tradeId, trade: trade(value), box: "partII.boxD", earlier }) as RecordedSale;
 
 const BASE = "acme-2025-03-04-q10";
 
@@ -61,25 +64,38 @@ describe("matchSales", () => {
   });
 
   it("adds sales unlike any recorded one", () => {
-    expect(ids([sale({ quantity: 11 }), sale({ symbol: "OTHR" })], [recorded(BASE)])).toEqual([
-      undefined,
-      undefined,
-    ]);
+    const unlike = { proceeds: 3100 };
+    const call = [sale({ ...unlike, quantity: 11 }), sale({ ...unlike, symbol: "OTHR" })];
+    expect(ids(call, [recorded(BASE)])).toEqual([undefined, undefined]);
   });
 
   it("names every sale it stops at, with what differs", () => {
     const lots = [recorded(BASE), recorded(`${BASE}-2`, { proceeds: 3100 })];
-    const call = [sale(), sale({ costBasis: undefined }), sale({ symbol: "OTHR" })];
+    const call = [
+      sale(),
+      sale({ costBasis: undefined }),
+      sale({ symbol: "OTHR", proceeds: 1 }),
+      sale({ symbol: "" }),
+    ];
     const refusal = () => matchSales(call, lots, false);
     expect(refusal).toThrow(`recorded as ${BASE}, one of 2 such sales (the same amounts).`);
     expect(refusal).toThrow("(costBasis 1000 recorded, blank in this call).");
-    expect(refusal).not.toThrow("OTHR");
+    expect(refusal).toThrow("(security acme recorded, acme-inc in this call).");
+    expect(refusal).not.toThrow("othr");
+  });
+
+  it("stops at what a sale was before its correction, also as an additional lot", () => {
+    const corrected = recorded(BASE, { quantity: 90 }, [trade()]);
+    const line = `recorded as ${BASE}, replaced since (quantity 90 recorded, 10 in this call).`;
+    for (const additionalLots of [false, true])
+      expect(() => ids([sale()], [corrected], additionalLots)).toThrow(line);
+    expect(ids([sale(), sale({ quantity: 90 })], [corrected], true)).toEqual([undefined, BASE]);
   });
 
   it("another box is another sale or a correction", () => {
     const short: Sale = { ...sale(), box: "partI.boxA" };
     expect(() => ids([short], [recorded(BASE)])).toThrow(/box partII.boxD recorded, partI.boxA/);
-    expect(ids([{ ...short, corrects: BASE }], [recorded(BASE)])).toEqual([BASE]);
+    expect(ids([{ ...short, correctsTradeId: BASE }], [recorded(BASE)])).toEqual([BASE]);
   });
 
   it("takes a correction next to another lot of the same day and quantity", () => {

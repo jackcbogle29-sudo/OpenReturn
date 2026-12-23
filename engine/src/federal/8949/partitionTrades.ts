@@ -1,6 +1,7 @@
 import {
   isForm8949Box,
   isLongTermBox,
+  isResavedTradeKey,
   isTradeFact,
   makeForm8949BoxDecisionKey,
   printsShareCount,
@@ -108,8 +109,9 @@ export function partitionTrades(
     missingBasisKeys: [],
   };
   const stated = statedNumbers(facts);
+  const keys = new Set(facts.map((row) => row.key));
   for (const row of facts) {
-    if (!isTradeFact(row as TaxFactRow)) continue;
+    if (!isTradeFact(row as TaxFactRow) || isResavedTradeKey(row.key, keys)) continue;
     addTrade(out, row.key, row.value as TradeFactValue, stated, decisionByKey);
   }
   return out;

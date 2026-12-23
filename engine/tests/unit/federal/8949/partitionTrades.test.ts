@@ -87,6 +87,14 @@ describe("partitionTrades: a fact key with a dot in it", () => {
     expect(partitionTrades([keyed(key, whole)], new Map()).factKeys).toEqual([key]);
   });
 
+  it("counts a sale saved again under the clean spelling of its account once", () => {
+    const id = "acme-2025-11-27-q10.5";
+    const [first, again] = ["j.p.morgan", "j-p-morgan"].map((slug) => makeTradeFactKey(slug, id));
+    const other = makeTradeFactKey("j.p.morgan", `${id}-2`);
+    const rows = [first, again, other].map((key) => keyed(key, whole));
+    expect(partitionTrades(rows, new Map()).factKeys).toEqual([again, other]);
+  });
+
   it("reads the basis and the share count stated beside the sale", () => {
     const { boxed, missingBasisKeys, missingQuantityKeys } = partitionTrades(
       [
