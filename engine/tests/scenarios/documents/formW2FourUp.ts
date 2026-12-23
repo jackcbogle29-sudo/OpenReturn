@@ -10,6 +10,7 @@ import { PAGE_H, PAGE_W, drawBox, drawText, type Ctx } from "./draw.js";
 import type { DrawLayout } from "./layout.js";
 import {
   BOX_13,
+  ombOfW2,
   w2People,
   w2Sheets,
   type Person,
@@ -204,7 +205,7 @@ function drawTitle(
   drawText(ctx, "W-2", xPos + 18, yPos + 2, { size: 11, bold: true });
   drawText(ctx, "Wage and Tax Statement", xPos + 46, yPos + 5, { size: 7.5, bold: true });
   drawText(ctx, String(taxYear), xPos + 144, yPos + 1, { size: 12, bold: true });
-  drawText(ctx, "OMB No. 1545-0008", xPos + 216, yPos + 3, { size: 5 });
+  drawText(ctx, ombOfW2(taxYear), xPos + 216, yPos + 3, { size: 5 });
   drawText(ctx, "Dept. of the Treasury — IRS", xPos + 204, yPos + 9, { size: 5 });
   drawText(ctx, copy, xPos + 2, yPos + 15, { size: 5.5 });
   if (corrected === true)

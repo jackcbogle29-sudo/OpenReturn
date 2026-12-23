@@ -139,6 +139,10 @@ export function w2People(
 }
 
 /* The checkboxes of box 13, in the form's order. */
+/* "All of the 2025 Forms W-2 ... have been updated to show the new OMB Number" (2025 General Instructions, What's New). */
+export const ombOfW2 = (taxYear: number): string =>
+  `OMB No. ${taxYear < 2025 ? "1545-0008" : "1545-0029"}`;
+
 export const BOX_13 = [
   ["statutoryEmployee", "Statutory employee"],
   ["retirementPlan", "Retirement plan"],
