@@ -101,12 +101,21 @@ function reportedDifferentlyReason(entity: PassThroughEntity): string | undefine
   return `${entityTitle(entity)}: Form 8082 reports ${count} item(s) differently from the K-1 in a way the engine cannot apply to the return (a change of treatment, or an item with no single K-1 box and amount).`;
 }
 
+/*
+ * A trust's itemized deduction (box 11 code B) that nobody has sorted yet: "The
+ * fiduciary will provide you with a statement of allowable deductions"
+ * (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01), and the
+ * Schedule A line depends on it.
+ */
+const unsortedDeduction = (item: PassThroughItem) =>
+  item.type === "termination_deduction" && (item.kind === undefined || item.amount === undefined);
+
 /* A statement box listed without its statement: the K-1 fact is asked again. */
 function statementMissing(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
-  return (
+  const statement199A =
     items.some((item) => item.type === "section_199a_information") &&
-    entity.k1.section199A === undefined
-  );
+    entity.k1.section199A === undefined;
+  return statement199A || items.some(unsortedDeduction);
 }
 
 /*

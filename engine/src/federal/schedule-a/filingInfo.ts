@@ -7,6 +7,7 @@ import type { Form4972FilingInfo } from "../4972/filingInfo.js";
 import type { Form7206FilingInfo } from "../7206/filingInfo.js";
 import type { Receipt } from "../passThrough/receipts.js";
 import type { GiftLimitInputs } from "./giftCategories.js";
+import type { TrustDeductions } from "./trustDeductions.js";
 
 /*
  * Line 9 reads Form 4952 line 8 through the form accessor; the 4952 answer
@@ -45,6 +46,9 @@ export interface ScheduleAFilingInfo
 
   /** Line 5c. */
   personalPropertyTaxes?: number;
+
+  /** Lines 5a to 5c and 16: a trust or estate K-1's itemized deductions, apart from the filer's own (trustDeductions.ts). */
+  trustDeductions?: TrustDeductions;
 
   /**
    * Line 8a: the deductible part of Form 1098 boxes 1 and 6, less Form 8396

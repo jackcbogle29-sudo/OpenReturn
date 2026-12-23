@@ -3,7 +3,6 @@ import {
   ESTIMATED_TAX_KEYS,
   FARMER_ESTIMATED_TAX_KEYS,
   getDatedWithholdingFacts,
-  getEstimatedTaxPaymentFacts,
   isWaiverRequest,
   makeAnnualizedPeriodFactKey,
   PRIOR_YEAR_KEYS,
@@ -23,6 +22,7 @@ import {
 import { farmerTest, MUST_FILE_2210F_KEY, type FarmerTest } from "../2210-f/farmerTest.js";
 import { countedDay, dayNumber, overpaymentDay, type DayNumber } from "./dates.js";
 import type { Form2210Answers, Form2210FilingInfo } from "./filingInfo.js";
+import { estimatedTaxPayments } from "./payments.js";
 import type { DatedPayment } from "./penaltyWorksheet.js";
 
 const BAD_DATE =
@@ -209,7 +209,7 @@ function required(
 }
 
 export function resolve2210Info(inputs: ResolverInputs): Form2210FilingInfo {
-  const paymentFacts = getEstimatedTaxPaymentFacts(inputs.facts);
+  const paymentFacts = estimatedTaxPayments(inputs);
   const overpayment = num(inputs, ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied);
   const paid = sum(overpayment, ...paymentFacts.map((fact) => fact.value.amount));
   const estimatedTaxPaid =

@@ -164,12 +164,20 @@ export const partIIStatedBindings: Bindings = {
   "5.page2.casualty_15_subtractions": (form, info) =>
     partOfColumnA(form, form["5.page2.casualty_15_federal"], statedSubtraction(info, "p2_15")),
   "5.page2.casualty_15_additions": (form, info) => whilePartII(form, statedAddition(info, "p2_15")),
-  // Line 16 (::line-16-other-itemized-deductions::b01 to b03): lottery losses, estate tax, repayments.
+  /*
+   * Line 16 (::line-16-other-itemized-deductions::b01 to b03): lottery losses,
+   * estate tax, repayments. "Enter the amount of federal estate tax included in
+   * line 16, column A on line 16, column B" (::b02): the engine adds a trust
+   * K-1's (box 10, schedule-a/trustDeductions.ts) to the stated amount.
+   */
   "5.page2.other_deductions_16_subtractions": (form, info) =>
     partOfColumnA(
       form,
       form["5.page2.other_deductions_16_federal"],
-      statedSubtraction(info, "p2_16"),
+      sumOrBlank(
+        statedSubtraction(info, "p2_16"),
+        positiveRounded(info.trustDeductions?.estateTax),
+      ),
     ),
   "5.page2.other_deductions_16_additions": (form, info) =>
     whilePartII(form, statedAddition(info, "p2_16")),

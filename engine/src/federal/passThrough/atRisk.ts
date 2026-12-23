@@ -30,7 +30,14 @@ import {
   type PassThroughEntity,
   type PassThroughItem,
 } from "./items.js";
-import { isLossOrDeduction, isPortfolio, labelOf, roleOf, type ItemType } from "./itemTypes.js";
+import {
+  isLossOrDeduction,
+  isPortfolio,
+  labelOf,
+  roleOf,
+  TRUST_OWN_DEDUCTIONS,
+  type ItemType,
+} from "./itemTypes.js";
 import type { LimitStage, StageOutcome } from "./limits.js";
 import { partnerLiabilitiesOf } from "./partnerBasis.js";
 import { passAll, perEntity, unsupportedFor } from "./stageHelpers.js";
@@ -39,9 +46,8 @@ import { passAll, perEntity, unsupportedFor } from "./stageHelpers.js";
  * A loss or deduction from the trade or business: not portfolio, and not a
  * charitable contribution, which the owner deducts on Schedule A
  * (irs-1120sk1-inst-2025::sec::box-12-other-deductions::b06), not from the activity.
- * A trust's excess deductions on termination that are section 67(e) expenses
- * are the trust's own costs, an adjustment to income on Schedule 1 line 24k
- * (irs-1041k1-inst-2025::sec::box-11-code-a-excess-deductions-on::b01), not from the activity either.
+ * A trust's excess deductions on termination and estate tax deduction are not
+ * from the activity either (TRUST_OWN_DEDUCTIONS, itemTypes.ts).
  * The excess business loss limit counts these (limits.ts k1BusinessLosses); the
  * at-risk limit counts more (atRiskLosses).
  */
@@ -51,7 +57,7 @@ export const activityLosses = (items: PassThroughItem[]) =>
       isLossOrDeduction(item.type, item.amount) &&
       !isPortfolio(item.type) &&
       item.type !== "charitable_contribution" &&
-      item.type !== "section_67e_termination_deduction",
+      !TRUST_OWN_DEDUCTIONS.includes(item.type),
   );
 
 /*

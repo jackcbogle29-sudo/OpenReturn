@@ -1,13 +1,11 @@
 /*
- * Schedule K-1 (Form 1041): every box and code the 2025 Instructions for a
- * Beneficiary describe, and its item type. The comment over each row is the
- * corpus block that describes it, after "irs-1041k1-inst-2025::sec::". The
- * instructions do not describe every code that page 2 of the K-1 lists (box 13
- * codes F, G, I, K, M, N, P, Q; box 14 codes A, E, G): those map to
- * not_modeled until the K-1 itself is in the corpus (QUESTIONS.md). Box 14
- * code B (foreign taxes) has no text either; its row is the one exception,
- * named in QUESTIONS.md item 1. The same
- * box number means something else here: box 1 is interest, not business income.
+ * Schedule K-1 (Form 1041): every box and code of page 2 of the 2025 K-1, and
+ * its item type. The comment over each row is the corpus block that describes
+ * it, after "irs-1041k1-inst-2025::sec::". The instructions do not describe
+ * every code; such a row says "page 2", for Schedule K-1 (Form 1041) 2025,
+ * page 2, where each code is named (the page is not in the corpus,
+ * QUESTIONS.md item 1). The same box number means something else here: box 1
+ * is interest, not business income.
  */
 
 import { coded, plain, type BoxTable, type StatementBox } from "./boxTable.js";
@@ -40,26 +38,23 @@ const INCOME: BoxTable = [
   plain("8", "other_net_rental_income", "Other rental income"),
 ];
 
-/*
- * Box 9 (box-9-directly-apportioned-deductions::b01): depreciation, depletion
- * and amortization. The instructions do not say which code is which, so the
- * rows carry no detail (QUESTIONS.md).
- */
-const apportioned = (code: string) =>
+/* Box 9 (box-9-directly-apportioned-deductions::b01); page 2 says which code is which. */
+const apportioned = (code: string, detail: string) =>
   coded(
     "9",
     code,
     "directly_apportioned_deduction",
-    `Directly apportioned deduction (code ${code})`,
+    `Directly apportioned deduction: ${detail}`,
+    detail,
   );
 
 const DEDUCTIONS: BoxTable = [
-  // box-9-directly-apportioned-deductions::b01
-  apportioned("A"),
-  // box-9-directly-apportioned-deductions::b01
-  apportioned("B"),
-  // box-9-directly-apportioned-deductions::b01
-  apportioned("C"),
+  // page 2
+  apportioned("A", "depreciation"),
+  // page 2
+  apportioned("B", "depletion"),
+  // page 2
+  apportioned("C", "amortization"),
   // box-10-estate-tax-deduction-including-certain::b01
   plain("10", "estate_tax_deduction", "Estate tax deduction"),
   // box-11-code-a-excess-deductions-on::b01
@@ -79,16 +74,19 @@ const DEDUCTIONS: BoxTable = [
     "itemized",
   ),
   // box-11-codes-c-and-d-unused-capital-loss::b01
-  coded("11", "C", "capital_loss_carryover", "Short-term capital loss carryover", "short_term"),
+  coded("11", "C", "short_term_loss_carryover", "Short-term capital loss carryover"),
   // box-11-codes-c-and-d-unused-capital-loss::b01
-  coded("11", "D", "capital_loss_carryover", "Long-term capital loss carryover", "long_term"),
+  coded("11", "D", "long_term_loss_carryover", "Long-term capital loss carryover"),
   // box-11-codes-e-and-f-nol-carryover::b01
   coded("11", "E", "net_operating_loss_carryover", "Net operating loss carryover", "regular"),
   // box-11-codes-e-and-f-nol-carryover::b01
   coded("11", "F", "net_operating_loss_carryover", "Alternative tax NOL carryover", "amt"),
 ];
 
-/* Box 12 (box-12-alternative-minimum-tax-items::b01): code A is the total; B to F are part of it. */
+/*
+ * Box 12 (box-12-alternative-minimum-tax-items::b01): code A is the total; B to
+ * F are part of it. The names of codes B to I are page 2's.
+ */
 const amt = (code: string, label: string, detail: string) =>
   coded("12", code, "amt_item", label, detail);
 
@@ -96,21 +94,21 @@ const BOX_12: BoxTable = [
   // box-12-alternative-minimum-tax-items::b01
   amt("A", "Adjustment for minimum tax purposes", "adjustment_total"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("B", "AMT item included in code A", "part_of_code_a"),
+  amt("B", "AMT adjustment attributable to qualified dividends", "part_of_code_a"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("C", "AMT item included in code A", "part_of_code_a"),
+  amt("C", "AMT adjustment attributable to net short-term capital gain", "part_of_code_a"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("D", "AMT item included in code A", "part_of_code_a"),
+  amt("D", "AMT adjustment attributable to net long-term capital gain", "part_of_code_a"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("E", "AMT item included in code A", "part_of_code_a"),
+  amt("E", "AMT adjustment attributable to unrecaptured section 1250 gain", "part_of_code_a"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("F", "AMT item included in code A", "part_of_code_a"),
+  amt("F", "AMT adjustment attributable to 28% rate gain", "part_of_code_a"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("G", "AMT item for its own Form 6251 line", "own_line"),
+  amt("G", "AMT item: accelerated depreciation", "own_line"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("H", "AMT item for its own Form 6251 line", "own_line"),
+  amt("H", "AMT item: depletion", "own_line"),
   // box-12-alternative-minimum-tax-items::b01
-  amt("I", "AMT item for its own Form 6251 line", "own_line"),
+  amt("I", "AMT item: amortization", "own_line"),
   // box-12-alternative-minimum-tax-items::b01
   amt("J", "Exclusion items", "exclusion_items"),
 ];
@@ -129,14 +127,34 @@ const BOX_13: BoxTable = [
   credit("D", "Advanced manufacturing production credit", "advanced_manufacturing_production"),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b01
   credit("E", "Clean electricity production credit", "clean_electricity_production"),
+  // page 2
+  credit("F", "Work opportunity credit", "work_opportunity"),
+  // page 2
+  credit("G", "Credit for small employer health insurance premiums", "small_employer_health"),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b01
   credit("H", "Biofuel producer credit", "biofuel_producer"),
+  // page 2
+  credit("I", "Credit for increasing research activities", "research"),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b02
   credit("J", "Renewable electricity production credit", "renewable_electricity_production"),
+  // page 2
+  credit("K", "Empowerment zone employment credit", "empowerment_zone"),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b02
   credit("L", "Clean fuel production credit", "clean_fuel_production"),
+  // page 2
+  credit("M", "Orphan drug credit", "orphan_drug"),
+  // page 2
+  credit(
+    "N",
+    "Credit for employer-provided childcare facilities and services",
+    "childcare_facilities",
+  ),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b02
   credit("O", "Biodiesel, renewable diesel, or sustainable aviation fuels credit", "biodiesel"),
+  // page 2
+  credit("P", "Credit to holders of tax credit bonds", "tax_credit_bonds"),
+  // page 2
+  credit("Q", "Credit for employer differential wage payments", "differential_wages"),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b03
   coded("13", "R", "credit_recapture", "Recapture of credits", "credits"),
   // note-form-1041-t-allocation-of-estimated-tax-payments-to::b03
@@ -151,9 +169,10 @@ const info = (code: string, label: string, detail: string) =>
   coded("14", code, "other_information", label, detail);
 
 const BOX_14: BoxTable = [
+  // page 2
+  coded("14", "A", "tax_exempt_interest", "Tax-exempt interest"),
   /*
-   * No block names code B: page 2 of the K-1 does (QUESTIONS.md item 1). A
-   * K-1 (Form 1041) does report foreign taxes for Form 1116
+   * page 2. A K-1 (Form 1041) reports foreign taxes for Form 1116
    * (irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b02).
    */
   coded("14", "B", "foreign_tax_paid", "Foreign taxes"),
@@ -161,8 +180,12 @@ const BOX_14: BoxTable = [
   info("C", "Qualified rehabilitation expenditures", "qre"),
   // box-14-other-information::b02
   info("D", "Basis of energy property", "energy_property_basis"),
+  // page 2
+  coded("14", "E", "investment_income", "Net investment income"),
   // box-14-other-information::b02
   coded("14", "F", "gross_farming_fishing_income", "Gross farming and fishing income"),
+  // page 2
+  info("G", "Foreign trading gross receipts (section 942(a))", "foreign_trading_receipts"),
   // box-14-other-information::b03
   coded("14", "H", "net_investment_income", "Net investment income tax"),
   // box-14-other-information::b03

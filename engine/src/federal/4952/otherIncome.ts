@@ -6,7 +6,8 @@
  * ordinary dividends ..., annuities, and royalties. ... Also include net
  * investment income from an estate or a trust." Interest and ordinary dividends
  * are Form 1040 lines 2b and 3b (bindings.ts); this file adds portfolio
- * royalties and a trust's other portfolio income, and the royalties' expenses.
+ * royalties and their expenses, a trust's other portfolio income, and the rest
+ * of its net investment income (passThrough/trustInvestmentIncome.ts).
  * California's FTB 3526 has its own copy of these rules (state/ca/3526/income.ts).
  */
 
@@ -16,6 +17,7 @@ import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported } from "../../types.js";
 import { receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
+import { trustIncomeAboveBoxes } from "../passThrough/trustInvestmentIncome.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
 import { netIncomeOrLoss, rentalDepreciationGap } from "../schedule-e/lines.js";
 
@@ -87,19 +89,24 @@ function royaltyExpenses({ key, value }: Property): Figured {
 /* A trust's box 5, other portfolio and nonbusiness income: Schedule E Part III items of that type. */
 const TRUST_PORTFOLIO_TYPE = "other_portfolio_income";
 
-function trustPortfolioIncome(receipt: Receipt): Figured {
+/* What the K-1s send to one route, as a Figured amount; a filter keeps some item types. */
+function fromReceipt(receipt: Receipt, keep: (type: string) => boolean = () => true): Figured {
   if (receipt.kind === "unsupported") return { waitsOn: [], gap: receipt.reason };
   if (receipt.kind === "waiting") return { waitsOn: receipt.factKeys };
-  const items = receipt.items.filter(({ item }) => item.type === TRUST_PORTFOLIO_TYPE);
+  const items = receipt.items.filter(({ item }) => keep(item.type));
   return known(sum(...items.map(({ item }) => item.amount ?? 0)));
 }
 
-/* Line 4a's portfolio royalties and trust portfolio income. */
+/* Line 4a's portfolio royalties, trust portfolio income and the rest of a trust's net investment income. */
 export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
   addFigured(
     known(0),
     ...royaltyProperties(inputs).map(royaltyIncome),
-    trustPortfolioIncome(receivedOnReturn(inputs, "schedule_e_part_iii")),
+    fromReceipt(
+      receivedOnReturn(inputs, "schedule_e_part_iii"),
+      (type) => type === TRUST_PORTFOLIO_TYPE,
+    ),
+    fromReceipt(trustIncomeAboveBoxes(inputs)),
   );
 
 /* Line 5's portfolio royalty expenses. */

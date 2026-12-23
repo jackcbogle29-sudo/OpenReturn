@@ -14,6 +14,7 @@ import { receivedAmounts, type Receipt } from "../passThrough/receipts.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { linesOneThroughFour, rate28GainWorksheet, type Rate28GainLines } from "./rate28Gain.js";
 import { homeDepreciationGap } from "./saleDocuments.js";
+import { trustCarryoverAmount } from "./trustLossCarryover.js";
 import type { ScheduleD } from "./types.js";
 
 type Form = FormAccessor<ScheduleD>;
@@ -56,12 +57,20 @@ function k1Total(receipt: Receipt | undefined, pick: (form: string) => boolean =
 
 const gapState = (reason: string): WorksheetState => ({ kind: "gap", gap: unsupported(reason) });
 
-/* The return's (loss) on line 7 and its line 14 carryover, as positive amounts. */
-function lossesOf(form: Form) {
+/*
+ * The return's (loss) on line 7 and its long-term carryovers, as positive
+ * amounts: "Schedule D, line 14; and Schedule K-1 (Form 1041), box 11, code D"
+ * (irs-1040sd-inst-2025::sec::line-18::b03, line 5 of the worksheet;
+ * ::unrecaptured-section-1250-gain-worksheet-line-19::b03, its line 16).
+ */
+function lossesOf(form: Form, info: ScheduleDFilingInfo) {
   const line7 = numberOrBlank(form["0.line.7_net_short_term_gain_loss"]) ?? 0;
   return {
     shortTermLoss: atLeast(0, -line7),
-    longTermCarryover: numberOrBlank(form["0.line.14_long_term_loss_carryover"]) ?? 0,
+    longTermCarryover: sum(
+      form["0.line.14_long_term_loss_carryover"],
+      trustCarryoverAmount(info.trustLongTermCarryover),
+    ),
   };
 }
 
@@ -99,13 +108,14 @@ export function rate28Lines(
   const qofCollectibles = info.qofCollectiblesGain;
   const fromForm8949 = sales?.present === true || qofCollectibles !== undefined;
   if (!fromForm8949 && reported === 0 && otherForms === 0) return { state: NONE };
+  const losses = lossesOf(form, info);
   const lines = rate28GainWorksheet({
     form8949Collectibles: sum(sales?.collectibles, qofCollectibles),
     section1202Exclusion: sales?.section1202 ?? 0,
     otherFormsCollectibles: roundDollars(otherForms),
     reportedCollectibles: roundDollars(reported),
-    longTermLossCarryover: lossesOf(form).longTermCarryover,
-    scheduleDLine7Loss: lossesOf(form).shortTermLoss,
+    longTermLossCarryover: losses.longTermCarryover,
+    scheduleDLine7Loss: losses.shortTermLoss,
   });
   // Line 7: "If more than zero, also enter this amount on Schedule D, line 18."
   return { state: lines.line7 > 0 ? { kind: "amount", value: lines.line7 } : NONE, lines };
@@ -188,7 +198,7 @@ export function line19State(form: Form, info: ScheduleDFilingInfo): WorksheetSta
   const unrecaptured = info.passThroughUnrecaptured1250Gain;
   const amount = scheduleDLine19FromForm4797(info, {
     scheduleDLine7: numberOrBlank(form["0.line.7_net_short_term_gain_loss"]),
-    scheduleDLine14: numberOrBlank(form["0.line.14_long_term_loss_carryover"]),
+    scheduleDLine14: lossesOf(form, info).longTermCarryover,
     dividendUnrecaptured1250: sum(
       info.dividendUnrecaptured1250Gain,
       qefCategory(info, "unrecaptured1250"),

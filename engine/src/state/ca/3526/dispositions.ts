@@ -3,9 +3,9 @@
  * lines 4d and 4e, federal/4952/lines.ts) are the start; California's own
  * capital amounts differ from them only where Schedule D (540) says they do
  * (ca-540-sched-d-inst-2025::sec::purpose::b01): a sale's California basis, the
- * California capital loss carryover, and a capital asset installment sale's
- * FTB 3805E gain. Each difference keeps the holding period of its sale, so
- * line 4c (long-term gain over short-term loss) can be figured too.
+ * California capital loss carryover, an ended trust's, and a capital asset
+ * installment sale's FTB 3805E gain. Each difference keeps the holding period
+ * of its sale, so line 4c (long-term gain over short-term loss) can be figured too.
  */
 
 import {
@@ -23,6 +23,7 @@ import { num, type ResolverInputs } from "../../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
 import { scheduleDRow } from "../3805e/totals.js";
+import { californiaTrustCarryover } from "../k1LossCarryover.js";
 import { salesWithBases } from "../schedule-d-ca/mustFile.js";
 
 /* California's capital gain less the federal one, by holding period. */
@@ -75,6 +76,23 @@ function carryoverDifference(inputs: ResolverInputs): CaliforniaCapitalDifferenc
   };
 }
 
+const TRUST_CARRYOVER_GAP =
+  "An ended trust's California capital loss carryover is not the federal one, and its federal K-1 has both a short-term and a long-term part; the owner states one California amount, and line 4c needs its long-term part.";
+
+/*
+ * An ended trust's carryover (k1LossCarryover.ts), one California amount. A
+ * difference is of the federal carryover's holding period when it has only one.
+ */
+function trustCarryoverDifference(inputs: ResolverInputs): CaliforniaCapitalDifference {
+  const { amount, differs, federal, waitingKeys } = californiaTrustCarryover(inputs);
+  if (waitingKeys.length > 0) return { ...NONE, waitsOn: waitingKeys };
+  if (!differs || amount === undefined) return NONE;
+  if (federal.shortTerm > 0 && federal.longTerm > 0) return { ...NONE, gap: TRUST_CARRYOVER_GAP };
+  return federal.longTerm > 0
+    ? { ...NONE, longTerm: federal.longTerm - amount }
+    : { ...NONE, shortTerm: federal.shortTerm - amount };
+}
+
 /* A federal Form 6252 destination as an amount: its gap or its wait first. */
 function destinationAmount(destination: Destination | undefined): number | Unsupported | undefined {
   if (destination === undefined) return 0;
@@ -119,6 +137,7 @@ export function californiaCapitalDifference(inputs: ResolverInputs): CaliforniaC
   const parts = [
     salesDifference(inputs),
     carryoverDifference(inputs),
+    trustCarryoverDifference(inputs),
     installmentDifference(inputs),
   ];
   return {

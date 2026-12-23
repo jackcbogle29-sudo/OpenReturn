@@ -28,7 +28,7 @@ export interface Form4952FilingInfo
   electedQualifiedDividendsAndGain?: number;
   /** Line 5. */
   investmentExpenses?: number;
-  /** Line 4a: portfolio royalties and a trust's other portfolio income (otherIncome.ts). */
+  /** Line 4a: portfolio royalties and a trust's other portfolio and net investment income (otherIncome.ts). */
   form4952OtherIncome?: Figured;
   /** Line 5: the Schedule E expenses of the portfolio royalties (otherIncome.ts). */
   form4952RoyaltyExpenses?: Figured;

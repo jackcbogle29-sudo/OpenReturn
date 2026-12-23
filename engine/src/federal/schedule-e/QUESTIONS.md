@@ -86,6 +86,10 @@ Decisions are in `DECISIONS.md`.
    (`::income-or-loss-from-rental-real::b01`). Not now: a hard check would block a correct return. A warning for
    Cade to confirm the difference needs a place in the state for a soft check, which the
    engine does not have.
+13. **"ES payment claimed" next to line 37.** A trust's payment of estimated tax
+   for the beneficiary (Schedule K-1 (Form 1041) box 13 code A) is on Form 1040
+   line 26; the words Schedule E asks for do not print
+   (`federal/passThrough/QUESTIONS.md` item 50). No dollars.
 
 ## Pattern change
 

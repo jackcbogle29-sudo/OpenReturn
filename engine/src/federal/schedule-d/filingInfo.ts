@@ -12,11 +12,13 @@ import type { Form8997FilingInfo } from "../8997/filingInfo.js";
 import type { Receipt } from "../passThrough/receipts.js";
 import type { SaleDocuments } from "./saleDocuments.js";
 import type { SalesRate28 } from "./sales.js";
+import type { TrustLossCarryoverInfo } from "./trustLossCarryover.js";
 
 /*
  * Line 13 also reads Form 8814's totals (line 10); line 11 reads Form 4797's and
  * Form 8621's (line 7c); lines 4, 11 and 19 read Form 6252's and Form 8824's.
  * The QOF question, lines 3 and 10 (column (g)), line 11 and line 18 read Form 8997's.
+ * Lines 5, 12, 18 and 19 read an ended trust's loss carryover (trustLossCarryover.ts).
  */
 export interface ScheduleDFilingInfo
   extends
@@ -41,7 +43,8 @@ export interface ScheduleDFilingInfo
     Pick<
       Form4797FilingInfo,
       "form4797" | "form4797Gap" | "form4797SummaryGap" | "form4797Section1250"
-    > {
+    >,
+    TrustLossCarryoverInfo {
   // 1099-DIV box 2a, summed across every payer (line 13).
   capitalGainDistributions?: Money;
   // Last year's Capital Loss Carryover Worksheet lines 8 and 13, positive (lines 6 and 14).

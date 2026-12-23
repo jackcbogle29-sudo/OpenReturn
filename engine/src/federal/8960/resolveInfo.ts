@@ -11,7 +11,7 @@ import {
   resolveMustFile,
   type ResolverInputs,
 } from "../../resolverInputs.js";
-import { receivedOnReturn } from "../passThrough/receipts.js";
+import { k1KeysWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
 import { resolveScheduleAInfo } from "../schedule-a/resolveInfo.js";
 import { resolveScheduleEInfo } from "../schedule-e/resolveInfo.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
@@ -67,6 +67,22 @@ function form8960Resolution(inputs: ResolverInputs) {
   return { resolution, stated, signals };
 }
 
+/*
+ * What an itemizer states: the taxes of line 9b, and for line 10 the part of a
+ * trust K-1's estate tax deduction (box 10, Schedule A line 16) that belongs to
+ * net investment income: "Deductions for estate and generation-skipping taxes
+ * allowed by section 691(c) that are allocable to net investment income"
+ * (cfr-26-2025::sec::s1.1411-4::f-3-v).
+ */
+function itemizerAnswers(inputs: ResolverInputs, allocableTax: number | undefined): string[] {
+  const key = NET_INVESTMENT_INCOME_KEYS.additionalModifications;
+  const estateTax = k1KeysWithRoute(inputs, "schedule_a_line_16").length > 0;
+  return missingInputs({
+    [ALLOCABLE_TAX_KEY]: allocableTax,
+    ...(estateTax ? { [key]: num(inputs, key) } : {}),
+  });
+}
+
 export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
   const { resolution, stated, signals } = form8960Resolution(inputs);
   const files = resolution.value === true;
@@ -82,7 +98,7 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     mustFile: { "form-8960": resolution },
     missingInputs: {
       "form-8960": [
-        ...(files && itemizes ? missingInputs({ [ALLOCABLE_TAX_KEY]: allocableTax }) : []),
+        ...(files && itemizes ? itemizerAnswers(inputs, allocableTax) : []),
         ...openAnswers,
         ...(files ? statedAnswersMissing(inputs, stated) : []),
       ],
@@ -92,7 +108,7 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     ...signals,
     rentalProperties,
     stateLocalTaxAllocableToInvestmentIncome: allocableTax,
-    // Line 10 (…::sec::line-10-additional-modifications::b01): optional, recorded only when stated.
+    // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by itemizerAnswers.
     additionalModifications: num(inputs, NET_INVESTMENT_INCOME_KEYS.additionalModifications),
     passThroughBusiness: receivedOnReturn(inputs, "schedule_e_part_ii"),
     passThroughNetInvestmentAdjustment: receivedOnReturn(inputs, "form_8960_line_7"),

@@ -14,6 +14,7 @@ import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftBindings, giftGap } from "./giftLines.js";
 import { medicalDeduction, medicalFloor } from "./medicalCharityCore.js";
 import { saltCap } from "./saltCap.js";
+import { withTrustTax } from "./trustDeductions.js";
 import type { ScheduleA } from "./types.js";
 
 /* Line 16's descriptions (irs-1040sa-inst-2025::sec::other-itemized-deductions::b01). */
@@ -39,7 +40,8 @@ interface Line16Item {
  * (other-itemized-deductions::b01) or, when itemizing, gambling losses up to
  * Schedule 1 line 8b (other-itemized-deductions-2::b01), and impairment-related
  * work expenses (::b03), casualty losses of income-producing property, and the
- * federal estate tax of a Form 4972 Part II alone. The list's other expenses have no fact.
+ * federal estate tax on income in respect of a decedent: a Form 4972 Part II
+ * alone, and a trust K-1's box 10. The list's other expenses have no fact.
  */
 function line16Items(
   form: FormAccessor<ScheduleA>,
@@ -57,9 +59,9 @@ function line16Items(
   const gambling = Math.min(info.gamblingLosses ?? 0, winnings);
   const impairment = info.impairmentRelatedWorkExpenses ?? 0;
   const casualty = incomeProducingCasualty(form, info);
-  if (casualty === undefined) return undefined;
-  // MANUAL EDIT: "Federal estate tax on income in respect of a decedent" (::b01), from Form 4972 Part II alone.
-  const estateTax = info.form4972EstateTaxDeduction ?? 0;
+  if (casualty === undefined || info.trustDeductions?.waits) return undefined;
+  // MANUAL EDIT: "Federal estate tax on income in respect of a decedent" (::b01): Form 4972 and trustDeductions.ts.
+  const estateTax = sum(info.form4972EstateTaxDeduction, info.trustDeductions?.estateTax);
   return [
     ...disaster,
     ...(impairment > 0 ? [{ description: IMPAIRMENT_RELATED, amount: impairment }] : []),
@@ -67,6 +69,12 @@ function line16Items(
     ...casualty,
     ...(estateTax > 0 ? [{ description: ESTATE_TAX_ON_IRD, amount: estateTax }] : []),
   ];
+}
+
+/* Why line 16, and line 17 with it, cannot be figured. The increased standard deduction reads no K-1. */
+function line16Gap(info: ScheduleAFilingInfo): string | undefined {
+  const trustGap = info.increasedStandardDeduction === true ? undefined : info.trustDeductions?.gap;
+  return info.disasterLossGap ?? info.impairmentGap ?? trustGap;
 }
 
 /*
@@ -187,16 +195,18 @@ export function register(): void {
       "0.line.5a_state_local_income_or_sales_tax": (_, info) =>
         info.generalSalesTaxElection === true
           ? info.generalSalesTaxPaid
-          : info.stateLocalIncomeTaxPaid,
-      // MANUAL EDIT: routed to FilingInfo slot.
-      "0.line.5b_real_estate_taxes": (_, info) => info.realEstateTaxes,
-      // MANUAL EDIT: routed to FilingInfo slot.
-      "0.line.5c_personal_property_taxes": (_, info) => info.personalPropertyTaxes,
+          : withTrustTax(info.stateLocalIncomeTaxPaid, info.trustDeductions, "stateIncomeTax"),
+      // MANUAL EDIT: lines 5b and 5c, the stated amount and an ended trust's part (trustDeductions.ts).
+      "0.line.5b_real_estate_taxes": (_, info) =>
+        withTrustTax(info.realEstateTaxes, info.trustDeductions, "realEstateTax"),
+      "0.line.5c_personal_property_taxes": (_, info) =>
+        withTrustTax(info.personalPropertyTaxes, info.trustDeductions, "personalPropertyTax"),
       /*
        * MANUAL EDIT: a subtotal stays blank, not "0", when every addend is
        * blank. Plain sum() returns 0 in that case.
        */
-      "0.line.5d_total_state_local_taxes": (form) => {
+      "0.line.5d_total_state_local_taxes": (form, info) => {
+        if (info.trustDeductions?.waits) return undefined;
         const line5a = form["0.line.5a_state_local_income_or_sales_tax"];
         const line5b = form["0.line.5b_real_estate_taxes"];
         const line5c = form["0.line.5c_personal_property_taxes"];
@@ -225,7 +235,8 @@ export function register(): void {
           boycottTaxesPart(info),
         ),
       "0.line.6_other_taxes_description": (_, info) => line6Description(info),
-      "0.line.7_total_taxes": (form) => {
+      "0.line.7_total_taxes": (form, info) => {
+        if (info.trustDeductions?.waits) return undefined;
         const line5e = form["0.line.5e_salt_cap"];
         const six = form["0.line.6_other_taxes_amount"];
         if (line5e === undefined && six === undefined) return undefined;
@@ -300,23 +311,23 @@ export function register(): void {
       "0.line.15_casualty_theft_loss": (form) =>
         numberOrBlank(form["form-4684.0.line.18_deductible_loss"]),
       "0.line.16_other_itemized_deductions_description": (form, info) => {
-        if (info.disasterLossGap) return unsupported(info.disasterLossGap);
-        if (info.impairmentGap) return unsupported(info.impairmentGap);
+        const other = line16Gap(info);
+        if (other) return unsupported(other);
         const items = line16Items(form, info);
         if (!items?.length) return undefined;
         return items.map((item) => `${item.description} ${formatDollars(item.amount)}`).join("; ");
       },
       "0.line.16_other_itemized_deductions_amount": (form, info) => {
-        if (info.disasterLossGap) return unsupported(info.disasterLossGap);
-        if (info.impairmentGap) return unsupported(info.impairmentGap);
+        const other = line16Gap(info);
+        if (other) return unsupported(other);
         const items = line16Items(form, info);
         if (!items?.length) return undefined;
         return roundDollars(sum(...items.map((item) => item.amount)));
       },
       // MANUAL EDIT: waits with Form 4684's totals, which lines 15 and 16 read; unsupported with their gap.
       "0.line.17_total_itemized_deductions": (form, info) => {
-        if (info.disasterLossGap) return unsupported(info.disasterLossGap);
-        if (info.impairmentGap) return unsupported(info.impairmentGap);
+        const other = line16Gap(info);
+        if (other) return unsupported(other);
         // MANUAL EDIT: with Form 4563 only a share of each deduction goes on Schedule A (federal/4563/receivers.ts).
         const shared = scheduleAGap(info);
         if (shared) return shared;
@@ -328,8 +339,9 @@ export function register(): void {
         if (info.mortgageInterestWaits || info.netQualifiedDisasterLoss === undefined) {
           return undefined;
         }
-        // MANUAL EDIT: line 16 waits while Form 4684's Part II does.
+        // MANUAL EDIT: line 16 waits while Form 4684's Part II does, lines 5 and 16 while a trust's K-1 does.
         if (scheduleALine16FromForm4684(info, undefined).waits) return undefined;
+        if (info.trustDeductions?.waits) return undefined;
         return sum(
           form["0.line.4_net_medical_dental"],
           form["0.line.7_total_taxes"],

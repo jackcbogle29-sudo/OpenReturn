@@ -59,6 +59,27 @@ describe("line 3e: each sale's gain, before the losses", () => {
     expect(run).toBe(206000);
   });
 
+  it("leaves an ended trust's loss carryover out of its line 12 gain: 7,000, not 0", () => {
+    // Line 12 is 7,000 - 9,000; line 5 is 0 - 2,000. The carryovers are no 2025 loss of the trust.
+    const carryover = (code: string, amount: number) => ({
+      kind: "received",
+      items: [{ entity: { form: "1041" }, item: { box: "11", code, amount } }],
+    });
+    const run = grossIncomeAllSources(
+      {
+        ...form,
+        "schedule-d.0.line.5_net_short_term_passthrough": -2000,
+        "schedule-d.0.line.12_net_long_term_passthrough": -2000,
+      },
+      {
+        ...info,
+        trustShortTermCarryover: carryover("C", 2000),
+        trustLongTermCarryover: carryover("D", 9000),
+      } as unknown as Form1116FilingInfo,
+    );
+    expect(run).toBe(242000);
+  });
+
   it("other Schedule D lines still count when above 0 (line 13)", () => {
     const run = grossIncomeAllSources(
       { ...form, "schedule-d.0.line.13_capital_gain_distributions": 700 },

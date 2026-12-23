@@ -3,6 +3,7 @@ import { resolve4797Info } from "../../../federal/4797/resolveInfo.js";
 import { missingInputs, num, type ResolverInputs } from "../../../resolverInputs.js";
 import { asFullYearResident, formOnly540Gap } from "../540nr/californiaForms.js";
 import { californiaK1Amount } from "../k1California.js";
+import { californiaTrustCarryover } from "../k1LossCarryover.js";
 import type { CaliforniaSection1231Gain } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import { qofInclusionRows } from "../schedule-d-ca/qof.js";
@@ -87,8 +88,15 @@ export function resolveScheduleD540NRInfo(inputs: ResolverInputs): ScheduleD540N
     files && federalCapitalLossCarryover(inputs) > 0
       ? missingInputs({ [CA_CAPITAL_LOSS_CARRYOVER_KEY]: californiaCarryover })
       : [];
-  // Line 2: each K-1 holding with a federal capital gain states its California gain.
-  const k1Asked = files ? k1CapitalGain(inputs).waitingKeys : [];
+  // Lines 2 and 6: each K-1 holding with a federal capital gain or loss carryover states California's.
+  const k1Asked = files
+    ? [
+        ...new Set([
+          ...k1CapitalGain(inputs).waitingKeys,
+          ...californiaTrustCarryover(inputs).waitingKeys,
+        ]),
+      ]
+    : [];
   // Line 1: did California tax a fund gain included this year when it was realized?
   const qofAsked = files ? qofInclusionRows(inputs).waitingKeys : [];
   const base = {

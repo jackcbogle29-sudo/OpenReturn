@@ -23,7 +23,10 @@ export interface CaliforniaK1Amount {
 export function californiaK1Amount(
   inputs: ResolverInputs,
   routes: readonly Route[],
-  field: keyof Pick<K1HoldingFactValue, "californiaCapitalGain" | "californiaScheduleEAdjustment">,
+  field: keyof Pick<
+    K1HoldingFactValue,
+    "californiaCapitalGain" | "californiaCapitalLossCarryover" | "californiaScheduleEAdjustment"
+  >,
 ): CaliforniaK1Amount {
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
   const withAmount = passThroughEntitiesOnReturn(inputs.facts, joint).entities.filter((entity) =>

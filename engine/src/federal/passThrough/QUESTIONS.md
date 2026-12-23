@@ -4,21 +4,15 @@ Each question has its source and the default the code uses now.
 
 1. **Trust K-1 codes the instructions do not describe.** The beneficiary's
    instructions say the codes "are identified on page 2 of Schedule K-1"
-   (irs-1041k1-inst-2025::sec::part-iii-beneficiary-s-share-of-current-year::b01),
-   and that page is not in the corpus. Box 13 codes F, G, I, K, M, N, P, Q and
-   box 14 codes A, B, E, G have no text. Default: they map to `not_modeled`,
-   with one exception: box 14 code B is foreign taxes, routed to Schedule 3
-   line 1 (a Form 1116 source, item 22). No block names the letter; that a K-1
-   (Form 1041) reports foreign taxes is in
-   irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b02
-   and irs-pub-514-2025::sec::you-must-have-paid-or-accrued-the::b03.
-   Code A (tax-exempt interest, Form 1040 line 2a) stays `not_modeled`, so a
-   K-1 with it is a gap on line 41. The blank K-1 (Form 1041) is not in
-   `sources/`; adding it and its page 2 to the corpus would settle both.
-2. **Trust box 9 codes.** The instructions name depreciation, depletion and
-   amortization (irs-1041k1-inst-2025::sec::box-9-directly-apportioned-deductions::b01)
-   but not which code is which. Default: codes A, B and C are
-   `directly_apportioned_deduction` with no detail.
+   (irs-1041k1-inst-2025::sec::part-iii-beneficiary-s-share-of-current-year::b01).
+   That page names every code and its line, among them box 13 codes F, G, I,
+   K, M, N, P and Q and box 14 codes A, B, E and G, which no instruction text
+   describes. It was read on irs.gov on 2026-12-23 (Schedule K-1 (Form 1041)
+   2025, page 2), and `trustBoxes.ts` names the rows that rest on it. The
+   page is not in the corpus yet: once it is, each of those rows gets its
+   block id.
+2. **Trust box 9 codes.** Answered by page 2 (item 1): code A is depreciation,
+   B depletion, C amortization. The items still have no route.
 3. **A final K-1.** "If the 'Final K-1' box ... is checked, this is the final
    return for the beneficiary" (irs-1041k1-inst-2025::sec::specific-instructions::b01);
    for a shareholder it means the stock was sold or the corporation ended,
@@ -523,3 +517,32 @@ Each question has its source and the default the code uses now.
     7203 answers), a general business credit or a section 163(j) amount (each
     form's own gap), or a net investment income statement. An item with no
     route stays a gap.
+49. **Box 14 code E of a trust K-1.** Page 2 of the K-1 (item 1) sends "Net
+    investment income" to "Form 4952, line 4a", and Form 4952 says "Also
+    include net investment income from an estate or a trust"
+    (irs-4952-form-2025::sec::part-ii-net-investment-income::b01). No text
+    says what the trustee puts in code E, or whether it repeats the interest,
+    dividends and other portfolio income of boxes 1, 2a and 5, which reach
+    line 4a on their own ("Include investment income reported to you on
+    Schedule K-1", same block). Default: code E is read as the total, so only
+    the part above those boxes is added, and a smaller code E takes nothing
+    off. A trustee who prints only the income that is in no other box makes
+    line 4a too low by that income; the investment interest left over carries
+    to 2026. FTB 3526 line 4a follows the same rule with the federal amount:
+    the instructions for Schedule K-1 (541) name no line for it.
+50. **"ES payment claimed" (box 13 code A).** Schedule E's instructions: "enter
+    'ES payment claimed' and the amount on the dotted line next to line 37"
+    (irs-1040se-inst-2025::sec::part-iii::b02). Not now: the PDF has no field
+    there, so the words do not print, and a K-1 with no Part III income files
+    no Schedule E. Form 1040 line 26 has the amount. No dollars; the taxpayer
+    can write the words on a paper return.
+51. **Excess deductions that are not taxes (box 11 code B).** Interest belongs
+    on Schedule A lines 8 and 9, and each deduction "remains subject to any
+    additional applicable limitation" (cfr-26-2025::sec::s1.642(h)-2::b-1).
+    Default: a gap on Schedule A lines 16 and 17, because the K-1 states
+    neither the mortgage behind the interest nor what the debt was for. An
+    expense that line 16 lists needs its type next to the line too. The
+    instructions also send a beneficiary to the state for miscellaneous
+    itemized deductions, which are not in code B
+    (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01); the
+    taxpayer states California's with the other Part II amounts.

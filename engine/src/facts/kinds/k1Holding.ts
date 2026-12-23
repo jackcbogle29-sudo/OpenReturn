@@ -330,6 +330,15 @@ export interface K1HoldingFactValue {
    */
   californiaCapitalGain?: number;
   /*
+   * California return: the unused capital loss of an ended trust or estate that
+   * its California Schedule K-1 (541) passes on, line 11b, column (d): short and
+   * long term together, a positive amount. Schedule D (540 or 540NR) line 6
+   * takes it (ca-541-sched-k1-inst-2025::sec::line-11b-capital-loss-carryover::b01;
+   * DECISION schedule-d-ca-1, state/ca/k1LossCarryover.ts). Asked when the
+   * federal K-1 has box 11 code C or D.
+   */
+  californiaCapitalLossCarryover?: number;
+  /*
    * California return: the California adjustment, column (c) of the entity's
    * California Schedule K-1, of the items the federal K-1 sends to Schedule E:
    * positive when California's amount is more income, negative when less
@@ -426,6 +435,7 @@ const AMOUNT_FIELDS = [
   "carriedQualifiedBusinessLoss",
   "carriedPassiveQualifiedBusinessLoss",
   "californiaTaxExemptInterestAdjustment",
+  "californiaCapitalLossCarryover",
 ] as const;
 
 const SIGNED_FIELDS = [

@@ -5,7 +5,7 @@ import {
 } from "../../../facts/index.js";
 import { form6252TotalsOf } from "../../../federal/6252/resolveInfo.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../../../incomeInDollars.js";
-import { sum } from "../../../money.js";
+import { sum, sumOrBlank } from "../../../money.js";
 import {
   filingStatusOf,
   missingInputs,
@@ -15,6 +15,7 @@ import {
 } from "../../../resolverInputs.js";
 import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
 import { californiaK1Amount, type CaliforniaK1Amount } from "../k1California.js";
+import { californiaTrustCarryover } from "../k1LossCarryover.js";
 import type { CaliforniaSection1231Gain } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import type { ScheduleDCaFilingInfo } from "./filingInfo.js";
@@ -110,6 +111,8 @@ const k1CapitalGain = (inputs: ResolverInputs) =>
 /*
  * The same lines with the Schedule D-1 gain given. Schedule D (540NR) gives
  * the gain a full-year resident would have (schedule-d-540nr/resolveInfo.ts).
+ * Line 6 adds each ended trust's California carryover to the filer's own
+ * (k1LossCarryover.ts).
  */
 export function capitalFiguresWith(
   inputs: ResolverInputs,
@@ -122,12 +125,14 @@ export function capitalFiguresWith(
   const distributions = sumInvestmentBox(inputs, "box2a", isDividendFactKey);
   const unconverted = distributionsNotConverted(inputs);
   const installments = installmentRows(inputs);
+  const trusts = californiaTrustCarryover(inputs);
+  const line6 = sumOrBlank(carryover, trusts.amount);
   const figures = scheduleDCaFigures({
     sales: salesWithBases(inputs).map((sale) => sale.sale),
     installmentRows: installments.rows,
     capitalGainDistributions: distributions > 0 ? distributions : undefined,
-    californiaCarryover: carryover !== undefined && carryover > 0 ? carryover : undefined,
-    californiaCarryoverMissing: carryoverMissing,
+    californiaCarryover: line6 !== undefined && line6 > 0 ? line6 : undefined,
+    californiaCarryoverMissing: carryoverMissing || trusts.waitingKeys.length > 0,
     filingStatus: filingStatusOf(inputs),
     section1231Gain: section1231?.gap === undefined ? section1231?.gain : undefined,
     section1231Waits: section1231?.waits,
@@ -152,11 +157,14 @@ export function resolveScheduleDCaInfo(inputs: ResolverInputs): ScheduleDCaFilin
     files && federalCarryover > 0
       ? missingInputs({ [CA_CAPITAL_LOSS_CARRYOVER_KEY]: californiaCarryover })
       : [];
-  // Line 2: each K-1 holding with a federal capital gain states its California gain; line 1 each QOF inclusion (qof.ts).
+  // Lines 2 and 6: each K-1 holding with a federal capital gain or loss carryover states California's; line 1 each QOF inclusion (qof.ts).
   const asked = files
     ? [
         ...carryoverAsked,
-        ...k1CapitalGain(inputs).waitingKeys,
+        ...new Set([
+          ...k1CapitalGain(inputs).waitingKeys,
+          ...californiaTrustCarryover(inputs).waitingKeys,
+        ]),
         ...qofInclusionRows(inputs).waitingKeys,
       ]
     : carryoverAsked;

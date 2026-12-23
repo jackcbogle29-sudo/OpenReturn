@@ -105,8 +105,15 @@ layers, and each layer reads only the one before it.
 | 1041 | box 2a ordinary dividends | `dividend_list` | a Schedule B line 5 payer row; Form 1040 line 3b |
 | 1041 | box 2b qualified dividends | `qualified_dividends` | Form 1040 line 3a, so the qualified dividends worksheet |
 | 1041 | box 3, box 4a net short-term and long-term gain | `schedule_d_line_5`, `schedule_d_line_12` | Schedule D lines 5 and 12 |
-| 1041 | box 4b, box 4c | `schedule_d_line_18`, `schedule_d_line_19` | unsupported there: the two worksheets are not modeled |
+| 1041 | box 4b, box 4c | `schedule_d_line_18`, `schedule_d_line_19` | the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 11 (lines 18 and 19) |
 | 1041 | boxes 5 to 8 income | `schedule_e_part_iii` | Schedule E line 33 column (f) for box 5, (d) for boxes 6 to 8 (`schedule-e/partIII.ts`) |
+| 1041 | box 10 estate tax | `schedule_a_line_16` | Schedule A line 16 (`schedule-a/trustDeductions.ts`); Schedule CA Part II line 16 column B takes it off again; Form 8960 asks for the part that belongs to line 10 |
+| 1041 | box 11 code B, an ended trust's itemized deductions | `schedule_a_excess_deductions` | by the statement's kind: state income tax on Schedule A line 5a, real estate tax on 5b, personal property tax on 5c; any other kind is a gap on line 16, and with no kind the K-1 waits |
+| 1041 | box 11 codes C and D, an ended trust's capital loss | `schedule_d_line_5_carryover`, `schedule_d_line_12_carryover` | Schedule D lines 5 and 12, below 0 (`schedule-d/trustLossCarryover.ts`); code D also on line 5 of the 28% Rate Gain Worksheet and line 16 of the Unrecaptured Section 1250 Gain Worksheet; California's amount on Schedule D (540) line 6 (`state/ca/k1LossCarryover.ts`) |
+| 1041 | box 13 code A estimated tax | `form_1040_line_26` | Form 1040 line 26, and Forms 2210 and 2210-F as a payment of January 15, 2026 (`2210/payments.ts`) |
+| 1041, 1065, 1120-S | box 13 code B, box 15 code O, box 13 code O: backup withholding | `form_1040_line_25c` | Form 1040 line 25c, with a copy of the K-1 attached (`1040/requiredAttachments.ts`) |
+| 1041 | box 14 code A tax-exempt interest | `form_1040_line_2a` | Form 1040 line 2a |
+| 1041 | box 14 code E net investment income | `form_4952_line_4a` | Form 4952 line 4a and FTB 3526 line 4a, only the part above boxes 1, 2a and 5 (`trustInvestmentIncome.ts`) |
 | 1041 | box 14 code I statement | `qbi` | its section 199A dividends on Form 8995 line 6 or 8995-A line 28; QBI from a trust's business is a gap there |
 | 1041 | box 14 code B foreign taxes | `schedule_3_line_1` | one Form 1116 source, passive category (`1116/sources.ts`): the election on Schedule 3 line 1, or Form 1116 with the trustee's statement (the K-1 fact's `foreignIncome`) |
 | 1041 | box 14 code H | `form_8960_line_7` | Form 8960 line 7; a positive amount also raises line 13, a negative one moves it by the trust's MAGI change the taxpayer states (`8960/modifications.ts`) |
@@ -157,8 +164,9 @@ holds the owner's estimates and nothing changes.
 
 - A beneficiary's K-1 (Form 1041) with interest, dividends, capital gains,
   boxes 5 to 8 income and section 199A dividends, joined with the return's
-  own 1099 amounts (scenario `mat`). Losses and deductions of a trust K-1
-  stay unsupported.
+  own 1099 amounts (scenario `mat`). What stays unsupported on a trust K-1:
+  a loss in boxes 5 to 8, box 9, the net operating loss carryovers (box 11
+  codes E and F) and the credits of box 13.
 - An S corporation shareholder with fewer shares at the end of the year than
   at the start: the sale needs Form 7203 (see the third step).
 - Guaranteed payments printed only as the box 4c total count in the income

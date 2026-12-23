@@ -20,12 +20,13 @@ import { giftDeduction, giftsOfTheYear, noncashGiftsTotal } from "../8283/lines.
 import { giftTermsOf } from "../8283/reductions.js";
 import { form8283Answers } from "../8283/substantiation.js";
 import { mortgageCreditReduction, type MortgageCreditReduction } from "../8396/resolveInfo.js";
-import { receivedOnReturn } from "../passThrough/receipts.js";
+import { receivedAt, receivedOnReturn, routedOnReturn } from "../passThrough/receipts.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftLimitAnswers, giftLimitInputs } from "./giftCategories.js";
 import { deductiblePart, homeMortgageLimit, type MortgageLimit } from "./homeMortgageLimit.js";
 import { line8Answers, line8bAnswers } from "./line8Inputs.js";
 import { stateIncomeTaxAnswers, stateLocalIncomeTaxPaid } from "./stateIncomeTax.js";
+import { trustDeductions } from "./trustDeductions.js";
 
 /*
  * Line 8a with Form 8396: the deductible interest less Form 8396 line 3
@@ -222,6 +223,7 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
   const credit = mortgageCreditReduction(inputs);
   const credited = lessMortgageCredit(deductiblePart(interestForm1098, mortgage.share), credit);
   const limitWaits = mortgage.share === undefined;
+  const routed = routedOnReturn(inputs);
   return {
     mustFile: { "schedule-a": resolution },
     /* The increased standard deduction prints no itemized line, so it asks none of their answers. */
@@ -235,6 +237,10 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
     generalSalesTaxPaid: num(inputs, GENERAL_SALES_TAX),
     realEstateTaxes: num(inputs, "state_local_tax.real_estate"),
     personalPropertyTaxes: num(inputs, "state_local_tax.personal_property"),
+    trustDeductions: trustDeductions(
+      receivedAt(routed, "schedule_a_line_16"),
+      receivedAt(routed, "schedule_a_excess_deductions"),
+    ),
     mortgageInterestForm1098: credited.interest,
     mortgageLimitShare: mortgage.share,
     /* A stated interest whose deductible part waits for the limit's answers or the credit. */

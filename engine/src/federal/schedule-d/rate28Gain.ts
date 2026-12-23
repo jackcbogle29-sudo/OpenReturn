@@ -17,7 +17,7 @@ export interface Rate28GainInputs {
   otherFormsCollectibles: number;
   /* Line 4: collectibles gain reported on Form 1099-DIV box 2d, Form 2439 box 1d and Schedules K-1. */
   reportedCollectibles: number;
-  /* Line 5: Schedule D line 14, a positive amount. */
+  /* Line 5: Schedule D line 14 and Schedule K-1 (Form 1041) box 11 code D, a positive amount. */
   longTermLossCarryover: number;
   /* Line 6: the (loss) on Schedule D line 7, a positive amount; 0 for a gain. */
   scheduleDLine7Loss: number;
