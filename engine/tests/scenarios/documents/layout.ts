@@ -29,6 +29,13 @@ export type DrawLayout<Value> = (
   taxYear: number,
 ) => void;
 
+/* A form without a year prints its revision: "Rev. April 2025" on the face, "Rev. 4-2025" in the footer. */
+export type Revision = [face: string, footer: string];
+export const APRIL_2025: Revision = ["Rev. April 2025", "Rev. 4-2025"];
+/* The IRS revised many forms in April 2025. A 2024 document is on the one before. */
+export const revisedIn2025 = (taxYear: number, before: Revision): Revision =>
+  taxYear < 2025 ? before : APRIL_2025;
+
 export const TEST_MARK =
   "Made-up document for software tests. Not a real person, business or tax form.";
 export const GREY = rgb(0.6, 0.6, 0.6);

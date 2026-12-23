@@ -4,7 +4,17 @@
  * https://www.irs.gov/pub/irs-prior/f1099q--2025.pdf
  */
 
-import { COL, accountBox, check, gridLayout, money, numbered, partyBoxes } from "./irsGrid.js";
+import {
+  COL,
+  accountBox,
+  check,
+  gridLayout,
+  money,
+  numbered,
+  partyBoxes,
+  type GridBox,
+} from "./irsGrid.js";
+import { revisedIn2025 } from "./layout.js";
 
 /*
  * The engine has no fact for this form and Cade has no reader for it. The one
@@ -30,9 +40,53 @@ export interface EducationDistributionValue {
   box7?: string; // Fair market value, or a distribution code
 }
 
-export const form1099QLayout = gridLayout<EducationDistributionValue>({
+const MARKET_VALUE =
+  "If the fair market value (FMV) is shown below, see Pub. 970, Tax Benefits for Education, for how to figure earnings.";
+
+/* The form for 2024 (Rev. November 2019) has no transfer to a Roth IRA, no letters and no number on the last box. */
+const boxesFor2024: GridBox[] = [
+  { ...check([COL.name, COL.right, 6, 9], "4 Trustee-to-trustee transfer"), field: "box4a" },
+  {
+    at: [COL.boxes, COL.name, 9, 13],
+    label: "5 Distribution is from:",
+    choices: [
+      ["", "Private QTP", "box5a"],
+      ["", "State QTP", "box5b"],
+      ["", "Coverdell ESA", "box5c"],
+    ],
+  },
+  check(
+    [COL.name, COL.right, 9, 13],
+    "6 If this box is checked, the recipient is not the designated beneficiary",
+  ),
+  { at: [COL.boxes, COL.right, 13, 17], label: MARKET_VALUE, field: "box7" },
+];
+
+const boxesFrom2025: GridBox[] = [
+  {
+    at: [COL.name, COL.right, 6, 9],
+    label: "4 Type of transfer:",
+    choices: [
+      ["a", "Trustee-to-trustee", "box4a"],
+      ["b", "QTP to Roth IRA", "box4b"],
+    ],
+  },
+  {
+    at: [COL.boxes, COL.name, 9, 13],
+    label: "5 Distribution is from:",
+    choices: [
+      ["a", "Private QTP", "box5a"],
+      ["b", "State QTP", "box5b"],
+      ["c", "Coverdell ESA", "box5c"],
+    ],
+  },
+  check([COL.name, COL.right, 9, 13], "6 Check if the recipient is not the designated beneficiary"),
+  numbered([COL.boxes, COL.right, 13, 17], `7 ${MARKET_VALUE}`),
+];
+
+export const form1099QLayout = gridLayout<EducationDistributionValue>((taxYear) => ({
   form: "1099-Q",
-  revision: ["Rev. April 2025", "Rev. 4-2025"],
+  revision: revisedIn2025(taxYear, ["Rev. November 2019", "Rev. 11-2019"]),
   omb: "1545-1760",
   title: ["Payments From", "Qualified", "Education", "Programs", "(Under Sections", "529 and 530)"],
   reader: "Recipient",
@@ -44,30 +98,6 @@ export const form1099QLayout = gridLayout<EducationDistributionValue>({
     money([COL.boxes, COL.name, 0, 3], "1 Gross distribution"),
     money([COL.boxes, COL.name, 3, 6], "2 Earnings"),
     money([COL.boxes, COL.name, 6, 9], "3 Basis"),
-    {
-      at: [COL.name, COL.right, 6, 9],
-      label: "4 Type of transfer:",
-      choices: [
-        ["a", "Trustee-to-trustee", "box4a"],
-        ["b", "QTP to Roth IRA", "box4b"],
-      ],
-    },
-    {
-      at: [COL.boxes, COL.name, 9, 13],
-      label: "5 Distribution is from:",
-      choices: [
-        ["a", "Private QTP", "box5a"],
-        ["b", "State QTP", "box5b"],
-        ["c", "Coverdell ESA", "box5c"],
-      ],
-    },
-    check(
-      [COL.name, COL.right, 9, 13],
-      "6 Check if the recipient is not the designated beneficiary",
-    ),
-    numbered(
-      [COL.boxes, COL.right, 13, 17],
-      "7 If the fair market value (FMV) is shown below, see Pub. 970, Tax Benefits for Education, for how to figure earnings.",
-    ),
+    ...(taxYear < 2025 ? boxesFor2024 : boxesFrom2025),
   ],
-});
+}));

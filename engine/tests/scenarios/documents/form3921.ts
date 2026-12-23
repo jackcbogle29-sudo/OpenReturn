@@ -17,7 +17,7 @@ import {
   wrapText,
   type Ctx,
 } from "./draw.js";
-import { drawParty, type DrawLayout } from "./layout.js";
+import { drawParty, revisedIn2025, type DrawLayout, type Revision } from "./layout.js";
 
 export interface Form3921Parties {
   employerStreet: string;
@@ -140,11 +140,11 @@ function drawRightLines(
   );
 }
 
-function drawFormName(ctx: Ctx) {
+function drawFormName(ctx: Ctx, revision: Revision) {
   drawBox(ctx, X_NAME_CELL, Y_TOP, X_NAME_CELL_END - X_NAME_CELL, Y_ROW_2 - Y_TOP);
   drawText(ctx, "OMB No. 1545-2129", X_NAME_CELL + 12, Y_TOP + 4, { size: 6.5 });
   drawText(ctx, "Form 3921", X_NAME_CELL + 9, Y_TOP + 22, { size: 14, bold: true });
-  drawText(ctx, "(Rev. April 2025)", X_NAME_CELL + 14, Y_TOP + 56, { size: 7 });
+  drawText(ctx, `(${revision[0]})`, X_NAME_CELL + 14, Y_TOP + 56, { size: 7 });
   drawRightLines(
     ctx,
     ["Exercise of an", "Incentive Stock", "Option Under", "Section 422(b)"],
@@ -166,13 +166,13 @@ function drawCopyB(ctx: Ctx) {
   });
 }
 
-function drawEdges(ctx: Ctx) {
+function drawEdges(ctx: Ctx, revision: Revision) {
   drawBox(ctx, 245, Y_TOP - 11, 9, 9);
   drawText(ctx, "CORRECTED (if checked)", 259, Y_TOP - 10, { size: 9 });
   const yFooter = Y_END + 4;
   drawText(ctx, "Form", X_LEFT, yFooter + 2, { size: 6.5 });
   drawText(ctx, "3921", X_LEFT + 18, yFooter, { size: 9, bold: true });
-  drawText(ctx, "(Rev. 4-2025)", X_LEFT + 42, yFooter + 2, { size: 6.5 });
+  drawText(ctx, `(${revision[1]})`, X_LEFT + 42, yFooter + 2, { size: 6.5 });
   drawText(ctx, "(keep for your records)", 183, yFooter + 1, { size: 7.5 });
   drawText(ctx, "www.irs.gov/Form3921", 302, yFooter + 2, { size: 6.5 });
   drawTextRight(
@@ -187,11 +187,14 @@ function drawEdges(ctx: Ctx) {
 }
 
 function drawForm(ctx: Ctx, iso: IsoExerciseFactValue, parties: Form3921Parties) {
+  /* Box 2 has the year: the shares were transferred in it, and the form prints no other. */
+  const taxYear = Number(iso.box2.slice(-4));
+  const revision = revisedIn2025(taxYear, ["Rev. October 2017", "Rev. 10-2017"]);
   drawParties(ctx, iso, parties);
   drawBoxes(ctx, iso);
-  drawFormName(ctx);
+  drawFormName(ctx, revision);
   drawCopyB(ctx);
-  drawEdges(ctx);
+  drawEdges(ctx, revision);
 }
 
 export const form3921Layout: DrawLayout<IsoExerciseFactValue> = (ctx, iso, { issuer, recipient }) =>

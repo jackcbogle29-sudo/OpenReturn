@@ -12,6 +12,7 @@ import {
   drawBox,
   drawLine,
   drawText,
+  drawTextCenter,
   drawTextRight,
   drawWrapped,
   fmtMoney,
@@ -19,7 +20,7 @@ import {
   wrapText,
   type Ctx,
 } from "./draw.js";
-import type { DocumentParties, DrawLayout } from "./layout.js";
+import type { DocumentParties, DrawLayout, Revision } from "./layout.js";
 
 /* Column edges, left to right. */
 export const COL = {
@@ -59,8 +60,7 @@ export interface GridBox {
 
 export interface GridForm {
   form: string; // "1099-NEC"
-  /* "Rev. April 2025" on the face, "Rev. 4-2025" in the footer. */
-  revision?: [face: string, footer: string];
+  revision?: Revision;
   omb: string;
   title: string[];
   /* Who keeps Copy B: "Recipient". */
@@ -292,7 +292,8 @@ function drawName(ctx: Ctx, form: GridForm, taxYear: number) {
   drawText(ctx, `OMB No. ${form.omb}`, COL.name + 4, rowY(0) + 4, { size: 6.5 });
   drawText(ctx, "Form", COL.name + 4, rowY(0) + 22, { size: 6 });
   drawText(ctx, form.form, COL.name + 19, rowY(0) + 19, { size: 9.5, bold: true });
-  drawText(ctx, `(${form.revision?.[0]})`, COL.name + 10, rowY(0) + 37, { size: 6.5 });
+  const revision = `(${form.revision?.[0]})`;
+  drawTextCenter(ctx, revision, COL.name + width / 2, rowY(0) + 37, { size: 6.5 });
   drawText(ctx, "For calendar year", COL.name + 10, rowY(4) + 3, { size: 6.5 });
   drawText(ctx, String(taxYear), COL.name + 26, rowY(4) + 12, { size: 9 });
   drawTitle(ctx, form);
@@ -312,9 +313,13 @@ function drawFooter(ctx: Ctx, form: GridForm, yPos: number) {
   drawTextRight(ctx, agency, COL.end, yPos + 5, { size: 6.5 });
 }
 
-export function gridLayout<Value extends object>(form: GridForm): DrawLayout<Value> {
-  const bottom = Math.max(...form.boxes.map((box) => box.at[3]));
+/* A form whose boxes or revision differ between two years is a function of the tax year. */
+export function gridLayout<Value extends object>(
+  formOf: GridForm | ((taxYear: number) => GridForm),
+): DrawLayout<Value> {
   return (ctx, value, parties, taxYear) => {
+    const form = typeof formOf === "function" ? formOf(taxYear) : formOf;
+    const bottom = Math.max(...form.boxes.map((box) => box.at[3]));
     drawBox(ctx, 244, TOP - 11, 9, 9);
     drawText(ctx, "CORRECTED (if checked)", 258, TOP - 11, { size: 9 });
     drawBoxes(ctx, form.boxes, value, parties);

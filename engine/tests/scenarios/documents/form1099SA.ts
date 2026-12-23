@@ -12,6 +12,7 @@ import {
   PAGE_W,
   drawBox,
   drawText,
+  drawTextCenter,
   drawTextRight,
   drawWrapped,
   fmtMoney,
@@ -20,7 +21,7 @@ import {
 } from "./draw.js";
 
 import { drawFitted } from "./irsGrid.js";
-import type { DrawLayout } from "./layout.js";
+import { revisedIn2025, type DrawLayout, type Revision } from "./layout.js";
 
 export interface Form1099SAParties {
   payerStreet: string;
@@ -132,13 +133,22 @@ export function drawRightNotice(ctx: Ctx, notice: string, yPos: number) {
   });
 }
 
+interface FormName {
+  omb: string;
+  number: string;
+  url: string;
+  year: number;
+  revision: Revision;
+}
+
 /* The OMB number, form number, revision and calendar year, in the cell left of the title. */
-export function drawFormName(ctx: Ctx, form: { omb: string; number: string; year: number }) {
+export function drawFormName(ctx: Ctx, form: FormName) {
   drawBox(ctx, X_NAME_CELL, Y_TOP, X_NAME_CELL_END - X_NAME_CELL, Y_ROW_2 - Y_TOP);
   drawText(ctx, form.omb, X_NAME_CELL + 4, Y_TOP + 4, { size: 6.5 });
   drawText(ctx, "Form", X_NAME_CELL + 4, Y_TOP + 26, { size: 6.5 });
   drawText(ctx, form.number, X_NAME_CELL + 21, Y_TOP + 21, { size: 11, bold: true });
-  drawText(ctx, "(Rev. April 2025)", X_NAME_CELL + 13, Y_TOP + 38, { size: 6.5 });
+  const xCenter = (X_NAME_CELL + X_NAME_CELL_END) / 2;
+  drawTextCenter(ctx, `(${form.revision[0]})`, xCenter, Y_TOP + 38, { size: 6.5 });
   const yYear = Y_TOP + 48;
   drawBox(ctx, X_NAME_CELL, yYear, X_NAME_CELL_END - X_NAME_CELL, Y_ROW_2 - yYear);
   drawText(ctx, "For calendar year", X_NAME_CELL + 9, yYear + 3, { size: 6.5 });
@@ -146,7 +156,7 @@ export function drawFormName(ctx: Ctx, form: { omb: string; number: string; year
 }
 
 /* The CORRECTED box above the grid and the footer line under it. */
-export function drawEdges(ctx: Ctx, form: { number: string; url: string }) {
+export function drawEdges(ctx: Ctx, form: FormName) {
   drawBox(ctx, 245, Y_TOP - 11, 9, 9);
   drawText(ctx, "CORRECTED (if checked)", 259, Y_TOP - 10, { size: 9 });
   const yFooter = Y_END + 4;
@@ -154,7 +164,7 @@ export function drawEdges(ctx: Ctx, form: { number: string; url: string }) {
   drawText(ctx, form.number, X_LEFT + 18, yFooter, { size: 9, bold: true });
   drawText(
     ctx,
-    "(Rev. 4-2025)",
+    `(${form.revision[1]})`,
     X_LEFT + 18 + ctx.bold.widthOfTextAtSize(form.number, 9) + 3,
     yFooter + 2,
     {
@@ -257,11 +267,18 @@ function drawForm(
   parties: Form1099SAParties,
   year: number,
 ) {
+  const form: FormName = {
+    omb: "OMB No. 1545-1517",
+    number: "1099-SA",
+    url: "www.irs.gov/Form1099SA",
+    year,
+    revision: revisedIn2025(year, ["Rev. November 2019", "Rev. 11-2019"]),
+  };
   drawParties(ctx, sa, parties);
   drawBoxes(ctx, sa);
-  drawFormName(ctx, { omb: "OMB No. 1545-1517", number: "1099-SA", year });
+  drawFormName(ctx, form);
   drawTitleAndCopy(ctx);
-  drawEdges(ctx, { number: "1099-SA", url: "www.irs.gov/Form1099SA" });
+  drawEdges(ctx, form);
 }
 
 export const form1099SALayout: DrawLayout<HsaDistributionFactValue> = (ctx, sa, parties, year) => {
