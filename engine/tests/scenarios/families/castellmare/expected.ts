@@ -251,8 +251,9 @@ export const expected: FamilyExpected = {
     "form-1040.line.15": [487_020, "taxcalc", "tenforty", "policyengine"], // 565,438 - 78,418
     /*
      * No gain is left for the lower rates: Schedule D line 15 is a loss. The dividends have
-     * them. Each worksheet line is in whole dollars. The three tools round once, at the end:
-     * 109,104.89, so they are $1 higher here and on lines 18, 22, 24 and 37.
+     * them. Each worksheet line is in whole dollars. With its cents kept the sum is
+     * 109,104.89. The three tools keep the cents of every line and say 109,105, so they are
+     * $1 higher here and on lines 18, 22, 24 and 37.
      */
     "form-1040.line.16": [
       109_104,
