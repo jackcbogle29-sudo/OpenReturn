@@ -1,0 +1,156 @@
+import { RequestContext } from "@mastra/core/request-context";
+import {
+  getEsppPurchases,
+  makeEsppIncomeInW2FactKey,
+  makeEsppPurchaseFactKey,
+  makeEsppSalesFactKey,
+  makeOtherSharesFactKey,
+  makeTradeFactKey,
+  readEsppSales,
+  type EsppPurchaseFactValue,
+} from "@openreturn/engine/facts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CadeRequestContext } from "../../../../src/mastra/server/requestContext";
+import { brokerage1099Skill } from "../../../../src/mastra/skills/brokerage1099";
+import { form3922Skill } from "../../../../src/mastra/skills/form3922";
+import { recordEsppSales } from "../../../../src/mastra/tools/entities/recordEsppSales";
+import { form3922Input, ingest3922 } from "../../../../src/mastra/tools/ingest/ingest3922";
+
+/* Form 3922 and its sales, through the tools; the database is a list in memory. */
+interface Row {
+  key: string;
+  category: string;
+  value: unknown;
+}
+const { store } = vi.hoisted(() => ({ store: [] as Row[] }));
+
+vi.mock("../../../../src/mastra/db/taxFacts", () => ({
+  recordFact: async (_scope: unknown, fact: Row) => void store.push(fact),
+  listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
+    store.filter((row) => keys.includes(row.key)),
+}));
+vi.mock("../../../../src/mastra/tools/core/userContext", () => ({
+  requireUserContext: async () => ({
+    scope: { userId: "u", filingId: "f" },
+    userId: "u",
+    filingId: "f",
+  }),
+}));
+
+const context = {
+  requestContext: new RequestContext<CadeRequestContext>([
+    ["userId", "u"],
+    ["userEmail", "u@example.test"],
+  ]),
+};
+const run = <T>(tool: { execute?: unknown }, input: unknown) =>
+  (tool.execute as (input: unknown, context: unknown) => Promise<T>)(input, context);
+
+const FORM = {
+  year: 2025,
+  employer: { name: "Brightwater Instruments Inc.", tin: "00-0000421" },
+  box1: "01/03/2023",
+  box2: "6/30/2023",
+  box3: 50,
+  box4: 44,
+  box5: 37.4025,
+  box6: 400,
+};
+const PURCHASE = makeEsppPurchaseFactKey("brightwater-instruments-inc", "2023-06-30", "2023-01-03");
+const TRADE = makeTradeFactKey("harborline", "s-1");
+
+beforeEach(() => void store.splice(0));
+
+describe("ingest-3922", () => {
+  it("writes the boxes under a key of both dates, and names the answer the return needs", async () => {
+    const result = await run(ingest3922, { ...FORM, sourceNote: "Form 3922" });
+    expect(result).toEqual({ factKey: PURCHASE, salesKey: makeEsppSalesFactKey(PURCHASE) });
+    const [purchase] = getEsppPurchases(store as never);
+    expect(purchase).toMatchObject({ key: PURCHASE, employerSlug: "brightwater-instruments-inc" });
+    expect(purchase!.form).toMatchObject({ box5: 37.4025, box6: 400, employerTin: "00-0000421" });
+    expect(purchase!.form.box8).toBeUndefined();
+  });
+
+  it("keeps two spouses' purchases of one plan apart by their slugs", async () => {
+    await run(ingest3922, { ...FORM, employerSlug: "brightwater-pat" });
+    await run(ingest3922, { ...FORM, employerSlug: "brightwater.sam" });
+    expect(getEsppPurchases(store as never).map((each) => each.employerSlug)).toEqual([
+      "brightwater-pat",
+      "brightwater-sam",
+    ]);
+  });
+
+  it("takes every box of the engine's fact, and refuses a date of another shape", () => {
+    const boxes: Record<
+      Exclude<keyof EsppPurchaseFactValue, "employerName" | "employerTin">,
+      true
+    > = {
+      box1: true,
+      box2: true,
+      box3: true,
+      box4: true,
+      box5: true,
+      box6: true,
+      box7: true,
+      box8: true,
+    };
+    expect(Object.keys(form3922Input.shape)).toEqual(expect.arrayContaining(Object.keys(boxes)));
+    expect(form3922Input.safeParse(FORM).success).toBe(true);
+    expect(form3922Input.safeParse({ ...FORM, box2: "June 30, 2023" }).success).toBe(false);
+  });
+});
+
+describe("record-espp-sales", () => {
+  const answer = {
+    year: 2025,
+    purchaseKey: PURCHASE,
+    sales: [{ tradeKey: TRADE, shares: 300 }],
+    otherDisposition: false,
+    sourceNote: "Verbal",
+  };
+
+  it("refuses a form or a sale that is not on file, and writes nothing", async () => {
+    await run(ingest3922, FORM);
+    await expect(run(recordEsppSales, answer)).rejects.toThrow(TRADE);
+    await expect(run(recordEsppSales, { ...answer, purchaseKey: "nothing" })).rejects.toThrow(
+      "nothing",
+    );
+    expect(store).toHaveLength(1);
+  });
+
+  it("records the answer in the shape the engine reads", async () => {
+    await run(ingest3922, FORM);
+    store.push({ key: TRADE, category: "investment_income", value: {} });
+    const { factKey } = await run<{ factKey: string }>(recordEsppSales, answer);
+    expect(factKey).toBe(makeEsppSalesFactKey(PURCHASE));
+    const row = store.find((each) => each.key === factKey);
+    expect(row?.category).toBe("capital_gains");
+    expect(readEsppSales(row?.value)).toEqual({
+      sales: answer.sales,
+      otherDisposition: false,
+    });
+  });
+});
+
+/* The engine waits for each of these keys; one that no skill names is a question Cade cannot ask. */
+describe("the skills name every key a plan sale can wait for", () => {
+  const { instructions, description } = form3922Skill.skill;
+
+  it("form-3922", () => {
+    for (const key of [
+      makeEsppSalesFactKey(""),
+      makeEsppIncomeInW2FactKey(""),
+      makeOtherSharesFactKey(""),
+      ".correct_basis",
+    ]) {
+      expect(instructions, key).toContain(key);
+    }
+    expect(description).toContain("espp.");
+  });
+
+  it("the 1099-B skill, for a stated correct basis with no Form 3922", () => {
+    expect(brokerage1099Skill.skill.instructions).toContain(".correct_basis");
+    expect(brokerage1099Skill.skill.instructions).toContain(makeOtherSharesFactKey(""));
+    expect(brokerage1099Skill.skill.description).toContain(makeOtherSharesFactKey(""));
+  });
+});
