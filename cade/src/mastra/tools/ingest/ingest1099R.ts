@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
 
 const BoxesSchema = z.object({
   box1: z.number().describe("Gross distribution"),
@@ -47,21 +48,19 @@ const BoxesSchema = z.object({
 });
 
 interface DistributionIdInput {
-  owner?: "taxpayer" | "spouse";
   accountNumber?: string;
   boxes: { box1: number; box7: string };
 }
 
 /*
  * The box 7 code, then the account number, else box 1 in cents. A spouse's form
- * starts with "spouse", as Form 1099-SA does (distributionIdOf), so the two
- * spouses' matching forms from one payer keep two facts on a joint return. The
- * taxpayer's ids stay as before.
+ * starts with "spouse" (defaultIdOf), as Form 1099-SA does (distributionIdOf),
+ * so the two spouses' matching forms from one payer keep two facts on a joint
+ * return.
  */
 function defaultDistributionId(input: DistributionIdInput): string {
-  const ownerPart = input.owner === "spouse" ? "spouse-" : "";
   const suffix = input.accountNumber ?? String(Math.round(input.boxes.box1 * 100));
-  return slugify(`${ownerPart}code-${input.boxes.box7}-${suffix}`);
+  return slugify(`code-${input.boxes.box7}-${suffix}`);
 }
 
 export const ingest1099R = createTool({
@@ -82,9 +81,10 @@ export const ingest1099R = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'.",
+        "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'. Pass the returned distributionId when you correct the form.",
       ),
     boxes: BoxesSchema,
+    ...correctsField,
     sourceNote: z.string().default("Form 1099-R ingested via structured payload"),
   }),
   outputSchema: z.object({
@@ -92,6 +92,7 @@ export const ingest1099R = createTool({
     /* A Schedule G-1 fact names its 1099-Rs by these two. */
     payerSlug: z.string(),
     distributionId: z.string(),
+    ...noteField,
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
@@ -103,7 +104,6 @@ export const ingest1099R = createTool({
       sourceNote: input.sourceNote,
     };
     const payerSlug = slugify(input.payer.name) || `tin-${input.payer.tin.replace(/-/g, "")}`;
-    const distributionId = input.distributionId ?? defaultDistributionId(input);
     const value: RetirementDistributionFactValue = {
       payerName: input.payer.name,
       payerTin: input.payer.tin,
@@ -111,8 +111,17 @@ export const ingest1099R = createTool({
       owner: input.owner,
       ...input.boxes,
     };
-    const factKey = makeRetirementDistributionFactKey(payerSlug, distributionId);
-    await recordIngestFact(ctx, "retirement", factKey, value);
-    return { factKey, payerSlug, distributionId };
+    const keyOf = (id: string) => makeRetirementDistributionFactKey(payerSlug, id);
+    const defaultId = await defaultIdOf(ctx, value, defaultDistributionId(input), keyOf);
+    const distributionId = idFor(input.distributionId, defaultId);
+    const factKey = keyOf(distributionId);
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1099-R from ${input.payer.name}`,
+      facts: [{ category: "retirement", key: factKey, value }],
+      ifAnother: "set owner when it is the spouse's, or call again with a new distributionId",
+      corrects: input.corrects,
+      givenId: Boolean(input.distributionId),
+    });
+    return { factKey, payerSlug, distributionId, note };
   },
 });

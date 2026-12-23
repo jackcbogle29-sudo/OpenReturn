@@ -16,9 +16,13 @@ vi.mock("../../../../src/mastra/db/filings", () => ({
   resolveOwnerFilingForYear: async () => ({ id: "filing-test" }),
 }));
 vi.mock("../../../../src/mastra/db/taxFacts", () => ({
-  recordFact: async (_scope: unknown, row: { category: string; key: string; value: unknown }) => {
-    written.push({ category: row.category, key: row.key, value: row.value });
+  recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: typeof written }>) => {
+    const planned = await plan();
+    written.push(...planned.facts.map(({ category, key, value }) => ({ category, key, value })));
+    return planned;
   },
+  listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
+    keys.flatMap((key) => written.filter((row) => row.key === key).slice(-1)),
 }));
 
 const context = {
@@ -107,6 +111,7 @@ describe("ingest-1099-r: the default distribution id", () => {
   it("keeps the taxpayer's ids as before", async () => {
     const result = await execute(pension(), context);
     expect(result).toMatchObject({ distributionId: "code-7-500000" });
+    written.length = 0;
     const taxpayer = await execute(pension("taxpayer"), context);
     expect(taxpayer).toMatchObject({ distributionId: "code-7-500000" });
     const withAccount = await execute({ ...pension(), accountNumber: "ACCT 12" }, context);

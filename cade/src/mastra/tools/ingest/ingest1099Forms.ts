@@ -10,7 +10,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { dependentSlugField, recordChildForm, type ChildForm } from "../entities/ingestChild1099";
-import { recordIngestFact, statementContext, statementFields } from "./ingestShared";
+import { statementContext, statementFields } from "./ingestShared";
+import { correctsField, NEW_ACCOUNT_SLUG, noteField, recordDocument } from "./recordDocument";
 
 /*
  * One call per form, not per statement: after a long trade list, local models
@@ -45,6 +46,7 @@ const outputSchema = z.object({
     .array(z.string())
     .optional()
     .describe("A child's form only: boxes with an amount that Form 8814 does not take"),
+  ...noteField,
 });
 
 /* The fact value: the payer and the boxes the input passed. */
@@ -68,6 +70,7 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
     description: `${spec.description} ${ONLY_NON_ZERO}`,
     inputSchema: z.object({
       ...statementFields,
+      ...correctsField,
       ...(spec.child ? { dependentSlug: dependentSlugField } : {}),
       ...(spec.boxes as z.ZodRawShape),
     }),
@@ -75,14 +78,25 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
     execute: async (input, context) => {
       const { ctx, slug } = await statementContext(input, context, spec.form);
       const value = formValueOf(spec, input);
-      const dependentSlug = (input as { dependentSlug?: string }).dependentSlug;
+      const { dependentSlug, corrects } = input as { dependentSlug?: string; corrects?: boolean };
       if (spec.child && dependentSlug) {
-        const child = { dependentSlug, payerSlug: slug, form: spec.child, value } as const;
+        const child = {
+          dependentSlug,
+          payerSlug: slug,
+          form: spec.child,
+          value,
+          corrects,
+        } as const;
         return { accountSlug: slug, ...(await recordChildForm(ctx, child)) };
       }
       const factKey = spec.factKey(slug);
-      await recordIngestFact(ctx, spec.category, factKey, value);
-      return { accountSlug: slug, factKey };
+      const { note } = await recordDocument(ctx, {
+        name: `Form ${spec.form} from ${input.payer.name}`,
+        facts: [{ category: spec.category, key: factKey, value }],
+        ifAnother: NEW_ACCOUNT_SLUG,
+        corrects,
+      });
+      return { accountSlug: slug, factKey, note };
     },
   });
 }

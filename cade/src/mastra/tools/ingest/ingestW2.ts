@@ -1,24 +1,10 @@
 import { createTool } from "@mastra/core/tools";
 import { SPOUSE_KEYS, makeW2FactKey, type W2FactValue } from "@openreturn/engine/facts";
 import { z } from "zod";
-import type { Scope } from "../../db/appDb";
-import { recordFact } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-
-const AddressSchema = z.object({
-  line1: z.string(),
-  line2: z.string().optional(),
-  city: z.string(),
-  state: z.string(),
-  zip: z.string(),
-});
-
-const slugify = (text: string): string =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+import { AddressSchema, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
+import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
 
 function toW2FactValue(input: {
   owner?: W2FactValue["owner"];
@@ -101,7 +87,7 @@ export const ingestW2 = createTool({
       .string()
       .optional()
       .describe(
-        "Stable slug for this employer in the fact key. Defaults to slugified employer name; falls back to ein-based slug if name doesn't slugify cleanly.",
+        "Stable slug for this employer in the fact key. Defaults to slugified employer name, with 'spouse-' first for the spouse's W-2; falls back to ein-based slug if name doesn't slugify cleanly.",
       ),
     box1: z.number().describe("Wages, tips, other compensation"),
     box2: z.number().describe("Federal income tax withheld"),
@@ -134,98 +120,61 @@ export const ingestW2 = createTool({
     box15: z.string().describe("State (two-letter abbreviation)"),
     box16: z.number().describe("State wages"),
     box17: z.number().describe("State income tax withheld"),
+    ...correctsField,
     sourceNote: z.string().default("W-2 ingested via structured payload"),
   }),
   outputSchema: z.object({
     factsWritten: z.number(),
     employerSlug: z.string(),
     factKey: z.string(),
+    ...noteField,
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, sourceNote } = input;
-    const slug =
-      input.employerSlug ||
-      slugify(input.employer.name) ||
-      `ein-${input.employer.ein.replace(/-/g, "")}`;
-
+    const { year, sourceNote, employer } = input;
+    const ctx: IngestCtx = { scope, userId, filingId, year, sourceNote };
     const w2 = toW2FactValue(input);
-
-    const factKey = makeW2FactKey(slug);
-    await recordFact(scope, {
-      id: crypto.randomUUID(),
-      userId,
-      filingId,
-      taxYear: year,
-      category: "wages",
-      key: factKey,
-      value: w2,
-      sourceNote,
+    const employerId = slugify(employer.name) || `ein-${employer.ein.replace(/-/g, "")}`;
+    const defaultSlug = await defaultIdOf(ctx, w2, employerId, makeW2FactKey);
+    const employerSlug = idFor(input.employerSlug, defaultSlug);
+    const factKey = makeW2FactKey(employerSlug);
+    const { note, factsWritten } = await recordDocument(ctx, {
+      name: `W-2 from ${employer.name}`,
+      facts: [{ category: "wages", key: factKey, value: w2 }],
+      ifAnother: "set owner when it is the spouse's, or call again with a new employerSlug",
+      corrects: input.corrects,
+      alongside: () => identityFactsOf(w2),
     });
-    const identityWrites = input.employee
-      ? await writeIdentityFacts({
-          scope,
-          userId,
-          filingId,
-          year,
-          employerName: input.employer.name,
-          employee: input.employee,
-          owner: input.owner,
-        })
-      : 0;
-
-    return { factsWritten: 1 + identityWrites, employerSlug: slug, factKey };
+    return { factsWritten, employerSlug, factKey, note };
   },
 });
 
 /* The latest write wins, so a later user-stated correction supersedes these. */
-async function writeIdentityFacts(opts: {
-  scope: Scope;
-  userId: string;
-  filingId: string;
-  year: number;
-  employerName: string;
-  owner?: W2FactValue["owner"];
-  employee: {
-    firstName?: string;
-    lastName?: string;
-    ssn?: string;
-    address?: { line1?: string; line2?: string; city?: string; state?: string; zip?: string };
+function identityFactsOf({ employee, employerName, owner }: W2FactValue): FactInput[] {
+  if (employee === undefined) return [];
+  /* One fact per address part: each form field binds to its own sub-fact. */
+  const taxpayer = {
+    "identity.name.first": employee.firstName,
+    "identity.name.last": employee.lastName,
+    "identity.ssn": employee.ssn,
+    "identity.address.street": employee.address?.line1,
+    "identity.address.apt": employee.address?.line2,
+    "identity.address.city": employee.address?.city,
+    "identity.address.state": employee.address?.state,
+    "identity.address.zip": employee.address?.zip,
   };
-}): Promise<number> {
-  const { scope, userId, filingId, year, employerName, employee, owner } = opts;
-  let written = 0;
-  const writeIdentity = async (key: string, value: unknown) => {
-    if (value === undefined || value === null || value === "") return;
-    await recordFact(scope, {
-      id: crypto.randomUUID(),
-      userId,
-      filingId,
-      taxYear: year,
+  /* The spouse's W-2 names the spouse; the address is the household's and is left alone. */
+  const spouse = {
+    [SPOUSE_KEYS.firstName]: employee.firstName,
+    [SPOUSE_KEYS.lastName]: employee.lastName,
+    [SPOUSE_KEYS.ssn]: employee.ssn,
+  };
+  return Object.entries(owner === "spouse" ? spouse : taxpayer)
+    .filter(([, value]) => value)
+    .map(([key, value]) => ({
       category: "identity",
       key,
       value,
       sourceNote: `Auto-extracted from W-2 (${employerName})`,
-    });
-    written++;
-  };
-  /* The spouse's W-2 names the spouse; the address is the household's and is left alone. */
-  if (owner === "spouse") {
-    await writeIdentity(SPOUSE_KEYS.firstName, employee.firstName);
-    await writeIdentity(SPOUSE_KEYS.lastName, employee.lastName);
-    await writeIdentity(SPOUSE_KEYS.ssn, employee.ssn);
-    return written;
-  }
-  await writeIdentity("identity.name.first", employee.firstName);
-  await writeIdentity("identity.name.last", employee.lastName);
-  await writeIdentity("identity.ssn", employee.ssn);
-  /* One fact per address part: each form field binds to its own sub-fact. */
-  if (employee.address) {
-    await writeIdentity("identity.address.street", employee.address.line1);
-    await writeIdentity("identity.address.apt", employee.address.line2);
-    await writeIdentity("identity.address.city", employee.address.city);
-    await writeIdentity("identity.address.state", employee.address.state);
-    await writeIdentity("identity.address.zip", employee.address.zip);
-  }
-  return written;
+    }));
 }

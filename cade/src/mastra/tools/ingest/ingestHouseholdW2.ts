@@ -6,7 +6,14 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { slugify, type IngestCtx } from "./ingestShared";
+import {
+  correctsField,
+  formIdField,
+  noteField,
+  recordDocument,
+  withFormId,
+} from "./recordDocument";
 
 /* The user is the employer on this W-2 (Schedule H), so it is never a wages or identity fact. */
 
@@ -25,9 +32,11 @@ export const ingestHouseholdW2 = createTool({
     box4: z.number().optional().describe("Social security tax withheld"),
     box5: z.number().describe("Medicare wages and tips"),
     box6: z.number().optional().describe("Medicare tax withheld"),
+    ...formIdField,
+    ...correctsField,
     sourceNote: z.string().default("Household employee W-2 ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -47,8 +56,14 @@ export const ingestHouseholdW2 = createTool({
       box5: input.box5,
       box6: input.box6,
     };
-    const factKey = makeHouseholdEmployeeFactKey(slugify(input.employeeName) || "employee");
-    await recordIngestFact(ctx, "household_employment", factKey, value);
-    return { factKey };
+    const slug = withFormId(slugify(input.employeeName) || "employee", input.formId);
+    const factKey = makeHouseholdEmployeeFactKey(slug);
+    const { note } = await recordDocument(ctx, {
+      name: `Household W-2 for ${input.employeeName}`,
+      facts: [{ category: "household_employment", key: factKey, value }],
+      ifAnother: "call again with a new formId",
+      corrects: input.corrects,
+    });
+    return { factKey, note };
   },
 });

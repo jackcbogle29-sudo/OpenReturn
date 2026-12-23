@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify } from "./ingestShared";
+import { idFor, PayerSchema, slugify } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 export const ingest1099K = createTool({
   id: "ingest-1099-k",
@@ -45,12 +46,13 @@ export const ingest1099K = createTool({
     box6: z.string().optional().describe("State"),
     box7: z.string().optional().describe("State identification no."),
     box8: z.number().optional().describe("State income tax withheld"),
+    ...correctsField,
     sourceNote: z.string().default("Form 1099-K ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string(), formId: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), formId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, payer, formId: givenFormId, sourceNote, ...fields } = input;
+    const { year, payer, formId: givenFormId, corrects, sourceNote, ...fields } = input;
     const value: PaymentTransactionsFactValue = {
       filerName: payer.name,
       filerTin: payer.tin,
@@ -58,15 +60,19 @@ export const ingest1099K = createTool({
     };
     // The filer's TIN, not its name: a name can be spelled two ways on two forms.
     const payerSlug = `tin-${slugify(payer.tin)}`;
-    const formId = givenFormId ?? default1099KFormId(fields);
+    const formId = idFor(givenFormId, default1099KFormId(fields));
     const factKey = makePaymentTransactionsFactKey(payerSlug, formId);
-    await recordIngestFact(
+    const { note } = await recordDocument(
       { scope, userId, filingId, year, sourceNote },
-      "self_employment",
-      factKey,
-      value,
+      {
+        name: `Form 1099-K from ${payer.name}`,
+        facts: [{ category: "self_employment", key: factKey, value }],
+        ifAnother: "call again with a new formId",
+        corrects,
+        givenId: Boolean(givenFormId),
+      },
     );
-    return { factKey, formId };
+    return { factKey, formId, note };
   },
 });
 

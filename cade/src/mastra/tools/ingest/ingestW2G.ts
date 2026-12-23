@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify } from "./ingestShared";
+import { idFor, PayerSchema, slugify } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 export const ingestW2G = createTool({
   id: "ingest-w2g",
@@ -30,12 +31,13 @@ export const ingestW2G = createTool({
     box13: z.string().optional().describe("State / payer's state identification no."),
     box14: z.number().optional().describe("State winnings"),
     box15: z.number().optional().describe("State income tax withheld"),
+    ...correctsField,
     sourceNote: z.string().default("Form W-2G ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string(), winId: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), winId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, payer, winId: givenWinId, sourceNote, ...boxes } = input;
+    const { year, payer, winId: givenWinId, corrects, sourceNote, ...boxes } = input;
     const value: GamblingWinningsFactValue = {
       payerName: payer.name,
       payerTin: payer.tin,
@@ -43,10 +45,19 @@ export const ingestW2G = createTool({
     };
     // The payer's TIN, not its name: a name can be spelled two ways on two forms.
     const payerSlug = `tin-${slugify(payer.tin)}`;
-    const winId = givenWinId ?? defaultWinId(boxes);
+    const winId = idFor(givenWinId, defaultWinId(boxes));
     const factKey = makeGamblingWinningsFactKey(payerSlug, winId);
-    await recordIngestFact({ scope, userId, filingId, year, sourceNote }, "other", factKey, value);
-    return { factKey, winId };
+    const { note } = await recordDocument(
+      { scope, userId, filingId, year, sourceNote },
+      {
+        name: `Form W-2G from ${payer.name}`,
+        facts: [{ category: "other", key: factKey, value }],
+        ifAnother: "call again with a new winId",
+        corrects,
+        givenId: Boolean(givenWinId),
+      },
+    );
+    return { factKey, winId, note };
   },
 });
 
