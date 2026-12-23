@@ -11,6 +11,8 @@
  * built in federal/schedule-d/realEstateSales.ts.
  */
 
+import { INHERITED, isReplacedSale } from "./businessPropertySale.js";
+
 type FactRow = { key: string; value: unknown; category: string };
 
 /* main_home: the taxpayer's main home; personal: other real estate held for personal use; investment: held for investment. */
@@ -104,15 +106,17 @@ export interface RealEstateSaleFactValue {
   description: string;
   /* "MM/DD/YYYY", or "INHERITED". */
   dateAcquired: string;
-  /* "MM/DD/YYYY": the date of closing (Form 1099-S box 1). */
+  /* "MM/DD/YYYY", in the tax year: the date of closing (Form 1099-S box 1). */
   dateSold: string;
   /* The Form 1099-S that reports the sale; absent: none came. */
   form1099SKey?: string;
+  /* A joint return: the other spouse's Form 1099-S for the same property. */
+  secondForm1099SKey?: string;
   /*
-   * The gross proceeds when no Form 1099-S came; with a form, its box 2 is the
-   * proceeds. With box 4 checked (property or services received) the proceeds
-   * may be more than box 2: "enter the correct proceeds in column (d)"
-   * (irs-8949-inst-2025::sec::part-ii::b18), so this amount is needed then.
+   * The sellers' own gross proceeds. Needed when no Form 1099-S came, when box 4
+   * is checked, and when another fact names the same form; stated also when box
+   * 2 holds the part of an owner who is not on this return. Absent: box 2
+   * (federal/schedule-d/realEstateProceeds.ts).
    */
   grossProceeds?: number;
   /* The adjusted basis: cost plus improvements, less depreciation (Pub. 523 Worksheet 2). */
@@ -124,9 +128,34 @@ export interface RealEstateSaleFactValue {
   mainHome?: MainHomeExclusion;
 }
 
+/* Why the engine cannot figure a sale (federal/schedule-d/saleDocuments.ts has each reason). */
+export const REAL_ESTATE_SALE_GAPS = [
+  "paid_over_time",
+  "exchange",
+  "foreclosure_or_short_sale",
+  "home_rented_when_sold",
+  "other_depreciation",
+  "held_for_resale",
+  "price_not_final",
+  "gift_below_basis",
+  "condemned",
+] as const;
+
+export type RealEstateSaleGap = (typeof REAL_ESTATE_SALE_GAPS)[number];
+
+/* A sale the engine cannot figure: Schedule D files, and its totals are the gap. */
+export interface UnsupportedRealEstateSale {
+  description: string;
+  /* "MM/DD/YYYY", in the tax year. */
+  dateSold: string;
+  form1099SKey?: string;
+  secondForm1099SKey?: string;
+  notSupported: RealEstateSaleGap;
+}
+
 export interface RealEstateSaleFact {
   key: string;
-  value: RealEstateSaleFactValue;
+  value: RealEstateSaleFactValue | UnsupportedRealEstateSale;
 }
 
 const CATEGORY = "capital_gains";
@@ -154,6 +183,15 @@ const isAmount = (value: unknown): boolean =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 const isOptionalAmount = (value: unknown): boolean => value === undefined || isAmount(value);
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+
+/* "MM/DD/YYYY" as YYYY-MM-DD; undefined for anything else, a day the calendar lacks (02/30) included. */
+export function isoOfSaleDate(printed: unknown): string | undefined {
+  if (typeof printed !== "string" || !/^\d{2}\/\d{2}\/\d{4}$/.test(printed)) return undefined;
+  const [month, day, year] = printed.split("/");
+  const iso = `${year}-${month}-${day}`;
+  const calendarDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return calendarDay.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
 
 const isOptionalFlag = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
@@ -186,6 +224,11 @@ function isExclusion(value: unknown): boolean {
   );
 }
 
+/* A second form is one more form than the first. */
+const namesFormsOnce = (fields: Record<string, unknown>): boolean =>
+  fields.secondForm1099SKey === undefined ||
+  (fields.form1099SKey !== undefined && fields.secondForm1099SKey !== fields.form1099SKey);
+
 /* Every field the rows need, a main home's answers included. */
 export function isRealEstateSale(value: unknown): value is RealEstateSaleFactValue {
   if (typeof value !== "object" || value === null) return false;
@@ -193,8 +236,9 @@ export function isRealEstateSale(value: unknown): value is RealEstateSaleFactVal
   const use = fields.use as RealEstateUse;
   return (
     isText(fields.description) &&
-    isText(fields.dateAcquired) &&
-    isText(fields.dateSold) &&
+    (fields.dateAcquired === INHERITED || isoOfSaleDate(fields.dateAcquired) !== undefined) &&
+    isoOfSaleDate(fields.dateSold) !== undefined &&
+    namesFormsOnce(fields) &&
     (fields.form1099SKey !== undefined || isAmount(fields.grossProceeds)) &&
     isOptionalAmount(fields.grossProceeds) &&
     isAmount(fields.basis) &&
@@ -204,7 +248,21 @@ export function isRealEstateSale(value: unknown): value is RealEstateSaleFactVal
   );
 }
 
-/* Every real estate sale fact, well formed or not, in the order recorded. */
+export function isUnsupportedRealEstateSale(value: unknown): value is UnsupportedRealEstateSale {
+  if (typeof value !== "object" || value === null) return false;
+  const fields = value as Record<string, unknown>;
+  return (
+    isText(fields.description) &&
+    isoOfSaleDate(fields.dateSold) !== undefined &&
+    namesFormsOnce(fields) &&
+    REAL_ESTATE_SALE_GAPS.includes(fields.notSupported as RealEstateSaleGap)
+  );
+}
+
+/* Every real estate sale fact, well formed or not, in the order recorded; one taken back is not. */
 export function getRealEstateSaleFacts(facts: ReadonlyArray<FactRow>): FactRow[] {
-  return facts.filter((row) => row.category === CATEGORY && isRealEstateSaleFactKey(row.key));
+  return facts.filter(
+    (row) =>
+      row.category === CATEGORY && isRealEstateSaleFactKey(row.key) && !isReplacedSale(row.value),
+  );
 }

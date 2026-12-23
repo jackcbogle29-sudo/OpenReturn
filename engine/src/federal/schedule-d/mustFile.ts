@@ -38,8 +38,9 @@ function rateGainDistributionsFallback(inputs: ResolverInputs) {
 
 /*
  * A Form 1099-DIV liquidation or nondividend distribution that waits for the shareholder's
- * answer (its rows, once answered, file the schedule as sales), and a Form
- * 1099-S that no sale reports (saleDocuments.ts).
+ * answer (its rows, once answered, file the schedule as sales), a Form 1099-S
+ * that no sale reports, and a real estate sale the engine cannot figure
+ * (saleDocuments.ts).
  */
 function saleDocumentsFallback(inputs: ResolverInputs) {
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
@@ -47,10 +48,11 @@ function saleDocumentsFallback(inputs: ResolverInputs) {
   const keys = [
     ...documents.waitingForms,
     ...documents.unreportedForms1099S,
+    ...documents.unsupportedRealEstateSales.map(({ key }) => key),
     ...documents.newMarketsDispositions,
   ];
   return {
-    rule: "fallback: a Form 1099-DIV liquidation distribution (boxes 9 and 10), a nondividend distribution (box 3), a Form 1099-S with no sale, or a Form 8874 investment disposed of in 2025",
+    rule: "fallback: a Form 1099-DIV liquidation distribution (boxes 9 and 10), a nondividend distribution (box 3), a Form 1099-S with no sale, a real estate sale the engine cannot figure, or a Form 8874 investment disposed of in 2025",
     value: keys.length > 0,
     triggeredByFactKeys: keys,
   };

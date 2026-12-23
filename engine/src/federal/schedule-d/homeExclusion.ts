@@ -13,7 +13,7 @@
  */
 
 import type { MainHomeExclusion } from "../../facts/index.js";
-import { atLeast } from "../../money.js";
+import { atLeast, atMost, sum } from "../../money.js";
 
 const MAXIMUM_EXCLUSION = 250000;
 
@@ -48,26 +48,56 @@ const GAPS = {
 const personLimit = (owned: boolean, lived: boolean, excludedBefore: boolean): number =>
   owned && lived && !excludedBefore ? MAXIMUM_EXCLUSION : 0;
 
+/* One person on the return: their limit, undefined while their answers are missing. */
+interface Person {
+  person: "taxpayer" | "spouse";
+  excludedBefore: boolean | undefined;
+  limit: number | undefined;
+}
+
 /*
- * The maximum exclusion before a partial exclusion. On a joint return,
- * section 121(b)(2): $500,000 when either spouse meets the ownership
- * requirement and both meet the use and look-back requirements; otherwise "the
- * sum of the limitations ... to which each spouse would be entitled if such
- * spouses had not been married", each treated as owning the home while either
- * did (usc-26-2025::sec::s121::b-2). Both cases are the sum of the two
- * spouses' limits. Undefined while a spouse's answer is missing.
+ * Each person's own limit. On a joint return, section 121(b)(2): $500,000 when
+ * either spouse meets the ownership requirement and both meet the use and
+ * look-back requirements; otherwise "the sum of the limitations ... to which
+ * each spouse would be entitled if such spouses had not been married", each
+ * treated as owning the home while either did (usc-26-2025::sec::s121::b-2).
+ * Both cases are the sum of the two spouses' limits.
  */
+function peopleOf(answers: MainHomeExclusion, joint: boolean): Person[] {
+  const yours = answers.excludedGainOnAnotherHomeWithinTwoYears;
+  const taxpayer: Person = {
+    person: "taxpayer",
+    excludedBefore: yours,
+    limit: personLimit(answers.ownershipTestMet, answers.useTestMet, yours),
+  };
+  if (!joint) return [taxpayer];
+  const lived = answers.spouseUseTestMet;
+  const theirs = answers.spouseExcludedGainOnAnotherHomeWithinTwoYears;
+  const limit =
+    lived === undefined || theirs === undefined
+      ? undefined
+      : personLimit(answers.ownershipTestMet, lived, theirs);
+  return [taxpayer, { person: "spouse", excludedBefore: theirs, limit }];
+}
+
+/* The maximum exclusion before a partial exclusion. Undefined while a spouse's answer is missing. */
 export function maximumExclusion(answers: MainHomeExclusion, joint: boolean): number | undefined {
-  const yours = personLimit(
-    answers.ownershipTestMet,
-    answers.useTestMet,
-    answers.excludedGainOnAnotherHomeWithinTwoYears,
-  );
-  if (!joint) return yours;
-  const spouseLived = answers.spouseUseTestMet;
-  const spouseExcludedBefore = answers.spouseExcludedGainOnAnotherHomeWithinTwoYears;
-  if (spouseLived === undefined || spouseExcludedBefore === undefined) return undefined;
-  return yours + personLimit(answers.ownershipTestMet, spouseLived, spouseExcludedBefore);
+  const limits = peopleOf(answers, joint).map(({ limit }) => limit);
+  return limits.includes(undefined) ? undefined : sum(...limits);
+}
+
+/*
+ * The people whose limit the sale uses, and whether each says they excluded no
+ * gain on another home in the 2 years before (realEstateSales.ts checks it
+ * against the other sales of the year).
+ */
+export function peopleWhoExclude(
+  answers: MainHomeExclusion,
+  joint: boolean,
+): Array<{ person: string; saysNoOther: boolean }> {
+  return peopleOf(answers, joint)
+    .filter(({ limit }) => (limit ?? 0) > 0)
+    .map(({ person, excludedBefore }) => ({ person, saysNoOther: excludedBefore === false }));
 }
 
 /* The largest maximum the filing allows: $500,000 on a joint return. */
@@ -76,7 +106,6 @@ export const fullMaximum = (joint: boolean): number =>
 
 /* The cases that end the exclusion's question before the tests: a gap, or no exclusion. */
 function settledBeforeTests(answers: MainHomeExclusion): HomeExclusion | undefined {
-  if (answers.sellerFinanced === true) return gap(GAPS.sellerFinanced);
   if (answers.vacantLandOrRemainderInterest === true) return gap(GAPS.vacantLand);
   // "This section shall not apply to any sale or exchange with respect to which the taxpayer elects not to have this section apply" (usc-26-2025::sec::s121::f).
   if (answers.electsToReportGain === true) return excluded(0);
@@ -85,10 +114,34 @@ function settledBeforeTests(answers: MainHomeExclusion): HomeExclusion | undefin
   return undefined;
 }
 
+/* The exclusion of a gain above 0 by the tests. */
+function byTheTests(answers: MainHomeExclusion, gain: number, joint: boolean): HomeExclusion {
+  // "gain shall be allocated ... without regard to any gain to which subsection (d)(6) applies" (usc-26-2025::sec::s121::b-5-D).
+  const excludable = atLeast(0, gain - answers.depreciationAfterMay1997);
+  // The limit of the people whose answers are in: when it covers the gain, nothing more is asked.
+  const known = sum(...peopleOf(answers, joint).map(({ limit }) => limit));
+  if (excludable > known) {
+    const maximum = maximumExclusion(answers, joint);
+    if (maximum === undefined) return WAITS;
+    if (maximum < fullMaximum(joint)) {
+      if (answers.claimsPartialExclusion === undefined) return WAITS;
+      if (answers.claimsPartialExclusion) return gap(GAPS.partial);
+    }
+  }
+  if (known === 0) return excluded(0);
+  if (answers.nonqualifiedUseAfter2008) return gap(GAPS.nonqualifiedUse);
+  if (!joint && answers.survivingSpouseWithinTwoYears === true && excludable > known) {
+    return gap(GAPS.survivingSpouse);
+  }
+  return excluded(atMost(known, excludable));
+}
+
 /*
  * The excluded gain of a sale with this gain. "Any gain you can't exclude is
- * taxable" (sale-of-your-home::b01). A partial exclusion is asked only when a
- * test is not met (irs-pub-523-2025::sec::eligibility-step-6-final-determination-of::b01).
+ * taxable" (sale-of-your-home::b01). An answer is asked only when it can change
+ * the amount: the spouse's tests and a partial exclusion only when the gain is
+ * more than the tests already met exclude
+ * (irs-pub-523-2025::sec::eligibility-step-6-final-determination-of::b01).
  */
 export function homeExclusion(
   answers: MainHomeExclusion,
@@ -97,22 +150,12 @@ export function homeExclusion(
 ): HomeExclusion {
   if (answers.businessOrRentalPartOutsideLivingArea === true) return gap(GAPS.separatePart);
   if (gain <= 0) return excluded(0);
-  const before = settledBeforeTests(answers);
-  if (before !== undefined) return before;
-  const maximum = maximumExclusion(answers, joint);
-  if (maximum === undefined) return WAITS;
-  if (maximum < fullMaximum(joint)) {
-    if (answers.claimsPartialExclusion === undefined) return WAITS;
-    if (answers.claimsPartialExclusion) return gap(GAPS.partial);
+  const exclusion = settledBeforeTests(answers) ?? byTheTests(answers, gain, joint);
+  // "You may be able to report any nonexcludable gain on an installment basis" (irs-pub-523-2025::sec::reporting-gain-or-loss-on-your-home::b04).
+  if (answers.sellerFinanced === true && exclusion.kind === "excluded" && exclusion.amount < gain) {
+    return gap(GAPS.sellerFinanced);
   }
-  if (maximum === 0) return excluded(0);
-  if (answers.nonqualifiedUseAfter2008) return gap(GAPS.nonqualifiedUse);
-  // "gain shall be allocated ... without regard to any gain to which subsection (d)(6) applies" (usc-26-2025::sec::s121::b-5-D).
-  const excludable = atLeast(0, gain - answers.depreciationAfterMay1997);
-  if (!joint && answers.survivingSpouseWithinTwoYears === true && excludable > maximum) {
-    return gap(GAPS.survivingSpouse);
-  }
-  return excluded(Math.min(excludable, maximum));
+  return exclusion;
 }
 
 /*

@@ -293,13 +293,26 @@ function isSale(value: unknown): value is BusinessPropertySaleFactValue {
   );
 }
 
+/*
+ * A sale fact taken back: the user corrected what the property was, so another
+ * fact holds the sale and this one's value is { replacedBy: "<its fact key>" }.
+ * Facts are append-only, so a wrong one cannot be deleted (realEstateSale.ts too).
+ */
+export function isReplacedSale(value: unknown): boolean {
+  const replacedBy = (value as { replacedBy?: unknown } | null | undefined)?.replacedBy;
+  return typeof replacedBy === "string" && replacedBy !== "";
+}
+
 /* Each sale fact whose amounts and dates are well formed, in the order recorded; a malformed one is listed. */
 export function readBusinessPropertySaleFacts(facts: ReadonlyArray<FactRow>): {
   sales: BusinessPropertySaleFact[];
   malformedKeys: string[];
 } {
   const rows = facts.filter(
-    (row) => row.category === SALE_CATEGORY && isBusinessPropertySaleFactKey(row.key),
+    (row) =>
+      row.category === SALE_CATEGORY &&
+      isBusinessPropertySaleFactKey(row.key) &&
+      !isReplacedSale(row.value),
   );
   return {
     sales: rows
