@@ -4,7 +4,7 @@ import { topicSkill } from "./topicSkill";
 export const form3921Skill = topicSkill({
   name: "form-3921",
   description:
-    "A Form 3921, or the user exercised incentive stock options (ISOs). Also when `pendingFacts` lists an `amt.*` key.",
+    "A Form 3921, or the user exercised incentive stock options (ISOs). Also when `pendingFacts` lists an `amt.iso_*` key.",
   tools: { ingest3921 },
   instructions: `- **Form 3921** (exercise of an incentive stock option; the employer sends one for each exercise) → \`ingest-3921\`. One call per form. Copy the boxes as printed and do not work out the spread: the return figures it from boxes 3, 4 and 5. Form 6251 figures the federal alternative minimum tax from it, and Schedule P (540) the California one.
 - **Held or sold**: the form does not say what happened to the shares. After you read a form, or when \`pendingFacts\` lists \`amt.iso_shares_held_at_year_end\`, ask one question: did they still hold the shares from the exercise at the end of 2025? Record the answer with \`record-tax-facts\` under that key, category \`other\`, a boolean. If they sold any of the shares in 2025, record false and say that we do not handle a sale in the year of exercise yet: the return leaves the stock option line out, and a CPA must figure it.

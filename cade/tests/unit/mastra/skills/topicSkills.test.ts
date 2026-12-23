@@ -1,4 +1,7 @@
 import {
+  AMT_KEYS,
+  BOND_PREMIUM_ELECTION_KEY,
+  caScheduleCaAdditionKey,
   type DisasterRetirementFactValue,
   type EarlierForm8915F,
   EIC_KEYS,
@@ -6,12 +9,16 @@ import {
   type HomePurchaseDistribution,
   isDisasterRetirementFactKey,
   makeDisasterRetirementFactKey,
+  makeTaxableOidKey,
+  OID_AS_PRINTED_KEY,
   type PlanAndIraAmounts,
   type QualifiedDisaster,
 } from "@openreturn/engine/facts";
 import { describe, expect, it } from "vitest";
 import { topicSkills } from "../../../../src/mastra/skills";
+import { brokerage1099Skill } from "../../../../src/mastra/skills/brokerage1099";
 import { creditQuestionsSkill } from "../../../../src/mastra/skills/creditQuestions";
+import { form1099OidSkill } from "../../../../src/mastra/skills/form1099Oid";
 import { form1099RSkill } from "../../../../src/mastra/skills/form1099R";
 import { ingestTools, ingestToolSet } from "../../../../src/mastra/tools/ingest/ingestTools";
 
@@ -58,6 +65,20 @@ describe("topic skills", () => {
     const missing = eicKeys.filter((key) => !creditQuestionsSkill.skill.instructions.includes(key));
     expect(missing).toEqual([]);
     expect(creditQuestionsSkill.skill.instructions).toContain("not allowed again since");
+  });
+
+  /* The description brings Cade to the skill; the instructions tell him how to ask. */
+  it("names every answer that interest on a 1099-INT or a 1099-OID waits for", () => {
+    const oidKeys = [
+      OID_AS_PRINTED_KEY,
+      makeTaxableOidKey(""),
+      caScheduleCaAdditionKey("2b"),
+      AMT_KEYS.privateActivityBondOid,
+    ];
+    const missingFrom = (topic: typeof form1099OidSkill | typeof brokerage1099Skill, key: string) =>
+      [topic.skill.description, topic.skill.instructions].some((text) => !text.includes(key));
+    expect(oidKeys.filter((key) => missingFrom(form1099OidSkill, key))).toEqual([]);
+    expect(missingFrom(brokerage1099Skill, BOND_PREMIUM_ELECTION_KEY)).toBe(false);
   });
 
   /*

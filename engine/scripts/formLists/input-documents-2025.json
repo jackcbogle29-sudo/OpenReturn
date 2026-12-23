@@ -23,6 +23,11 @@
       "ingestTool": "ingest-1099-int"
     },
     {
+      "name": "Form 1099-OID",
+      "title": "Original Issue Discount",
+      "ingestTool": "ingest-1099-oid"
+    },
+    {
       "name": "Form 1099-DIV",
       "title": "Dividends and Distributions",
       "ingestTool": "ingest-1099-div"
