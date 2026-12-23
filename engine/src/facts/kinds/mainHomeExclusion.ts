@@ -13,6 +13,7 @@ const isOptionalAmount = (value: unknown): boolean => value === undefined || isA
  * One person's periods for a partial exclusion, in whole months: owning the
  * home and living in it in the 5 years before the sale, and since they last
  * sold a home whose gain they excluded (irs-pub-523-2025::sec::basis-adjustments-details-and::b02).
+ * On a joint return the longer monthsOwned counts for both spouses (homeExclusion.ts).
  */
 export interface PartialExclusionPeriods {
   monthsOwned: number;
