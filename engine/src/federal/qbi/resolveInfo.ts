@@ -9,10 +9,12 @@ import {
   section199AStatementsOf,
   type Section199AStatement,
 } from "../../facts/index.js";
-import { sumOrBlank } from "../../money.js";
+import { roundDollars, sum, sumOrBlank } from "../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
+import { isSection1231 } from "../passThrough/activityType.js";
 import { atRiskCarriedItemsOf, entityTitle, type PassThroughEntity } from "../passThrough/items.js";
+import { activityWithAmount } from "../passThrough/passiveGroups.js";
 import { receivedOnReturn, routedOnReturn } from "../passThrough/receipts.js";
 import type { RoutedEntity } from "../passThrough/routing.js";
 import { netProfit } from "../schedule-c/lines.js";
@@ -102,9 +104,8 @@ const tradesOf = (entity: PassThroughEntity) =>
  * of the business losses the limits allow. A statement with QBI of 0 or more
  * while a business loss is held back is not modeled, and neither is a statement
  * with several trades: the K-1 does not say whose loss it was. With every trade
- * at a loss and all of the loss held back, each one's QBI is 0. Nor is a K-1
- * with income in one of boxes 1 to 3 and a loss in another: its QBI is the two
- * netted, so no share of it follows the loss.
+ * at a loss and all of the loss held back, each one's QBI is 0. A K-1 with income
+ * in one of boxes 1 to 3 and a loss in another has its own rule (qbiBesideLoss).
  */
 function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   if (routed.kind !== "routed") return undefined;
@@ -112,10 +113,12 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   const whole = lossTotal(routed.entity.items);
   const allowed = lossTotal(current);
   if (allowed >= whole) return { qbi: statementQbi };
-  if (hasActivityIncome(routed.entity)) {
-    return { gap: INCOME_AND_LOSS_GAP(entityTitle(routed.entity)) };
-  }
   const trades = tradesOf(routed.entity);
+  if (hasActivityIncome(routed.entity)) {
+    const qbi =
+      trades.length === 1 ? qbiBesideLoss(routed.entity, statementQbi, whole - allowed) : undefined;
+    return qbi === undefined ? { gap: INCOME_AND_LOSS_GAP(entityTitle(routed.entity)) } : { qbi };
+  }
   if (trades.length > 1) {
     const everyLoss = trades.every((trade) => (trade.qualifiedBusinessIncome ?? 0) <= 0);
     return allowed === 0 && everyLoss
@@ -131,8 +134,28 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   return { qbi: allowed === 0 ? 0 : (statementQbi * allowed) / whole };
 }
 
+/*
+ * The QBI of a K-1 with income in one of boxes 1 to 3 and a loss, held back, in
+ * another. The statement's amount shows whether it has the loss in it: the boxes
+ * added up (the loss held back is then no QBI this year, and comes off it), or the
+ * boxes with income alone (it is not in it). Undefined with any other amount.
+ */
+function qbiBesideLoss(
+  { items }: PassThroughEntity,
+  statementQbi: number,
+  heldBack: number,
+): number | undefined {
+  const boxes = items.filter((item) => activityWithAmount(item) !== undefined);
+  if (boxes.some(isSection1231)) return undefined;
+  const amounts = boxes.map((item) => item.amount ?? 0);
+  const stated = roundDollars(statementQbi);
+  if (stated === roundDollars(sum(...amounts))) return statementQbi + heldBack;
+  const income = sum(...amounts.filter((amount) => amount > 0));
+  return stated === roundDollars(income) ? statementQbi : undefined;
+}
+
 const INCOME_AND_LOSS_GAP = (title: string) =>
-  `${title}: a limit holds back part of the K-1's loss in one of boxes 1 to 3 while another of them has income, and the section 199A statement gives the QBI of the two together: the K-1 does not say how much of the held-back loss is QBI.`;
+  `${title}: a limit holds back part of the K-1's loss in one of boxes 1 to 3 while another of them has income, and the QBI on the section 199A statement is neither the boxes added up nor the income alone: it does not say how much of the held-back loss is QBI.`;
 
 const SEVERAL_TRADES_GAP = (title: string) =>
   `${title}: a limit holds back part of the K-1's business loss, and its section 199A statement has several trades or businesses: the K-1 does not say whose loss is held back.`;
