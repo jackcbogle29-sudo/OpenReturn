@@ -431,16 +431,6 @@ const CASES: Case[] = [
     ],
   },
   {
-    name: "a trust's alternative minimum tax item in California",
-    form: "1041",
-    boxes: [
-      { box: "1", amount: 40 },
-      { box: "12", code: "A", amount: 90000 },
-    ],
-    on: { california: true },
-    asks: ["ca_amt.adjustment.estate_or_trust_beneficiary"],
-  },
-  {
     name: "a partnership that closed and paid nothing",
     form: "1065",
     boxes: [{ box: "5", amount: 40 }],

@@ -2,6 +2,7 @@ import { setImmediate } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { evaluateScenario, pendingInputs } from "../../src";
 import {
+  CA_AMT_ADJUSTMENT_KEYS,
   CA_PAYMENT_KEYS,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
@@ -116,8 +117,8 @@ const FORMS = {
 
 const NAME = "Ash Hollow";
 
-/* The reason of each blank total that nothing names, "wait" for one that waits with no question. */
-function unnamedGaps(form: keyof typeof FORMS, box: K1Box, more: object = {}): string[] {
+/* The return with one K-1 whose owner has answered everything, and what is still open. */
+function withK1(form: keyof typeof FORMS, box: K1Box, more: object = {}) {
   const { keyOf, interest, header, works } = FORMS[form];
   const boxes = [box, { box: interest, amount: 50 }];
   const k1 = { form, entityName: NAME, entityEin: "00-0004101", boxes, ...header, ...more };
@@ -127,7 +128,12 @@ function unnamedGaps(form: keyof typeof FORMS, box: K1Box, more: object = {}): s
     row("k1", makeK1HoldingFactKey("ash"), holding),
   ]);
   const { pendingFacts } = pendingInputs(result);
-  const open = k1OpenQuestions({ ...result, pendingFacts });
+  return { result, pendingFacts, open: k1OpenQuestions({ ...result, pendingFacts }) };
+}
+
+/* The reason of each blank total that nothing names, "wait" for one that waits with no question. */
+function unnamedGaps(...k1: Parameters<typeof withK1>): string[] {
+  const { result, pendingFacts, open } = withK1(...k1);
   const named = open.flatMap((each) => [...each.notHandled, ...each.partsNotHandled]);
   const asked = open.some(({ questions }) =>
     questions.some(({ factKey }) => pendingFacts.includes(factKey)),
@@ -190,5 +196,20 @@ describe("a total tax that a K-1 leaves blank", () => {
     ["a limited partner's rental loss", "1065", { box: "2", amount: -1000 }],
   ])("has its reason for %s", { timeout: 60_000 }, (_name, form, box, more) => {
     expect(unnamedGaps(form, { amount: 1000, ...box }, more)).toEqual([]);
+  });
+
+  /* Schedule P (540) Part I: the federal K-1 shows the item and not California's amount. */
+  it.each<[string, keyof typeof FORMS, K1Box, string]>([
+    ["a trust's item", "1041", { box: "12", code: "A" }, "estateOrTrustBeneficiary"],
+    ["depreciation of an own business", "1120-S", { box: "15", code: "A" }, "postDepreciation"],
+    ["depreciation of an investment", "1065", { box: "17", code: "A" }, "passiveActivities"],
+    ["a gain or loss", "1065", { box: "17", code: "B" }, "adjustedGainOrLoss"],
+    ["depletion of an own business", "1120-S", { box: "15", code: "C" }, "depletion"],
+  ])("asks California's own minimum tax amount for %s", { timeout: 60_000 }, (...each) => {
+    const [, form, box, line] = each;
+    const key = CA_AMT_ADJUSTMENT_KEYS[line as keyof typeof CA_AMT_ADJUSTMENT_KEYS];
+    const { open } = withK1(form, { amount: 1000, ...box });
+    const asked = open.flatMap(({ questions }) => questions.map(({ factKey }) => factKey));
+    expect(asked).toEqual([key]);
   });
 });

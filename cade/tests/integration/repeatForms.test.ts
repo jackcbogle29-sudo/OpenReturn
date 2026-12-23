@@ -702,7 +702,7 @@ describe("a correction with the same numbers as another form on file", () => {
     const boxes = (amount: number) => ({ ...k1, boxes: [{ box: "4", amount }] });
     const river2 = { entityId: "river-bakery-2" };
     await call(filing, "ingest-schedule-k1", boxes(30000));
-    await call(filing, "ingest-schedule-k1", { ...boxes(31000), ...river2 });
+    await call(filing, "ingest-schedule-k1", { ...boxes(31000), ...river2, secondK1: true });
     const amended = { ...boxes(30000), ...river2 };
     await expect(call(filing, "ingest-schedule-k1", amended)).rejects.toThrow(/corrects: true/);
     await call(filing, "ingest-schedule-k1", { ...amended, corrects: true });
