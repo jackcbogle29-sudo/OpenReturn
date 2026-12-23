@@ -42,10 +42,15 @@ type FactRow = { key: string; value: unknown; category: string };
 interface StatedAnswers {
   numbers: Map<string, number>;
   yesOrNo: Map<string, boolean>;
+  /* What Forms 3922 figure for each sale of plan shares (engine/src/espp/). */
+  planBases: ReadonlyMap<string, number | undefined>;
 }
 
-function statedAnswers(facts: ReadonlyArray<FactRow>): StatedAnswers {
-  const stated: StatedAnswers = { numbers: new Map(), yesOrNo: new Map() };
+function statedAnswers(
+  facts: ReadonlyArray<FactRow>,
+  planBases: StatedAnswers["planBases"],
+): StatedAnswers {
+  const stated: StatedAnswers = { numbers: new Map(), yesOrNo: new Map(), planBases };
   for (const { category, key, value } of facts) {
     if (category !== "capital_gains") continue;
     if (typeof value === "number") stated.numbers.set(key, value);
@@ -110,6 +115,7 @@ function needsCount(trade: TradeFactValue, box: Form8949Box): boolean {
 export function partitionTrades(
   facts: ReadonlyArray<FactRow>,
   decisionByKey: Map<string, unknown>,
+  planBases: StatedAnswers["planBases"] = new Map(),
 ): PartitionedTrades {
   const out: PartitionedTrades = {
     short: [],
@@ -121,7 +127,7 @@ export function partitionTrades(
     missingBasisKeys: [],
     missingCorrectionKeys: [],
   };
-  const stated = statedAnswers(facts);
+  const stated = statedAnswers(facts, planBases);
   for (const row of facts) {
     if (row.category !== "investment_income") continue;
     if (!TRADE_KEY_RE.test(row.key)) continue;
@@ -130,16 +136,24 @@ export function partitionTrades(
   return out;
 }
 
-/* The sale with its correct basis, or with the key it waits for. */
+/*
+ * The sale with its correct basis, or with the key it waits for. For a sale of
+ * plan shares the forms give the basis, and a stated one is read only when box 1e
+ * is not what they say the shares cost (espp/resolve.ts, espp-4).
+ */
 function corrected(
   trade: TradeFactValue,
   key: string,
   box: Form8949Box,
   stated: StatedAnswers,
 ): { trade: TradeFactValue; waitsFor?: string } {
-  const correct = stated.numbers.get(correctBasisKeyOf(key));
+  const correctBasisKey = correctBasisKeyOf(key);
+  const correct = stated.planBases.get(key) ?? stated.numbers.get(correctBasisKey);
   const converted = exchangeRateGap(trade) === undefined && !waitsForExchangeRate(trade);
-  if (correct === undefined || !converted) return { trade };
+  if (!converted) return { trade };
+  if (correct === undefined) {
+    return stated.planBases.has(key) ? { trade, waitsFor: correctBasisKey } : { trade };
+  }
   const sale = withCorrectBasis(trade, box, correct);
   if (sale.adjustmentGap !== undefined || !isUntestedLoss(trade, box, correct)) {
     return { trade: sale };

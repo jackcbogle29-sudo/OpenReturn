@@ -158,6 +158,11 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
           (studentLoanInterest ?? 0) > 0,
       },
       { rule: "fallback: a line 8z item below 0", value: negativeLine8zItem },
+      // The amount is in `stated`; without this a gap or a wait on line 8k would not show.
+      {
+        rule: "fallback: purchase plan income (Form 3922) that waits for an answer or is a gap (line 8k)",
+        value: answers.stockOptionsGap !== undefined || answers.stockOptionsWait === true,
+      },
       moving.fallback,
       employeeBusinessExpensesFallback(inputs),
       {

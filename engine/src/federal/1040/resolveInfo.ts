@@ -190,6 +190,8 @@ export function resolve1040Info(inputs: ResolverInputs): Form1040FilingInfo {
         ...hohChild.question,
         // Line 1a: a W-2 with box 11 (wageLines.ts).
         ...line1aQuestions(inputs),
+        // Form 3922: asked here because it must be asked with no sale and no Schedule 1 on the return.
+        ...Object.fromEntries(inputs.espp.missing.map((key) => [key, undefined])),
         // Lines 2b, 3a and 3b: a Form 1099 may repeat a foreign partnership's K-1 (foreign1099Overlap.ts).
         ...(foreign1099OverlapAsked(inputs, routedOnReturn(inputs))
           ? {
