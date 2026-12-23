@@ -21,6 +21,7 @@ import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 export type CaliforniaK1Field = keyof Pick<
   K1HoldingFactValue,
   | "californiaCapitalGain"
+  | "californiaSection1231Gain"
   | "californiaCapitalLossCarryover"
   | "californiaScheduleEAdjustment"
   | "californiaInterestAdjustment"

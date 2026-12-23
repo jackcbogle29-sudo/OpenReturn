@@ -331,6 +331,16 @@ export interface K1HoldingFactValue {
    */
   californiaCapitalGain?: number;
   /*
+   * California return: the net section 1231 gain or loss of the entity's California
+   * Schedule K-1, column (d) of lines 10a and 10b together (565 or 568) or of line 9
+   * (100S), signed, before any loss limit. Schedule D-1 line 2 takes it
+   * (ca-565-sched-k1-inst-2025::sec::line-10a-and-line-10b-total-gain-and-total-loss-under-irc-section-1231-other-than-due-to-casualty-or-theft::b01).
+   * Asked when the federal K-1 has a section 1231 amount (box 10 or box 9): an
+   * amount that is not the federal K-1's files Schedule D-1
+   * (state/ca/schedule-d-1/k1Rows.ts).
+   */
+  californiaSection1231Gain?: number;
+  /*
    * California return: the unused capital loss of an ended trust or estate that
    * its California Schedule K-1 (541) passes on, line 11b, column (d): short and
    * long term together, a positive amount. Schedule D (540 or 540NR) line 6
@@ -442,6 +452,7 @@ const AMOUNT_FIELDS = [
 const SIGNED_FIELDS = [
   "gainOnDisposition",
   "californiaCapitalGain",
+  "californiaSection1231Gain",
   "californiaScheduleEAdjustment",
   "californiaInterestAdjustment",
   "californiaDividendAdjustment",

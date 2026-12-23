@@ -3,7 +3,11 @@
 import { defineForm, type BindingFn } from "../../../defineForm.js";
 import { printedDate } from "../../../federal/4797/dates.js";
 import type { PartIVColumn } from "../../../federal/4797/lines.js";
-import type { PartIIIColumn, SaleRow } from "../../../federal/4797/properties.js";
+import {
+  isAmountOnly,
+  type PartIIIColumn,
+  type SaleRow,
+} from "../../../federal/4797/properties.js";
 import { namesOnCaliforniaReturn } from "../../../federal/returnNames.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { SSN } from "../../../values.js";
@@ -96,11 +100,11 @@ const casualtyLineOf: LineFn<number> = (_, info) => {
  */
 const ROW_COLUMNS: Array<[string, (row: SaleRow) => Value]> = [
   ["a", (row) => row.description],
-  ["b", (row) => (row.fromForm6252 ? undefined : printedDate(row.dateAcquired))],
-  ["c", (row) => (row.fromForm6252 ? undefined : printedDate(row.dateSold))],
-  ["d", (row) => (row.fromForm6252 ? undefined : row.grossSalesPrice)],
+  ["b", (row) => (isAmountOnly(row) ? undefined : printedDate(row.dateAcquired))],
+  ["c", (row) => (isAmountOnly(row) ? undefined : printedDate(row.dateSold))],
+  ["d", (row) => (isAmountOnly(row) ? undefined : row.grossSalesPrice)],
   ["e", (row) => row.depreciation],
-  ["f", (row) => (row.fromForm6252 ? undefined : row.costPlusExpense)],
+  ["f", (row) => (isAmountOnly(row) ? undefined : row.costPlusExpense)],
   ["g", (row) => row.gainOrLoss],
 ];
 
