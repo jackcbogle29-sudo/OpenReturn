@@ -9,9 +9,10 @@
  * The basis stage figures an S corporation shareholder's basis (Form 7203,
  * basis.ts) and a partner's (the Partner's Basis Worksheet, partnerBasis.ts).
  * The passive stage (passive.ts) puts the passive activities of a partnership's
- * or an S corporation's K-1 on Form 8582 with the return's rentals. The at-risk stage (atRisk.ts) figures Form 6198
- * when some of the investment is not at risk. The excess business loss stage
- * allows every item: Form 461 figures that limit outside Schedule E.
+ * or an S corporation's K-1 on Form 8582 with the return's rentals. The at-risk
+ * stage (atRisk.ts) figures Form 6198 when some of the investment is not at
+ * risk. The excess business loss stage allows every item: Form 461 figures that
+ * limit outside Schedule E.
  */
 
 import { isPartnerK1, isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
