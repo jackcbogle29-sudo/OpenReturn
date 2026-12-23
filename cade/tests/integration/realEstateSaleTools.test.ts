@@ -1,0 +1,236 @@
+/*
+ * The Form 1099-S tools on a real app.db (a temp file) and the engine: from the
+ * boxes and the answers of the scenarios theodrin and alivia, the tools write
+ * the facts those scenarios hold, and the return gives their amounts.
+ */
+
+import { pendingInputs, readyToFile } from "@openreturn/engine";
+import { makeBusinessPropertySaleFactKey } from "@openreturn/engine/facts";
+import { loadScenario } from "@openreturn/engine/scenarios";
+import { setTimeout as sleep } from "node:timers/promises";
+import { describe, expect, it } from "vitest";
+import { callTool, evaluate, factsOf, filingOf, lineOf, type Filing } from "./scenarioFiling";
+
+const { ingest1099S } = await import("../../src/mastra/tools/ingest/ingest1099S");
+const { recordRealEstateSale } =
+  await import("../../src/mastra/tools/entities/recordRealEstateSale");
+const { takeBackRealEstateSale } =
+  await import("../../src/mastra/tools/entities/takeBackRealEstateSale");
+
+const SALE_FACT = /\.1099s\.|^real_estate_sale\.|^business_property_sale\..*-(building|land)$/;
+
+/* A scenario before its forms and its sales, and the facts that the tools must write. */
+async function untold(name: string, userId: string) {
+  const scenario = await loadScenario(name);
+  const facts = scenario.facts.filter(({ key }) => !SALE_FACT.test(key));
+  const written = scenario.facts.filter(({ key }) => SALE_FACT.test(key));
+  const expected = new Map(written.map(({ key, value }) => [key, value]));
+  return { filing: await filingOf({ ...scenario, facts }, userId), expected };
+}
+
+interface Form {
+  factKey: string;
+  saleId: string;
+  saleTakenBack?: string;
+}
+interface Sale {
+  saleId: string;
+  factKeys: string[];
+  adjustedBasis: number;
+  stillNeeded: string[];
+  needsCpa: string[];
+}
+/* Two writes of one key in one millisecond have no order. */
+const call = async <Output>(tool: { execute?: unknown }, filing: Filing, input: object) => {
+  await sleep(5);
+  return callTool<Output>(tool, filing, input);
+};
+const ingest = (filing: Filing, form: object) => call<Form>(ingest1099S, filing, form);
+const sell = (filing: Filing, sale: object) => call<Sale>(recordRealEstateSale, filing, sale);
+
+const isReady = async (filing: Filing) => readyToFile(pendingInputs(await evaluate(filing)));
+
+const NO_COSTS = { buyingCosts: [], improvements: [], basisReductions: [], depreciation: 0 };
+
+/* theodrin: a rental sold for $600,000 (README.md there). */
+const RENTAL_FORM = {
+  filer: { name: "San Joaquin Escrow Co", tin: "00-0006742" },
+  box1: "2025-08-08",
+  box2: 600_000,
+  box3: "612 Sycamore Avenue, Fresno, CA 93728",
+};
+const RENTAL_SALE = {
+  ...NO_COSTS,
+  description: "612 Sycamore Avenue, Fresno, CA",
+  use: "rental",
+  rentalId: "612-sycamore-avenue",
+  buyer: "unrelated",
+  personalUseBefore: false,
+  howAcquired: "bought",
+  dateAcquired: "2014-02-10",
+  dateSold: "2025-08-08",
+  startingBasis: 320_000,
+  sellingExpenses: [{ what: "commission and escrow", amount: 36_000 }],
+  depreciation: 100_000,
+  rentalOrBusiness: { landCost: 80_000, landValue: 1, buildingValue: 2 },
+};
+
+describe("theodrin's rental", () => {
+  it("gives the scenario's facts and its tax", async () => {
+    const { filing, expected } = await untold("theodrin", "rental");
+    const form = await ingest(filing, RENTAL_FORM);
+    const sale = await sell(filing, { ...RENTAL_SALE, form1099SKey: form.factKey });
+    expect(sale).toMatchObject({ saleId: form.saleId, stillNeeded: [], needsCpa: [] });
+    const facts = await factsOf(filing);
+    for (const [key, value] of expected) expect(facts.get(key), key).toEqual(value);
+
+    const scenario = await evaluate(filing);
+    expect(lineOf(scenario, "form-1040.line.24")).toBe(104_409);
+    expect(lineOf(scenario, "form-540.line.64_total_tax")).toBe(46_268);
+    expect(await isReady(filing)).toBe(true);
+  });
+
+  it("asks for the sale again when a corrected copy changes its price", async () => {
+    const { filing } = await untold("theodrin", "corrected");
+    const first = await ingest(filing, RENTAL_FORM);
+    await sell(filing, { ...RENTAL_SALE, form1099SKey: first.factKey });
+    const copy = { ...RENTAL_FORM, box2: 630_000 };
+    await expect(ingest(filing, copy)).rejects.toThrow(/correctedCopyOf/);
+    const corrected = await ingest(filing, { ...copy, correctedCopyOf: first.factKey });
+    expect(corrected).toEqual({ ...first, saleTakenBack: first.saleId });
+    expect(await isReady(filing)).toBe(false);
+
+    const again = await sell(filing, {
+      ...RENTAL_SALE,
+      form1099SKey: corrected.factKey,
+      rentalOrBusiness: { ...RENTAL_SALE.rentalOrBusiness, californiaDepreciation: 90_000 },
+    });
+    expect((await factsOf(filing)).get(again.factKeys[0] ?? "")).toMatchObject({
+      grossSalesPrice: 420_000,
+      californiaDepreciationAllowed: 90_000,
+    });
+    expect(await isReady(filing)).toBe(true);
+  });
+
+  it("says what a sale recorded as a home leaves open on the rental", async () => {
+    const { filing } = await untold("theodrin", "rental-then-land");
+    const form = await ingest(filing, RENTAL_FORM);
+    const { rentalId: _id, rentalOrBusiness: _parts, ...sale } = RENTAL_SALE;
+    const { stillNeeded } = await sell(filing, {
+      ...sale,
+      use: "investment",
+      rentalLossesNotAllowed: false,
+      form1099SKey: form.factKey,
+    });
+    expect(stillNeeded).toEqual([expect.stringContaining("disposedOfEntirely false")]);
+    const pending = pendingInputs(await evaluate(filing)).pendingFacts;
+    expect(pending).toEqual([makeBusinessPropertySaleFactKey("612-sycamore-avenue")]);
+  });
+});
+
+/* alivia: a couple's home, and her half of an inherited lot whose form shows the whole price. */
+const HOME_FORM = {
+  filer: { name: "Sutter Pines Title Company", tin: "00-0006733" },
+  box1: "2025-04-25",
+  box2: 1_610_000,
+  box3: "2368 Larkspur Lane, San Mateo, CA 94403",
+  box6: 2350,
+};
+const HOME_SALE = {
+  description: "2368 Larkspur Lane, San Mateo, CA",
+  use: "main_home",
+  buyer: "unrelated",
+  howAcquired: "bought",
+  dateAcquired: "2012-08-15",
+  dateSold: "2025-04-25",
+  startingBasis: 820_000,
+  buyingCosts: [{ what: "title and escrow", amount: 9500 }],
+  improvements: [
+    { what: "kitchen", amount: 64_000 },
+    { what: "roof", amount: 21_500 },
+  ],
+  basisReductions: [],
+  sellingExpenses: [
+    { what: "commissions", amount: 80_500 },
+    { what: "escrow, title and transfer tax", amount: 9900 },
+  ],
+  depreciation: 18_400,
+  rentalLossesNotAllowed: false,
+  mainHome: {
+    ownershipTestMet: true,
+    useTestMet: true,
+    excludedGainOnAnotherHomeWithinTwoYears: false,
+    spouseUseTestMet: true,
+    spouseExcludedGainOnAnotherHomeWithinTwoYears: false,
+    nonqualifiedUseAfter2008: false,
+  },
+};
+const LOT_FORM = {
+  filer: { name: "Gold Country Escrow Inc", tin: "00-0006734" },
+  box1: "2025-09-12",
+  box2: 480_000,
+  box3: "0 Meadow Creek Road, Nevada City, CA 95959",
+};
+const LOT_SALE = {
+  ...NO_COSTS,
+  description: "Lot on Meadow Creek Road, Nevada City, CA",
+  use: "investment",
+  buyer: "unrelated",
+  personalUseBefore: false,
+  howAcquired: "inherited",
+  dateSold: "2025-09-12",
+  startingBasis: 205_000,
+  sellingExpenses: [{ what: "half of the commission and escrow", amount: 15_600 }],
+  sellersPrice: 240_000,
+  formAlsoCovers: "another_owner",
+};
+
+describe("alivia's home and lot", () => {
+  it("give the scenario's facts, and the return is ready", async () => {
+    const { filing, expected } = await untold("alivia", "home-and-lot");
+    const home = await ingest(filing, HOME_FORM);
+    const lot = await ingest(filing, LOT_FORM);
+    const first = await sell(filing, { ...HOME_SALE, form1099SKey: home.factKey });
+    expect(first.adjustedBasis).toBe(896_600);
+    expect(first.stillNeeded).toEqual([expect.stringContaining(lot.factKey)]);
+    const second = await sell(filing, { ...LOT_SALE, form1099SKey: lot.factKey });
+    expect(second).toMatchObject({ stillNeeded: [], needsCpa: [] });
+    const facts = await factsOf(filing);
+    for (const [key, value] of expected) expect(facts.get(key), key).toEqual(value);
+    expect(await isReady(filing)).toBe(true);
+  });
+
+  it("say what a CPA must finish, again when the answer is given again", async () => {
+    const { filing } = await untold("alivia", "guest-house");
+    const { factKey } = await ingest(filing, HOME_FORM);
+    const mainHome = { ...HOME_SALE.mainHome, businessOrRentalPartOutsideLivingArea: true };
+    const sale = { ...HOME_SALE, mainHome, form1099SKey: factKey };
+    for (const _ of [1, 2]) {
+      const { needsCpa } = await sell(filing, sale);
+      expect(needsCpa).toEqual([expect.stringContaining("outside the living area")]);
+    }
+  });
+
+  it("take back a sale recorded twice, and then the form that no sale names", async () => {
+    const { filing } = await untold("alivia", "taken-back");
+    const { factKey, saleId } = await ingest(filing, LOT_FORM);
+    await sell(filing, { ...LOT_SALE, form1099SKey: factKey });
+    const takeBack = (formOrSale: string) =>
+      call(takeBackRealEstateSale, filing, { formOrSale, reason: "It is an LLC's sale" });
+    await expect(takeBack(factKey)).rejects.toThrow(/take the sale back first/);
+    await takeBack(saleId);
+    expect(await isReady(filing)).toBe(false);
+    await takeBack(factKey);
+    expect(await isReady(filing)).toBe(true);
+  });
+
+  it("are refused when they closed in another year", async () => {
+    const { filing } = await untold("alivia", "last-year");
+    const before = await factsOf(filing);
+    await expect(ingest(filing, { ...LOT_FORM, box1: "2024-09-12" })).rejects.toThrow(/2024-09-12/);
+    await expect(sell(filing, { ...LOT_SALE, dateSold: "2024-09-12" })).rejects.toThrow(
+      /not on the 2025 return/,
+    );
+    expect(await factsOf(filing)).toEqual(before);
+  });
+});
