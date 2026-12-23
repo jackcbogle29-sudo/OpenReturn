@@ -9,15 +9,15 @@
  * (irs-1099s-inst-2025::sec::multiple-transferors::b02).
  */
 
+import { readBusinessPropertySaleFacts } from "../../facts/kinds/businessPropertySale.js";
+import type { Form1099SFactValue } from "../../facts/kinds/form1099S.js";
+import { readInstallmentSaleFacts } from "../../facts/kinds/installmentSale.js";
+import { readLikeKindExchangeFacts } from "../../facts/kinds/likeKindExchange.js";
 import {
   getRealEstateSaleFacts,
   isRealEstateSaleFactKey,
-  readBusinessPropertySaleFacts,
-  readInstallmentSaleFacts,
-  readLikeKindExchangeFacts,
-  type Form1099SFactValue,
   type RealEstateSaleFactValue,
-} from "../../facts/index.js";
+} from "../../facts/kinds/realEstateSale.js";
 import { atLeast, formatDollars, sum } from "../../money.js";
 import { TAX_YEAR, yearOf } from "../8824/lines.js";
 
