@@ -7,6 +7,11 @@
 
 import { RequestContext } from "@mastra/core/request-context";
 import type { EvaluatedScenario } from "@openreturn/engine";
+import {
+  makeChildInvestmentIncomeFactKey,
+  makeDependentFactKey,
+  PRIOR_YEAR_RETURN_KEYS,
+} from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,12 +25,16 @@ const dir = mkdtempSync(path.join(tmpdir(), "openreturn-1099b-test-"));
 process.env.APP_DB_PATH = path.join(dir, "app.db");
 process.env.MASTRA_DB_PATH = path.join(dir, "mastra.db");
 process.env.DOCUMENTS_PATH = path.join(dir, "documents");
+process.env.DECISION_REVIEW = "off";
 
 const filings = await import("../../src/mastra/db/filings");
 const taxFacts = await import("../../src/mastra/db/taxFacts");
 const decisions = await import("../../src/mastra/db/aiDecisions");
 const { loadAndEvaluateScenario } = await import("../../src/mastra/loadScenario");
 const { ingest1099B } = await import("../../src/mastra/tools/ingest/ingest1099B");
+const { ingest1099Int } = await import("../../src/mastra/tools/ingest/ingest1099Forms");
+const { confirmPriorYearCarryforward } =
+  await import("../../src/mastra/tools/ingest/priorYearTools");
 
 /*
  * Alex: single, one W-2 of $79,000, a federal refund of $585 and no sale. His
@@ -81,6 +90,12 @@ type Result = {
   note?: string;
 };
 
+const run = <Output>(tool: { execute?: unknown }, input: object, { context }: Filing) =>
+  (tool.execute as (input: unknown, context: unknown) => Promise<Output>)(
+    { year: YEAR, ...input },
+    context,
+  );
+
 const ingest = async (
   filing: Filing,
   trades: object[],
@@ -88,16 +103,8 @@ const ingest = async (
 ): Promise<Result> => {
   /* The newest row of a key is the one that counts, to the millisecond. */
   await sleep(2);
-  return (ingest1099B.execute as (input: unknown, context: unknown) => Promise<Result>)(
-    {
-      year: YEAR,
-      payer: { name: "Example Broker", tin: "00-0000002" },
-      form: "1099-B",
-      trades,
-      ...call,
-    },
-    filing.context,
-  );
+  const payer = { name: "Example Broker", tin: "00-0000002" };
+  return run(ingest1099B, { payer, form: "1099-B", trades, ...call }, filing);
 };
 
 /* Held 4 years, a $20,000 gain. */
@@ -272,23 +279,20 @@ describe("a corrected sale", () => {
 
 /* Every sale adds a fact and a decision, so an active trader's return holds many rows. */
 describe("a return with more than 2,000 facts and 500 decisions", () => {
-  it("keeps the first sale and its box", async () => {
-    const filing = await alexFiling();
-    /* The dates say short-term; the broker says long-term. */
-    await ingest(filing, [{ ...LONG, dateAcquired: "03/03/25" }]);
-    const row = { ...filing.scope, taxYear: YEAR };
+  async function addRows({ scope }: Filing): Promise<void> {
+    const row = { ...scope, taxYear: YEAR };
     await taxFacts.recordFacts(
-      filing.scope,
+      scope,
       Array.from({ length: 2001 }, (_, i) => ({
         ...row,
         id: crypto.randomUUID(),
-        category: "preferences",
-        key: `preferences.row_${i}`,
+        category: "investment_income",
+        key: `test.row_${i}`,
         value: i,
       })),
     );
     for (let i = 0; i <= 500; i++)
-      await decisions.recordDecision(filing.scope, {
+      await decisions.recordDecision(scope, {
         ...row,
         id: crypto.randomUUID(),
         decisionKey: `decisions.row_${i}`,
@@ -297,7 +301,60 @@ describe("a return with more than 2,000 facts and 500 decisions", () => {
         supportingFactKeys: [],
         confidence: "high",
       });
+  }
+
+  it("keeps the first sale and its box", async () => {
+    const filing = await alexFiling();
+    /* The dates say short-term; the broker says long-term. */
+    await ingest(filing, [{ ...LONG, dateAcquired: "03/03/25" }]);
+    await addRows(filing);
     expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
+  });
+
+  it("keeps this year's filing status when last year's is confirmed", async () => {
+    const filing = await alexFiling();
+    await taxFacts.recordFact(filing.scope, {
+      ...filing.scope,
+      id: crypto.randomUUID(),
+      taxYear: YEAR,
+      category: "prior_year_return",
+      key: PRIOR_YEAR_RETURN_KEYS.form1040,
+      value: { returnYear: YEAR - 1, filingStatus: "married_filing_separately" },
+    });
+    await addRows(filing);
+    const confirmed = await run(
+      confirmPriorYearCarryforward,
+      { fields: ["filing_status"] },
+      filing,
+    );
+    expect(confirmed).toMatchObject({
+      recorded: [],
+      skipped: [{ key: "decisions.scope.filing_status" }],
+    });
+  });
+
+  it("adds a child's second form to the first", async () => {
+    const filing = await alexFiling();
+    await taxFacts.recordFact(filing.scope, {
+      ...filing.scope,
+      id: crypto.randomUUID(),
+      taxYear: YEAR,
+      category: "dependents",
+      key: makeDependentFactKey("kid"),
+      value: { firstName: "Kid", lastName: "Example", relationship: "Daughter" },
+    });
+    const form = (name: string, box1: number) =>
+      run(
+        ingest1099Int,
+        { payer: { name, tin: "00-0000004" }, dependentSlug: "kid", box1 },
+        filing,
+      );
+    await form("First Bank", 3000);
+    await addRows(filing);
+    await form("Second Bank", 100);
+    const key = makeChildInvestmentIncomeFactKey("kid");
+    const [income] = await taxFacts.listFactsByKeys(filing.scope, YEAR, [key]);
+    expect(income?.value).toMatchObject({ taxableInterest: 3100 });
   });
 });
 
