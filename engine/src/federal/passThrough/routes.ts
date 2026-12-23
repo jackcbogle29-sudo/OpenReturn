@@ -51,6 +51,8 @@ import type { ItemType } from "./itemTypes.js";
  * - form_4797_line_10: an ordinary gain or loss (4797/k1Gains.ts);
  * - schedule_1_line_8c, schedule_1_line_8z: canceled debt, and portfolio income
  *   that has no line of its own (schedule-1/k1Income.ts);
+ * - schedule_1_line_17: a partner's health insurance, through Form 7206
+ *   (7206/plans.ts); the owner's plan fact gives the amount;
  * - form_7203: an item that only moves the shareholder's basis (Form 7203);
  * - partner_basis: an item that only moves the partner's basis (the Partner's
  *   Basis Worksheet, partnerBasis.ts);
@@ -114,6 +116,7 @@ export type Route =
   | "form_4797_line_10"
   | "schedule_1_line_8c"
   | "schedule_1_line_8z"
+  | "schedule_1_line_17"
   | "form_7203"
   | "partner_basis"
   | "schedule_3_line_1"
@@ -289,6 +292,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     cancellation_of_debt: "schedule_1_line_8c",
     // irs-1065k1-inst-2025::sec::box-11-other-income-loss::b05 (code L), ::b13 (code R): "Form 4797, Part II, line 10"
     form_4797_ordinary_gain: "form_4797_line_10",
+    // irs-1065k1-inst-2025::sec::box-13-other-deductions::b12: code M, "On Schedule 1 (Form 1040), line 17"
+    medical_insurance: "schedule_1_line_17",
     // irs-1065k1-inst-2025::sec::box-13-other-deductions::b08: code H, "Include this amount on Form 4952, line 1"
     investment_interest_expense: "form_4952_line_1",
     // irs-1065k1-inst-2025::sec::box-20-other-information::b01: codes A and B, "Form 4952, Part II, line 4a" and "line 5"

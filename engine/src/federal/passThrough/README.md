@@ -119,6 +119,7 @@ a wait with no rule there fails.
 | 1065, 1120-S | box 11 (box 10) code B, a net gain from casualties and thefts | `form_4684_line_34` | Form 4684 line 34 column (c), so Form 4797 line 3 (`4684/k1Conversions.ts`); a net loss makes the K-1 a gap |
 | 1065 | box 11 code E canceled debt | `schedule_1_line_8c` | Schedule 1 line 8c in full (`schedule-1/k1Income.ts`); a gap when the return files Form 982 |
 | 1065 | box 11 codes L and R | `form_4797_line_10` | one Form 4797 line 10 row for each K-1 (`4797/k1Gains.ts`) |
+| 1065 | box 13 code M, health insurance the partnership paid | `schedule_1_line_17` | Schedule 1 line 17 through Form 7206 (`7206/plans.ts`): the owner's plan fact gives the premiums without the months of an employer's plan, and line 17 waits for it. The partnership's QBI takes the deduction off (`qbi/lines.ts`). It moves no basis (decision passThrough-7) |
 | 1065 | box 14 code A; code C | `schedule_se` | Schedule SE line 2, or line 1a for a farm partnership, on the copy of the person the holding names; code C is the nonfarm optional method's gross income (`schedule-se/partnerships.ts`, QUESTIONS.md item 11 there) |
 | 1065 | box 14 code B | `schedule_e_line_42` | Schedule E line 42; Schedule SE reads it as a farm partnership's gross farm income |
 | 1065 | box 18 code A; codes B, C; box 19 | `form_1040_line_2a`; `partner_basis` | Form 1040 line 2a; the Partner's Basis Worksheet only (box 19 code C is line 8c, Form 7217 column (e) of each distribution fact, `federal/7217`; codes other than A and C are unsupported there) |

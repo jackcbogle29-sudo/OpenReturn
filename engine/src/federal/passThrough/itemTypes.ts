@@ -153,6 +153,24 @@ export const ITEM_TYPES = {
   self_employment_earnings: kind("net earnings (loss) from self-employment", "information"),
   gross_farming_fishing_income: kind("gross farming or fishing income", "information"),
   gross_nonfarm_income: kind("gross nonfarm income", "information"),
+  /*
+   * A partner's health insurance that the partnership paid (box 13 code M), for
+   * Form 7206 and Schedule 1 line 17.
+   *
+   * DECISION (2026-12-23, by the author, passThrough-7): it moves no basis, and
+   * no loss limit reads it.
+   * - Text A: the Partner's Basis Worksheet lines 15a to 15t: "Enter the loss and
+   *   deduction amounts for each item as reported on your Schedule K-1"
+   *   (irs-1065k1-inst-2025::sec::line-14::b02), with a line "All other".
+   * - Text B: the partnership reports the premiums "as guaranteed payments to be
+   *   included in your gross income"
+   *   (irs-7206-inst-2025::sec::general-instructions::b02), and the partner
+   *   deducts "the amount paid during the taxable year for insurance"
+   *   (usc-26-2025::sec::s162::l-1).
+   * The engine follows text B: the partnership's own deduction is already in box
+   * 1, and the partner's is not a share of it, so line 15 would take it twice.
+   */
+  medical_insurance: kind("amounts paid for medical insurance", "information"),
   // A general business credit for Form 3800 Part III; the detail names the credit.
   business_credit: kind("general business credit", "credit"),
   credit: kind("credit", "credit"),

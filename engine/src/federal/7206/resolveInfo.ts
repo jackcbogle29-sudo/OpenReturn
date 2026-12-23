@@ -3,34 +3,22 @@ import {
   businessesOnReturn,
   farmsOnReturn,
   getSelfEmployedHealthPlanFacts,
-  isPartnershipK1Form,
-  readK1Facts,
   type SelfEmployedHealthPlanFact,
 } from "../../facts/index.js";
 import { filingStatusOf, num, resolveMustFile, type ResolverInputs } from "../../resolverInputs.js";
 import { resolve2555Info } from "../2555/resolveInfo.js";
 import { resolve8962Info } from "../8962/resolveInfo.js";
+import { partnerK1s } from "../schedule-se/partnerships.js";
 import type { Form7206FilingInfo, SelfEmployedHealthPlan } from "./filingInfo.js";
-import { activityCount, planOf, plansByBusiness, type PlanContext } from "./plans.js";
+import {
+  activityCount,
+  k1sWithoutPlan,
+  planOf,
+  plansByBusiness,
+  type PlanContext,
+} from "./plans.js";
 
-/* Schedule K-1 (Form 1065) box 14, code A: net earnings from self-employment. */
-const PARTNER_EARNINGS_BOX = { box: "14", code: "A" };
-
-/* The partnership K-1s on the return that show box 14 code A earnings (a source of SE income). */
-function partnershipEarningsCount(inputs: ResolverInputs): number {
-  return readK1Facts(inputs.facts).k1s.filter(
-    (k1) =>
-      isPartnershipK1Form(k1.value.form) &&
-      k1.value.boxes.some(
-        (each) =>
-          each.box === PARTNER_EARNINGS_BOX.box &&
-          each.code === PARTNER_EARNINGS_BOX.code &&
-          (each.amount ?? 0) !== 0,
-      ),
-  ).length;
-}
-
-function contextOf(inputs: ResolverInputs): PlanContext {
+function contextOf(inputs: ResolverInputs, hasPlan: boolean): PlanContext {
   const status = filingStatusOf(inputs);
   const joint = status === undefined || status === "married_filing_jointly";
   const form2555 = resolve2555Info(inputs);
@@ -39,7 +27,7 @@ function contextOf(inputs: ResolverInputs): PlanContext {
     joint,
     businesses: businessesOnReturn(inputs.facts, joint),
     farms: farmsOnReturn(inputs.facts, joint),
-    partnerEarnings: partnershipEarningsCount(inputs) > 0,
+    partnerK1s: hasPlan ? partnerK1s(inputs) : [],
     form8962Files: resolve8962Info(inputs).mustFile?.["form-8962"]?.value === true,
     form2555Files: form2555.mustFile?.["form-2555"]?.value === true,
     form2555Filers: form2555.form2555Filers ?? [],
@@ -72,7 +60,7 @@ function mustUseForm(
   plans: SelfEmployedHealthPlan[],
   facts: SelfEmployedHealthPlanFact[],
 ) {
-  const sources = activityCount(ctx) + partnershipEarningsCount(ctx.inputs);
+  const sources = activityCount(ctx);
   const longTermCare = facts.some((fact) =>
     (fact.value.longTermCare ?? []).some((each) => each.premiumsPaid > 0),
   );
@@ -95,7 +83,7 @@ function mustUseForm(
  */
 export function resolve7206Info(inputs: ResolverInputs): Form7206FilingInfo {
   const facts = getSelfEmployedHealthPlanFacts(inputs.facts);
-  const ctx = contextOf(inputs);
+  const ctx = contextOf(inputs, facts.length > 0);
   const planFacts = facts.map((fact) => planOf(ctx, fact));
   const required = facts.length > 0 && mustUseForm(ctx, planFacts, facts);
   const plans = plansByBusiness(planFacts);
@@ -113,5 +101,6 @@ export function resolve7206Info(inputs: ResolverInputs): Form7206FilingInfo {
     mustFile: { "form-7206": mustFile },
     form7206Plans: plans.length > 0 ? plans : undefined,
     form7206Line5: plans[0]?.line5,
+    form7206K1sWithoutPlan: k1sWithoutPlan(inputs),
   };
 }

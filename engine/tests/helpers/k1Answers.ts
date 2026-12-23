@@ -7,6 +7,7 @@
 
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  k1EntityIdOf,
   makeAtRiskFactKey,
   makeForm8949BoxDecisionKey,
   makeStockBasisFactKey,
@@ -75,6 +76,9 @@ const PAPER: Partial<Record<K1AnswerField, unknown>> = {
   foreignIncome: { grossIncome: 9000, country: "France", incomeKind: "dividends" },
 };
 
+/* A health plan names the K-1 it is under: the key goes in when the question is answered. */
+const HEALTH_PLAN = "se_health_plan.";
+
 const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unknown]> = [
   [
     "general_business_credit.k1_research.",
@@ -97,6 +101,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
       unusedCreditsFromAdditions: 0,
     },
   ],
+  [HEALTH_PLAN, "health_coverage", { description: "The partnership's plan", healthPremiums: 700 }],
   ["pass_through.", "k1", false],
   ["investment_income.", "investment_income", 0],
   ["business_property_sale.", "other", 0],
@@ -223,10 +228,15 @@ export function answer(answers: Answers, entityId: string, question: K1Question,
   if (fields[0] === "whole_fact") {
     const whole = WHOLE_FACTS.find(([prefix]) => factKey.startsWith(prefix));
     if (whole === undefined) throw new Error(`no test answer for ${factKey}`);
+    const k1Key = answers.facts.find(({ key }) => k1EntityIdOf(key) === entityId)?.key;
+    const under =
+      whole[0] === HEALTH_PLAN
+        ? { establishedUnder: { kind: "partnership", factKey: k1Key } }
+        : undefined;
     put({
       key: factKey,
       category: whole[1],
-      value: isRecord(whole[2]) ? withEarlier(whole[2], value) : whole[2],
+      value: isRecord(whole[2]) ? withEarlier({ ...whole[2], ...under }, value) : whole[2],
     });
   } else if (
     factKey.startsWith(makeStockBasisFactKey("")) ||

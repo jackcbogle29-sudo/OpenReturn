@@ -25,6 +25,7 @@ import type { QbiBusiness, QbiFilingInfo } from "./filingInfo.js";
 import { withForm4797 } from "./form4797.js";
 import { withHealthPlanGaps } from "./healthInsurance.js";
 import { qbiIncomeMayExceedThreshold } from "./incomeBound.js";
+import { withOwnerDeductionParts } from "./ownerDeductions.js";
 import {
   carriedPassiveLossNeedsAnswer,
   hasActivityIncome,
@@ -409,7 +410,7 @@ export function qbiBusinesses(inputs: ResolverInputs): {
                   qualifiedPropertyUbia: value.qualifiedPropertyUbia,
                 })),
               ...farmQbi,
-              ...passThroughQbi,
+              ...withOwnerDeductionParts(inputs, passThroughQbi),
             ]),
           ]),
         ),

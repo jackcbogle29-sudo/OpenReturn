@@ -40,7 +40,10 @@ export interface Schedule1FilingInfo
     >,
     Pick<Form461FilingInfo, "form461">,
     Pick<Form4684FilingInfo, "form4684SectionB">,
-    Pick<Form7206FilingInfo, "form7206Plans" | "form7206Line5" | "form2555Filers">,
+    Pick<
+      Form7206FilingInfo,
+      "form7206Plans" | "form7206Line5" | "form7206K1sWithoutPlan" | "form2555Filers"
+    >,
     Pick<Form982FilingInfo, "canceledDebtIncome" | "canceledDebtGap" | "canceledDebtWaits">,
     Pick<ScheduleSEFilingInfo, "scheduleSEPeople"> {
   /** Line 14 with its box: Armed Forces storage fees claimed with no Form 3903, cents kept. */

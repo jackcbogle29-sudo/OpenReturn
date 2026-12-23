@@ -19,9 +19,9 @@ export interface SelfEmployedHealthPlan {
   businessKey: string;
   owner: "taxpayer" | "spouse";
   premiums: PremiumLines;
-  /* Line 4, whole dollars; undefined while the business's line 31 or the farm's line 34 waits. */
+  /* Line 4, whole dollars; undefined while the business's line 31, the farm's line 34 or the K-1 waits. */
   line4?: number;
-  /* Line 5, whole dollars: the plan owner's Schedule C and F profits; undefined while one waits. */
+  /* Line 5, whole dollars: the plan owner's Schedule C, F and partnership profits; undefined while one waits. */
   line5?: number;
   /* Line 11, whole dollars: W-2 box 5 from the S corporation. */
   line11?: number;
@@ -39,8 +39,10 @@ export interface Form7206FilingInfo
     Pick<ScheduleSEFilingInfo, "scheduleSEPeople" | "scheduleSECopyIndex"> {
   /* Every plan, in fact order; undefined with none. Each is one Form 7206 when the form files. */
   form7206Plans?: SelfEmployedHealthPlan[];
-  /* Line 5: the taxpayer's Schedule C and F profits, whole dollars; undefined while one waits. */
+  /* Line 5 of the first plan, whole dollars; undefined while a profit waits. */
   form7206Line5?: number;
+  /* The K-1s with premiums the partnership paid (box 13 code M) and no plan fact yet (plans.ts). */
+  form7206K1sWithoutPlan?: string[];
   /* Which plan this copy is for (renderCopies sets it); absent means the first. */
   form7206CopyIndex?: number;
 }

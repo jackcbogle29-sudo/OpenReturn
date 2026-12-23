@@ -110,6 +110,7 @@ type QbiInfo = Pick<
   | "mustFile"
   | "form7206Plans"
   | "form7206Line5"
+  | "form7206K1sWithoutPlan"
   | "form2555Filers"
   | "schedule1A"
   | "scheduleSEPeople"
@@ -179,6 +180,30 @@ export function businessQbi(
   );
 }
 
+/*
+ * One row of a K-1's section 199A statement: its QBI, less what the owner
+ * deducts for that business on their own return (Schedule 1 lines 16 and 17):
+ * "To figure the total amount of QBI, you must consider all items that are
+ * attributable to the trade or business", with the "self-employment health
+ * insurance deduction, and contributions to qualified retirement plans"
+ * (irs-8995-inst-2025::sec::determining-your-qualified-business::b01). A plan of
+ * an S corporation's shareholder is under its W-2, so it is not here
+ * (healthInsurance.ts).
+ */
+function statementRowQbi(
+  form: Record<string, unknown>,
+  info: QbiInfo,
+  business: QbiBusiness,
+): number | undefined {
+  const healthInsurance = healthDeductionOfBusiness(business.factKey, form, info);
+  if (business.statementQbi === undefined || healthInsurance === undefined) return undefined;
+  return (
+    business.statementQbi -
+    (business.retirementPlanDeduction ?? 0) -
+    healthInsurance * (business.ownerDeductionPart ?? 1)
+  );
+}
+
 /* The first business whose QBI is a gap: its reason, for the lines that add QBI. */
 export function qbiGapOf(businesses: readonly QbiBusiness[] | undefined): string | undefined {
   return businesses?.find((business) => business.qbiGap !== undefined)?.qbiGap;
@@ -238,9 +263,8 @@ export function rentalQbi(
 /*
  * One trade or business's QBI, unrounded: a Schedule C business's (businessQbi),
  * a QBI rental's (rentalQbi, plus Form 4797's ordinary gain or loss on its
- * property), a farm rental's (its Form 4835 line 32 or 34c), or a K-1's statement amount: the statement gives the QBI, and an S
- * corporation's income bears no SE tax
- * (irs-1120sk1-inst-2025::sec::general-instructions::b01). Undefined while it waits.
+ * property), a farm rental's (its Form 4835 line 32 or 34c), or a row of a K-1's
+ * statement (statementRowQbi). Undefined while it waits.
  * Before Form 461: qbiOf (excessBusinessLoss.ts) takes off a loss it holds back.
  */
 export function qbiBeforeExcessBusinessLoss(
@@ -250,11 +274,7 @@ export function qbiBeforeExcessBusinessLoss(
 ): number | undefined {
   if (business.qbiGap) return undefined;
   if (business.kind === "business") return businessQbi(form, info, business);
-  if (business.kind === "passThrough") {
-    return business.statementQbi === undefined
-      ? undefined
-      : business.statementQbi - (business.retirementPlanDeduction ?? 0);
-  }
+  if (business.kind === "passThrough") return statementRowQbi(form, info, business);
   if (business.form4797Waits) return undefined;
   if (isFarmRental(business)) return business.farmRentalQbi;
   if (business.scheduleEColumn === undefined) return undefined;

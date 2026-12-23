@@ -228,7 +228,7 @@ describe("Line 11: a plan under an S corporation", () => {
 });
 
 describe("Cases the engine does not figure", () => {
-  it("a partnership plan: lines and Schedule 1 line 17 are gaps", () => {
+  it("a plan under a K-1 that is not on the return: line 14 and Schedule 1 line 17 are gaps", () => {
     const run = evaluate([
       plan("partner", { establishedUnder: { kind: "partnership", factKey: "k1.1065.any" } }),
     ]);

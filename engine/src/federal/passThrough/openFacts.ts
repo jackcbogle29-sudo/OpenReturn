@@ -16,7 +16,8 @@ import { kindMissing } from "./statementItems.js";
 /*
  * The routes that do not read the K-1's amount, or that report a missing one
  * themselves: a statement's own fields (qbi), nothing (no_line), the Form 7203
- * answers (basisAnswers.ts), and the gaps of Forms 3800 and 8990.
+ * answers (basisAnswers.ts), the gaps of Forms 3800 and 8990, and the owner's
+ * health plan fact (schedule_1_line_17).
  */
 const NO_AMOUNT_READ: ReadonlyArray<Route> = [
   "qbi",
@@ -24,6 +25,7 @@ const NO_AMOUNT_READ: ReadonlyArray<Route> = [
   "form_7203",
   "form_3800",
   "form_8990",
+  "schedule_1_line_17",
 ];
 
 /*

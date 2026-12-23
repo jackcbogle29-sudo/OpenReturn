@@ -122,7 +122,7 @@ describe("every row of the three K-1 box tables is routed or reported", () => {
 
 describe("no row printed STMT with no amount is read as 0", () => {
   /* The routes with no line that reads the amount, or whose form asks or reports the gap itself. */
-  const NOT_READ = ["qbi", "no_line", "form_7203", "form_3800", "form_8990"];
+  const NOT_READ = ["qbi", "no_line", "form_7203", "form_3800", "form_8990", "schedule_1_line_17"];
 
   it.each(cases)("$name", ({ form, row }) => {
     const [routed] = routeEntities([entityFor(form, row, undefined)], CONTEXT);
@@ -273,6 +273,7 @@ describe("the box tables", () => {
       "1065 box 13 code H (investment_interest_expense)",
       "1065 box 13 code I (royalty_deduction)",
       "1065 box 13 code K (excess_business_interest_expense)",
+      "1065 box 13 code M (medical_insurance)",
       "1065 box 13 code AE (nondeductible_portfolio_deduction)",
       "1065 box 14 code A (self_employment_earnings)",
       "1065 box 14 code B (gross_farming_fishing_income)",

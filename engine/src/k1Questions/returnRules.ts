@@ -11,6 +11,7 @@ import {
   k1EntityIdOf,
   makeK1BiodieselCreditKey,
   makeK1LowIncomeHousingRecaptureFactKey,
+  makeSelfEmployedHealthPlanFactKey,
   NET_INVESTMENT_INCOME_KEYS,
   SECTION_1231_KEYS,
   type BusinessInterestLimitFactValue,
@@ -37,6 +38,9 @@ const isForeignPartnership = ({ entity: { k1 } }: K1Case) =>
 
 const recaptureKey = (kind: "section_42j5" | "other") => (k1: K1Case) =>
   makeK1LowIncomeHousingRecaptureFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key, kind);
+
+const healthPlanKey = (k1: K1Case) =>
+  makeSelfEmployedHealthPlanFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key);
 
 const RECAPTURE =
   "The K-1 takes back part of a low-income housing credit from earlier years. For the building it names: its address, its identification number (BIN) and the date it was placed in service, the credit you got from it in each earlier year, and any part of those credits that you could not use. The statement and your K-1s of those years show them.";
@@ -68,6 +72,11 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofK1Fact(recaptureKey("section_42j5"), () => true, RECAPTURE),
   ofK1Fact(recaptureKey("other"), () => true, RECAPTURE),
+  ofK1Fact(
+    healthPlanKey,
+    (k1) => has(k1, "medical_insurance"),
+    "Box 13 code M says that the partnership paid for your health insurance. Take the premiums for 2025, and leave out each month in which you could have joined a health plan that an employer helps to pay for: yours, your spouse's, or that of a covered child or dependent. What is left? 0 if you could all year. Was the insurance bought on the Marketplace (Form 1095-A)?",
+  ),
   ofReturn(
     FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
     isForeignPartnership,

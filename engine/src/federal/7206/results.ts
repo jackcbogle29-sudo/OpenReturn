@@ -18,6 +18,7 @@ export type Form7206ResultInfo = BaseFilingInfo &
     Form7206FilingInfo,
     | "form7206Plans"
     | "form7206Line5"
+    | "form7206K1sWithoutPlan"
     | "form2555Filers"
     | "scheduleSEPeople"
     | "scheduleSECopyIndex"
@@ -132,18 +133,20 @@ function deductionOf(
 /*
  * Schedule 1 line 17: line 14 of every Form 7206, or the Form 1040 worksheet's
  * line 3 when no form is required, which the same arithmetic gives
- * (resolveInfo.ts). Blank with no plan.
+ * (resolveInfo.ts). Blank with no plan, and while a K-1's premiums wait for one.
  */
 export function selfEmployedHealthDeduction(
   form: ReturnAccessor,
   info: Form7206ResultInfo,
 ): Result<number> {
   const plans = info.form7206Plans ?? [];
-  return plans.length === 0 ? undefined : deductionOf(plans, form, info);
+  const figured = plans.length === 0 ? undefined : deductionOf(plans, form, info);
+  const waits = (info.form7206K1sWithoutPlan ?? []).length > 0;
+  return waits && !isGap(figured) ? undefined : figured;
 }
 
 /*
- * The deduction of the plans under one business or farm, for its QBI: "the
+ * The deduction of the plans under one business, farm or partnership, for its QBI: "the
  * self-employment health insurance deduction" is an item attributable to the
  * trade or business (irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b15).
  * 0 with no plan; undefined while one waits or is a gap (the QBI resolver
@@ -155,6 +158,7 @@ export function healthDeductionOfBusiness(
   info: Form7206ResultInfo,
 ): number | undefined {
   const plans = (info.form7206Plans ?? []).filter((plan) => plan.businessKey === businessKey);
+  if (info.form7206K1sWithoutPlan?.includes(businessKey)) return undefined;
   if (plans.length === 0) return 0;
   const total = deductionOf(plans, form, info);
   return typeof total === "number" ? total : undefined;

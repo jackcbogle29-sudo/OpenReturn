@@ -155,7 +155,7 @@ const BOXES_12_AND_13: BoxTable = [
   // box-13-other-deductions::b11; the statement's kind decides the type (statementItems.ts)
   coded("13", "L", "portfolio_deduction", "Deductions—portfolio income (other)", "portfolio_other"),
   // box-13-other-deductions::b12
-  deduction("M", "Amounts paid for medical insurance", "medical_insurance"),
+  coded("13", "M", "medical_insurance", "Amounts paid for medical insurance"),
   // box-13-other-deductions::b12
   deduction("N", "Educational assistance benefits", "educational_assistance"),
   // box-13-other-deductions::b12

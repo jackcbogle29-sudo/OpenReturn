@@ -52,6 +52,12 @@ export interface QbiBusiness {
    * Undefined while a gross income waits, and for a rental or a K-1.
    */
   selfEmploymentShare?: number;
+  /*
+   * The part of the owner's own deductions for a K-1 (Form 7206 line 14) that
+   * this row carries, 0 to 1 (qbi/ownerDeductions.ts); undefined for the K-1's
+   * only row, which carries all of them.
+   */
+  ownerDeductionPart?: number;
   /* Schedule 1 line 16 (self-employed plan contributions) this business's QBI takes off, cents kept. */
   retirementPlanDeduction?: number;
   /* Why the engine does not figure this business's QBI, or undefined. */
@@ -87,7 +93,10 @@ export interface QbiFilingInfo
   extends
     BaseFilingInfo,
     Pick<Form461FilingInfo, "form461">,
-    Pick<Form7206FilingInfo, "form7206Plans" | "form7206Line5" | "form2555Filers">,
+    Pick<
+      Form7206FilingInfo,
+      "form7206Plans" | "form7206Line5" | "form7206K1sWithoutPlan" | "form2555Filers"
+    >,
     Pick<Schedule1AFilingInfo, "schedule1A">,
     Pick<ScheduleSEFilingInfo, "scheduleSEPeople"> {
   /** Form 8995 line 6, Form 8995-A line 28: 1099-DIV box 5 and K-1 section 199A dividends, cents kept. */

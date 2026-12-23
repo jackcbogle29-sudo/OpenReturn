@@ -60,7 +60,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "Other income in 1065 box 11 codes D, F, I to K, P, Q and S or 1120-S box 10 codes D to G, I to K and S, and a net casualty loss (code B)",
   },
   {
-    item: "Other deductions in 1065 box 13 codes J, M to P, R, S and V to AD, or 1120-S box 12 codes J, M, O and W to AC",
+    item: "Other deductions in 1065 box 13 codes J, N to P, R, S and V to AD, or 1120-S box 12 codes J, M, O and W to AC",
   },
   {
     item: "Alternative minimum tax items (1065 box 17, 1120-S box 15)",
