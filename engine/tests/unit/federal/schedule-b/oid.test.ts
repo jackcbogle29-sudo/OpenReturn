@@ -12,6 +12,7 @@ import {
   BOND_PREMIUM_ELECTION_KEY,
   caScheduleCaAdditionKey,
   FOREIGN_TAX_CREDIT_KEYS,
+  makeDividendFactKey,
   makeInterestFactKey,
   makeOidFactKey,
   makeTaxableOidKey,
@@ -20,6 +21,7 @@ import {
   type OidBoxes,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
+import { MORE_PAYERS_GAP } from "../../../../src/federal/schedule-b/bindings.js";
 import { PREMIUM_OVER_INTEREST_GAP } from "../../../../src/federal/schedule-b/bondPremium.js";
 import { OID_LOSS_GAP } from "../../../../src/incomeForForms.js";
 import { isGap, scenarioHarness } from "../../../helpers/scenarioHarness.js";
@@ -115,6 +117,49 @@ describe("Schedule B line 1", () => {
     ]);
     expect(value("form-1040", "line.2b")).toBe(102);
     expect(value("schedule-ca", "0.line.2b_subtractions")).toBe(102);
+  });
+});
+
+describe("more payers than line 1 has rows (general-instructions::b01, b02)", () => {
+  const banks = (count: number) =>
+    Array.from({ length: count }, (_, index) => form1099Int(`${index + 1}`, { box1: 200.4 }));
+  const adjusted = [oid("cobalt", "cd", { box1: 500, box6: 10 }), asPrinted(true)];
+
+  it("two payers share a row, each with its amount; the subtotal and the adjustment keep theirs", () => {
+    const { rows, value } = run(...banks(12), ...adjusted);
+    expect(rows).toHaveLength(14);
+    expect(rows.slice(10)).toEqual([
+      ["Payer 11", 200],
+      ["Payer 12 200; Payer cobalt 500", 700],
+      ["Subtotal", 2905],
+      ["OID Adjustment", 10],
+    ]);
+    expect(value("schedule-b", LINE_2)).toBe(2895);
+  });
+
+  it("every row holds two or three when there are many", () => {
+    const { rows, value } = run(...banks(30), ...adjusted);
+    expect(rows).toHaveLength(14);
+    expect(rows[0]).toEqual(["Payer 1 200; Payer 2 200", 401]);
+    expect(rows[11]).toEqual(["Payer 29 200; Payer 30 200; Payer cobalt 500", 901]);
+    expect(value("schedule-b", LINE_2)).toBe(6502);
+  });
+
+  it("names too long for a row are a named gap, and the total still counts them", () => {
+    const { reason, value } = run(...banks(150));
+    expect(reason("schedule-b", "0.line.1_payer_name_14")).toBe(MORE_PAYERS_GAP);
+    expect(value("schedule-b", "0.line.1_amount_14")).toBe(2204);
+    expect(value("form-1040", "line.2b")).toBe(30060);
+  });
+
+  it("line 5 the same", () => {
+    const funds = Array.from({ length: 16 }, (_, index) =>
+      income(makeDividendFactKey(`${index + 1}`), { payerName: `Fund ${index + 1}`, box1a: 100 }),
+    );
+    const { value } = run(...funds);
+    expect(value("schedule-b", "0.line.5_payer_name_14")).toBe("Fund 14");
+    expect(value("schedule-b", "0.line.5_payer_name_15")).toBe("Fund 15 100; Fund 16 100");
+    expect(value("schedule-b", "0.line.5_amount_15")).toBe(200);
   });
 });
 
