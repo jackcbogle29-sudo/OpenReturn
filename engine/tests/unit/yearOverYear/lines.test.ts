@@ -2,14 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 import { makeMarketplaceCoverageFactKey, makePartnershipK1FactKey } from "../../../src/facts";
-import { yearOverYear } from "../../../src/yearOverYear/evaluate";
 import { LINE_RULES } from "../../../src/yearOverYear/lines";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
+import { asked, check, type TwoYears } from "../../helpers/twoYears";
 
-const asked = (years: TwoYears): string[] =>
-  yearOverYear(twoYears(years)).questions.flatMap(({ ids }) => ids);
-const notes = (years: TwoYears): string[] =>
-  yearOverYear(twoYears(years)).notes.map(({ id }) => id);
+const notes = (years: TwoYears): string[] => check(years).notes.map(({ id }) => id);
 
 type LastForm = keyof NonNullable<TwoYears["last"]>;
 
@@ -108,7 +104,7 @@ describe("a line that fell", () => {
       facts: [["deductions", "charitable.cash", gifts]],
       info: { useItemizedDeductions: true },
     });
-    const { questions, notes: seen } = yearOverYear(twoYears(years(200)));
+    const { questions, notes: seen } = check(years(200));
     expect(questions).toEqual([]);
     expect(seen.map(({ text }) => text)).toContain(
       "Gifts to charity by cash, check or card: $18,000 in 2024, $200 in 2025. Not asked: an " +
@@ -156,7 +152,7 @@ describe("a line that fell", () => {
         .slice(0, count)
         .map((quarter) => ["estimated_payments", `estimated_tax.payment.q${quarter}`, {}]),
     });
-    const [question] = yearOverYear(twoYears(years(3, 75_000))).questions;
+    const [question] = check(years(3, 75_000)).questions;
     expect(question).toEqual({
       ids: ["line.estimated_tax"],
       ask:
@@ -230,7 +226,7 @@ describe("a line that fell", () => {
       lines: { "form-1040.line.1z": wages, "form-1040.line.25d": withheld },
     });
     expect(asked(years(60_000, 5_000))).toEqual(["line.wages"]);
-    const [question] = yearOverYear(twoYears(years(100_000, 5_000))).questions;
+    const [question] = check(years(100_000, 5_000)).questions;
     expect(question!.ask).toBe(
       "Your 2025 forms show $5,000 of federal tax withheld. At the 2024 rate it would be about " +
         "$20,000. Is box 2 of your W-2 right, and box 4 of any Form 1099-R?",

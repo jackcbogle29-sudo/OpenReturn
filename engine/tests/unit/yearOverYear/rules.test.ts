@@ -1,11 +1,7 @@
 /* The household, the carryovers and the notes: each rule asks, and each reason to stay quiet holds. */
 
 import { describe, expect, it } from "vitest";
-import { yearOverYear } from "../../../src/yearOverYear/evaluate";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
-
-const asked = (years: TwoYears): string[] =>
-  yearOverYear(twoYears(years)).questions.flatMap(({ ids }) => ids);
+import { asked, check, type TwoYears } from "../../helpers/twoYears";
 
 describe("the household", () => {
   const address = (state: string) => ({ form1040: { address: { state } } });
@@ -109,7 +105,7 @@ describe("notes", () => {
         ],
       ],
     };
-    const result = yearOverYear(twoYears(years));
+    const result = check(years);
     expect(result.questions).toEqual([]);
     expect(result.notes.map(({ id }) => id)).toEqual([
       "note.deduction_method",
@@ -128,7 +124,7 @@ describe("notes", () => {
       ...rest,
     });
     const told = (one: TwoYears) =>
-      yearOverYear(twoYears(one)).notes.filter(({ id }) => id === "note.community_property");
+      check(one).notes.filter(({ id }) => id === "note.community_property");
     expect(told(years("CA")).map(({ text }) => text)).toEqual([
       "The 2024 return was joint, one of the two is not on this one, and California is a community " +
         "property state: each is taxed on half of what both earned until the community ended (Form " +

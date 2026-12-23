@@ -1,24 +1,7 @@
 /* What is not compared, and the reason it gives. */
 
 import { describe, expect, it } from "vitest";
-import { makeYearOverYearAnswerKey } from "../../../src/facts";
-import { yearOverYear } from "../../../src/yearOverYear/evaluate";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
-
-const check = (years: TwoYears) => yearOverYear(twoYears(years));
-const asked = (years: TwoYears): string[] => check(years).questions.flatMap(({ ids }) => ids);
-
-const answer = (
-  id: string,
-  prior: number | null,
-  current: number | null,
-  outcome = "expected",
-): [string, string, unknown, string] => [
-  "other",
-  makeYearOverYearAnswerKey(id),
-  { outcome, prior, current },
-  "Did it end? The taxpayer said: yes",
-];
+import { answer, asked, check, type TwoYears } from "../../helpers/twoYears";
 
 describe("two years that are not compared", () => {
   it("asks nothing with no return on file", () => {

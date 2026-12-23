@@ -114,7 +114,7 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
 
 /* useLines: last year's amounts can be compared with this year's. */
 export function explainedChanges(last: LastYear, now: ThisYear, useLines: boolean): Note[] {
-  const text = `The ${last.year} return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.`;
+  const text = `The ${last.year} return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.${last.filers === "widowed" ? ` No job of ${last.year} is asked about: it may have been the late spouse's.` : ""}`;
   return [
     ...(last.isSplit ? [{ id: "note.status", text }] : []),
     ...communityEnded(last, now),

@@ -2,11 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { makePartnershipK1FactKey } from "../../../src/facts";
-import { yearOverYear } from "../../../src/yearOverYear/evaluate";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
-
-const asked = (years: TwoYears): string[] =>
-  yearOverYear(twoYears(years)).questions.flatMap(({ ids }) => ids);
+import { asked, check, type TwoYears } from "../../helpers/twoYears";
 
 const w2 = (name: string, box1: number, ein = "00-0000101"): [string, string, unknown] => [
   "wages",
@@ -39,7 +35,7 @@ describe("who paid the taxpayer", () => {
         ],
       },
     };
-    const result = yearOverYear(twoYears(years));
+    const result = check(years);
     expect(result.questions.map(({ ids }) => ids)).toEqual([
       ["form.investment.first-prairie-bank"],
     ]);
@@ -183,7 +179,7 @@ describe("who paid the taxpayer", () => {
     });
     expect(asked(years(82_000))).toEqual(["form.wages.pocket-schools.fell"]);
     expect(asked(years(82_001))).toEqual([]);
-    expect(yearOverYear(twoYears(years(70_000))).questions[0]!.ask).toBe(
+    expect(check(years(70_000)).questions[0]!.ask).toBe(
       "The 2025 forms from Pocket Schools ($83,000 of wages on 2 forms in 2024, $70,000 in " +
         "2025) show less than last year. Is there another form from them?",
     );
@@ -238,21 +234,19 @@ describe("who paid the taxpayer", () => {
     expect(forms(w2("Old Mill Paper", 60_000, "00-0000102"))).toEqual(["form.wages.old-mill"]);
     /* A new EIN from May: both forms are the one employer's, and neither is new. */
     const second = ["wages", "employer.b", w2("Old Mill", 40_000, "00-0000102")[2]] as const;
-    const { checklist, questions } = yearOverYear(
-      twoYears({
-        last: {
-          form1040: { lines: { line1z: 90_000 } },
-          recurringSources: {
-            w2Employers: [
-              { name: "Old Mill", amount: 60_000, ein: "00-0000101" },
-              { name: "Pocket Schools", amount: 30_000 },
-            ],
-          },
+    const { checklist, questions } = check({
+      last: {
+        form1040: { lines: { line1z: 90_000 } },
+        recurringSources: {
+          w2Employers: [
+            { name: "Old Mill", amount: 60_000, ein: "00-0000101" },
+            { name: "Pocket Schools", amount: 30_000 },
+          ],
         },
-        lines,
-        facts: [w2("Old Mill", 20_000), [...second]],
-      }),
-    );
+      },
+      lines,
+      facts: [w2("Old Mill", 20_000), [...second]],
+    });
     expect(checklist.map(({ status }) => status)).toEqual(["in", "waiting"]);
     expect(questions[0]!.ask).not.toContain("new in 2025");
   });
@@ -266,7 +260,7 @@ describe("who paid the taxpayer", () => {
       lines: { "form-1040.line.2b": 1_200 },
       info: { interestPayers: [interest(name, 1_200)] },
     });
-    const { questions, checklist } = yearOverYear(twoYears(years("Crestline")));
+    const { questions, checklist } = check(years("Crestline"));
     expect(questions[0]!.ask).toContain("had Tidewater Savings (interest), and no 2025 form");
     expect(checklist[0]).toMatchObject({ status: "waiting", amount: null });
     expect(asked(years("Tidewater Savings"))).toEqual([]);
@@ -277,7 +271,7 @@ describe("who paid the taxpayer", () => {
       form1040: { filingStatus: "married_filing_jointly", lines: { line1z: 96_000 } },
       recurringSources: { w2Employers: [{ name: "Lakeside Dental", amount: 96_000 }] },
     };
-    const [question] = yearOverYear(twoYears({ last })).questions;
+    const [question] = check({ last }).questions;
     expect(question!.ask).toMatch(/say if any of this was your spouse's and not yours\.$/);
   });
 
@@ -287,8 +281,9 @@ describe("who paid the taxpayer", () => {
       recurringSources: { w2Employers: [{ name: "Lakeside Dental", amount: 96_000 }] },
     };
     const info = { filingStatus: "qualifying_surviving_spouse" } as TwoYears["info"];
-    const { questions, checklist } = yearOverYear(twoYears({ last, info }));
+    const { questions, checklist, notes } = check({ last, info });
     expect(questions).toEqual([]);
+    expect(notes[0]!.text).toContain("No job of 2024 is asked about");
     expect(checklist).toMatchObject([
       {
         status: "not_expected",
@@ -301,7 +296,7 @@ describe("who paid the taxpayer", () => {
     const last = {
       recurringSources: { childcareProviders: [{ name: "Oak Day Camp", amount: 900 }] },
     };
-    expect(yearOverYear(twoYears({ last })).questions[0]!.ask).toBe(
+    expect(check({ last }).questions[0]!.ask).toBe(
       "In 2024 you paid Oak Day Camp ($900 of child care), and nothing is here for 2025. Did you " +
         "pay them in 2025?",
     );
@@ -310,7 +305,7 @@ describe("who paid the taxpayer", () => {
   it("asks once about a nanny, who is a care provider and a household employee", () => {
     const childcareProviders = [{ name: "Hattie Brindlemoor", amount: 18_000 }];
     const last = { recurringSources: { childcareProviders, hasHouseholdEmployee: true } };
-    expect(yearOverYear(twoYears({ last })).questions).toEqual([
+    expect(check({ last }).questions).toEqual([
       {
         ids: ["form.childcare.hattie-brindlemoor", "household.employee"],
         ask:
@@ -354,7 +349,7 @@ describe("who paid the taxpayer", () => {
       },
     ],
   ])("does not ask about %s", (_what, years) => {
-    const result = yearOverYear(twoYears(years));
+    const result = check(years);
     expect(result.questions).toEqual([]);
     expect(result.checklist.map(({ status }) => status)).toEqual(["not_expected"]);
   });
@@ -370,7 +365,7 @@ describe("who paid the taxpayer", () => {
     const facts: TwoYears["facts"] = [
       ["other", "business_property_sale.truck", { kind: "section_1245" }],
     ];
-    const { questions } = yearOverYear(twoYears({ last, facts }));
+    const { questions } = check({ last, facts });
     expect(questions).toHaveLength(1);
     expect(questions[0]!.ids).toEqual([
       "form.rental.12-oak-street",

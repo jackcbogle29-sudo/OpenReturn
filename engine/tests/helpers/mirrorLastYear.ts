@@ -81,15 +81,7 @@ const SCHEDULE_A = {
   line17: "0.line.17_total_itemized_deductions",
 };
 
-export interface MirrorOptions {
-  /* The packet holds the Form W-2 and 1099-R copies: Form 1040 alone names no payer. */
-  namesEmployers?: boolean;
-}
-
-export function mirrorLastYear(
-  { facts, forms, filingInfo }: EvaluatedScenario,
-  { namesEmployers = true }: MirrorOptions = {},
-): TaxFactRow[] {
+export function mirrorLastYear({ facts, forms, filingInfo }: EvaluatedScenario): TaxFactRow[] {
   const linesOf = (formId: string, ids: Record<string, string>): Record<string, number> => {
     const results = new Map(
       forms.get(formId)?.fields.map(({ fieldId, result }) => [fieldId, result]) ?? [],
@@ -145,16 +137,12 @@ export function mirrorLastYear(
       childcareProviders: getDependentCareProviderFacts(facts).map(({ provider }) =>
         payer(provider.name, provider.amountPaid),
       ),
-      ...(namesEmployers
-        ? {
-            w2Employers: values<W2FactValue>(isW2FactKey).map((w2) =>
-              payer(w2.employerName, w2.box1, w2.employerEin),
-            ),
-            retirementPayers: values<RetirementDistributionFactValue>(
-              isRetirementDistributionFactKey,
-            ).map((form) => payer(form.payerName, sum(form.box1), form.payerTin)),
-          }
-        : {}),
+      w2Employers: values<W2FactValue>(isW2FactKey).map((w2) =>
+        payer(w2.employerName, w2.box1, w2.employerEin),
+      ),
+      retirementPayers: values<RetirementDistributionFactValue>(
+        isRetirementDistributionFactKey,
+      ).map((form) => payer(form.payerName, sum(form.box1), form.payerTin)),
       hasHouseholdEmployee: facts.some(({ category }) => category === "household_employment"),
       hasForeignAccounts: filingInfo.hasForeignFinancialAccount === true,
     },

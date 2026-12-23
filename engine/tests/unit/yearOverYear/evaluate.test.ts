@@ -4,22 +4,7 @@ import { describe, expect, it } from "vitest";
 import { JOINT_SPLIT_ITEM_ID, makeYearOverYearAnswerKey } from "../../../src/facts";
 import { yearOverYear, yearOverYearItems } from "../../../src/yearOverYear/evaluate";
 import { LINE_RULES } from "../../../src/yearOverYear/lines";
-import { notSure, twoYears, type TwoYears } from "../../helpers/twoYears";
-
-const check = (years: TwoYears) => yearOverYear(twoYears(years));
-const asked = (years: TwoYears): string[] => check(years).questions.flatMap(({ ids }) => ids);
-
-const answer = (
-  id: string,
-  prior: number | null,
-  current: number | null,
-  outcome = "expected",
-): [string, string, unknown, string] => [
-  "other",
-  makeYearOverYearAnswerKey(id),
-  { outcome, prior, current },
-  "Did it end? The taxpayer said: yes",
-];
+import { answer, asked, check, notSure, twoYears, type TwoYears } from "../../helpers/twoYears";
 
 /* Eight causes, from the most tax to the least. */
 const MANY: TwoYears = {
