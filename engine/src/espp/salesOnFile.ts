@@ -96,15 +96,15 @@ export const isStockOf = (employerName: string, { trade }: SaleOnFile): boolean 
 
 /*
  * A sale that no answer names, bought at the purchase's price a share on its
- * date, or on a date that fits it when box 1a names the company: a "none were
- * sold" is then wrong. The next price step is a cent.
+ * date, or on a date that fits it (or none) when box 1a names the company: a
+ * "none were sold" is then wrong. The next price step is a cent.
  */
 const PRICE_TOLERANCE = 0.015;
 
 export function isUnnamedSaleOf({ form }: EsppPurchase, sale: SaleOnFile): boolean {
   const { acquired, sold, shares, basis } = sale;
   const exercised = printedDateIso(form.box2);
-  if (acquired === undefined || sold === undefined || exercised === undefined) return false;
+  if (sold === undefined || exercised === undefined) return false;
   if (!shares || basis === undefined || !near(basis / shares, form.box5, PRICE_TOLERANCE)) {
     return false;
   }

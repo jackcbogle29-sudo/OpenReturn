@@ -302,11 +302,47 @@ describe("an answer that does not fit the documents is asked again", () => {
     expect(none({ dateAcquired: "08/05/23" }).missing).toEqual([]);
   });
 
+  it("'none were sold' with a sale of the company's stock at that price and no date acquired", () => {
+    const none = (sale: Partial<TradeFactValue>) => june({ answer: { sales: [] }, sale, more: [] });
+    for (const dateAcquired of ["VARIOUS", undefined]) {
+      expect(none({ dateAcquired })).toMatchObject(SALES_ASKED);
+      expect(none({ dateAcquired, description: "TIDEWATER INC" }).missing).toEqual([]);
+      expect(none({ dateAcquired, costBasis: 12000 }).missing).toEqual([]);
+      expect(none({ dateAcquired, dateSold: "06/29/23" }).missing).toEqual([]);
+    }
+  });
+
   it("'none were sold' with a sale bought that day at that price", () => {
     expect(june({ answer: { sales: [] } })).toMatchObject(SALES_ASKED);
     const otherStock = june({ answer: { sales: [] }, sale: { costBasis: 12000 }, more: [] });
     expect(otherStock).toMatchObject({ missing: [], incomeWaits: false });
     expect(otherStock.correctBases.size).toBe(0);
+  });
+});
+
+describe("shares of other forms bought within 30 days of a sale", () => {
+  it("leaves out the ones sold before it", () => {
+    /* 200 shares bought December 31; 150 are sold January 6. Vested stock is sold around that day. */
+    const early = { ...marchSale, quantity: 150, dateSold: "01/06/25", costBasis: 7650 };
+    const vested = (id: string, dateSold: string): TradeFactValue => ({
+      ...marchSale,
+      tradeId: id,
+      dateAcquired: "06/15/23",
+      dateSold,
+      costBasis: 0,
+    });
+    const { sharesBoughtNear, missing } = resolveEspp([
+      purchase(DECEMBER_KEY, DECEMBER),
+      trade(early),
+      trade(vested("before", "01/03/25")),
+      trade(vested("after", "01/10/25")),
+      trade(vested("later", "01/31/25")),
+      answer(DECEMBER_KEY, sold("march", 150)),
+      inW2(4350),
+    ]);
+    expect(missing).toEqual([]);
+    const near = ["before", "after", "later"].map((id) => sharesBoughtNear.get(tradeKey(id)));
+    expect(near).toEqual([200, 50, 0]);
   });
 });
 
