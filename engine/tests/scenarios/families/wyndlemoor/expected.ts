@@ -256,6 +256,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-8812.0.line.14_child_tax_credit_and_other_dependents": [
       2200,
+      "taxcalc",
       { cite: `${SCHEDULE_8812}b02`, work: "the smaller of 2,200 and 6,696" },
     ],
   },
