@@ -143,10 +143,10 @@ export function makeCaliforniaBasisFactKey(accountSlug: string, tradeId: string)
 }
 
 /*
- * Whether the taxpayer, their spouse or an IRA got other shares of the same
- * stock within 30 days before or after a sale (a boolean, category
- * capital_gains). Asked when a corrected basis turns the sale into a loss the
- * broker never tested for a wash sale (federal/8949/correctBasis.ts).
+ * How many other shares of the same stock the taxpayer, their spouse or an IRA
+ * got within 30 days before or after a sale (a number of shares, 0 for none,
+ * category capital_gains). Asked when a corrected basis turns the sale into a
+ * loss the broker never tested for a wash sale (federal/8949/washSale.ts).
  */
 const OTHER_SHARES_KEY_START = "capital_gains.other_shares_within_30_days.";
 
@@ -169,6 +169,10 @@ export function isStatedQuantityFact(fact: TaxFactRow): boolean {
 export function printsShareCount(description: string): boolean {
   return /^\d[\d,.]*\s*(sh|shs|shares)\b/i.test(description);
 }
+
+/* The count box 1a prints, for a sale with no quantity of its own. */
+export const printedShareCount = (description: string): number | undefined =>
+  printsShareCount(description) ? parseFloat(description.replaceAll(",", "")) : undefined;
 
 const isCountCharacter = (char: string): boolean =>
   (char >= "0" && char <= "9") || char === "," || char === ".";

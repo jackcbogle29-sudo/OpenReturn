@@ -89,7 +89,9 @@ function boxed(opts: {
   trade?: Partial<TradeFactValue>;
   box?: Form8949Box;
   correct?: number;
-  otherShares?: boolean;
+  otherShares?: number | boolean;
+  /* Other sales on file. */
+  more?: Partial<TradeFactValue>[];
 }) {
   const stated = [
     { key: correctBasisKeyOf(KEY), value: opts.correct },
@@ -99,6 +101,11 @@ function boxed(opts: {
     [
       { key: KEY, category: "investment_income", value: { ...sale, ...opts.trade } },
       ...stated.map((fact) => ({ ...fact, category: "capital_gains" })),
+      ...(opts.more ?? []).map((other, index) => ({
+        key: makeTradeFactKey("harborline", `other-${index}`),
+        category: "investment_income",
+        value: { ...sale, tradeId: `other-${index}`, ...other },
+      })),
     ],
     new Map([[makeForm8949BoxDecisionKey("s-1"), opts.box ?? "partI.boxA"]]),
   );
@@ -131,13 +138,67 @@ describe("partitionTrades with a stated correct basis", () => {
     expect(row.waitsForAnswer).toBe(true);
   });
 
-  it("no other shares: the loss stands; other shares: the row is a gap", () => {
-    const none = boxed({ correct: 1100, otherShares: false });
+  it("no other shares: the loss stands", () => {
+    const none = boxed({ correct: 1100, otherShares: 0 });
     expect(none.asked).toEqual([]);
     expect(none.row.adjustment).toEqual({ code: "B", amount: -200 });
-    const some = boxed({ correct: 1100, otherShares: true });
-    expect(some.asked).toEqual([]);
-    expect(some.row.adjustment?.amountGap).toContain("within 30 days");
+  });
+
+  it("asks how many: a yes, a no and a negative number are no answer", () => {
+    for (const otherShares of [true, false, -10]) {
+      expect(boxed({ correct: 1100, otherShares }).asked).toEqual([OTHER_SHARES]);
+    }
+  });
+
+  it("as many other shares as were sold: codes B and W, and no part of the loss counts", () => {
+    /* $1,000 − $900 + g = 0: g is −$200 of basis and $100 of loss. */
+    for (const otherShares of [10, 25]) {
+      const { row, asked } = boxed({ correct: 1100, otherShares });
+      expect(asked).toEqual([]);
+      expect(row.adjustment).toEqual({ code: "BW", amount: -100 });
+      expect([row.trade.proceeds, row.basis]).toEqual([1000, 900]);
+    }
+    /* Box B: the correct basis in (e), so (g) is the loss alone. A blank box 1e has no code B. */
+    const noncovered = boxed({ correct: 1100, otherShares: 10, box: "partI.boxB" }).row;
+    expect([noncovered.basis, noncovered.adjustment]).toEqual([1100, { code: "BW", amount: 100 }]);
+    const blank = { trade: { costBasis: undefined }, box: "partI.boxB" } as const;
+    expect(boxed({ ...blank, correct: 1100, otherShares: 10 }).row.adjustment).toEqual({
+      code: "W",
+      amount: 100,
+    });
+  });
+
+  it("fewer other shares than were sold, or an unknown count sold: a gap", () => {
+    const gap = (opts: Parameters<typeof boxed>[0]) =>
+      boxed({ correct: 1100, ...opts }).row.adjustment?.amountGap;
+    expect(gap({ otherShares: 9 })).toContain("within 30 days");
+    expect(gap({ otherShares: 10, trade: { quantity: undefined } })).toBeDefined();
+    const printed = { quantity: undefined, description: "10 sh EXAMPLE INC" };
+    expect(gap({ otherShares: 10, trade: printed })).toBeUndefined();
+  });
+
+  it("the same other shares must cover every sale of the stock within 60 days", () => {
+    const amount = (otherShares: number, other: Partial<TradeFactValue>) =>
+      boxed({ correct: 1100, otherShares, more: [other] }).row.adjustment?.amount;
+    const sameDay = { quantity: 6 };
+    expect(amount(15, sameDay)).toBeUndefined();
+    expect(amount(16, sameDay)).toBe(-100);
+    const later = { quantity: 6, dateAcquired: "02/03/25", dateSold: "09/30/25" };
+    expect(amount(10, later)).toBeUndefined();
+    expect(amount(10, { ...later, dateSold: "10/01/25" })).toBe(-100);
+    expect(amount(10, { ...later, description: "OTHER INC" })).toBe(-100);
+  });
+
+  it("other shares sold in the year: a gap, since the loss goes on their basis", () => {
+    const amount = (other: Partial<TradeFactValue>) =>
+      boxed({ correct: 1100, otherShares: 50, more: [{ dateSold: "12/01/25", ...other }] }).row
+        .adjustment?.amount;
+    expect(amount({ dateAcquired: "08/31/25" })).toBeUndefined();
+    expect(amount({ dateAcquired: "09/01/25" })).toBe(-100);
+    expect(amount({ dateAcquired: "07/02/25" })).toBeUndefined();
+    expect(amount({ dateAcquired: "07/01/25" })).toBe(-100);
+    expect(amount({ dateAcquired: "VARIOUS" })).toBeUndefined();
+    expect(amount({ dateAcquired: "VARIOUS", dateSold: "07/01/25" })).toBe(-100);
   });
 
   it("does not ask when the broker saw a loss, when the loss is under 50 cents, or of a digital asset", () => {

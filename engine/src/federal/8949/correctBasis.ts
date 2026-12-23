@@ -6,8 +6,7 @@
  */
 
 import type { Form8949Box, TradeFactValue } from "../../facts/index.js";
-import { roundDollars, sum } from "../../money.js";
-import { isDigitalAssetBox } from "./boxes.js";
+import { sum } from "../../money.js";
 import { BASIS_NOT_REPORTED_BOXES } from "./lines.js";
 
 /* Sales with no Form 1099-B or 1099-DA: no statement shows a basis to correct. */
@@ -23,9 +22,6 @@ const CODES_WITH_NO_AMOUNT = new Set(["C", "M", "T"]);
 
 const NET_OF_CODES_GAP =
   "The basis of this sale needs a correction (code B), and the sale has another column (f) code with an amount of its own. A wash sale loss changes with the basis, and the engine does not figure the net of the two.";
-
-const WASH_SALE_GAP =
-  "With its correct basis this sale is a loss, and other shares of the same stock were acquired within 30 days before or after it. The engine does not figure how much of a wash sale loss is not allowed.";
 
 /*
  * With the basis reported to the IRS (box A, D, G or J): "enter the basis shown
@@ -63,27 +59,3 @@ export function withCorrectBasis(
     ? { ...withoutB, ...code, costBasis: correct, adjustmentAmount: 0 }
     : { ...withoutB, ...code, adjustmentAmount: sum(shown, -correct) };
 }
-
-/*
- * Whether the correct basis turns the sale into a loss that the broker's own
- * figures did not show, so the broker never tested it for a wash sale: "you can't
- * deduct a loss from a wash sale even if it isn't reported on Form 1099-B"
- * (irs-1040sd-inst-2025::sec::wash-sales::b02). A digital asset is not stock or a
- * security unless it is a token of one (::b01).
- *
- * DECISION (2026-12-23, by the author, 8949-4): the engine asks about other
- * shares for such a loss, and for no other sale. The instructions leave every
- * wash sale the broker does not report to the taxpayer; here the engine's own
- * correction makes the loss.
- */
-export function isUntestedLoss(trade: TradeFactValue, box: Form8949Box, correct: number): boolean {
-  const loss = (basis: number) => roundDollars(basis) > roundDollars(trade.proceeds);
-  const brokerSawLoss = trade.costBasis !== undefined && loss(trade.costBasis);
-  return !isDigitalAssetBox(box) && loss(correct) && !brokerSawLoss;
-}
-
-/* A wash sale: "no deduction shall be allowed" (usc-26-2025::sec::s1091::a); the part not allowed is not figured. */
-export const withWashSaleGap = (trade: TradeFactValue): TradeFactValue => ({
-  ...trade,
-  adjustmentGap: WASH_SALE_GAP,
-});

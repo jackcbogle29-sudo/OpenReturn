@@ -124,8 +124,18 @@ describe("Form 8949", () => {
   const ROW = "form-8949.0.part1.row1_";
   const LONG_ROW = "form-8949.1.part2.row1_";
 
-  it("a wash sale is a gap on the row and in the capital gain", () => {
-    const run = evaluate({ [makeOtherSharesFactKey(MARCH)]: true });
+  it("a wash sale of every share: no part of the loss counts", () => {
+    const run = evaluate({ [makeOtherSharesFactKey(MARCH)]: 200 });
+    expect(run.pending).toEqual([]);
+    /* 14,800 − 10,200 − 5,800 of basis + 1,200 of loss = 0. */
+    expect(run.line(`${ROW}adjustment_code`)).toBe("BW");
+    expect(run.line(`${ROW}adjustment_amount`)).toBe(-4600);
+    expect(run.line(`${ROW}gain_loss`)).toBe(0);
+    expect(run.line(AGI)).toBe(Number(evaluate().line(AGI)) + 1200);
+  });
+
+  it("a wash sale of some shares is a gap on the row and in the capital gain", () => {
+    const run = evaluate({ [makeOtherSharesFactKey(MARCH)]: 150 });
     expect(run.pending).toEqual([]);
     expect(String(run.line(`${ROW}gain_loss`))).toContain("within 30 days");
     expect(run.line(AGI)).toBeUndefined();

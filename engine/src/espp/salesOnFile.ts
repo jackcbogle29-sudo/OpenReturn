@@ -5,7 +5,7 @@
 
 import {
   isTradeFact,
-  printsShareCount,
+  printedShareCount,
   type EsppPurchase,
   type TaxFactRow,
   type TradeFactValue,
@@ -32,10 +32,6 @@ export interface SaleOnFile {
 export const near = (left: number, right: number, tolerance: number) =>
   Math.abs(left - right) <= tolerance;
 
-/* "91.207 sh SAMPLE INC": box 1a can print the count itself, and Form 8949 then asks for none. */
-const printedCount = (description: string): number | undefined =>
-  printsShareCount(description) ? parseFloat(description.replaceAll(",", "")) : undefined;
-
 export function salesOnFile(facts: readonly FactRow[], valueOf: ValueOf): Map<string, SaleOnFile> {
   const stated = (key: string) => {
     const value = valueOf(key);
@@ -49,7 +45,7 @@ export function salesOnFile(facts: readonly FactRow[], valueOf: ValueOf): Map<st
         key,
         trade,
         ...saleDates(trade.dateAcquired, trade.dateSold),
-        shares: trade.quantity ?? stated(`${key}.quantity`) ?? printedCount(trade.description),
+        shares: trade.quantity ?? stated(`${key}.quantity`) ?? printedShareCount(trade.description),
         basis: trade.costBasis ?? stated(`${key}.reported_basis`),
       };
     });

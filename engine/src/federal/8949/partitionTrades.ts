@@ -13,9 +13,10 @@ import {
 import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
 import { isDigitalAssetBox } from "./boxes.js";
 import type { BoxedTrade } from "./copyPlan.js";
-import { isUntestedLoss, withCorrectBasis, withWashSaleGap } from "./correctBasis.js";
+import { withCorrectBasis } from "./correctBasis.js";
 import { netProceedsOfUnreportedSale, rowAdjustment } from "./lines.js";
 import { termOfDates } from "./term.js";
+import { isUntestedLoss, withWashSale } from "./washSale.js";
 
 /*
  * Mirrors facts/kinds/trade.ts. parseTradeFact() needs a full TaxFactRow,
@@ -34,7 +35,7 @@ export interface PartitionedTrades {
   missingTermKeys: string[];
   /* The reported-basis key of each trade with no basis in box 1e and none stated. */
   missingBasisKeys: string[];
-  /* The answer each sale with a corrected basis waits for (correctBasis.ts). */
+  /* The answer each sale with a corrected basis waits for (correctBasis.ts, washSale.ts). */
   missingCorrectionKeys: string[];
   /* The stated correct bases that no sale can read, asked again on Form 1040: the sale may be on no form. */
   unreadCorrectBasisKeys: string[];
@@ -42,10 +43,11 @@ export interface PartitionedTrades {
 
 type FactRow = { key: string; value: unknown; category: string };
 
-/* What the taxpayer states about a sale: its basis and share count, and whether they got other shares. */
+/* What the taxpayer states about a sale: its basis, its share count, and how many other shares they got. */
 interface StatedAnswers {
   numbers: Map<string, number>;
-  yesOrNo: Map<string, boolean>;
+  /* Every sale on file by its fact key, with its stated share count. */
+  sales: Map<string, TradeFactValue>;
   unreadCorrectBases: ReadonlySet<string>;
   /* What Forms 3922 figure for each sale of plan shares (engine/src/espp/). */
   planBases: ReadonlyMap<string, number | undefined>;
@@ -57,14 +59,18 @@ function statedAnswers(
 ): StatedAnswers {
   const stated: StatedAnswers = {
     numbers: new Map(),
-    yesOrNo: new Map(),
+    sales: new Map(),
     unreadCorrectBases: new Set(unreadCorrectBases(facts)),
     planBases,
   };
   for (const { category, key, value } of facts) {
     if (category !== "capital_gains") continue;
     if (typeof value === "number") stated.numbers.set(key, value);
-    if (typeof value === "boolean") stated.yesOrNo.set(key, value);
+  }
+  for (const { key, value } of facts.filter(isSale)) {
+    const trade = value as TradeFactValue;
+    const quantity = trade.quantity ?? stated.numbers.get(`${key}.quantity`);
+    stated.sales.set(key, { ...trade, quantity });
   }
   return stated;
 }
@@ -162,9 +168,7 @@ export function partitionTrades(
     missingCorrectionKeys: [],
     unreadCorrectBasisKeys: [...stated.unreadCorrectBases],
   };
-  for (const row of facts.filter(isSale)) {
-    addTrade(out, row.key, row.value as TradeFactValue, stated, decisionByKey);
-  }
+  for (const [key, trade] of stated.sales) addTrade(out, key, trade, stated, decisionByKey);
   return out;
 }
 
@@ -193,9 +197,12 @@ function corrected(
     return { trade: sale };
   }
   const otherSharesKey = makeOtherSharesFactKey(key);
-  const otherShares = stated.yesOrNo.get(otherSharesKey);
-  if (otherShares === undefined) return { trade: sale, waitsFor: otherSharesKey };
-  return { trade: otherShares ? withWashSaleGap(sale) : sale };
+  const otherShares = stated.numbers.get(otherSharesKey);
+  if (otherShares === undefined || otherShares < 0) {
+    return { trade: sale, waitsFor: otherSharesKey };
+  }
+  const otherSales = [...stated.sales].filter(([each]) => each !== key).map(([, each]) => each);
+  return { trade: withWashSale(sale, correct, otherShares, otherSales) };
 }
 
 /*
@@ -212,16 +219,14 @@ function addTrade(
   stated: StatedAnswers,
   decisionByKey: Map<string, unknown>,
 ): void {
-  const quantity = printed.quantity ?? stated.numbers.get(`${key}.quantity`);
-  const statedTrade: TradeFactValue = { ...printed, quantity };
-  const boxKey = makeForm8949BoxDecisionKey(statedTrade.tradeId);
-  const { box, longTerm, termKnown } = boxOf(statedTrade, decisionByKey.get(boxKey));
-  if (quantity === undefined && needsCount(printed, box)) {
+  const boxKey = makeForm8949BoxDecisionKey(printed.tradeId);
+  const { box, longTerm, termKnown } = boxOf(printed, decisionByKey.get(boxKey));
+  if (printed.quantity === undefined && needsCount(printed, box)) {
     out.missingQuantityKeys.push(`${key}.quantity`);
   }
   if (!termKnown) out.missingTermKeys.push(boxKey);
   const { trade, waitsFor } = corrected(
-    netProceedsOfUnreportedSale(statedTrade, box),
+    netProceedsOfUnreportedSale(printed, box),
     key,
     box,
     stated,

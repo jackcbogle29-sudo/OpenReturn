@@ -204,7 +204,7 @@ export const leilwinFacts: TaxFactRow[] = [
   fact(
     "capital_gains",
     makeOtherSharesFactKey(tradeKey(sales.march)),
-    false,
+    0,
     "Verbal: no other Brightwater shares from February 12 to April 13, 2025.",
   ),
   fact(
