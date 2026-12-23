@@ -130,14 +130,19 @@ const periodOf = (taxYear: number) => `1 January ${taxYear} to 31 December ${tax
 /* The institution's name as a coloured wordmark, with its address in small print. */
 function drawWordmark(ctx: Ctx, value: ForeignFinancialAssetFactValue, size: number) {
   const issuer = issuerOf(value);
-  drawText(ctx, issuer?.name ?? "", X_LEFT, 40, { size, bold: true, color: WORDMARK_BLUE });
+  const style = { size, bold: true, color: WORDMARK_BLUE, field: "issuer.name" };
+  drawText(ctx, issuer?.name ?? "", X_LEFT, 40, style);
   return issuer;
 }
 
 function drawHolderBlock(ctx: Ctx, parties: ForeignAssetStatementParties) {
   const lines = [parties.holderNames, ...(parties.holderAddress ?? [])];
+  const parts = ["name", "street", "cityStateZip"];
   lines.forEach((line, index) =>
-    drawText(ctx, line.toUpperCase(), X_LEFT + 8, 150 + index * 12, { size: 9 }),
+    drawText(ctx, line.toUpperCase(), X_LEFT + 8, 150 + index * 12, {
+      size: 9,
+      field: parts[index] && `recipient.${parts[index]}`,
+    }),
   );
 }
 
@@ -173,13 +178,16 @@ function drawTitle(
   drawText(ctx, "for", X_LEFT + ctx.bold.widthOfTextAtSize(title, 17) + 6, 306, { size: 10 });
   drawText(ctx, periodOf(parties.taxYear), X_LEFT, 324, { size: 10 });
   // Right-aligned: a 27-character IBAN with its spaces is wider than the service column.
-  drawTextRight(ctx, `Account number: ${value.accountNumber}`, X_END, 324, { size: 10 });
+  drawTextRight(ctx, `Account number: ${value.accountNumber}`, X_END, 324, {
+    size: 10,
+    field: "accountNumber",
+  });
   drawText(ctx, parties.holderNames.toUpperCase(), X_LEFT, 342, { size: 9, bold: true });
 }
 
-function summaryRow(ctx: Ctx, yPos: number, label: string, amount: string): number {
+function summaryRow(ctx: Ctx, yPos: number, label: string, amount: string, field?: string) {
   drawText(ctx, label, X_LEFT, yPos, { size: 9 });
-  drawTextRight(ctx, amount, X_SUMMARY_END, yPos, { size: 9 });
+  drawTextRight(ctx, amount, X_SUMMARY_END, yPos, { size: 9, field });
   drawLine(ctx, X_LEFT, yPos + 15, X_SUMMARY_END, yPos + 15);
   return yPos + 22;
 }
@@ -187,12 +195,12 @@ function summaryRow(ctx: Ctx, yPos: number, label: string, amount: string): numb
 /* The account summary: the facts of the asset, the value on the last day last and in colour. */
 function drawSummary(ctx: Ctx, value: ForeignFinancialAssetFactValue, taxYear: number): number {
   drawText(ctx, "Account summary", X_LEFT, 364, { size: 14, color: SECTION_RED });
-  let yPos = summaryRow(ctx, 390, "Currency", currencyOf(value));
+  let yPos = summaryRow(ctx, 390, "Currency", currencyOf(value), "currency");
   if (value.description) yPos = summaryRow(ctx, yPos, "Holding", value.description);
   if (value.openedOrAcquired)
-    yPos = summaryRow(ctx, yPos, "Opened or acquired", value.openedOrAcquired);
+    yPos = summaryRow(ctx, yPos, "Opened or acquired", value.openedOrAcquired, "opened");
   if (value.closedOrDisposed)
-    yPos = summaryRow(ctx, yPos, "Closed or disposed of", value.closedOrDisposed);
+    yPos = summaryRow(ctx, yPos, "Closed or disposed of", value.closedOrDisposed, "closed");
   const ending = { size: 9.5, bold: true, color: TOTAL_BLUE };
   const code = currencyCodeOf(value);
   drawText(ctx, `Value on 31 December ${taxYear} (${code})`, X_LEFT, yPos, ending);
@@ -234,7 +242,8 @@ function drawMonthEndBalances(
     const balance = balances[index];
     drawText(ctx, `${month} (${code})`, xLeft, yPos, { size: 9 });
     const printed = balance === undefined ? noBalance(index) : fmtMoney(balance);
-    drawTextRight(ctx, printed, xRight, yPos, { size: 9 });
+    const field = balance === undefined ? undefined : `monthEnd.${index}`;
+    drawTextRight(ctx, printed, xRight, yPos, { size: 9, field });
     drawLine(ctx, xLeft, yPos + 12, xRight, yPos + 12);
   });
 }
@@ -245,7 +254,10 @@ function drawFooter(ctx: Ctx, pageNumber: number, pageCount: number) {
   drawTextRight(ctx, `Page ${pageNumber} of ${pageCount}`, X_END, PAGE_H - 52, { size: 8 });
 }
 
-type AmountRow = [label: string, amount: number];
+type AmountRow = [label: string, amount: number, field?: string];
+
+/* What a statement in bankAccountStatement.ts calls the boxes of its interest. */
+const PAID: Partial<Record<string, string>> = { box1: "amount", box6: "taxWithheld" };
 
 /*
  * One kind of entry: a row for each dated amount the fact lists for the box,
@@ -259,9 +271,10 @@ function entryRows(
   byDate: ReadonlyArray<DatedAmounts> | undefined,
 ): AmountRow[] {
   if (total === undefined) return [];
-  const dated = (byDate ?? []).flatMap((entry): AmountRow[] => {
+  const dated = (byDate ?? []).flatMap((entry, index): AmountRow[] => {
     const amount = (entry.amounts as Record<string, number | undefined>)[box];
-    return amount === undefined ? [] : [[`${label}, ${printedDate(entry.date)}`, amount]];
+    if (amount === undefined) return [];
+    return [[`${label}, ${printedDate(entry.date)}`, amount, `interest.${index}.${PAID[box]}`]];
   });
   return dated.length > 0 ? dated : [[label, total]];
 }
@@ -302,9 +315,9 @@ function tableHead(ctx: Ctx, yPos: number, title: string, columns: string[]): nu
   return yPos + 37;
 }
 
-function tableRow(ctx: Ctx, yPos: number, label: string, amount: string): number {
+function tableRow(ctx: Ctx, yPos: number, label: string, amount: string, field?: string): number {
   drawText(ctx, label, X_LEFT, yPos, { size: 9 });
-  drawTextRight(ctx, amount, X_END, yPos, { size: 9 });
+  drawTextRight(ctx, amount, X_END, yPos, { size: 9, field });
   drawLine(ctx, X_LEFT, yPos + 15, X_END, yPos + 15);
   return yPos + 21;
 }
@@ -318,7 +331,9 @@ function drawAmountTable(
   const { title, code, rows, sign } = table;
   if (rows.length === 0) return yTop;
   let yPos = tableHead(ctx, yTop, title, ["Description", `Amount (${code})`]);
-  for (const [label, amount] of rows) yPos = tableRow(ctx, yPos, label, fmtMoney(sign * amount));
+  for (const [label, amount, field] of rows) {
+    yPos = tableRow(ctx, yPos, label, fmtMoney(sign * amount), field);
+  }
   const cents = rows.reduce((total, [, amount]) => total + Math.round(amount * 100), 0);
   const total = { size: 9.5, bold: true, color: TOTAL_BLUE };
   drawText(ctx, `Total ${title.toLowerCase()}`, X_LEFT, yPos, total);
@@ -377,22 +392,15 @@ function hasActivity(income: ForeignAssetIncome): boolean {
   return rows + (income.trades ?? []).length > 0;
 }
 
-export async function foreignAssetStatementPdf(
+export function drawForeignStatement(
+  first: Ctx,
   value: ForeignFinancialAssetFactValue,
   income: ForeignAssetIncome,
   parties: ForeignAssetStatementParties,
   balances?: MonthEndBalances,
-): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  const fonts = {
-    reg: await doc.embedFont(StandardFonts.Helvetica),
-    bold: await doc.embedFont(StandardFonts.HelveticaBold),
-    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-  };
+) {
   const withActivity = hasActivity(income);
   const pageCount = withActivity ? 2 : 1;
-
-  const first: Ctx = { page: doc.addPage([PAGE_W, PAGE_H]), ...fonts };
   const issuer = drawWordmark(first, value, 18);
   (issuer ? addressLines(issuer.address) : []).forEach((line, index) =>
     drawText(first, line, X_LEFT, 64 + index * 9, { size: 6.5 }),
@@ -406,9 +414,25 @@ export async function foreignAssetStatementPdf(
   drawFooter(first, 1, pageCount);
 
   if (withActivity) {
-    const second: Ctx = { page: doc.addPage([PAGE_W, PAGE_H]), ...fonts };
+    const second: Ctx = { ...first, page: first.page.doc.addPage([PAGE_W, PAGE_H]) };
     drawActivityPage(second, value, income, parties);
     drawFooter(second, 2, pageCount);
   }
+}
+
+export async function foreignAssetStatementPdf(
+  value: ForeignFinancialAssetFactValue,
+  income: ForeignAssetIncome,
+  parties: ForeignAssetStatementParties,
+  balances?: MonthEndBalances,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const ctx: Ctx = {
+    reg: await doc.embedFont(StandardFonts.Helvetica),
+    bold: await doc.embedFont(StandardFonts.HelveticaBold),
+    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
+    page: doc.addPage([PAGE_W, PAGE_H]),
+  };
+  drawForeignStatement(ctx, value, income, parties, balances);
   return doc.save();
 }

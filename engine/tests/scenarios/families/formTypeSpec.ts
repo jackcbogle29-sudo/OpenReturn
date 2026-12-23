@@ -26,6 +26,7 @@ import type {
 } from "../../../src/facts/index.js";
 import { makeForm8949BoxDecisionKey, makeTradeFactKey } from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
+import type { BankAccountStatement } from "../documents/bankAccountStatement.js";
 import type { DrawLayout } from "../documents/layout.js";
 import type { Issuer } from "./issuers.js";
 import type {
@@ -48,7 +49,7 @@ export type IssuedKey =
   | `${"employer" | "filer"}Address`
   | `student${"Name" | "Tin"}`
   | ("entityName" | "employee" | "owner" | "form" | "accountNumber" | "employerStateId")
-  | ("name" | "tin" | "phone" | "address" | "recipient" | "recipientSpouse");
+  | ("institution" | "name" | "tin" | "phone" | "address" | "recipient" | "recipientSpouse");
 export type Issued<Value> = Pick<Value, Extract<keyof Value, IssuedKey>>;
 
 export interface Recipient {
@@ -66,6 +67,7 @@ export interface People {
   recipient: Recipient;
   /** Whose document it is on a joint return. */
   owner?: "taxpayer" | "spouse";
+  joint: boolean;
   accountNumber: string;
 }
 
@@ -95,6 +97,8 @@ export interface FormValues {
   "k-1-1120-s": SCorporationK1FactValue;
   "k-1-1041": TrustK1FactValue;
   "care-statement": DependentCareProviderFactValue;
+  /** A foreign bank's statement, in its own currency. For 2024 the author adds the dollars on the return. */
+  "foreign-account": BankAccountStatement & { interestInDollars?: number };
 }
 export type FormType = keyof FormValues;
 

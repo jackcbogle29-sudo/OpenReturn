@@ -6,6 +6,8 @@
 
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
 import {
+  makeDividendFactKey,
+  makeInterestFactKey,
   PRIOR_YEAR_RETURN_CATEGORY,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearEntityCarryoversFactValue,
@@ -22,7 +24,7 @@ import {
   type FamilyDocument,
   type Year,
 } from "./familyDocuments.js";
-import type { FactDraft, PayerList } from "./formTypeSpec.js";
+import { one, type FactDraft, type PayerList } from "./formTypeSpec.js";
 
 /** A payer as last year's return prints it, one for each printed row. */
 export interface PriorYearPayer {
@@ -198,10 +200,33 @@ export function lastYearFacts(family: Family): FactDraft[] {
   ];
 }
 
+/* return2024.ts lists forms 1099 on Schedule B. A K-1's interest and dividends are rows there too. */
+function k1OnScheduleB({ form, printedName, onReturn, source }: FamilyDocument): FactDraft[] {
+  if (!form.startsWith("k-1")) return [];
+  const { interestPayers: box1, dividendPayers: box1a, line3a: box1b } = onReturn;
+  const payer = { payerName: `From K-1: ${printedName}`, payerTin: source.issuer.tin };
+  const category = "investment_income";
+  return [
+    ...(box1 ? one(category, makeInterestFactKey(`k-1-${source.id}`), { ...payer, box1 }) : []),
+    ...(box1a
+      ? one(category, makeDividendFactKey(`k-1-${source.id}`), { ...payer, box1a, box1b })
+      : []),
+  ];
+}
+
 /** What return2024.ts takes to draw the 2024 return as a PDF (its type Return2024). */
 export function return2024Input(family: Family) {
   const { taxpayer, spouse, dependents = [], lastYear } = family;
-  const { form1040: lines, schedule1, schedule2, schedule3, scheduleA, scheduleD } = lastYear;
+  const {
+    form1040: lines,
+    schedule1,
+    schedule2,
+    schedule3,
+    scheduleA,
+    scheduleD,
+    other,
+  } = lastYear;
+  const forms = { form1040: lines, schedule1, schedule2, schedule3, scheduleA, scheduleD, other };
   const { street, apt, city, state, zip } = inYear(family.address, "lastYear");
   return {
     filingStatus: inYear(family.filingStatus, "lastYear"),
@@ -211,11 +236,11 @@ export function return2024Input(family: Family) {
       .filter((person) => claimedIn("lastYear", person))
       .map((person) => ({ ...person, ssn: ssnOf(family, person.first) })),
     address: { street, apt, city, state, zip },
-    lastYear: {
-      ...{ form1040: lines, schedule1, schedule2, schedule3, scheduleA, scheduleD },
-      other: lastYear.other,
-    },
-    documents: familyDocuments(family, "lastYear").flatMap(({ facts }) => facts),
+    lastYear: Object.fromEntries(Object.entries(forms).filter(([, typed]) => typed !== undefined)),
+    documents: familyDocuments(family, "lastYear").flatMap((document) => [
+      ...document.facts,
+      ...k1OnScheduleB(document),
+    ]),
     print: lastYear.packet,
   };
 }

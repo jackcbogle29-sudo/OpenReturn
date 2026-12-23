@@ -228,6 +228,23 @@ const SAMPLES: Array<[Source, keys: string[]]> = [
   ],
 ];
 
+SAMPLES.push([
+  source("foreign-account", "fjellvik", {
+    thisYear: {
+      currency: "NOK",
+      monthEnd: [
+        81_000, 81_400, 81_800, 82_100, 90_500, 90_900, 88_000, 88_300, 88_600, 88_900, 89_200,
+        91_040.5,
+      ],
+      interest: [
+        { date: "06/30/2025", amount: 1210.4 },
+        { date: "12/31/2025", amount: 1340.1, taxWithheld: 134 },
+      ],
+    },
+  }),
+  ["account.fjellvik-sparebank-asa.foreign_asset", "account.fjellvik-sparebank-asa.interest"],
+]);
+
 const family: Family = {
   name: "samples",
   number: 24,
@@ -265,7 +282,7 @@ describe("the kinds of documents of a family", () => {
       it.each(Object.keys(formType(form).layouts))(
         "shows each value in layout %s",
         async (name) => {
-          const chosen = { ...from, options: { ...from.options, layout: name } } as Source;
+          const chosen = { ...from, options: { ...from.options, layout: name } };
           const document = familyDocument(family, chosen, "thisYear")!;
           const { layout, value, parties, taxYear } = document;
           const { drawn } = await drawDocument(layout, value, parties, taxYear);

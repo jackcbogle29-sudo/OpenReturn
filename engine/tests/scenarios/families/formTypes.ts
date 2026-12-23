@@ -37,6 +37,7 @@ import { sum } from "../../../src/money.js";
 import { careProviderStatementLayout } from "../documents/careProviderStatement.js";
 import { form1099BFuturesLayout } from "../documents/form1099BFutures.js";
 import { form3921Layout } from "../documents/form3921.js";
+import { foreignAccount } from "./foreignAccount.js";
 import {
   account,
   added,
@@ -387,6 +388,7 @@ export const FORM_TYPES = {
     },
     onReturn: ({ amountPaid }) => ({ childcareProviders: amountPaid }),
   },
+  "foreign-account": foreignAccount,
 } satisfies { [Form in FormType]: FormTypeSpec<FormValues[Form]> };
 
 export type LayoutName<Form extends FormType> = keyof (typeof FORM_TYPES)[Form]["layouts"] & string;

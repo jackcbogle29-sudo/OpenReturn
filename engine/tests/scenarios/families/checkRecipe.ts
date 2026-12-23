@@ -3,7 +3,7 @@
 import { sum } from "../../../src/money.js";
 import type { FamilyScenario } from "./family.js";
 import { familyDocuments, TAX_YEARS, type FamilyDocument, type Year } from "./familyDocuments.js";
-import { ISSUERS, type Issuer } from "./issuers.js";
+import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
 import { medicareTax, PAYROLL, socialSecurityTax } from "./pay.js";
 import type { PrintedW2 } from "./temporaryLayouts.js";
 import { leavesOf } from "./values.js";
@@ -34,7 +34,7 @@ function issuerProblems({ family }: FamilyScenario): string[] {
   const used = new Map<string, Issuer>(family.sources.map(({ issuer }) => [issuer.id, issuer]));
   const all: Issuer[] = [...Object.values(ISSUERS)];
   for (const issuer of used.values()) {
-    if (ISSUERS[issuer.id as keyof typeof ISSUERS] !== issuer) all.push(issuer);
+    if (ISSUERS[issuer.id as IssuerId]?.tin !== issuer.tin) all.push(issuer);
   }
   const twice = (["id", "name", "tin", "phone"] as const).flatMap((part) => {
     const values = all.map((issuer) => issuer[part]);

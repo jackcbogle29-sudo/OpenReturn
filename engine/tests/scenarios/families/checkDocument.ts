@@ -12,7 +12,7 @@ import { leavesOf, OF_PARTIES, shows, valueAt } from "./values.js";
  * box); or left blank by the form (a birth date beside an SSN on Form 1095-A).
  */
 const NEVER_PRINTED =
-  /^(owner|form|boxes\.\d+\.box|coveredIndividuals\.\d+\.dob|businessId|farmId|farmRentalId|rentalPropertyId|personalPropertyRental|foreignCurrency|providerType|householdEmployee|employerProvided|barredRelative|taxExempt|sales\.\d+\.(box|trade\.tradeId))(\.|$)/;
+  /^(owner|form|boxes\.\d+\.box|institution|interestInDollars|interest\.\d+\.date|coveredIndividuals\.\d+\.dob|businessId|farmId|farmRentalId|rentalPropertyId|personalPropertyRental|foreignCurrency|providerType|householdEmployee|employerProvided|barredRelative|taxExempt|sales\.\d+\.(box|trade\.tradeId))(\.|$)/;
 
 /* A layout works these out from the values: the totals of a broker, the pay behind a W-2. */
 const WORKED_OUT = /^(subtotal|earnings)\./;
@@ -46,7 +46,12 @@ export function documentProblems(
     ...wanted.filter((path) => !isDrawn(path)).map((path) => `${path} is not drawn`),
     ...[...texts]
       .filter(([field]) => !WORKED_OUT.test(field))
-      .filter(([field, found]) => !shows(found, valueAt(known, field)))
+      .filter(([field, found]) => {
+        const said = valueAt(known, field);
+        /* A bank statement prints the tax it withheld with a minus. */
+        const isTaken = field.endsWith("taxWithheld") && shows(found, -Number(said));
+        return !isTaken && !shows(found, said);
+      })
       .map(([field, found]) => `${field} is drawn as "${found.join(" | ")}"`),
   ].map((problem) => `${taxYear} ${file}: ${problem}`);
 }

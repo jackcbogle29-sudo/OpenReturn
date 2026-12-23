@@ -113,7 +113,7 @@ export const ISSUERS = Object.fromEntries(
 export const ownIssuer = (
   familyNumber: number,
   number: number,
-  own: Omit<Issuer, "tin" | "spellings"> & { spellings?: string[] },
+  own: Omit<Issuer, "tin" | "spellings"> & { spellings?: readonly string[] },
 ): Issuer => ({
   spellings: [],
   ...own,

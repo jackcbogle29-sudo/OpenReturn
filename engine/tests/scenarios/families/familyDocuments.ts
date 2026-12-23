@@ -105,7 +105,8 @@ export function familyDocument(
   const accountNumber = accountNumberOf(family, source);
   const filer = (["taxpayer", "spouse"] as const).find((who) => who === (options.to ?? "taxpayer"));
   const owner = family.spouse && filer;
-  const people: People = { issuer, printedName, recipient, accountNumber, owner };
+  const joint = options.to === "joint";
+  const people: People = { issuer, printedName, recipient, accountNumber, owner, joint };
   const value = { ...typed, ...type.people(people, typed) };
   /* The app names a payer by the printed name. */
   const slug = options.id ?? slugify(printedName);

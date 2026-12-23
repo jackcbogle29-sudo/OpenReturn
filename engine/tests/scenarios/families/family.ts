@@ -83,11 +83,12 @@ export interface SourceOptions<Form extends FormType> {
   /** The image made of it outside the repo. */
   quality?: ImageQuality;
 }
+type AnyOptions = Omit<SourceOptions<FormType>, "layout"> & { layout?: string };
 export interface Source {
   form: FormType;
   id: string;
   issuer: Issuer;
-  options: SourceOptions<FormType>;
+  options: AnyOptions;
   lastYear?: object;
   thisYear?: object;
 }
@@ -115,7 +116,7 @@ export function source<
     form,
     id: options.id ?? from.id,
     issuer: from,
-    options: options as SourceOptions<FormType>,
+    options,
     lastYear: values(years.lastYear),
     thisYear: values(years.thisYear),
   };
