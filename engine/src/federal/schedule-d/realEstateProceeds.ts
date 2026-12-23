@@ -104,9 +104,9 @@ function lastOf(sales: readonly FactRow[]): string | undefined {
 }
 
 /*
- * The sales that share a Form 1099-S and whose prices add to less than its box
- * 2, with no other owner stated: the last of them, with the sentence that asks
- * for the rest. The form's proceeds are all on the return, or another owner has
+ * The sales of a Form 1099-S whose prices add to less than its box 2, with no
+ * other owner stated: the last of them, with the sentence that asks for the
+ * rest. One sale alone counts when it says that no one else owned a part. The form's proceeds are all on the return, or another owner has
  * the rest (irs-8949-inst-2025::sec::part-ii::b18, b35).
  */
 export function salesShortOfBox2(
@@ -116,15 +116,17 @@ export function salesShortOfBox2(
   const short = new Map<string, string>();
   for (const [formKey, form] of forms) {
     const sharing = sales.filter((row) => namesForm(row, formKey));
-    const left = sharing.length > 1 ? leftOf(form.box2, sharing) : undefined;
+    const saysOtherOwner = (answer: boolean) =>
+      sharing.some(({ value }) => (value as { otherOwner?: unknown }).otherOwner === answer);
+    const isAllOnReturn = sharing.length > 1 || saysOtherOwner(false);
+    const left = isAllOnReturn ? leftOf(form.box2, sharing) : undefined;
     const key = lastOf(sharing);
-    const hasOtherOwner = sharing.some(
-      ({ value }) => (value as { otherOwner?: unknown }).otherOwner === true,
-    );
-    if (key === undefined || !isPartOfPrice(left) || hasOtherOwner) continue;
+    if (key === undefined || !isPartOfPrice(left) || saysOtherOwner(true)) continue;
     short.set(
       key,
-      `The sales that share the Form 1099-S ${formKey} state prices that add to $${formatDollars(left)} less than its box 2: a price is wrong, or someone else owned a part.`,
+      sharing.length > 1
+        ? `The sales that share the Form 1099-S ${formKey} state prices that add to $${formatDollars(left)} less than its box 2: a price is wrong, or someone else owned a part.`
+        : `The price is $${formatDollars(left)} less than box 2 of the Form 1099-S ${formKey}, and no one else owned a part: another property on the form is not recorded, or the price is wrong.`,
     );
   }
   return short;

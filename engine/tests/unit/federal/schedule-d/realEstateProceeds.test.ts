@@ -212,6 +212,14 @@ describe("a form that does not fit its sale", () => {
     expect(reasonOf({ box4: true }, { grossProceeds: 500000, otherOwner: true })).toEqual([]);
   });
 
+  it("one sale below box 2 waits when no one else owned a part", () => {
+    expect(reasonOf({}, { grossProceeds: 500000, otherOwner: false })).toEqual([
+      expect.stringContaining("$400,000 less than box 2"),
+    ]);
+    expect(reasonOf({}, { grossProceeds: 900000, otherOwner: false })).toEqual([]);
+    expect(reasonOf({}, { grossProceeds: 500000, otherOwner: true })).toEqual([]);
+  });
+
   it("a closing in another year waits", () => {
     expect(reasonOf({ box1: "2024-07-18" }, {})).toEqual([
       "The Form 1099-S shows a closing on 2024-07-18, which is not in 2025.",

@@ -95,7 +95,8 @@ describe("the next step of the deductions conversation", () => {
       items: [
         {
           item: "real_estate_tax",
-          title: "Real estate tax paid on your home or land",
+          title:
+            "Real estate tax paid on your home or land, before any part the buyer paid back at closing",
           keys: [
             { key: "state_local_tax.real_estate", category: "state_local_tax", roughAllowed: true },
           ],
@@ -140,7 +141,8 @@ describe("the next step of the deductions conversation", () => {
       items: [
         {
           item: "real_estate_tax",
-          title: "Real estate tax paid on your home or land",
+          title:
+            "Real estate tax paid on your home or land, before any part the buyer paid back at closing",
           keys: [
             {
               key: "state_local_tax.real_estate",

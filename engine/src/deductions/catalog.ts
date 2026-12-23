@@ -53,7 +53,8 @@ export const DEDUCTION_ITEMS: readonly DeductionItem[] = [
   },
   {
     id: "real_estate_tax",
-    title: "Real estate tax paid on your home or land",
+    title:
+      "Real estate tax paid on your home or land, before any part the buyer paid back at closing",
     amountKeys: ["state_local_tax.real_estate"],
     federal: { line: "Schedule A line 5b", deducts: true },
     ca: { line: "Schedule CA Part II line 5b", deducts: true },
