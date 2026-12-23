@@ -143,6 +143,27 @@ describe("a form for each spouse", () => {
     expect(waitsAt(first)).toHaveLength(first === second ? 0 : 1);
   });
 
+  it.each([600000, 1200000])(
+    "two lots for %d are the whole price, also when one names one form",
+    (price) => {
+      const lots = [
+        { secondForm1099SKey: SECOND_FORM, grossProceeds: 350000 },
+        { grossProceeds: price - 350000 },
+      ].map((lot, index) =>
+        factRow("capital_gains", makeRealEstateSaleFactKey(`lot-${index}`), {
+          ...LOT,
+          ...lot,
+          otherOwner: false,
+        }),
+      );
+      const forms = [
+        factRow("other", FORM_KEY, { ...BASE_FORM, box2: 600000 }),
+        secondForm(600000),
+      ];
+      expect(realEstateSaleWaits([...forms, ...lots], true)).toEqual([]);
+    },
+  );
+
   it("the same form named twice is not a sale the engine can read", () => {
     expect(isRealEstateSale({ ...BASE_SALE, secondForm1099SKey: FORM_KEY })).toBe(false);
   });

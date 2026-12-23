@@ -103,6 +103,19 @@ function lastOf(sales: readonly FactRow[]): string | undefined {
   return [...sales].sort((one, other) => order(one).localeCompare(order(other))).at(-1)?.key;
 }
 
+/* A form, the couple's other form when a sale names both, and every sale that names one of them. */
+function formsAndSales(
+  formKey: string,
+  forms: ReadonlyMap<string, Form1099SFactValue>,
+  sales: readonly FactRow[],
+): { formKeys: string[]; sharing: FactRow[] } {
+  const naming = (keys: string[]) => sales.filter((row) => keys.some((key) => namesForm(row, key)));
+  const formKeys = [...forms.keys()].filter((key) =>
+    naming([formKey]).some((row) => namesForm(row, key)),
+  );
+  return { formKeys, sharing: naming(formKeys) };
+}
+
 /*
  * What the prices of the sales on a form leave of its box 2. A couple's two
  * forms each show the whole price, or each show a part: prices above one form's
@@ -110,6 +123,7 @@ function lastOf(sales: readonly FactRow[]): string | undefined {
  */
 function restOfPrice(
   formKey: string,
+  formKeys: string[],
   forms: ReadonlyMap<string, Form1099SFactValue>,
   sharing: readonly FactRow[],
 ): { left: number | undefined; named: string } {
@@ -117,8 +131,7 @@ function restOfPrice(
     leftOf(sum(...keys.map((key) => forms.get(key)?.box2)), sharing);
   const left = leftOn([formKey]);
   if (!isPartOfPrice(-(left ?? 0))) return { left, named: `the Form 1099-S ${formKey}` };
-  const all = [...forms.keys()].filter((key) => sharing.some((row) => namesForm(row, key)));
-  return { left: leftOn(all), named: `the Forms 1099-S ${all.join(" and ")}` };
+  return { left: leftOn(formKeys), named: `the Forms 1099-S ${formKeys.join(" and ")}` };
 }
 
 /*
@@ -134,13 +147,13 @@ export function salesShortOfBox2(
 ): Map<string, string> {
   const short = new Map<string, string>();
   for (const formKey of forms.keys()) {
-    const sharing = sales.filter((row) => namesForm(row, formKey));
+    const { formKeys, sharing } = formsAndSales(formKey, forms, sales);
     const saysOtherOwner = (answer: boolean) =>
       sharing.some(({ value }) => (value as { otherOwner?: unknown }).otherOwner === answer);
     const isAllOnReturn = sharing.length > 1 || saysOtherOwner(false);
     const key = lastOf(sharing);
     if (key === undefined || !isAllOnReturn || saysOtherOwner(true)) continue;
-    const { left, named } = restOfPrice(formKey, forms, sharing);
+    const { left, named } = restOfPrice(formKey, formKeys, forms, sharing);
     if (!isPartOfPrice(left)) continue;
     short.set(
       key,
