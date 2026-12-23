@@ -14,6 +14,13 @@ const SCHEDULE_CA = "ca-540nr-sched-ca-face-2025::sec::face-part-";
 const SCHEDULE_D_540NR = "ca-540nr-sched-d-face-2025::sec::face-page-1::b0";
 const BOOKLET = "ca-540nr-booklet-2025::sec::";
 
+/*
+ * The engine's Schedule A keeps the cents of its lines, against the project's rule. Every
+ * total that follows is a dollar off: the tax is $29,115 there, and $1,010 is owed.
+ */
+const CENTS_IN_SCHEDULE_A =
+  'The engine adds the lines of Schedule A with their cents: 7,488.44 + 2,871.36 is 10,359.80, so line 5d shows 10,360 under 7,488 and 2,871, and line 17 is 21,893.03. Schedule CA (540NR) and both returns take that on. "Add lines 5a through 5c" (irs-1040sa-face-2025::sec::face-page-1::b01) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").';
+
 export const expected: FamilyExpected = {
   /*
    * Schedule A: state tax, property tax, interest and gifts are over the standard
@@ -37,7 +44,11 @@ export const expected: FamilyExpected = {
       165_766,
       { cite: "irs-1040-inst-2025::sec::line-1a::b01", work: "one Form W-2: 165,766.07" },
     ],
-    "form-1040.line.1z": [165_766, { cite: `${FORM_1040}1::b04`, work: "line 1a alone" }],
+    "form-1040.line.1z": [
+      165_766,
+      "tenforty",
+      { cite: `${FORM_1040}1::b04`, work: "line 1a alone" },
+    ],
     "form-1040.line.2b": [
       1190,
       { cite: "irs-1040-inst-2025::sec::line-2b::b01", work: "61.40 + 1,128.37 = 1,189.77" },
@@ -66,6 +77,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-d.0.line.7_net_short_term_gain_loss": [
       2925,
+      "tenforty",
       { cite: `${SCHEDULE_D}i::b02`, work: "line 2 alone" },
     ],
     "schedule-d.0.line.8b_proceeds": [
@@ -82,22 +94,40 @@ export const expected: FamilyExpected = {
     ],
     "schedule-d.0.line.15_net_long_term_gain_loss": [
       3491,
+      "tenforty",
       { cite: `${SCHEDULE_D}ii::b02`, work: "line 8b alone" },
     ],
     "schedule-d.1.line.16_combined_gain_loss": [
       6416,
+      "tenforty",
       { cite: `${SCHEDULE_D}iii::b01`, work: "2,925 + 3,491 = 6,416" },
     ],
     "form-1040.line.7a": [
       6416,
+      "taxcalc",
+      "tenforty",
       { cite: "irs-1040-inst-2025::sec::line-7a::b01", work: "Schedule D line 16" },
     ],
     "form-1040.line.9": [
       174_771,
+      "taxcalc",
+      "tenforty",
       { cite: `${FORM_1040}1::b04`, work: "165,766 + 1,190 + 1,399 + 6,416 = 174,771" },
     ],
-    "form-1040.line.11a": [174_771, { cite: `${FORM_1040}1::b04`, work: "174,771 - 0 = 174,771" }],
-    "form-1040.line.11b": [174_771, { cite: `${FORM_1040}2::b01`, work: "line 11a" }],
+    "form-1040.line.11a": [
+      174_771,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}1::b04`, work: "174,771 - 0 = 174,771" },
+    ],
+    "form-1040.line.11b": [
+      174_771,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 11a" },
+    ],
 
     "schedule-a.0.line.1_medical_dental_expenses": [
       612,
@@ -109,6 +139,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.3_agi_multiplied": [
       13_108,
+      "tenforty",
       { cite: `${SCHEDULE_A}1`, work: "174,771 x 0.075 = 13,107.83, so none of the 612 counts" },
     ],
     "schedule-a.0.line.5a_state_local_income_or_sales_tax": [
@@ -124,41 +155,70 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.5d_total_state_local_taxes": [
       10_359,
+      "tenforty",
       { cite: `${SCHEDULE_A}1`, work: "7,488 + 2,871 = 10,359" },
     ],
     "schedule-a.0.line.5e_salt_cap": [
       10_359,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${SCHEDULE_A}1`, work: "under the limit of 40,000" },
     ],
-    "schedule-a.0.line.7_total_taxes": [10_359, { cite: `${SCHEDULE_A}2`, work: "line 5e alone" }],
+    "schedule-a.0.line.7_total_taxes": [
+      10_359,
+      "tenforty",
+      { cite: `${SCHEDULE_A}2`, work: "line 5e alone" },
+    ],
     "schedule-a.0.line.8a_mortgage_interest_form1098": [
       4333,
       { cite: `${SCHEDULE_A}2`, work: "box 1: 4,333.23, on a loan of 162,892" },
     ],
     "schedule-a.0.line.8e_total_mortgage_interest_points": [
       4333,
+      "tenforty",
       { cite: `${SCHEDULE_A}2`, work: "line 8a alone" },
     ],
     "schedule-a.0.line.10_total_interest": [
       4333,
+      "tenforty",
       { cite: `${SCHEDULE_A}2`, work: "line 8e alone" },
     ],
     "schedule-a.0.line.11_gifts_cash_check": [
       7200,
       { cite: `${SCHEDULE_A}3`, work: "his answer: 7,200, far under 60% of the AGI" },
     ],
-    "schedule-a.0.line.14_total_gifts": [7200, { cite: `${SCHEDULE_A}3`, work: "line 11 alone" }],
+    "schedule-a.0.line.14_total_gifts": [
+      7200,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${SCHEDULE_A}3`, work: "line 11 alone" },
+    ],
     "schedule-a.0.line.17_total_itemized_deductions": [
       21_892,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${SCHEDULE_A}3`, work: "10,359 + 4,333 + 7,200 = 21,892" },
     ],
     "form-1040.line.12e": [
       21_892,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}2::b01`, work: "Schedule A line 17, over the standard 15,750" },
     ],
-    "form-1040.line.14": [21_892, { cite: `${FORM_1040}2::b01`, work: "line 12e alone" }],
+    "form-1040.line.14": [
+      21_892,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
+    ],
     "form-1040.line.15": [
       152_879,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}2::b01`, work: "174,771 - 21,892 = 152,879" },
     ],
     /*
@@ -167,14 +227,33 @@ export const expected: FamilyExpected = {
      */
     "form-1040.line.16": [
       29_116,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: "irs-1040-inst-2025::sec::2025-tax-computation-worksheet-line-16::b02",
         work: "148,186 x 0.24 - 7,153 = 28,411.64; 4,693 x 0.15 = 703.95; together 29,115.59",
       },
     ],
-    "form-1040.line.18": [29_116, { cite: `${FORM_1040}2::b01`, work: "line 16 alone" }],
-    "form-1040.line.22": [29_116, { cite: `${FORM_1040}2::b01`, work: "no credit" }],
-    "form-1040.line.24": [29_116, { cite: `${FORM_1040}2::b02`, work: "no other tax" }],
+    "form-1040.line.18": [
+      29_116,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 16 alone" },
+    ],
+    "form-1040.line.22": [
+      29_116,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "no credit" },
+    ],
+    "form-1040.line.24": [
+      29_116,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "no other tax" },
+    ],
     "form-1040.line.25a": [
       28_105,
       {
@@ -182,10 +261,22 @@ export const expected: FamilyExpected = {
         work: "box 2: 28,104.87",
       },
     ],
-    "form-1040.line.25d": [28_105, { cite: `${FORM_1040}2::b02`, work: "line 25a alone" }],
-    "form-1040.line.33": [28_105, { cite: `${FORM_1040}2::b02`, work: "line 25d alone" }],
+    "form-1040.line.25d": [
+      28_105,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "line 25a alone" },
+    ],
+    "form-1040.line.33": [
+      28_105,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "line 25d alone" },
+    ],
     /* No Form 2210: 28,105 is more than 90% of the tax, 26,204. */
-    "form-1040.line.37": [1011, { cite: `${FORM_1040}2::b03`, work: "29,116 - 28,105 = 1,011" }],
+    "form-1040.line.37": [
+      1011,
+      "tenforty",
+      { cite: `${FORM_1040}2::b03`, work: "29,116 - 28,105 = 1,011" },
+    ],
 
     /* Schedule CA (540NR), columns A and D: California counts no line of his otherwise. */
     "schedule-ca-540nr.0.line.1a_federal": [
@@ -478,4 +569,34 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_540NR}5::b01`, work: "all of line 103 is refunded" },
     ],
   },
+  engineErrors: Object.fromEntries(
+    [
+      "form-1040.line.12e",
+      "form-1040.line.14",
+      "form-1040.line.15",
+      "form-1040.line.16",
+      "form-1040.line.18",
+      "form-1040.line.22",
+      "form-1040.line.24",
+      "form-1040.line.37",
+      "schedule-a.0.line.5d_total_state_local_taxes",
+      "schedule-a.0.line.5e_salt_cap",
+      "schedule-a.0.line.7_total_taxes",
+      "schedule-a.0.line.17_total_itemized_deductions",
+      "form-540nr.1.line.18_deductions",
+      "form-540nr.1.line.19_total_taxable_income",
+      "form-540nr.1.line.35_ca_taxable_income",
+      "schedule-ca-540nr.3.part3.5d_taxes_federal",
+      "schedule-ca-540nr.3.part3.5e_taxes_federal",
+      "schedule-ca-540nr.4.part3.17_itemized_subtotal_federal",
+      "schedule-ca-540nr.4.part3.18_itemized_total_combined",
+      "schedule-ca-540nr.4.part3.26_total_itemized_deductions",
+      "schedule-ca-540nr.4.part3.28_itemized_after_adjustments",
+      "schedule-ca-540nr.4.part3.29_itemized_after_agi_limit",
+      "schedule-ca-540nr.4.part3.30_itemized_or_standard_deduction",
+      "schedule-ca-540nr.4.part4.2_deductions_from_line_30",
+      "schedule-ca-540nr.4.part4.4_california_deductions_prorated",
+      "schedule-ca-540nr.4.part4.5_california_taxable_income",
+    ].map((id) => [id, CENTS_IN_SCHEDULE_A]),
+  ),
 };

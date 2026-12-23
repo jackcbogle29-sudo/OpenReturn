@@ -1,7 +1,7 @@
 import type { FamilyExpected } from "../family.js";
 
 /*
- * Worked out from the seven documents and the answers, without the engine.
+ * Worked out from the six documents and the answers, without the engine.
  * "taxcalc", "tenforty" and "policyengine" are outside calculators that agree. They were
  * given the firm's gifts, California's addition, its credit and Form 540-ES by hand.
  * { cite, work } is a hand calculation from the text it names. A line that adds or
@@ -16,6 +16,10 @@ const FORM_8995A = "irs-8995a-face-2025::sec::face-part-";
 const FORM_540 = "ca-540-face-2025::sec::face-page-";
 const SCHEDULE_CA = "ca-540-sched-ca-face-2025::sec::face-part-";
 const FORM_3804CR = "ca-3804cr-face-2025::sec::face-part-";
+
+/* No effect on the tax: the federal limit is 10,000, and California's deduction is 24,316 either way. */
+const CENTS_IN_SCHEDULE_A =
+  'The engine adds the lines of Schedule A with their cents: 24,367.64 + 9,970.82 + 438 is 34,776.46, so line 5d shows 34,776 under 24,368, 9,971 and 438, and Schedule CA takes that on. "Add lines 5a through 5c" (irs-1040sa-face-2025::sec::face-page-1::b01) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").';
 
 export const expected: FamilyExpected = {
   /*
@@ -751,5 +755,12 @@ export const expected: FamilyExpected = {
       9251,
       { cite: `${FORM_540}5::b01`, work: "all of line 99 is refunded" },
     ],
+  },
+  engineErrors: {
+    "schedule-a.0.line.5d_total_state_local_taxes": CENTS_IN_SCHEDULE_A,
+    "schedule-ca.4.page2.taxes_5d_federal": CENTS_IN_SCHEDULE_A,
+    "schedule-ca.4.page2.taxes_5e_additions": CENTS_IN_SCHEDULE_A,
+    "schedule-ca.4.page2.taxes_7_additions": CENTS_IN_SCHEDULE_A,
+    "schedule-ca.5.page2.total_itemized_17_additions": CENTS_IN_SCHEDULE_A,
   },
 };
