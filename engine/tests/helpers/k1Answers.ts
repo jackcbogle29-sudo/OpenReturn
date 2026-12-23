@@ -65,6 +65,7 @@ export const QUIET: Owner = {
 const PAPER: Partial<Record<K1AnswerField, unknown>> = {
   section199A: {
     qualifiedBusinessIncome: 900,
+    section1231Income: 0,
     w2Wages: 0,
     qualifiedPropertyUbia: 0,
     specifiedService: false,
@@ -110,6 +111,9 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
   ["capital_gains.form_6781_loss_carryback", "capital_gains", { elects: false }],
   ["ca_pte_elective_credit.", "state_local_tax", { entityName: "Acme", entityId: "1", credit: 0 }],
   ["ca_withholding.", "estimated_payments", 0],
+  ["ca_amt.adjustment.", "other", 0],
+  ["business_loss_limit.k1_rental_trade_or_business.", "other", false],
+  ["business_loss_limit.business_capital_gain", "other", 0],
   ["ca_540nr.california_amount.", "state_local_tax", 0],
   [
     BUSINESS_INTEREST_LIMIT_KEY,
@@ -183,7 +187,7 @@ function ownFact(question: K1Question, value: Fields): Fields {
 export const SALE_GAIN = 2500;
 
 /* The sale of one interest, for its basis of 10,000 at that day (the K-1's worksheet): the Form 8949 row, its box, and the holding's gain and key. */
-function saleOf(entityId: string) {
+function saleOf(entityId: string, costBasis: number) {
   const tradeId = `${entityId}-interest`;
   const key = makeTradeFactKey("k1-interests", tradeId);
   return {
@@ -196,13 +200,19 @@ function saleOf(entityId: string) {
         description: `Interest in ${entityId}`,
         dateAcquired: "05/01/2018",
         dateSold: "11/14/2025",
-        proceeds: 10000 + SALE_GAIN,
-        costBasis: 10000,
+        proceeds: costBasis + SALE_GAIN,
+        costBasis,
         noShareCount: true,
       },
     },
     decision: { decisionKey: makeForm8949BoxDecisionKey(tradeId), decision: "partII.boxF" },
   };
+}
+
+/* The basis of the sale: 10,000, and the K-1's own once the question says that the two differ. */
+function saleBasisIn({ question }: K1Question): number {
+  const [, worksheet] = /gives \$([\d,]+)\./.exec(question) ?? [];
+  return worksheet === undefined ? 10000 : Number(worksheet.replaceAll(",", ""));
 }
 
 /* A fact of the return with the answers given before, and a partnership that is free of the interest limit. */
@@ -250,7 +260,9 @@ export function answer(answers: Answers, entityId: string, question: K1Question,
     const category = factKey.startsWith(makeAtRiskFactKey("")) ? "other" : "k1";
     put({ key: factKey, category, value: ownFact(question, value) });
   } else {
-    const sale = fields.includes("dispositionSaleKeys") ? saleOf(entityId) : undefined;
+    const sale = fields.includes("dispositionSaleKeys")
+      ? saleOf(entityId, saleBasisIn(question))
+      : undefined;
     put({
       key: factKey,
       category: "k1",

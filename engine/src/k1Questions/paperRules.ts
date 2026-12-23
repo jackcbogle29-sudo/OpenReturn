@@ -79,10 +79,15 @@ const unplacedPropertyGain = ({ entity }: K1Case) =>
 
 /*
  * What a recorded section 199A statement leaves out and Form 8995-A needs: the
- * specified service answer, and above an income limit the W-2 wages and the
- * property amount.
+ * specified service answer, above an income limit the W-2 wages and the property
+ * amount, and with a section 1231 amount on the K-1 the statement's line for it
+ * (qbi/form4797.ts).
  */
 const QBI_PARTS: ReadonlyArray<[keyof Section199AStatement, string]> = [
+  [
+    "section1231Income",
+    "does it have a line for a section 1231 gain or loss, and how much (0 if no line)?",
+  ],
   ["w2Wages", "what are the W-2 wages (0 if blank)?"],
   ["qualifiedPropertyUbia", "what is the property amount, UBIA (0 if blank)?"],
   [
@@ -95,7 +100,11 @@ const trades = (k1: K1Case) =>
     (trade) => trade.qualifiedBusinessIncome !== undefined,
   );
 const qbiPartsMissing = (k1: K1Case) =>
-  QBI_PARTS.filter(([field]) => trades(k1).some((trade) => trade[field] === undefined));
+  QBI_PARTS.filter(
+    ([field]) =>
+      (field !== "section1231Income" || k1.entity.items.some(isSection1231)) &&
+      trades(k1).some((trade) => trade[field] === undefined),
+  );
 
 const k3Attached = ({ entity }: K1Case) =>
   entity.k1.form !== "1041" && entity.k1.scheduleK3Attached === true;

@@ -14,7 +14,7 @@ import {
 import { BOX_TABLES } from "../../src/federal/passThrough/items";
 import { resolveFilingInfo } from "../../src/filingInfo";
 import { k1OpenQuestions } from "../../src/k1Questions";
-import { answer, type Answers, type FactRow, type Owner } from "../helpers/k1Answers";
+import { answer, QUIET, type Answers, type FactRow, type Owner } from "../helpers/k1Answers";
 
 /*
  * Every K-1 the return waits for has a question, and answering the questions
@@ -386,6 +386,53 @@ const CASES: Case[] = [
     asks: ["ca_540nr.california_amount.b5", "ca_540nr.california_amount.2b"],
   },
   {
+    name: "a section 1231 loss, and a statement with no line for it",
+    form: "1120-S",
+    boxes: [
+      { box: "1", amount: 120000 },
+      { box: "9", amount: -15000 },
+    ],
+    header: { section199A: STATEMENT_199A },
+    owner: { materiallyParticipated: true },
+    asks: ["section199A"],
+  },
+  {
+    name: "a business loss above the yearly limit, next to a capital gain and a rental",
+    form: "1120-S",
+    boxes: [
+      { box: "1", amount: -500000 },
+      { box: "2", amount: 4000 },
+      { box: "8a", amount: 50000 },
+    ],
+    owner: {
+      materiallyParticipated: true,
+      activelyParticipated: true,
+      stockBasisAtStart: 900000,
+    },
+    asks: [
+      "business_loss_limit.k1_rental_trade_or_business.acme",
+      "business_loss_limit.business_capital_gain",
+    ],
+  },
+  {
+    name: "a trust's alternative minimum tax item in California",
+    form: "1041",
+    boxes: [
+      { box: "1", amount: 40 },
+      { box: "12", code: "A", amount: 90000 },
+    ],
+    on: { california: true },
+    asks: ["ca_amt.adjustment.estate_or_trust_beneficiary"],
+  },
+  {
+    name: "a partnership that closed and paid nothing",
+    form: "1065",
+    boxes: [{ box: "5", amount: 40 }],
+    header: { finalK1: true },
+    owner: { partnershipBasisAtStart: 0 },
+    asks: ["disposedOfEntirely", "partnershipBasisAtStart"],
+  },
+  {
     name: "a trading fund",
     form: "1065",
     boxes: [...LOSS, { box: "9a", amount: 900 }],
@@ -486,6 +533,34 @@ describe("what the K-1's header, its statements and earlier years add", () => {
     const open = k1OpenQuestions({ filingInfo, facts, pendingFacts: [...pending] });
     expect(open.map(({ entityId, questions }) => [entityId, questions[0].fields])).toEqual([
       ["spouses", ["owner"]],
+    ]);
+  });
+
+  /* 10,000 on January 1 and 40 of interest; the sale is recorded with 45,000, what the interest cost. */
+  it("a sale whose basis is not the K-1's own", () => {
+    const sale = "account.apex.trades.acme";
+    const holding = {
+      ...QUIET,
+      partialDisposal: undefined,
+      disposedOfEntirely: true,
+      partnershipBasisAtStart: 10000,
+      gainOnDisposition: -11000,
+      dispositionSaleKeys: [sale],
+    };
+    const facts = [
+      k1Fact("acme", "1065", [{ box: "5", amount: 40 }], { finalK1: true }),
+      { key: makeK1HoldingFactKey("acme"), category: "k1", value: holding },
+      {
+        key: sale,
+        category: "investment_income",
+        value: { tradeId: "acme", dateSold: "06/30/2025", proceeds: 34000, costBasis: 45000 },
+      },
+    ];
+    const { filingInfo, pending } = read({ facts, decisions: decisionsOf({}) });
+    expect([...pending]).toContain(makeK1HoldingFactKey("acme"));
+    const [open] = k1OpenQuestions({ filingInfo, facts, pendingFacts: [...pending] });
+    expect(open.questions.map(({ question }) => question)).toEqual([
+      expect.stringMatching(/tax basis of \$45,000.* gives \$10,040\. Which one is right\?/),
     ]);
   });
 

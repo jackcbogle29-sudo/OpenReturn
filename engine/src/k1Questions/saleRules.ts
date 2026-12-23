@@ -6,7 +6,8 @@
 
 import { disposedOfAllStock, disposedOfPart } from "../federal/passThrough/disposal.js";
 import { endsInLiquidation } from "../federal/passThrough/partnerBasis.js";
-import { roundDollars } from "../money.js";
+import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
+import { formatDollars, roundDollars } from "../money.js";
 import {
   isPartner,
   isShareholder,
@@ -90,6 +91,14 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
     saleUnknown,
     (k1) =>
       `About the sale: when did you buy the interest, when did you sell it, what were you paid${isPartner(k1) ? " (with your share of the partnership's debts that you no longer owe)" : ""}, and what was your tax basis in it on the day of the sale? If you bought it at different times, give each purchase apart. Did a broker send you a Form 1099-B for the sale?${isPartner(k1) ? " Its basis is what you paid, and your tax basis changes each year: the sales schedule that comes with the K-1, or last year's basis worksheet with this year's K-1, gives it." : ""}`,
+  ),
+  ofHolding(
+    ["dispositionSaleKeys"],
+    (k1) => saleBasisDifference(k1.entity) !== undefined,
+    (k1) => {
+      const { sale = 0, worksheet = 0 } = saleBasisDifference(k1.entity) ?? {};
+      return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but your basis on January 1 with this year's K-1 gives $${formatDollars(worksheet)}. Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
+    },
   ),
   ofHolding(
     ["partialDisposal"],

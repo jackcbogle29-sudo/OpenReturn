@@ -253,5 +253,12 @@ describe("a partnership that closed and paid out in money", () => {
     expect(open.pending.pendingFacts).toContain(LP_HOLDING_KEY);
     expect(open.gapOf("schedule-e", LINE_41)).toBeUndefined();
     expect(closed(29000, {}, -1000).gapOf("schedule-e", LINE_41)).toMatch(/a final K-1 with no/);
+    /* The year's income covers the payout, or nothing was paid: the basis still decides the loss that is left. */
+    for (const paid of [1000, 0]) {
+      const unknown = closed(paid, { partnershipBasisAtStart: undefined });
+      expect(unknown.pending.pendingFacts).toContain(LP_HOLDING_KEY);
+      expect(unknown.gapOf("schedule-e", LINE_41)).toBeUndefined();
+    }
+    expect(closed(0).gapOf("schedule-e", LINE_41)).toMatch(/\$30000 of your basis is left/);
   });
 });

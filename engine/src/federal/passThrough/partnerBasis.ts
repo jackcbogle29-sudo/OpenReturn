@@ -12,6 +12,7 @@
  */
 
 import type { PartnerLiabilities } from "../../facts/index.js";
+import { isPartnerK1 } from "../../facts/kinds/scheduleK1.js";
 import { atLeast, prorateDollars, roundDollars, sum } from "../../money.js";
 import { form7217Chain, type Form7217Figures } from "../7217/lines.js";
 import { withAmount } from "./basis.js";
@@ -404,18 +405,21 @@ function propertyBasisTaken(entity: PassThroughEntity, forms: Form7217Figures[])
   return sum(...bases);
 }
 
+/* The interest was sold, or the partnership closed: the gain or loss is what came in less the basis. */
+export const interestEnded = ({ k1, holding }: PassThroughEntity) =>
+  holding?.disposedOfEntirely === true ||
+  (isPartnerK1(k1) && k1.finalK1 === true && holding?.disposedOfEntirely === false);
+
 /*
  * The worksheet from a basis of 0 at the start, when the owner has not stated theirs
  * and this year's income alone covers every loss, deduction and distribution: "Basis
  * can't be less than zero" (irs-1065k1-inst-2025::sec::line-1::b01), so the true
- * number changes no line. Undefined when it could: also for an interest sold this
- * year, or property distributed, whose gain or basis reads the number itself.
+ * number changes no line. Undefined when it could: also for an interest that ended
+ * this year, or property distributed, whose gain or basis reads the number itself.
  */
 export function basisFromZero(entity: PassThroughEntity): PartnerBasisOutcome | undefined {
   const { holding } = entity;
-  if (holding?.partnershipBasisAtStart !== undefined || holding?.disposedOfEntirely === true) {
-    return undefined;
-  }
+  if (holding?.partnershipBasisAtStart !== undefined || interestEnded(entity)) return undefined;
   if (distributionsOf(entity).length > 0) return undefined;
   const atZero = { ...entity, holding: { ...holding, partnershipBasisAtStart: 0 } };
   const outcome = worksheet(atZero);

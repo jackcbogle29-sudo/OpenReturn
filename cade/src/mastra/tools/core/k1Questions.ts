@@ -14,6 +14,8 @@ import {
 } from "@openreturn/engine";
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  BUSINESS_LOSS_LIMIT_KEYS,
+  CA_AMT_ADJUSTMENT_KEYS,
   CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
@@ -22,6 +24,7 @@ import {
   isK1FactKey,
   makeCaPteElectiveCreditFactKey,
   makeK1BiodieselCreditKey,
+  makeK1RentalTradeOrBusinessKey,
   makeLowIncomeHousingRecaptureFactKey,
   makeSelfEmployedHealthPlanFactKey,
   NET_INVESTMENT_INCOME_KEYS,
@@ -54,6 +57,7 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
   carriedLosses: `${OWNER}: carriedLosses; an empty object when there is none`,
   "carriedLosses.passiveByItem": `${OWNER}: carriedLosses, every carried amount again, with passiveByItem`,
   gainOnDisposition: `${OWNER}: interestSales, one entry for each purchase. When a Form 1099-B reported the sale, ingest that form first and pass brokerSales instead: each sale's fact key with the owner's tax basis, not the form's basis. When nothing was paid and there is no gain or loss, gainOnDisposition 0`,
+  dispositionSaleKeys: `${OWNER}: the same sales again in interestSales or brokerSales, with the right tax basis; or partnershipBasisAtStart, stockBasisAtStart or capitalContributions, when the recorded sale is right`,
   partialDisposal: `${OWNER}: partialDisposal; for a sale also interestSales`,
   foreignLiabilitiesAtStart: `${OWNER}: foreignLiabilitiesAtStart and foreignLiabilitiesAtEnd; an empty object for no debts`,
   "stockBasis.loans": `${OWNER}: stockBasis.loans, one entry for each loan`,
@@ -106,6 +110,9 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   ],
   [CA_RETURN_AMOUNT_KEYS.withholding592B, "estimated_payments", "the amount"],
   [CALIFORNIA_AMOUNTS, "state_local_tax", "the amount"],
+  [CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary, "other", "the amount"],
+  [makeK1RentalTradeOrBusinessKey(""), "other", "true or false"],
+  [BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, "other", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
   [
     BUSINESS_INTEREST_LIMIT_KEY,

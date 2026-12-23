@@ -60,6 +60,8 @@ export interface K1Case {
   files: (formId: string) => boolean;
   /* What the loss limits read of the rest of the return (limits.ts). */
   limits: LimitContext;
+  /* The capital gain that Form 461 counts as a business's. */
+  businessCapitalGain: number | undefined;
   /* The return waits for this fact. */
   waits: (factKey: string) => boolean;
   /* The recorded value of a fact outside the K-1 and its holding. */

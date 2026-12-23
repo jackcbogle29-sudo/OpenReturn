@@ -28,6 +28,7 @@ import { openFactsOf } from "./openFacts.js";
 import {
   endsInLiquidation,
   figurePartnerBasis,
+  interestEnded,
   isPartnerLossItem,
   liabilitiesDecreased,
   partnerBasisGaps,
@@ -226,10 +227,9 @@ function basisOf({ entity, items }: EntityItems): StageOutcome {
     const ended = partnershipEnded(entity);
     if (ended) return ended;
     const limited = items.filter((item) => isPartnerLossItem(item) || item.type === "distribution");
-    const disposed = entity.holding?.disposedOfEntirely === true;
     const nothingLimited =
       limited.length === 0 && !hasCarriedBasisLoss(entity.holding) && !liabilitiesDecreased(entity);
-    if (nothingLimited && !disposed) {
+    if (nothingLimited && !interestEnded(entity)) {
       return passAll(items);
     }
     return partnershipBasis(entity, items);

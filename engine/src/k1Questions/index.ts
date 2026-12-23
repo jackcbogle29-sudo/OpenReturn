@@ -167,6 +167,7 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     california: CALIFORNIA_FORMS.some(files),
     files,
     limits,
+    businessCapitalGain: info.form461?.businessCapitalGain,
     waits: (key) => pending.has(key),
     valueOf: (key) => facts.find((fact) => fact.key === key)?.value,
     formWaits: (forms, key) =>

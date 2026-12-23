@@ -5,6 +5,8 @@
 
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  BUSINESS_LOSS_LIMIT_KEYS,
+  CA_AMT_ADJUSTMENT_KEYS,
   CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
@@ -14,6 +16,7 @@ import {
   makeCaPteElectiveCreditFactKey,
   makeK1BiodieselCreditKey,
   makeK1LowIncomeHousingRecaptureFactKey,
+  makeK1RentalTradeOrBusinessKey,
   makeSelfEmployedHealthPlanFactKey,
   NET_INVESTMENT_INCOME_KEYS,
   SECTION_1231_KEYS,
@@ -173,6 +176,32 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     NET_INVESTMENT_INCOME_KEYS.partnershipDispositionAdjustment,
     soldOwnBusiness,
     "You worked in this business and sold your interest, and most of such a gain is free of the 3.8% tax on investment income. Suppose that the business had sold everything it owns at market value just before your sale. How much of your gain or loss would come from its operating business, and how much from other things, such as stocks, bonds or property it rents out? The business or its accountant can tell you.",
+  ),
+  ofK1Fact(
+    (k1) => makeK1RentalTradeOrBusinessKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key),
+    () => true,
+    "Does this K-1's entity run its rentals as a business, with regular work and to make a profit, and not as an investment? A section 199A statement that lists the rental is a sign of a yes. The entity can tell you.",
+  ),
+  /* No fund that trades and no business property has a gain (461/businessGain.ts), so 0 and no answer are the same. */
+  ofReturn(
+    BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain,
+    (k1) =>
+      k1.files("form-461") &&
+      k1.businessCapitalGain === 0 &&
+      has(k1, "net_short_term_capital_gain", "net_long_term_capital_gain") &&
+      k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
+    "Your business losses are above the yearly limit, and a gain that comes from a business makes room for more of them. Did any of your capital gains or losses of 2025 come from something that a business owned or used, such as goodwill, and not from investments? How much in total, a loss as a negative amount? 0 if none.",
+    { always: true },
+  ),
+  ofReturn(
+    CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary,
+    (k1) =>
+      k1.california &&
+      isTrust(k1) &&
+      has(k1, "amt_item") &&
+      k1.valueOf(CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary) === undefined,
+    "This K-1 has an alternative minimum tax item, and California has its own amount for it. What is on line 12a, column (d), of the California Schedule K-1 (Form 541)? Over all of your trusts and estates; 0 if the line is blank.",
+    { always: true },
   ),
   ofReturn(
     SECTION_1256_CARRYBACK_KEY,

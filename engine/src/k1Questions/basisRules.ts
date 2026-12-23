@@ -15,6 +15,7 @@ import { hasCarriedBasisLoss } from "../federal/passThrough/items.js";
 import { isLossOrDeduction, RENTAL_TYPES } from "../federal/passThrough/itemTypes.js";
 import {
   basisFromZero,
+  interestEnded,
   isPartnerLossItem,
   liabilitiesDecreased,
 } from "../federal/passThrough/partnerBasis.js";
@@ -35,7 +36,7 @@ import {
 
 /* The owner's basis limits or taxes something on this K-1 (limits.ts basisLimit). */
 function basisMatters(k1: K1Case): boolean {
-  const { entity, holding } = k1;
+  const { entity } = k1;
   if (isTrust(k1)) return false;
   if (isShareholder(k1)) return needsForm7203(entity);
   return (
@@ -44,7 +45,7 @@ function basisMatters(k1: K1Case): boolean {
     entity.items.some(isPartnerLossItem) ||
     hasCarriedBasisLoss(entity.holding) ||
     liabilitiesDecreased(entity) ||
-    holding.disposedOfEntirely === true
+    interestEnded(entity)
   );
 }
 
