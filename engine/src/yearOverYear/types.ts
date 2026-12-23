@@ -1,4 +1,4 @@
-/* What the comparison of this year with last year returns, and what its rules pass to each other. */
+/* What the comparison of this year with last year returns, and what its rules share. */
 
 import type { YearOverYearOutcome } from "../facts/index.js";
 import type { EvaluatedScenario } from "../index.js";

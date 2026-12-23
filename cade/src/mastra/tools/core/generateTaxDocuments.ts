@@ -158,15 +158,16 @@ async function writeSidecar(opts: {
   filingId: string;
   year: number;
   sidecarForms: Record<string, ReturnType<typeof serializeForm>>;
-  /* What changed since last year, with the taxpayer's words: "not sure" is for the CPA. */
-  lastYear: Pick<YearOverYear, "whyNot" | "answered" | "notes">;
+  lastYear: YearOverYear;
 }): Promise<string> {
+  const { whyNot, answered, notes } = opts.lastYear;
   const sidecar = {
     userId: opts.userId,
     year: opts.year,
     generatedAt: new Date().toISOString(),
     forms: opts.sidecarForms,
-    lastYear: opts.lastYear,
+    /* What changed since last year, with the taxpayer's words: "not sure" is for the CPA. */
+    lastYear: { whyNot, answered, notes },
   };
   const sidecarDoc = await createDocument({
     userId: opts.userId,
@@ -214,12 +215,12 @@ function handOffMarkdown(
 function nothingGenerated(
   status: "pending_inputs" | "last_year_questions",
   pending: PendingInputs,
-  lastYearQuestions: YearOverYear["questions"],
+  { questions }: YearOverYear,
 ) {
   return {
     status,
     ...pending,
-    lastYearQuestions,
+    lastYearQuestions: questions,
     blockers: [],
     url: "",
     form540Url: null,
@@ -291,28 +292,22 @@ export const generateTaxDocuments = createTool({
       unsupported: z.number(),
     }),
   }),
-  execute: async (input, context) => {
+  execute: async ({ year }, context) => {
     const { scope, userId, filingId, taxYear, authEmail } = await requireUserContext(context);
-    const { year } = input;
-
     const scenario = await loadAndEvaluateScenario(scope, { id: filingId, taxYear }, authEmail);
     const { forms } = scenario;
     const pending = pendingInputs(scenario);
-    const { questions, whyNot, answered, notes } = yearOverYear(scenario);
-    if (!readyToFile(pending)) return nothingGenerated("pending_inputs", pending, questions);
-    if (questions.length > 0) return nothingGenerated("last_year_questions", pending, questions);
+    const lastYear = yearOverYear(scenario);
+    if (!readyToFile(pending)) return nothingGenerated("pending_inputs", pending, lastYear);
+    if (lastYear.questions.length > 0) {
+      return nothingGenerated("last_year_questions", pending, lastYear);
+    }
 
     const { documents, blockers, sidecarForms, totalLinesPopulated, totalCounts } =
       await renderMustFileForms(scenario, { userId, filingId, year });
     const sidecarUrl =
       documents.length > 0
-        ? await writeSidecar({
-            userId,
-            filingId,
-            year,
-            sidecarForms,
-            lastYear: { whyNot, answered, notes },
-          })
+        ? await writeSidecar({ userId, filingId, year, sidecarForms, lastYear })
         : null;
 
     /* Rendered forms only: a form that does not file has no refund or amount owed. */

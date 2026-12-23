@@ -44,8 +44,11 @@ interface LineRule {
   settledBy?: (now: ThisYear) => boolean;
   /* A source that is gone, or another change, explains the fall and has its own question. */
   coveredBy?: readonly string[];
-  /* Runs only when last year's return does not name who paid: with names, sources.ts asks. */
-  unnamed?: { list: PayerList; family: SourceFamily };
+  /*
+   * Who pays the line. When last year's return names them, sources.ts asks by payer
+   * and the rule does not run, unless a payer that is in can have a second form missing.
+   */
+  payers?: { list: PayerList; family: SourceFamily; asksWhenNamed?: true };
 }
 
 /* The whole amount is gone, and it was worth asking about: $500 is $165 to $230 of tax. */
@@ -78,7 +81,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     prior: ({ lines }) => lines.line1z,
     current: (now) => now.line("form-1040.line.1z"),
     coveredBy: ["wages"],
-    unnamed: { list: "w2Employers", family: "wages" },
+    payers: { list: "w2Employers", family: "wages" },
   },
   "line.interest": {
     title: "Taxable interest",
@@ -87,7 +90,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     prior: ({ lines }) => lines.line2b,
     current: (now) => now.line("form-1040.line.2b"),
     coveredBy: ["investment", "k1"],
-    unnamed: { list: "interestPayers", family: "investment" },
+    payers: { list: "interestPayers", family: "investment" },
   },
   "line.dividends": {
     title: "Dividends",
@@ -96,7 +99,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     prior: ({ lines }) => lines.line3b,
     current: (now) => now.line("form-1040.line.3b"),
     coveredBy: ["investment", "k1"],
-    unnamed: { list: "dividendPayers", family: "investment" },
+    payers: { list: "dividendPayers", family: "investment" },
   },
   "line.tax_exempt_interest": {
     title: "Tax-exempt interest",
@@ -108,11 +111,13 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.ira": {
     title: "Money taken out of IRAs",
-    asks: "Did you take any out, as the law requires each year from age 73?",
+    asks: "Did you take less out (some is required each year from age 73), or is a Form 1099-R still missing?",
+    /* A withdrawal is a choice, so less is ordinary. Half may be a second form from the same custodian. */
+    drop: { share: 0.5, floor: 500 },
     prior: ({ lines }) => lines.line4b,
-    current: (now) => sumOrBlank(now.line("form-1040.line.4a"), now.line("form-1040.line.4b")),
+    current: (now) => now.line("form-1040.line.4a") ?? now.line("form-1040.line.4b"),
     coveredBy: ["retirement"],
-    unnamed: { list: "retirementPayers", family: "retirement" },
+    payers: { list: "retirementPayers", family: "retirement", asksWhenNamed: true },
   },
   "line.pension": {
     title: "Pensions and annuities",
@@ -121,7 +126,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     prior: ({ lines }) => lines.line5b,
     current: (now) => now.line("form-1040.line.5a") ?? now.line("form-1040.line.5b"),
     coveredBy: ["retirement"],
-    unnamed: { list: "retirementPayers", family: "retirement" },
+    payers: { list: "retirementPayers", family: "retirement", asksWhenNamed: true },
   },
   "line.social_security": {
     title: "Social Security benefits",
@@ -286,15 +291,17 @@ export function compareLines(
     const [prior, current] = [rule.prior(last) ?? null, rule.current(now) ?? null];
     const expected = rule.expected ? rule.expected(last, now) : prior;
     if (prior || current) out.table.push({ title, prior, current });
-    if (!prior || !expected || (rule.unnamed && isNamed(last, rule.unnamed.list))) continue;
+    const { payers } = rule;
+    const named = payers !== undefined && isNamed(last, payers.list);
+    if (!prior || !expected || (named && !payers.asksWhenNamed)) continue;
 
     const fell = dropped(expected, current ?? 0, drop);
     const isExplained = rule.settledBy?.(now) || rule.coveredBy?.some((cause) => found.has(cause));
     if (fell && isExplained) continue;
-    if (rule.unnamed && Math.abs(prior) >= drop.floor) {
+    if (payers && !named && Math.abs(prior) >= drop.floor) {
       const nobody = { name: null, matchedTo: null, why: null };
       const status = fell ? "waiting" : "in";
-      out.unnamed.push({ id, family: rule.unnamed.family, amount: prior, status, ...nobody });
+      out.unnamed.push({ id, family: payers.family, amount: prior, status, ...nobody });
     }
     if (!fell) continue;
     found.add(id);

@@ -19,7 +19,7 @@ const BARS: Array<[string, LastForm, string, number, string, number, number]> = 
   ["line.interest", "form1040", "line2b", 1_000, "form-1040.line.2b", 500, 501],
   ["line.dividends", "form1040", "line3b", 400, "form-1040.line.3b", 100, 101],
   ["line.tax_exempt_interest", "form1040", "line2a", 500, "form-1040.line.2a", 0, 1],
-  ["line.ira", "form1040", "line4b", 500, "form-1040.line.4a", 0, 1],
+  ["line.ira", "form1040", "line4b", 10_000, "form-1040.line.4a", 5_000, 5_001],
   ["line.pension", "form1040", "line5b", 10_000, "form-1040.line.5a", 7_500, 7_501],
   ["line.social_security", "form1040", "line6a", 20_000, "form-1040.line.6a", 18_000, 18_001],
   ["line.alimony_received", "schedule1", "line2a", 500, "schedule-1.0.line.2a", 0, 1],
@@ -169,6 +169,21 @@ describe("who paid the taxpayer", () => {
     });
     expect(asked(years(1_000))).toEqual(["form.investment.harbor-ridge.interest_fell"]);
     expect(asked(years(1_001))).toEqual([]);
+  });
+
+  it("asks about a pension that fell though its payer is in: one custodian can send two forms", () => {
+    const years = (box1: number): TwoYears => ({
+      last: {
+        form1040: { lines: { line5b: 40_000 } },
+        recurringSources: { retirementPayers: [{ name: "Prairie Custody", amount: 40_000 }] },
+      },
+      lines: { "form-1040.line.5a": box1, "form-1040.line.5b": box1 },
+      facts: [
+        ["retirement", "payer.a.distributions.code-7", { payerName: "Prairie Custody", box1 }],
+      ],
+    });
+    expect(asked(years(20_000))).toEqual(["line.pension"]);
+    expect(asked(years(38_000))).toEqual([]);
   });
 
   it("takes a new job for the old one while the wages hold", () => {
