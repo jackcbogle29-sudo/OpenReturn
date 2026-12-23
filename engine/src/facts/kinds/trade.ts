@@ -74,7 +74,13 @@ export function isVariousDate(date: string): boolean {
 }
 
 const TRADE_CATEGORY = "investment_income";
-const TRADE_KEY_RE = /^account\.([^.]+)\.trades\.([^.]+)$/;
+/*
+ * A trade id ends in the quantity, so it can hold a decimal point
+ * ("acme-2025-03-04-q10.5"); an account slug can hold dots ("j.p.morgan"). A
+ * dot before a letter ends the key: a number stated beside the sale starts
+ * there (".reported_basis").
+ */
+const TRADE_KEY_RE = /^account\.(.+)\.trades\.([^.]+(?:\.\d[^.]*)?)$/;
 
 /* Part I is short-term, Part II long-term. Boxes G–L are the 2025 1099-DA boxes. */
 export type Form8949Box =

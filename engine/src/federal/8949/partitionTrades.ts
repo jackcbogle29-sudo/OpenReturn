@@ -1,9 +1,11 @@
 import {
   isLongTermBox,
+  isTradeFact,
   makeForm8949BoxDecisionKey,
   printsShareCount,
   printsUnitCount,
   type Form8949Box,
+  type TaxFactRow,
   type TradeFactValue,
 } from "../../facts/index.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
@@ -11,12 +13,6 @@ import { isDigitalAssetBox } from "./boxes.js";
 import type { BoxedTrade } from "./copyPlan.js";
 import { netProceedsOfUnreportedSale, rowAdjustment } from "./lines.js";
 import { termOfDates } from "./term.js";
-
-/*
- * Mirrors facts/kinds/trade.ts. parseTradeFact() needs a full TaxFactRow,
- * and the resolver only sees {key, value, category}.
- */
-const TRADE_KEY_RE = /^account\.([^.]+)\.trades\.([^.]+)$/;
 
 export interface PartitionedTrades {
   short: TradeFactValue[];
@@ -112,8 +108,7 @@ export function partitionTrades(
   };
   const stated = statedNumbers(facts);
   for (const row of facts) {
-    if (row.category !== "investment_income") continue;
-    if (!TRADE_KEY_RE.test(row.key)) continue;
+    if (!isTradeFact(row as TaxFactRow)) continue;
     addTrade(out, row.key, row.value as TradeFactValue, stated, decisionByKey);
   }
   return out;
