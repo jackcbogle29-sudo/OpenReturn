@@ -86,6 +86,13 @@ describe("line 2g: tax-exempt OID that may be a private activity bond's", () => 
     expect(asks([oid({ box11: 500 }), answer(0)])).toBe(false);
   });
 
+  it("asks again for an answer above the tax-exempt OID, to the dollar", () => {
+    const form = oid({ box11: 612.4, box6: 12.8 });
+    expect(asks([form, answer(5000)])).toBe(true);
+    expect(info([form, answer(5000)]).privateActivityBondInterest).toBe("waits");
+    expect(info([form, answer(600)]).privateActivityBondInterest).toBe(600);
+  });
+
   it("does not ask beside a box 2 (that bond's interest is on Form 1099-INT), nor for a taxable bond", () => {
     expect(asks([oid({ box11: 500, box2: 60 })])).toBe(false);
     expect(asks([oid({ box1: 500 })])).toBe(false);

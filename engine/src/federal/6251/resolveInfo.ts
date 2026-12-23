@@ -7,7 +7,7 @@ import {
 } from "../../facts/index.js";
 import type { OidAsInterest } from "../../incomeForForms.js";
 import { resolveIsoSpread } from "../../isoSpread.js";
-import { sum } from "../../money.js";
+import { roundDollars, sum } from "../../money.js";
 import {
   filesByItsLinesFallback,
   missingInputs,
@@ -146,6 +146,18 @@ function mayBePrivateActivityOid(fact: ResolverInputs["facts"][number]): boolean
 }
 
 /*
+ * The part of the tax-exempt OID that is from private activity bonds, as stated.
+ * More than all of that OID is no answer: it is asked for again.
+ */
+function statedPrivateActivityOid(inputs: ResolverInputs): number | undefined {
+  const forms = inputs.facts.filter(mayBePrivateActivityOid);
+  if (forms.length === 0) return 0;
+  const stated = num(inputs, AMT_KEYS.privateActivityBondOid);
+  const all = sum(...forms.map((fact) => (fact.value as OidAsInterest).box8));
+  return stated !== undefined && roundDollars(stated) > roundDollars(all) ? undefined : stated;
+}
+
+/*
  * Line 2g: 1099-INT box 9, 1099-DIV box 13, and the stated part of the
  * tax-exempt OID; undefined when no such form is on file.
  */
@@ -156,9 +168,7 @@ function privateActivityBondInterest(inputs: ResolverInputs): number | "waits" |
       (isInterestFactKey(fact.key) || isDividendFactKey(fact.key)),
   );
   if (!has1099) return undefined;
-  const oid = inputs.facts.some(mayBePrivateActivityOid)
-    ? num(inputs, AMT_KEYS.privateActivityBondOid)
-    : 0;
+  const oid = statedPrivateActivityOid(inputs);
   if (oid === undefined) return "waits";
   return sum(
     sumInvestmentBox(inputs, "box9", isInterestFactKey),
