@@ -49,13 +49,14 @@ export interface QbiBusiness {
    * The part of the owner's Schedule SE line 13 this business carries, 0 to 1,
    * in proportion to gross income (schedule-se/activityShares.ts): 1 for the
    * owner's only business, 0 for a business that is not on Schedule SE.
-   * Undefined while a gross income waits, and for a rental or a K-1.
+   * Undefined while a gross income waits, and for a rental.
    */
   selfEmploymentShare?: number;
   /*
-   * The part of the owner's own deductions for a K-1 (Form 7206 line 14) that
-   * this row carries, 0 to 1 (qbi/ownerDeductions.ts); undefined for the K-1's
-   * only row, which carries all of them.
+   * The part of the owner's own deductions for a K-1 (its share of Schedule SE
+   * line 13, Form 7206 line 14) that this row carries, 0 to 1
+   * (qbi/ownerDeductions.ts); undefined for the K-1's only row, which carries
+   * all of them.
    */
   ownerDeductionPart?: number;
   /* Schedule 1 line 16 (self-employed plan contributions) this business's QBI takes off, cents kept. */

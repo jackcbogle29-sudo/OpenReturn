@@ -122,14 +122,24 @@ type QbiInfo = Pick<
  * line 13 of its owner's Schedule SE, in proportion to gross income
  * (cfr-26-2025::sec::s1.199a-3::b-1-vi; schedule-se/activityShares.ts). 0
  * when the owner files no Schedule SE; undefined while the part or line 13 waits.
+ *
+ * DECISION (2026-12-23, by the author, qbi-2): a partnership carries its whole
+ * part, also for the tax on its guaranteed payments for services.
+ * - Text A: QBI leaves out a "guaranteed payment described in section 707(c)
+ *   received by a partner for services" (cfr-26-2025::sec::s1.199a-3::b-2-ii-I).
+ * - Text B: the deduction is the business's "to the extent that the
+ *   individual's gross income from the trade or business is taken into account
+ *   in calculating the allowable deduction" (cfr-26-2025::sec::s1.199a-3::b-1-vi).
+ * The engine follows text B: a guaranteed payment is income from the
+ * partnership's business, and box 14 code A, which the tax is on, has it.
  */
 function selfEmploymentDeduction(
   form: Record<string, unknown>,
   info: QbiInfo,
   business: QbiBusiness,
 ): number | undefined {
-  // MANUAL EDIT: a rental has no SE tax.
-  if (business.kind === "rental") return 0;
+  // MANUAL EDIT: a rental has no SE tax, and neither has a business that is not on Schedule SE.
+  if (business.kind === "rental" || business.selfEmploymentShare === 0) return 0;
   if (info.qbiScheduleSEFiled === false) return 0;
   if (info.qbiScheduleSEFiled !== true) return undefined;
   const filers = filersOf(info);
@@ -137,7 +147,7 @@ function selfEmploymentDeduction(
     filers.length === 0
       ? business.owner === "taxpayer"
       : filers.some((person) => person.owner === business.owner);
-  if (!ownerFiles || business.selfEmploymentShare === 0) return 0;
+  if (!ownerFiles) return 0;
   if (business.selfEmploymentShare === undefined) return undefined;
   const line13 = lineOfPerson(form, info, business.owner, "0.line.13");
   return typeof line13 === "number" ? line13 * business.selfEmploymentShare : undefined;
@@ -182,25 +192,29 @@ export function businessQbi(
 
 /*
  * One row of a K-1's section 199A statement: its QBI, less what the owner
- * deducts for that business on their own return (Schedule 1 lines 16 and 17):
- * "To figure the total amount of QBI, you must consider all items that are
- * attributable to the trade or business", with the "self-employment health
- * insurance deduction, and contributions to qualified retirement plans"
- * (irs-8995-inst-2025::sec::determining-your-qualified-business::b01). A plan of
- * an S corporation's shareholder is under its W-2, so it is not here
- * (healthInsurance.ts).
+ * deducts for that business on their own return (Schedule 1 lines 15, 16 and
+ * 17): "To figure the total amount of QBI, you must consider all items that are
+ * attributable to the trade or business", with the "deductible part of
+ * self-employment tax, self-employment health insurance deduction, and
+ * contributions to qualified retirement plans"
+ * (irs-8995-inst-2025::sec::determining-your-qualified-business::b01). An S
+ * corporation's income bears no SE tax
+ * (irs-1120sk1-inst-2025::sec::general-instructions::b01), and its shareholder's
+ * health plan is under the W-2 (healthInsurance.ts).
  */
 function statementRowQbi(
   form: Record<string, unknown>,
   info: QbiInfo,
   business: QbiBusiness,
 ): number | undefined {
+  const { statementQbi, retirementPlanDeduction = 0, ownerDeductionPart = 1 } = business;
+  const deduction = selfEmploymentDeduction(form, info, business);
   const healthInsurance = healthDeductionOfBusiness(business.factKey, form, info);
-  if (business.statementQbi === undefined || healthInsurance === undefined) return undefined;
+  if (statementQbi === undefined || deduction === undefined || healthInsurance === undefined) {
+    return undefined;
+  }
   return (
-    business.statementQbi -
-    (business.retirementPlanDeduction ?? 0) -
-    healthInsurance * (business.ownerDeductionPart ?? 1)
+    statementQbi - retirementPlanDeduction - (deduction + healthInsurance) * ownerDeductionPart
   );
 }
 

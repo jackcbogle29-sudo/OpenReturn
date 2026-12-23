@@ -386,33 +386,36 @@ export function qbiBusinesses(inputs: ResolverInputs): {
         // MANUAL EDIT: a business whose health insurance deduction is a gap (healthInsurance.ts).
         ...withHealthPlanGaps(
           inputs,
-          withSelfEmploymentShares(inputs, [
-            ...withForeignBusinessGap(inputs, [
-              ...onReturn
-                .filter((business) => business.value.qualifiedBusiness !== false)
-                .map(({ key, value, owner }): QbiBusiness => ({
-                  factKey: key,
-                  kind: "business",
-                  owner,
-                  name: value.name ?? value.activity,
-                  ein: value.ein,
-                  specifiedService: value.specifiedService,
-                  netProfit: netProfit(value, onReturnValues),
-                  retirementPlanDeduction:
-                    activities === 1 && !isStatutoryEmployeeBusiness(value)
-                      ? planDeduction
-                      : undefined,
-                  // MANUAL EDIT: IRC 280E keeps the wages out of QBI (section280E.ts).
-                  qbiGap:
-                    (isStatutoryEmployeeBusiness(value) ? undefined : planGap) ??
-                    qbiWages(value).gap,
-                  w2WagesPaid: qbiWages(value).wages,
-                  qualifiedPropertyUbia: value.qualifiedPropertyUbia,
-                })),
-              ...farmQbi,
-              ...withOwnerDeductionParts(inputs, passThroughQbi),
+          withOwnerDeductionParts(
+            inputs,
+            withSelfEmploymentShares(inputs, [
+              ...withForeignBusinessGap(inputs, [
+                ...onReturn
+                  .filter((business) => business.value.qualifiedBusiness !== false)
+                  .map(({ key, value, owner }): QbiBusiness => ({
+                    factKey: key,
+                    kind: "business",
+                    owner,
+                    name: value.name ?? value.activity,
+                    ein: value.ein,
+                    specifiedService: value.specifiedService,
+                    netProfit: netProfit(value, onReturnValues),
+                    retirementPlanDeduction:
+                      activities === 1 && !isStatutoryEmployeeBusiness(value)
+                        ? planDeduction
+                        : undefined,
+                    // MANUAL EDIT: IRC 280E keeps the wages out of QBI (section280E.ts).
+                    qbiGap:
+                      (isStatutoryEmployeeBusiness(value) ? undefined : planGap) ??
+                      qbiWages(value).gap,
+                    w2WagesPaid: qbiWages(value).wages,
+                    qualifiedPropertyUbia: value.qualifiedPropertyUbia,
+                  })),
+                ...farmQbi,
+                ...passThroughQbi,
+              ]),
             ]),
-          ]),
+          ),
         ),
       ]),
     ],

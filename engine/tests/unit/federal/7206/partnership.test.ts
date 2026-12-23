@@ -171,20 +171,32 @@ describe("box 13 code M", () => {
 });
 
 describe("the partnership's QBI (irs-8995-inst-2025::sec::determining-your-qualified-business::b01)", () => {
-  it("takes the deduction off", () => {
+  it("takes off the premiums and the deductible part of self-employment tax", () => {
     const result = run([...partner(), plan()]);
-    expect(result.value("form-8995", "0.line.1i_c")).toBe(60000 - 12000);
+    expect(result.value("form-8995", "0.line.1i_c")).toBe(60000 - 12000 - 5087);
   });
 
-  it("several trades on one statement share it, and it comes off once", () => {
+  it("with no health plan, takes off the deductible part of self-employment tax (decision qbi-2)", () => {
+    const result = run(partner(BOXES.filter(({ code }) => code !== "M")));
+    expect(result.value("form-8995", "0.line.1i_c")).toBe(60000 - 5087);
+  });
+
+  it("another business too: each takes its share by gross income", () => {
+    const result = run([...partner(BOXES.filter(({ code }) => code !== "M")), business]);
+    const rows = ["1i_c", "1ii_c"].map((row) => result.value("form-8995", `0.line.${row}`));
+    // Line 13 is 7,913; the partnership has 150,000 of the 200,000 of gross income, the shop 50,000.
+    expect(rows.sort()).toEqual([40000 - 1978, 60000 - 5935]);
+  });
+
+  it("several trades on one statement share the deductions, which come off once", () => {
     const trades = {
       section199A: { ...QBI, businessName: "Studio", qualifiedBusinessIncome: 40000 },
       moreSection199A: [{ ...QBI, businessName: "Press", qualifiedBusinessIncome: 20000 }],
     };
     const result = run([...partner(BOXES, trades), plan()]);
-    // Two thirds and one third of 12,000.
-    expect(result.value("form-8995", "0.line.1i_c")).toBe(40000 - 8000);
-    expect(result.value("form-8995", "0.line.1ii_c")).toBe(20000 - 4000);
+    // Two thirds and one third of 12,000 + 5,087.
+    expect(result.value("form-8995", "0.line.1i_c")).toBe(40000 - 11391);
+    expect(result.value("form-8995", "0.line.1ii_c")).toBe(20000 - 5696);
   });
 
   it("several trades above the income threshold: a gap, not a guess", () => {
