@@ -175,7 +175,7 @@ function drawTitle(ctx: Ctx, taxYear: number) {
   const yBottom = Y_TOP + 9 * ROW + 8;
   drawText(
     ctx,
-    `Form 1099-INT (Rev. January 2024)   For calendar year ${taxYear}`,
+    `Form 1099-INT (Rev. January 2024)   For calendar year ${taxYear}   OMB No. 1545-0112`,
     X_LEFT,
     yBottom,
     { size: 8, bold: true },

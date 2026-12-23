@@ -153,8 +153,8 @@ function drawLeftBlock(
     "filerType",
   );
   drawBox(ctx, X0 + half, 190, half, 50);
-  drawWrapped(ctx, "Check to indicate transactions reported are:", X0 + half + 3, 193, half - 6, {
-    size: 6.5,
+  drawWrapped(ctx, "Check to indicate transactions reported are:", X0 + half + 3, 193, half - 4, {
+    size: 5.8,
   });
   checkbox(
     ctx,
@@ -293,10 +293,8 @@ function drawForm(
   payee: Form1099KPayee,
   year: number,
 ) {
-  drawBox(ctx, X0 + 150, 44, 9, 9);
-  drawText(ctx, "VOID", X0 + 163, 45, { size: 9 });
   drawBox(ctx, X0 + 210, 44, 9, 9);
-  drawText(ctx, "CORRECTED", X0 + 223, 45, { size: 9 });
+  drawText(ctx, "CORRECTED (if checked)", X0 + 223, 45, { size: 9 });
 
   drawLeftBlock(ctx, value, filer, payee);
   drawMiddleBlock(ctx, value, payee, year);
