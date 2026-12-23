@@ -3,10 +3,27 @@ import { MORTGAGE_KEYS } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, type IngestCtx } from "./ingestShared";
+import type { FactInput, IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /* Schedule A line 8a: "home mortgage interest and points reported to you on Form 1098" (boxes 1 and 6). */
 export const form1098Line8a = (box1: number, box6?: number): number => box1 + (box6 ?? 0);
+
+/* Line 8a, and boxes 2 and 3 when the form prints them. */
+function form1098Facts(boxes: {
+  box1: number;
+  box2?: number;
+  box3?: string;
+  box6?: number;
+}): FactInput[] {
+  return [
+    { key: MORTGAGE_KEYS.interestForm1098, value: form1098Line8a(boxes.box1, boxes.box6) },
+    { key: MORTGAGE_KEYS.outstandingPrincipalForm1098, value: boxes.box2 },
+    { key: MORTGAGE_KEYS.originationDateForm1098, value: boxes.box3 },
+  ]
+    .filter(({ value }) => value !== undefined)
+    .map((fact) => ({ category: "mortgage", ...fact }));
+}
 
 export const ingest1098 = createTool({
   id: "ingest-1098",
@@ -20,9 +37,10 @@ export const ingest1098 = createTool({
     box2: z.number().optional().describe("Outstanding mortgage principal; blank on some forms"),
     box3: z.string().optional().describe("Mortgage origination date, MM/DD/YYYY"),
     box6: z.number().optional().describe("Points paid on purchase of principal residence"),
+    ...correctsField,
     sourceNote: z.string().default("Form 1098 ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -32,23 +50,12 @@ export const ingest1098 = createTool({
       year: input.year,
       sourceNote: `${input.sourceNote} (Form 1098 from ${input.lenderName})`,
     };
-    await recordIngestFact(
-      ctx,
-      "mortgage",
-      MORTGAGE_KEYS.interestForm1098,
-      form1098Line8a(input.box1, input.box6),
-    );
-    if (input.box2 !== undefined) {
-      await recordIngestFact(
-        ctx,
-        "mortgage",
-        MORTGAGE_KEYS.outstandingPrincipalForm1098,
-        input.box2,
-      );
-    }
-    if (input.box3 !== undefined) {
-      await recordIngestFact(ctx, "mortgage", MORTGAGE_KEYS.originationDateForm1098, input.box3);
-    }
-    return { factKey: MORTGAGE_KEYS.interestForm1098 };
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1098 from ${input.lenderName}`,
+      facts: form1098Facts(input),
+      ifAnother: "do not record it: tell the user that a second Form 1098 is not supported yet",
+      corrects: input.corrects,
+    });
+    return { factKey: MORTGAGE_KEYS.interestForm1098, note };
   },
 });

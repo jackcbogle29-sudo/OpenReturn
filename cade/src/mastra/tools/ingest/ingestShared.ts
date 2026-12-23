@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
-import { recordFact } from "../../db/taxFacts";
+import { recordFact, type TaxFact } from "../../db/taxFacts";
 import { requireUserContext } from "../core/userContext";
 
 export interface IngestCtx {
@@ -11,22 +11,31 @@ export interface IngestCtx {
   sourceNote: string | undefined;
 }
 
+export interface FactInput {
+  category: string;
+  key: string;
+  value: unknown;
+  /* Only when it is not the call's own source note. */
+  sourceNote?: string;
+}
+
+export const factRow = (ctx: IngestCtx, fact: FactInput): TaxFact => ({
+  id: crypto.randomUUID(),
+  userId: ctx.userId,
+  filingId: ctx.filingId,
+  taxYear: ctx.year,
+  ...fact,
+  sourceNote: fact.sourceNote ?? ctx.sourceNote,
+});
+
+/* Replaces what the key held: for answers. A document goes through recordDocument. */
 export async function recordIngestFact(
   ctx: IngestCtx,
   category: string,
   key: string,
   value: unknown,
 ): Promise<void> {
-  await recordFact(ctx.scope, {
-    id: crypto.randomUUID(),
-    userId: ctx.userId,
-    filingId: ctx.filingId,
-    taxYear: ctx.year,
-    category,
-    key,
-    value,
-    sourceNote: ctx.sourceNote,
-  });
+  await recordFact(ctx.scope, factRow(ctx, { category, key, value }));
 }
 
 export const AddressSchema = z.object({
@@ -49,6 +58,17 @@ export const slugify = (text: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+
+/*
+ * The id a fact key takes: the one Cade passed, else the first default with
+ * something in it. The engine finds no form under an id with a dot, so an id
+ * with one is cleaned (recordedIdFor has the exception). Any other id stays as
+ * passed: a saved fact can hold it.
+ */
+export function idFor(given: string | undefined, ...defaults: string[]): string {
+  const id = given?.includes(".") ? slugify(given) : given;
+  return [id, ...defaults].find((each) => each) ?? "";
+}
 
 export const statementFields = {
   year: z.number().int(),
@@ -74,7 +94,7 @@ interface StatementInput {
 }
 
 export const accountSlugFor = (input: Pick<StatementInput, "accountSlug" | "payer">): string =>
-  input.accountSlug || slugify(input.payer.name) || `tin-${input.payer.tin.replace(/-/g, "")}`;
+  idFor(input.accountSlug, slugify(input.payer.name), `tin-${input.payer.tin.replace(/-/g, "")}`);
 
 export async function statementContext(
   input: StatementInput,

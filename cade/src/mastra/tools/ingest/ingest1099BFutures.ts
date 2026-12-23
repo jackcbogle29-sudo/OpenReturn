@@ -5,12 +5,8 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
-import {
-  accountSlugFor,
-  recordIngestFact,
-  statementContext,
-  statementFields,
-} from "./ingestShared";
+import { accountSlugFor, statementContext, statementFields } from "./ingestShared";
+import { correctsField, NEW_ACCOUNT_SLUG, noteField, recordDocument } from "./recordDocument";
 
 /*
  * A 1099-B for regulated futures, foreign currency and section 1256 option
@@ -30,6 +26,7 @@ const profitOrLoss = (label: string) =>
 
 const futuresInputSchema = z.object({
   ...statementFields,
+  ...correctsField,
   box8: profitOrLoss("Box 8, Profit or (loss) realized in the year on closed contracts"),
   box9: profitOrLoss(
     "Box 9, Unrealized profit or (loss) on open contracts at the end of the prior year",
@@ -68,11 +65,16 @@ export const ingest1099BFutures = createTool({
   description:
     "Ingest one Form 1099-B that reports regulated futures, foreign currency or section 1256 option contracts in boxes 8 to 11 (the year's totals, no sales). Call ONCE per account. Copy boxes 8, 9, 10 and 11 as printed; do not work out box 11 from the others. Writes one fact under category 'capital_gains'.",
   inputSchema: futuresInputSchema,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { ctx } = await statementContext(input, context, "1099-B");
     const fact = section1256StatementFact(input);
-    await recordIngestFact(ctx, fact.category, fact.key, fact.value);
-    return { factKey: fact.key };
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1099-B (futures) from ${input.payer.name}`,
+      facts: [fact],
+      ifAnother: NEW_ACCOUNT_SLUG,
+      corrects: input.corrects,
+    });
+    return { factKey: fact.key, note };
   },
 });
