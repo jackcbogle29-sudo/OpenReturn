@@ -61,7 +61,9 @@ function problemOf(bond: Bond, child: boolean): string | undefined {
   if (oidKindOf(bond) === undefined) {
     return "it needs its OID in exactly one of box 1, box 8 and box 11. Record each bond from the detail pages, not the statement's totals, and pass 0 in the OID box when the bond has other interest only";
   }
-  if ((bond.box6 ?? 0) > Math.max(0, printedOid(bond))) {
+  // A true form can have a deflation adjustment and a box 6: the engine says why it cannot figure it.
+  const deflation = printedOid(bond) < 0 && !child;
+  if ((bond.box6 ?? 0) > Math.max(0, printedOid(bond)) && !deflation) {
     return "its box 6 (acquisition premium) is more than its OID. Read the row again";
   }
   return child && bond.box11 && bond.privateActivityOid === undefined

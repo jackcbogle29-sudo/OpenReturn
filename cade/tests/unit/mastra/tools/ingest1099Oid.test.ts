@@ -88,6 +88,11 @@ describe("ingest-1099-oid", () => {
     await expect(ingest({ ...NOTE, box6: 1300 })).rejects.toThrow(/more than its OID/);
     expect(store.size).toBe(0);
   });
+
+  it("records a deflation adjustment with a box 6: the engine gives the reason it is a gap", async () => {
+    await ingest({ description: "TIPS 0.125% 2032", box8: -40, box6: 12 });
+    expect(store.get(key("tips-0-125-2032"))?.value).toMatchObject({ box8: -40, box6: 12 });
+  });
 });
 
 describe("a child's 1099-OID", () => {
@@ -134,6 +139,7 @@ describe("a child's 1099-OID", () => {
   it("takes a deflation adjustment off Treasury interest, and refuses one with none", async () => {
     const deflated = { ...TIPS, box8: -38.2 };
     await expect(ingestChild(deflated)).rejects.toThrow(/record it first/);
+    await expect(ingestChild({ ...deflated, box6: 12 })).rejects.toThrow(/more than its OID/);
     await run(ingest1099Int, { dependentSlug: JUNE, box3: 100 });
     await ingestChild(deflated);
     expect(store.get(childKey)?.value).toMatchObject({ usObligationInterest: 61.8 });

@@ -196,6 +196,27 @@ describe("a deflation adjustment (a negative box 8)", () => {
     expect(read({ box8: -38.2 }, onForm1099Int(140)).interest.box3).toBe(-38.2);
     expect(exchangeRateGap(read({ box8: -38.2 }, onForm1099Int(20)).interest)).toBe(OID_LOSS_GAP);
   });
+
+  it("also reduces the bond's market discount", () => {
+    expect(exchangeRateGap(read({ box8: -50, box5: 60 }).interest)).toBeUndefined();
+    expect(exchangeRateGap(read({ box8: -50, box5: 40 }).interest)).toBe(OID_LOSS_GAP);
+  });
+
+  it("two bonds share the account's Form 1099-INT: their deflation counts together", () => {
+    const second = row(makeOidFactKey("granite", "second"), {
+      payerName: "Granite Peak Brokerage",
+      box8: -40.1,
+    });
+    // Another bond's positive OID takes none of it.
+    const third = row(makeOidFactKey("granite", "third"), {
+      payerName: "Granite Peak Brokerage",
+      box8: 500,
+    });
+    const gapWith = (box3: number) =>
+      exchangeRateGap(read({ box8: -40.2 }, [...onForm1099Int(box3), second, third]).interest);
+    expect(gapWith(50)).toBe(OID_LOSS_GAP);
+    expect(gapWith(80.3)).toBeUndefined();
+  });
 });
 
 it("facts read before are read the same again", () => {
