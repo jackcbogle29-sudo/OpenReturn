@@ -181,10 +181,12 @@ export interface K1HoldingFactValue {
   interestAcquiredBefore1990?: boolean;
   /*
    * The entity's trade or business is trading in financial instruments or
-   * commodities (section 475(e)(2)): its business income stays in net
-   * investment income though the owner materially participates
-   * (usc-26-2025::sec::s1411::c-2; the test is made at the entity's level,
-   * cfr-26-2025::sec::s1.1411-4::b-2). Absent: not a trading business.
+   * commodities (section 475(e)(2)) for its owners' account, not a dealer's
+   * sales to customers. Its business income stays in net investment income
+   * though the owner materially participates (usc-26-2025::sec::s1411::c-2; the
+   * test is made at the entity's level, cfr-26-2025::sec::s1.1411-4::b-2), and
+   * it is not a passive activity though the owner does not (businessIsPassive).
+   * Absent: not a trading business.
    */
   tradesFinancialInstruments?: boolean;
   /*
@@ -362,6 +364,21 @@ export interface K1HoldingFactValue {
   californiaDividendAdjustment?: number;
   /* Form 8990: the entity's statement amounts that no K-1 box prints (k1Section163j.ts). */
   section163j?: K1Section163jAnswers;
+}
+
+/*
+ * Whether the entity's trade or business (not a rental) is a passive activity
+ * of this owner: one "in which you didn't materially participate"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b01), but never
+ * "trading personal property for the account of owners of interests in the
+ * activities" (::b03 item 5; irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03
+ * item 4; cfr-26-2025::sec::s1.469-1t::e-6-i, ::e-6-iii). Undefined while the
+ * participation answer is missing.
+ */
+export function businessIsPassive(holding: K1HoldingFactValue | undefined): boolean | undefined {
+  if (holding?.tradesFinancialInstruments === true) return false;
+  const participated = holding?.materiallyParticipated;
+  return participated === undefined ? undefined : !participated;
 }
 
 const HOLDING_PREFIX = "k1.holding.";

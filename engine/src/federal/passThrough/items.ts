@@ -21,6 +21,7 @@ import {
   type K1ReportedDifferently,
 } from "../../facts/kinds/inconsistentTreatment.js";
 import {
+  businessIsPassive,
   makeK1HoldingFactKey,
   readK1HoldingFacts,
   type K1CarriedBasisLosses,
@@ -489,15 +490,23 @@ function isPassiveActivityIncome(
 ): boolean {
   if (RENTAL_TYPES.includes(item.type)) return true;
   if (item.type !== "ordinary_business_income") return false;
-  return form === "1041" || holding?.materiallyParticipated === false;
+  return form === "1041" || businessIsPassive(holding) === true;
 }
+
+/*
+ * The business income of an entity that trades financial instruments or
+ * commodities: net investment income whoever participates
+ * (usc-26-2025::sec::s1411::c-2, (B)).
+ */
+const isTradingIncome = (holding: K1HoldingFactValue | undefined, item: PassThroughItem) =>
+  holding?.tradesFinancialInstruments === true && item.type === "ordinary_business_income";
 
 /*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio
  * item (interest, dividends, gains, other portfolio income), income from a
- * passive activity, or a beneficiary's net investment income adjustment
- * (irs-1041k1-inst-2025::sec::box-14-other-information::b03). Every K-1
- * counts, whoever's.
+ * passive activity or a trading business, or a beneficiary's net investment
+ * income adjustment (irs-1041k1-inst-2025::sec::box-14-other-information::b03).
+ * Every K-1 counts, whoever's.
  */
 export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): boolean {
   const { holdings } = readK1HoldingFacts(facts);
@@ -508,6 +517,7 @@ export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): b
         (item.amount ?? 0) !== 0 &&
         (isPortfolio(item.type) ||
           item.type === "net_investment_income" ||
+          isTradingIncome(holding, item) ||
           isPassiveActivityIncome(value.form, holding, item)),
     );
   });
