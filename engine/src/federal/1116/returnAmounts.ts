@@ -14,6 +14,7 @@ import { qdcgInputsFromReturn } from "../1040/qdcgInputs.js";
 import { rowWaits, type BoxedTrade } from "../8949/copyPlan.js";
 import { columnH } from "../8949/lines.js";
 import { negativeReportingYearTax } from "../8978/receivers.js";
+import { trustCarryoverAmount } from "../schedule-d/trustLossCarryover.js";
 import { section962Tax } from "../section962Tax.js";
 import type { Form1116FilingInfo } from "./filingInfo.js";
 
@@ -89,14 +90,25 @@ const SALE_LINES = [
   "0.line.10_gain_loss",
 ];
 
-/* The other gain lines: amounts other forms and the K-1s report net, and capital gain distributions. */
+/* The other gain lines: amounts other forms report net, and capital gain distributions. */
 const OTHER_GAIN_LINES = [
   "0.line.4_short_term_gain_other_forms",
-  "0.line.5_net_short_term_passthrough",
   "0.line.11_long_term_gain_other_forms",
-  "0.line.12_net_long_term_passthrough",
   "0.line.13_capital_gain_distributions",
 ];
+
+/* Lines 5 and 12: the K-1s' net gains, before the carryovers of ended trusts that the lines take off. */
+function k1Gains(form: Accessor, info: Form1116FilingInfo): number {
+  const shortTerm = sum(
+    form["schedule-d.0.line.5_net_short_term_passthrough"],
+    trustCarryoverAmount(info.trustShortTermCarryover),
+  );
+  const longTerm = sum(
+    form["schedule-d.0.line.12_net_long_term_passthrough"],
+    trustCarryoverAmount(info.trustLongTermCarryover),
+  );
+  return sum(atLeast(0, shortTerm), atLeast(0, longTerm));
+}
 
 const OTHER_INCOME_LINES = ["8b", "8c", "8e", "8f", "8g", "8h", "8i", "8j", "8k", "8l", "8m"]
   .concat(["8n", "8o", "8p", "8q", "8r", "8s", "8t", "8u", "8v", "8z"])
@@ -138,7 +150,8 @@ function capitalGains(form: Accessor, info: Form1116FilingInfo): number {
     sales.length > 0
       ? sum(...sales.map(saleGain))
       : sum(...SALE_LINES.map((line) => atLeast(0, form[`schedule-d.${line}`])));
-  return sum(saleGains, ...OTHER_GAIN_LINES.map((line) => atLeast(0, form[`schedule-d.${line}`])));
+  const otherGains = OTHER_GAIN_LINES.map((line) => atLeast(0, form[`schedule-d.${line}`]));
+  return sum(saleGains, k1Gains(form, info), ...otherGains);
 }
 
 /* Schedule 1 Part I in gross: business gross income, rents and royalties received, the other income above 0. */

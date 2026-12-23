@@ -3,6 +3,7 @@ import type { Form461FilingInfo } from "../461/filingInfo.js";
 import type { BoycottCreditReduction } from "../5713-schedule-c/family.js";
 import type { Form8949FilingInfo } from "../8949/filingInfo.js";
 import type { Form8978FilingInfo } from "../8978/filingInfo.js";
+import type { TrustLossCarryoverInfo } from "../schedule-d/trustLossCarryover.js";
 import type { Section962Info } from "../section962Tax.js";
 import type { Value } from "./lines.js";
 import type { ForeignTaxSource } from "./sources.js";
@@ -79,7 +80,8 @@ export interface ForeignTaxInfo {
  * 20 is lower by a negative line 14, and so is Form 6251 line 10, which reads
  * these slots too. Line 20 leaves out the tax of a section 962 election, which
  * reads Forms 5471, 8992, 1118 and 8993 (section962Tax.ts). Line 3e reads
- * each sale on Form 8949 (returnAmounts.ts).
+ * each sale on Form 8949, and the ended trusts' loss carryovers of Schedule D
+ * lines 5 and 12 (returnAmounts.ts).
  */
 export interface Form1116FilingInfo
   extends
@@ -87,6 +89,7 @@ export interface Form1116FilingInfo
     Pick<Form461FilingInfo, "form461">,
     Pick<Form8949FilingInfo, "form8949Copies">,
     Pick<Form8978FilingInfo, "form8978">,
+    TrustLossCarryoverInfo,
     Omit<Section962Info, keyof BaseFilingInfo> {
   foreignTax?: ForeignTaxInfo;
   /* The copy being rendered; 0 (the summary copy) when absent. */

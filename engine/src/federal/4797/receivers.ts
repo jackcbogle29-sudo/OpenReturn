@@ -49,7 +49,7 @@ export function scheduleDGainFromForm4797(info: Form4797FilingInfo): Amount {
 
 /* What the Unrecaptured Section 1250 Gain Worksheet reads from the rest of the return. */
 export interface WorksheetReturnAmounts {
-  /* Schedule D line 7 and line 14 (a positive amount). */
+  /* Schedule D line 7, and its line 14 with an ended trust's long-term carryover (a positive amount). */
   scheduleDLine7?: number;
   scheduleDLine14?: number;
   /* Form 1099-DIV box 2b, every payer: worksheet line 11. */
