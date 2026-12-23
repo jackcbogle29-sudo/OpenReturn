@@ -104,29 +104,49 @@ function lastOf(sales: readonly FactRow[]): string | undefined {
 }
 
 /*
+ * What the prices of the sales on a form leave of its box 2. A couple's two
+ * forms each show the whole price, or each show a part: prices above one form's
+ * box 2 say that it shows a part, so both forms hold them.
+ */
+function restOfPrice(
+  formKey: string,
+  forms: ReadonlyMap<string, Form1099SFactValue>,
+  sharing: readonly FactRow[],
+): { left: number | undefined; named: string } {
+  const leftOn = (keys: string[]) =>
+    leftOf(sum(...keys.map((key) => forms.get(key)?.box2)), sharing);
+  const left = leftOn([formKey]);
+  if (!isPartOfPrice(-(left ?? 0))) return { left, named: `the Form 1099-S ${formKey}` };
+  const all = [...forms.keys()].filter((key) => sharing.some((row) => namesForm(row, key)));
+  return { left: leftOn(all), named: `the Forms 1099-S ${all.join(" and ")}` };
+}
+
+/*
  * The sales of a Form 1099-S whose prices add to less than its box 2, with no
  * other owner stated: the last of them, with the sentence that asks for the
- * rest. One sale alone counts when it says that no one else owned a part. The form's proceeds are all on the return, or another owner has
- * the rest (irs-8949-inst-2025::sec::part-ii::b18, b35).
+ * rest. One sale alone counts when it says that no one else owned a part. The
+ * form's proceeds are all on the return, or another owner has the rest
+ * (irs-8949-inst-2025::sec::part-ii::b18, b35).
  */
 export function salesShortOfBox2(
   forms: ReadonlyMap<string, Form1099SFactValue>,
   sales: readonly FactRow[],
 ): Map<string, string> {
   const short = new Map<string, string>();
-  for (const [formKey, form] of forms) {
+  for (const formKey of forms.keys()) {
     const sharing = sales.filter((row) => namesForm(row, formKey));
     const saysOtherOwner = (answer: boolean) =>
       sharing.some(({ value }) => (value as { otherOwner?: unknown }).otherOwner === answer);
     const isAllOnReturn = sharing.length > 1 || saysOtherOwner(false);
-    const left = isAllOnReturn ? leftOf(form.box2, sharing) : undefined;
     const key = lastOf(sharing);
-    if (key === undefined || !isPartOfPrice(left) || saysOtherOwner(true)) continue;
+    if (key === undefined || !isAllOnReturn || saysOtherOwner(true)) continue;
+    const { left, named } = restOfPrice(formKey, forms, sharing);
+    if (!isPartOfPrice(left)) continue;
     short.set(
       key,
       sharing.length > 1
-        ? `The sales that share the Form 1099-S ${formKey} state prices that add to $${formatDollars(left)} less than its box 2: a price is wrong, or someone else owned a part.`
-        : `The price is $${formatDollars(left)} less than box 2 of the Form 1099-S ${formKey}, and no one else owned a part: another property on the form is not recorded, or the price is wrong.`,
+        ? `The sales that share ${named} state prices that add to $${formatDollars(left)} less than box 2: a price is wrong, or someone else owned a part.`
+        : `The price is $${formatDollars(left)} less than box 2 of ${named}, and no one else owned a part: another property on the form is not recorded, or the price is wrong.`,
     );
   }
   return short;

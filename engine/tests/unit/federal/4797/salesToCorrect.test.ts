@@ -81,7 +81,7 @@ describe("a Form 1099-S that several sales share", () => {
 
   it("prices that add to less than box 2: the later sale is asked again", () => {
     const { asks, gap } = form4797([rental, form(700000), ...parts]);
-    expect(gap).toContain("$200,000 less than its box 2");
+    expect(gap).toContain("$200,000 less than box 2");
     expect(asks).toEqual([LAND]);
     expect(form4797([rental, form(500000), ...parts]).gap).toBeUndefined();
   });

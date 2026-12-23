@@ -119,6 +119,30 @@ describe("a form for each spouse", () => {
     expect(home.value("schedule-d", LINE_16)).toBe(10000);
   });
 
+  /* Lots sold together: the first one's price alone. The forms show $600,000 each, or $400,000 and $200,000. */
+  it.each([
+    [600000, 600000, 350000, "$250,000"],
+    [600000, 600000, 750000, "$450,000"],
+    [400000, 200000, 450000, "$150,000"],
+    [400000, 200000, 400000, "$200,000"],
+  ])("two forms of %d and %d and a price of %d wait for the rest", (first, second, price, left) => {
+    const lot = { ...LOT, secondForm1099SKey: SECOND_FORM, otherOwner: false };
+    const waitsAt = (grossProceeds: number) =>
+      realEstateSaleWaits(
+        [
+          factRow("other", FORM_KEY, { ...BASE_FORM, box2: first }),
+          secondForm(second),
+          factRow("capital_gains", SALE_KEY, { ...lot, grossProceeds }),
+        ],
+        true,
+      );
+    expect(waitsAt(price)).toEqual([
+      { key: SALE_KEY, reason: expect.stringContaining(`The price is ${left} less than box 2`) },
+    ]);
+    expect(waitsAt(first + second)).toEqual([]);
+    expect(waitsAt(first)).toHaveLength(first === second ? 0 : 1);
+  });
+
   it("the same form named twice is not a sale the engine can read", () => {
     expect(isRealEstateSale({ ...BASE_SALE, secondForm1099SKey: FORM_KEY })).toBe(false);
   });
@@ -178,7 +202,7 @@ describe("one form that two facts name counts once", () => {
         other["real estate"],
       ];
       expect(realEstateSaleWaits(facts, true)).toEqual([
-        { key: LAST, reason: expect.stringContaining("$100,000 less than its box 2") },
+        { key: LAST, reason: expect.stringContaining("$100,000 less than box 2") },
       ]);
     });
 
