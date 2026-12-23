@@ -50,6 +50,9 @@ export {
   type PriorYearWorkpaper,
   type ResolvedPriorYearFacts,
 } from "./worksheets/priorYear/index.js";
+export { yearOverYear, yearOverYearItems } from "./yearOverYear/evaluate.js";
+export { yearOverYearSlug } from "./yearOverYear/payerNames.js";
+export type { ExpectedSource, YearOverYear } from "./yearOverYear/types.js";
 
 /* Which kind of rule a catalog field has: a binding, an unsupported reason, or none yet. */
 export function bindingKind(fieldId: string): "binding" | "unsupported" | undefined {
