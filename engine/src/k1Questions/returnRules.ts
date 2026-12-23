@@ -94,8 +94,8 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofReturn(
     NET_INVESTMENT_INCOME_KEYS.additionalModifications,
-    (k1) => isTrust(k1) && has(k1, "estate_tax_deduction"),
-    "How much of the estate tax deduction in box 10 of the K-1 is for investment income, such as interest or dividends? The statement says. 0 if none.",
+    (k1) => isTrust(k1) && has(k1, "estate_tax_deduction", "section_67e_termination_deduction"),
+    "Add up the estate tax deduction (box 10) and the excess deductions (box 11 code A) on the K-1s of your trusts and estates. How much of the total is for investment income, such as interest or dividends? The statement or the trustee says. Leave out what box 14 code H already counts; 0 if none.",
   ),
   ofReturn(
     CA_PAYMENT_KEYS.k1EstimatedTax,

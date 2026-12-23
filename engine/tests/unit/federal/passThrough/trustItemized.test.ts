@@ -149,6 +149,21 @@ describe("Form 8960 line 10 with a trust's estate tax", () => {
     expect(itemizing([{ box: "1", amount: 5000 }]).missing("form-8960")).not.toContain(KEY);
   });
 
+  /* cfr-26-2025::sec::s1.1411-4::g-4-iii: an ended trust's deductions over its investment income. */
+  it("asks for the part of an ended trust's excess deductions too, itemizing or not", () => {
+    const ended: K1Box[] = [
+      { box: "1", amount: 40000 },
+      { box: "11", code: "A", amount: 10000 },
+    ];
+    expect(itemizing(ended).missing("form-8960")).toContain(KEY);
+    expect(trustReturn({ boxes: ended }).missing("form-8960")).toContain(KEY);
+    // 40,000 less the whole 10,000 is 30,000, and 3.8% of it is 1,140.
+    const facts = [trustFact("investment_income", KEY, 10000)];
+    const { value, missing } = trustReturn({ boxes: ended, facts });
+    expect(missing("form-8960")).toEqual([]);
+    expect(value("form-8960.0.line.17")).toBe(1140);
+  });
+
   it("deducts it: 5,000 less 500 is 4,500, and 3.8% of it is 171", () => {
     const { value, missing } = itemizing(boxes, {
       facts: [
