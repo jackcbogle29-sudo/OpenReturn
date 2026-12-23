@@ -18,7 +18,9 @@ export const MAX_TRADES_PER_CALL = 20;
  * names its sale, and a dropped corrects would add the corrected sale: the
  * schema lets it through, so that the call can say so.
  */
-function refuseCorrects(input: Record<string, unknown> & { trades: Record<string, unknown>[] }): void {
+function refuseCorrects(
+  input: Record<string, unknown> & { trades: Record<string, unknown>[] },
+): void {
   if (![input, ...input.trades].some((each) => each.corrects)) return;
   throw new Error(
     `Nothing was recorded. This tool takes no corrects: it corrects sale by sale. Call again without it, with only the sales that changed, and in each the correctsTradeId of the recorded sale it replaces. ${WHERE_IDS_ARE}`,
