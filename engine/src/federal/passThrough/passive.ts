@@ -17,7 +17,9 @@ import type { PassThroughItem } from "./items.js";
 import {
   isLossOrDeduction,
   isPortfolio,
+  ON_ANOTHER_FORM,
   RENTAL_TYPES,
+  roleOf,
   TRUST_OWN_DEDUCTIONS,
   type ItemType,
 } from "./itemTypes.js";
@@ -29,18 +31,22 @@ import { passAll, unsupportedFor } from "./stageHelpers.js";
  * Guaranteed payments are generally not passive (irs-1065k1-inst-2025::sec::box-4a-guaranteed-payments-for-services::b01).
  * An ended trust's excess deductions and a beneficiary's estate tax deduction
  * are the beneficiary's own, on Schedule 1 or Schedule A, not an activity's
- * (TRUST_OWN_DEDUCTIONS, itemTypes.ts).
+ * (TRUST_OWN_DEDUCTIONS, itemTypes.ts). Trading for the owners' account is not
+ * passive (irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03, item 4).
  */
 const NONPASSIVE_TYPES: ReadonlyArray<ItemType> = [
   "guaranteed_payment_services",
   "guaranteed_payment_capital",
   "guaranteed_payments_total",
+  "trading_income",
+  ...ON_ANOTHER_FORM,
   ...TRUST_OWN_DEDUCTIONS,
 ];
 
-/* An item the passive rules sort: not portfolio, and an amount of income, loss or deduction. */
+/* An item the passive rules sort: not portfolio or information, and an amount of income, loss or deduction. */
 function activityItem(item: PassThroughItem): boolean {
   if (isPortfolio(item.type) || NONPASSIVE_TYPES.includes(item.type)) return false;
+  if (roleOf(item.type) === "information") return false;
   return isLossOrDeduction(item.type, item.amount) || (item.amount ?? 0) > 0;
 }
 

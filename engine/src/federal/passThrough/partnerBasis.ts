@@ -39,6 +39,11 @@ const INCREASE_LINES: Partial<Record<ItemType, PartnerIncreaseLine>> = {
   net_section_1231_gain: "4j",
   other_income: "4k",
   other_portfolio_income: "4k",
+  section_1256_gain: "4k",
+  trading_income: "4k",
+  cancellation_of_debt: "4k",
+  form_4797_ordinary_gain: "4k",
+  involuntary_conversion_gain: "4k",
   tax_exempt_interest: "4l",
   other_tax_exempt_income: "4l",
 };
@@ -71,9 +76,15 @@ const LOSS_LINES: Partial<Record<ItemType, PartnerLossLine>> = {
   net_section_1231_gain: "15g",
   other_income: "15h",
   other_portfolio_income: "15h",
+  section_1256_gain: "15h",
+  trading_income: "15h",
+  form_4797_ordinary_gain: "15h",
+  involuntary_conversion_gain: "15h",
   section_179_deduction: "15i",
   charitable_contribution: "15j",
   investment_interest_expense: "15k",
+  listed_itemized_deduction: "15o",
+  nondeductible_portfolio_deduction: "15o",
   other_deduction: "15p",
 };
 

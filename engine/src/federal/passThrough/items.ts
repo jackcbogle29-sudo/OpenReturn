@@ -49,9 +49,17 @@ import { recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
 import { FOREIGN_PARTNERSHIP_BOXES } from "./foreignPartnershipBoxes.js";
-import { isPortfolio, labelOf, RENTAL_TYPES, roleOf, type ItemType } from "./itemTypes.js";
+import {
+  isPortfolio,
+  labelOf,
+  ON_ANOTHER_FORM,
+  RENTAL_TYPES,
+  roleOf,
+  type ItemType,
+} from "./itemTypes.js";
 import { PARTNERSHIP_BOXES, PARTNERSHIP_STATEMENT_BOX } from "./partnershipBoxes.js";
 import { S_CORPORATION_BOXES, S_CORPORATION_STATEMENT_BOX } from "./sCorporationBoxes.js";
+import { statementItem } from "./statementItems.js";
 import { TRUST_BOXES, TRUST_STATEMENT_BOX } from "./trustBoxes.js";
 
 type FactRow = { key: string; value: unknown; category: string };
@@ -85,13 +93,13 @@ export interface PassThroughItem {
   entityKey: string;
   type: ItemType;
   detail?: string;
-  /* Signed as the K-1 prints it; undefined for an item that is a statement only. */
+  /* Signed as the K-1 prints it, an expense of a business in a deduction box as a loss; undefined for an item that is a statement only. */
   amount?: number;
   /* Where it came from, for the reasons a form prints; no form routes by these. */
   box: string;
   code?: string;
   label: string;
-  /* What the entity's statement says the amount is, and its words (K1Box). */
+  /* What the entity's statement says the amount is (it decides the type, statementItems.ts), and its words (K1Box). */
   kind?: K1BoxKind;
   description?: string;
   /*
@@ -117,11 +125,12 @@ export interface PassThroughItem {
   atRiskCarryover?: boolean;
 }
 
-/* An item as a reason names it: its type and the box it came from. */
+/* An item as a reason names it: its type, the box it came from, and the statement's words for it. */
 export function describeItem(item: PassThroughItem): string {
   const where = item.code === undefined ? `box ${item.box}` : `box ${item.box} code ${item.code}`;
   const when = item.fromPriorYear === true ? ", carried from an earlier year" : "";
-  return `${labelOf(item.type)} (${where}${when})`;
+  const words = item.description === undefined ? "" : `, "${item.description}"`;
+  return `${labelOf(item.type)} (${where}${words}${when})`;
 }
 
 /* "<name> (<kind> K-1)", the way every reason starts. */
@@ -297,8 +306,10 @@ export const atRiskCarriedItemsOf = (
 
 /*
  * Each box with an amount other than 0 is an item; a box with no amount
- * (STMT) is an item too, since it says a statement exists. A section 199A
- * statement adds its box's item when the boxes do not list it.
+ * (STMT) is an item too, since it says a statement exists. A box whose
+ * statement says what the amount is takes its type, and its sign, from there
+ * (statementItems.ts). A section 199A statement adds its box's item when the
+ * boxes do not list it.
  */
 export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
   const table = BOX_TABLES[k1.form];
@@ -306,11 +317,12 @@ export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
     .filter((entry) => entry.amount !== 0)
     .map((entry): PassThroughItem => {
       const row = rowFor(table, entry.box, entry.code);
+      const { type, amount } = statementItem(k1.form, entry) ?? { ...row, amount: entry.amount };
       return {
         entityKey: key,
-        type: row.type,
+        type,
         detail: row.detail,
-        amount: entry.amount,
+        amount,
         box: entry.box,
         code: entry.code,
         label: row.label,
@@ -500,16 +512,24 @@ function isPassiveActivityIncome(
 
 /*
  * The business income of an entity that trades financial instruments or
- * commodities: net investment income whoever participates
- * (usc-26-2025::sec::s1411::c-2, (B)).
+ * commodities, or its trading income stated apart: net investment income
+ * whoever participates (usc-26-2025::sec::s1411::c-2, (B)).
  */
 const isTradingIncome = (holding: K1HoldingFactValue | undefined, item: PassThroughItem) =>
-  holding?.tradesFinancialInstruments === true && item.type === "ordinary_business_income";
+  item.type === "trading_income" ||
+  (holding?.tradesFinancialInstruments === true && item.type === "ordinary_business_income");
+
+/* Income on another form of a business the owner does not, or may not, work in (otherFormIncome.ts). */
+const isOtherFormInvestmentIncome = (
+  holding: K1HoldingFactValue | undefined,
+  item: PassThroughItem,
+) => ON_ANOTHER_FORM.includes(item.type) && holding?.materiallyParticipated !== true;
 
 /*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio
  * item (interest, dividends, gains, other portfolio income), income from a
- * passive activity or a trading business, or net investment income the K-1
+ * passive activity or a trading business, canceled debt or a Form 4797 gain
+ * unless the owner works in the business, or net investment income the K-1
  * names itself: a beneficiary's adjustment
  * (irs-1041k1-inst-2025::sec::box-14-other-information::b03), or a partnership's
  * or an S corporation's statement, printed "STMT" too, whose gap is on that
@@ -525,6 +545,7 @@ export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): b
         ((item.amount ?? 0) !== 0 &&
           (isPortfolio(item.type) ||
             isTradingIncome(holding, item) ||
+            isOtherFormInvestmentIncome(holding, item) ||
             isPassiveActivityIncome(value.form, holding, item))),
     );
   });

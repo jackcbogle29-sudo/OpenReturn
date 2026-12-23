@@ -39,8 +39,9 @@ export interface OtherBusinessLosses {
   ordinaryLosses?: number;
   /*
    * More of line 5 (Schedule 1 line 5): Form 4835's deductible farm rental
-   * losses (Schedule E line 40) and the rentals' prior-year unallowed losses,
-   * which Form 8582 may allow this year (irs-461-inst-2025::sec::ordering-rules::b02).
+   * losses (Schedule E line 40), the investment interest of a fund that trades
+   * and the rentals' prior-year unallowed losses, which Form 8582 may allow this
+   * year (irs-461-inst-2025::sec::ordering-rules::b02).
    * Form 461's resolver adds them; absent means none.
    */
   otherScheduleELosses?: number;

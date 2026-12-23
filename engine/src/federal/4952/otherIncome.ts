@@ -7,7 +7,7 @@
  * investment income from an estate or a trust." Interest and ordinary dividends
  * are Form 1040 lines 2b and 3b (bindings.ts); this file adds portfolio
  * royalties and their expenses, a trust's other portfolio income, and the rest
- * of its net investment income (passThrough/trustInvestmentIncome.ts).
+ * of its net investment income (passThrough/investmentIncome.ts).
  * California's FTB 3526 has its own copy of these rules (state/ca/3526/income.ts).
  */
 
@@ -16,8 +16,8 @@ import type { LineAmount } from "../../lineAmount.js";
 import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported } from "../../types.js";
+import { investmentIncomeAboveBoxes } from "../passThrough/investmentIncome.js";
 import { receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
-import { trustIncomeAboveBoxes } from "../passThrough/trustInvestmentIncome.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
 import { netIncomeOrLoss, rentalDepreciationGap } from "../schedule-e/lines.js";
 
@@ -106,7 +106,7 @@ export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
       receivedOnReturn(inputs, "schedule_e_part_iii"),
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
-    fromReceipt(trustIncomeAboveBoxes(inputs)),
+    fromReceipt(investmentIncomeAboveBoxes(inputs)),
   );
 
 /* Line 5's portfolio royalty expenses. */

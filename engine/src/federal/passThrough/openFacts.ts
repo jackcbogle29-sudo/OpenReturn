@@ -1,14 +1,15 @@
 /*
  * The facts a K-1 waits on before its first loss limit (limits.ts): an amount
- * the K-1 prints only as "STMT", and the recorded sale of an interest the
- * owner disposed of. Each would otherwise be read as 0, or left out, with no
- * question to the owner.
+ * the K-1 prints only as "STMT", what its statement says an amount is, and the
+ * recorded sale of an interest the owner disposed of. Each would otherwise be
+ * read as 0, or left out, with no question to the owner.
  */
 
 import type { K1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars } from "../../money.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { routeOf, type Route } from "./routes.js";
+import { kindMissing } from "./statementItems.js";
 
 /*
  * The routes that do not read the K-1's amount, or that report a missing one
@@ -24,11 +25,20 @@ const NO_AMOUNT_READ: ReadonlyArray<Route> = [
 ];
 
 /*
- * A partnership's or an S corporation's net investment income statement is a
- * gap whatever its amount (8960/modifications.ts); a trust's code H is an amount.
+ * Routes that read an amount of a trust only. A partnership's or an S
+ * corporation's net investment income statement is a gap whatever its amount
+ * (8960/modifications.ts), and its investment income and expenses matter only
+ * to an owner with investment interest to deduct: Form 4952 asks for them
+ * while it files (4952/k1Items.ts).
  */
+const TRUST_ONLY: ReadonlyArray<Route> = [
+  "form_8960_line_7",
+  "form_4952_line_4a",
+  "form_4952_line_5",
+];
+
 const readsAmount = (form: K1Form, route: Route) =>
-  route === "form_8960_line_7" ? form === "1041" : !NO_AMOUNT_READ.includes(route);
+  TRUST_ONLY.includes(route) ? form === "1041" : !NO_AMOUNT_READ.includes(route);
 
 /*
  * An item with no amount whose line needs one: "enter 'STMT' in the dollar
@@ -64,10 +74,14 @@ function saleMissing(entity: PassThroughEntity): boolean {
   return entity.form !== "1041" && holding.disposedToSpouse !== true;
 }
 
-/* The K-1's open facts, each once: the K-1 for a missing amount, the holding for the sale. */
+/* The K-1 does not say an amount, or what one of its statement's amounts is (statementItems.ts). */
+const statementUnread = ({ form, items }: PassThroughEntity): boolean =>
+  items.some((item) => amountMissing(form, item) || kindMissing(form, item));
+
+/* The K-1's open facts, each once: the K-1 for its statement, the holding for the sale. */
 export function openFactsOf(entity: PassThroughEntity): string[] {
   return [
-    ...(entity.items.some((item) => amountMissing(entity.form, item)) ? [entity.key] : []),
+    ...(statementUnread(entity) ? [entity.key] : []),
     ...(saleMissing(entity) ? [entity.holdingKey] : []),
   ];
 }

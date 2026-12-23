@@ -52,16 +52,16 @@ const other = (code: string, label: string, detail: string) =>
   coded("11", code, "other_income", label, detail);
 
 const BOX_11: BoxTable = [
-  // box-11-other-income-loss::b01
+  // box-11-other-income-loss::b01; the statement's kind decides the type (statementItems.ts)
   coded("11", "A", "other_portfolio_income", "Other portfolio income (loss)"),
   // box-11-other-income-loss::b01
-  other("B", "Involuntary conversions", "involuntary_conversions"),
+  coded("11", "B", "involuntary_conversion_gain", "Involuntary conversions"),
   // box-11-other-income-loss::b02
-  other("C", "Section 1256 contracts and straddles", "section_1256_contracts"),
+  coded("11", "C", "section_1256_gain", "Section 1256 contracts and straddles"),
   // box-11-other-income-loss::b02
   other("D", "Mining exploration costs recapture", "mining_recapture"),
   // box-11-other-income-loss::b02
-  other("E", "Cancellation of debt", "cancellation_of_debt"),
+  coded("11", "E", "cancellation_of_debt", "Cancellation of debt"),
   // box-11-other-income-loss::b02
   other("F", "Section 743(b) positive income adjustments", "section_743b_positive"),
   // box-11-other-income-loss::b03
@@ -75,7 +75,13 @@ const BOX_11: BoxTable = [
   // box-11-other-income-loss::b04
   other("K", "Gambling gains and losses", "gambling"),
   // box-11-other-income-loss::b05
-  other("L", "Income, gain, or loss from a section 751(b) distribution", "section_751b"),
+  coded(
+    "11",
+    "L",
+    "form_4797_ordinary_gain",
+    "Income, gain, or loss from a section 751(b) distribution",
+    "section_751b",
+  ),
   // box-11-other-income-loss::b05
   other(
     "M",
@@ -103,10 +109,16 @@ const BOX_11: BoxTable = [
     "fannie_freddie_preferred",
   ),
   // box-11-other-income-loss::b13
-  other("R", "Specially allocated ordinary gain (loss)", "specially_allocated_ordinary"),
+  coded(
+    "11",
+    "R",
+    "form_4797_ordinary_gain",
+    "Specially allocated ordinary gain (loss)",
+    "specially_allocated_ordinary",
+  ),
   // box-11-other-income-loss::b13
   other("S", "Non-portfolio capital gain (loss)", "non_portfolio_capital_gain"),
-  // box-11-other-income-loss::b13
+  // box-11-other-income-loss::b13; the statement's kind decides the type (statementItems.ts)
   other("ZZ", "Other", "other"),
 ];
 
@@ -140,7 +152,7 @@ const BOXES_12_AND_13: BoxTable = [
   deduction("J", "Section 59(e)(2) expenditures", "section_59e_expenditures"),
   // box-13-other-deductions::b11
   coded("13", "K", "excess_business_interest_expense", "Excess business interest expense (EBIE)"),
-  // box-13-other-deductions::b11
+  // box-13-other-deductions::b11; the statement's kind decides the type (statementItems.ts)
   coded("13", "L", "portfolio_deduction", "Deductions—portfolio income (other)", "portfolio_other"),
   // box-13-other-deductions::b12
   deduction("M", "Amounts paid for medical insurance", "medical_insurance"),
@@ -185,8 +197,8 @@ const BOXES_12_AND_13: BoxTable = [
   // box-13-other-deductions::b17
   deduction("AD", "Interest expense on working interest in oil or gas", "oil_gas_working_interest"),
   // box-13-other-deductions::b18
-  coded("13", "AE", "portfolio_deduction", "Deductions—portfolio income", "portfolio_income"),
-  // box-13-other-deductions::b19
+  coded("13", "AE", "nondeductible_portfolio_deduction", "Deductions—portfolio income"),
+  // box-13-other-deductions::b19; the statement's kind decides the type (statementItems.ts)
   deduction("ZZ", "Other", "other"),
 ];
 
@@ -478,7 +490,7 @@ const BOXES_20_AND_21: BoxTable = [
   info("AI", "Interest and tax on deferred compensation to partners", "deferred_compensation"),
   // part-xiii::b05: gross amounts behind the K-1's own boxes, which Form 461 reads through the return's lines
   noEntry("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
-  // part-xiii::b05
+  // part-xiii::b05; the statement's kind decides the type (statementItems.ts)
   info("AK", "Gain from mark-to-market election", "mark_to_market_gain"),
   // part-xiii::b05
   info("AL", "Section 721(c) partnership", "section_721c"),
@@ -510,7 +522,7 @@ const BOXES_20_AND_21: BoxTable = [
   noEntry("AY", "Foreign partners, Form 8990, Schedule A", "foreign_partners_8990"),
   // part-xiii::b11
   info("AZ", "Reimbursement of preformation expenditures", "preformation_reimbursement"),
-  // part-xiii::b11
+  // part-xiii::b11; the statement's kind decides the type (statementItems.ts)
   info("ZZ", "Other", "other"),
   // box-21-foreign-taxes-paid-or::b01
   plain("21", "foreign_tax_paid", "Foreign taxes paid or accrued"),

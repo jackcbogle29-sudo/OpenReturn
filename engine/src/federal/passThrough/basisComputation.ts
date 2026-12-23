@@ -45,10 +45,15 @@ const PART_III_LINES: Partial<Record<ItemType, PartIIILine>> = {
   net_section_1231_gain: "39",
   other_income: "40",
   other_portfolio_income: "40",
+  section_1256_gain: "40",
+  involuntary_conversion_gain: "40",
+  trading_income: "40",
   section_179_deduction: "41",
   charitable_contribution: "42",
   investment_interest_expense: "43",
   portfolio_deduction: "45",
+  listed_itemized_deduction: "45",
+  nondeductible_portfolio_deduction: "45",
   foreign_tax_paid: "46",
 };
 
