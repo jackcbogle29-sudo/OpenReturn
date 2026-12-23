@@ -3,8 +3,8 @@
  * Part III (estates and trusts) is in partIII.ts.
  * Hand-written (MANUAL EDIT): the bindings spread partIIBindings. The K-1
  * items come through the loss limits and routes in federal/passThrough/
- * (README.md there). One row or more per K-1, in fact order, four rows a copy
- * of page 2 (spec.ts); a K-1 whose items have no route makes its amount
+ * (README.md there). One row or more per K-1, in fact order, four rows on each
+ * copy of page 2 (spec.ts); a K-1 whose items have no route makes its amount
  * columns, the totals and line 41 unsupported, with a reason that names the
  * entity and the item type.
  */
@@ -64,7 +64,8 @@ function routedEntities(info: PassThroughInfo): RoutedEntity[] {
  *   (irs-1040se-inst-2025::sec::part-ii::b01).
  * - Line 28: enter the ordinary income or loss, and "each related item required
  *   to be reported on Schedule E" (irs-1040se-inst-2025::sec::line-28::b01);
- *   interest goes "on line 2b of Form 1040"
+ *   the K-1's instructions send the rest to other forms, as "Report interest
+ *   income on Form 1040 or 1040-SR, line 2b"
  *   (irs-1065k1-inst-2025::sec::box-5-interest-income::b01).
  * The engine follows line 28, the text on what a row holds: such a K-1 has
  * nothing for one, and a row with no amount adds nothing to line 32.
@@ -224,11 +225,11 @@ function partIIRows(info: PassThroughInfo): PartIIRow[] {
 }
 
 /*
- * "If you need more space in Part II or III to list your income or losses,
- * attach a continuation sheet using the same format as shown in Part II or III.
- * However, be sure to complete the 'Totals' columns" (parts-ii-and-iii::b01): copy n
- * of page 2 holds rows 4n + 1 to 4n + 4, and lines 29a to 32 on the first copy
- * take every row.
+ * The copies of page 2 that the rows need: "attach a continuation sheet using
+ * the same format as shown in Part II or III. However, be sure to complete the
+ * 'Totals' columns" (irs-1040se-inst-2025::sec::parts-ii-and-iii::b01). Copy n
+ * holds rows 4n + 1 to 4n + 4; lines 27 and 29a to 32 are on the first copy only
+ * and take every row.
  */
 export const partIICopies = (info: PassThroughInfo): number =>
   stepsOf(partIIRows(info).length, ROWS.length);

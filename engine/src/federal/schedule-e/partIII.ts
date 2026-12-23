@@ -4,8 +4,8 @@
  * income (even if not received) or loss" here (irs-1040se-inst-2025::sec::part-iii::b01):
  * boxes 5 to 8 of Schedule K-1 (Form 1041). Interest, dividends and gains go to
  * Schedule B, Form 1040 and Schedule D instead, so a trust K-1 with none of
- * boxes 5 to 8 has no row here. One row per such K-1, in fact order, two rows a
- * copy of page 2 (spec.ts).
+ * boxes 5 to 8 has no row here. One row per such K-1, in fact order, two rows
+ * on each copy of page 2 (spec.ts).
  */
 
 import type { FormAccessor } from "../../defineForm.js";
