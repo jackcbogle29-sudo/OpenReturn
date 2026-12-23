@@ -30,7 +30,10 @@ const open: YearOverYear = {
   ],
   questions: [{ ids: ["carry.charitable.carryover"], ask: "Which is right?" }],
   answered: [{ id: "form.k1.old", outcome: "expected", note: "Did it end? Yes." }],
-  notes: [{ id: "note.result", text: "Federal result: ..." }],
+  notes: [
+    { id: "note.result", text: "Federal result: ..." },
+    { id: "note.not_asked.line.student_loan", text: "Did you pay any?" },
+  ],
 };
 
 describe("the comparison with last year", () => {
@@ -47,6 +50,7 @@ describe("the comparison with last year", () => {
       ["To answer", ["Which is right?"]],
       ["Answered", ["Did it end? Yes."]],
       ["Explained", ["Federal result: ..."]],
+      ["Smaller changes", ["Did you pay any?"]],
     ]);
   });
 

@@ -66,7 +66,7 @@ ${SHARED_VISION_RULES}`,
 - k1s: each partnership/S-corp/trust listed on Schedule E Part II, Form 7203, Partner Basis Worksheet, or Form 8582 (name, EIN if not redacted, ending basis, suspended basis/at-risk/passive losses)
 - rentals: each Schedule E Part I property (description, address if not redacted, property type, UBIA, Form 8582 suspended passive loss, depreciation)
 - businesses: each Schedule C business (name, principal business, code, Form 8829 line 43/44 carryovers, depreciation)
-- interestPayers & dividendPayers: one entry for each payer row of Schedule B Part I and Part II, with the amount printed on that row (two rows with one name are two entries; no subtotal rows)
+- interestPayers & dividendPayers: one entry for each payer row of Schedule B Part I and Part II, or of a statement that continues them, with the amount printed on that row (two rows with one name are two entries; no subtotal rows)
 - childcareProviders: each provider on Form 2441 line 1, with the amount paid in column (e)
 - w2Employers: one entry for each Form W-2 or each row of a W-2 summary (employer name, EIN if not redacted, box 1 wages)
 - retirementPayers: one entry for each Form 1099-R or each row of a 1099-R summary (payer name, TIN if not redacted, box 1 gross distribution)

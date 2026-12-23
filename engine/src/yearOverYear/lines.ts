@@ -29,7 +29,6 @@ import {
 import { dropped, namedIncome, type Drop, type LastYear, type ThisYear } from "./views.js";
 
 interface LineRule {
-  id: string;
   title: string;
   /* The question, after both years' amounts. */
   asks: string;
@@ -70,11 +69,10 @@ const statesIraContribution = (now: ThisYear): boolean =>
     return ira?.contributions !== undefined;
   });
 
-export const LINE_RULES: readonly LineRule[] = [
-  {
-    id: "line.wages",
+export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
+  "line.wages": {
     title: "Wages",
-    asks: "Is a W-2 still missing, or did a job end or the pay fall?",
+    asks: "Is a W-2 still missing, did a job end, or did the pay fall?",
     /* Pay with stock vests moves 10% to 20% a year. A second earner is more. */
     drop: { share: 0.2, floor: 5000 },
     prior: ({ lines }) => lines.line1z,
@@ -82,8 +80,7 @@ export const LINE_RULES: readonly LineRule[] = [
     coveredBy: ["wages"],
     unnamed: { list: "w2Employers", family: "wages" },
   },
-  {
-    id: "line.interest",
+  "line.interest": {
     title: "Taxable interest",
     asks: "Is a Form 1099-INT still missing, or was an account closed?",
     drop: HALVED,
@@ -92,8 +89,7 @@ export const LINE_RULES: readonly LineRule[] = [
     coveredBy: ["investment", "k1"],
     unnamed: { list: "interestPayers", family: "investment" },
   },
-  {
-    id: "line.dividends",
+  "line.dividends": {
     title: "Dividends",
     asks: "Is a Form 1099-DIV still missing, or was an account closed or sold?",
     drop: HALVED,
@@ -102,8 +98,7 @@ export const LINE_RULES: readonly LineRule[] = [
     coveredBy: ["investment", "k1"],
     unnamed: { list: "dividendPayers", family: "investment" },
   },
-  {
-    id: "line.tax_exempt_interest",
+  "line.tax_exempt_interest": {
     title: "Tax-exempt interest",
     asks: "Do you still own the bonds or the fund that paid it?",
     prior: ({ lines }) => lines.line2a,
@@ -111,8 +106,7 @@ export const LINE_RULES: readonly LineRule[] = [
     /* One form reports both kinds. */
     coveredBy: ["investment", "k1", "line.interest", "line.dividends"],
   },
-  {
-    id: "line.ira",
+  "line.ira": {
     title: "Money taken out of IRAs",
     asks: "Did you take any out, as the law requires each year from age 73?",
     prior: ({ lines }) => lines.line4b,
@@ -120,8 +114,7 @@ export const LINE_RULES: readonly LineRule[] = [
     coveredBy: ["retirement"],
     unnamed: { list: "retirementPayers", family: "retirement" },
   },
-  {
-    id: "line.pension",
+  "line.pension": {
     title: "Pensions and annuities",
     asks: "Is a Form 1099-R still missing, or did the payments end?",
     drop: { share: 0.25, floor: 1000 },
@@ -130,8 +123,7 @@ export const LINE_RULES: readonly LineRule[] = [
     coveredBy: ["retirement"],
     unnamed: { list: "retirementPayers", family: "retirement" },
   },
-  {
-    id: "line.social_security",
+  "line.social_security": {
     title: "Social Security benefits",
     asks: "Is a Form SSA-1099 still missing?",
     /* Benefits rise each year. */
@@ -140,29 +132,25 @@ export const LINE_RULES: readonly LineRule[] = [
     prior: ({ lines }) => lines.line6a ?? lines.line6b,
     current: (now) => now.line("form-1040.line.6a"),
   },
-  {
-    id: "line.alimony_received",
+  "line.alimony_received": {
     title: "Alimony received",
     asks: "Did it end?",
     prior: ({ schedule1 }) => schedule1.line2a,
     current: (now) => now.line("schedule-1.0.line.2a"),
   },
-  {
-    id: "line.other_income",
+  "line.other_income": {
     title: "Other income",
     asks: "Did you have any income like it again?",
     prior: ({ schedule1 }) => schedule1.line8z,
     current: (now) => now.line("schedule-1.0.line.9"),
   },
-  {
-    id: "line.farm",
+  "line.farm": {
     title: "Farm income or loss",
-    asks: "Did you still farm?",
+    asks: "Did you still farm in 2025?",
     prior: ({ schedule1 }) => schedule1.line6,
     current: (now) => now.line("schedule-1.0.line.6"),
   },
-  {
-    id: "line.hsa",
+  "line.hsa": {
     title: "Health savings account deduction",
     asks: "Did you put money in outside of payroll, or will you by April 15?",
     prior: ({ schedule1 }) => schedule1.line13,
@@ -170,32 +158,28 @@ export const LINE_RULES: readonly LineRule[] = [
     settledBy: (now) =>
       now.stated(hsaKeysFor("taxpayer").ownContributions, hsaKeysFor("spouse").ownContributions),
   },
-  {
-    id: "line.ira_deduction",
+  "line.ira_deduction": {
     title: "IRA deduction",
     asks: "Did you put money in an IRA, or will you by April 15?",
     prior: ({ schedule1 }) => schedule1.line20,
     current: (now) => now.line("schedule-1.1.line.20"),
     settledBy: statesIraContribution,
   },
-  {
-    id: "line.se_plan",
+  "line.se_plan": {
     title: "SEP, SIMPLE or solo 401(k) deduction",
     asks: "Did you put money in, or will you before the return is due?",
     prior: ({ schedule1 }) => schedule1.line16,
     current: (now) => now.line("schedule-1.1.line.16"),
     coveredBy: ["business", "k1"],
   },
-  {
-    id: "line.se_health",
+  "line.se_health": {
     title: "Self-employed health insurance",
     asks: "Did you pay for your own health insurance?",
     prior: ({ schedule1 }) => schedule1.line17,
     current: (now) => now.line("schedule-1.1.line.17"),
     coveredBy: ["business", "k1"],
   },
-  {
-    id: "line.student_loan",
+  "line.student_loan": {
     title: "Student loan interest",
     asks: "Did you pay any?",
     prior: ({ schedule1 }) => schedule1.line21,
@@ -204,15 +188,13 @@ export const LINE_RULES: readonly LineRule[] = [
     settledBy: ({ scenario }) =>
       scenario.facts.some(({ key }) => isStudentLoanInterestFactKey(key)),
   },
-  {
-    id: "line.alimony_paid",
+  "line.alimony_paid": {
     title: "Alimony paid",
     asks: "Did it end?",
     prior: ({ schedule1 }) => schedule1.line19a,
     current: (now) => now.line("schedule-1.1.line.19a"),
   },
-  {
-    id: "line.mortgage_interest",
+  "line.mortgage_interest": {
     title: "Home mortgage interest",
     asks: "Was the loan sold or refinanced, so that a second Form 1098 is missing?",
     /* An ordinary payoff lowers it 2% to 5% a year. */
@@ -222,8 +204,7 @@ export const LINE_RULES: readonly LineRule[] = [
       sumOrBlank(amount(MORTGAGE_KEYS.interestForm1098), amount(MORTGAGE_KEYS.interestNotForm1098)),
     settledBy: ({ amount }) => amount(MORTGAGE_KEYS.interestForm1098) === 0,
   },
-  {
-    id: "line.real_estate_tax",
+  "line.real_estate_tax": {
     title: "Property tax",
     asks: "Is one of the two installments missing?",
     drop: { share: 0.25, floor: 1000 },
@@ -231,24 +212,21 @@ export const LINE_RULES: readonly LineRule[] = [
     current: ({ amount }) => amount(REAL_ESTATE_TAX),
     settledBy: ({ amount }) => amount(REAL_ESTATE_TAX) === 0,
   },
-  {
-    id: "line.gifts_cash",
+  "line.gifts_cash": {
     title: "Gifts to charity by cash, check or card",
     asks: "Did you give any?",
     prior: ({ scheduleA }) => scheduleA.line11,
     current: ({ amount }) => amount("charitable.cash"),
     settledBy: ({ stated }) => stated("charitable.cash", "charitable.cash_to_other_organizations"),
   },
-  {
-    id: "line.gifts_property",
+  "line.gifts_property": {
     title: "Gifts of property to charity",
     asks: "Did you give any clothes, household goods or stock?",
     prior: ({ scheduleA }) => scheduleA.line12,
     current: ({ amount }) => amount("charitable.noncash"),
     settledBy: ({ stated }) => stated("charitable.noncash", "charitable.noncash_gift."),
   },
-  {
-    id: "line.education_credit",
+  "line.education_credit": {
     title: "Education credits",
     asks: "Did anyone on the return go to college?",
     drop: { share: 1, floor: 100 },
@@ -259,8 +237,7 @@ export const LINE_RULES: readonly LineRule[] = [
       getEducationCreditStudentFacts(facts).length > 0 ||
       facts.some(({ key }) => isForm1098TFactKey(key)),
   },
-  {
-    id: "line.estimated_tax",
+  "line.estimated_tax": {
     title: "Estimated tax payments",
     asks: "Did you make any payments that are not here yet?",
     /* Line 26 also holds the refund applied from the year before: that part alone varies. */
@@ -270,8 +247,7 @@ export const LINE_RULES: readonly LineRule[] = [
     current: (now) => now.line("form-1040.line.26"),
     settledBy: ({ scenario }) => getEstimatedTaxPaymentFacts(scenario.facts).length > 0,
   },
-  {
-    id: "line.withholding",
+  "line.withholding": {
     title: "Federal tax withheld",
     asks: "Is box 2 of each W-2 right, or did you have less withheld?",
     drop: { share: 1 / 3, floor: 2000 },
@@ -281,7 +257,7 @@ export const LINE_RULES: readonly LineRule[] = [
     current: (now) => now.line("form-1040.line.25d"),
     coveredBy: ["wages", "retirement", "line.wages", "line.ira", "line.pension"],
   },
-];
+};
 
 export interface ComparedLines {
   changes: Change[];
@@ -305,7 +281,8 @@ export function compareLines(
   const out: ComparedLines = { changes: [], unnamed: [], table: [] };
   const found = new Set(covered);
   const paid = (amount: number | null | undefined) => (amount ? dollars(amount) : "nothing");
-  for (const { id, title, asks, drop = GONE, weight = TAX_ON_A_DOLLAR, ...rule } of LINE_RULES) {
+  for (const [id, rule] of Object.entries(LINE_RULES)) {
+    const { title, asks, drop = GONE, weight = TAX_ON_A_DOLLAR } = rule;
     const [prior, current] = [rule.prior(last) ?? null, rule.current(now) ?? null];
     const expected = rule.expected ? rule.expected(last, now) : prior;
     if (prior || current) out.table.push({ title, prior, current });

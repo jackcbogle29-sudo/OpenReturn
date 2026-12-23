@@ -119,7 +119,7 @@ function askAboutForms(changes: readonly Change[], fresh: readonly Source[], yea
     .map(({ name }) => name);
   const sentences: string[] = [];
   if (missing.length > 0) {
-    const isNew = replacing.length > 0 ? `; new in ${year} is ${listed(replacing)}` : "";
+    const isNew = replacing.length > 0 ? `; new in ${year}: ${listed(replacing)}` : "";
     sentences.push(
       `Your ${year - 1} return had ${inWords(missing)}, and nothing from them is in for ${year}${isNew}.`,
       forEach(missing, "is a form still coming, did it end, or did a new one replace it?"),

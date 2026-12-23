@@ -89,9 +89,12 @@ describe("the questions", () => {
 });
 
 describe("the wording", () => {
-  it.each(LINE_RULES.map(({ id, asks }) => [id, asks]))("%s asks one question", (_id, asks) => {
-    expect(asks).toMatch(/^[A-Z][^.?]*(\.[^.?]*)?\?$/);
-  });
+  it.each(Object.entries(LINE_RULES).map(([id, { asks }]) => [id, asks]))(
+    "%s asks one question",
+    (_id, asks) => {
+      expect(asks).toMatch(/^[A-Z][^.?]*(\.[^.?]*)?\?$/);
+    },
+  );
 });
 
 describe("an answer", () => {

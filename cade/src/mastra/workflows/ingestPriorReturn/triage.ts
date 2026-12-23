@@ -50,7 +50,8 @@ Use "boilerplate" for cover letters, filing instructions, client summaries with 
 Use "form_w2" for Form W-2 copies and W-2 summary pages, and "form_1099r" for Form 1099-R copies and 1099-R summary pages.
 Use "carryover_worksheet" for Capital Loss Carryover Worksheets, QBI Loss Tracking, or Carryforward Summary pages.
 Use "basis_worksheet" for Partner Basis Worksheets or Shareholder Basis Worksheets.
-Use "supporting_statement" for numbered CPA supporting statements (e.g. "Statement 1", "Federal Statements").`;
+Use "schedule_b" also for a statement that continues its list of interest or dividend payers.
+Use "supporting_statement" for other numbered CPA supporting statements (e.g. "Statement 1", "Federal Statements").`;
 
 const GROUP_MAP: Partial<Record<FormCode, ExtractionGroupKind>> = {
   form_1040: "federal_core",

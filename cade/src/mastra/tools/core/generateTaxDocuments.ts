@@ -159,7 +159,7 @@ async function writeSidecar(opts: {
   year: number;
   sidecarForms: Record<string, ReturnType<typeof serializeForm>>;
   /* What changed since last year, with the taxpayer's words: "not sure" is for the CPA. */
-  lastYear: Pick<YearOverYear, "answered" | "notes">;
+  lastYear: Pick<YearOverYear, "whyNot" | "answered" | "notes">;
 }): Promise<string> {
   const sidecar = {
     userId: opts.userId,
@@ -298,7 +298,7 @@ export const generateTaxDocuments = createTool({
     const scenario = await loadAndEvaluateScenario(scope, { id: filingId, taxYear }, authEmail);
     const { forms } = scenario;
     const pending = pendingInputs(scenario);
-    const { questions, answered, notes } = yearOverYear(scenario);
+    const { questions, whyNot, answered, notes } = yearOverYear(scenario);
     if (!readyToFile(pending)) return nothingGenerated("pending_inputs", pending, questions);
     if (questions.length > 0) return nothingGenerated("last_year_questions", pending, questions);
 
@@ -311,7 +311,7 @@ export const generateTaxDocuments = createTool({
             filingId,
             year,
             sidecarForms,
-            lastYear: { answered, notes },
+            lastYear: { whyNot, answered, notes },
           })
         : null;
 

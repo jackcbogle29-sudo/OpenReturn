@@ -70,7 +70,7 @@ describe("a line that fell", () => {
 
   it("has a row above for each rule", () => {
     const tested = new Set([...BARS, ...FACT_BARS].map(([id]) => id));
-    expect(LINE_RULES.map(({ id }) => id).filter((id) => !tested.has(id))).toEqual([]);
+    expect(Object.keys(LINE_RULES).filter((id) => !tested.has(id))).toEqual([]);
   });
 
   it.each<[string, object, NonNullable<TwoYears["facts"]>]>([
@@ -142,7 +142,7 @@ describe("who paid the taxpayer", () => {
     ]);
     expect(result.questions[0]!.ask).toBe(
       "Your 2024 return had First Prairie Bank, N.A. ($1,840 of interest), and nothing from them is " +
-        "in for 2025; new in 2025 is Crestline Bank. Is a form still coming, did it end, or did a new " +
+        "in for 2025; new in 2025: Crestline Bank. Is a form still coming, did it end, or did a new " +
         "one replace it?",
     );
     expect(result.checklist.map(({ name, status }) => [name, status])).toEqual([
