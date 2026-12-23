@@ -137,6 +137,8 @@ export interface BusinessPropertySaleFactValue {
    * and its land) name the same form; line 1a counts it once.
    */
   form1099SKey?: string;
+  /* A joint return: the other spouse's Form 1099-S for the same property; line 1a adds its box 2 too. */
+  secondForm1099SKey?: string;
   /*
    * The Schedule C business that used the property (business.ts businessId), as
    * the Part IV fact names one; NO_BUSINESS when no Schedule C business on the
@@ -287,6 +289,8 @@ function isSale(value: unknown): value is BusinessPropertySaleFactValue {
     (fields.partOfHome === undefined || typeof fields.partOfHome === "boolean") &&
     (fields.animal === undefined || LIVESTOCK_KINDS.includes(fields.animal as string)) &&
     (fields.form1099SKey === undefined || typeof fields.form1099SKey === "string") &&
+    (fields.secondForm1099SKey === undefined ||
+      (typeof fields.secondForm1099SKey === "string" && fields.grossSalesPrice !== undefined)) &&
     isOptionalText(fields.businessId) &&
     isOptionalText(fields.rentalId) &&
     !(fields.rentalId !== undefined && namesBusiness(fields.businessId))

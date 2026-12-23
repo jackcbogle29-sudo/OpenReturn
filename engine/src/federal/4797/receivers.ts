@@ -56,9 +56,10 @@ export interface WorksheetReturnAmounts {
   dividendUnrecaptured1250?: number;
   /* A gap for worksheet lines 4, 5, 11, 12 or 14 (a Form 6252 sale, a K-1 amount, a 28% rate gain), or undefined. */
   otherSourceGap?: Unsupported;
-  /* Form 6252: worksheet line 4 (trade or business property) and line 12 (no entry in Form 4797 Part I). */
+  /* Worksheet line 4: Form 6252 sales of trade or business property. */
   installmentSales?: number;
-  installmentNotInPartI?: number;
+  /* Worksheet line 12: Form 6252 and real estate sales with no entry in Form 4797 Part I. */
+  notInPartI?: number;
   /* A Form 6252 amount for the worksheet waits for an answer: the line is blank. */
   installmentWaits?: boolean;
   /* Worksheet line 5: a K-1 from a partnership or an S corporation. */
@@ -73,9 +74,9 @@ export interface WorksheetReturnAmounts {
  * Schedule D line 19 = worksheet line 18 when it is more than zero
  * (irs-1040sd-inst-2025::sec::unrecaptured-section-1250-gain-worksheet-line-19::b04).
  * Lines 4 and 12 take Form 6252's unrecaptured section 1250 gain
- * (irs-1040sd-inst-2025::sec::line-4::b01, line-12::b01; 6252/lines.ts). Line 10
- * and the rest of line 12 are 0: no partnership interest sale or other section
- * 1250 sale outside Part I has a fact. Without Form 4797 the worksheet skips
+ * (irs-1040sd-inst-2025::sec::line-4::b01, line-12::b01; 6252/lines.ts), and line
+ * 12 a real estate sale's (schedule-d/realEstateSales.ts). Line 10 is 0: no
+ * partnership interest sale has a fact. Without Form 4797 the worksheet skips
  * lines 1 through 9: "If you aren't reporting a gain on Form 4797, line 7, skip
  * lines 1 through 9 and go to line 10" (::b01).
  */
@@ -100,7 +101,7 @@ export function scheduleDLine19FromForm4797(
     reportedOnStatements: roundDollars(
       sum(amounts.dividendUnrecaptured1250, amounts.estateOrTrust),
     ),
-    notInPartI: amounts.installmentNotInPartI ?? 0,
+    notInPartI: amounts.notInPartI ?? 0,
     rate28Gain: amounts.rate28Gain ?? 0,
     scheduleDLine7Loss: atLeast(0, -line7),
     longTermLossCarryover: numberOrBlank(amounts.scheduleDLine14) ?? 0,

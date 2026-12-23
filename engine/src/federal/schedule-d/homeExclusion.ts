@@ -8,14 +8,28 @@
  * only one spouse needs to meet the ownership requirement in Test 1)"
  * (irs-1040sd-inst-2025::sec::sale-of-your-home::b01; test-1::b01, test-2::b01).
  * The gain from depreciation after May 6, 1997 is never excluded
- * (usc-26-2025::sec::s121::d-6). Every case the answers cannot settle is a
- * named gap, never a guess.
+ * (usc-26-2025::sec::s121::d-6). A partial exclusion, a surviving spouse and
+ * nonqualified use follow Pub. 523 Worksheets 1 and 3. Every case the answers
+ * cannot settle is a named gap, never a guess.
  */
 
-import type { MainHomeExclusion } from "../../facts/index.js";
+import type { MainHomeExclusion, PartialExclusionPeriods } from "../../facts/index.js";
 import { atLeast, atMost, sum } from "../../money.js";
+import { daysBetween } from "../8824/lines.js";
 
 const MAXIMUM_EXCLUSION = 250000;
+
+/* The months of owning, of living there and between two sales that give the whole maximum. */
+const FULL_MONTHS = 24;
+
+/* Nonqualified use before 2009 does not count (usc-26-2025::sec::s121::b-5-C). */
+const NONQUALIFIED_USE_START = "2009-01-01";
+
+/* The dates the home was owned, YYYY-MM-DD; an inherited home has no first date. */
+export interface HomeHeld {
+  acquired: string | undefined;
+  sold: string;
+}
 
 /* How much of the gain is excluded, or why the engine cannot say yet. */
 export type HomeExclusion =
@@ -36,12 +50,8 @@ const GAPS = {
     "The home came in a like-kind exchange in the 5 years before the sale, and the engine does not figure the basis and gain of such a home (Pub. 544).",
   expatriate:
     "The seller is subject to the expatriate tax, which takes away the exclusion and has its own rules (section 877A) that the engine does not figure.",
-  partial:
-    "The sale claims a partial exclusion (a move for work, health or an unforeseeable event), and the engine does not figure the reduced maximum exclusion of Pub. 523 Worksheet 3.",
-  nonqualifiedUse:
-    "The home had nonqualified use after 2008, and the engine does not figure the gain allocated to it (section 121(b)(5), Pub. 523 Worksheet 2).",
-  survivingSpouse:
-    "The seller is a surviving spouse who sold within 2 years of the death, and the engine does not figure the $500,000 maximum of section 121(b)(4).",
+  inheritedNonqualifiedUse:
+    "The home was inherited, so no date starts the days it was owned, and the engine cannot allocate the gain to its nonqualified use (Pub. 523 Worksheet 3, section B).",
 } as const;
 
 /* $250,000 for one person who meets the ownership, residence and look-back requirements. */
@@ -80,10 +90,87 @@ function peopleOf(answers: MainHomeExclusion, joint: boolean): Person[] {
   return [taxpayer, { person: "spouse", excludedBefore: theirs, limit }];
 }
 
-/* The maximum exclusion before a partial exclusion. Undefined while a spouse's answer is missing. */
-export function maximumExclusion(answers: MainHomeExclusion, joint: boolean): number | undefined {
-  const limits = peopleOf(answers, joint).map(({ limit }) => limit);
-  return limits.includes(undefined) ? undefined : sum(...limits);
+const meetsTests = ({ limit }: Person): boolean => limit === MAXIMUM_EXCLUSION;
+
+/*
+ * The reduced limit of a person who does not meet a test: $250,000 times the
+ * shortest of their periods over 24 months (irs-pub-523-2025::sec::basis-adjustments-details-and::b02,
+ * b03; cfr-26-2025::sec::s1.121-3::g-1). Undefined while a period is missing,
+ * or when each is 24 months or more, which a person who fails a test cannot have.
+ */
+function partialLimit(
+  { person, excludedBefore }: Person,
+  answers: MainHomeExclusion,
+): number | undefined {
+  const periods: PartialExclusionPeriods | undefined = answers.partialExclusion?.[person];
+  if (periods === undefined) return undefined;
+  const since = periods.monthsSinceLastExcludedSale;
+  if (excludedBefore === true && since === undefined) return undefined;
+  const months = Math.min(periods.monthsOwned, periods.monthsLived, since ?? FULL_MONTHS);
+  return months < FULL_MONTHS ? (MAXIMUM_EXCLUSION * months) / FULL_MONTHS : undefined;
+}
+
+/*
+ * The limit on this gain: each person's own, a partial one for a person who
+ * does not meet a test and claims it, or $500,000 for a surviving spouse whose
+ * couple met the tests just before the death (usc-26-2025::sec::s121::b-4).
+ * Undefined while an answer that could raise a limit below the gain is missing.
+ */
+function exclusionLimit(
+  answers: MainHomeExclusion,
+  gain: number,
+  joint: boolean,
+): number | undefined {
+  const people = peopleOf(answers, joint);
+  const known = sum(...people.map(({ limit }) => limit));
+  if (gain <= known) return known;
+  if (people.some(({ limit }) => limit === undefined)) return undefined;
+  if (people.every(meetsTests)) {
+    if (joint || answers.survivingSpouseWithinTwoYears !== true) return known;
+    if (answers.lateSpouseMetTests === undefined) return undefined;
+    return answers.lateSpouseMetTests ? 2 * MAXIMUM_EXCLUSION : known;
+  }
+  if (answers.claimsPartialExclusion !== true) {
+    return answers.claimsPartialExclusion === undefined ? undefined : known;
+  }
+  const limits = people.map((each) =>
+    meetsTests(each) ? each.limit : partialLimit(each, answers),
+  );
+  const total = sum(...limits);
+  return gain > total && limits.includes(undefined) ? undefined : total;
+}
+
+/*
+ * The part of the time the home was owned that is nonqualified use, "nonuse
+ * days" over "number of days owned" (irs-pub-523-2025::sec::recapturing-depreciation::b06).
+ * Undefined while the times are missing.
+ *
+ * DECISION (2026-12-23, by the author, schedule-d-5): the engine counts days.
+ * Text A, Worksheet 3: "Enter the total number of days after 2008 and before
+ * the date of sale that neither you nor your spouse ... used the entire home as
+ * a main residence" (::b06). Text B, the Finley example: "Finley allocates 40%
+ * (2/5, or 2 years out of 5) of the remaining $300,000 gain, or $120,000"
+ * (irs-pub-523-2025::sec::business-or-rental-use-of-home::b03). The worksheet's
+ * own lines say days, which give $120,033 (731 of 1,827).
+ */
+function nonqualifiedShare(
+  answers: MainHomeExclusion,
+  acquired: string,
+  sold: string,
+): number | undefined {
+  const times = answers.nonqualifiedUse ?? [];
+  if (times.length === 0) return undefined;
+  let days = 0;
+  let counted = acquired < NONQUALIFIED_USE_START ? NONQUALIFIED_USE_START : acquired;
+  for (const time of [...times].sort((one, other) => one.from.localeCompare(other.from))) {
+    const from = time.from < counted ? counted : time.from;
+    const to = time.to > sold ? sold : time.to;
+    if (from < to) {
+      days += daysBetween(from, to);
+      counted = to;
+    }
+  }
+  return days === 0 ? 0 : days / daysBetween(acquired, sold);
 }
 
 /*
@@ -96,13 +183,9 @@ export function peopleWhoExclude(
   joint: boolean,
 ): Array<{ person: string; saysNoOther: boolean }> {
   return peopleOf(answers, joint)
-    .filter(({ limit }) => (limit ?? 0) > 0)
+    .filter((each) => meetsTests(each) || answers.claimsPartialExclusion === true)
     .map(({ person, excludedBefore }) => ({ person, saysNoOther: excludedBefore === false }));
 }
-
-/* The largest maximum the filing allows: $500,000 on a joint return. */
-export const fullMaximum = (joint: boolean): number =>
-  joint ? 2 * MAXIMUM_EXCLUSION : MAXIMUM_EXCLUSION;
 
 /* The cases that end the exclusion's question before the tests: a gap, or no exclusion. */
 function settledBeforeTests(answers: MainHomeExclusion): HomeExclusion | undefined {
@@ -114,26 +197,28 @@ function settledBeforeTests(answers: MainHomeExclusion): HomeExclusion | undefin
   return undefined;
 }
 
-/* The exclusion of a gain above 0 by the tests. */
-function byTheTests(answers: MainHomeExclusion, gain: number, joint: boolean): HomeExclusion {
-  // "gain shall be allocated ... without regard to any gain to which subsection (d)(6) applies" (usc-26-2025::sec::s121::b-5-D).
-  const excludable = atLeast(0, gain - answers.depreciationAfterMay1997);
-  // The limit of the people whose answers are in: when it covers the gain, nothing more is asked.
-  const known = sum(...peopleOf(answers, joint).map(({ limit }) => limit));
-  if (excludable > known) {
-    const maximum = maximumExclusion(answers, joint);
-    if (maximum === undefined) return WAITS;
-    if (maximum < fullMaximum(joint)) {
-      if (answers.claimsPartialExclusion === undefined) return WAITS;
-      if (answers.claimsPartialExclusion) return gap(GAPS.partial);
-    }
-  }
-  if (known === 0) return excluded(0);
-  if (answers.nonqualifiedUseAfter2008) return gap(GAPS.nonqualifiedUse);
-  if (!joint && answers.survivingSpouseWithinTwoYears === true && excludable > known) {
-    return gap(GAPS.survivingSpouse);
-  }
-  return excluded(atMost(known, excludable));
+/*
+ * The exclusion of a gain above 0 by the tests: the gain that is not from
+ * depreciation or allocated to nonqualified use (Worksheet 3, sections A to C),
+ * up to the limit. "gain shall be allocated ... without regard to any gain to
+ * which subsection (d)(6) applies" (usc-26-2025::sec::s121::b-5-D).
+ */
+function byTheTests(
+  answers: MainHomeExclusion,
+  gain: number,
+  joint: boolean,
+  { acquired, sold }: HomeHeld,
+): HomeExclusion {
+  const netGain = atLeast(0, gain - answers.depreciationAfterMay1997);
+  const allocates = answers.nonqualifiedUseAfter2008;
+  const share =
+    allocates && acquired !== undefined ? nonqualifiedShare(answers, acquired, sold) : 0;
+  const eligible = netGain * (1 - (share ?? 0));
+  const limit = exclusionLimit(answers, eligible, joint);
+  if (limit === undefined) return WAITS;
+  if (limit === 0 || eligible === 0) return excluded(0);
+  if (allocates && acquired === undefined) return gap(GAPS.inheritedNonqualifiedUse);
+  return share === undefined ? WAITS : excluded(atMost(limit, eligible));
 }
 
 /*
@@ -147,10 +232,11 @@ export function homeExclusion(
   answers: MainHomeExclusion,
   gain: number,
   joint: boolean,
+  held: HomeHeld,
 ): HomeExclusion {
   if (answers.businessOrRentalPartOutsideLivingArea === true) return gap(GAPS.separatePart);
   if (gain <= 0) return excluded(0);
-  const exclusion = settledBeforeTests(answers) ?? byTheTests(answers, gain, joint);
+  const exclusion = settledBeforeTests(answers) ?? byTheTests(answers, gain, joint, held);
   // "You may be able to report any nonexcludable gain on an installment basis" (irs-pub-523-2025::sec::reporting-gain-or-loss-on-your-home::b04).
   if (answers.sellerFinanced === true && exclusion.kind === "excluded" && exclusion.amount < gain) {
     return gap(GAPS.sellerFinanced);
@@ -169,9 +255,10 @@ export function californiaHomeGap(
   answers: MainHomeExclusion,
   gain: number,
   joint: boolean,
+  excludedGain: number,
 ): string | undefined {
-  if (answers.peaceCorpsServiceWithinFiveYears !== true || gain <= 0) return undefined;
-  const maximum = maximumExclusion(answers, joint);
-  if (maximum !== undefined && maximum >= fullMaximum(joint)) return undefined;
+  if (answers.peaceCorpsServiceWithinFiveYears !== true) return undefined;
+  if (gain - answers.depreciationAfterMay1997 - excludedGain <= 0) return undefined;
+  if (peopleOf(answers, joint).every(meetsTests)) return undefined;
   return "The seller served in the Peace Corps in the 5 years before the home sale and did not meet a federal test; California shortens the 2-year period by up to 18 months of service (R&TC 17152(a)), and the engine does not figure the California exclusion.";
 }

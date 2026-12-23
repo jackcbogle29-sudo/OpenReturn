@@ -10,7 +10,7 @@
  */
 
 import type { Form1099SFactValue, RealEstateSaleFactValue } from "../../facts/index.js";
-import { sum } from "../../money.js";
+import { atLeast, sum } from "../../money.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -21,6 +21,8 @@ export interface SaleProceeds {
   hasForm: boolean;
   /* What the form shows that is not the sellers' own; 0 when it is all theirs. */
   notTheirs: number;
+  /* The sellers' own part of box 6, the buyer's part of real estate tax. */
+  buyersTax: number;
 }
 
 /* A fact names a Form 1099-S by its form1099SKey field (businessPropertySale.ts and others). */
@@ -37,7 +39,8 @@ const formKeysOf = (sale: RealEstateSaleFactValue): string[] =>
 /*
  * Undefined while the sale must state its price: no form came, a form is not on
  * the return or has box 4 checked, or another sale names the form too, so box 2
- * is not this sale's alone.
+ * is not this sale's alone. Undefined too while the sale must state its part of
+ * a box 6 that also holds another owner's or another sale's.
  */
 export function proceedsOf(
   saleKey: string,
@@ -46,19 +49,22 @@ export function proceedsOf(
   facts: ReadonlyArray<FactRow>,
 ): SaleProceeds | undefined {
   const keys = formKeysOf(sale);
-  const stated = sale.grossProceeds;
-  const printed = keys.map((key) => forms.get(key));
+  const printed = keys.flatMap((key) => forms.get(key) ?? []);
   const isShared = facts.some(
     (row) => row.key !== saleKey && keys.some((key) => namesForm(row, key)),
   );
   const boxTwoIsThePrice =
-    keys.length > 0 && !isShared && printed.every((form) => form && form.box4 !== true);
-  if (!boxTwoIsThePrice) {
-    return stated === undefined
-      ? undefined
-      : { gross: stated, hasForm: keys.length > 0, notTheirs: 0 };
-  }
-  const shown = sum(...printed.map((form) => form?.box2));
-  const gross = stated ?? shown;
-  return { gross, hasForm: true, notTheirs: gross < shown ? shown - gross : 0 };
+    keys.length > 0 &&
+    printed.length === keys.length &&
+    !isShared &&
+    printed.every((form) => form.box4 !== true);
+  const shown = boxTwoIsThePrice ? sum(...printed.map((form) => form.box2)) : undefined;
+  const gross = sale.grossProceeds ?? shown;
+  if (gross === undefined) return undefined;
+  const notTheirs = atLeast(0, (shown ?? gross) - gross);
+  const box6 = sum(...printed.map((form) => form.box6));
+  const isTheirs = box6 === 0 || (!isShared && notTheirs === 0);
+  const buyersTax = sale.buyersTax ?? (isTheirs ? box6 : undefined);
+  if (buyersTax === undefined) return undefined;
+  return { gross, hasForm: keys.length > 0, notTheirs, buyersTax };
 }

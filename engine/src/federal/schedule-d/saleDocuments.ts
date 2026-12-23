@@ -35,8 +35,10 @@ export interface SaleDocuments {
   unsupportedRealEstateSales: RealEstateSales["unsupported"];
   /* The Forms 1099-R of a charitable gift annuity with box 3 (giftAnnuitySales.ts). */
   giftAnnuityForms: string[];
-  /* The main home sales with depreciation after May 6, 1997 (realEstateSales.ts). */
-  homeDepreciationSales: string[];
+  /* The real estate sales' part of the Unrecaptured Section 1250 Gain Worksheet line 12 (realEstateSales.ts). */
+  realEstateUnrecaptured1250: number;
+  /* The buyers' part of the real estate tax (Form 1099-S box 6), which Schedule A line 5b takes off. */
+  buyersRealEstateTax: number;
   /* Why a main home sale's California exclusion may differ (homeExclusion.ts); Schedule CA line 7a reads it. */
   californiaHomeSaleGaps: string[];
   /* Column (h) of the personal-use real estate rows, by holding period (Form 4952 line 4d). */
@@ -85,23 +87,12 @@ export function saleDocuments(facts: ReadonlyArray<FactRow>, joint = true): Sale
     unreportedForms1099S: unnamed.map(([formKey]) => formKey),
     unsupportedRealEstateSales: homes.unsupported,
     giftAnnuityForms: giftAnnuityFormKeys(facts),
-    homeDepreciationSales: homes.depreciationGaps,
+    realEstateUnrecaptured1250: homes.unrecaptured1250,
+    buyersRealEstateTax: homes.buyersTax,
     californiaHomeSaleGaps: homes.californiaGaps,
     personalUseRealEstate: homes.personalUse,
     newMarketsDispositions: newMarketsDispositionKeys(facts, joint),
   };
-}
-
-/*
- * The Unrecaptured Section 1250 Gain Worksheet takes a home's depreciation
- * after May 6, 1997 (irs-pub-523-2025::sec::reporting-gain-or-loss-on-your-home::b02);
- * the engine's line 19 does not read a home sale yet, so line 19 is a gap
- * (partIII.ts). Undefined when no home sale had depreciation.
- */
-export function homeDepreciationGap(documents: SaleDocuments | undefined): string | undefined {
-  const keys = documents?.homeDepreciationSales ?? [];
-  if (keys.length === 0) return undefined;
-  return `${keys.join(", ")}: the main home had depreciation after May 6, 1997, which no exclusion covers and which the Unrecaptured Section 1250 Gain Worksheet takes; the engine does not carry a home sale's depreciation to line 19 yet.`;
 }
 
 /*

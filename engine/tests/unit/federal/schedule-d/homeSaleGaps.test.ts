@@ -1,13 +1,12 @@
 /*
- * The main home sales the simple rule does not cover (law audit
- * schedule-d-F6): each is a named gap on its Form 8949 row, never a guess,
- * and Schedule D line 16 is blank behind it. Depreciation after May 6, 1997
- * leaves the row figured and makes Schedule D line 19 the gap. California's
- * Peace Corps rule and Form 4952's investment property are checked here too.
+ * The main home sales the rules do not cover (law audit schedule-d-F6): each is
+ * a named gap on its Form 8949 row, never a guess, and Schedule D line 16 is
+ * blank behind it. California's Peace Corps rule and Form 4952's investment
+ * property are checked here too.
  */
 
 import { describe, expect, it } from "vitest";
-import type { MainHomeExclusion } from "../../../../src/facts/index.js";
+import type { MainHomeExclusion, RealEstateSaleFactValue } from "../../../../src/facts/index.js";
 import { notHeldForInvestment, type DispositionsInfo } from "../../../../src/federal/4952/lines.js";
 import { saleDocuments } from "../../../../src/federal/schedule-d/saleDocuments.js";
 import { scheduleDCaAdjustment } from "../../../../src/state/ca/schedule-ca/capitalGain.js";
@@ -29,11 +28,9 @@ const GAPS: Array<[string, Partial<MainHomeExclusion>, string]> = [
     "like-kind exchange",
   ],
   ["an expatriate", { subjectToExpatriateTax: true }, "expatriate"],
-  ["nonqualified use after 2008", { nonqualifiedUseAfter2008: true }, "nonqualified use"],
-  ["a partial exclusion", { useTestMet: false, claimsPartialExclusion: true }, "partial exclusion"],
 ];
 
-describe("schedule-d-F6: the cases the simple rule does not cover", () => {
+describe("schedule-d-F6: the cases the rules do not cover", () => {
   it.each(GAPS)(
     "%s is a gap on columns (f) to (h), and line 16 is behind it",
     (_, answers, words) => {
@@ -46,35 +43,18 @@ describe("schedule-d-F6: the cases the simple rule does not cover", () => {
     },
   );
 
-  it("a surviving spouse with more than $250,000 of gain is a gap; with less, $250,000 applies", () => {
-    const survivor = homeSale({ survivingSpouseWithinTwoYears: true });
-    expect(run({ sale: survivor, status: "single" }).gapOf("form-8949", ROW.gain)).toContain(
-      "surviving spouse",
-    );
-    const small = homeSale({ survivingSpouseWithinTwoYears: true }, { basis: 1250000 });
-    expect(run({ sale: small, status: "single" }).value("form-8949", ROW.gain)).toBe(0);
-  });
-
-  /* usc-26-2025::sec::s121::d-6: the depreciation is taxed, and line 19 does not take it yet. */
-  it("depreciation after May 6, 1997 stays taxable and makes Schedule D line 19 the gap", () => {
-    const sale = homeSale({ depreciationAfterMay1997: 20000 }, { basis: 1100000 });
-    const depreciated = run({ sale });
-    expect(depreciated.value("form-8949", ROW.gain)).toBe(20000);
-    expect(depreciated.value("schedule-d", LINE_16)).toBe(20000);
-    expect(depreciated.gapOf("schedule-d", "1.line.19_unrecaptured_sec1250_gain")).toContain(
-      "May 6, 1997",
-    );
-  });
-
   it("a gap that changes nothing on a loss is not raised", () => {
-    const sale = homeSale({ nonqualifiedUseAfter2008: true }, { basis: 1600000 });
+    const sale = homeSale({ vacantLandOrRemainderInterest: true }, { basis: 1600000 });
     expect(run({ sale }).value("form-8949", ROW.gain)).toBe(0);
   });
 });
 
-const factsWith = (answers: Partial<MainHomeExclusion>) =>
+const factsWith = (
+  answers: Partial<MainHomeExclusion>,
+  sale: Partial<RealEstateSaleFactValue> = {},
+) =>
   daeridScenario.facts.map((fact) =>
-    fact.key === SALE_KEY ? { ...fact, value: homeSale(answers) } : fact,
+    fact.key === SALE_KEY ? { ...fact, value: homeSale(answers, sale) } : fact,
   );
 
 /* ca-rtc-2025::sec::s17152::a */
@@ -99,6 +79,12 @@ describe("schedule-d-F6: California's Peace Corps rule", () => {
   it("no gap when the seller meets the federal tests", () => {
     const info = caInfo({ peaceCorpsServiceWithinFiveYears: true });
     expect(scheduleDCaAdjustment({}, info, "12a", "none")).toMatchObject({ assumedNone: true });
+  });
+
+  it("no gap when the federal exclusion covers the gain", () => {
+    const answers = { spouseUseTestMet: false, peaceCorpsServiceWithinFiveYears: true };
+    const facts = factsWith(answers, { basis: 1200000 });
+    expect(saleDocuments(facts, true).californiaHomeSaleGaps).toEqual([]);
   });
 });
 

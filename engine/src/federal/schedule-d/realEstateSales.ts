@@ -28,8 +28,8 @@ import {
   type RealEstateSaleGap,
   type TradeFactValue,
 } from "../../facts/index.js";
-import { sum } from "../../money.js";
-import { TAX_YEAR } from "../8874/lines.js";
+import { atLeast, atMost, sum } from "../../money.js";
+import { TAX_YEAR } from "../8824/lines.js";
 import { termOfDates } from "../8949/term.js";
 import { noDocumentSales, type DocumentSales } from "./distributionSales.js";
 import {
@@ -54,10 +54,12 @@ export interface PersonalUseGains {
   gap?: string;
 }
 
-/* What the sales add: rows, the sales no row can hold, the sales whose depreciation no line takes yet, California's gaps. */
+/* What the sales add: rows, the sales no row can hold, the worksheet amount of their depreciation, California's gaps. */
 export interface RealEstateSales extends DocumentSales {
   unsupported: Array<{ key: string; reason: RealEstateSaleGap }>;
-  depreciationGaps: string[];
+  unrecaptured1250: number;
+  /* The buyers' part of the real estate tax the sellers paid (Form 1099-S box 6). */
+  buyersTax: number;
   californiaGaps: string[];
   personalUse: PersonalUseGains;
 }
@@ -85,6 +87,10 @@ interface FiguredSale {
   exclusion: Exclude<HomeExclusion, { kind: "waits" }>;
 }
 
+/* The exclusion answers of a main home; other real estate has none. */
+const homeOf = (sale: RealEstateSaleFactValue) =>
+  sale.use === "main_home" ? sale.mainHome : undefined;
+
 const soldInTaxYear = (dateSold: string): boolean =>
   isoOfSaleDate(dateSold)?.startsWith(`${TAX_YEAR}-`) === true;
 
@@ -106,10 +112,14 @@ function figure(
   const proceeds = proceedsOf(key, sale, forms, facts);
   if (proceeds === undefined) return undefined;
   const gain = sum(proceeds.gross, -(sale.sellingExpenses ?? 0), -sale.basis);
+  const home = homeOf(sale);
   const exclusion: HomeExclusion =
-    sale.use === "main_home" && sale.mainHome !== undefined
-      ? homeExclusion(sale.mainHome, gain, joint)
-      : { kind: "excluded", amount: 0 };
+    home === undefined
+      ? { kind: "excluded", amount: 0 }
+      : homeExclusion(home, gain, joint, {
+          acquired: isoOfSaleDate(sale.dateAcquired),
+          sold: isoOfSaleDate(sale.dateSold) ?? "",
+        });
   return exclusion.kind === "waits" ? undefined : { key, sale, proceeds, gain, exclusion };
 }
 
@@ -124,8 +134,9 @@ function repeatedExclusions(sales: readonly FiguredSale[], joint: boolean): Set<
   const dateOf = ({ sale }: FiguredSale) => isoOfSaleDate(sale.dateSold) ?? "";
   const byDate = [...sales].sort((one, other) => dateOf(one).localeCompare(dateOf(other)));
   for (const { key, sale, exclusion } of byDate) {
-    if (sale.mainHome === undefined || exclusion.kind === "gap" || exclusion.amount === 0) continue;
-    const people = peopleWhoExclude(sale.mainHome, joint);
+    const home = homeOf(sale);
+    if (home === undefined || exclusion.kind === "gap" || exclusion.amount === 0) continue;
+    const people = peopleWhoExclude(home, joint);
     if (people.some(({ person, saysNoOther }) => saysNoOther && used.has(person))) {
       repeated.add(key);
     } else {
@@ -193,6 +204,13 @@ function otherPartRow(sale: RealEstateSaleFactValue, notTheirs: number): Row {
   };
 }
 
+/* The rows' trade keys: account.real-estate.trades.<id>. */
+const ROW_ACCOUNT = "real-estate";
+
+/* Whether a Form 8949 row, by its trade key, is one of these sales. */
+export const isRealEstateSaleRow = (tradeKey: string): boolean =>
+  tradeKey.startsWith(makeTradeFactKey(ROW_ACCOUNT, ""));
+
 const slugOf = (key: string): string => key.split(".")[1] ?? "";
 
 /* A personal-use row's column (h) goes to its holding period's part (PersonalUseGains). */
@@ -215,10 +233,10 @@ function addPersonalUse(out: RealEstateSales, row: Row, longTerm: boolean): void
  * follows Schedule D: section 1222 sets the term by the holding period alone.
  */
 function addRow(out: RealEstateSales, slug: string, row: Row, personal: boolean): void {
-  const tradeId = `real-estate-${slug}`;
+  const tradeId = `${ROW_ACCOUNT}-${slug}`;
   const trade: TradeFactValue = { ...row, tradeId };
   out.rows.push({
-    key: makeTradeFactKey("real-estate", tradeId),
+    key: makeTradeFactKey(ROW_ACCOUNT, tradeId),
     value: trade,
     category: "investment_income",
   });
@@ -235,11 +253,28 @@ const waitFor = (out: RealEstateSales, key: string): void => {
   out.waitingForms.push(key);
 };
 
+/*
+ * Line 12 of the Unrecaptured Section 1250 Gain Worksheet: "For each sale of
+ * property held more than 1 year (for which you didn't make an entry in Part I
+ * of Form 4797), figure the smaller of (a) the depreciation allowed or
+ * allowable, or (b) the total gain for the sale"
+ * (irs-1040sd-inst-2025::sec::line-12::b03). A main home's exclusion never takes
+ * that part (homeExclusion.ts). The depreciation is straight line: any other is
+ * a sale the engine cannot figure (other_depreciation).
+ */
+function unrecaptured1250Of({ sale, gain }: FiguredSale): number {
+  const depreciation = homeOf(sale)?.depreciationAfterMay1997 ?? sale.depreciation ?? 0;
+  const isLongTerm = termOfDates(sale.dateAcquired, sale.dateSold) === "long";
+  return isLongTerm ? atLeast(0, atMost(depreciation, gain)) : 0;
+}
+
 function addSale(out: RealEstateSales, figured: FiguredSale, joint: boolean): void {
-  const { key, sale, proceeds, gain } = figured;
-  const home = sale.use === "main_home" ? sale.mainHome : undefined;
-  if (gain > 0 && (home?.depreciationAfterMay1997 ?? 0) > 0) out.depreciationGaps.push(key);
-  const california = home === undefined ? undefined : californiaHomeGap(home, gain, joint);
+  const { key, sale, proceeds, gain, exclusion } = figured;
+  out.unrecaptured1250 = sum(out.unrecaptured1250, unrecaptured1250Of(figured));
+  out.buyersTax = sum(out.buyersTax, proceeds.buyersTax);
+  const excludedGain = exclusion.kind === "excluded" ? exclusion.amount : 0;
+  const home = homeOf(sale);
+  const california = home && californiaHomeGap(home, gain, joint, excludedGain);
   if (california !== undefined) out.californiaGaps.push(`${key}: ${california}`);
   const row = rowOf(figured);
   if (row !== undefined) addRow(out, slugOf(key), row, sale.use !== "investment");
@@ -257,7 +292,8 @@ export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): 
   const out: RealEstateSales = {
     ...noDocumentSales(),
     unsupported: [],
-    depreciationGaps: [],
+    unrecaptured1250: 0,
+    buyersTax: 0,
     californiaGaps: [],
     personalUse: { shortTerm: 0, longTerm: 0 },
   };

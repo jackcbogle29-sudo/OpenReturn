@@ -12,6 +12,7 @@
  */
 
 import { INHERITED, isReplacedSale } from "./businessPropertySale.js";
+import { isIsoDate } from "./depreciation.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -19,6 +20,24 @@ type FactRow = { key: string; value: unknown; category: string };
 export type RealEstateUse = "main_home" | "personal" | "investment";
 
 export const REAL_ESTATE_USES: readonly RealEstateUse[] = ["main_home", "personal", "investment"];
+
+/*
+ * One person's periods for a partial exclusion, in whole months: owning the
+ * home and living in it in the 5 years before the sale, and since they last
+ * sold a home whose gain they excluded (irs-pub-523-2025::sec::basis-adjustments-details-and::b02).
+ */
+export interface PartialExclusionPeriods {
+  monthsOwned: number;
+  monthsLived: number;
+  /* Needed when that other sale was in the 2 years before this one. */
+  monthsSinceLastExcludedSale?: number;
+}
+
+/* A time the home was not the main home: YYYY-MM-DD dates; the day `to` is not counted. */
+export interface NonqualifiedUsePeriod {
+  from: string;
+  to: string;
+}
 
 /*
  * The seller's answers for the exclusion of gain on a main home (Pub. 523;
@@ -73,15 +92,24 @@ export interface MainHomeExclusion {
    */
   nonqualifiedUseAfter2008: boolean;
   /*
+   * Those times, needed when the answer is true and there is a gain to exclude:
+   * after 2008 and before the last day the home was the main home; a time after
+   * that day does not count (irs-pub-523-2025::sec::recapturing-depreciation::b05).
+   */
+  nonqualifiedUse?: NonqualifiedUsePeriod[];
+  /*
    * The main reason for the sale was a change in workplace location, a health
    * issue or an unforeseeable event, so a partial exclusion is claimed
    * (irs-pub-523-2025::sec::does-your-home-qualify-for-a-partial::b01). Needed
-   * when a test above is not met and the sale has a gain.
+   * when a test above is not met and the gain is more than the tests met exclude.
    */
   claimsPartialExclusion?: boolean;
+  /* The periods of each person who claims it and does not meet a test above. */
+  partialExclusion?: { taxpayer?: PartialExclusionPeriods; spouse?: PartialExclusionPeriods };
   /*
    * Rare cases, absent when they do not apply. Each makes the sale a named
-   * gap (homeExclusion.ts), except electsToReportGain.
+   * gap (homeExclusion.ts), except electsToReportGain and
+   * survivingSpouseWithinTwoYears.
    */
   /* A part of the property outside the living area was used for business or rental (Pub. 523, Property Used Partly for Business or Rental). */
   businessOrRentalPartOutsideLivingArea?: boolean;
@@ -91,6 +119,13 @@ export interface MainHomeExclusion {
   subjectToExpatriateTax?: boolean;
   /* An unmarried seller whose spouse died in the 2 years before the sale (irs-1040sd-inst-2025::sec::reduced-exclusion::b01). */
   survivingSpouseWithinTwoYears?: boolean;
+  /*
+   * Just before the death, both spouses met the residence requirement, one of
+   * them the ownership requirement, and neither had excluded gain on another
+   * home in 2 years: the maximum is $500,000 (the same block). Needed with a
+   * gain over $250,000.
+   */
+  lateSpouseMetTests?: boolean;
   /* The seller financed the buyer's purchase: an installment sale (irs-pub-523-2025::sec::reporting-gain-or-loss-on-your-home::b04). */
   sellerFinanced?: boolean;
   /* The sale is of vacant land next to the home or of a remainder interest (irs-pub-523-2025::sec::how-much-is-taxable::b02). */
@@ -119,10 +154,23 @@ export interface RealEstateSaleFactValue {
    * (federal/schedule-d/realEstateProceeds.ts).
    */
   grossProceeds?: number;
+  /*
+   * The sellers' own part of Form 1099-S box 6, the buyer's part of real estate
+   * tax. Needed when the form also holds another owner's or another sale's
+   * part. Absent: box 6. Schedule A line 5b takes it off (schedule-a/resolveInfo.ts).
+   */
+  buyersTax?: number;
   /* The adjusted basis: cost plus improvements, less depreciation (Pub. 523 Worksheet 2). */
   basis: number;
   /* Selling expenses (commissions, transfer taxes) not taken off the proceeds or basis shown. Absent: none. */
   sellingExpenses?: number;
+  /*
+   * Personal or investment property that was once rented or used in a business:
+   * the straight line depreciation allowed or allowable, which the basis already
+   * takes off (a vacation home; irs-1040sd-inst-2025::sec::line-12::b01). Absent:
+   * none. A main home has depreciationAfterMay1997 instead.
+   */
+  depreciation?: number;
   use: RealEstateUse;
   /* Required for a main home. */
   mainHome?: MainHomeExclusion;
@@ -150,6 +198,8 @@ export interface UnsupportedRealEstateSale {
   dateSold: string;
   form1099SKey?: string;
   secondForm1099SKey?: string;
+  /* The rental that was sold (rental.ts propertyId): the property then asks for no other sale. */
+  rentalId?: string;
   notSupported: RealEstateSaleGap;
 }
 
@@ -204,11 +254,38 @@ const OPTIONAL_FLAGS: ReadonlyArray<keyof MainHomeExclusion> = [
   "acquiredInLikeKindExchangeWithinFiveYears",
   "subjectToExpatriateTax",
   "survivingSpouseWithinTwoYears",
+  "lateSpouseMetTests",
   "sellerFinanced",
   "vacantLandOrRemainderInterest",
   "electsToReportGain",
   "peaceCorpsServiceWithinFiveYears",
 ];
+
+const isPeriods = (value: unknown): boolean => {
+  if (value === undefined) return true;
+  const fields = value as Record<string, unknown> | null;
+  return (
+    isAmount(fields?.monthsOwned) &&
+    isAmount(fields?.monthsLived) &&
+    isOptionalAmount(fields?.monthsSinceLastExcludedSale)
+  );
+};
+
+const isPartialExclusion = (value: unknown): boolean => {
+  if (value === undefined) return true;
+  const people = value as Record<string, unknown> | null;
+  return people !== null && isPeriods(people.taxpayer) && isPeriods(people.spouse);
+};
+
+/* The times of nonqualified use go with a yes to nonqualifiedUseAfter2008. */
+const isNonqualifiedUse = (value: unknown, answer: unknown): boolean =>
+  value === undefined ||
+  (answer === true &&
+    Array.isArray(value) &&
+    value.every(
+      (period: Partial<NonqualifiedUsePeriod> | null) =>
+        isIsoDate(period?.from) && isIsoDate(period?.to) && period.from < period.to,
+    ));
 
 /* The answers every main home sale needs; the answers a filing status or a gain needs are checked with the rows. */
 function isExclusion(value: unknown): boolean {
@@ -220,6 +297,8 @@ function isExclusion(value: unknown): boolean {
     typeof fields.excludedGainOnAnotherHomeWithinTwoYears === "boolean" &&
     isAmount(fields.depreciationAfterMay1997) &&
     typeof fields.nonqualifiedUseAfter2008 === "boolean" &&
+    isNonqualifiedUse(fields.nonqualifiedUse, fields.nonqualifiedUseAfter2008) &&
+    isPartialExclusion(fields.partialExclusion) &&
     OPTIONAL_FLAGS.every((flag) => isOptionalFlag(fields[flag]))
   );
 }
@@ -241,10 +320,14 @@ export function isRealEstateSale(value: unknown): value is RealEstateSaleFactVal
     namesFormsOnce(fields) &&
     (fields.form1099SKey !== undefined || isAmount(fields.grossProceeds)) &&
     isOptionalAmount(fields.grossProceeds) &&
+    isOptionalAmount(fields.buyersTax) &&
     isAmount(fields.basis) &&
     isOptionalAmount(fields.sellingExpenses) &&
+    fields.notSupported === undefined &&
     REAL_ESTATE_USES.includes(use) &&
-    (use !== "main_home" || isExclusion(fields.mainHome))
+    (use === "main_home"
+      ? isExclusion(fields.mainHome) && fields.depreciation === undefined
+      : isOptionalAmount(fields.depreciation))
   );
 }
 
@@ -255,6 +338,7 @@ export function isUnsupportedRealEstateSale(value: unknown): value is Unsupporte
     isText(fields.description) &&
     isoOfSaleDate(fields.dateSold) !== undefined &&
     namesFormsOnce(fields) &&
+    (fields.rentalId === undefined || isText(fields.rentalId)) &&
     REAL_ESTATE_SALE_GAPS.includes(fields.notSupported as RealEstateSaleGap)
   );
 }
