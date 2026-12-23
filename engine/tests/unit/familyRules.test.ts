@@ -417,6 +417,20 @@ describe("the rules of a result find", () => {
     expect(problems.join("\n")).toMatch(problem);
   });
 
+  it("lines that are blank behind a gap of the engine, once for each gap", () => {
+    const { all } = results;
+    const form = all.forms.get("form-1040")!;
+    const behindGap = { fieldId: "form-540nr.1.line.32", reason: "Not asked for." };
+    const fields = form.fields.map((field, index) =>
+      index < 2 ? { ...field, result: { ok: false as const, reason: "-", behindGap } } : field,
+    );
+    const forms = new Map(all.forms).set("form-1040", { ...form, fields });
+    const [first, second] = fields.map(({ fieldId }) => fieldId);
+    expect(filedProblems(tillbrook, { all: { ...all, forms } })).toEqual([
+      `blank for want of form-540nr.1.line.32: ${first}, ${second}. Not asked for. Give what it needs, or list the lines in notConfirmed`,
+    ]);
+  });
+
   it("an answer that is missing, which keeps the check from asking", () => {
     const scenario = changed(({ family, lastYearCheck: it }) => {
       family.answers = family.answers.filter(([, key]) => key !== "use_tax.owed_amount");

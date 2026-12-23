@@ -1,6 +1,7 @@
 /*
  * Whether the typed lines of a family's 2024 return add up and equal its 2024
- * documents. It works out no tax: line 16 and the credits are the author's.
+ * documents, and whether the tax is the one on the typed income. The credits
+ * are the author's.
  */
 
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
@@ -11,6 +12,7 @@ import { inYear, TAX_YEARS } from "./familyDocuments.js";
 import { documents2024 } from "./lastYearFacts.js";
 import { medicareTax } from "./pay.js";
 import type { DocumentLine, Documents2024 } from "./return2024Documents.js";
+import { californiaTax2024, federalTax2024 } from "./tax2024.js";
 
 /* 2024: Form 1040 line 12, and its chart for people born before January 2, 1960; Form 540 line 18. */
 const JOINT = { federal: 29_200, over65: 1550, california: 11_080 };
@@ -158,6 +160,30 @@ function checkForm540({ f1040, f540 }: Forms, family: Family) {
   f540.is("100", Math.max(0, -over), "what is owed");
 }
 
+/* The federal lines are rounded one by one; the FTB's table goes in steps of $100. */
+const CLOSE_TAX = { federal: 2, california: 6 };
+
+function checkTax({ f1040, sD, f540 }: Forms, family: Family, problems: string[]) {
+  const { scheduleD, form540, otherTaxMethod } = family.lastYear;
+  if (otherTaxMethod) return;
+  const status = inYear(family.filingStatus, "lastYear");
+  /* Without Schedule D, line 7 is a fund's capital gain distributions. */
+  const longTerm = scheduleD ? Math.min(sD.add("15"), sD.add("16")) : f1040.add("7");
+  const gains = f1040.add("3a") + Math.max(0, longTerm);
+  const tell = (line: string, typed: number, tax: number, close: number) => {
+    if (Math.abs(typed - tax) <= close) return;
+    problems.push(
+      `2024 ${line} is ${typed}, but the tax on that income is ${roundDollars(tax)}: name another way to figure it in otherTaxMethod`,
+    );
+  };
+  const federal = federalTax2024(f1040.add("15"), gains, status);
+  tell("Form 1040 line 16", f1040.add("16"), federal, CLOSE_TAX.federal);
+  if (!form540) return;
+  const california = californiaTax2024(f540.add("19"), status);
+  tell("Form 540 line 31", f540.add("31"), california, CLOSE_TAX.california);
+  f540.holds("31", "48");
+}
+
 /** What is wrong with the 2024 return: a sentence for each problem, none when it is right. */
 export function lastYearProblems(family: Family): string[] {
   const problems: string[] = [];
@@ -179,6 +205,7 @@ export function lastYearProblems(family: Family): string[] {
   checkGains(forms, family, problems);
   checkSources(forms, family, documents);
   checkForm540(forms, family);
+  checkTax(forms, family, problems);
   if (forms.f1040.add("6b") > forms.f1040.add("6a") * MOST_BENEFITS_TAXED + CLOSE) {
     problems.push("2024 Form 1040 line 6b is more than 85% of line 6a");
   }

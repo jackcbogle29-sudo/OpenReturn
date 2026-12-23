@@ -144,6 +144,8 @@ export interface LastYearReturn {
    * and a page of W-2s and 1099-Rs, and masks the numbers. There is none for California.
    */
   packet?: Omit<Print2024, "digitalAssets" | "foreignAccount">;
+  /** Why the tax is not that of the tables: Form 8615, the Schedule D Tax Worksheet, Schedule J. */
+  otherTaxMethod?: string;
   /** An amount on the return that no document in the recipe shows, and why. */
   noDocument?: Partial<Record<DocumentLine, { amount: number; why: string }>>;
 }

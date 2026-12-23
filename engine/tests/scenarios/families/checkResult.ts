@@ -29,18 +29,15 @@ export function filedProblems({ expected }: FamilyScenario, { all }: { all: Eval
   const { files, notConfirmed = [], engineErrors = {} } = expected;
   const filed = filedForms(all);
   const ids: string[] = filed.map(({ formId }) => formId);
-  const gaps = filed.flatMap(({ fields }) =>
-    fields.flatMap(({ fieldId, result }) =>
-      !result.ok &&
-      result.behindGap &&
-      !notConfirmed.includes(fieldId) &&
-      !(fieldId in engineErrors)
-        ? [
-            `${fieldId} is blank: OpenReturn does not support ${result.behindGap.fieldId}. ${result.behindGap.reason}`,
-          ]
-        : [],
-    ),
-  );
+  /* The blank lines by the gap behind them: one missing amount can empty a whole form. */
+  const gaps = new Map<string, { reason: string; lines: string[] }>();
+  for (const { fieldId, result } of filed.flatMap(({ fields }) => fields)) {
+    if (result.ok || !result.behindGap) continue;
+    if (notConfirmed.includes(fieldId) || fieldId in engineErrors) continue;
+    const { fieldId: root, reason } = result.behindGap;
+    const { lines } = gaps.get(root) ?? { lines: [] };
+    gaps.set(root, { reason, lines: [...lines, fieldId] });
+  }
   return [
     ...ids
       .filter((formId) => !files.includes(formId))
@@ -48,7 +45,10 @@ export function filedProblems({ expected }: FamilyScenario, { all }: { all: Eval
     ...files
       .filter((formId) => !ids.includes(formId))
       .map((formId) => `expected.files has ${formId}, which the return does not file`),
-    ...gaps,
+    ...[...gaps].map(
+      ([root, { reason, lines }]) =>
+        `blank for want of ${root}: ${lines.join(", ")}. ${reason} Give what it needs, or list the lines in notConfirmed`,
+    ),
   ];
 }
 
