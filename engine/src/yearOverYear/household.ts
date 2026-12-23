@@ -7,10 +7,17 @@ import {
   JOINT_SPLIT_ITEM_ID,
   makeYearOverYearAnswerKey,
   MORTGAGE_KEYS,
+  PRIOR_YEAR_RETURN_KEYS,
+  type PriorYearForm1040FactValue,
   type YearOverYearAnswerFactValue,
 } from "../facts/index.js";
 import { sum } from "../money.js";
-import { amountInWords, amountOf, resolvePriorYearFacts } from "../worksheets/priorYear/index.js";
+import {
+  amountInWords,
+  formerSpouse,
+  marksOf,
+  resolvePriorYearFacts,
+} from "../worksheets/priorYear/index.js";
 import { yearOverYearSlug } from "./payerNames.js";
 import { changeOf, dollars, listed, RANK, type Change } from "./types.js";
 import type { LastYear, ThisYear } from "./views.js";
@@ -18,27 +25,31 @@ import type { LastYear, ThisYear } from "./views.js";
 /* The change that a return of somebody else is one. */
 const ANOTHER_PERSON = "household.another_person";
 
-/* A joint return's amounts with no share stated for this filer. The return waits for them, so this comes first. */
-export function jointSplit({ scenario: { facts, filing, filingInfo } }: ThisYear): Change[] {
+/*
+ * A joint return's amounts with no share stated for this filer. The return waits for
+ * them, so this comes first. An answer holds for whatever is asked later: with no share
+ * given, the CPA divides it.
+ */
+export function jointSplit({ scenario: { facts, filing, filingInfo }, fact }: ThisYear): Change[] {
   const answerKey = makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID);
   const unanswered = facts.filter(({ key }) => key !== answerKey);
   const { toDivide } = resolvePriorYearFacts(unanswered, filingInfo);
   if (toDivide.length === 0) return [];
+  const former = formerSpouse(
+    fact(PRIOR_YEAR_RETURN_KEYS.form1040) as PriorYearForm1040FactValue | undefined,
+    filingInfo,
+  )?.firstName;
   const amounts = listed(toDivide.map(amountInWords));
   const isOne = toDivide.length === 1;
   const ask =
-    `Your ${filing.taxYear - 1} return was joint and this one is not, so only your own part of ` +
-    `${isOne ? "this amount" : "each of these amounts"} belongs here: ${amounts}. ` +
-    `How much of ${isOne ? "it" : "each"} is yours? "Not sure" is a fine answer.`;
-  const prior = sum(...toDivide.map(({ value }) => amountOf(value)));
-  return [changeOf(JOINT_SPLIT_ITEM_ID, ask, { prior, when: "now", rank: RANK.first })];
-}
-
-/* The first name, and the last four digits of the number: a copy can mask the rest, and Kate can be Katherine. */
-function marksOf({ firstName, ssn }: { firstName?: string; ssn?: string }): string[] {
-  const name = (firstName ?? "").trim().toLowerCase().split(/[\s-]/)[0]!;
-  const digits = (ssn ?? "").replace(/\D/g, "").slice(-4);
-  return [name, ...(digits.length === 4 ? [digits] : [])];
+    `Your ${filing.taxYear - 1} return was joint ` +
+    `${former ? `with ${former}, who is not on this one` : "and this one is not"}, so only your own ` +
+    `part of ${isOne ? "this amount" : "each of these amounts"} belongs here: ${amounts}. ` +
+    `How much of ${isOne ? "it" : "each"} is yours? "Not sure" is a fine answer.` +
+    (former
+      ? ` If ${former} is here under another name, all of ${isOne ? "it" : "each"} is yours.`
+      : "");
+  return [changeOf(JOINT_SPLIT_ITEM_ID, ask, { when: "now", rank: RANK.first })];
 }
 
 /*

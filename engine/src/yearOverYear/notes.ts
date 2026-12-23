@@ -80,7 +80,7 @@ export function explainedChanges(
   now: ThisYear,
   { useLines, isSplitYear }: { useLines: boolean; isSplitYear: boolean },
 ): Note[] {
-  const text = `The ${last.year} return was joint and this one is not, so the lines are not compared.`;
+  const text = `The ${last.year} return was joint and one of the two is not on this one, so the lines are not compared.`;
   return [
     ...(isSplitYear ? [{ id: "note.status", text }] : []),
     ...(useLines ? deductionMethod(last, now) : []),

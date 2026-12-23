@@ -143,9 +143,11 @@ function lastYearsSources(
   { k1s = [], rentals = [], businesses = [] }: Partial<PriorYearEntityCarryoversFactValue>,
 ): Source[] {
   const of = (family: SourceFamily, kind: AmountKind, payers: PriorYearPayer[] = []) =>
-    payers.map(({ name, ein, amount }) =>
-      source(family, name, { ein, amounts: { [kind]: amount === undefined ? [] : [amount] } }),
-    );
+    payers
+      .filter(({ name }) => name)
+      .map(({ name, ein, amount }) =>
+        source(family, name, { ein, amounts: { [kind]: amount === undefined ? [] : [amount] } }),
+      );
   const partnerships = k1s.map(({ entityName, ein, finalInPriorYear, suspendedPassiveLoss }) =>
     source("k1", entityName, {
       ein,

@@ -8,7 +8,7 @@
 import { makeYearOverYearAnswerKey, type YearOverYearAnswerFactValue } from "../facts/index.js";
 import { sum } from "../money.js";
 import { pendingInputs, readyToFile } from "../pendingInputs.js";
-import { filersChange, isSplit } from "../worksheets/priorYear/index.js";
+import { filersOf, isSplit } from "../worksheets/priorYear/index.js";
 import { compareCarryovers } from "./carryovers.js";
 import { anotherPersons, compareHousehold, jointSplit } from "./household.js";
 import { bothYears, compareLines } from "./lines.js";
@@ -41,14 +41,17 @@ function linesNotRead({ year, lines }: LastYear, table: YearOverYear["lines"]): 
   return [`${why} Only who paid, the household and the carryovers are compared.`];
 }
 
-/* Schedule B names every payer, so a list that adds up to less than its line has lost one. */
+/* Schedule B names every payer, so a list that adds up to less than its line has lost one, and one that adds up to more has a wrong row. */
 function payersNotRead(last: LastYear): string[] {
   const lists = { interestPayers: "interest", dividendPayers: "dividends" } as const;
   return (["interestPayers", "dividendPayers"] as const).flatMap((list) => {
     const { rows, named, whole } = namedIncome(last, list);
     const isKnown = last.recurring[list]?.length && rows.every(({ amount }) => amount);
-    if (!isKnown || named >= whole - 20) return [];
-    return `The payers read from the ${last.year} return add up to ${dollars(named)} of its ${dollars(whole)} of ${lists[list]}, so the list of who paid may be incomplete.`;
+    if (!isKnown || Math.abs(named - whole) <= 20) return [];
+    const added = `The payers read from the ${last.year} return add up to ${dollars(named)}`;
+    return named < whole
+      ? `${added} of its ${dollars(whole)} of ${lists[list]}, so the list of who paid may be incomplete.`
+      : `${added}, more than its ${dollars(whole)} of ${lists[list]}, so a payer may be listed twice or misread.`;
   });
 }
 
@@ -80,9 +83,7 @@ function compare(scenario: ComparedScenario): Comparison {
   const table = bothYears(last, now);
   const notRead = linesNotRead(last, table);
   /* Half the household left, so the two years' amounts are not comparable. */
-  const isSplitYear = isSplit(
-    filersChange(last.form1040.filingStatus, scenario.filingInfo.filingStatus),
-  );
+  const isSplitYear = isSplit(filersOf(last.form1040, scenario.filingInfo));
   const isRead = notRead.length === 0;
   const useLines = isRead && !isSplitYear;
   const sources = compareSources(last, now, { isRead, isSplitYear });

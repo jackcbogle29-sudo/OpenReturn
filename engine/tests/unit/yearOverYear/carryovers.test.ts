@@ -113,4 +113,50 @@ describe("what last year's return carries over", () => {
     const [split] = questionsOf(years(9_000, [], "married_filing_jointly"));
     expect(split!.ask).toContain("How much of it did you get in 2025");
   });
+
+  it("asks for this filer's part of a joint return with a former spouse, once", () => {
+    const people = {
+      filingStatus: "married_filing_jointly",
+      taxpayer: { firstName: "Robin" },
+      spouse: { firstName: "Alex" },
+    };
+    const years = (spouseFirstName: string, facts: TwoYears["facts"] = []): TwoYears => ({
+      last: { form1040: people, charitableCarryover: { totalCarryover: 12_000 } },
+      facts,
+      info: { filingStatus: "married_filing_jointly", spouseFirstName },
+    });
+    const { questions, notes } = yearOverYear(twoYears(years("Dana")));
+    expect(questions).toEqual([
+      {
+        ids: ["household.joint_split"],
+        ask:
+          "Your 2024 return was joint with Alex, who is not on this one, so only your own part of this " +
+          "amount belongs here: gifts to charity not deducted yet ($12,000). How much of it is yours? " +
+          '"Not sure" is a fine answer. If Alex is here under another name, all of it is yours.',
+      },
+    ]);
+    expect(notes.map(({ text }) => text)).toContain(
+      "The 2024 return was joint and one of the two is not on this one, so the lines are not compared.",
+    );
+    expect(asked(years("Alex"))).toEqual([]);
+    /* An answer about one amount holds when another is asked for later. */
+    const notSure = { outcome: "not_sure", prior: null, current: null };
+    expect(
+      asked(years("Dana", [["other", "year_over_year.household.joint_split", notSure]])),
+    ).toEqual([]);
+  });
+
+  it("does not trust a list of payers that adds up to more than its line, and skips a row with no name", () => {
+    const years = (interestPayers: unknown[]): TwoYears => ({
+      last: { form1040: { lines: { line2b: 1_000 } }, recurringSources: { interestPayers } },
+      lines: { "form-1040.line.2b": 1_000 },
+    });
+    const bank = { name: "First Prairie Bank", amount: 1_000 };
+    expect(yearOverYear(twoYears(years([bank]))).whyNot).toBeNull();
+    expect(yearOverYear(twoYears(years([bank, { ...bank, amount: 700 }]))).whyNot).toContain(
+      "add up to $1,700, more than its $1,000 of interest",
+    );
+    const { checklist } = yearOverYear(twoYears(years([bank, "Lakeside CU"])));
+    expect(checklist.map(({ name }) => name)).toEqual(["First Prairie Bank"]);
+  });
 });
