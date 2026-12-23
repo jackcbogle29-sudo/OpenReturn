@@ -46,6 +46,18 @@ describe("the Forms list status", () => {
     expect(status).toEqual([["1040", "out_of_date"]]);
   });
 
+  it("shows a draft of a return the engine could not figure as unfinished, until an input changes", () => {
+    const unfinished: DraftRow = {
+      ...draft("1040"),
+      metadata: { formId: "1040", taxYear: 2025, unfinished: true },
+    };
+    const forms = [form("1040", true)];
+    expect(statusOf(forms, [unfinished], null)).toEqual([["1040", "unfinished"]]);
+    expect(statusOf(forms, [unfinished], "2026-03-01T10:05:00.000Z")).toEqual([
+      ["1040", "out_of_date"],
+    ]);
+  });
+
   it("marks the forms data file out of date too", () => {
     const status = statusOf([], [draft("sidecar")], "2026-03-01T10:05:00.000Z");
     expect(status).toEqual([["sidecar", "out_of_date"]]);
