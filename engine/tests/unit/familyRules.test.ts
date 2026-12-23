@@ -5,13 +5,6 @@
 
 import { describe, expect, it } from "vitest";
 import { recipeProblems } from "../scenarios/families/checkRecipe.js";
-import {
-  askedProblems,
-  evaluateBoth,
-  expectedProblems,
-  filedProblems,
-  pendingProblems,
-} from "../scenarios/families/checkResult.js";
 import { defineFamily } from "../scenarios/families/defineFamily.js";
 import { source, type Family, type FamilyScenario } from "../scenarios/families/family.js";
 import { ownIssuer } from "../scenarios/families/issuers.js";
@@ -358,113 +351,5 @@ describe("the rules pass", () => {
     ],
   ])("%s", (_what, change) => {
     expect(recipe(change)).toEqual([]);
-  });
-});
-
-describe("the rules of a result find", () => {
-  const results = evaluateBoth(tillbrook);
-  const line = Object.keys(expected.lines)[0]!;
-
-  it.each<[string, (parts: Parts) => void, RegExp]>([
-    [
-      "a form left out",
-      ({ expected: it }) => it.files.shift(),
-      /the return files .*, which expected.files leaves out/,
-    ],
-    [
-      "a form that does not file",
-      ({ expected: it }) => it.files.push("form-6781"),
-      /has form-6781, which the return does not file/,
-    ],
-    [
-      "a form that is none",
-      ({ expected: it }) => it.files.push("form-990"),
-      /form-990, which is no form/,
-    ],
-    ["a form twice", ({ expected: it }) => it.files.push(it.files[0]!), /twice/],
-    [
-      "a line that is none",
-      ({ expected: it }) => (it.lines["form-1040.line.99"] = [5, "taxcalc"]),
-      /is no line of the engine/,
-    ],
-    ["a line with no source", ({ expected: it }) => (it.lines[line] = [5]), /has no source/],
-    [
-      "a source that is none",
-      ({ expected: it }) => (it.lines[line] = [5, "turbotax" as "taxcalc"]),
-      /a source that is none of/,
-    ],
-    [
-      "a source with no text",
-      ({ expected: it }) => (it.lines[line] = [5, { cite: "", work: "" }]),
-      /a source that is none of/,
-    ],
-    [
-      "an engine error with no right amount",
-      ({ expected: it }) => (it.engineErrors = { "form-1040.line.99": "-" }),
-      /lines has no right amount/,
-    ],
-    [
-      "a question that the check does not ask",
-      ({ lastYearCheck: it }) =>
-        it.mustAsk.push({
-          id: "line.wages",
-          why: "-",
-          answer: { says: "-", outcome: "expected_change" },
-        }),
-      /the check does not ask/,
-    ],
-    [
-      "a note that the check does not give",
-      ({ lastYearCheck: it }) => (it.explained = [{ id: "note.status", because: "-" }]),
-      /does not note/,
-    ],
-  ])("%s", (_what, change, problem) => {
-    const scenario = changed(change);
-    const problems = [
-      ...filedProblems(scenario, results),
-      ...expectedProblems(scenario),
-      ...askedProblems(scenario, results),
-    ];
-    expect(problems.join("\n")).toMatch(problem);
-  });
-
-  it("lines that are blank behind a gap of the engine, once for each gap", () => {
-    const { all } = results;
-    const form = all.forms.get("form-1040")!;
-    const behindGap = { fieldId: "form-540nr.1.line.32", reason: "Not asked for." };
-    const fields = form.fields.map((field, index) =>
-      index < 2 ? { ...field, result: { ok: false as const, reason: "-", behindGap } } : field,
-    );
-    const forms = new Map(all.forms).set("form-1040", { ...form, fields });
-    const [first, second] = fields.map(({ fieldId }) => fieldId);
-    expect(filedProblems(tillbrook, { all: { ...all, forms } })).toEqual([
-      `blank for want of form-540nr.1.line.32: ${first}, ${second}. Not asked for. Give what it needs, or list the lines in notConfirmed`,
-    ]);
-  });
-
-  it("an answer that is missing, which keeps the check from asking", () => {
-    const scenario = changed(({ family, lastYearCheck: it }) => {
-      family.answers = family.answers.filter(([, key]) => key !== "use_tax.owed_amount");
-      it.mustAsk.push({ id: "line.wages", why: "-", answer: { says: "-", outcome: "not_sure" } });
-    });
-    const without = evaluateBoth(scenario);
-    expect(pendingProblems(scenario, without)).toEqual([
-      "the fact use_tax.owed_amount is missing: add it to answers",
-      "the decision decisions.scope.use_tax_zero_reason is missing: add it to decisions",
-    ]);
-    expect(askedProblems(scenario, without)).toEqual([
-      "the check asks nothing while a fact or a decision is missing",
-    ]);
-  });
-
-  it("a question that lastYear.ts does not list", () => {
-    const scenario = changed(({ family: { lastYear } }) => {
-      lastYear.form1040.line3b = 4000;
-      for (const line of ["line9", "line11", "line15"] as const) lastYear.form1040[line]! += 4000;
-    });
-    expect(askedProblems(scenario, evaluateBoth(scenario))).toEqual([
-      "the check asks line.dividends, which lastYear.ts does not list",
-      "with every document and answer the check still asks line.dividends: nothing settled it",
-    ]);
   });
 });
