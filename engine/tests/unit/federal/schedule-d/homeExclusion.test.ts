@@ -37,13 +37,28 @@ describe("a partial exclusion", () => {
     expect(single({ ...move, partialExclusion: { taxpayer } }, 90000)).toEqual(excluded(90000));
   });
 
+  /* H owns the house alone: W lived there 12 months and owned nothing. */
   it("Example 2: one spouse's $250,000 plus the other's $125,000", () => {
     const answers = {
       spouseUseTestMet: false,
       claimsPartialExclusion: true,
-      partialExclusion: { spouse: taxpayer },
+      partialExclusion: { spouse: { monthsOwned: 0, monthsLived: 12 } },
     };
     expect(joint(answers, 600000)).toEqual(excluded(375000));
+  });
+
+  /* usc-26-2025::sec::s121::b-2: each spouse owns the home while either does. */
+  it("no spouse owned it 24 months: the owner's months count for both, on a joint return", () => {
+    const answers = {
+      ...move,
+      spouseUseTestMet: false,
+      partialExclusion: {
+        taxpayer: { monthsOwned: 0, monthsLived: 18 },
+        spouse: { monthsOwned: 18, monthsLived: 20 },
+      },
+    };
+    expect(joint(answers, 600000)).toEqual(excluded(375000));
+    expect(single(answers, 600000)).toEqual(excluded(0));
   });
 
   it("the shortest period counts, the time since the last excluded sale included", () => {

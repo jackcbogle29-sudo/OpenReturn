@@ -41,7 +41,10 @@ const nonqualifiedUse: SchemasOf<NonqualifiedUsePeriod> = {
 };
 
 /* The tool writes depreciationAfterMay1997 from `depreciation`. */
-type MainHomeAnswers = Omit<MainHomeExclusion, "depreciationAfterMay1997">;
+type MainHomeAnswers = Omit<
+  MainHomeExclusion,
+  "depreciationAfterMay1997" | "depreciationBeforeMay1997" | "ownedFrom" | "gift"
+>;
 
 const mainHome: SchemasOf<MainHomeAnswers> = {
   ownershipTestMet: z

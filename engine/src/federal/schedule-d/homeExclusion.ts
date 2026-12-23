@@ -93,6 +93,18 @@ function peopleOf(answers: MainHomeExclusion, joint: boolean): Person[] {
 const meetsTests = ({ limit }: Person): boolean => limit === MAXIMUM_EXCLUSION;
 
 /*
+ * The months a person counts as an owner for a partial exclusion. On a joint
+ * return "each spouse shall be treated as owning the property during the period
+ * that either spouse owned the property" (usc-26-2025::sec::s121::b-2), so the
+ * longer of the two counts; 24 when the ownership requirement is met.
+ */
+function monthsOwned(answers: MainHomeExclusion, own: number, joint: boolean): number {
+  if (answers.ownershipTestMet) return FULL_MONTHS;
+  const { taxpayer, spouse } = answers.partialExclusion ?? {};
+  return joint ? atLeast(taxpayer?.monthsOwned ?? 0, spouse?.monthsOwned ?? 0) : own;
+}
+
+/*
  * The reduced limit of a person who does not meet a test: $250,000 times the
  * shortest of their periods over 24 months (irs-pub-523-2025::sec::basis-adjustments-details-and::b02,
  * b03; cfr-26-2025::sec::s1.121-3::g-1). Undefined while a period is missing,
@@ -101,12 +113,14 @@ const meetsTests = ({ limit }: Person): boolean => limit === MAXIMUM_EXCLUSION;
 function partialLimit(
   { person, excludedBefore }: Person,
   answers: MainHomeExclusion,
+  joint: boolean,
 ): number | undefined {
   const periods: PartialExclusionPeriods | undefined = answers.partialExclusion?.[person];
   if (periods === undefined) return undefined;
   const since = periods.monthsSinceLastExcludedSale;
   if (excludedBefore === true && since === undefined) return undefined;
-  const months = Math.min(periods.monthsOwned, periods.monthsLived, since ?? FULL_MONTHS);
+  const owned = monthsOwned(answers, periods.monthsOwned, joint);
+  const months = Math.min(owned, periods.monthsLived, since ?? FULL_MONTHS);
   return months < FULL_MONTHS ? (MAXIMUM_EXCLUSION * months) / FULL_MONTHS : undefined;
 }
 
@@ -134,7 +148,7 @@ function exclusionLimit(
     return answers.claimsPartialExclusion === undefined ? undefined : known;
   }
   const limits = people.map((each) =>
-    meetsTests(each) ? each.limit : partialLimit(each, answers),
+    meetsTests(each) ? each.limit : partialLimit(each, answers, joint),
   );
   const total = sum(...limits);
   return gain > total && limits.includes(undefined) ? undefined : total;

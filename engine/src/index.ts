@@ -50,6 +50,11 @@ export {
   type ResolvedPriorYearFacts,
 } from "./worksheets/priorYear/index.js";
 
+export {
+  realEstateSaleWaits,
+  type RealEstateSaleWait,
+} from "./federal/schedule-d/saleDocuments.js";
+
 /* Which kind of rule a catalog field has: a binding, an unsupported reason, or none yet. */
 export function bindingKind(fieldId: string): "binding" | "unsupported" | undefined {
   registerAllForms();

@@ -298,9 +298,11 @@ function isSale(value: unknown): value is BusinessPropertySaleFactValue {
 }
 
 /*
- * A sale fact taken back: the user corrected what the property was, so another
- * fact holds the sale and this one's value is { replacedBy: "<its fact key>" }.
- * Facts are append-only, so a wrong one cannot be deleted (realEstateSale.ts too).
+ * A sale fact, or a Form 1099-S, taken back: another fact holds the sale or the
+ * form (the user corrected what the property was, a form was read twice), and
+ * this one's value is { replacedBy: "<that fact's key>" }; "nothing" when it
+ * should not be on the return. Facts are append-only, so a wrong one cannot be
+ * deleted (realEstateSale.ts and form1099S.ts too).
  */
 export function isReplacedSale(value: unknown): boolean {
   const replacedBy = (value as { replacedBy?: unknown } | null | undefined)?.replacedBy;
