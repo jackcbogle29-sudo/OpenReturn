@@ -4,7 +4,6 @@ import {
   ANOTHER_PERSON_ITEM_ID,
   getDependentFacts,
   getMarketplaceCoverageFacts,
-  isLeftToCpa,
   isNewSpouseUnknown,
   isRealEstateSaleFactKey,
   JOINT_SPLIT_ITEM_ID,
@@ -37,20 +36,18 @@ import type { LastYear, ThisYear } from "./views.js";
  * that a later document brings is asked alone, and the new answer covers both.
  */
 function jointSplit({ scenario: { facts, filing, filingInfo }, fact }: ThisYear): Change[] {
-  const answerKey = makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID);
-  const unanswered = facts.filter(({ key }) => key !== answerKey);
-  const all = resolvePriorYearFacts(unanswered, filingInfo).toDivide;
-  if (all.length === 0) return [];
-  const later = all.filter(({ key }) => !isLeftToCpa(fact, JOINT_SPLIT_ITEM_ID, key));
-  const toDivide = later.length > 0 ? later : all;
-  const answered = (fact(answerKey) as YearOverYearAnswerFactValue | undefined)?.keys ?? [];
-  const keys = [...new Set([...answered, ...all.map(({ key }) => key)])];
+  const { toDivide, leftToCpa } = resolvePriorYearFacts([...facts], filingInfo);
+  const named = toDivide.length > 0 ? toDivide : leftToCpa;
+  if (named.length === 0) return [];
+  const answer = fact(makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID)) as
+    YearOverYearAnswerFactValue | undefined;
+  const keys = [...(answer?.keys ?? []), ...toDivide.map(({ key }) => key)];
   const former = formerSpouse(
     fact(PRIOR_YEAR_RETURN_KEYS.form1040) as PriorYearForm1040FactValue | undefined,
     filingInfo,
   )?.firstName;
-  const amounts = listed(toDivide.map(amountInWords));
-  const isOne = toDivide.length === 1;
+  const amounts = listed(named.map(amountInWords));
+  const isOne = named.length === 1;
   const ask =
     `Your ${filing.taxYear - 1} return was joint ` +
     `${former ? `with ${former}, who is not on this one` : "and this one is not"}, so only your own ` +

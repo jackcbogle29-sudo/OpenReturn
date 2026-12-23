@@ -57,9 +57,11 @@ type Person = Pick<PriorYearPersonInfo, "firstName" | "ssn">;
 
 /* A digit or two can be misread. An ITIN starts with 9, and its holder can get a Social Security number. */
 function numbersDiffer(one: Person, other: Person): boolean {
-  const [a, b] = [one, other].map(({ ssn }) => (ssn ?? "").replace(/\D/g, "")) as [string, string];
-  const areWhole = a.length === 9 && b.length === 9 && a.startsWith("9") === b.startsWith("9");
-  return areWhole && [...a].filter((digit, at) => digit !== b[at]).length > 2;
+  const digitsOf = ({ ssn }: Person) => (ssn ?? "").replace(/\D/g, "");
+  const [ours, theirs] = [digitsOf(one), digitsOf(other)];
+  const areWhole = ours.length === 9 && theirs.length === 9;
+  const areOneKind = ours.startsWith("9") === theirs.startsWith("9");
+  return areWhole && areOneKind && [...ours].filter((digit, at) => digit !== theirs[at]).length > 2;
 }
 
 /* By the name or the number. With both numbers in full, a father and a son of one name are two people. */

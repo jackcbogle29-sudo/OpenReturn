@@ -18,6 +18,7 @@ import {
   priorYearWorkpaper,
   readyToFile,
   resolvePriorYearFacts,
+  yearOverYear,
 } from "../../../../src/index.js";
 import type { FilingStatus } from "../../../../src/values.js";
 import { amountInWords } from "../../../../src/worksheets/priorYear/index.js";
@@ -302,6 +303,26 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
     );
     expect(warnings.join()).toContain("The taxpayer gave no share of these amounts");
     expect(line26(scenario)).toBeUndefined();
+  });
+
+  it("still names the 2024 tax to the CPA when the whole of it takes Form 2210 off the return", () => {
+    const stored = [form1040({ lines: { ...LINES_1040, line36: 0 } })];
+    const key = PRIOR_YEAR_KEYS.federalTax;
+    expect(divided(evaluate("single", { stored, withheld: 30_000 }))).toEqual([key]);
+    const answer = stated("year_over_year.household.joint_split", {
+      outcome: "not_sure",
+      prior: null,
+      current: null,
+      keys: [key],
+    });
+    const scenario = evaluate("single", { stored, withheld: 30_000, facts: [answer] });
+    expect(files(scenario, "form-2210")).toMatchObject({ value: false });
+    expect(priorYearWorkpaper(scenario).warnings.join()).toContain(
+      "a CPA must divide them: the 2024 federal tax ($75,000).",
+    );
+    const { answered, questions } = yearOverYear(scenario);
+    expect(answered.map(({ id }) => id)).toEqual(["household.joint_split"]);
+    expect(questions).toEqual([]);
   });
 
   it("asks for no federal amount on a California return alone", () => {
