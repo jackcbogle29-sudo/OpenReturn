@@ -184,8 +184,8 @@ describe("who paid the taxpayer", () => {
     expect(asked(years(82_000))).toEqual(["form.wages.pocket-schools.fell"]);
     expect(asked(years(82_001))).toEqual([]);
     expect(yearOverYear(twoYears(years(70_000))).questions[0]!.ask).toBe(
-      "Less is here than last year from Pocket Schools ($83,000 of wages on 2 forms in 2024, " +
-        "$70,000 in 2025). Is there another form from them?",
+      "The 2025 forms from Pocket Schools ($83,000 of wages on 2 forms in 2024, $70,000 in " +
+        "2025) show less than last year. Is there another form from them?",
     );
   });
 
@@ -236,19 +236,25 @@ describe("who paid the taxpayer", () => {
     expect(forms(w2("Renamed Works", 60_000))).toEqual([]);
     expect(forms(w2("Old Mill", 60_000, "00-0000102"))).toEqual([]);
     expect(forms(w2("Old Mill Paper", 60_000, "00-0000102"))).toEqual(["form.wages.old-mill"]);
-    /* A new EIN from May: both forms are the one employer's. */
-    const { questions, checklist } = yearOverYear(
+    /* A new EIN from May: both forms are the one employer's, and neither is new. */
+    const second = ["wages", "employer.b", w2("Old Mill", 40_000, "00-0000102")[2]] as const;
+    const { checklist, questions } = yearOverYear(
       twoYears({
-        last,
+        last: {
+          form1040: { lines: { line1z: 90_000 } },
+          recurringSources: {
+            w2Employers: [
+              { name: "Old Mill", amount: 60_000, ein: "00-0000101" },
+              { name: "Pocket Schools", amount: 30_000 },
+            ],
+          },
+        },
         lines,
-        facts: [
-          w2("Old Mill", 20_000),
-          ["wages", "employer.b", w2("Old Mill", 40_000, "00-0000102")[2]],
-        ],
+        facts: [w2("Old Mill", 20_000), [...second]],
       }),
     );
-    expect(questions).toEqual([]);
-    expect(checklist.map(({ status }) => status)).toEqual(["in"]);
+    expect(checklist.map(({ status }) => status)).toEqual(["in", "waiting"]);
+    expect(questions[0]!.ask).not.toContain("new in 2025");
   });
 
   it("tells no amount that is more than its line, and compares none", () => {

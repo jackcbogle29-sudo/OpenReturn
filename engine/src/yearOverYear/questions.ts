@@ -51,7 +51,7 @@ function askAboutForms(changes: readonly Change[], { year, fresh, isSplitYear }:
       `Did you pay ${care.length > 1 ? "any of them" : "them"} in ${year}?`,
     ],
     fell.length > 0 && [
-      `Less is here than last year from ${inWords(fell)}.`,
+      `The ${year} forms from ${inWords(fell)} show less than last year.`,
       forEach(fell, "is there another form from them?"),
     ],
     isSplitYear && [
