@@ -166,6 +166,12 @@ describe("the investment interest of a fund that trades", () => {
     expect(run.value("schedule-1.0.line.8p")).toBeUndefined();
   });
 
+  /* 100,000 of trading loss alone stays under $156,500 on line 5; the $120,000 of interest passes it. */
+  it("files the form when only the interest takes line 5 over its limit", () => {
+    expect(fundReturn({ boxes: boxes(100000, 120000), holding }).files("form-461")).toBe(true);
+    expect(fundReturn({ boxes: boxes(100000, 50000), holding }).files("form-461")).toBe(false);
+  });
+
   it("files nothing more when the losses stay small", () => {
     const small = [
       { box: "5", amount: 9000 },
