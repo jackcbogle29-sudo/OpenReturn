@@ -13,7 +13,9 @@ import { lastYearProblems } from "../scenarios/families/checkLastYear.js";
 import { documentProblems, recipeProblems } from "../scenarios/families/checkRecipe.js";
 import type { FamilyScenario } from "../scenarios/families/family.js";
 import { familyDocuments, type FamilyDocument } from "../scenarios/families/familyDocuments.js";
+import { return2024Input } from "../scenarios/families/lastYearFacts.js";
 import { drawFamilyDocument, readmeOf } from "../scenarios/families/render.js";
+import { return2024Pdf } from "../scenarios/families/return2024.js";
 import {
   FAMILIES_FOLDER,
   familyScenarioNames,
@@ -62,6 +64,12 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
 
     it("has a 2024 return that adds up and equals its 2024 documents", () => {
       expect(lastYearProblems(family)).toEqual([]);
+    });
+
+    const packet = return2024Input(family);
+    it.skipIf(!packet)("has a 2024 return that fills the official blanks", async () => {
+      const { drawn } = await return2024Pdf(packet!);
+      expect(drawn.length).toBeGreaterThan(0);
     });
 
     it("draws every value of every document, and nothing else", async () => {

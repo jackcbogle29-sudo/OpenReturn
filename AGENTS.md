@@ -53,7 +53,8 @@ engine/                          # @openreturn/engine — THE FORM ENGINE. Pure,
 │                                  no import circles (tests/unit/importCycles.test.ts).
 ├── tests/                       # the engine's test pyramid: unit/, integration/, golden/, scenarios/
 │                                  (a scenario folder registers itself; `npm test -- --list` prints them;
-│                                  scenarios/synthetic/ holds the made-up taxpayers with no outside source)
+│                                  scenarios/synthetic/ holds the made-up taxpayers with no outside source,
+│                                  scenarios/families/ made-up households with two linked years: its README.md)
 ├── scripts/                     # renderScenario, draftExpected, compareFiled, coverage (docs/coverage.md)
 ├── paths.ts                     # on-disk locations for offline tooling
 ├── README.md                    # contributor guide; public API = package.json "exports"
