@@ -15,7 +15,8 @@ import {
   INVESTMENT_INTEREST_KEYS,
   isLongTermBox,
 } from "../../../facts/index.js";
-import { netGainFromDispositions } from "../../../federal/4952/lines.js";
+import { netGainFromDispositions, netGainWithTrading } from "../../../federal/4952/lines.js";
+import type { Figured } from "../../../federal/4952/otherIncome.js";
 import { form6252TotalsOf } from "../../../federal/6252/resolveInfo.js";
 import type { Destination } from "../../../federal/6252/totals.js";
 import { isUnsupported } from "../../../lineAmount.js";
@@ -184,17 +185,19 @@ function differenceOrStop(
  * Line 4b (ca-3526-inst-2025::sec::line-4b::b01): "the excess of total gains
  * over total losses from the disposition of property held for investment",
  * capital gain distributions included: the federal net gain (Form 4952 line 4d's
- * reading) plus California's differences, a net loss entered as 0.
+ * reading, a trading fund's gains too) plus California's differences, a net loss
+ * entered as 0.
  */
 export function californiaNetGain(
   form: CrossFormReader,
   difference: CaliforniaCapitalDifference | undefined,
+  tradingGains: Figured | undefined,
 ): number | Unsupported | undefined {
   const known = differenceOrStop(difference);
   if (known === undefined || isUnsupported(known)) return known;
   const federal = netGainFromDispositions(form);
-  if (federal === undefined) return undefined;
-  return atLeast(0, federal + known.shortTerm + known.longTerm);
+  const net = federal === undefined ? undefined : federal + known.shortTerm + known.longTerm;
+  return netGainWithTrading(net, tradingGains);
 }
 
 /* Net long-term gain over net short-term loss, 0 when there is none. */

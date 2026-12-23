@@ -20,7 +20,9 @@
  * Don't include any miscellaneous itemized deductions" (::line-5::b01). Code B
  * repeats the K-1's own portfolio deductions (QUESTIONS.md item 6). It is also
  * less the expenses of its royalties (code I), which line 5 has as far as the
- * limits allow them (passThrough/royalties.ts).
+ * limits allow them (passThrough/royalties.ts). A trading fund's own losses and
+ * expenses are on line 5 too (passThrough/tradingResults.ts); a fund whose code B
+ * may repeat them gives the larger of the two amounts (QUESTIONS.md item 7).
  */
 
 import { INVESTMENT_INTEREST_KEYS } from "../../facts/index.js";
@@ -37,6 +39,7 @@ import {
   type Receipt,
   type ReceivedItem,
 } from "../passThrough/receipts.js";
+import { hasTradingLoss, tradingResults } from "../passThrough/tradingResults.js";
 import type { Figured } from "./otherIncome.js";
 
 /* A trading fund with a part of line 8, and its investment interest of this year in whole dollars. */
@@ -56,7 +59,7 @@ export const hasK1InvestmentInterest = (inputs: ResolverInputs): boolean =>
 
 /* A K-1 has investment expenses: the exception to filing the form needs that there are none. */
 export const hasK1InvestmentExpenses = (inputs: ResolverInputs): boolean =>
-  k1ItemsWithRoute(inputs, "form_4952_line_5").length > 0;
+  k1ItemsWithRoute(inputs, "form_4952_line_5").length > 0 || hasTradingLoss(inputs);
 
 const isTradingFund = (entity: PassThroughEntity) =>
   entity.holding?.tradesFinancialInstruments === true;
@@ -154,13 +157,39 @@ const NOT_FROM_CODE_B: ReadonlyArray<ItemType> = [
 const notFromCodeB = ({ items }: PassThroughEntity) =>
   sum(...items.filter((item) => NOT_FROM_CODE_B.includes(item.type)).map((item) => item.amount));
 
+/* The part of each trading fund's results on one side of 0, positive (passThrough/tradingResults.ts). */
+const tradingPart = (items: ReadonlyArray<ReceivedItem>, sign: 1 | -1) =>
+  byEntity(
+    items
+      .filter(({ item }) => sign * (item.amount ?? 0) > 0)
+      .map(({ entity, item }) => ({ entity, item: { ...item, amount: sign * item.amount! } })),
+  );
+
+/* Line 4d: the trading funds' gains, which no Schedule D line has. */
+export function k1TradingGains(inputs: ResolverInputs): Figured {
+  const receipt = tradingResults(inputs);
+  if (receipt.kind !== "received") return openReceipt(receipt);
+  return {
+    amount: sum(...tradingPart(receipt.items, 1).map(([, amount]) => amount)),
+    waitsOn: [],
+  };
+}
+
 export function k1InvestmentExpenses(inputs: ResolverInputs): Figured {
   const receipt = receivedOnReturn(inputs, "form_4952_line_5");
+  const trading = tradingResults(inputs);
   if (receipt.kind !== "received") return openReceipt(receipt);
+  if (trading.kind !== "received") return openReceipt(trading);
   const unread = receipt.items.filter(({ item }) => item.amount === undefined);
   if (unread.length > 0) return { waitsOn: unread.map(({ entity }) => entity.key) };
-  const amounts = byEntity(receipt.items).map(([entity, stated]) =>
-    atLeast(0, sum(stated, -notFromCodeB(entity))),
+  const stated = new Map(
+    byEntity(receipt.items).map(([entity, amount]) => [
+      entity.key,
+      atLeast(0, sum(amount, -notFromCodeB(entity))),
+    ]),
   );
-  return { amount: sum(...amounts), waitsOn: [] };
+  for (const [{ key }, loss] of tradingPart(trading.items, -1)) {
+    stated.set(key, atLeast(stated.get(key) ?? 0, loss));
+  }
+  return { amount: sum(...stated.values()), waitsOn: [] };
 }

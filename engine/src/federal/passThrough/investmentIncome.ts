@@ -31,6 +31,7 @@ import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import type { ItemType } from "./itemTypes.js";
 import { ptpNetIncome } from "./ptpInvestmentIncome.js";
 import { receivedAmounts, receivedOnReturn, type Receipt } from "./receipts.js";
+import { tradingItemsOf } from "./tradingResults.js";
 
 /* The items line 4a takes by themselves; only a trust's other portfolio income is one (Schedule E Part III). */
 const ON_LINE_4A: ReadonlyArray<ItemType> = ["interest", "ordinary_dividends", "royalties"];
@@ -42,6 +43,12 @@ function onLine4a({ form, items }: PassThroughEntity): number {
   const types = form === "1041" ? ON_LINE_4A_OF_A_TRUST : ON_LINE_4A;
   return totalOf(items.filter((item) => types.includes(item.type)));
 }
+
+const gainsOf = (items: ReadonlyArray<PassThroughItem>) =>
+  sum(...items.map((item) => atLeast(0, item.amount)));
+
+/* The gains that line 4d takes by themselves, each above 0: a trading fund's (tradingResults.ts). */
+const onLine4d = (entity: PassThroughEntity) => gainsOf(tradingItemsOf(entity));
 
 /*
  * One amount for each K-1 that states its investment income: the part above the
@@ -59,7 +66,11 @@ export function investmentIncomeAboveBoxes(inputs: ResolverInputs): Receipt {
   const items = entities.map((entity) => {
     const stated = receipt.items.filter((each) => each.entity === entity).map(({ item }) => item);
     const netGain = netGains.filter((each) => each.entity.key === entity.key);
-    const onLine = sum(onLine4a(entity), totalOf(netGain.map(({ item }) => item)));
+    const onLine = sum(
+      onLine4a(entity),
+      onLine4d(entity),
+      totalOf(netGain.map(({ item }) => item)),
+    );
     const amount = atLeast(0, sum(totalOf(stated), -onLine));
     return { entity, item: { ...stated[0], amount } };
   });

@@ -20,6 +20,7 @@ import {
   hasK1InvestmentInterest,
   k1InvestmentExpenses,
   k1InvestmentInterest,
+  k1TradingGains,
   type K1InvestmentInterest,
 } from "./k1Items.js";
 import { waitsForInvestmentAnswer } from "./lines.js";
@@ -132,7 +133,8 @@ export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   const otherIncome = otherInvestmentIncome(inputs);
   const k1Interest = k1InvestmentInterest(inputs);
   const k1Expenses = k1InvestmentExpenses(inputs);
-  const figured = [k1Interest, otherIncome, royaltyExpenses, k1Expenses];
+  const tradingGains = k1TradingGains(inputs);
+  const figured = [k1Interest, otherIncome, tradingGains, royaltyExpenses, k1Expenses];
   return {
     mustFile: { "form-4952": resolution },
     /* Every line the taxpayer states is asked while the form files; 0 is an answer. */
@@ -147,6 +149,7 @@ export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
     electedQualifiedDividendsAndGain: answers.electedQualifiedDividendsAndGain,
     investmentExpenses: answers.investmentExpenses,
     k1InvestmentExpenses: k1Expenses,
+    k1TradingGains: tradingGains,
     form4952OtherIncome: otherIncome,
     form4952RoyaltyExpenses: royaltyExpenses,
   };

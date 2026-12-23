@@ -84,10 +84,10 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-4952.0.line.4f_net_gain_less_capital_gain": 2500,
       // Line 4h — Investment income. Add lines 4c, 4f, and 4g
       "form-4952.0.line.4h_investment_income": 9500,
-      // Line 5 — Investment expenses: box 20 code B is all code AE of box 13, which nobody deducts
-      "form-4952.0.line.5_investment_expenses": 0,
+      // Line 5 — Investment expenses: box 1's trading loss; box 20 code B is all code AE of box 13, which nobody deducts
+      "form-4952.0.line.5_investment_expenses": 4000,
       // Line 6 — Net investment income. Subtract line 5 from line 4h. If zero or less, enter -0-
-      "form-4952.0.line.6_net_investment_income": 9500,
+      "form-4952.0.line.6_net_investment_income": 5500,
       // Line 7 — Disallowed investment interest expense to be carried forward
       "form-4952.0.line.7_disallowed_interest_carryforward": 0,
       // Line 8 — Investment interest expense deduction. Enter the smaller of line 3 or line 6

@@ -106,10 +106,11 @@ describe("a fund with royalties, expenses and investment interest", () => {
       ),
       ...investor(0),
     ]);
-    // 1,000 + 20,000; 5,000 + 300.
+    // Code A repeats the royalties and the trading gain, which is on line 4d; 5,000 + 300.
+    expect(run.value("form-4952", "0.line.4d_net_gain_investment_property")).toBe(20000);
     expect(lines(run, "form-4952", FORM_4952)).toEqual({
       "1_investment_interest_paid": 4000,
-      "4a_gross_investment_income": 21000,
+      "4a_gross_investment_income": 1000,
       "5_investment_expenses": 5300,
       "6_net_investment_income": 15700,
       "8_investment_interest_deduction": 4000,

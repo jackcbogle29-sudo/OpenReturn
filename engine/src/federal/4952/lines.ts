@@ -1,5 +1,6 @@
 import type { InstallmentSaleFactValue } from "../../facts/index.js";
 import type { BaseFilingInfo } from "../../filingInfo.js";
+import type { LineAmount } from "../../lineAmount.js";
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { Form4684FilingInfo } from "../4684/filingInfo.js";
@@ -9,6 +10,7 @@ import type { Form6252FilingInfo } from "../6252/filingInfo.js";
 import type { SaleForm } from "../6252/sale.js";
 import { routed, type Destination } from "../6252/totals.js";
 import type { ScheduleDFilingInfo } from "../schedule-d/filingInfo.js";
+import { figuredPart, type Figured } from "./otherIncome.js";
 
 /* A binding of any form reads another form's lines through this part of its accessor. */
 type CrossFormReader = { readonly [crossFormFieldId: string]: unknown };
@@ -162,6 +164,21 @@ export function netGainFromDispositions(
   }
   const form1040Line7a = form["form-1040.line.7a"];
   return typeof form1040Line7a === "number" ? form1040Line7a : undefined;
+}
+
+/*
+ * Line 4d (FTB 3526 line 4b): the net gain, a net loss as 0 ("the excess, if
+ * any"), with the gains of the funds that trade, which Schedule E has and Schedule
+ * D has not (k1Items.ts).
+ */
+export function netGainWithTrading(
+  net: number | undefined,
+  tradingGains: Figured | undefined,
+): LineAmount {
+  const trading = figuredPart(tradingGains);
+  if (typeof trading !== "number") return trading;
+  if (net === undefined) return trading > 0 ? trading : undefined;
+  return atLeast(0, net + trading);
 }
 
 /*
