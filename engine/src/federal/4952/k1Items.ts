@@ -18,7 +18,7 @@
  * Line 5: code B less every deduction the K-1 says an individual cannot take:
  * "only if you are allowed a deduction on your return for the expense ...
  * Don't include any miscellaneous itemized deductions" (::line-5::b01). Code B
- * repeats the K-1's own portfolio deductions.
+ * repeats the K-1's own portfolio deductions (QUESTIONS.md item 6).
  */
 
 import { INVESTMENT_INTEREST_KEYS } from "../../facts/index.js";
