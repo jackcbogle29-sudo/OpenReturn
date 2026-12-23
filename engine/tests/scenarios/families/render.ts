@@ -45,7 +45,15 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
     `[${file}](docs/${file})`,
     source.options.late ? "after the first check" : "from the start",
   ]);
-  const notConfirmed = (expected.notConfirmed ?? []).map((fieldId) => `- \`${fieldId}\``);
+  const inCode = (fieldIds: string[]) => fieldIds.map((fieldId) => `\`${fieldId}\``);
+  const notConfirmed = inCode(expected.notConfirmed ?? []).map((line) => `- ${line}`);
+  /* Each reason once, after all the lines it explains. */
+  const errors = Object.entries(expected.engineErrors ?? {});
+  const engineErrors = [...new Set(errors.map(([, reason]) => reason))].map((reason) => {
+    const fieldIds = errors.filter((error) => error[1] === reason).map(([fieldId]) => fieldId);
+    return `- ${inCode(fieldIds).join(", ")}: ${reason}`;
+  });
+  const listOf = (items: string[]) => (items.length > 0 ? items : ["None listed."]);
   return [
     `# ${family.name}`,
     "",
@@ -59,7 +67,11 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
     "",
     "## Lines not confirmed outside the engine",
     "",
-    ...(notConfirmed.length > 0 ? notConfirmed : ["None listed."]),
+    ...listOf(notConfirmed),
+    "",
+    "## Lines the engine gets wrong",
+    "",
+    ...listOf(engineErrors),
     "",
   ].join("\n");
 }

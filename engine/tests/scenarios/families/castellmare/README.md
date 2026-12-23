@@ -18,3 +18,7 @@ Two software salaries in Fremont, California, with shares that vest, a stock pur
 ## Lines not confirmed outside the engine
 
 None listed.
+
+## Lines the engine gets wrong
+
+None listed.

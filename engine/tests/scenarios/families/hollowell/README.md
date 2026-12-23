@@ -17,3 +17,7 @@ An engineer and a nurse near Austin with two children, $435,000 of income in 202
 ## Lines not confirmed outside the engine
 
 None listed.
+
+## Lines the engine gets wrong
+
+- `schedule-a.0.line.5d_total_state_local_taxes`, `schedule-a.0.line.5e_salt_cap`, `schedule-a.0.line.7_total_taxes`: The engine adds lines 5a and 5b with their cents, 14,122.51, so the form shows 14,123 under 2,860 and 11,262. "Add lines 5a through 5c" (irs-1040sa-face-2025::sec::face-page-1::b01) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").
