@@ -6,6 +6,7 @@ import {
   asStrOrNull,
   ensureAppSchema,
   getAppDb,
+  NO_LIMIT,
   nowIso,
   type Scope,
 } from "./appDb";
@@ -88,7 +89,8 @@ export interface ListDecisionsOpts {
   taxYear?: number;
   decisionKey?: string;
   verdict?: Verdict;
-  limit?: number;
+  /* At most 500, 100 by default. null: every row, for a reader that cannot miss one. */
+  limit?: number | null;
 }
 
 export async function listDecisions(
@@ -110,7 +112,7 @@ export async function listDecisions(
     conds.push("verdict = ?");
     args.push(opts.verdict);
   }
-  args.push(Math.min(opts.limit ?? 100, 500));
+  args.push(opts.limit === null ? NO_LIMIT : Math.min(opts.limit ?? 100, 500));
   const res = await getAppDb().execute({
     sql: `SELECT * FROM ai_decisions WHERE ${conds.join(" AND ")}
           ORDER BY created_at DESC LIMIT ?`,

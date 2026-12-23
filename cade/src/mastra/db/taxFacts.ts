@@ -6,6 +6,7 @@ import {
   asStrOrNull,
   ensureAppSchema,
   getAppDb,
+  NO_LIMIT,
   nowIso,
   type Scope,
 } from "./appDb";
@@ -85,7 +86,8 @@ export interface ListFactsOpts {
   filingId?: string;
   taxYear?: number;
   category?: string;
-  limit?: number;
+  /* At most 2000, 100 by default. null: every row, for a reader that cannot miss one. */
+  limit?: number | null;
 }
 
 export async function listFacts(
@@ -104,7 +106,7 @@ export async function listFacts(
     conds.push("category = ?");
     args.push(opts.category);
   }
-  args.push(Math.min(opts.limit ?? 100, 2000));
+  args.push(opts.limit === null ? NO_LIMIT : Math.min(opts.limit ?? 100, 2000));
   const res = await getAppDb().execute({
     sql: `SELECT * FROM ${table} WHERE ${conds.join(" AND ")}
           ORDER BY created_at DESC LIMIT ?`,

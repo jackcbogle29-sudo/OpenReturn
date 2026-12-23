@@ -48,7 +48,7 @@ export const baseTradeId = (trade: Partial<TradeFactValue>): string => {
 
 /* Every sale on the return, in the latest version of its fact. */
 export async function salesOnReturn(scope: Scope): Promise<TradeFact[]> {
-  const newestFirst = await listFacts(scope, { category: "investment_income", limit: 2000 });
+  const newestFirst = await listFacts(scope, { category: "investment_income", limit: null });
   const latest = new Map(newestFirst.reverse().map((fact) => [fact.key, fact]));
   return [...latest.values()].flatMap((fact) => parseTradeFact(fact) ?? []);
 }

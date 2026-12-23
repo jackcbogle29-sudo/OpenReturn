@@ -270,6 +270,37 @@ describe("a corrected sale", () => {
   });
 });
 
+/* Every sale adds a fact and a decision, so an active trader's return holds many rows. */
+describe("a return with more than 2,000 facts and 500 decisions", () => {
+  it("keeps the first sale and its box", async () => {
+    const filing = await alexFiling();
+    /* The dates say short-term; the broker says long-term. */
+    await ingest(filing, [{ ...LONG, dateAcquired: "03/03/25" }]);
+    const row = { ...filing.scope, taxYear: YEAR };
+    await taxFacts.recordFacts(
+      filing.scope,
+      Array.from({ length: 2001 }, (_, i) => ({
+        ...row,
+        id: crypto.randomUUID(),
+        category: "preferences",
+        key: `preferences.row_${i}`,
+        value: i,
+      })),
+    );
+    for (let i = 0; i <= 500; i++)
+      await decisions.recordDecision(filing.scope, {
+        ...row,
+        id: crypto.randomUUID(),
+        decisionKey: `decisions.row_${i}`,
+        decision: i,
+        rationale: "test",
+        supportingFactKeys: [],
+        confidence: "high",
+      });
+    expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
+  });
+});
+
 describe("a return saved with a dot in the account slug", () => {
   it("keeps its sale, and the statement read again does not add it", async () => {
     const filing = await alexFiling();
