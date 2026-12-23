@@ -1,3 +1,5 @@
+import { isReadableDate } from "./birthDate.js";
+import { SPOUSE_KEYS } from "./facts/index.js";
 import type { FilingInfo } from "./filingInfo.js";
 import { resultGaps } from "./resultGaps.js";
 import type { BaseFormField, EvaluatedForm, GapRoot } from "./types.js";
@@ -80,7 +82,7 @@ function addPendingIdentityFacts(filingInfo: FilingInfo, pendingFacts: Set<strin
     ["identity.name.first", filingInfo.taxpayerFirstName],
     ["identity.name.last", filingInfo.taxpayerLastName],
     ["identity.ssn", filingInfo.taxpayerSSN],
-    ["identity.dob", filingInfo.taxpayerDateOfBirth],
+    ["identity.dob", isReadableDate(filingInfo.taxpayerDateOfBirth)],
     ["identity.address.street", filingInfo.homeAddressLine1],
     ["identity.address.city", filingInfo.homeAddressCity],
     ["identity.address.state", filingInfo.homeAddressState],
@@ -91,4 +93,7 @@ function addPendingIdentityFacts(filingInfo: FilingInfo, pendingFacts: Set<strin
   for (const [key, value] of requiredSlots) {
     if (!value) pendingFacts.add(key);
   }
+  /* A form that needs the spouse's date asks for it when it is missing; none sees an unreadable one. */
+  const spouseDob = filingInfo.spouseDateOfBirth;
+  if (spouseDob !== undefined && !isReadableDate(spouseDob)) pendingFacts.add(SPOUSE_KEYS.dob);
 }

@@ -41,12 +41,6 @@ describe("a return the engine could not figure is not ready to file", () => {
     expect(pending.notHandled[0]?.reason).toContain(reason);
     expect(readyToFile(pending)).toBe(false);
   });
-
-  /* A date the engine cannot read leaves the standard deduction, so the tax, blank with no gap. */
-  it("alex with an unreadable date of birth: the blank tax is named", async () => {
-    const pending = await pendingOf("alex", { "identity.dob": "April 12, 1990" });
-    expect(readyToFile(pending)).toBe(false);
-  });
 });
 
 describe("a gap that changes no result does not hold the return back", () => {
@@ -59,5 +53,17 @@ describe("a gap that changes no result does not hold the return back", () => {
     });
     expect(pending).toEqual({ ...NOTHING_TO_ASK, notHandled: [] });
     expect(readyToFile(pending)).toBe(true);
+  });
+});
+
+/* It leaves the standard deduction blank, so the tax too, with no gap. */
+describe("a date of birth the engine cannot read is asked again", () => {
+  it.each([
+    ["alex", "identity.dob"],
+    ["lan", "identity.spouse.dob"],
+  ])("%s: %s", async (name, key) => {
+    const pending = await pendingOf(name, { [key]: "April 12, 1990" });
+    expect(pending.pendingFacts).toEqual([key]);
+    expect(readyToFile(pending)).toBe(false);
   });
 });
