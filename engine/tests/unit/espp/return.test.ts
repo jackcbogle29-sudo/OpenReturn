@@ -1,0 +1,161 @@
+/*
+ * Plan shares on a whole return: `leilwin` with one fact changed. Line 8k, the
+ * lines after it and Form 8949 show the amount, wait with a key to ask, or name
+ * the gap; Form 8960's Who Must File counts the income.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  correctBasisKeyOf,
+  makeEsppIncomeInW2FactKey,
+  makeEsppSalesFactKey,
+  makeOtherSharesFactKey,
+  OTHER_INCOME_KEYS,
+  type W2FactValue,
+} from "../../../src/facts/index.js";
+import type { TaxFactRow } from "../../../src/facts/rows.js";
+import { evaluateScenario, pendingInputs } from "../../../src/index.js";
+import { leilwinScenario as base } from "../../scenarios/synthetic/leilwin/index.js";
+
+const keyWith = (part: string) => base.facts.find((fact) => fact.key.includes(part))!.key;
+const IN_W2 = makeEsppIncomeInW2FactKey("brightwater-instruments");
+const MARCH = keyWith("trades.bwtr-2025-03-14");
+const SEPTEMBER = keyWith("trades.bwtr-2025-09-15");
+const JUNE_2023 = makeEsppSalesFactKey(keyWith("espp_purchase.2023-06-30"));
+const W2 = base.facts.find((fact) => fact.category === "wages")!;
+
+const LINE_8K = "schedule-1.0.line.8k";
+const LINE_10 = "schedule-1.0.line.10";
+const AGI = "form-1040.line.11a";
+
+/* The facts with some replaced, dropped (undefined) or added in the "other" category. */
+function evaluate(changes: Record<string, unknown> = {}) {
+  const kept = base.facts
+    .filter((fact) => !(fact.key in changes) || changes[fact.key] !== undefined)
+    .map((fact) => (fact.key in changes ? { ...fact, value: changes[fact.key] } : fact));
+  const known = new Set(base.facts.map((fact) => fact.key));
+  const added = Object.entries(changes)
+    .filter(([key]) => !known.has(key))
+    .map(([key, value]): TaxFactRow => {
+      const category = key.startsWith("other_income.") ? "other" : "capital_gains";
+      return { ...base.facts[0]!, id: `f-${key}`, category, key, value };
+    });
+  const scenario = evaluateScenario({
+    filing: { id: "espp-return-test", taxYear: base.taxYear },
+    facts: [...kept, ...added],
+    decisions: base.decisions,
+    authEmail: null,
+  });
+  const files = (formId: string) => {
+    const mustFile = scenario.forms.get(formId)!.mustFile;
+    return mustFile.ok && mustFile.value;
+  };
+  const result = (fieldId: string) =>
+    [...scenario.forms.values()]
+      .flatMap((form) => form.fields)
+      .find((field) => field.fieldId === fieldId)!.result;
+  const line = (fieldId: string) => {
+    const found = result(fieldId);
+    if (found.ok) return found.value;
+    return found.unsupported ? `gap: ${found.reason}` : undefined;
+  };
+  return { files, line, pending: pendingInputs(scenario).pendingFacts };
+}
+
+const sale = (key: string) =>
+  base.facts.find((fact) => fact.key === key)!.value as Record<string, unknown>;
+
+describe("Schedule 1 line 8k", () => {
+  it("holds the income no W-2 has, on top of a stated amount", () => {
+    expect(evaluate().line(LINE_8K)).toBe(2250);
+    const stated = evaluate({ [OTHER_INCOME_KEYS.stockOptions]: 100 });
+    expect(stated.line(LINE_8K)).toBe(2350);
+  });
+
+  it("files no Schedule 1 when the W-2 holds it all", () => {
+    expect(evaluate({ [IN_W2]: 8050 }).files("schedule-1")).toBe(false);
+  });
+
+  it("waits with the lines after it, and names the W-2 question", () => {
+    const run = evaluate({ [IN_W2]: undefined });
+    expect(run.pending).toEqual([IN_W2]);
+    expect(run.files("schedule-1")).toBe(true);
+    expect([LINE_8K, "schedule-1.0.line.9", LINE_10, AGI].map(run.line)).toEqual(
+      Array(4).fill(undefined),
+    );
+  });
+
+  it("is a gap for shares given away, and no line after it prints an amount", () => {
+    const run = evaluate({ [JUNE_2023]: { sales: [], otherDisposition: true } });
+    /* The September sale has no form then: the answer does not fit. */
+    expect(run.pending).toEqual([JUNE_2023]);
+    const sales = [{ tradeKey: SEPTEMBER, shares: 300 }];
+    const given = evaluate({ [JUNE_2023]: { sales, otherDisposition: true } });
+    expect(given.pending).toEqual([]);
+    expect(String(given.line(LINE_8K))).toContain("given away");
+    expect(given.line(LINE_10)).toBeUndefined();
+    expect(given.line(AGI)).toBeUndefined();
+  });
+
+  it("asks what happened to the shares with no sale on the return", () => {
+    const run = evaluate({
+      [MARCH]: undefined,
+      [SEPTEMBER]: undefined,
+      ...Object.fromEntries(
+        base.facts
+          .filter((fact) => fact.key.startsWith("espp."))
+          .map((fact) => [fact.key, undefined]),
+      ),
+      [makeOtherSharesFactKey(MARCH)]: undefined,
+    });
+    expect(run.pending).toHaveLength(3);
+    expect(run.pending).toContain(JUNE_2023);
+  });
+});
+
+describe("Form 8949", () => {
+  const ROW = "form-8949.0.part1.row1_";
+  const LONG_ROW = "form-8949.1.part2.row1_";
+
+  it("a wash sale is a gap on the row and in the capital gain", () => {
+    const run = evaluate({ [makeOtherSharesFactKey(MARCH)]: true });
+    expect(run.pending).toEqual([]);
+    expect(String(run.line(`${ROW}gain_loss`))).toContain("within 30 days");
+    expect(run.line(AGI)).toBeUndefined();
+    /* The other sale is figured. */
+    expect(run.line(`${LONG_ROW}gain_loss`)).toBe(7830);
+  });
+
+  it("a box 1e that the form does not explain waits for a stated basis", () => {
+    const shown = { [SEPTEMBER]: { ...sale(SEPTEMBER), costBasis: 9000 } };
+    const waits = evaluate(shown);
+    expect(waits.pending).toEqual([correctBasisKeyOf(SEPTEMBER)]);
+    expect(waits.line(`${LONG_ROW}gain_loss`)).toBeUndefined();
+    const stated = evaluate({ ...shown, [correctBasisKeyOf(SEPTEMBER)]: 13470 });
+    expect(stated.pending).toEqual([]);
+    expect(stated.line(`${LONG_ROW}adjustment_amount`)).toBe(-4470);
+    expect(stated.line(`${LONG_ROW}gain_loss`)).toBe(7830);
+  });
+
+  it("the form's basis wins over a stated one that disagrees", () => {
+    const run = evaluate({ [correctBasisKeyOf(SEPTEMBER)]: 11220 });
+    expect(run.line(`${LONG_ROW}gain_loss`)).toBe(7830);
+  });
+
+  it("a plan sale with a wash sale loss of its own is a gap", () => {
+    const washSale = { proceeds: 10000, adjustmentCode: "W", adjustmentAmount: 200 };
+    const run = evaluate({ [MARCH]: { ...sale(MARCH), ...washSale } });
+    expect(String(run.line(`${ROW}adjustment_amount`))).toContain("code B");
+  });
+});
+
+describe("Form 8960", () => {
+  const withWages = (box1: number, inW2: number) =>
+    evaluate({ [W2.key]: { ...(W2.value as W2FactValue), box1 }, [IN_W2]: inW2 });
+
+  it("files when the plan income takes modified AGI over $200,000", () => {
+    /* 192,000 + 6,630 of gain is 198,630; the $2,250 of line 8k makes 200,880. */
+    expect(withWages(192000, 5800).files("form-8960")).toBe(true);
+    expect(withWages(192000, 8050).files("form-8960")).toBe(false);
+  });
+});

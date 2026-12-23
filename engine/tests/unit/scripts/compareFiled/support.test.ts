@@ -6,10 +6,13 @@ import {
   SIMPLE_FACT_KEYS,
 } from "../../../../scripts/compareFiled/support.js";
 import {
+  correctBasisKeyOf,
   makeEducationCreditStudentFactKey,
   makeForm1098TFactKey,
+  makeTradeFactKey,
 } from "../../../../src/facts/index.js";
 import { jordanScenario } from "../../../scenarios/jordan/index.js";
+import { leilwinScenario } from "../../../scenarios/synthetic/leilwin/index.js";
 import type { Scenario } from "../../../types.js";
 
 /* The shared inputs, the base slots and every form's own resolveInfo.ts (Schedule A, FTB 3526, …). */
@@ -68,10 +71,33 @@ describe("checkSupport", () => {
     expect(checkSupport(scenario, MODELED)).toEqual([]);
   });
 
+  it("accepts Forms 3922, their answers and a stated correct basis", () => {
+    const facts = leilwinScenario.facts.filter((fact) => /espp|other_shares/.test(fact.key));
+    const correctBasis = {
+      ...jordanScenario.facts[0],
+      category: "capital_gains",
+      key: correctBasisKeyOf(makeTradeFactKey("big-broker", "s-1")),
+      value: 980,
+    };
+    const scenario = {
+      ...jordanScenario,
+      facts: [...jordanScenario.facts, ...facts, correctBasis],
+    };
+    expect(facts.length).toBe(8);
+    expect(checkSupport(scenario, MODELED)).toEqual([]);
+  });
+
   it("masks names in keys", () => {
     expect(maskKey("account.big-broker.trades.bb-d-01")).toBe("account.<name>.trades.<id>");
     expect(maskKey("decisions.trade.bb-d-01.form_8949_box")).toBe(
       "decisions.trade.<id>.form_8949_box",
+    );
+    expect(maskKey("amt.iso_exercise_terms.employer.big-corp.iso_exercise.2025-06-16")).toBe(
+      "amt.iso_exercise_terms.employer.<name>.iso_exercise.2025-06-16",
+    );
+    expect(maskKey("espp.income_in_w2.big-corp")).toBe("espp.income_in_w2.<name>");
+    expect(maskKey("capital_gains.other_shares_within_30_days.account.big.trades.bb-1")).toBe(
+      "capital_gains.other_shares_within_30_days.account.<name>.trades.<id>",
     );
   });
 });
