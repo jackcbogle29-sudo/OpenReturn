@@ -119,7 +119,9 @@ export function form1099SRows(input: Form1099SInput, rows: readonly TaxFactRow[]
     );
   }
   const recorded = recordedForms.get(key);
-  if (recorded !== undefined && correctedCopyOf !== key) {
+  /* A copy that was first read as one more form can still be named as the correction of the first. */
+  const isKnownCopy = correctedCopyOf !== undefined && recorded?.box2 === value.box2;
+  if (recorded !== undefined && correctedCopyOf !== key && !isKnownCopy) {
     throw new Error(
       `A form of this filer with this closing date and address is already recorded as ${key} (saleId ${saleIdOfForm(key)}), with gross proceeds of ${recorded.box2}. The same paper read again: use that factKey. A corrected copy: pass correctedCopyOf. The other spouse's form: pass transferor "spouse". The form of another property: pass accountNumber. Nothing was recorded.`,
     );

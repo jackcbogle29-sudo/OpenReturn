@@ -107,6 +107,11 @@ describe("form1099SRows", () => {
       { key: KEY, value: { replacedBy: address.key } },
     ]);
     expect(() => form1099SRows(amount, [])).toThrow(/No Form 1099-S is recorded/);
+    // The copy was already recorded as one more form.
+    const asCopy = { ...amount, box3: "4419 Fremont Ave N" };
+    const both = [first, recorded(asCopy)];
+    expect(form1099SRows(asCopy, both).rows).toEqual(address.rows);
+    expect(() => form1099SRows({ ...asCopy, box2: 1 }, both)).toThrow(/already recorded/);
   });
 
   it("takes back the sale recorded on the first copy: a rental's holds its price", () => {

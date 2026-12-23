@@ -37,7 +37,7 @@ export function formsOf(
   /* Two copies of one form (the first reading and a corrected copy) would count the price twice. */
   if (secondForm1099SKey !== undefined && ![form1099SKey, secondForm1099SKey].some(isSpousesForm)) {
     refuse(
-      `Neither form was read as the spouse's. ${secondForm1099SKey} is the other spouse's form: ingest it again with transferor "spouse" and correctedCopyOf that key. It is a corrected copy or a second reading: ingest it again with correctedCopyOf ${form1099SKey}, and take back ${secondForm1099SKey}.`,
+      `Neither form was read as the spouse's. ${secondForm1099SKey} is the other spouse's form: ingest it again with transferor "spouse" and correctedCopyOf that key. It is a corrected copy or a second reading: ingest it again with correctedCopyOf ${form1099SKey}.`,
     );
   }
   const recorded = getForm1099SFacts(facts);
