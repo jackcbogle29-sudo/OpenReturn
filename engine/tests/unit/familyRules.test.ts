@@ -181,7 +181,10 @@ describe("the rules find", () => {
     ],
     [
       "code 7 at 34",
-      () => source("1099-r", "ashlarton", { thisYear: { box1: 900, box2a: 900, box7: "7" } }),
+      () =>
+        source("1099-r", "ashlarton", {
+          thisYear: { box1: 900, box2a: 900, box7: "7", box7IraSepSimple: false },
+        }),
       /before the age of 59½/,
     ],
     [

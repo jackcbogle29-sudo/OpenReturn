@@ -28,7 +28,7 @@ import {
   type K1Owner,
   type K1Party,
 } from "./scheduleK1Draw.js";
-import { drawSection199APage } from "./scheduleK1Statement.js";
+import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
 
 /* What the K-1 prints that the fact does not hold. */
 export interface TrustK1Parties {
@@ -159,11 +159,11 @@ function drawForm(ctx: Ctx, value: TrustK1FactValue, parties: TrustK1Parties, ye
   drawWrapped(ctx, NOTE, PART_III_X + 22, noteTop, X_END - PART_III_X - 28, { size: 7.5 });
   drawText(ctx, "For IRS Use Only", PART_III_X + 22, noteTop + 60, { size: 7 });
   drawK1Footer(ctx, "1041", year, "11380D");
-  drawSection199APage(ctx, value, parties.beneficiary, year, STATEMENT);
+  drawStatementPages(ctx, value, parties.beneficiary, year, STATEMENT);
 }
 
 /* A layout's parties name no fiduciary: item C prints the office, not a person. */
-export const scheduleK1Form1041Layout: DrawLayout<TrustK1FactValue> = (
+export const scheduleK1Form1041Layout: DrawLayout<PrintedK1<TrustK1FactValue>> = (
   ctx,
   value,
   parties,

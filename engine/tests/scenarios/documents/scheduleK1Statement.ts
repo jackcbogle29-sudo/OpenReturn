@@ -1,12 +1,19 @@
 /*
- * The section 199A statement of the three Schedule K-1 generators, on a page of
- * its own: Form 1120-S box 17 code V, Form 1065 box 20 code Z and Form 1041
- * box 14 code I.
+ * The pages behind the three Schedule K-1 generators: the section 199A statement
+ * (Form 1120-S box 17 code V, Form 1065 box 20 code Z and Form 1041 box 14 code
+ * I), and what the entity adds in its own words.
  */
 
 import type { K1FactValue, Section199AStatement } from "../../../src/facts/index.js";
-import { drawBox, drawText, drawTextRight } from "./draw.js";
+import { drawBox, drawText, drawTextRight, drawWrapped } from "./draw.js";
 import { X0, X_END, k1Amount, nextPage, type Ctx, type K1Owner } from "./scheduleK1Draw.js";
+
+/* A state's amounts, a footnote: what the entity adds. The app's fact holds none of it. */
+export interface K1Supplement {
+  heading: string;
+  lines: Array<{ text: string; amount?: number }>;
+}
+export type PrintedK1<Value> = Value & { supplement?: K1Supplement[] };
 
 /* A statement's line: its label, its value and the value's field. */
 export type K1StatementRow = [label: string, value: string, field?: string];
@@ -48,8 +55,7 @@ function drawNames(ctx: Ctx, value: K1FactValue, owner: K1Owner, yTop: number): 
   return yTop + pairs.length * 14 + 10;
 }
 
-/* Draws the statement's page, when the K-1 has the statement. */
-export function drawSection199APage(
+function drawSection199APage(
   face: Ctx,
   value: K1FactValue,
   owner: K1Owner,
@@ -71,4 +77,44 @@ export function drawSection199APage(
     drawTextRight(ctx, text, X_END - 6, yPos + 5, { size: 9, field });
     yPos += 18;
   }
+}
+
+/* One page for each supplement, with its amounts at the right. */
+function drawSupplements(
+  face: Ctx,
+  value: PrintedK1<K1FactValue>,
+  owner: K1Owner,
+  heading: string,
+) {
+  value.supplement?.forEach((supplement, at) => {
+    const ctx = nextPage(face);
+    const path = `supplement.${at}`;
+    drawText(ctx, heading, X0, 40, { size: 11, bold: true });
+    drawText(ctx, supplement.heading, X0, 56, {
+      ...{ size: 10, bold: true },
+      field: `${path}.heading`,
+    });
+    let yPos = drawNames(ctx, value, owner, 80);
+    supplement.lines.forEach(({ text, amount }, index) => {
+      const line = `${path}.lines.${index}`;
+      const width = X_END - X0 - (amount === undefined ? 12 : 110);
+      if (amount !== undefined) {
+        drawTextRight(ctx, k1Amount(amount), X_END - 6, yPos, { size: 9, field: `${line}.amount` });
+      }
+      yPos = drawWrapped(ctx, text, X0 + 6, yPos, width, { size: 9, field: `${line}.text` }) + 6;
+    });
+  });
+}
+
+/* Draws the pages behind the face, when the K-1 has any. */
+export function drawStatementPages(
+  face: Ctx,
+  value: PrintedK1<K1FactValue>,
+  owner: K1Owner,
+  year: number,
+  words: { heading: string; title: string },
+) {
+  drawSection199APage(face, value, owner, year, words);
+  const [form = ""] = words.heading.split(",");
+  drawSupplements(face, value, owner, `${year} ${form}`);
 }

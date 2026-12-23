@@ -12,7 +12,6 @@ import type {
   MarketplaceCoverageFactValue,
   MiscIncomeFactValue,
   NonemployeeCompensationFactValue,
-  PartnershipK1FactValue,
   PaymentTransactionsFactValue,
   SCorporationK1FactValue,
   Section1256StatementFactValue,
@@ -33,6 +32,8 @@ import type { PrintedDistribution } from "../documents/form1099R.js";
 import type { FormW2GValue } from "../documents/formW2G.js";
 import type { DrawLayout } from "../documents/layout.js";
 import type { PrintedW2 } from "../documents/printedW2.js";
+import type { PrintedPartnershipK1 } from "../documents/scheduleK1Form1065.js";
+import type { PrintedK1 } from "../documents/scheduleK1Statement.js";
 import type { Issuer } from "./issuers.js";
 
 /* What the family and the issuer already say. The author never types these. */
@@ -87,9 +88,9 @@ export interface FormValues {
   "1098-t": Form1098TFactValue;
   "1095-a": MarketplaceCoverageFactValue;
   "3921": IsoExerciseFactValue;
-  "k-1-1065": PartnershipK1FactValue;
-  "k-1-1120-s": SCorporationK1FactValue;
-  "k-1-1041": TrustK1FactValue;
+  "k-1-1065": PrintedPartnershipK1;
+  "k-1-1120-s": PrintedK1<SCorporationK1FactValue>;
+  "k-1-1041": PrintedK1<TrustK1FactValue>;
   "care-statement": DependentCareProviderFactValue;
   /** A foreign bank's statement, in its own currency. For 2024 the author adds the dollars on the return. */
   "foreign-account": BankAccountStatement & { interestInDollars?: number };

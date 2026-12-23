@@ -1,10 +1,9 @@
 /*
  * Schedule K-1 (Form 1065), Partner's Share of Income, Deductions, Credits,
  * etc. (2025). Part, item and box numbers, labels and layout follow the IRS
- * form (irs.gov/pub/irs-pdf/f1065sk1.pdf, created 2/26/25). It prints only the
- * values the fact holds: the fact holds item J at the end of the year only, so
- * its Beginning column stays blank. The box 20 code Z statement prints on a page
- * of its own. scheduleK1Software.ts prints the same face as tax software does.
+ * form (irs.gov/pub/irs-pdf/f1065sk1.pdf, created 2/26/25). It prints what the
+ * fact holds, item J at the start of the year, and the statements on pages of
+ * their own. scheduleK1Software.ts prints the same face as tax software does.
  */
 
 import type {
@@ -33,7 +32,13 @@ import {
   type K1Party,
   type PlacedK1Box,
 } from "./scheduleK1Draw.js";
-import { drawSection199APage } from "./scheduleK1Statement.js";
+import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
+
+type Percents = "profitPercent" | "lossPercent" | "capitalPercent";
+/* With item J at the start of the year. */
+export type PrintedPartnershipK1 = PrintedK1<PartnershipK1FactValue> & {
+  percentsAtStart?: Pick<PartnershipK1FactValue, Percents>;
+};
 
 /* What the K-1 prints that the fact does not hold. */
 export interface PartnershipK1Parties {
@@ -198,11 +203,11 @@ function partnerKind(value: PartnershipK1FactValue, partner: K1Owner): K1LeftIte
   ];
 }
 
-function shares(value: PartnershipK1FactValue): K1LeftItem[] {
-  const share = (label: string, key: "profitPercent" | "lossPercent" | "capitalPercent") => ({
+function shares(value: PrintedPartnershipK1): K1LeftItem[] {
+  const share = (label: string, key: Percents) => ({
     label,
-    values: ["", percent(value[key])],
-    fields: [undefined, key],
+    values: [percent(value.percentsAtStart?.[key]), percent(value[key])],
+    fields: [`percentsAtStart.${key}`, key],
   });
   const liability = (label: string, key: keyof PartnerLiabilities) => ({
     label,
@@ -329,7 +334,7 @@ const STATEMENT = {
 /* The form's one page; returns where Part III ends. A software print passes its own rows of Part III. */
 export function drawK1Form1065Face(
   ctx: Ctx,
-  value: PartnershipK1FactValue,
+  value: PrintedPartnershipK1,
   parties: PartnershipK1Parties,
   year: number,
   partIII: { grid: K1Grid; boxes: PlacedK1Box[] } = {
@@ -373,7 +378,7 @@ export const partnershipParties = (parties: DocumentParties, irsCenter: string) 
   partner: ownerOf(parties),
 });
 
-export const scheduleK1Form1065Layout: DrawLayout<PartnershipK1FactValue> = (
+export const scheduleK1Form1065Layout: DrawLayout<PrintedPartnershipK1> = (
   ctx,
   value,
   parties,
@@ -381,15 +386,15 @@ export const scheduleK1Form1065Layout: DrawLayout<PartnershipK1FactValue> = (
 ) => {
   const printed = partnershipParties(parties, "Ogden, UT");
   drawK1Form1065Face(ctx, value, printed, year);
-  drawSection199APage(ctx, value, printed.partner, year, STATEMENT);
+  drawStatementPages(ctx, value, printed.partner, year, STATEMENT);
 };
 
 export const scheduleK1Form1065Pdf = (
-  value: PartnershipK1FactValue,
+  value: PrintedPartnershipK1,
   parties: PartnershipK1Parties,
   year: number,
 ): Promise<Uint8Array> =>
   k1Pdf((ctx) => {
     drawK1Form1065Face(ctx, value, parties, year);
-    drawSection199APage(ctx, value, parties.partner, year, STATEMENT);
+    drawStatementPages(ctx, value, parties.partner, year, STATEMENT);
   });
