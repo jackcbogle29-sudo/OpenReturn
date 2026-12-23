@@ -3,7 +3,8 @@ import type { FamilyExpected } from "../family.js";
 /*
  * Worked out from the documents and the answers, without the engine.
  * "taxcalc", "tenforty" and "policyengine" are outside calculators that agree.
- * { cite, work } is a hand calculation from the text it names.
+ * { cite, work } is a hand calculation from the text it names. A line that adds
+ * or subtracts other lines takes them in whole dollars, as the form prints them.
  */
 const FORM_1040 = "irs-1040-face-2025::sec::face-page-";
 const ROUNDING = "irs-1040-inst-2025::sec::rounding-off-to-whole::b01";
@@ -24,7 +25,7 @@ export const expected: FamilyExpected = {
    * has no basis on Form 1099-B. Schedule 2 with Forms 8959 and 8960: wages and
    * income over $250,000. Schedule 3: the foreign tax credit of $91, with no Form
    * 1116 up to $600. Schedule CA: California itemizes without its own income tax.
-   * No Form 6251 and no Schedule P (540): the minimum taxes, 98,264 and 27,945, are
+   * No Form 6251 and no Schedule P (540): the minimum taxes, 98,264 and 27,624, are
    * under the regular ones. No Schedule 1: the state refund is no income, because
    * the $10,000 limit had cut the 2024 deduction by more. No form FTB 3853: covered
    * all year.
@@ -90,7 +91,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-d.0.line.1b_gain_loss": [
       260,
-      { cite: `${SCHEDULE_D}i::b01`, work: "14,562.80 - 10,519.60 - 3,782.80 = 260.40" },
+      { cite: `${SCHEDULE_D}i::b01`, work: "14,563 - 10,520 - 3,783 = 260" },
     ],
     "schedule-d.0.line.2_proceeds": [
       21_844,
@@ -196,7 +197,7 @@ export const expected: FamilyExpected = {
     "schedule-a.0.line.5d_total_state_local_taxes": [
       65_020,
       "tenforty",
-      { cite: `${SCHEDULE_A}1`, work: "49,254.24 + 15,379.97 + 386 = 65,020.21" },
+      { cite: `${SCHEDULE_A}1`, work: "49,254 + 15,380 + 386 = 65,020" },
     ],
     "schedule-a.0.line.5e_salt_cap": [
       20_369,
@@ -317,7 +318,7 @@ export const expected: FamilyExpected = {
     ],
     "form-8959.0.line.22_additional_medicare_tax_withholding_wages": [
       1828,
-      { cite: `${FORM_8959}v::b01`, work: "10,574.14 - 8,745.75 = 1,828.39" },
+      { cite: `${FORM_8959}v::b01`, work: "10,574 - 8,746 = 1,828" },
     ],
     "form-8959.0.line.24_total_additional_medicare_tax_withholding": [
       1828,
@@ -363,7 +364,7 @@ export const expected: FamilyExpected = {
     "form-1040.line.25d": [
       112_018,
       "tenforty",
-      { cite: `${FORM_1040}2::b02`, work: "110,189.60 + 1,828.39 = 112,017.99" },
+      { cite: `${FORM_1040}2::b02`, work: "110,190 + 1,828 = 112,018" },
     ],
     "form-1040.line.33": [
       112_018,
