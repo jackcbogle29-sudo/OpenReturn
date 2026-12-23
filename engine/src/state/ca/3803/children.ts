@@ -87,8 +87,18 @@ function answerConditions(factKey: string, income: ChildInvestmentIncomeFactValu
   ];
 }
 
-/* Line 4's two limits. */
-function lineConditions(lines: Form3803Lines, amounts: Form3803Amounts): Condition[] {
+/*
+ * Line 4's two limits. Line 4 is not known while no answer says how much of the
+ * child's tax-exempt interest California taxes (line 1a, ::line-1a::b01): no
+ * form prints it.
+ */
+function lineConditions(
+  { factKey, income }: ChildInvestmentIncomeFact,
+  lines: Form3803Lines,
+  amounts: Form3803Amounts,
+): Condition[] {
+  const unanswered = income.taxExemptInterestTaxedByCalifornia === undefined;
+  if (unanswered && (income.taxExemptInterest ?? 0) > 0) return [waitsFor(factKey)];
   return [
     lines.line4 >= amounts.grossIncomeLimit ? fails(grossIncomeGap(amounts)) : met,
     lines.line4 <= amounts.amountNotTaxed ? fails(notRequiredToFileGap(amounts)) : met,
@@ -107,7 +117,7 @@ function childForm(inputs: ResolverInputs, fact: ChildInvestmentIncomeFact): Chi
     ...answerConditions(fact.factKey, fact.income),
     jointReturnCondition(inputs, fact, dependent),
     parentCondition(inputs, fact, dependentKey, dependent),
-    ...lineConditions(lines, FORM_3803_AMOUNTS_2025),
+    ...lineConditions(fact, lines, FORM_3803_AMOUNTS_2025),
   ];
   const gap = conditions.find((condition) => condition.gap !== undefined)?.gap;
   if (gap !== undefined) return { notElected: { factKey: fact.factKey, reason: gap } };

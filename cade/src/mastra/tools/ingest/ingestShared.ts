@@ -53,7 +53,7 @@ export const askAgainField = z
   .array(z.string())
   .optional()
   .describe(
-    "Answers that did not count this form. They are taken back, and `pendingFacts` lists them: ask each again, about all the forms on file.",
+    "Answers that did not count this form. They are taken back, and `pendingFacts` lists them: ask each again, about all the forms on file. For a child's form it names a field of `record-child-investment-answers`, about all the child's forms.",
   );
 
 export const AddressSchema = z.object({

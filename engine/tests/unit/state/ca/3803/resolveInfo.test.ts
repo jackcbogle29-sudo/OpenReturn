@@ -151,6 +151,32 @@ describe("the election's conditions (::a-purpose::b01)", () => {
   });
 });
 
+/* 3,500 of bank interest and 6,300 of tax-exempt interest: line 1a needs the part California taxes (::line-1a::b01). */
+describe("a child's tax-exempt interest", () => {
+  const EXEMPT = { taxableInterest: 3500, taxExemptInterest: 6300 };
+  const at = (value: ChildInvestmentIncomeFactValue) => ana("06/15/2012", undefined, value);
+
+  it("waits for how much of it California taxes; 0 is an answer", () => {
+    const waiting = at(EXEMPT);
+    expect(waiting.form3803Totals).toEqual({ kind: "waits" });
+    expect(waiting.missingInputs?.["form-3803"]).toEqual([makeChildInvestmentIncomeFactKey("ana")]);
+    const figured = (taxExemptInterestTaxedByCalifornia: number) =>
+      at({ ...EXEMPT, taxExemptInterestTaxedByCalifornia }).form3803Totals;
+    expect(figured(6000)).toEqual({ kind: "figured", line6: 6800, line9: 14 });
+    expect(figured(0)).toEqual({ kind: "figured", line6: 800, line9: 14 });
+  });
+
+  it("waits before it says that line 4 is too low: the answer can bring it over $1,350", () => {
+    expect(at({ ...EXEMPT, taxableInterest: 500 }).form3803Totals).toEqual({ kind: "waits" });
+    const none = at({
+      ...EXEMPT,
+      taxableInterest: 500,
+      taxExemptInterestTaxedByCalifornia: 0,
+    });
+    expect(none.form3803Totals).toBeUndefined();
+  });
+});
+
 describe("two children: one form each, totals added", () => {
   it("adds lines 6 and 9 across the forms", () => {
     const info = resolve([

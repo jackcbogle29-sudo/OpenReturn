@@ -188,11 +188,28 @@ describe("a child's 1099-INT and 1099-DIV", () => {
 
   it("gives the same fact in another order, and a form read twice counts once", async () => {
     seedDependent(LUCIA);
-    await run(recordChildInvestmentAnswers, luciaAnswers);
     await run(ingest1099Div, luciaDividends);
     await run(ingest1099Int, luciaInterest);
+    await run(recordChildInvestmentAnswers, luciaAnswers);
     await run(ingest1099Int, luciaInterest);
     expect(latest(childKey)).toEqual(await scenarioValue("verin", childKey));
+  });
+
+  it("takes the California answer back when the child's tax-exempt interest changes", async () => {
+    const ANSWER = "taxExemptInterestTaxedByCalifornia";
+    seedDependent(LUCIA);
+    await run(recordChildInvestmentAnswers, { ...luciaAnswers, [ANSWER]: 0 });
+    // Given before any form: 0 does not count the 900 of this one.
+    expect((await run(ingest1099Int, luciaInterest)).askAgain).toEqual([ANSWER]);
+    expect(latest(childKey)).not.toHaveProperty(ANSWER);
+    expect(latest(childKey)).toMatchObject({ hadOtherIncome: false, taxExemptInterest: 900 });
+    await run(recordChildInvestmentAnswers, luciaAnswers);
+    expect((await run(ingest1099Div, luciaDividends)).askAgain).toBeUndefined();
+    expect(latest(childKey)).toEqual(await scenarioValue("verin", childKey));
+    // A second form, a corrected one: each changes the total.
+    expect((await run(ingest1099Div, { ...luciaDividends, box12: 50 })).askAgain).toEqual([ANSWER]);
+    await run(recordChildInvestmentAnswers, { ...luciaAnswers, [ANSWER]: 650 });
+    expect((await run(ingest1099Div, luciaDividends)).askAgain).toEqual([ANSWER]);
   });
 
   it("records nothing on the parents' accounts", async () => {

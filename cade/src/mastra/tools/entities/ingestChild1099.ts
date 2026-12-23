@@ -51,7 +51,7 @@ function childFormOf(dependentSlug: string, key: string): ChildForm | undefined 
   return (Object.keys(FORM_KEY_PART) as ChildForm[]).find((form) => FORM_KEY_PART[form] === part);
 }
 
-/* The fields no form gives: the parents' answers. A rebuild keeps them. */
+/* The fields no form gives: the parents' answers. A rebuild keeps them (but see takeBackCaliforniaAnswer). */
 const ANSWER_FIELDS = [
   "estimatedTaxPaid",
   "hadOtherIncome",
@@ -214,12 +214,30 @@ const factRow = (ctx: IngestCtx, key: string, value: unknown): TaxFact => ({
   sourceNote: ctx.sourceNote,
 });
 
+const CALIFORNIA_ANSWER = "taxExemptInterestTaxedByCalifornia" satisfies AnswerField;
+
+/*
+ * The parents' answer about the child's tax-exempt interest, taken back when a
+ * form changes that interest: the answer does not count it, and FTB 3803 waits
+ * for a new one.
+ */
+function takeBackCaliforniaAnswer(
+  before: ChildInvestmentIncomeFactValue | undefined,
+  income: ChildInvestmentIncomeFactValue,
+): { income: ChildInvestmentIncomeFactValue; askAgain?: string[] } {
+  const { [CALIFORNIA_ANSWER]: answer, ...unanswered } = income;
+  const same = (before?.taxExemptInterest ?? 0) === (income.taxExemptInterest ?? 0);
+  return answer === undefined || same
+    ? { income }
+    : { income: unanswered, askAgain: [CALIFORNIA_ANSWER] };
+}
+
 /* Records the forms as printed and the child's fact added up again, in one transaction. */
 export async function recordChildForms(
   ctx: IngestCtx,
   dependentSlug: string,
   forms: Array<{ formKey: string } & ChildFormValue>,
-): Promise<{ factKey: string; boxesNotOnChildFact: string[] }> {
+): Promise<{ factKey: string; boxesNotOnChildFact: string[]; askAgain?: string[] }> {
   await requireDependent(ctx, dependentSlug);
   const { rows, previous } = await childRows(ctx, dependentSlug);
   const newKeys = new Set(forms.map(({ formKey }) => formKey));
@@ -230,13 +248,17 @@ export async function recordChildForms(
       return form ? [{ form, value: row.value as ChildFormValue["value"] }] : [];
     });
   const factKey = makeChildInvestmentIncomeFactKey(dependentSlug);
-  const income = childIncomeOf(previous, [...earlier, ...forms]);
+  const { income, askAgain } = takeBackCaliforniaAnswer(
+    previous,
+    childIncomeOf(previous, [...earlier, ...forms]),
+  );
   if ((income.usObligationInterest ?? 0) < 0) throw new Error(DEFLATION_OVER_INTEREST);
   await recordFacts(ctx.scope, [
     ...forms.map(({ formKey, value }) => factRow(ctx, formKey, value)),
     factRow(ctx, factKey, income),
   ]);
-  return { factKey, boxesNotOnChildFact: [...new Set(forms.flatMap(boxesNotOnChildFact))] };
+  const boxesNotTaken = [...new Set(forms.flatMap(boxesNotOnChildFact))];
+  return { factKey, boxesNotOnChildFact: boxesNotTaken, askAgain };
 }
 
 export const dependentSlugField = z

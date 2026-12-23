@@ -73,7 +73,8 @@ export interface ChildInvestmentIncomeFactValue {
    * The part of taxExemptInterest that California taxes: interest on another
    * state's bonds, and exempt-interest dividends California does not exempt
    * (1099-INT box 8 or 1099-DIV box 12 with another state in the state box).
-   * It moves to FTB 3803 line 1a.
+   * It moves to FTB 3803 line 1a. An answer, 0 when none: FTB 3803 waits
+   * for it when the child has tax-exempt interest.
    */
   taxExemptInterestTaxedByCalifornia?: number;
   /* California tax withheld (1099-INT box 17, 1099-DIV box 16): backup withholding bars FTB 3803. */
