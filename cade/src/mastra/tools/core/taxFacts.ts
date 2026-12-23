@@ -1,8 +1,22 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey, isTaxableOid, isTaxableOidKey } from "@openreturn/engine/facts";
+import {
+  isAttachmentFactKey,
+  isOidFigure,
+  isTaxableOid,
+  isTaxableOidKey,
+  printedOid,
+  type OidBoxes,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
+import type { Scope } from "../../db/appDb";
+import {
+  listFacts,
+  listFactsByKeys,
+  listOpenQuestions,
+  recordFacts,
+  resolveQuestion,
+} from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "./userContext";
 
@@ -62,6 +76,27 @@ const SSN_KEYS = new Set([
 const isBadSsnFact = (fact: z.infer<typeof factInput>) =>
   SSN_KEYS.has(fact.key) && ssnOf(String(fact.value)) === undefined;
 
+/*
+ * A bond's right OID counts only for the OID its form on file prints
+ * (makeTaxableOidKey). With another printedOid the key would stay pending with
+ * no reason that Cade can see.
+ */
+async function refuseOtherPrintedOid(
+  scope: Scope,
+  year: number,
+  facts: z.infer<typeof factInput>[],
+): Promise<void> {
+  for (const { key, value } of facts) {
+    if (!isTaxableOidKey(key) || !isOidFigure(value)) continue;
+    const [form] = await listFactsByKeys(scope, year, [key.slice(0, key.lastIndexOf("."))]);
+    const printed = form && printedOid(form.value as OidBoxes);
+    if (printed === undefined || printed === value.printedOid) continue;
+    throw new Error(
+      `${key}: the form on file prints an OID of ${printed}, not ${value.printedOid}. Nothing was recorded. printedOid is box 1 or box 8 as printed, with no premium taken off. If the user gave the figure for another printed amount, ask for the new figure.`,
+    );
+  }
+}
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -104,6 +139,7 @@ export const recordTaxFacts = createTool({
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
+    await refuseOtherPrintedOid(scope, year, facts);
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,

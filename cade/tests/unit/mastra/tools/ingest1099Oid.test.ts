@@ -12,6 +12,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaxFact } from "../../../../src/mastra/db/taxFacts";
 import type { CadeRequestContext } from "../../../../src/mastra/server/requestContext";
+import { recordTaxFacts } from "../../../../src/mastra/tools/core/taxFacts";
 import { ingest1099Int } from "../../../../src/mastra/tools/ingest/ingest1099Forms";
 import { ingest1099Oid } from "../../../../src/mastra/tools/ingest/ingest1099Oid";
 
@@ -198,6 +199,28 @@ describe("an answer for the whole return given before a bond came in", () => {
     keep(factOf(OID_AS_PRINTED_KEY, false));
     expect((await ingest(NOTE)).askAgain).toEqual([]);
     expect(answers()).toEqual([false, 0, 0]);
+  });
+});
+
+describe("record-tax-facts with a bond's right OID", () => {
+  const RIGHT_OID = makeTaxableOidKey(key("912000ab1"));
+  const record = (value: unknown) =>
+    run(recordTaxFacts, {
+      facts: [{ category: "investment_income", key: RIGHT_OID, value, sourceNote: "said" }],
+    });
+
+  it("refuses a printedOid that is not the form's, and says what the form prints", async () => {
+    // Before any form is on file there is nothing to compare.
+    await record({ oid: 6900, printedOid: 8900 });
+    await ingest({ description: "STRIPS 2040", cusip: "912000AB1", box8: 9000, box6: 100 });
+    await expect(record({ oid: 7000, printedOid: 8900 })).rejects.toThrow(
+      /an OID of 9000, not 8900\. Nothing was recorded/,
+    );
+    expect(store.get(RIGHT_OID)?.value).toEqual({ oid: 6900, printedOid: 8900 });
+    for (const value of [{ oid: 7000, printedOid: 9000 }, "as_printed"]) {
+      await record(value);
+      expect(store.get(RIGHT_OID)?.value).toEqual(value);
+    }
   });
 });
 
