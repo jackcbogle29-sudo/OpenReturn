@@ -69,6 +69,14 @@ function divisionWarnings(
   ];
 }
 
+/* The facts with each share as the forms read it, less one that they cannot read. */
+const asRead = (facts: readonly TaxFactRow[], restated: ReadonlyMap<string, unknown>) =>
+  facts.flatMap((fact) => {
+    if (!restated.has(fact.key)) return [fact];
+    const value = restated.get(fact.key);
+    return value === undefined ? [] : [{ ...fact, value }];
+  });
+
 /*
  * Input facts are already superseded (one row per key). `now` is this year's filers;
  * while the filing status is undecided the amounts are used whole.
@@ -141,13 +149,8 @@ export function resolvePriorYearFacts(
   const tax = unstated.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
   if (noShareGiven && tax) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
   const read = unstated.filter(({ key }) => !now.jointAmountsNotRead?.includes(key));
-  const asStated = facts.flatMap((fact) => {
-    if (!ctx.restated.has(fact.key)) return [fact];
-    const value = ctx.restated.get(fact.key);
-    return value === undefined ? [] : [{ ...fact, value }];
-  });
   return {
-    facts: rows.length + ctx.restated.size > 0 ? [...asStated, ...rows] : facts,
+    facts: rows.length + ctx.restated.size > 0 ? [...asRead(facts, ctx.restated), ...rows] : facts,
     derived,
     unstated,
     toDivide: noShareGiven ? [] : read,
