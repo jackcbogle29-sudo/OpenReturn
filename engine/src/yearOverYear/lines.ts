@@ -34,15 +34,15 @@ import { dropped, namedIncome, type Drop, type LastYear, type ThisYear } from ".
 interface LineRule {
   title: string;
   /*
-   * The question, after both years' amounts. {year} is the year of this return.
-   * It asks what was paid in that year: an account that was closed in March
-   * still paid for three months.
+   * The question, after both years' amounts. {year} is the year of this return,
+   * {next} the one after it. It asks what was paid in that year: an account that
+   * was closed in March still paid for three months.
    */
   asks: string;
   prior: (last: LastYear) => number | undefined;
   current: (now: ThisYear) => number | undefined;
   /* How far the line must fall to be asked: GONE unless stated. */
-  drop?: Drop;
+  drop?: Drop | ((now: ThisYear) => Drop);
   /* Dollars of tax for a dollar of the line: 1 for a payment or a credit. */
   weight?: number;
   /* What this year should show, when that is not last year's amount. */
@@ -80,6 +80,9 @@ function withheldAtLastYearsRate({ lines }: LastYear, now: ThisYear): number | u
   if (!lines.line25d || lines.line25d >= paidLastYear) return undefined;
   return (lines.line25d / paidLastYear) * sum(...WAGES_AND_PENSIONS.map(now.line));
 }
+
+const estimatedPayments = ({ scenario }: ThisYear): number =>
+  getEstimatedTaxPaymentFacts(scenario.facts).length;
 
 const statesIraContribution = (now: ThisYear): boolean =>
   (["taxpayer", "spouse"] as const).some((owner) => {
@@ -295,14 +298,17 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.estimated_tax": {
     title: "Estimated tax payments",
-    asks: "Did you make any payments for {year} that are not here yet?",
-    /* Line 26 also holds the refund applied from the year before: that part alone varies. */
-    drop: { share: 0.5, floor: 500 },
+    asks: "The last payment for {year} was due in January {next}. Is a payment missing here?",
+    /*
+     * Line 26 also holds the refund applied from the year before: that part alone varies.
+     * With some of the four on file, a fall of a fifth can be the one that is missing.
+     */
+    drop: (now) => ({ share: estimatedPayments(now) > 0 ? 0.2 : 0.5, floor: 500 }),
     weight: 1,
     prior: ({ lines }) => lines.line26,
     current: (now) => now.line("form-1040.line.26"),
     /* One for each quarter. */
-    settledBy: ({ scenario }) => getEstimatedTaxPaymentFacts(scenario.facts).length >= 4,
+    settledBy: (now) => estimatedPayments(now) >= 4,
   },
   "line.withholding": {
     title: "Federal tax withheld",
@@ -349,7 +355,8 @@ export function compareLines(
   const paid = (amount: number | null | undefined) => (amount ? dollars(amount) : "nothing");
   const [before, after] = [last.year, last.year + 1];
   for (const [id, rule] of Object.entries(LINE_RULES)) {
-    const { title, drop = GONE, weight = TAX_ON_A_DOLLAR, unnamed } = rule;
+    const { title, weight = TAX_ON_A_DOLLAR, unnamed } = rule;
+    const drop = typeof rule.drop === "function" ? rule.drop(now) : (rule.drop ?? GONE);
     const [prior, current] = [rule.prior(last) ?? null, rule.current(now) ?? null];
     const expected = rule.expected ? rule.expected(last, now) : prior;
     if (!prior || !expected) continue;
@@ -375,7 +382,8 @@ export function compareLines(
       : amounts;
     const stake = (Math.abs(expected) - Math.abs(current ?? 0)) * weight;
     const rank = unnamed || rule.isForm ? RANK.form : RANK.amount;
-    const ask = `${states}. ${rule.asks.replaceAll("{year}", String(after))}`;
+    const asks = rule.asks.replaceAll("{year}", `${after}`).replaceAll("{next}", `${after + 1}`);
+    const ask = `${states}. ${asks}`;
     out.changes.push(changeOf(id, ask, { prior, current, stake, rank }));
   }
   return out;
