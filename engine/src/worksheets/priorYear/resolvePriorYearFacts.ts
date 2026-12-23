@@ -51,16 +51,19 @@ function divisionWarnings(
   noShareGiven: boolean,
 ): string[] {
   const named = (amounts: readonly DerivedPriorYearFact[]) => amounts.map(amountInWords).join(", ");
-  const notRead = unstated.filter((amount) => !toDivide.includes(amount));
+  /* The 2024 tax is no carryover: once this return does not read it, nothing does. */
+  const forLater = unstated.filter(
+    (amount) => !toDivide.includes(amount) && amount.key !== PRIOR_YEAR_KEYS.federalTax,
+  );
   const lead = "Last year's return was joint, and one of the two is not on this one. ";
   const open = noShareGiven
     ? "The taxpayer gave no share of these amounts, so a CPA must divide them"
     : "This return waits for this filer's share of each amount";
   return [
     ...(toDivide.length > 0 ? [`${lead}${open}: ${named(toDivide)}.`] : []),
-    ...(notRead.length > 0
+    ...(forLater.length > 0
       ? [
-          `${lead}No form of this return uses these amounts, so this filer's share is not asked; divide them before a later return does: ${named(notRead)}.`,
+          `${lead}No form of this return uses these amounts, so this filer's share is not asked; divide them before a later return does: ${named(forLater)}.`,
         ]
       : []),
   ];

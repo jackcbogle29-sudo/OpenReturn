@@ -145,7 +145,7 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
     expect(files(refund, "form-2210")).toMatchObject({ ok: true, value: false });
     expect(pendingFacts(refund)).toEqual(waiting.slice(0, 4));
     expect(priorYearWorkpaper(refund).warnings.join()).toMatch(
-      /No form of this return uses .*the 2024 federal tax \(\$75,000\)/,
+      /No form of this return uses .*: gifts to charity not deducted yet \(\$12,000\)\.$/,
     );
     /* Not known yet: nobody has decided that Form 1040 files, so there is no tax to compare. */
     const early = evaluate("single", {
