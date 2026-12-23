@@ -12,7 +12,32 @@ import { recordIngestFact, slugify } from "./ingestShared";
 
 /* The engine counts holding periods from these dates, so another shape is refused. */
 const formDate = z.string().regex(/^\d{1,2}\/\d{1,2}\/\d{4}$/, "MM/DD/YYYY");
-const price = z.number().nonnegative();
+const price = z.number().positive();
+
+/*
+ * The plan's price at the grant is not less than "85 percent of the fair market
+ * value of the stock at the time such option is granted" (usc-26-2025::sec::s423::b-6).
+ * Box 8 is that price, and box 5 is when box 8 is blank (::s423::c-cont). A lower
+ * one is a box misread, most often a box 8 left out, and it makes too much income.
+ * The boxes can round to the cent.
+ */
+const LOWEST_PRICE_AT_GRANT = 0.85;
+const CENT = 0.01;
+
+function refuseImpossiblePrice({
+  box3,
+  box5,
+  box8,
+}: {
+  box3: number;
+  box5: number;
+  box8?: number;
+}) {
+  if ((box8 ?? box5) >= box3 * LOWEST_PRICE_AT_GRANT - CENT) return;
+  throw new Error(
+    `Nothing recorded: ${box8 === undefined ? "box 8 is blank and box 5" : "box 8"} is under 85% of box 3, and the law allows no such plan. Read boxes 3, 5 and 8 again; a box 8 left out shows up this way. If the form does print these numbers, tell the user that the employer must correct it.`,
+  );
+}
 
 export const form3922Input = z.object({
   year: z.number().int().describe("The return's tax year, also for a form of an earlier year"),
@@ -54,6 +79,7 @@ export const ingest3922 = createTool({
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const { year, employer, employerSlug, sourceNote, ...boxes } = input;
+    refuseImpossiblePrice(boxes);
     const value: EsppPurchaseFactValue = {
       employerName: employer.name,
       employerTin: employer.tin,

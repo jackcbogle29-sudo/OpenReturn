@@ -19,7 +19,7 @@ export const form3922Skill = topicSkill({
 ${correctBasisRule}
 ${otherSharesRule}
 - **Not figured yet**: shares given away or owned by someone who died in 2025, and a plan sale with its own 1099-B adjustment code that has an amount (a wash sale, code W). Record what the form and the user say, and tell the user that a CPA must figure that sale.
-- **No form at hand**: ask for the Form 3922 first; the plan's website has it under tax documents. If they cannot get it, the plan's purchase confirmation prints the same numbers: record it with \`ingest-3922\` and say so in \`sourceNote\`. Never fill a box from memory.
+- **No form at hand**: ask for the Form 3922 first; the plan's website has it under tax documents. If they cannot get it, the plan's purchase confirmation may print the same numbers: when it does, record it with \`ingest-3922\` and say so in \`sourceNote\`. Box 8 is the one it can lack. When the price came from the lower of two days' values and the confirmation shows no price for the grant date, wait for the form. Never fill a box from memory, and never work one out.
 - **No Form 3922 because the plan is not a section 423 plan** (the discount was on their W-2 the year they bought): there is nothing to ingest. Ask for the broker's supplemental statement and record its adjusted cost basis as \`<trade key>.correct_basis\`, category \`capital_gains\`, a number.
 - **Not sold**: the form is recorded and changes nothing this year. Tell them to keep it: they need it the year they sell.`,
 });

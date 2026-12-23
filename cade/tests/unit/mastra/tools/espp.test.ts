@@ -55,6 +55,7 @@ const FORM = {
   box4: 44,
   box5: 37.4025,
   box6: 400,
+  box8: 42.5,
 };
 const PURCHASE = makeEsppPurchaseFactKey("brightwater-instruments-inc", "2023-06-30", "2023-01-03");
 const TRADE = makeTradeFactKey("harborline", "s-1");
@@ -68,7 +69,19 @@ describe("ingest-3922", () => {
     const [purchase] = getEsppPurchases(store as never);
     expect(purchase).toMatchObject({ key: PURCHASE, employerSlug: "brightwater-instruments-inc" });
     expect(purchase!.form).toMatchObject({ box5: 37.4025, box6: 400, employerTin: "00-0000421" });
-    expect(purchase!.form.box8).toBeUndefined();
+  });
+
+  it("refuses a price at the grant under 85% of box 3: a box 8 left out, or passed as 0", async () => {
+    const { box8: _left, ...without } = FORM;
+    await expect(run(ingest3922, without)).rejects.toThrow("box 8 is blank and box 5 is under 85%");
+    await expect(run(ingest3922, { ...FORM, box8: 42.48 })).rejects.toThrow("box 8 is under 85%");
+    expect(store).toEqual([]);
+    expect(form3922Input.safeParse({ ...FORM, box8: 0 }).success).toBe(false);
+
+    /* Box 8 to the cent, and a price fixed at the grant with box 8 blank. */
+    await run(ingest3922, { ...FORM, box8: 42.49 });
+    await run(ingest3922, { ...without, box3: 44 });
+    expect(getEsppPurchases(store as never)[1]!.form.box8).toBeUndefined();
   });
 
   it("keeps two spouses' purchases of one plan apart by their slugs", async () => {
