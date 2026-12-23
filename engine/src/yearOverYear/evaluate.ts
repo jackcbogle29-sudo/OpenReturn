@@ -28,19 +28,24 @@ import { namedIncome, readLastYear, readThisYear, type LastYear, type Source } f
 export const MAX_QUESTIONS = 6;
 
 /* A line that was misread, or left out, breaks the sum of the income lines. $10 is rounding. */
-function incomeAddsUp({ lines }: LastYear): boolean {
+function linesNotRead({ year, lines }: LastYear): string[] {
   const { line1z, line2b, line3b, line4b, line5b, line6b, line7, line8, line9 } = lines;
   const income = sum(line1z, line2b, line3b, line4b, line5b, line6b, line7, line8);
-  return line9 !== undefined && Math.abs(income - line9) <= 10;
+  if (line9 !== undefined && Math.abs(income - line9) <= 10) return [];
+  const why =
+    line9 === undefined
+      ? `The total income (line 9) of a ${year} Form 1040 was not read.`
+      : `The income lines of the ${year} Form 1040 do not add up to its line 9, so one may be misread.`;
+  return [`${why} Only who paid, the household and the carryovers are compared.`];
 }
 
 /* Schedule B names every payer, so a list that adds up to less than its line has lost one. */
 function payersNotRead(last: LastYear): string[] {
   const lists = { interestPayers: "interest", dividendPayers: "dividends" } as const;
   return (["interestPayers", "dividendPayers"] as const).flatMap((list) => {
-    const { named, whole } = namedIncome(last, list);
-    const isWhole = named >= whole - 20 || last.recurring[list]?.some(({ amount }) => !amount);
-    if (named === 0 || isWhole) return [];
+    const { rows, named, whole } = namedIncome(last, list);
+    const isKnown = last.recurring[list]?.length && rows.every(({ amount }) => amount);
+    if (!isKnown || named >= whole - 20) return [];
     return `The payers read from the ${last.year} return add up to ${dollars(named)} of its ${dollars(whole)} of ${lists[list]}, so the list of who paid may be incomplete.`;
   });
 }
@@ -64,31 +69,25 @@ function compare(scenario: ComparedScenario): Comparison {
     return { compared: "nothing", whyNot, ...nothing, changes: jointSplit(now) };
   }
 
-  const addsUp = incomeAddsUp(last);
-  /* Half the household left, so the two years' lines are not comparable. */
+  const notRead = linesNotRead(last);
+  /* Half the household left, so the two years' amounts are not comparable. */
   const isSplitYear = isSplit(
     filersChange(last.form1040.filingStatus, scenario.filingInfo.filingStatus),
   );
-  const useLines = addsUp && !isSplitYear;
-  const sources = compareSources(last, now);
+  const useLines = notRead.length === 0 && !isSplitYear;
+  const sources = compareSources(last, now, isSplitYear);
   const household = compareHousehold(last, now);
   const found = [...sources.gone, ...[...sources.changes, ...household].map(({ id }) => id)];
   const lines = useLines ? compareLines(last, now, found) : { changes: [], unnamed: [], table: [] };
 
-  const whyNot = payersNotRead(last);
-  if (!addsUp) {
-    whyNot.unshift(
-      `The income lines of the ${last.year} Form 1040 do not add up to its line 9, so one may be misread. Only who paid, the household and the carryovers are compared.`,
-    );
-  }
   const notes: Note[] = [...sources.notes, ...explainedChanges(last, now, useLines)];
   if (isSplitYear) {
     const text = `The ${last.year} return was joint and this one is not, so the lines are not compared.`;
     notes.unshift({ id: "note.status", text });
   }
   return {
-    compared: addsUp ? "all" : "sources_only",
-    whyNot: whyNot.join(" ") || null,
+    compared: notRead.length === 0 ? "all" : "sources_only",
+    whyNot: [...notRead, ...payersNotRead(last)].join(" ") || null,
     changes: [
       ...sources.changes,
       ...household,

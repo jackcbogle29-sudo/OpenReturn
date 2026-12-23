@@ -140,8 +140,11 @@ describe("a joint return last year, not a joint one this year", () => {
       },
       charitableCarryover: { totalCarryover: 12_000 },
       entityCarryovers: { k1s: [{ entityName: "Lakeview Partners LP" }] },
+      /* An account that the two divided. */
+      recurringSources: { interestPayers: [{ name: "Harbor Ridge", amount: 3_000 }] },
     },
     lines: { "form-1040.line.1z": 80_000 },
+    info: { interestPayers: [{ payerName: "Harbor Ridge", amount: 1_200 }] },
   };
 
   it("asks for the shares and the missing forms, not about each line", () => {
@@ -226,6 +229,19 @@ describe("two years that are not compared", () => {
     expect(whyNot(9_000, undefined)).toBeNull();
   });
 
+  it("does not take a row for another page as a payer", () => {
+    const attached = { name: "See attached statement", amount: 12_400 };
+    const { whyNot, checklist, questions } = check({
+      last: {
+        form1040: { lines: { line2b: 12_400 } },
+        recurringSources: { interestPayers: [attached] },
+      },
+    });
+    expect(whyNot).toContain("add up to $0 of its $12,400 of interest");
+    expect(checklist.map(({ id, status }) => [id, status])).toEqual([["line.interest", "waiting"]]);
+    expect(questions.map(({ ids }) => ids)).toEqual([["line.interest"]]);
+  });
+
   it("compares no line of a return whose income does not add up", () => {
     const last = {
       form1040: { lines: { line1z: 90_000, line9: 190_000 } },
@@ -236,6 +252,9 @@ describe("two years that are not compared", () => {
     expect(result.whyNot).toContain("do not add up to its line 9");
     expect(result.questions.map(({ ids }) => ids)).toEqual([["form.k1.lakeview-partners"]]);
     expect(result.lines).toEqual([]);
+    expect(check({ last: { form1040: { lines: { line9: undefined } } } }).whyNot).toMatch(
+      /^The total/,
+    );
     /* $10 is rounding. */
     const near = { form1040: { lines: { line1z: 90_000, line9: 90_010 } } };
     expect(asked({ last: near })).toEqual(["line.wages"]);

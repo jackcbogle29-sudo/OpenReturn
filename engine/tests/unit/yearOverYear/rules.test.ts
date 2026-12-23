@@ -167,8 +167,42 @@ describe("who paid the taxpayer", () => {
       lines: { "form-1040.line.2b": amount },
       info: { interestPayers: [interest("Harbor Ridge", amount)] },
     });
-    expect(asked(years(1_000))).toEqual(["form.investment.harbor-ridge.interest_fell"]);
+    /* One form where there were two: a third gone is more than the rates explain. */
+    expect(asked(years(1_400))).toEqual(["form.investment.harbor-ridge.interest_fell"]);
+    expect(asked(years(1_401))).toEqual([]);
+  });
+
+  it("asks when half is gone from one account, and takes a form with no taxable amount as in", () => {
+    const years = (amount: number): TwoYears => ({
+      last: {
+        form1040: { lines: { line2b: 2_000 } },
+        recurringSources: { interestPayers: [{ name: "Harbor Ridge", amount: 2_000 }] },
+      },
+      lines: { "form-1040.line.2b": amount },
+      facts: [
+        ["investment_income", "account.a.interest", { payerName: "Harbor Ridge", box8: 900 }],
+      ],
+      info: { interestPayers: amount > 0 ? [interest("Harbor Ridge", amount)] : [] },
+    });
     expect(asked(years(1_001))).toEqual([]);
+    for (const amount of [1_000, 0]) {
+      expect(asked(years(amount))).toEqual(["form.investment.harbor-ridge.interest_fell"]);
+    }
+  });
+
+  it("takes an account that moved to a new payer during the year as whole", () => {
+    const years = (moved: number): TwoYears => ({
+      last: {
+        form1040: { lines: { line2b: 2_000 } },
+        recurringSources: { interestPayers: [{ name: "Harbor Ridge", amount: 2_000 }] },
+      },
+      lines: { "form-1040.line.2b": 800 + moved },
+      info: {
+        interestPayers: [interest("Harbor Ridge", 800), interest("Crestline Bank", moved)],
+      },
+    });
+    expect(asked(years(201))).toEqual([]);
+    expect(asked(years(200))).toEqual(["form.investment.harbor-ridge.interest_fell"]);
   });
 
   it("asks about a second form when half of what a custodian or an employer paid is gone", () => {
@@ -287,7 +321,7 @@ describe("who paid the taxpayer", () => {
   });
 });
 
-describe("a masked copy that prints no address", () => {
+describe("a page that prints no name or address", () => {
   const rental = (street?: string): [string, string, unknown] => [
     "rental",
     `rental.property.${street ?? "masked"}`,
@@ -299,6 +333,26 @@ describe("a masked copy that prints no address", () => {
     const last = { entityCarryovers: { rentals } };
     expect(asked({ last, facts: [rental(), rental("12 Oak Street")] })).toEqual([]);
     expect(asked({ last, facts: [rental()] })).toEqual(["form.rental.12-oak-street"]);
+  });
+
+  /* Most sole proprietors have no business name: line C is blank, and line A says what they do. */
+  it("matches a business with no name by its code", () => {
+    const years = (code: string): TwoYears => ({
+      last: {
+        entityCarryovers: {
+          businesses: [{ name: "", principalBusiness: "Graphic design", businessCode: "541430" }],
+        },
+      },
+      facts: [
+        [
+          "self_employment",
+          "business.a",
+          { activity: "Freelance artist", code, grossReceipts: 9_000 },
+        ],
+      ],
+    });
+    expect(asked(years("541400"))).toEqual([]);
+    expect(asked(years("722511"))).toEqual(["form.business.graphic-design"]);
   });
 });
 
@@ -347,6 +401,15 @@ describe("the household", () => {
   ])("asks %s until it is explained", (id, years, explained) => {
     expect(asked(years)).toEqual([id]);
     expect(asked({ ...years, ...explained })).toEqual([]);
+  });
+
+  it("knows a dependent by the last four digits when the names differ", () => {
+    const years = (ssn: string): TwoYears => ({
+      last: { form1040: { dependents: [{ firstName: "Kate", ssn: "XXX-XX-0007" }] } },
+      facts: [["dependents", "dependent.k", { firstName: "Katherine", ssn, dob: "05/05/2015" }]],
+    });
+    expect(asked(years("400-00-0007"))).toEqual([]);
+    expect(asked(years("400-00-0008"))).toEqual(["household.dependent.kate"]);
   });
 });
 
@@ -459,8 +522,8 @@ describe("notes", () => {
       "note.result",
     ]);
     expect(result.notes[2]!.text).toBe(
-      "Federal result: refund $3,000 for 2024, owed $1,000 for 2025. What moved it: tax -$3,000, " +
-        "tax withheld -$1,000. Total tax was 10% of income in 2024, 13.3% in 2025.",
+      "Federal result: a refund of $3,000 for 2024, $1,000 owed for 2025. What moved it: total tax " +
+        "up $3,000, tax withheld down $1,000. Total tax was 10% of income in 2024, 13.3% in 2025.",
     );
   });
 });

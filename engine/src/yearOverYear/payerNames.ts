@@ -52,9 +52,14 @@ const joinInitials = (list: readonly string[]): string[] =>
 const isAccountNumber = (word: string): boolean =>
   /\d{4,}|^x{2,}\d+$/.test(word) && !/^(19|20)\d\d$/.test(word);
 
+/* What a row of Schedule B says of the income: "Marlow Keene & Co - US Treasury interest". */
+const KIND_OF_INCOME =
+  /\b(u\.?\s?s\.?|united states) (treasur(y|ies)|gov(ernmen)?t)\b|\b(interest|dividends?|obligations?|oid|tax-?exempt|taxable)\b/gi;
+
 /* The words that name a payer, once each, in printed order. */
 export function payerWords(name: string): string[] {
-  const spelled = name
+  const payer = name.replace(KIND_OF_INCOME, " ");
+  const spelled = (/[a-z]/i.test(payer) ? payer : name)
     .replace(/\bnational association\b/gi, "na")
     .replace(/\b(schedule )?k-?1\b|\b1120-?s\b|\b10(65|41)\b/gi, " ");
   const kept = joinInitials(plainWords(spelled))

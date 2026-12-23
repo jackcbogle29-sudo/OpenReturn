@@ -148,7 +148,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.farm": {
     title: "Farm income or loss",
-    asks: "Did you still farm in 2025?",
+    asks: "Did you still farm?",
     prior: ({ schedule1 }) => schedule1.line6,
     current: (now) => now.line("schedule-1.0.line.6"),
   },
@@ -198,7 +198,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.mortgage_interest": {
     title: "Home mortgage interest",
-    asks: "Was the loan sold or refinanced, so that a second Form 1098 is missing?",
+    asks: "Is a Form 1098 still missing (a loan that was sold or refinanced gives two), or was it paid off?",
     /* An ordinary payoff lowers it 2% to 5% a year. */
     drop: { share: 0.25, floor: 1000 },
     prior: ({ scheduleA }) => scheduleA.line8a,
@@ -208,7 +208,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.real_estate_tax": {
     title: "Property tax",
-    asks: "Is one of the two installments missing?",
+    asks: "Is a payment missing here, or did you pay less?",
     drop: { share: 0.25, floor: 1000 },
     prior: ({ scheduleA }) => scheduleA.line5b,
     current: ({ amount }) => amount(REAL_ESTATE_TAX),

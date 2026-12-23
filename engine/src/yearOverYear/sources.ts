@@ -9,7 +9,7 @@ import {
   isBusinessPropertySaleFactKey,
   type BusinessPropertySaleFactValue,
 } from "../facts/index.js";
-import { sum, sumOrBlank } from "../money.js";
+import { sum } from "../money.js";
 import { HALVED } from "./lines.js";
 import { isSameStreet, isShortForm, sameWords, yearOverYearSlug } from "./payerNames.js";
 import {
@@ -25,6 +25,7 @@ import {
   dropped,
   einsDiffer,
   type AmountKind,
+  type Drop,
   type LastYear,
   type Source,
   type ThisYear,
@@ -40,11 +41,12 @@ export interface SourcePair {
 /* A K-1, a rental or a business has many near-namesakes: a short form of its name is not enough. */
 const EXACT_NAME: ReadonlySet<SourceFamily> = new Set(["k1", "rental", "business"]);
 
-const isNamed = ({ family, words }: Source): boolean =>
-  family === "rental" ? words.some((word) => /^\d/.test(word)) : words.length > 0;
-
 const shortOf = (one: Source, other: Source): boolean =>
   !EXACT_NAME.has(one.family) && isShortForm(one.words, other.words);
+
+/* A source with no name is matched by its kind only: with two codes, the first three digits. */
+const canBeCounted = ({ family, code }: Source, now: Source): boolean =>
+  EXACT_NAME.has(family) && (!code || !now.code || code.slice(0, 3) === now.code.slice(0, 3));
 
 /* From the surest match to the least sure. Two different EINs never match. */
 const PASSES: ReadonlyArray<(last: Source, now: Source) => boolean> = [
@@ -52,9 +54,8 @@ const PASSES: ReadonlyArray<(last: Source, now: Source) => boolean> = [
   (last, now) => sameWords(last.words, now.words),
   (last, now) => last.family === "rental" && isSameStreet(last.words, now.words),
   shortOf,
-  /* A masked copy prints no name or address: such a source is only counted. */
-  (last, now) => EXACT_NAME.has(last.family) && !isNamed(last) && !isNamed(now),
-  (last, now) => EXACT_NAME.has(last.family) && !(isNamed(last) && isNamed(now)),
+  (last, now) => last.isUnnamed && now.isUnnamed && canBeCounted(last, now),
+  (last, now) => (last.isUnnamed || now.isUnnamed) && canBeCounted(last, now),
 ];
 
 /* One to one, within a family: a bank's Form 1099-INT and its mortgage do not match each other. */
@@ -93,17 +94,19 @@ function matchSources(
   return { pairs, fresh: [...open] };
 }
 
-const totalOf = ({ amounts }: Source): number | null =>
-  sumOrBlank(...Object.values(amounts)) ?? null;
+function totalOf({ amounts }: Source): number | null {
+  const all = Object.values(amounts).flat();
+  return all.length > 0 ? sum(...all) : null;
+}
 
 const PAID_FOR = { wages: "wages", retirement: "retirement payments", childcare: "child care" };
 
 /* "First Prairie Bank ($1,840 of interest)", "the rental property 1200 Maple Ave". */
 function inWords(source: Source): string {
-  const { family, name, amounts } = source;
-  if (family === "k1") return `${name} (a K-1)`;
-  if (family === "rental") return `the rental property ${name}`;
-  if (family === "business") return `the business ${name}`;
+  const { family, name, amounts, isUnnamed } = source;
+  if (family === "k1") return isUnnamed ? "a K-1" : `${name} (a K-1)`;
+  if (family === "rental") return isUnnamed ? "a rental property" : `the rental property ${name}`;
+  if (family === "business") return name ? `the business ${name}` : "a business";
   const kinds = family === "investment" ? Object.keys(amounts).join(" and ") : PAID_FOR[family];
   const total = totalOf(source);
   return `${name} (${total === null ? kinds : `${dollars(total)} of ${kinds}`})`;
@@ -119,11 +122,27 @@ const CAN_FALL: Partial<Record<SourceFamily, Array<[AmountKind, what: string, id
   wages: [["other", PAID_FOR.wages, "fell"]],
 };
 
-/* A second form of a payer can be missing: another account, or a second W-2 after a change of payroll. */
-const fellChanges = (id: string, { last, now }: SourcePair, year: number): Change[] =>
+/* Fewer forms than last year, and more is gone than interest rates explain. */
+const FORM_LESS: Drop = { share: 0.3, floor: 300 };
+
+/*
+ * A second form of a payer can be missing: another account, or the spouse's W-2 from one employer.
+ * Not when a new payer makes up for it: the job changed during the year, or the account moved.
+ */
+const fellChanges = (
+  id: string,
+  { last, now }: SourcePair,
+  fresh: readonly Source[],
+  year: number,
+): Change[] =>
   (CAN_FALL[last.family] ?? []).flatMap(([kind, what, idEnd]) => {
-    const [prior, current] = [last.amounts[kind] ?? 0, now?.amounts[kind] ?? 0];
-    if (!dropped(prior, current, HALVED)) return [];
+    const [before, after] = [last.amounts[kind] ?? [], now?.amounts[kind] ?? []];
+    const [prior, current] = [sum(...before), sum(...after)];
+    const elsewhere = fresh
+      .filter(({ family }) => family === last.family)
+      .flatMap(({ amounts }) => amounts[kind] ?? []);
+    const drop = before.length > after.length ? FORM_LESS : HALVED;
+    if (!dropped(prior, current + sum(...elsewhere), drop)) return [];
     const amounts = `${dollars(prior)} of ${what} in ${year}, ${dollars(current)} in ${year + 1}`;
     const ask = `${last.name} (${amounts})`;
     return [changeOf(`${id}.${idEnd}`, ask, { prior, current, group: "forms" })];
@@ -189,10 +208,15 @@ const buildingsSold = ({ scenario }: ThisYear): number =>
       (value as BusinessPropertySaleFactValue).kind === "section_1250",
   ).length;
 
-export function compareSources(last: LastYear, now: ThisYear): ComparedSources {
+/* isSplitYear: an account that the two divided pays each of them less, and no form of it is missing. */
+export function compareSources(
+  last: LastYear,
+  now: ThisYear,
+  isSplitYear: boolean,
+): ComparedSources {
   const { pairs, fresh } = matchSources(last.sources, now.sources);
-  const isNewEmployer = fresh.some(({ family }) => family === "wages");
-  const newJob = isNewEmployer && wagesOf(now.sources) >= wagesOf(last.sources);
+  const newJob =
+    fresh.some(({ family }) => family === "wages") && wagesOf(now.sources) >= wagesOf(last.sources);
   let unmatchedSales = buildingsSold(now);
 
   const checklist: ExpectedSource[] = [];
@@ -206,9 +230,7 @@ export function compareSources(last: LastYear, now: ThisYear): ComparedSources {
     const entry = { id, family, name: name || null, amount: prior, matchedTo: null, why: null };
     if (pair.now) {
       checklist.push({ ...entry, status: "in", matchedTo: pair.now.name || null });
-      /* After a change of job the old employer pays less, and the new W-2 explains it. */
-      const isExplained = family === "wages" && isNewEmployer;
-      if (!isExplained) changes.push(...fellChanges(id, pair, last.year));
+      if (!isSplitYear) changes.push(...fellChanges(id, pair, fresh, last.year));
       continue;
     }
     const isSold = family === "rental" && unmatchedSales-- > 0;

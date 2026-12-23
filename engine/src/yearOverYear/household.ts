@@ -27,15 +27,17 @@ export function jointSplit({ scenario: { facts, filing, filingInfo } }: ThisYear
   return [changeOf(JOINT_SPLIT_ITEM_ID, ask, { prior, when: "now", stake: Infinity })];
 }
 
-const firstWord = (name: string | undefined): string =>
-  (name ?? "").trim().toLowerCase().split(/[\s-]/)[0]!;
+/* The first name, and the last four digits of the number: a copy can mask the rest, and Kate can be Katherine. */
+function marksOf({ firstName, ssn }: { firstName?: string; ssn?: string }): string[] {
+  const name = (firstName ?? "").trim().toLowerCase().split(/[\s-]/)[0]!;
+  const digits = (ssn ?? "").replace(/\D/g, "").slice(-4);
+  return [name, ...(digits.length === 4 ? [digits] : [])];
+}
 
 function dependentsGone(last: LastYear, now: ThisYear): Change[] {
-  const here = getDependentFacts(now.scenario.facts).map(({ dependent }) =>
-    firstWord(dependent.firstName),
-  );
+  const here = getDependentFacts(now.scenario.facts).flatMap(({ dependent }) => marksOf(dependent));
   return (last.form1040.dependents ?? [])
-    .filter(({ firstName }) => firstName && !here.includes(firstWord(firstName)))
+    .filter((person) => person.firstName && !marksOf(person).some((mark) => here.includes(mark)))
     .map(({ firstName, lastName }) => {
       const name = [firstName, lastName].filter(Boolean).join(" ");
       const id = `household.dependent.${yearOverYearSlug("person", name)}`;

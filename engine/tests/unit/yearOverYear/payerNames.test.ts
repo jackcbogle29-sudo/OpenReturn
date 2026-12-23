@@ -18,6 +18,8 @@ describe("one payer, printed in two ways", () => {
     ["From K-1: Lakeview Partners Fund II LP", "Lakeview Partners Fund II LP", true],
     ["Harbor Ridge", "Harbor Ridge Brokerage Services LLC", true],
     ["MARLOW KEENE & CO INC #1234-5678", "Keene", true],
+    ["Marlow Keene & Co - U.S. Treasury interest", "Marlow Keene & Co", true],
+    ["U.S. Treasury", "US Department of the Treasury", true],
     /* A near namesake: accepted, since both rarely exist and a halved amount is still asked. */
     ["Prairie Bank", "First Prairie Bank", true],
     ["Lakeview Partners Fund I LP", "Lakeview Partners Fund II LP", false],
