@@ -14,7 +14,6 @@
  */
 
 import {
-  INHERITED,
   getForm1099SFacts,
   getRealEstateSaleFacts,
   isRealEstateSale,
@@ -29,7 +28,7 @@ import {
   type RealEstateSaleGap,
   type TradeFactValue,
 } from "../../facts/index.js";
-import { atLeast, atMost, sum } from "../../money.js";
+import { atLeast, atMost, roundDollars, sum } from "../../money.js";
 import { TAX_YEAR } from "../8824/lines.js";
 import { termOfDates } from "../8949/term.js";
 import { noDocumentSales, type DocumentSales } from "./distributionSales.js";
@@ -73,8 +72,8 @@ export interface RealEstateSales extends DocumentSales {
   /* Why each key of waitingFor does. */
   waits: RealEstateSaleWait[];
   unrecaptured1250: number;
-  /* The buyers' part of the real estate tax the sellers paid (Form 1099-S box 6). */
-  buyersTax: number;
+  /* The buyers' part of the real estate tax the sellers paid (Form 1099-S box 6), and the sales it is from. */
+  buyersTax: { amount: number; saleKeys: string[] };
   californiaGaps: string[];
   personalUse: PersonalUseGains;
 }
@@ -128,6 +127,26 @@ interface SaleContext {
   joint: boolean;
 }
 
+/*
+ * The amounts of the row in whole dollars, as it prints them, so that column (g)
+ * takes off exactly the excluded gain or the loss that is not deductible: "-0-"
+ * in column (h) for a gain excluded in full (irs-8949-inst-2025::sec::part-ii::b30).
+ */
+function inWholeDollars(proceeds: SaleProceeds, sale: RealEstateSaleFactValue) {
+  return {
+    proceeds: {
+      ...proceeds,
+      gross: roundDollars(proceeds.gross),
+      notTheirs: roundDollars(proceeds.notTheirs),
+    },
+    sale: {
+      ...sale,
+      basis: roundDollars(sale.basis),
+      sellingExpenses: roundDollars(sale.sellingExpenses ?? 0),
+    },
+  };
+}
+
 /* The sale, or what it lacks: an answer, or one that can be right. */
 function figure(
   { key, value: sale }: FactRow,
@@ -139,9 +158,10 @@ function figure(
   if (!isRealEstateSale(sale)) return { waits: whyNotRealEstateSale(sale) ?? "" };
   const waits = datesWait(sale) ?? short.get(key);
   if (waits !== undefined) return { waits };
-  const proceeds = proceedsOf(key, sale, forms, sales);
-  if ("waits" in proceeds) return proceeds;
-  const gain = sum(proceeds.gross, -(sale.sellingExpenses ?? 0), -sale.basis);
+  const stated = proceedsOf(key, sale, forms, sales);
+  if ("waits" in stated) return stated;
+  const { proceeds, sale: rounded } = inWholeDollars(stated, sale);
+  const gain = sum(proceeds.gross, -(rounded.sellingExpenses ?? 0), -rounded.basis);
   const home = homeOf(sale);
   const exclusion: HomeExclusion =
     home === undefined
@@ -150,9 +170,12 @@ function figure(
           acquired: isoOfSaleDate(sale.dateAcquired),
           sold: isoOfSaleDate(sale.dateSold) ?? "",
         });
-  return exclusion.kind === "waits"
-    ? { waits: exclusion.reason }
-    : { key, sale, proceeds, gain, exclusion };
+  if (exclusion.kind === "waits") return { waits: exclusion.reason };
+  const settled =
+    exclusion.kind === "excluded"
+      ? { ...exclusion, amount: roundDollars(exclusion.amount) }
+      : exclusion;
+  return { key, sale: rounded, proceeds, gain, exclusion: settled };
 }
 
 const REPEATED = `An earlier sale of ${TAX_YEAR} already excludes this person's gain, and this sale says that they excluded no gain on another home in the 2 years before: one of the two answers is wrong.`;
@@ -293,20 +316,39 @@ const waitFor = (out: RealEstateSales, key: string, reason: string): void => {
  * property held more than 1 year (for which you didn't make an entry in Part I
  * of Form 4797), figure the smaller of (a) the depreciation allowed or
  * allowable, or (b) the total gain for the sale"
- * (irs-1040sd-inst-2025::sec::line-12::b03). A main home's exclusion never takes
- * that part (homeExclusion.ts). The depreciation is straight line: any other is
- * a sale the engine cannot figure (other_depreciation).
+ * (irs-1040sd-inst-2025::sec::line-12::b03). The gain is what the exclusion
+ * leaves: it never takes the part from depreciation after May 6, 1997
+ * (homeExclusion.ts), and it can take the part from before. The depreciation is
+ * straight line: any other is a sale the engine cannot figure (other_depreciation).
+ *
+ * DECISION (2026-12-23, by the author, schedule-d-6): the depreciation part of a
+ * home's gain goes on Form 8949 and worksheet line 12, not on Form 4797. Text A:
+ * "Taylor must report the $27,000 depreciation on Form 4797"
+ * (irs-pub-523-2025::sec::business-or-rental-use-of-home::b06). Text B: line 12
+ * takes "unrecaptured section 1250 gain from the sale of a vacation home you
+ * previously used as a rental property but converted to personal use prior to
+ * the sale" (irs-1040sd-inst-2025::sec::line-12::b01). A home that was no rental
+ * or business property when it was sold is a capital asset, so the engine
+ * follows Schedule D.
  */
-function unrecaptured1250Of({ sale, gain }: FiguredSale): number {
-  const depreciation = homeOf(sale)?.depreciationAfterMay1997 ?? sale.depreciation ?? 0;
+function unrecaptured1250Of({ sale, gain, exclusion }: FiguredSale): number {
+  const home = homeOf(sale);
+  const depreciation =
+    home === undefined
+      ? sale.depreciation
+      : sum(home.depreciationAfterMay1997, home.depreciationBeforeMay1997);
   const isLongTerm = termOfDates(sale.dateAcquired, sale.dateSold) === "long";
-  return isLongTerm ? atLeast(0, atMost(depreciation, gain)) : 0;
+  const taxed = gain - (exclusion.kind === "excluded" ? exclusion.amount : 0);
+  return isLongTerm ? atLeast(0, atMost(depreciation ?? 0, taxed)) : 0;
 }
 
 function addSale(out: RealEstateSales, figured: FiguredSale, joint: boolean): void {
   const { key, sale, proceeds, gain, exclusion } = figured;
   out.unrecaptured1250 = sum(out.unrecaptured1250, unrecaptured1250Of(figured));
-  out.buyersTax = sum(out.buyersTax, proceeds.buyersTax);
+  if (proceeds.buyersTax > 0) {
+    out.buyersTax.amount = sum(out.buyersTax.amount, proceeds.buyersTax);
+    out.buyersTax.saleKeys.push(key);
+  }
   const excludedGain = exclusion.kind === "excluded" ? exclusion.amount : 0;
   const home = homeOf(sale);
   const california = home && californiaHomeGap(home, gain, joint, excludedGain);
@@ -329,7 +371,7 @@ export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): 
     unsupported: [],
     waits: [],
     unrecaptured1250: 0,
-    buyersTax: 0,
+    buyersTax: { amount: 0, saleKeys: [] },
     californiaGaps: [],
     personalUse: { shortTerm: 0, longTerm: 0 },
   };

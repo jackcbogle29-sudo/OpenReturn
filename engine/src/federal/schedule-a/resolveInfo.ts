@@ -5,7 +5,6 @@ import {
   MORTGAGE_CREDIT_KEYS,
   MORTGAGE_KEYS,
 } from "../../facts/index.js";
-import { atLeast } from "../../money.js";
 import {
   filingStatusOf,
   missingInputs,
@@ -32,7 +31,7 @@ import { line8Answers, line8bAnswers } from "./line8Inputs.js";
 import { stateIncomeTaxAnswers, stateLocalIncomeTaxPaid } from "./stateIncomeTax.js";
 
 /* The real estate tax the taxpayer paid in 2025, before a buyer's part that Form 1099-S box 6 shows. */
-const REAL_ESTATE_TAX = "state_local_tax.real_estate";
+export const REAL_ESTATE_TAX = "state_local_tax.real_estate";
 
 /*
  * Line 8a with Form 8396: the deductible interest less Form 8396 line 3
@@ -222,12 +221,19 @@ function giftFigures(inputs: ResolverInputs) {
  * estate tax, as shown in box 6" (irs-pub-523-2025::sec::reporting-deductions-related-to-your::b03;
  * irs-1040sa-inst-2025::sec::line-5b::b02). A rental's or a business's sale is
  * not in it: its tax is on Schedule E or C.
+ *
+ * "If you received a refund or rebate in 2025 of real estate taxes you paid in
+ * an earlier year, don't reduce your deduction by this amount" (line-5b::b03):
+ * the sale then states 0 as its part of box 6. A buyer's part above the tax
+ * paid in 2025 is such a refund, or the tax was stated without it, so the line
+ * waits for the sale (schedule-d/realEstateWaits.ts has the sentence).
  */
-function realEstateTaxes(inputs: ResolverInputs): number | undefined {
+function realEstateTaxes(inputs: ResolverInputs): { amount?: number; asks: string[] } {
   const paid = num(inputs, REAL_ESTATE_TAX);
-  if (paid === undefined) return undefined;
+  if (paid === undefined) return { asks: [] };
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
-  return atLeast(0, paid - saleDocuments(inputs.facts, joint).buyersRealEstateTax);
+  const { amount, saleKeys } = saleDocuments(inputs.facts, joint).buyersRealEstateTax;
+  return amount > paid ? { asks: saleKeys } : { amount: paid - amount, asks: [] };
 }
 
 export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInfo {
@@ -244,18 +250,21 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
   const credit = mortgageCreditReduction(inputs);
   const credited = lessMortgageCredit(deductiblePart(interestForm1098, mortgage.share), credit);
   const limitWaits = mortgage.share === undefined;
+  const taxes = realEstateTaxes(inputs);
   return {
     mustFile: { "schedule-a": resolution },
     /* The increased standard deduction prints no itemized line, so it asks none of their answers. */
     missingInputs: {
       "schedule-a":
-        increasedStandardDeduction === false ? itemizerAnswers(inputs, mortgage, credit) : [],
+        increasedStandardDeduction === false
+          ? [...itemizerAnswers(inputs, mortgage, credit), ...taxes.asks]
+          : [],
     },
     medicalDentalExpenses: num(inputs, "medical.expenses_total"),
     stateLocalIncomeTaxPaid: stateLocalIncomeTaxPaid(inputs),
     generalSalesTaxElection: decisionByKey.get(ELECT_GENERAL_SALES_TAX) as boolean | undefined,
     generalSalesTaxPaid: num(inputs, GENERAL_SALES_TAX),
-    realEstateTaxes: realEstateTaxes(inputs),
+    realEstateTaxes: taxes.amount,
     personalPropertyTaxes: num(inputs, "state_local_tax.personal_property"),
     mortgageInterestForm1098: credited.interest,
     mortgageLimitShare: mortgage.share,

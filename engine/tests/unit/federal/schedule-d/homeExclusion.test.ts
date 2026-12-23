@@ -5,10 +5,25 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { MainHomeExclusion, RealEstateSaleFactValue } from "../../../../src/facts/index.js";
+import type {
+  MainHomeExclusion,
+  RealEstateSaleFactValue,
+  TradeFactValue,
+} from "../../../../src/facts/index.js";
 import { homeExclusion, type HomeHeld } from "../../../../src/federal/schedule-d/homeExclusion.js";
+import { realEstateSales } from "../../../../src/federal/schedule-d/realEstateSales.js";
 import { saleDocuments } from "../../../../src/federal/schedule-d/saleDocuments.js";
-import { BASE_FORM, LINE_16, ROW, SALE_KEY, factRow, homeSale, run } from "./homeSaleHelpers.js";
+import { roundDollars } from "../../../../src/money.js";
+import {
+  BASE_FORM,
+  FORM_KEY,
+  LINE_16,
+  ROW,
+  SALE_KEY,
+  factRow,
+  homeSale,
+  run,
+} from "./homeSaleHelpers.js";
 
 const HELD = { acquired: "2020-01-01", sold: "2025-01-01" };
 const TESTS_MET: MainHomeExclusion = {
@@ -216,6 +231,17 @@ describe("depreciation on Schedule D line 19", () => {
     expect(home.value("schedule-d", LINE_19)).toBe(27000);
   });
 
+  it("depreciation before May 7, 1997 can be excluded; line 19 takes it from the gain that is taxed", () => {
+    const answers = { depreciationAfterMay1997: 20000, depreciationBeforeMay1997: 30000 };
+    const noExpenses = { form1099SKey: undefined, sellingExpenses: 0 };
+    const line12 = (gain: number) =>
+      worksheetLine12(homeSale(answers, { ...noExpenses, grossProceeds: gain, basis: 0 }));
+    // The joint limit is $500,000: 200,000, 40,000 and 20,000 of gain are taxed.
+    expect(line12(700000)).toBe(50000);
+    expect(line12(540000)).toBe(40000);
+    expect(line12(300000)).toBe(20000);
+  });
+
   it("a vacation home that was once rented: the smaller of the depreciation and the gain", () => {
     expect(worksheetLine12(lot({}))).toBe(40000);
     expect(worksheetLine12(lot({ basis: 675000 }))).toBe(25000);
@@ -233,5 +259,30 @@ describe("depreciation on Schedule D line 19", () => {
     expect(saleDocuments([factRow("capital_gains", SALE_KEY, sale)]).waitingFor).toEqual([
       SALE_KEY,
     ]);
+  });
+});
+
+/* irs-8949-inst-2025::sec::part-ii::b30: "-0-" in column (h) for a gain excluded in full. */
+describe("amounts with cents", () => {
+  /* Column (h) as Form 8949 prints it: (d) less (e), plus (g), each in whole dollars. */
+  const gainShown = (sale: RealEstateSaleFactValue, box2: number) => {
+    const facts = [
+      factRow("other", FORM_KEY, { ...BASE_FORM, box2 }),
+      factRow("capital_gains", SALE_KEY, sale),
+    ];
+    const row = realEstateSales(facts, true).rows[0].value as TradeFactValue;
+    const [proceeds, basis, adjustment] = [row.proceeds, row.costBasis, row.adjustmentAmount].map(
+      (amount) => roundDollars(amount ?? 0),
+    );
+    return proceeds - basis + adjustment;
+  };
+
+  it("column (h) is 0 for a gain excluded in full and for a loss that is not deductible", () => {
+    for (const cents of [0.1, 0.3, 0.4, 0.5, 0.6, 0.9]) {
+      const costs = { basis: 549999 + cents, sellingExpenses: 1000 + 0.7 * cents };
+      expect(gainShown(homeSale({}, costs), 900000.4)).toBe(0);
+      expect(gainShown(homeSale({}, costs), 400000.4)).toBe(0);
+      expect(gainShown(homeSale({ depreciationAfterMay1997: 20000 }, costs), 900000.4)).toBe(20000);
+    }
   });
 });
