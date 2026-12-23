@@ -24,7 +24,7 @@ import { form4797Receipt, type Form4797Receipt } from "../8824/receivers.js";
 import { resolve8824Info } from "../8824/resolveInfo.js";
 import { qofSection1231GapOf } from "../8997/resolveInfo.js";
 import { describeItem, entityTitle, passThroughEntitiesOnReturn } from "../passThrough/items.js";
-import { rentalsWithOpenDisposal } from "../rentals/entireSale.js";
+import { isSoldWhole, rentalsWithOpenDisposal } from "../rentals/entireSale.js";
 import { booleanFact, isPassiveActivity, spousePropertiesOnReturn } from "../rentals/passive.js";
 import {
   NO_ACTIVITY,
@@ -103,10 +103,11 @@ const LINE_7_GAIN_GAP =
   "A passive rental's loss on line 2 goes on Form 4797 only as Form 8582 allows it (passiveLimit.ts), and with less of it allowed line 7 can be a gain, which goes to Schedule D line 11 (irs-4797-inst-2025::sec::line-7::b01). Schedule D, the line 8 answer and the Unrecaptured Section 1250 Gain Worksheet read Form 4797's lines before Form 8582 allocates the loss, so lines 7 to 18b are a gap.";
 
 /*
- * The rentals on the return that are, or may be, passive activities (Form 8582
- * Parts IV and V); `certain` keeps only the ones that are.
+ * The rentals on the return whose losses Form 8582 can limit: they are, or may
+ * be, passive activities (Parts IV and V), and were not sold whole; `certain`
+ * keeps only the ones that are passive.
  */
-function passiveRentalKeys(inputs: ResolverInputs, joint: boolean, certain = false): Set<string> {
+function limitedRentalKeys(inputs: ResolverInputs, joint: boolean, certain = false): Set<string> {
   const professional = booleanFact(inputs.factByKey.get(RENTAL_KEYS.realEstateProfessional));
   const passive = (value: Parameters<typeof isPassiveActivity>[0]) => {
     const answer = isPassiveActivity(value, professional);
@@ -114,7 +115,7 @@ function passiveRentalKeys(inputs: ResolverInputs, joint: boolean, certain = fal
   };
   return new Set(
     rentalsOnReturn(inputs.facts, joint)
-      .properties.filter((each) => passive(each.value))
+      .properties.filter((each) => passive(each.value) && !isSoldWhole(each.value))
       .map((each) => each.key),
   );
 }
@@ -130,7 +131,7 @@ function activityLimitGap(
   return (
     atRiskGap(inputs, joint, placed, activities) ??
     passiveActivityGap(inputs, joint, placed, activities, {
-      passive: passiveRentalKeys(inputs, joint, true),
+      passive: limitedRentalKeys(inputs, joint, true),
       form8582Files: resolve8582Info(inputs).mustFile?.["form-8582"]?.value === true,
     })
   );
@@ -160,7 +161,7 @@ function passiveLimitOf(
   if (!placed.some(isLossRow)) return {};
   if (resolve8582Info(inputs).mustFile?.["form-8582"]?.value !== true) return {};
   const losing = (index: number) => isLossRow(placed[index]);
-  const rentals = passiveRentalKeys(inputs, joint);
+  const rentals = limitedRentalKeys(inputs, joint);
   const limited = activities.map((each, index) =>
     losing(index) && each !== undefined && rentals.has(each) ? each : undefined,
   );

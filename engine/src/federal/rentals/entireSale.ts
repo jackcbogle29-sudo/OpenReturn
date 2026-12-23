@@ -17,6 +17,7 @@ import {
   readBusinessPropertySaleFacts,
   readInstallmentSaleFacts,
   readLikeKindExchangeFacts,
+  rentalsOnReturn,
   type RentalFactValue,
 } from "../../facts/index.js";
 import { TAX_YEAR, yearOf } from "../8824/lines.js";
@@ -25,6 +26,24 @@ type FactRow = { key: string; value: unknown; category: string };
 type Rental = { key: string; value: RentalFactValue };
 
 const REAL_PROPERTY = new Set(["section_1250", "land"]);
+
+/*
+ * All of the rental was sold to someone unrelated, so no loss of it is limited,
+ * a building sold below its basis beside land sold above it too: an overall loss
+ * is "not from a passive activity" (usc-26-2025::sec::s469::g-1), "allowed in
+ * full" (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01),
+ * and with an overall gain its own gains take its losses.
+ */
+export const isSoldWhole = (rental: Pick<RentalFactValue, "disposedOfEntirely">): boolean =>
+  rental.disposedOfEntirely === true;
+
+/* The propertyId of each rental that was sold whole. */
+export const rentalsSoldWhole = (facts: ReadonlyArray<FactRow>): Set<string> =>
+  new Set(
+    rentalsOnReturn(facts, true)
+      .properties.filter(({ value }) => isSoldWhole(value))
+      .map(({ key }) => key.slice(makeRentalFactKey("").length)),
+  );
 
 /* The rentals whose building or land was sold and that do not say whether all of the rental was (disposedOfEntirely). */
 export function rentalsWithOpenDisposal(

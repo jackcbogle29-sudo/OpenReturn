@@ -166,9 +166,13 @@ default changes a dollar amount.
 
 - Source: decision 3801-2. A gain on Form 4797 or Schedule D-1 is a current
   year gain of the activity, column (a).
-- Not now, each a gap: a sale at a loss (Schedule D-1 would take the allowed
-  part from Part IX), and an entire disposition whose losses are more than its
-  gain. That overall loss stays off the form and is allowed in full
+- Done: a rental sold whole with an overall gain takes a loss on one part (the
+  building) beside the gain on another (the land), since no loss of it is limited
+  (`usc-26-2025::sec::s469::g-1`; `federal/rentals/entireSale.ts` isSoldWhole).
+- Not now, each a gap: a sale at a loss when a part of the rental was kept
+  (Schedule D-1 would take the allowed part from Part IX), and an entire
+  disposition whose losses are more than its gain. That overall loss stays off
+  the form and is allowed in full
   (`irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01`),
   so the adjustment worksheet's column (c) would take the carried loss with no
   row in Parts IV and V.

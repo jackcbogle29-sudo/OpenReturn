@@ -5,7 +5,8 @@
  * reported on form FTB 3801 ... to offset losses, if any, from other passive
  * activities" (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07). FTB 3801
  * takes a rental's gain (3801/rentalSales.ts). It takes no loss on property
- * sold, and no passive business, so those cannot be placed while it files.
+ * sold, and no passive business, so those cannot be placed while it files. The
+ * sales here leave out a rental sold whole: none of its losses is limited.
  */
 
 import {

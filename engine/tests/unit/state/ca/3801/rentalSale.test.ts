@@ -47,6 +47,14 @@ const soldAt = (
     return { ...fact, value: { ...(fact.value as object), ...changes } };
   });
 
+/* The rental was not sold whole: he keeps a part of it. */
+const inPart = (facts: TaxFactRow[]): TaxFactRow[] =>
+  facts.map((fact) =>
+    fact.key === RENTAL.key
+      ? { ...fact, value: { ...(fact.value as object), disposedOfEntirely: false } }
+      : fact,
+  );
+
 /* A second rental with a $50,000 loss; a manager does everything unless he takes part. */
 const cabin = (activeParticipation: boolean): TaxFactRow[] => {
   const value: RentalFactValue = {
@@ -89,9 +97,13 @@ function run(facts: TaxFactRow[]) {
 const LINE_5 = "0.line.b5_additions";
 
 describe("a rental sold at a gain", () => {
-  it("offsets another rental's loss on FTB 3801 as on Form 8582", () => {
+  // The same $40,000: all of it gain, or a building below its basis and land above it.
+  it.each([
+    [30000, 10000],
+    [-30000, 70000],
+  ])("offsets another rental's loss on FTB 3801 as on Form 8582 (%d and %d)", (one, other) => {
     // Line 2d: a $50,000 loss. Line 3: 40,000 - 25,000 - 50,000; no allowance without active participation.
-    const { value, files, pending } = run([...soldAt(30000, 10000), ...cabin(false)]);
+    const { value, files, pending } = run([...soldAt(one, other), ...cabin(false)]);
     expect(value("form-3801", "0.line.1d_rental_real_estate_combined")).toBe(15000);
     expect(value("form-3801", "0.line.3_total_passive_income_or_loss")).toBe(-35000);
     expect(value("form-3801", "2.part8.row1_col_b_unallowed_loss")).toBe(35000);
@@ -123,6 +135,61 @@ describe("a rental sold at a gain", () => {
   });
 });
 
+/*
+ * usc-26-2025::sec::s469::g-1: he sold all of it to a stranger, so the building's
+ * $30,000 loss is allowed in full beside the land's $70,000 gain. The year's
+ * loss is $5,000 and the carried one $20,000. By hand:
+ * - AGI 200,000 + 40,000 - 25,000 = 215,000, taxable 199,250; tax 31,067 on
+ *   159,250 of ordinary income and 6,000 on the gain; 570 of net investment
+ *   income tax on 15,000.
+ * - California: taxable 209,294; tax 15,903 less the credit of 153.
+ */
+describe("a rental sold whole, the building at a loss and the land at a gain", () => {
+  it("files Form 4797, Form 8582 and Schedule D with both in full, and California agrees", () => {
+    const { value, files, pending } = run(soldAt(-30000, 70000));
+    expect(value("form-4797", "0.line.7_net_section_1231_gain_loss")).toBe(40000);
+    expect(value("form-8582", "0.part4.row_1_col_a_net_income")).toBe(40000);
+    expect(value("form-8582", "0.part4.row_1_col_b_net_loss")).toBe(5000);
+    expect(value("form-8582", "0.part4.row_1_col_c_unallowed_loss")).toBe(20000);
+    expect(value("schedule-d", "1.line.16_combined_gain_loss")).toBe(40000);
+    expect(value("schedule-d", "1.line.19_unrecaptured_sec1250_gain") ?? 0).toBe(0);
+    expect(value("schedule-e", "0.line.26_total_income_or_loss")).toBe(-25000);
+    expect(value("form-1040", "line.11a")).toBe(215000);
+    expect(value("form-1040", "line.24")).toBe(31067 + 6000 + 570);
+    expect(files("schedule-d-1")).toBe(false);
+    expect(value("form-540", "line.17_ca_agi")).toBe(215000);
+    expect(value("form-540", "line.64_total_tax")).toBe(15750);
+    expect(pending).toEqual([]);
+  });
+
+  it("Schedule D-1 takes the larger California loss in full", () => {
+    // $10,000 less California depreciation: a $40,000 loss on the building.
+    const { value, files } = run(soldAt(-30000, 70000, { californiaDepreciationAllowed: 90000 }));
+    expect(files("schedule-d-1")).toBe(true);
+    expect(value("form-540", "line.17_ca_agi")).toBe(205000);
+  });
+
+  it("the sale's loss is not counted again on Schedule E when other income covers it", () => {
+    // Rents of $60,000 more: 55,000 of income, less 20,000 carried and a net loss of 10,000 on the sale.
+    const facts = soldAt(-30000, 20000).map((fact) => {
+      const { rentsReceived = 0, ...rental } = fact.value as RentalFactValue;
+      return fact.key === RENTAL.key
+        ? { ...fact, value: { ...rental, rentsReceived: rentsReceived + 60000 } }
+        : fact;
+    });
+    const { value } = run(facts);
+    expect(value("form-1040", "line.11a")).toBe(225000);
+    expect(value("form-540", "line.17_ca_agi")).toBe(225000);
+  });
+
+  it("is a gap when a part of the rental was kept: Form 8582 decides on the loss", () => {
+    const { reason } = run(inPart(soldAt(-30000, 70000)));
+    expect(reason("form-4797", "0.line.7_net_section_1231_gain_loss")).toContain(
+      "only as Form 8582 allows it",
+    );
+  });
+});
+
 describe("what FTB 3801 does not place", () => {
   it("an overall loss on an entire disposition is a gap", () => {
     // The gains are $20,000 and the losses $25,000.
@@ -131,16 +198,18 @@ describe("what FTB 3801 does not place", () => {
     expect(reason("form-540", "line.17_ca_agi")).toBeDefined();
   });
 
-  it("a sale at a loss is a gap on Schedule D-1", () => {
-    const { reason, files } = run(soldAt(-10000, 60000));
+  it("a sale at a loss is a gap on Schedule D-1 when a part of the rental was kept", () => {
+    const { reason, files } = run(inPart(soldAt(-10000, 60000)));
     expect(files("schedule-d-1")).toBe(true);
     expect(reason("form-540", "line.17_ca_agi")).toBeDefined();
   });
 
-  it("gives no gain for a rental with any sale at a loss", () => {
+  it("gives no gain for a rental with any sale at a loss, unless it was sold whole", () => {
     const gains = californiaRentalGains(base.facts);
     expect(gains.amounts).toEqual([{ key: RENTAL.key, ordinary: 0, total: 344000 }]);
-    expect(californiaRentalGains(soldAt(-10000, 60000)).amounts).toEqual([]);
+    const atALoss = soldAt(-10000, 60000);
+    expect(californiaRentalGains(inPart(atALoss)).amounts).toEqual([]);
+    expect(californiaRentalGains(atALoss).amounts[0]?.total).toBe(50000);
     expect(californiaRentalGains(base.facts.filter((fact) => !isSale(fact))).amounts).toEqual([]);
   });
 });

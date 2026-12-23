@@ -192,6 +192,8 @@ default the engine applies, and whether the default can change a dollar amount.
     - Gap: the allowed loss could turn line 7 into a gain (another Part I gain
       on the return). Schedule D line 11, the line 8 answer and the section
       1250 worksheet read the resolver's lines, so lines 7–18b are a gap then.
+      Not for a rental sold whole to someone unrelated: its losses are allowed
+      in full (`usc-26-2025::sec::s469::g-1`; `rentals/entireSale.ts` isSoldWhole).
     - Gap: Form 8582 line 6 with a passive rental's Form 4797 amount
       (`8582/magiGap.ts`) reaches lines 7–18b through Form 8582 line 9.
     - Gap: a Schedule C business the owner did not materially participate in,

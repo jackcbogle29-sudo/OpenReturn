@@ -23,24 +23,28 @@ import {
 } from "../../../facts/index.js";
 import type { Form4797Activities } from "../../../federal/4797/activities.js";
 import { saleAmounts } from "../../../federal/4797/saleAmount.js";
+import { rentalsSoldWhole } from "../../../federal/rentals/entireSale.js";
 import { sum } from "../../../money.js";
 import { californiaSale } from "../schedule-d-1/california.js";
 
 /*
  * Each rental's gain in California amounts, in the shape that Form 8582's rows
- * take (federal/8582/activities.ts reads each total). A rental with a sale at a
- * loss, or one that cannot be figured, is not here: how much of a loss is
- * allowed on Schedule D-1 is not modeled (schedule-d-1/passive.ts).
+ * take (federal/8582/activities.ts reads each total). A rental with a sale that
+ * cannot be figured is not here, nor one with a sale at a loss: how much of the
+ * loss is allowed on Schedule D-1 is not modeled (schedule-d-1/passive.ts). A
+ * rental sold whole is here with its net gain or loss, since none of its losses
+ * is limited.
  */
 export function californiaRentalGains(
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>,
 ): Form4797Activities {
   const amounts = saleAmounts(facts, californiaSale);
+  const soldWhole = rentalsSoldWhole(facts);
   const gainOf = (sale: BusinessPropertySaleFact): number | undefined => {
     const amount = amounts.get(sale.key);
-    return amount && "gainOrLoss" in amount && amount.gainOrLoss >= 0
-      ? amount.gainOrLoss
-      : undefined;
+    if (amount === undefined || "gap" in amount) return undefined;
+    const isAllowed = amount.gainOrLoss >= 0 || soldWhole.has(sale.value.rentalId ?? "");
+    return isAllowed ? amount.gainOrLoss : undefined;
   };
   const sales = readBusinessPropertySaleFacts(facts).sales.filter(
     (sale) => sale.value.rentalId !== undefined,
