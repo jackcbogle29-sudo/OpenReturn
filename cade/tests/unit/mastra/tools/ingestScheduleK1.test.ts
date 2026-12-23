@@ -151,6 +151,10 @@ describe("ingest-schedule-k1", () => {
   });
 
   it("spells a box and a code the way the box tables do", () => {
+    /* A K-1 marks a code that has a statement with an asterisk. */
+    expect(boxCodeOf("B*")).toBe("B");
+    expect(boxCodeOf("*")).toBeUndefined();
+    expect(boxLabelOf("14*")).toBe("14");
     expect(boxLabelOf(" Box 4A ")).toBe("4a");
     expect(boxLabelOf("17")).toBe("17");
     expect(boxCodeOf(" zz")).toBe("ZZ");

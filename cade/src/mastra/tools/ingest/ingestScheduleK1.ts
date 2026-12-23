@@ -30,13 +30,17 @@ const BOX_WORD = "box";
 
 /* "Box 4A " as printed is the box tables' "4a". */
 export function boxLabelOf(printed: string): string {
-  const text = printed.trim().toLowerCase();
+  const text = printed.replaceAll("*", "").trim().toLowerCase();
   return text.startsWith(BOX_WORD) ? text.slice(BOX_WORD.length).trim() : text;
 }
 
-/* " zz" is "ZZ"; an empty code is no code. */
+/*
+ * " zz" is "ZZ"; an empty code is no code. The asterisk that says a statement is
+ * attached is no part of it: "will enter an asterisk (*) after the code"
+ * (irs-1041k1-inst-2025::sec::part-iii-beneficiary-s-share-of-current-year::b02).
+ */
 export function boxCodeOf(printed: string | undefined): string | undefined {
-  const code = printed?.trim().toUpperCase();
+  const code = printed?.replaceAll("*", "").trim().toUpperCase();
   return code ? code : undefined;
 }
 
@@ -235,7 +239,7 @@ export const ingestScheduleK1 = createTool({
   id: "ingest-schedule-k1",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). To add a statement's amount or correct a box later, call again with onlyChanges true; for an amended K-1, the whole K-1 with corrects true. Writes one fact under category 'k1'. Returns the entityId for record-k1-holding, the questions this K-1 still needs (openQuestions) and what the return cannot take (notHandled).",
+    "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). To add a statement's amount or correct a box later, call again with onlyChanges true; for an amended K-1, the whole K-1 with corrects true. Writes one fact under category 'k1'. Returns the entityId for record-k1-holding, the questions this K-1 still needs (openQuestions) what the return cannot take (notHandled), and the lines of other forms it leaves blank (partsNotHandled).",
   inputSchema: ingestScheduleK1Input,
   outputSchema: z.object({
     factKey: z.string(),
