@@ -146,7 +146,7 @@ describe("a joint return last year and a single one this year", () => {
     expect(readyToFile(pendingInputs(notDivided))).toBe(true);
     expect(asked(notDivided)).toEqual([]);
     expect(priorYearWorkpaper(notDivided).warnings.join()).toContain(
-      "a CPA must divide them: $9,000 (2024 Form 1040 line 36)",
+      "a CPA must divide them: the 2024 federal tax",
     );
 
     const stated = shares.map((key) => ({ ...own[0]!, id: key, category: "other", key, value: 0 }));

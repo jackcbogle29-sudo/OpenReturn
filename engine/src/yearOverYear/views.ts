@@ -28,7 +28,7 @@ import { addressWords, payerWords, sameWords } from "./payerNames.js";
 import type { ComparedScenario, PayerList, SourceFamily } from "./types.js";
 
 /* Interest and dividends stay apart: a broker's dividends can stop while its interest goes on. */
-export type AmountKind = "interest" | "dividends" | "other";
+type AmountKind = "interest" | "dividends" | "other";
 
 export interface Source {
   family: SourceFamily;
@@ -45,14 +45,16 @@ export interface Source {
   depreciation?: number;
 }
 
+/* A form that last year's return does not have is empty. */
 export interface LastYear {
   year: number;
-  form1040?: PriorYearForm1040FactValue;
-  schedule1?: PriorYearSchedule1FactValue;
-  schedule3?: PriorYearSchedule3FactValue;
-  scheduleA?: PriorYearScheduleAFactValue;
-  form540?: PriorYearForm540FactValue;
-  recurring?: PriorYearRecurringSourcesFactValue;
+  form1040: Partial<Omit<PriorYearForm1040FactValue, "lines">>;
+  lines: PriorYearForm1040FactValue["lines"];
+  schedule1: Partial<PriorYearSchedule1FactValue>;
+  schedule3: Partial<PriorYearSchedule3FactValue>;
+  scheduleA: Partial<PriorYearScheduleAFactValue>;
+  form540: PriorYearForm540FactValue["lines"];
+  recurring: Partial<PriorYearRecurringSourcesFactValue>;
   sources: Source[];
 }
 
@@ -72,18 +74,21 @@ export interface ThisYear {
 const NOT_A_PAYER =
   /^\s*(see|less|sub-?total|total|attached|various|nominee|statement|accrued|amortiz\w*|form 8814)\b/i;
 
-const digitsOf = (ein: string | undefined): string | undefined => {
-  const digits = ein?.replace(/\D/g, "");
-  return digits?.length === 9 ? digits : undefined;
-};
-
 function source(
   family: SourceFamily,
-  name: string,
+  printedName: string | undefined,
   rest: Partial<Omit<Source, "family" | "name" | "words">> = {},
 ): Source {
-  const words = family === "rental" ? addressWords(name) : payerWords(name);
-  return { amounts: {}, ...rest, family, name: name.trim(), words, ein: digitsOf(rest.ein) };
+  const name = (printedName ?? "").trim();
+  const digits = rest.ein?.replace(/\D/g, "");
+  return {
+    amounts: {},
+    ...rest,
+    family,
+    name,
+    words: family === "rental" ? addressWords(name) : payerWords(name),
+    ein: digits?.length === 9 ? digits : undefined,
+  };
 }
 
 /* Rows of one payer are one source: two accounts at a bank, or several pages about one K-1. */
@@ -119,39 +124,41 @@ function onePerPayer(sources: readonly Source[]): Source[] {
 }
 
 function lastYearsSources(
-  recurring: PriorYearRecurringSourcesFactValue | undefined,
-  entities: PriorYearEntityCarryoversFactValue | undefined,
+  recurring: LastYear["recurring"],
+  { k1s = [], rentals = [], businesses = [] }: Partial<PriorYearEntityCarryoversFactValue>,
 ): Source[] {
-  const of = (family: SourceFamily, kind: AmountKind, payers: PriorYearPayer[] | undefined) =>
-    (payers ?? [])
+  const of = (family: SourceFamily, kind: AmountKind, payers: PriorYearPayer[] = []) =>
+    payers.map((payer) => {
       /* A return read before the amounts were kept lists bare names. */
-      .map((payer): PriorYearPayer => (typeof payer === "string" ? { name: payer } : payer))
-      .map(({ name, ein, amount }) => source(family, name, { ein, amounts: { [kind]: amount } }));
-  const k1s = (entities?.k1s ?? []).map((k1) =>
-    source("k1", k1.entityName, {
-      ein: k1.ein,
-      endedLastYear: k1.finalInPriorYear,
-      passiveLoss: k1.suspendedPassiveLoss,
+      const { name, ein, amount }: PriorYearPayer =
+        typeof payer === "string" ? { name: payer } : payer;
+      return source(family, name, { ein, amounts: { [kind]: amount } });
+    });
+  const partnerships = k1s.map(({ entityName, ein, finalInPriorYear, suspendedPassiveLoss }) =>
+    source("k1", entityName, {
+      ein,
+      endedLastYear: finalInPriorYear,
+      passiveLoss: suspendedPassiveLoss,
     }),
   );
   /* A Schedule B row with a K-1's name is that K-1's income. */
   const isPayer = ({ name, words }: Source) =>
-    !NOT_A_PAYER.test(name) && !k1s.some((k1) => sameWords(k1.words, words));
+    !NOT_A_PAYER.test(name) && !partnerships.some((k1) => sameWords(k1.words, words));
   return onePerPayer([
-    ...of("wages", "other", recurring?.w2Employers),
-    ...of("investment", "interest", recurring?.interestPayers).filter(isPayer),
-    ...of("investment", "dividends", recurring?.dividendPayers).filter(isPayer),
-    ...k1s,
-    ...of("retirement", "other", recurring?.retirementPayers),
-    ...of("childcare", "other", recurring?.childcareProviders),
-    ...(entities?.rentals ?? []).map((rental) =>
-      source("rental", rental.address ?? rental.description, {
-        passiveLoss: rental.suspendedPassiveLoss,
-        depreciation: rental.priorYearDepreciation,
+    ...of("wages", "other", recurring.w2Employers),
+    ...of("investment", "interest", recurring.interestPayers).filter(isPayer),
+    ...of("investment", "dividends", recurring.dividendPayers).filter(isPayer),
+    ...partnerships,
+    ...of("retirement", "other", recurring.retirementPayers),
+    ...of("childcare", "other", recurring.childcareProviders),
+    ...rentals.map(({ address, description, suspendedPassiveLoss, priorYearDepreciation }) =>
+      source("rental", address ?? description, {
+        passiveLoss: suspendedPassiveLoss,
+        depreciation: priorYearDepreciation,
       }),
     ),
-    ...(entities?.businesses ?? []).map(({ name, principalBusiness, ein }) =>
-      source("business", name || (principalBusiness ?? ""), { ein }),
+    ...businesses.map(({ name, principalBusiness, ein }) =>
+      source("business", name || principalBusiness, { ein }),
     ),
   ]);
 }
@@ -160,8 +167,8 @@ function thisYearsSources({ facts, filingInfo }: ComparedScenario): Source[] {
   const values = <Value>(isKind: (key: string) => boolean) =>
     facts.filter((fact) => isKind(fact.key)).map((fact) => fact.value as Value);
   /* The rows of this year's Schedule B, in dollars and with each K-1's. */
-  const scheduleB = (kind: AmountKind, payers: typeof filingInfo.interestPayers) =>
-    (payers ?? [])
+  const scheduleB = (kind: AmountKind, payers: typeof filingInfo.interestPayers = []) =>
+    payers
       .filter((row) => !row.subtracted && !NOT_A_PAYER.test(row.payerName))
       .map((row) => source("investment", row.payerName, { amounts: { [kind]: row.amount } }));
   const { holdings } = readK1HoldingFacts(facts);
@@ -184,7 +191,7 @@ function thisYearsSources({ facts, filingInfo }: ComparedScenario): Source[] {
       source("childcare", provider.name, { amounts: { other: provider.amountPaid } }),
     ),
     ...values<RentalFactValue>(isRentalFactKey).map((rental) =>
-      source("rental", rental.address?.street ?? "", {
+      source("rental", rental.address?.street, {
         passiveLoss: rental.priorYearUnallowedLoss,
         /* The Form 4562 answers settle it like a stated amount. */
         depreciation: rental.depreciation ? 0 : rental.expenses?.depreciationOrDepletion,
@@ -199,61 +206,55 @@ function thisYearsSources({ facts, filingInfo }: ComparedScenario): Source[] {
 /* Undefined when no return is on file for last year. */
 export function readLastYear({ facts }: ComparedScenario): LastYear | undefined {
   const byKey = new Map(facts.map((fact) => [fact.key, fact.value]));
-  const form1040 = byKey.get(LAST.form1040) as LastYear["form1040"];
-  const form540 = byKey.get(LAST.form540) as LastYear["form540"];
-  const year = form1040?.returnYear ?? form540?.returnYear;
+  const stored = <Form>(key: string) => (byKey.get(key) ?? {}) as Partial<Form>;
+  const { lines = {}, ...form1040 } = stored<PriorYearForm1040FactValue>(LAST.form1040);
+  const form540 = stored<PriorYearForm540FactValue>(LAST.form540);
+  const year = form1040.returnYear ?? form540.returnYear;
   if (year === undefined) return undefined;
-  const recurring = byKey.get(LAST.recurringSources) as LastYear["recurring"];
-  const entities = byKey.get(LAST.entityCarryovers) as
-    PriorYearEntityCarryoversFactValue | undefined;
+  const recurring = stored<PriorYearRecurringSourcesFactValue>(LAST.recurringSources);
   return {
     year,
     form1040,
-    form540,
-    schedule1: byKey.get(LAST.schedule1) as LastYear["schedule1"],
-    schedule3: byKey.get(LAST.schedule3) as LastYear["schedule3"],
-    scheduleA: byKey.get(LAST.scheduleA) as LastYear["scheduleA"],
+    lines,
+    form540: form540.lines ?? {},
+    schedule1: stored(LAST.schedule1),
+    schedule3: stored(LAST.schedule3),
+    scheduleA: stored(LAST.scheduleA),
     recurring,
-    sources: lastYearsSources(recurring, entities),
+    sources: lastYearsSources(recurring, stored(LAST.entityCarryovers)),
   };
 }
 
 export function readThisYear(scenario: ComparedScenario): ThisYear {
-  const byKey = new Map(scenario.facts.map((fact) => [fact.key, fact.value]));
+  const { facts, forms } = scenario;
+  const byKey = new Map(facts.map((fact) => [fact.key, fact.value]));
   return {
     scenario,
     sources: thisYearsSources(scenario),
     fact: (key) => byKey.get(key),
     amount: (key) => numberOrBlank(byKey.get(key)),
     line: (fieldId) => {
-      const fields = scenario.forms.get(fieldId.split(".")[0]!)?.fields;
+      const fields = forms.get(fieldId.split(".")[0]!)?.fields;
       const result = fields?.find((field) => field.fieldId === fieldId)?.result;
       return result?.ok ? numberOrBlank(result.value) : undefined;
     },
-    stated: (...keysOrPrefixes) =>
-      scenario.facts.some(({ key }) =>
-        keysOrPrefixes.some((wanted) =>
-          wanted.endsWith(".") ? key.startsWith(wanted) : key === wanted,
-        ),
+    stated: (...wanted) =>
+      facts.some(({ key }) =>
+        wanted.some((start) => (start.endsWith(".") ? key.startsWith(start) : key === start)),
       ),
   };
 }
 
-/*
- * Last year's return names who paid the income: the payers listed add up to
- * nearly the whole line. Schedule B is required only above $1,500, and Form
- * 1040 names no employer, so often nobody is named.
- */
-export function payersNamed(last: LastYear, list: PayerList): boolean {
-  const lines = last.form1040?.lines;
-  const total = {
-    w2Employers: lines?.line1z,
-    interestPayers: lines?.line2b,
-    dividendPayers: lines?.line3b,
-    retirementPayers: sum(lines?.line4b, lines?.line5b),
+/* What a list of last year's payers adds up to, and the income of its Form 1040 lines. */
+export function namedIncome({ lines, recurring }: LastYear, list: PayerList) {
+  const whole = {
+    w2Employers: lines.line1z,
+    interestPayers: lines.line2b,
+    dividendPayers: lines.line3b,
+    retirementPayers: sum(lines.line4b, lines.line5b),
   }[list];
-  const payers = last.recurring?.[list] ?? [];
-  return payers.length > 0 && sum(...payers.map(({ amount }) => amount)) >= 0.8 * (total ?? 0);
+  const named = sum(...(recurring[list] ?? []).map(({ amount }) => amount));
+  return { named, whole: whole ?? 0 };
 }
 
 export interface Drop {

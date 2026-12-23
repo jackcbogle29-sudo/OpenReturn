@@ -8,108 +8,109 @@
 import { makeYearOverYearAnswerKey, type YearOverYearAnswerFactValue } from "../facts/index.js";
 import { sum } from "../money.js";
 import { pendingInputs, readyToFile } from "../pendingInputs.js";
-import { isSplitYear } from "../worksheets/priorYear/index.js";
+import { filersChange, isSplit } from "../worksheets/priorYear/index.js";
 import { compareCarryovers } from "./carryovers.js";
 import { compareHousehold, jointSplit } from "./household.js";
-import { compareLines, type ComparedLines } from "./lines.js";
+import { compareLines } from "./lines.js";
 import { explainedChanges } from "./notes.js";
-import { compareSources, type ComparedSources } from "./sources.js";
-import type { Change, ComparedScenario, Group, Note, YearOverYear } from "./types.js";
-import { readLastYear, readThisYear, type LastYear } from "./views.js";
+import { compareSources } from "./sources.js";
+import {
+  dollars,
+  listed,
+  type Change,
+  type ComparedScenario,
+  type Note,
+  type YearOverYear,
+} from "./types.js";
+import { namedIncome, readLastYear, readThisYear, type LastYear, type Source } from "./views.js";
 
 /* A filer answers a short list. The rest are notes, for the CPA. */
 export const MAX_QUESTIONS = 6;
-const MOST_NAMES = 8;
 
-/* A line that was misread, or left out, breaks the sum of the income lines. */
-const ROUNDING = 10;
-function incomeAddsUp({ form1040 }: LastYear): boolean {
-  const lines = form1040?.lines;
-  if (lines?.line9 === undefined) return false;
-  const { line1z, line2b, line3b, line4b, line5b, line6b, line7, line8 } = lines;
+/* A line that was misread, or left out, breaks the sum of the income lines. $10 is rounding. */
+function incomeAddsUp({ lines }: LastYear): boolean {
+  const { line1z, line2b, line3b, line4b, line5b, line6b, line7, line8, line9 } = lines;
   const income = sum(line1z, line2b, line3b, line4b, line5b, line6b, line7, line8);
-  return Math.abs(income - lines.line9) <= ROUNDING;
+  return line9 !== undefined && Math.abs(income - line9) <= 10;
 }
 
-interface Comparison {
-  compared: YearOverYear["compared"];
-  whyNot: string | null;
+/* Schedule B names every payer, so a list that adds up to less than its line has lost one. */
+function payersNotRead(last: LastYear): string[] {
+  const lists = { interestPayers: "interest", dividendPayers: "dividends" } as const;
+  return (["interestPayers", "dividendPayers"] as const).flatMap((list) => {
+    const { named, whole } = namedIncome(last, list);
+    const isWhole = named >= whole - 20 || last.recurring[list]?.some(({ amount }) => !amount);
+    if (named === 0 || isWhole) return [];
+    return `The payers read from the ${last.year} return add up to ${dollars(named)} of its ${dollars(whole)} of ${lists[list]}, so the list of who paid may be incomplete.`;
+  });
+}
+
+interface Comparison extends Pick<
+  YearOverYear,
+  "compared" | "whyNot" | "notes" | "checklist" | "lines"
+> {
   changes: Change[];
-  notes: Note[];
-  checklist: YearOverYear["checklist"];
-  lines: YearOverYear["lines"];
-  fresh: ComparedSources["fresh"];
+  /* This year's payers that last year's return does not have. */
+  fresh: Source[];
 }
-
-const NOTHING: Comparison = {
-  compared: "nothing",
-  whyNot: null,
-  changes: [],
-  notes: [],
-  checklist: [],
-  lines: [],
-  fresh: [],
-};
-const NO_LINES: ComparedLines = { changes: [], unnamed: [], table: [] };
 
 function compare(scenario: ComparedScenario): Comparison {
   const last = readLastYear(scenario);
-  if (!last) return NOTHING;
   const now = readThisYear(scenario);
   const lastTaxYear = scenario.filing.taxYear - 1;
-  if (last.year !== lastTaxYear) {
-    const whyNot = `The return on file is for ${last.year}, not for ${lastTaxYear}.`;
-    return { ...NOTHING, whyNot, changes: jointSplit(now) };
+  if (last?.year !== lastTaxYear) {
+    const whyNot = last ? `The return on file is for ${last.year}, not for ${lastTaxYear}.` : null;
+    const nothing = { notes: [], checklist: [], lines: [], fresh: [] };
+    return { compared: "nothing", whyNot, ...nothing, changes: jointSplit(now) };
   }
 
   const addsUp = incomeAddsUp(last);
   /* Half the household left, so the two years' lines are not comparable. */
-  const splitYear = isSplitYear(last.form1040?.filingStatus, scenario.filingInfo.filingStatus);
+  const isSplitYear = isSplit(
+    filersChange(last.form1040.filingStatus, scenario.filingInfo.filingStatus),
+  );
+  const useLines = addsUp && !isSplitYear;
   const sources = compareSources(last, now);
   const household = compareHousehold(last, now);
-  const found = [...sources.changes, ...household].map(({ id }) => id);
-  const useLines = addsUp && !splitYear;
-  const lines = useLines
-    ? compareLines(last, now, new Set<string>([...sources.gone, ...found]))
-    : NO_LINES;
-  const status = {
-    id: "note.status",
-    text: `The ${last.year} return was joint and this one is not, so the lines are not compared.`,
-  };
+  const found = [...sources.gone, ...[...sources.changes, ...household].map(({ id }) => id)];
+  const lines = useLines ? compareLines(last, now, found) : { changes: [], unnamed: [], table: [] };
+
+  const whyNot = payersNotRead(last);
+  if (!addsUp) {
+    whyNot.unshift(
+      `The income lines of the ${last.year} Form 1040 do not add up to its line 9, so one may be misread. Only who paid, the household and the carryovers are compared.`,
+    );
+  }
+  const notes: Note[] = [...sources.notes, ...explainedChanges(last, now, useLines)];
+  if (isSplitYear) {
+    const text = `The ${last.year} return was joint and this one is not, so the lines are not compared.`;
+    notes.unshift({ id: "note.status", text });
+  }
   return {
     compared: addsUp ? "all" : "sources_only",
-    whyNot: addsUp
-      ? null
-      : `The income lines of the ${last.year} Form 1040 do not add up to its line 9, so one may be misread. Only who paid, the household and the carryovers are compared.`,
+    whyNot: whyNot.join(" ") || null,
     changes: [
       ...sources.changes,
       ...household,
       ...lines.changes,
-      ...compareCarryovers(last, now, sources.pairs, splitYear),
+      ...compareCarryovers(last, now, sources.pairs, isSplitYear),
     ],
-    notes: [
-      ...(splitYear ? [status] : []),
-      ...sources.notes,
-      ...explainedChanges(last, now, useLines),
-    ],
+    notes,
     checklist: [...sources.checklist, ...lines.unnamed],
     lines: lines.table,
     fresh: sources.fresh,
   };
 }
 
-/* "A, B and C"; past MOST_NAMES, "and 3 smaller ones". */
-function listed(all: readonly string[]): string {
-  const names = all.slice(0, MOST_NAMES);
-  const rest = all.length - names.length;
-  if (rest > 0) names.push(rest === 1 ? "1 smaller one" : `${rest} smaller ones`);
-  const last = names.pop()!;
-  return names.length > 0 ? `${names.join(", ")} and ${last}` : last;
-}
-
 const inWords = (changes: readonly Change[]) => listed(changes.map(({ ask }) => ask));
 
-function askAboutForms(changes: readonly Change[], fresh: Comparison["fresh"]): string {
+/* "For each one, is a form still coming?" */
+const forEach = (changes: readonly Change[], question: string): string =>
+  changes.length > 1
+    ? `For each one, ${question}`
+    : question.charAt(0).toUpperCase() + question.slice(1);
+
+function askAboutForms(changes: readonly Change[], fresh: readonly Source[], year: number): string {
   const missing = changes.filter(({ current }) => current === null);
   const fell = changes.filter(({ current }) => current !== null);
   /* A renamed bank or a moved account: the new name may answer the question. */
@@ -118,54 +119,56 @@ function askAboutForms(changes: readonly Change[], fresh: Comparison["fresh"]): 
     .map(({ name }) => name);
   const sentences: string[] = [];
   if (missing.length > 0) {
-    sentences.push(`Last year's return also had ${inWords(missing)}. Nothing from them is in.`);
-    if (replacing.length > 0) sentences.push(`New this year: ${listed(replacing)}.`);
-    sentences.push("For each: is a form still coming, did it end, or did a new one replace it?");
+    const isNew = replacing.length > 0 ? `; new in ${year} is ${listed(replacing)}` : "";
+    sentences.push(
+      `Your ${year - 1} return had ${inWords(missing)}, and nothing from them is in for ${year}${isNew}.`,
+      forEach(missing, "is a form still coming, did it end, or did a new one replace it?"),
+    );
   }
   if (fell.length > 0) {
-    sentences.push(`Less than half came from ${inWords(fell)}. Is another form still coming?`);
+    sentences.push(`Much less is in from ${inWords(fell)}. Is another form still coming?`);
   }
   return sentences.join(" ");
 }
 
-const GROUP_ASKS: Record<Group, typeof askAboutForms> = {
-  forms: askAboutForms,
-  activities: (changes) =>
-    `Last year's return had ${inWords(changes)}, and this one does not. For each: did you sell ` +
-    "it or close it, or is it still to be added?",
-  dependents: (changes) =>
-    `Last year's return listed ${inWords(changes)} as a dependent, and this one does not. ` +
-    "Is that right, and what changed?",
-  carryovers: (changes) =>
-    `Last year's return and your answers differ. The return gives ${inWords(changes)}. Which is right?`,
-};
-
-const questionFor = (changes: readonly Change[], fresh: Comparison["fresh"]): string => {
+/* One question for the changes of one cause. year: the year of this return. */
+function questionFor(changes: readonly Change[], fresh: readonly Source[], year: number): string {
   const [{ group, ask }] = changes as [Change];
-  return group ? GROUP_ASKS[group](changes, fresh) : ask;
-};
-
-/* The changes of one cause, largest first. */
-interface Unit {
-  changes: Change[];
-  stake: number;
+  const lastReturn = `Your ${year - 1} return`;
+  switch (group) {
+    case "forms":
+      return askAboutForms(changes, fresh, year);
+    case "activities":
+      return (
+        `${lastReturn} had ${inWords(changes)}, and this one does not. ` +
+        forEach(changes, "did you sell or close it, or is it still to be added?")
+      );
+    case "dependents":
+      return (
+        `${lastReturn} listed ${inWords(changes)} as ${changes.length > 1 ? "dependents" : "a dependent"}, ` +
+        "and this one does not. Is that right?"
+      );
+    case "carryovers":
+      return `${lastReturn} and your answers differ on ${inWords(changes)}. ${forEach(changes, "which is right?")}`;
+    case undefined:
+      return ask;
+  }
 }
 
-function byStake(changes: readonly Change[]): Unit[] {
+/* The changes by cause, each with the largest first, and the cause with the most tax at stake first. */
+function causesOf(changes: readonly Change[]): Change[][] {
   const causes = new Map<string, Change[]>();
   for (const change of [...changes].sort((one, other) => other.stake - one.stake)) {
     const cause = change.group ?? change.id;
     causes.set(cause, [...(causes.get(cause) ?? []), change]);
   }
-  return [...causes.values()]
-    .map((group) => ({ changes: group, stake: group.reduce((all, { stake }) => all + stake, 0) }))
-    .sort((one, other) => other.stake - one.stake);
+  const stakeOf = (cause: Change[]) => cause.reduce((all, { stake }) => all + stake, 0);
+  return [...causes.values()].sort((one, other) => stakeOf(other) - stakeOf(one));
 }
 
-/* An answer stands while both amounts stay about where they were when it was given. */
-const SAME = { share: 0.1, dollars: 100 };
+/* An answer stands while both amounts stay within 10%, or $100, of where they were when it was given. */
 const isNear = (then: number | null, now: number | null): boolean =>
-  Math.abs((then ?? 0) - (now ?? 0)) <= Math.max(SAME.dollars, SAME.share * Math.abs(then ?? 0));
+  Math.abs((then ?? 0) - (now ?? 0)) <= Math.max(100, 0.1 * Math.abs(then ?? 0));
 
 function answersThatStand(
   { facts }: ComparedScenario,
@@ -189,36 +192,36 @@ function isSettled(scenario: ComparedScenario): boolean {
 }
 
 export function yearOverYear(scenario: ComparedScenario): YearOverYear {
-  const { compared, whyNot, changes, notes, checklist, lines, fresh } = compare(scenario);
+  const { changes, notes, checklist, fresh, ...rest } = compare(scenario);
+  const { taxYear } = scenario.filing;
   const settled = isSettled(scenario);
   const answered = answersThatStand(scenario, changes);
   const isAnswered = (id: string) => answered.some((answer) => answer.id === id);
 
   /* Answered ones keep their place, so an answer never brings up a seventh question. */
-  const units = byStake(changes.filter(({ when }) => settled || when === "now"));
-  const open = units.map((unit) => unit.changes.filter(({ id }) => !isAnswered(id)));
-  const asked = open.slice(0, MAX_QUESTIONS).filter((unit) => unit.length > 0);
+  const open = causesOf(changes.filter(({ when }) => settled || when === "now")).map((cause) =>
+    cause.filter(({ id }) => !isAnswered(id)),
+  );
+  const asked = open.slice(0, MAX_QUESTIONS).filter((cause) => cause.length > 0);
   const notAsked = open.slice(MAX_QUESTIONS).flat();
   return {
-    compared,
-    whyNot,
+    ...rest,
     settled,
     checklist: checklist.map((entry) =>
       isAnswered(entry.id) ? { ...entry, status: "answered" } : entry,
     ),
-    questions: asked.map((unit) => ({
-      ids: unit.map(({ id }) => id),
-      ask: questionFor(unit, fresh),
+    questions: asked.map((cause) => ({
+      ids: cause.map(({ id }) => id),
+      ask: questionFor(cause, fresh, taxYear),
     })),
     answered,
     notes: [
       ...(settled ? notes : []),
       ...notAsked.map((change) => ({
         id: `note.not_asked.${change.id}`,
-        text: questionFor([change], fresh),
+        text: questionFor([change], fresh, taxYear),
       })),
     ],
-    lines,
   };
 }
 
@@ -227,10 +230,11 @@ export function yearOverYearItems(
   scenario: ComparedScenario,
 ): ReadonlyMap<string, Pick<Change, "ask" | "prior" | "current">> {
   const { changes, fresh } = compare(scenario);
+  const { taxYear } = scenario.filing;
   return new Map(
     changes.map((change) => {
       const { id, prior, current } = change;
-      return [id, { ask: questionFor([change], fresh), prior, current }];
+      return [id, { ask: questionFor([change], fresh, taxYear), prior, current }];
     }),
   );
 }

@@ -14,59 +14,17 @@ const LEFT_OUT = words(
   "inc incorporated llc lp llp lllp corp corporation co company companies ltd limited plc na fsb ssb pc pllc the of and by from via form schedule acct account",
 );
 
-const ABBREVIATIONS: Readonly<Record<string, string>> = {
-  "1st": "first",
-  assn: "association",
-  assoc: "association",
-  bk: "bank",
-  cu: "credit union",
-  dept: "department",
-  fcu: "federal credit union",
-  fd: "fund",
-  fds: "funds",
-  fed: "federal",
-  fin: "financial",
-  finl: "financial",
-  grp: "group",
-  hldgs: "holdings",
-  intl: "international",
-  inv: "investments",
-  investment: "investments",
-  invt: "investments",
-  invts: "investments",
-  mgmt: "management",
-  natl: "national",
-  ptrs: "partners",
-  sav: "savings",
-  sec: "securities",
-  secs: "securities",
-  service: "services",
-  svc: "services",
-  svcs: "services",
-  svgs: "savings",
-  tr: "trust",
-  univ: "university",
-};
+/* "natl=national, fcu=federal credit union" */
+const spellings = (list: string): ReadonlyMap<string, string> =>
+  new Map(list.split(", ").map((pair) => pair.split("=") as [string, string]));
 
-const STREET_WORDS: Readonly<Record<string, string>> = {
-  av: "avenue",
-  ave: "avenue",
-  blvd: "boulevard",
-  cir: "circle",
-  ct: "court",
-  dr: "drive",
-  e: "east",
-  hwy: "highway",
-  ln: "lane",
-  n: "north",
-  pkwy: "parkway",
-  pl: "place",
-  rd: "road",
-  s: "south",
-  st: "street",
-  ter: "terrace",
-  w: "west",
-};
+const ABBREVIATIONS = spellings(
+  "1st=first, assn=association, assoc=association, bk=bank, cu=credit union, dept=department, fcu=federal credit union, fd=fund, fds=funds, fed=federal, fin=financial, finl=financial, grp=group, hldgs=holdings, intl=international, inv=investments, investment=investments, invt=investments, invts=investments, mgmt=management, natl=national, ptrs=partners, sav=savings, sec=securities, secs=securities, service=services, svc=services, svcs=services, svgs=savings, tr=trust, univ=university",
+);
+
+const STREET_WORDS = spellings(
+  "av=avenue, ave=avenue, blvd=boulevard, cir=circle, ct=court, dr=drive, e=east, hwy=highway, ln=lane, n=north, pkwy=parkway, pl=place, rd=road, s=south, st=street, ter=terrace, w=west",
+);
 
 const NOT_AN_ADDRESS_WORD = words("apt apartment unit suite ste no");
 
@@ -100,14 +58,14 @@ export function payerWords(name: string): string[] {
     .replace(/\bnational association\b/gi, "na")
     .replace(/\b(schedule )?k-?1\b|\b1120-?s\b|\b10(65|41)\b/gi, " ");
   const kept = joinInitials(plainWords(spelled))
-    .flatMap((word) => (ABBREVIATIONS[word] ?? word).split(" "))
+    .flatMap((word) => (ABBREVIATIONS.get(word) ?? word).split(" "))
     .filter((word) => word && !LEFT_OUT.has(word) && !isAccountNumber(word));
   return [...new Set(kept)];
 }
 
 /* The words of a property's address, once each. The house number is one of them. */
 export function addressWords(address: string): string[] {
-  const kept = plainWords(address).map((word) => STREET_WORDS[word] ?? word);
+  const kept = plainWords(address).map((word) => STREET_WORDS.get(word) ?? word);
   return [...new Set(kept.filter((word) => !NOT_AN_ADDRESS_WORD.has(word)))];
 }
 
@@ -144,7 +102,7 @@ export function isSameStreet(one: readonly string[], other: readonly string[]): 
  */
 export function yearOverYearSlug(family: SourceFamily | "person", name: string): string {
   const all = plainWords(name);
-  const naming = { person: all, rental: addressWords(name.split(",")[0]!) };
-  const kept = family in naming ? naming[family as keyof typeof naming] : payerWords(name);
-  return (kept.length > 0 ? kept : all).join("-") || "unnamed";
+  const naming = family === "rental" ? addressWords(name.split(",")[0]!) : payerWords(name);
+  const kept = family === "person" || naming.length === 0 ? all : naming;
+  return kept.join("-") || "unnamed";
 }

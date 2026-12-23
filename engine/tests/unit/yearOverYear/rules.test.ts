@@ -141,9 +141,9 @@ describe("who paid the taxpayer", () => {
       ["form.investment.first-prairie-bank"],
     ]);
     expect(result.questions[0]!.ask).toBe(
-      "Last year's return also had First Prairie Bank, N.A. ($1,840 of interest). Nothing from them " +
-        "is in. New this year: Crestline Bank. For each: is a form still coming, did it end, or did a " +
-        "new one replace it?",
+      "Your 2024 return had First Prairie Bank, N.A. ($1,840 of interest), and nothing from them is " +
+        "in for 2025; new in 2025 is Crestline Bank. Is a form still coming, did it end, or did a new " +
+        "one replace it?",
     );
     expect(result.checklist.map(({ name, status }) => [name, status])).toEqual([
       ["First Prairie Bank, N.A.", "waiting"],
@@ -329,8 +329,8 @@ describe("what last year's return carries over", () => {
     const [question] = yearOverYear(twoYears(years(0))).questions;
     expect(question!.ids).toEqual(["carry.charitable.carryover"]);
     expect(question!.ask).toBe(
-      "Last year's return and your answers differ. The return gives $12,000 (2024 charitable " +
-        "carryover), and you told us $0. Which is right?",
+      "Your 2024 return and your answers differ on gifts to charity not deducted yet ($12,000 on " +
+        "the return, $0 from you). Which is right?",
     );
     expect(asked(years(11_901))).toEqual([]);
   });
@@ -371,18 +371,18 @@ describe("what last year's return carries over", () => {
     expect(asked(years(stated))).toEqual([]);
   });
 
-  it("asks for California's Form 1099-G only when part of the refund can be income", () => {
+  it("asks for California's Form 1099-G only when part of the refund can be income, applied to 2025 or not", () => {
     const years = (tax: number, facts: TwoYears["facts"] = []): TwoYears => ({
       last: {
         form1040: { itemized: true },
         scheduleA: { line5a: tax, line5d: tax, line5e: Math.min(tax, 10_000) },
-        form540: { returnForm: "540", lines: { line97: 1_500, line98: 200 } },
+        form540: { returnForm: "540", lines: { line97: 1_500, line98: 1_500 } },
       },
       facts,
     });
     expect(asked(years(9_000))).toEqual(["carry.state_refund"]);
     /* The limit cut the deduction by more than the refund. */
-    expect(asked(years(11_300))).toEqual([]);
+    expect(asked(years(11_500))).toEqual([]);
     const form1099G: [string, string, unknown] = ["other", "payer.ftb.1099g.a", { box2: 0 }];
     expect(asked(years(9_000, [form1099G]))).toEqual([]);
   });
@@ -428,7 +428,7 @@ describe("notes", () => {
       "note.result",
     ]);
     expect(result.notes[2]!.text).toBe(
-      "Federal result: refund $3,000 last year, owed $1,000 this year. What moved it: tax -$3,000, " +
+      "Federal result: refund $3,000 for 2024, owed $1,000 for 2025. What moved it: tax -$3,000, " +
         "tax withheld -$1,000. Total tax was 10% of income in 2024, 13.3% in 2025.",
     );
   });

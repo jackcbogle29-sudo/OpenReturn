@@ -192,7 +192,7 @@ describe("changes from last year", () => {
     ]);
     const [question] = pending.lastYearQuestions;
     expect(question!.ids).toEqual(["household.joint_split"]);
-    expect(question!.ask).toContain("$9,000 (2024 Form 1040 line 36)");
+    expect(question!.ask).toContain("the federal refund put toward 2025 tax ($9,000)");
 
     await answer({ id: "household.joint_split", outcome: "not_sure", words: "We never agreed." });
     expect((await generate()).status).toBe("ok");

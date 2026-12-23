@@ -31,7 +31,7 @@ import {
 } from "../../facts/index.js";
 import { roundDollars } from "../../money.js";
 import { computeCapitalLossCarryoverFrom2024 } from "./capitalLossCarryover.js";
-import { emit, emitPositive, emitShare, type EmitContext } from "./emitContext.js";
+import { emit, emitPositive, emitShare, isSplit, type EmitContext } from "./emitContext.js";
 import { computePriorYearFederalTax } from "./form2210PriorTax.js";
 
 function factVal<Value>(byKey: ReadonlyMap<string, TaxFactRow>, key: string): Value | undefined {
@@ -60,10 +60,18 @@ export function resolveFederalCore(
   const agiNote = `${year} Form 1040 line 11`;
   emit(ctx, "other", PRIOR_YEAR_KEYS.federalAgi, form1040.lines.line11, agiNote);
 
+  const isSeparated = ctx.filers === "separated";
   const taxResult = computePriorYearFederalTax(form1040, sched2, sched3);
   if (taxResult.warning) ctx.warnings.push(taxResult.warning);
-  const taxNote = `${year} Form 2210 line 8 worksheet`;
-  emitShare(ctx, "other", PRIOR_YEAR_KEYS.federalTax, taxResult.tax, taxNote);
+  if (ctx.filers === "joined") {
+    /* "Add your 2024 tax ... to your spouse's 2024 tax" (irs-2210-inst-2025::sec::line-19::b03). */
+    ctx.warnings.push(
+      `The ${year} return is one spouse's. Form 2210 takes both spouses' ${year} tax, so its line 8 is asked.`,
+    );
+  } else {
+    const taxNote = `${year} Form 2210 line 8 worksheet`;
+    emitShare(ctx, "other", PRIOR_YEAR_KEYS.federalTax, taxResult.tax, taxNote, isSeparated);
+  }
 
   if (form1040.filingStatus) {
     const statusNote = `${year} Form 1040 filing status`;
@@ -78,6 +86,7 @@ export function resolveFederalCore(
     overpayKey,
     form1040.lines.line36,
     `${year} Form 1040 line 36`,
+    isSeparated,
   );
 }
 
@@ -215,7 +224,7 @@ function resolveForeignTaxCarryovers(
     note,
   );
   /* By year of origin: of a share, only the taxpayer knows it, so the form asks (Schedule B, Form 1116). */
-  if (ctx.splitYear) return;
+  if (isSplit(ctx.filers)) return;
   if (form1116.passiveByYear && Object.keys(form1116.passiveByYear).length > 0) {
     emit(
       ctx,
@@ -267,7 +276,7 @@ function resolveOtherCarryovers(ctx: EmitContext, byKey: ReadonlyMap<string, Tax
       roundDollars(charity.totalCarryover),
       `${charity.returnYear} charitable carryover`,
     );
-    if (charity.fromForm8283Gift !== undefined && !ctx.splitYear) {
+    if (charity.fromForm8283Gift !== undefined && !isSplit(ctx.filers)) {
       emit(
         ctx,
         "charitable",
@@ -349,7 +358,7 @@ export function resolveFederalAmt(
     form8801?.line26,
     "2024 Form 8801 line 26",
   );
-  if (form1040?.filedForm2555 !== undefined && !ctx.splitYear) {
+  if (form1040?.filedForm2555 !== undefined && !isSplit(ctx.filers)) {
     emit(
       ctx,
       "other",

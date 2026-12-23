@@ -7,42 +7,24 @@ import {
   makeYearOverYearAnswerKey,
   MORTGAGE_KEYS,
 } from "../facts/index.js";
-import { formatDollars, sum } from "../money.js";
-import { amountInWords, resolvePriorYearFacts } from "../worksheets/priorYear/index.js";
+import { sum } from "../money.js";
+import { amountInWords, amountOf, resolvePriorYearFacts } from "../worksheets/priorYear/index.js";
 import { yearOverYearSlug } from "./payerNames.js";
-import { TAX_ON_A_DOLLAR, UNKNOWN_STAKE, type Change, type ComparedScenario } from "./types.js";
+import { changeOf, dollars, listed, type Change } from "./types.js";
 import type { LastYear, ThisYear } from "./views.js";
 
-const change = (id: string, ask: string, rest: Partial<Change> = {}): Change => ({
-  id,
-  ask,
-  prior: null,
-  current: null,
-  when: "settled",
-  stake: UNKNOWN_STAKE,
-  ...rest,
-});
-
-/* A joint return's amounts with no share stated for this filer, answered or not. */
-function jointAmounts({ facts, filingInfo }: ComparedScenario) {
+/* A joint return's amounts with no share stated for this filer. The return waits for them, so this comes first. */
+export function jointSplit({ scenario: { facts, filing, filingInfo } }: ThisYear): Change[] {
   const answerKey = makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID);
   const unanswered = facts.filter(({ key }) => key !== answerKey);
-  return resolvePriorYearFacts(unanswered, filingInfo).toDivide;
-}
-
-/* The return waits for these, so this question always comes first. */
-export function jointSplit(now: ThisYear): Change[] {
-  const amounts = jointAmounts(now.scenario);
-  if (amounts.length === 0) return [];
-  const total = sum(...amounts.map(({ value }) => value));
-  return [
-    change(
-      JOINT_SPLIT_ITEM_ID,
-      "Last year's return was joint and this year's is not. Each of these amounts belongs to one of " +
-        `you, or is divided: ${amounts.map(amountInWords).join(", ")}. How much of each is yours?`,
-      { prior: total, when: "now", stake: Infinity },
-    ),
-  ];
+  const { toDivide } = resolvePriorYearFacts(unanswered, filingInfo);
+  if (toDivide.length === 0) return [];
+  const amounts = listed(toDivide.map(amountInWords), toDivide.length);
+  const ask =
+    `Your ${filing.taxYear - 1} return was joint and this one is not, so only your own part of each ` +
+    `of these amounts belongs here: ${amounts}. How much of each is yours?`;
+  const prior = sum(...toDivide.map(({ value }) => amountOf(value)));
+  return [changeOf(JOINT_SPLIT_ITEM_ID, ask, { prior, when: "now", stake: Infinity })];
 }
 
 const firstWord = (name: string | undefined): string =>
@@ -52,65 +34,57 @@ function dependentsGone(last: LastYear, now: ThisYear): Change[] {
   const here = getDependentFacts(now.scenario.facts).map(({ dependent }) =>
     firstWord(dependent.firstName),
   );
-  return (last.form1040?.dependents ?? [])
+  return (last.form1040.dependents ?? [])
     .filter(({ firstName }) => firstName && !here.includes(firstWord(firstName)))
     .map(({ firstName, lastName }) => {
       const name = [firstName, lastName].filter(Boolean).join(" ");
       const id = `household.dependent.${yearOverYearSlug("person", name)}`;
-      return change(id, name, { group: "dependents" });
+      return changeOf(id, name, { group: "dependents" });
     });
 }
 
 /* Last year's return was filed early this year, so its address was still the home then. */
 function movedToCalifornia(last: LastYear, now: ThisYear): Change[] {
-  const state = last.form1040?.address?.state?.trim().toUpperCase();
+  const state = last.form1040.address?.state?.trim().toUpperCase();
   if (!state || /^CA(LIFORNIA)?$/.test(state)) return [];
   if (now.scenario.filingInfo.caResidencyStatus !== "full_year") return [];
   const ask =
-    `Last year's return gives a home in ${state}, and this return says California for all of ` +
-    `${last.year + 1}. When did you move? A move during the year makes it a part-year return.`;
-  return [change("household.state", ask, { when: "now" })];
+    `Your ${last.year} return gives a home in ${state}, and this one counts you as a California ` +
+    `resident for all of ${last.year + 1}. When did you move to California?`;
+  return [changeOf("household.state", ask, { when: "now" })];
 }
 
 function homeGone(last: LastYear, now: ThisYear): Change[] {
-  const before = sum(last.scheduleA?.line8a, last.scheduleA?.line5b);
-  const [interest, tax] = [MORTGAGE_KEYS.interestForm1098, "state_local_tax.real_estate"].map(
-    now.amount,
-  );
-  const sold = now.scenario.facts.some(({ key }) => isRealEstateSaleFactKey(key));
-  if (before < 500 || interest !== 0 || tax !== 0 || sold) return [];
+  const prior = sum(last.scheduleA.line8a, last.scheduleA.line5b);
+  const paid = [MORTGAGE_KEYS.interestForm1098, "state_local_tax.real_estate"].map(now.amount);
+  const isSold = now.scenario.facts.some(({ key }) => isRealEstateSaleFactKey(key));
+  if (prior < 500 || isSold || paid.some((amount) => amount !== 0)) return [];
   const ask =
-    `You paid $${formatDollars(before)} of mortgage interest and property tax last year, and none ` +
-    "this year. Did you sell the home? A sale may have to be reported.";
-  return [
-    change("household.home", ask, { prior: before, current: 0, stake: before * TAX_ON_A_DOLLAR }),
-  ];
+    `You paid ${dollars(prior)} of mortgage interest and property tax in ${last.year} and none in ` +
+    `${last.year + 1}. Did you sell the home?`;
+  return [changeOf("household.home", ask, { prior, current: 0 })];
 }
 
 export function compareHousehold(last: LastYear, now: ThisYear): Change[] {
   const { facts, filingInfo } = now.scenario;
-  const { hasHouseholdEmployee, hasForeignAccounts } = last.recurring ?? {};
-  const employs = facts.some(({ category }) => category === "household_employment");
-  return [
+  const { hasHouseholdEmployee, hasForeignAccounts } = last.recurring;
+  const changes = [
     ...jointSplit(now),
     ...movedToCalifornia(last, now),
     ...dependentsGone(last, now),
     ...homeGone(last, now),
-    ...(hasHouseholdEmployee && !employs
-      ? [
-          change(
-            "household.employee",
-            "You had a household employee last year, such as a nanny or a housekeeper. Did you pay one in 2025?",
-          ),
-        ]
-      : []),
-    ...(hasForeignAccounts && !filingInfo.hasForeignFinancialAccount
-      ? [
-          change(
-            "household.foreign_accounts",
-            "Last year's return says you had an account outside the United States, and this one does not. Did you close it before 2025?",
-          ),
-        ]
-      : []),
   ];
+  if (hasHouseholdEmployee && !facts.some(({ category }) => category === "household_employment")) {
+    const ask =
+      `You paid a household employee in ${last.year}, such as a nanny or a housekeeper. ` +
+      `Did you pay one in ${last.year + 1}?`;
+    changes.push(changeOf("household.employee", ask));
+  }
+  if (hasForeignAccounts && !filingInfo.hasForeignFinancialAccount) {
+    const ask =
+      `Your ${last.year} return says that you had an account outside the United States, and this ` +
+      `one does not. Did you close it before ${last.year + 1}?`;
+    changes.push(changeOf("household.foreign_accounts", ask));
+  }
+  return changes;
 }

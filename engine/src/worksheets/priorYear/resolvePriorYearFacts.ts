@@ -20,9 +20,14 @@ import {
   type PriorYearScheduleAFactValue,
   type TaxFactRow,
 } from "../../facts/index.js";
-import { formatDollars } from "../../money.js";
 import type { FilingStatus } from "../../values.js";
-import { emit, type DerivedPriorYearFact, type EmitContext } from "./emitContext.js";
+import { amountInWords } from "./carriedAmounts.js";
+import {
+  emit,
+  type DerivedPriorYearFact,
+  type EmitContext,
+  type FilersChange,
+} from "./emitContext.js";
 import { resolveCalifornia } from "./resolveCalifornia.js";
 import {
   resolveFederalAmt,
@@ -43,16 +48,16 @@ export interface ResolvedPriorYearFacts {
   warnings: string[];
 }
 
-/* Last year's return was joint and this year's is not. */
-export const isSplitYear = (
+const JOINT: FilingStatus = "married_filing_jointly";
+
+export function filersChange(
   last: FilingStatus | undefined,
   now: FilingStatus | undefined,
-): boolean =>
-  last === "married_filing_jointly" && now !== undefined && now !== "married_filing_jointly";
-
-/* "$9,000 (2024 Form 1040 line 36)"; the source alone when the value is not one amount. */
-export const amountInWords = ({ value, sourceNote }: DerivedPriorYearFact): string =>
-  typeof value === "number" ? `$${formatDollars(value)} (${sourceNote})` : sourceNote;
+): FilersChange {
+  if (!last || !now || (last === JOINT) === (now === JOINT)) return "none";
+  if (now === JOINT) return "joined";
+  return now === "qualifying_surviving_spouse" ? "widowed" : "separated";
+}
 
 /*
  * Input facts are already superseded (one row per key). `now` is this year's filing
@@ -68,6 +73,12 @@ export const amountInWords = ({ value, sourceNote }: DerivedPriorYearFact): stri
  * (irs-1040-inst-2025::sec::line-26::b01); the 2024 tax of Form 2210 line 8 is "your
  * share of the tax on the joint return" (irs-2210-inst-2025::sec::line-19::b03). Used
  * whole, the amount is wrong for one spouse; left out with nothing pending, it is lost.
+ *
+ * A qualifying surviving spouse files no separate return ("single, head of household, or
+ * married filing separately", irs-pub-505-2025::sec::married-taxpayers::b02), and nobody
+ * else can claim the payment: it and the 2024 tax stay whole. The carryovers still wait,
+ * because the deceased spouse's end with the joint return
+ * (irs-pub-550-2025::sec::capital-losses::b07; 26 CFR 1.170A-10(d)(4)(iii)).
  *
  * The year-over-year check asks for the shares. A taxpayer who answers with none ("not
  * sure", "none is mine") does not lock the return: it goes on without the amounts, and
@@ -95,7 +106,7 @@ export function resolvePriorYearFacts(
     derived: [],
     rows: [],
     warnings: [],
-    splitYear: isSplitYear(form1040?.filingStatus, now.filingStatus),
+    filers: filersChange(form1040?.filingStatus, now.filingStatus),
     toDivide: [],
   };
 
@@ -105,8 +116,8 @@ export function resolvePriorYearFacts(
   resolveFederalAmt(ctx, byKey, form1040);
   /* The California return has its own status: registered domestic partners file it jointly. */
   const californiaLast = form540?.filingStatus ?? form1040?.filingStatus;
-  const californiaSplit = isSplitYear(californiaLast, now.californiaFilingStatus);
-  resolveCalifornia({ ...ctx, splitYear: californiaSplit }, byKey);
+  const filers = filersChange(californiaLast, now.californiaFilingStatus);
+  resolveCalifornia({ ...ctx, filers }, byKey);
 
   const { rows, derived, warnings } = ctx;
   const noShareGiven = byKey.has(makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID));

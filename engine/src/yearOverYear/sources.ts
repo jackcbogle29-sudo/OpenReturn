@@ -9,11 +9,12 @@ import {
   isBusinessPropertySaleFactKey,
   type BusinessPropertySaleFactValue,
 } from "../facts/index.js";
-import { formatDollars, sum, sumOrBlank } from "../money.js";
+import { sum, sumOrBlank } from "../money.js";
+import { HALVED } from "./lines.js";
 import { isSameStreet, isShortForm, sameWords, yearOverYearSlug } from "./payerNames.js";
 import {
-  TAX_ON_A_DOLLAR,
-  UNKNOWN_STAKE,
+  changeOf,
+  dollars,
   type Change,
   type ExpectedSource,
   type Note,
@@ -49,15 +50,15 @@ const PASSES: ReadonlyArray<(last: Source, now: Source) => boolean> = [
 ];
 
 /* One to one, within a family: a bank's Form 1099-INT and its mortgage do not match each other. */
-export function matchSources(
+function matchSources(
   last: readonly Source[],
   now: readonly Source[],
 ): { pairs: SourcePair[]; fresh: Source[] } {
-  const slugs = new Set<string>();
+  const taken = new Set<string>();
   const pairs = last.map((source): SourcePair => {
     let slug = yearOverYearSlug(source.family, source.name);
-    while (slugs.has(`${source.family} ${slug}`)) slug += "-2";
-    slugs.add(`${source.family} ${slug}`);
+    while (taken.has(`${source.family} ${slug}`)) slug += "-2";
+    taken.add(`${source.family} ${slug}`);
     return { slug, last: source };
   });
   const open = new Set(now);
@@ -97,28 +98,16 @@ function inWords(source: Source): string {
   if (family === "business") return `the business ${name}`;
   const kinds = family === "investment" ? Object.keys(amounts).join(" and ") : PAID_FOR[family];
   const total = totalOf(source);
-  return `${name} (${total === null ? kinds : `$${formatDollars(total)} of ${kinds}`})`;
+  return `${name} (${total === null ? kinds : `${dollars(total)} of ${kinds}`})`;
 }
 
-/* Short-term interest rates fell about a fifth from 2024 to 2025: half is a missing account. */
-const FELL = { share: 0.5, floor: 300 };
-
-const fellChanges = (id: string, { last, now }: SourcePair): Change[] =>
-  (["interest", "dividends"] as const).flatMap((kind): Change[] => {
+const fellChanges = (id: string, { last, now }: SourcePair, year: number): Change[] =>
+  (["interest", "dividends"] as const).flatMap((kind) => {
     const [prior, current] = [last.amounts[kind] ?? 0, now?.amounts[kind] ?? 0];
-    if (!dropped(prior, current, FELL)) return [];
-    const amounts = `$${formatDollars(prior)} last year, $${formatDollars(current)} this year`;
-    return [
-      {
-        id: `${id}.${kind}_fell`,
-        ask: `${last.name}'s ${kind} (${amounts})`,
-        prior,
-        current,
-        when: "settled",
-        stake: (prior - current) * TAX_ON_A_DOLLAR,
-        group: "forms",
-      },
-    ];
+    if (!dropped(prior, current, HALVED)) return [];
+    const amounts = `${dollars(prior)} of ${kind} in ${year}, ${dollars(current)} in ${year + 1}`;
+    const ask = `${last.name} (${amounts})`;
+    return [changeOf(`${id}.${kind}_fell`, ask, { prior, current, group: "forms" })];
   });
 
 /* A payer must send a form from $10 of interest or dividends, so a $15 account can end with none. */
@@ -137,19 +126,13 @@ const NEW_JOB: Reason = {
   note: "note.job_change",
 };
 
-function explained(
-  gone: Source,
-  last: LastYear,
-  now: ThisYear,
-  newJob: boolean,
-): Reason | undefined {
+function explained(gone: Source, last: LastYear, now: ThisYear, newJob: boolean) {
   const { family } = gone;
   if (gone.endedLastYear) return { why: `The ${last.year} K-1 was the final one.` };
   if (family === "investment" && (totalOf(gone) ?? SMALL_ACCOUNT) < SMALL_ACCOUNT) return SMALL;
   if (family === "wages" && newJob) return NEW_JOB;
-  if (family === "retirement") {
-    const taxable = sum(last.form1040?.lines.line4b, last.form1040?.lines.line5b);
-    if (taxable < SMALL_ACCOUNT) return { why: `None of it was taxable in ${last.year}.` };
+  if (family === "retirement" && sum(last.lines.line4b, last.lines.line5b) < SMALL_ACCOUNT) {
+    return { why: `None of it was taxable in ${last.year}.` };
   }
   if (family === "childcare") {
     const dependents = getDependentFacts(now.scenario.facts).map(({ dependent }) => dependent);
@@ -157,7 +140,7 @@ function explained(
       ({ dob, permanentlyDisabled }) =>
         !permanentlyDisabled && (ageAtYearEnd(dob, last.year) ?? 0) >= CARE_ENDS_AT,
     );
-    const hadSome = dependents.length > 0 || (last.form1040?.dependents ?? []).length > 0;
+    const hadSome = dependents.length > 0 || (last.form1040.dependents ?? []).length > 0;
     if (noneLeft && hadSome) {
       return { why: `No dependent on this return was under ${CARE_ENDS_AT} in ${last.year + 1}.` };
     }
@@ -187,19 +170,6 @@ const buildingsSold = ({ scenario }: ThisYear): number =>
       (value as BusinessPropertySaleFactValue).kind === "section_1250",
   ).length;
 
-function missingForm(id: string, gone: Source): Change {
-  const amount = totalOf(gone);
-  return {
-    id,
-    ask: inWords(gone),
-    prior: amount,
-    current: null,
-    when: "settled",
-    stake: amount === null ? UNKNOWN_STAKE : amount * TAX_ON_A_DOLLAR,
-    group: gone.family === "rental" || gone.family === "business" ? "activities" : "forms",
-  };
-}
-
 export function compareSources(last: LastYear, now: ThisYear): ComparedSources {
   const { pairs, fresh } = matchSources(last.sources, now.sources);
   const newJob =
@@ -213,26 +183,26 @@ export function compareSources(last: LastYear, now: ThisYear): ComparedSources {
   for (const pair of pairs) {
     const { family, name } = pair.last;
     const id = `form.${family}.${pair.slug}`;
-    const amount = totalOf(pair.last);
-    const entry = { id, family, name: name || null, amount, matchedTo: null, why: null };
+    const prior = totalOf(pair.last);
+    const entry = { id, family, name: name || null, amount: prior, matchedTo: null, why: null };
     if (pair.now) {
       checklist.push({ ...entry, status: "in", matchedTo: pair.now.name || null });
-      changes.push(...fellChanges(id, pair));
+      changes.push(...fellChanges(id, pair, last.year));
       continue;
     }
     const isSold = family === "rental" && unmatchedSales-- > 0;
-    const reason = isSold ? SOLD : explained(pair.last, last, now, newJob);
+    const reason: Reason | undefined = isSold ? SOLD : explained(pair.last, last, now, newJob);
     if (reason !== SMALL) gone.add(family);
+    const ask = inWords(pair.last);
     if (reason) {
       checklist.push({ ...entry, status: "not_expected", why: reason.why });
-      if (reason.note) {
-        const text = [...(noted.get(reason.note) ?? []), `${inWords(pair.last)}: ${reason.why}`];
-        noted.set(reason.note, text);
-      }
+      const { note, why } = reason;
+      if (note) noted.set(note, [...(noted.get(note) ?? []), `${ask}: ${why}`]);
       continue;
     }
     checklist.push({ ...entry, status: "waiting" });
-    changes.push(missingForm(id, pair.last));
+    const group = family === "rental" || family === "business" ? "activities" : "forms";
+    changes.push(changeOf(id, ask, { prior, group }));
   }
   const k1s = now.sources.filter(({ family }) => family === "k1");
   const isK1Row = ({ family, words }: Source) =>
