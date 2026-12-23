@@ -14,6 +14,7 @@ import {
   expectedProblems,
   filedProblems,
   pendingProblems,
+  unaskedProblems,
 } from "../scenarios/families/checkResult.js";
 import type { FamilyScenario } from "../scenarios/families/family.js";
 import { familyDocuments, type FamilyDocument } from "../scenarios/families/familyDocuments.js";
@@ -109,6 +110,10 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
 
     it("has nothing pending, with every document and before the late ones", () => {
       expect(pendingProblems(scenario, results())).toEqual([]);
+    });
+
+    it("is told nothing later that nobody asks for", () => {
+      expect(unaskedProblems(scenario, results())).toEqual([]);
     });
 
     it("expects lines of the declared forms, each confirmed outside the engine", () => {

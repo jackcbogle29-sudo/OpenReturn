@@ -7,6 +7,7 @@ import {
   expectedProblems,
   filedProblems,
   pendingProblems,
+  unaskedProblems,
 } from "../scenarios/families/checkResult.js";
 import { defineFamily } from "../scenarios/families/defineFamily.js";
 import type { FamilyScenario } from "../scenarios/families/family.js";
@@ -152,6 +153,22 @@ describe("the rules of a result find", () => {
     ]);
     expect(askedProblems(scenario, without)).toEqual([
       "the check asks nothing while a fact or a decision is missing",
+    ]);
+  });
+
+  it("an answer for later that nobody asks for and no line reads", () => {
+    const told = changed(({ family: it }) => {
+      it.answersWhenAsked = [
+        ["other", "prior_year.federal_tax", 5652],
+        /* The first answer was 0: this one moves the use tax. */
+        ["use_tax", "use_tax.owed_amount", 5],
+        /* Form 540 waits for it. */
+        it.answers.find(([, key]) => key === "health_coverage.full_year_mec")!,
+      ];
+      it.answers = it.answers.filter(([, key]) => key !== "health_coverage.full_year_mec");
+    });
+    expect(unaskedProblems(told, evaluateBoth(told))).toEqual([
+      "prior_year.federal_tax is in answersWhenAsked, and without it nothing is asked and no line changes: leave it out",
     ]);
   });
 

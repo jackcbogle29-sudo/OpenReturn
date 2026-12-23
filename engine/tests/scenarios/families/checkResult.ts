@@ -14,13 +14,14 @@ const CALCULATORS = ["taxcalc", "tenforty", "policyengine"];
 type Facts = FamilyScenario["facts"];
 export type Evaluated = ReturnType<typeof evaluateScenario>;
 
+const evaluate = ({ name, taxYear, decisions }: FamilyScenario, facts: Facts): Evaluated =>
+  evaluateScenario({ filing: { id: name, taxYear }, facts, decisions });
+
 /** The return before the late documents, and with every document. */
-export function evaluateBoth(scenario: FamilyScenario): { early: Evaluated; all: Evaluated } {
-  const { name, taxYear, decisions } = scenario;
-  const evaluate = (facts: Facts) =>
-    evaluateScenario({ filing: { id: name, taxYear }, facts, decisions });
-  return { early: evaluate(scenario.early), all: evaluate(scenario.facts) };
-}
+export const evaluateBoth = (scenario: FamilyScenario): { early: Evaluated; all: Evaluated } => ({
+  early: evaluate(scenario, scenario.early),
+  all: evaluate(scenario, scenario.facts),
+});
 
 const filedForms = ({ forms }: Evaluated) =>
   [...forms.values()].filter(({ mustFile }) => mustFile.ok && mustFile.value);
@@ -124,6 +125,40 @@ const isNamed = (source: Confirmed): boolean =>
   typeof source === "string"
     ? CALCULATORS.includes(source)
     : source.cite.trim() !== "" && source.work.trim() !== "";
+
+/* All that a fact can change: the lines of the return, what is still missing, and the questions. */
+const outcomeOf = (evaluated: Evaluated): string =>
+  JSON.stringify([
+    filedForms(evaluated).map(({ formId, fields }) => [
+      formId,
+      fields.map(({ result }) => (result.ok ? result.value : null)),
+    ]),
+    pendingInputs(evaluated),
+    yearOverYear(evaluated).questions,
+  ]);
+
+/**
+ * Facts of `answersWhenAsked` that nobody asks for and no line reads. Each is left out in turn, or
+ * has its first answer again: then something must wait for it, the check must ask, or a line changes.
+ */
+export function unaskedProblems(scenario: FamilyScenario, { all }: { all: Evaluated }): string[] {
+  const { answers, answersWhenAsked = [] } = scenario.family;
+  if (answersWhenAsked.length === 0) return [];
+  const withAll = outcomeOf(all);
+  return answersWhenAsked
+    .map(([, key]) => key)
+    .filter((key) => {
+      const first = answers.find(([, other]) => other === key);
+      const without = scenario.facts.flatMap((fact) =>
+        fact.key !== key ? [fact] : first ? [{ ...fact, value: first[2] }] : [],
+      );
+      return outcomeOf(evaluate(scenario, without)) === withAll;
+    })
+    .map(
+      (key) =>
+        `${key} is in answersWhenAsked, and without it nothing is asked and no line changes: leave it out`,
+    );
+}
 
 /** What is wrong with expected.ts itself. */
 export function expectedProblems({ expected }: FamilyScenario): string[] {
