@@ -211,6 +211,19 @@ Each question has its source and the default the code uses now.
     - code AJ, and S corporation box 17 code AJ, the gross amounts behind the
       K-1's boxes, for Form 461 (part-xiii::b05): the engine figures Form 461
       from the return's lines (item 12) and does not check them against it;
+    - code AH, noncash gifts, which are in box 13 too: it matters only when the
+      basis is short, and the K-1 is then a gap (part-xiii::b04);
+    - code AL, remedial items "taken into account to determine box 1"
+      (part-xiii::b06). A U.S. transferor of property to the partnership also
+      reports the gain of an acceleration event "on its own federal income tax
+      return", which nothing here asks for;
+    - code AM, section 1061 (part-xiii::b07), when the owner did not get the
+      interest for services or it has no long-term gain; else a gap;
+    - code AN, for the income averaging of Schedule J, an election that only
+      lowers the tax (part-xiii::b07);
+    - code AW, and S corporation box 17 code AW, a transaction that Form 8886
+      discloses (part-xiii::b09, ::b10): no line changes, and whether the owner
+      must file the form is "determined by you and the partnership";
     - codes AO, AX and AY, for a partner that is a publicly traded
       partnership, a corporation or a foreign person (part-xiii::b07, ::b10, ::b11).
     Code AR is not one of them. It gives "an IRA partner's unique EIN"

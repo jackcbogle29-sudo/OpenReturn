@@ -66,11 +66,15 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "Royalties below 0 (1065 box 7, 1120-S box 6)",
   },
   {
-    item: "Small business stock (1065 box 11 codes M to O, 1120-S box 10 codes M to O), section 1061 (1065 box 20 code AM), interest charges (1065 box 20 codes O to Q, 1120-S box 17 codes M to O), section 409A (1065 box 20 code AI)",
+    item: "Small business stock (1065 box 11 codes M to O, 1120-S box 10 codes M to O), interest charges (1065 box 20 codes O to Q, 1120-S box 17 codes M to O), section 409A (1065 box 20 code AI)",
   },
   {
     item: "A Schedule K-3 with a controlled foreign corporation, a passive foreign investment company (PFIC) or a foreign corporation's distribution",
     say: "This fund holds foreign companies with their own tax rules.",
+  },
+  {
+    item: "A long-term gain on a K-1 with section 1061 information (1065 box 20 code AM), for a user who got the interest for work in an investment business",
+    say: "Part of this gain is taxed at a higher rate. A CPA must figure it.",
   },
   {
     item: "A credit taken back, a bond credit or a transferred credit",
@@ -101,6 +105,18 @@ export const K1_UNNAMED: ReadonlyArray<K1Unnamed> = [
   {
     item: "A gain on business property (1065 box 10, 1120-S box 9) from a business the user does not work in, on a return with a loss from a rental the user helps to manage",
     say: "How much of the rental's loss you can deduct depends on this gain. A CPA must figure it.",
+  },
+  {
+    item: "A reportable transaction (1065 box 20 code AW, 1120-S box 17 code AW)",
+    say: "This K-1 names a transaction that must be disclosed. Ask the partnership or the corporation whether you must file Form 8886 too: there is a penalty for not filing it.",
+  },
+  {
+    item: "Property the user gave to a partnership whose K-1 has 1065 box 20 code AL",
+    say: "The gain on the property you put in follows rules of its own. A CPA must look at it.",
+  },
+  {
+    item: "Farming or fishing income (1065 box 20 code AN)",
+    say: "You may be able to lower your tax with income averaging (Schedule J). Ask a CPA if this income is much higher than in the last three years.",
   },
   {
     item: "Income the K-1 reports for another state",

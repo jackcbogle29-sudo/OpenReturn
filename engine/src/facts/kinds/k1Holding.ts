@@ -199,6 +199,14 @@ export interface K1HoldingFactValue {
    */
   tradesFinancialInstruments?: boolean;
   /*
+   * The owner, or a related person, got the interest in connection with "the
+   * performance of substantial services" in an investment business (a carried
+   * interest, usc-26-2025::sec::s1061::c-1): the K-1's section 1061 information (box 20
+   * code AM) can then turn a long-term gain into a short-term one. False: the owner
+   * only put money in. Asked for a K-1 with code AM and a long-term gain.
+   */
+  receivedForServices?: boolean;
+  /*
    * A partnership's or an S corporation's passive activity whose net income is
    * recharacterized as nonpassive
    * (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
@@ -535,6 +543,7 @@ const BOOLEAN_FIELDS = [
   "realEstateProfessional",
   "interestAcquiredBefore1990",
   "tradesFinancialInstruments",
+  "receivedForServices",
   "allInvestmentAtRisk",
   "disposedOfEntirely",
 ] as const;
