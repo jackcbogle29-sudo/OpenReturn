@@ -250,8 +250,21 @@ describe("an answer that does not fit the documents is asked again", () => {
     expect(june({ sale: { dateAcquired: "VARIOUS", dateSold: "06/29/23" } })).toMatchObject(
       SALES_ASKED,
     );
-    /* The day the shares reached the account. */
-    expect(june({ sale: { dateAcquired: "07/05/23" } }).missing).toEqual([]);
+    /* The day the shares reached the account, or the trade date before the weekend. */
+    for (const dateAcquired of ["07/05/23", "07/28/23", "06/29/23", "06/25/23"]) {
+      expect(june({ sale: { dateAcquired } }).missing).toEqual([]);
+    }
+    expect(june({ sale: { dateAcquired: "06/24/23" } })).toMatchObject(SALES_ASKED);
+    expect(june({ sale: { dateAcquired: "07/31/23" } })).toMatchObject(SALES_ASKED);
+  });
+
+  it("'none were sold' with a sale of the company's stock at that price a few days later", () => {
+    const none = (sale: Partial<TradeFactValue>) => june({ answer: { sales: [] }, sale, more: [] });
+    expect(none({ dateAcquired: "07/05/23" })).toMatchObject(SALES_ASKED);
+    const named = { dateAcquired: "07/05/23", description: "BRIGHTWATER INSTRUMENTS, INC. COM" };
+    expect(none(named)).toMatchObject(SALES_ASKED);
+    expect(none({ ...named, description: "LOWBRIGHTWATER INSTRUMENTS INC" }).missing).toEqual([]);
+    expect(none({ dateAcquired: "08/05/23" }).missing).toEqual([]);
   });
 
   it("'none were sold' with a sale bought that day at that price", () => {

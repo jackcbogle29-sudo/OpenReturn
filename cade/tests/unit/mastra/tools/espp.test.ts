@@ -93,7 +93,7 @@ describe("ingest-3922", () => {
     ]);
   });
 
-  it("takes every box of the engine's fact, and refuses a date of another shape", () => {
+  it("takes every box of the engine's fact, and refuses a date of another shape or on no calendar", () => {
     const boxes: Record<
       Exclude<keyof EsppPurchaseFactValue, "employerName" | "employerTin">,
       true
@@ -109,7 +109,9 @@ describe("ingest-3922", () => {
     };
     expect(Object.keys(form3922Input.shape)).toEqual(expect.arrayContaining(Object.keys(boxes)));
     expect(form3922Input.safeParse(FORM).success).toBe(true);
-    expect(form3922Input.safeParse({ ...FORM, box2: "June 30, 2023" }).success).toBe(false);
+    for (const box2 of ["June 30, 2023", "02/30/2023", "13/01/2023"]) {
+      expect(form3922Input.safeParse({ ...FORM, box2 }).success, box2).toBe(false);
+    }
   });
 });
 

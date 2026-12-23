@@ -10,21 +10,25 @@
 
 import {
   getEsppPurchases,
-  isTradeFact,
   makeEsppIncomeInW2FactKey,
   makeEsppSalesFactKey,
-  printsShareCount,
   readEsppSales,
   type EsppPurchase,
   type EsppSalesFactValue,
-  type TaxFactRow,
-  type TradeFactValue,
 } from "../facts/index.js";
-import { fullMonthsHeld } from "../federal/4797/dates.js";
-import { printedDateIso, saleDates } from "../federal/8949/term.js";
+import { printedDateIso } from "../federal/8949/term.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../incomeInDollars.js";
 import { sum } from "../money.js";
 import { ordinaryIncome, paidFor, type EsppLot } from "./lot.js";
+import {
+  fitsDates,
+  isUnnamedSaleOf,
+  near,
+  salesOnFile,
+  type FactRow,
+  type SaleOnFile,
+  type ValueOf,
+} from "./salesOnFile.js";
 
 export interface EsppResult {
   /*
@@ -41,21 +45,6 @@ export interface EsppResult {
   missing: string[];
 }
 
-type FactRow = Pick<TaxFactRow, "key" | "value" | "category">;
-type ValueOf = (key: string) => unknown;
-
-interface SaleOnFile {
-  key: string;
-  trade: TradeFactValue;
-  /* YYYY-MM-DD; undefined for "VARIOUS", a blank, or no date. */
-  acquired: string | undefined;
-  sold: string | undefined;
-  /* Undefined when neither the statement nor the taxpayer gives a count: Form 8949 then asks. */
-  shares: number | undefined;
-  /* Box 1e, else the basis the taxpayer states for a blank one. */
-  basis: number | undefined;
-}
-
 /* The shares of one purchase in one sale; the proceeds are known once every lot of the sale is. */
 interface Link extends Omit<EsppLot, "proceeds"> {
   purchase: EsppPurchase;
@@ -69,44 +58,6 @@ const OTHER_DISPOSITION_GAP =
 const SHARE_TOLERANCE = 0.001;
 /* Boxes 3 to 5 may print a price rounded to the cent, so an amount can be off by a cent a share, and by a dollar. */
 const toleranceFor = (shares: number): number => 1 + shares * 0.01;
-
-const near = (left: number, right: number, tolerance: number) =>
-  Math.abs(left - right) <= tolerance;
-
-/* "91.207 sh SAMPLE INC": box 1a can print the count itself, and Form 8949 then asks for none. */
-const printedCount = (description: string): number | undefined =>
-  printsShareCount(description) ? parseFloat(description.replaceAll(",", "")) : undefined;
-
-function salesOnFile(facts: readonly FactRow[], valueOf: ValueOf): Map<string, SaleOnFile> {
-  const stated = (key: string) => {
-    const value = valueOf(key);
-    return typeof value === "number" ? value : undefined;
-  };
-  const sales = facts
-    .filter((fact) => isTradeFact(fact as TaxFactRow))
-    .map(({ key, value }): SaleOnFile => {
-      const trade = value as TradeFactValue;
-      return {
-        key,
-        trade,
-        ...saleDates(trade.dateAcquired, trade.dateSold),
-        shares: trade.quantity ?? stated(`${key}.quantity`) ?? printedCount(trade.description),
-        basis: trade.costBasis ?? stated(`${key}.reported_basis`),
-      };
-    });
-  return new Map(sales.map((sale) => [sale.key, sale]));
-}
-
-/*
- * The broker's date acquired is the purchase, or the days it took the shares to
- * reach the account. A date a month later or an earlier one is another purchase:
- * two purchases of one offering can have the same price, so the cost alone does
- * not show that the wrong form is named. "VARIOUS" or a blank date shows nothing.
- */
-function fitsDates(exercised: string, sold: string, acquired: string | undefined): boolean {
-  if (acquired === undefined) return sold >= exercised;
-  return acquired >= exercised && fullMonthsHeld(exercised, acquired) === 0;
-}
 
 /* The lots of one purchase, or undefined when the answer does not fit the form or the sales on file. */
 function linksOf(
@@ -129,18 +80,6 @@ function linksOf(
   }
   const shares = sum(...links.map((link) => link.shares));
   return shares > form.box6 + SHARE_TOLERANCE ? undefined : links;
-}
-
-/*
- * A sale that no answer names, bought on the purchase's date at its price a
- * share: a "none were sold" is then wrong. The next price step is a cent.
- */
-const PRICE_TOLERANCE = 0.015;
-
-function isUnnamedSaleOf({ form }: EsppPurchase, sale: SaleOnFile): boolean {
-  const { acquired, shares, basis } = sale;
-  if (acquired === undefined || !shares || basis === undefined) return false;
-  return acquired === printedDateIso(form.box2) && near(basis / shares, form.box5, PRICE_TOLERANCE);
 }
 
 /* Each sale's lots, or the answers that are missing or do not fit. */

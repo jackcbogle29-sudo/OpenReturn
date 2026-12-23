@@ -11,7 +11,10 @@ import { keyDateOf } from "./ingest3921";
 import { recordIngestFact, slugify } from "./ingestShared";
 
 /* The engine counts holding periods from these dates, so another shape is refused. */
-const formDate = z.string().regex(/^\d{1,2}\/\d{1,2}\/\d{4}$/, "MM/DD/YYYY");
+const formDate = z
+  .string()
+  .regex(/^\d{1,2}\/\d{1,2}\/\d{4}$/, "MM/DD/YYYY")
+  .refine((text) => z.iso.date().safeParse(keyDateOf(text)).success, "not a day of the calendar");
 const price = z.number().positive();
 
 /*
