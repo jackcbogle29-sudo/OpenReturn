@@ -81,6 +81,12 @@ describe("topic skills", () => {
     expect(missingFrom(brokerage1099Skill, BOND_PREMIUM_ELECTION_KEY)).toBe(false);
   });
 
+  it("tells Cade what to do with each list that ingest-1099-oid returns", () => {
+    const lists = ["replaced", "otherBonds", "askAgain"];
+    const { instructions } = form1099OidSkill.skill;
+    expect(lists.filter((list) => !instructions.includes(`\`${list}\``))).toEqual([]);
+  });
+
   /*
    * No 1099-R prints a qualified disaster distribution, so the engine reads
    * Form 8915-F from one fact that Cade records (#1121). The records below

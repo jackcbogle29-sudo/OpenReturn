@@ -221,6 +221,13 @@ describe("tax-exempt OID", () => {
     expect(view.pendingFacts).not.toContain(OID_AS_PRINTED_KEY);
   });
 
+  it("an answer that was taken back is asked again, with no such form left too", () => {
+    const takenBack = row("state_local_tax", key, null);
+    for (const facts of [[muni], [form1099Int("bank", { box1: 900, box8: 300 })]]) {
+      expect(run(...facts, takenBack).pendingFacts).toContain(key);
+    }
+  });
+
   it("the answer is column C; 0 is an answer", () => {
     expect(run(muni, answer(750)).value("schedule-ca", COLUMN_C)).toBe(750);
     const none = run(muni, answer(0));

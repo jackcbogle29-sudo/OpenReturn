@@ -1,8 +1,12 @@
 import { RequestContext } from "@mastra/core/request-context";
 import {
+  AMT_KEYS,
+  caScheduleCaAdditionKey,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeOidFactKey,
+  makeTaxableOidKey,
+  OID_AS_PRINTED_KEY,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,15 +44,27 @@ const context = {
 };
 const payer = { name: "Granite Peak Brokerage", tin: "00-0000441" };
 
-type Execute = {
-  execute: (
-    input: unknown,
-    context: unknown,
-  ) => Promise<{ factKeys: string[]; replaced: string[]; boxesNotOnChildFact?: string[] }>;
-};
+interface Result {
+  factKeys: string[];
+  replaced: string[];
+  otherBonds: { factKey: string; description?: string; cusip?: string; oid: number }[];
+  askAgain?: string[];
+  boxesNotOnChildFact?: string[];
+}
+type Execute = { execute: (input: unknown, context: unknown) => Promise<Result> };
 const run = (tool: unknown, input: object) =>
   (tool as Execute).execute({ year: 2025, payer, accountSlug: "granite", ...input }, context);
 const ingest = (...bonds: object[]) => run(ingest1099Oid, { bonds });
+
+const factOf = (key: string, value: unknown, category = "investment_income"): TaxFact => ({
+  id: key,
+  userId: "u",
+  filingId: "f",
+  taxYear: 2025,
+  category,
+  key,
+  value,
+});
 
 const NOTE = { description: "Alder Rail 2% 2031", cusip: "00077ALD1", box1: 1260, box2: 450 };
 const key = (bond: string) => makeOidFactKey("granite", bond);
@@ -81,6 +97,42 @@ describe("ingest-1099-oid", () => {
     expect((await ingest({ ...NOTE, box1: 300 })).replaced).toEqual([key("00077ald1")]);
   });
 
+  it("names the account's other bonds, and one passed again with 0 is taken back", async () => {
+    const cd = { description: "3-YEAR CD 2027", box1: 640.15, box2: 5 };
+    await ingest(cd);
+    keep(factOf(makeTaxableOidKey(key("3-year-cd-2027")), "as_printed"));
+    // The same CD in other words: a second fact, which the result makes plain.
+    const { replaced, otherBonds } = await ingest({ ...cd, description: "3 YEAR CD DUE 2027" });
+    expect(replaced).toEqual([]);
+    expect(otherBonds).toEqual([
+      { factKey: key("3-year-cd-2027"), description: "3-YEAR CD 2027", oid: 640.15 },
+    ]);
+    await ingest({ description: "3-YEAR CD 2027", box1: 0 });
+    expect(store.get(key("3-year-cd-2027"))?.value).toEqual({
+      payerName: payer.name,
+      payerTin: payer.tin,
+      description: "3-YEAR CD 2027",
+      box1: 0,
+    });
+    expect((await ingest(NOTE)).otherBonds.map((bond) => bond.factKey)).toEqual([
+      key("3-year-cd-due-2027"),
+    ]);
+  });
+
+  it("names the lot that a corrected form no longer has", async () => {
+    await ingest(NOTE, { ...NOTE, box1: 300 });
+    const corrected = { ...NOTE, box1: 1560 };
+    const { otherBonds } = await ingest(corrected);
+    expect(otherBonds).toMatchObject([{ factKey: key("00077ald1-2"), cusip: NOTE.cusip }]);
+    await ingest(corrected, { description: NOTE.description, cusip: NOTE.cusip, box1: 0 });
+    expect(store.get(key("00077ald1-2"))?.value).toMatchObject({ box1: 0 });
+    expect((await ingest(corrected)).otherBonds).toEqual([]);
+  });
+
+  it("refuses a form with no bond", async () => {
+    await expect(ingest()).rejects.toThrow(/Nothing was recorded/);
+  });
+
   it("refuses a row that is not one bond's form, and records nothing", async () => {
     const totals = { description: "Total", box1: 1260, box8: 2914.5 };
     await expect(ingest(NOTE, totals)).rejects.toThrow(/Total: .*not the statement's totals/);
@@ -92,6 +144,51 @@ describe("ingest-1099-oid", () => {
   it("records a deflation adjustment with a box 6: the engine gives the reason it is a gap", async () => {
     await ingest({ description: "TIPS 0.125% 2032", box8: -40, box6: 12 });
     expect(store.get(key("tips-0-125-2032"))?.value).toMatchObject({ box8: -40, box6: 12 });
+  });
+});
+
+describe("an answer for the whole return given before a bond came in", () => {
+  const CALIFORNIA = caScheduleCaAdditionKey("2b");
+  const PRIVATE_ACTIVITY = AMT_KEYS.privateActivityBondOid;
+  const NEW_YORK = { description: "Harlow Water zero 2040", box11: 6000 };
+  const answers = (): unknown[] =>
+    [OID_AS_PRINTED_KEY, CALIFORNIA, PRIVATE_ACTIVITY].map((each) => store.get(each)?.value);
+
+  beforeEach(() => {
+    keep(factOf(OID_AS_PRINTED_KEY, true));
+    keep(factOf(CALIFORNIA, 0, "state_local_tax"));
+    keep(factOf(PRIVATE_ACTIVITY, 0, "other"));
+  });
+
+  it("is taken back and asked again, each for the bonds it is about", async () => {
+    expect((await ingest(NOTE)).askAgain).toEqual([OID_AS_PRINTED_KEY]);
+    expect(answers()).toEqual([null, 0, 0]);
+    expect((await ingest(NEW_YORK)).askAgain).toEqual([CALIFORNIA, PRIVATE_ACTIVITY]);
+    expect(answers()).toEqual([null, null, null]);
+    expect(store.get(CALIFORNIA)?.category).toBe("state_local_tax");
+    // Pending already: nothing more to take back.
+    expect((await ingest({ ...NEW_YORK, box11: 6100 })).askAgain).toEqual([]);
+  });
+
+  it("stands when the same form is read again, and for a bond that prints no OID", async () => {
+    await ingest(NOTE, NEW_YORK);
+    keep(factOf(OID_AS_PRINTED_KEY, true));
+    keep(factOf(CALIFORNIA, 6000, "state_local_tax"));
+    expect((await ingest(NOTE, NEW_YORK)).askAgain).toEqual([]);
+    expect((await ingest({ description: "Bond", box1: 0, box2: 75 })).askAgain).toEqual([]);
+    expect(answers()).toEqual([true, 6000, null]);
+  });
+
+  it("counted a tax-exempt bond that is taken back", async () => {
+    await ingest(NEW_YORK);
+    keep(factOf(CALIFORNIA, 6000, "state_local_tax"));
+    expect((await ingest({ ...NEW_YORK, box11: 0 })).askAgain).toEqual([CALIFORNIA]);
+  });
+
+  it("a bond with a box 2 is no private activity bond, and a false stands: each bond asks its own", async () => {
+    keep(factOf(OID_AS_PRINTED_KEY, false));
+    expect((await ingest(NOTE, { ...NEW_YORK, box2: 90 })).askAgain).toEqual([CALIFORNIA]);
+    expect(answers()).toEqual([false, null, 0]);
   });
 });
 
@@ -120,6 +217,18 @@ describe("a child's 1099-OID", () => {
       privateActivityBondInterest: 50,
     });
     expect([...store.values()].map((row) => row.category)).not.toContain("investment_income");
+  });
+
+  it("names the child's other bonds, and takes back none of the user's answers", async () => {
+    keep(factOf(OID_AS_PRINTED_KEY, true));
+    await ingest(NOTE);
+    keep(factOf(OID_AS_PRINTED_KEY, true));
+    await ingestChild(NOTE);
+    const { otherBonds, askAgain } = await ingestChild(TIPS);
+    expect(otherBonds).toMatchObject([{ description: NOTE.description, oid: 1260 }]);
+    expect(askAgain).toBeUndefined();
+    await ingestChild({ description: NOTE.description, cusip: NOTE.cusip, box1: 0 });
+    expect(store.get(childKey)?.value).toMatchObject({ taxableInterest: 90 });
   });
 
   it("counts a form read twice once, and names one that a later call replaces", async () => {

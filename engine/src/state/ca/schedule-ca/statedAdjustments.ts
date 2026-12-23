@@ -84,14 +84,16 @@ export const treasuryPremiumAnswer = (inputs: ResolverInputs): Record<string, un
  * The line 2 column C answer, asked when a Form 1099-OID has tax-exempt
  * interest: California taxes the interest of another state's bonds
  * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03), and no box of
- * the form names the bond's state. 0 is an answer.
+ * the form names the bond's state. 0 is an answer. An answer that ingest-1099-oid
+ * took back (null) is asked again with no such form left: it may also count
+ * interest from a Form 1099-INT.
  */
 export function exemptOidAnswer(inputs: ResolverInputs): Record<string, unknown> {
   const key = caScheduleCaAdditionKey("2b");
-  const asked = interestForms(inputs).some(
+  const hasExemptOid = interestForms(inputs).some(
     (row) => isOidFactKey(row.key) && sum((row.value as { box8?: unknown }).box8) > 0,
   );
-  return asked ? { [key]: num(inputs, key) } : {};
+  return hasExemptOid || inputs.factByKey.get(key) === null ? { [key]: num(inputs, key) } : {};
 }
 
 export function resolveStatedAdjustments(inputs: ResolverInputs): ScheduleCaStatedInfo {
