@@ -37,6 +37,7 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
+import { drawParts, type TextPart } from "./printing.js";
 
 export interface ForeignAssetStatementParties {
   holderNames: string;
@@ -178,16 +179,14 @@ function drawTitle(
   drawText(ctx, "for", X_LEFT + ctx.bold.widthOfTextAtSize(title, 17) + 6, 306, { size: 10 });
   drawText(ctx, periodOf(parties.taxYear), X_LEFT, 324, { size: 10 });
   // Right-aligned: a 27-character IBAN with its spaces is wider than the service column.
-  drawTextRight(ctx, `Account number: ${value.accountNumber}`, X_END, 324, {
-    size: 10,
-    field: "accountNumber",
-  });
+  const account = { text: value.accountNumber, field: "accountNumber" };
+  drawParts(ctx, [{ text: "Account number: " }, account], X_END, 324, { size: 10, right: true });
   drawText(ctx, parties.holderNames.toUpperCase(), X_LEFT, 342, { size: 9, bold: true });
 }
 
-function summaryRow(ctx: Ctx, yPos: number, label: string, amount: string, field?: string) {
+function summaryRow(ctx: Ctx, yPos: number, label: string, ...value: TextPart[]) {
   drawText(ctx, label, X_LEFT, yPos, { size: 9 });
-  drawTextRight(ctx, amount, X_SUMMARY_END, yPos, { size: 9, field });
+  drawParts(ctx, value, X_SUMMARY_END, yPos, { size: 9, right: true });
   drawLine(ctx, X_LEFT, yPos + 15, X_SUMMARY_END, yPos + 15);
   return yPos + 22;
 }
@@ -195,14 +194,19 @@ function summaryRow(ctx: Ctx, yPos: number, label: string, amount: string, field
 /* The account summary: the facts of the asset, the value on the last day last and in colour. */
 function drawSummary(ctx: Ctx, value: ForeignFinancialAssetFactValue, taxYear: number): number {
   drawText(ctx, "Account summary", X_LEFT, 364, { size: 14, color: SECTION_RED });
-  let yPos = summaryRow(ctx, 390, "Currency", currencyOf(value), "currency");
-  if (value.description) yPos = summaryRow(ctx, yPos, "Holding", value.description);
-  if (value.openedOrAcquired)
-    yPos = summaryRow(ctx, yPos, "Opened or acquired", value.openedOrAcquired, "opened");
-  if (value.closedOrDisposed)
-    yPos = summaryRow(ctx, yPos, "Closed or disposed of", value.closedOrDisposed, "closed");
-  const ending = { size: 9.5, bold: true, color: TOTAL_BLUE };
+  const { description, openedOrAcquired: opened, closedOrDisposed: closed } = value;
   const code = currencyCodeOf(value);
+  const [name = "", end = ""] = currencyOf(value).split(code);
+  const currency = [{ text: name }, { text: code, field: "currency" }, { text: end }];
+  let yPos = summaryRow(ctx, 390, "Currency", ...currency);
+  if (description) yPos = summaryRow(ctx, yPos, "Holding", { text: description });
+  if (opened) {
+    yPos = summaryRow(ctx, yPos, "Opened or acquired", { text: opened, field: "opened" });
+  }
+  if (closed) {
+    yPos = summaryRow(ctx, yPos, "Closed or disposed of", { text: closed, field: "closed" });
+  }
+  const ending = { size: 9.5, bold: true, color: TOTAL_BLUE };
   drawText(ctx, `Value on 31 December ${taxYear} (${code})`, X_LEFT, yPos, ending);
   drawTextRight(ctx, fmtMoney(value.yearEndValue), X_SUMMARY_END, yPos, ending);
   return yPos + 40;

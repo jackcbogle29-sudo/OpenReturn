@@ -83,7 +83,7 @@ function drawParties(ctx: Ctx, form: Form1098TFactValue, parties: Form1098TParti
   const lines = [
     [form.filerName, "issuer.name"],
     [address.line1, "issuer.street"],
-    [address.line2, "filerAddress.line2"],
+    [address.line2, "issuer.street"],
     [`${address.city}, ${address.state} ${address.zip}`, "issuer.cityStateZip"],
   ].filter((line): line is [string, string] => line[0] !== undefined && line[0] !== "");
   lines.forEach(([line, field], index) => partyValue(ctx, line, Y_TOP + 26 + index * 11, field));

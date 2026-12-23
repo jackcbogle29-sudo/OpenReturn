@@ -29,6 +29,7 @@ import {
   type Ctx,
 } from "./draw.js";
 import { drawParty, type DrawLayout } from "./layout.js";
+import { drawParts, type TextPart } from "./printing.js";
 
 /* Who paid, and the letter's own details: none of them are in the fact. */
 export interface CareStatementFamily {
@@ -53,7 +54,11 @@ const ROW = 34;
 const LABEL = { size: 7 };
 
 const cityLine = (address: Address) => `${address.city}, ${address.state} ${address.zip}`;
-const oneLine = (address: Address) => `${address.line1}, ${cityLine(address)}`;
+const oneLine = (address: Address, party: string): TextPart[] => [
+  { text: address.line1, field: `${party}.street` },
+  { text: ", " },
+  { text: cityLine(address), field: `${party}.cityStateZip` },
+];
 
 /* A cell with its label at the top left and the value under it. */
 function cell(
@@ -62,12 +67,13 @@ function cell(
   yPos: number,
   xEnd: number,
   label: string,
-  value: string,
+  value: string | TextPart[],
   field?: string,
 ) {
   drawBox(ctx, xPos, yPos, xEnd - xPos, ROW);
   drawText(ctx, label, xPos + 4, yPos + 4, LABEL);
-  drawText(ctx, value, xPos + 8, yPos + 17, { size: 10, field });
+  const parts = typeof value === "string" ? [{ text: value, field }] : value;
+  drawParts(ctx, parts, xPos + 8, yPos + 17, { size: 10 });
 }
 
 function sectionBar(ctx: Ctx, title: string, yTop: number): number {
@@ -85,10 +91,8 @@ function drawLetterhead(ctx: Ctx, provider: DependentCareProviderFactValue): num
     field: "issuer.cityStateZip",
   });
   if (provider.phone !== undefined) {
-    drawTextRight(ctx, `Phone ${provider.phone}`, X_RIGHT, 68, {
-      size: 10,
-      field: "issuer.phone",
-    });
+    const phone = [{ text: "Phone " }, { text: provider.phone, field: "issuer.phone" }];
+    drawParts(ctx, phone, X_RIGHT, 68, { size: 10, right: true });
   }
   drawLine(ctx, X_LEFT, 102, X_RIGHT, 102, { thickness: 1 });
   return 118;
@@ -136,11 +140,11 @@ function drawProvider(ctx: Ctx, provider: DependentCareProviderFactValue, yTop: 
     provider.taxExempt === true ? "taxExempt" : "issuer.tin",
   );
   const y2 = y1 + ROW;
-  cell(ctx, X_LEFT, y2, X_SPLIT, "Provider's address", oneLine(provider.address), "issuer.street");
+  cell(ctx, X_LEFT, y2, X_SPLIT, "Provider's address", oneLine(provider.address, "issuer"));
   cell(ctx, X_SPLIT, y2, X_RIGHT, "Telephone number", provider.phone ?? "", "issuer.phone");
   const y3 = y2 + ROW;
   if (provider.careAddress === undefined) return y3 + 12;
-  cell(ctx, X_LEFT, y3, X_RIGHT, "Care given at", oneLine(provider.careAddress), "careAddress");
+  cell(ctx, X_LEFT, y3, X_RIGHT, "Care given at", oneLine(provider.careAddress, "careAddress"));
   return y3 + ROW + 12;
 }
 

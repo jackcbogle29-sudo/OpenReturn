@@ -48,7 +48,7 @@ const CASES: Case[] = [
   ...cases("W-2 irs", w2Irs, W2_VALUES, { notPrinted: W2_LEAVES_OUT }),
   ...cases("W-2 four-up", w2FourUp, W2_VALUES, { notPrinted: W2_LEAVES_OUT, copies: 4 }),
   ...cases("W-2 stacked", w2Stacked, [...W2_VALUES, wages.W2_GROSS, wages.W2_FULL_GROSS], {
-    notPrinted: [...W2_LEAVES_OUT.slice(0, 2), "earnings.less.boxes", "earnings.plus.boxes"],
+    notPrinted: W2_LEAVES_OUT.slice(0, 2),
     copies: 3,
   }),
   ...cases("1099-INT irs", interestIrs, [made.INTEREST, made.INTEREST_FULL]),

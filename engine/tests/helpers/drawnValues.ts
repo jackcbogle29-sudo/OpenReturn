@@ -7,94 +7,121 @@
 import { PAGE_H, PAGE_W, type DrawnValue } from "../scenarios/documents/draw.js";
 import type { DocumentParties } from "../scenarios/documents/layout.js";
 
-type Leaf = string | number | boolean;
-
-/* Value-object names of the issuer: recorded as "issuer.name" and "issuer.tin". */
-const ISSUER: Record<string, string> = {
-  employerName: "issuer.name",
-  payerName: "issuer.name",
-  lenderName: "issuer.name",
-  employerEin: "issuer.tin",
-  payerTin: "issuer.tin",
-  lenderTin: "issuer.tin",
-};
-
-/* Facts about the document that no form prints. */
-const NEVER_PRINTED = ["owner", "foreignCurrency"];
+export type Leaf = string | number | boolean;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-/* "box12.0.amount": 714.36. A blank, a false and an undefined print nothing. */
-function flatten(value: unknown, path = ""): Array<[path: string, leaf: Leaf]> {
+/** Each value of an object with its path: ["box12.0.amount", 714.36]. A blank and a false are left out. */
+export function leavesOf(value: unknown, path = ""): Array<[path: string, leaf: Leaf]> {
   if (isObject(value))
     return Object.entries(value).flatMap(([key, item]) =>
-      flatten(item, path === "" ? key : `${path}.${key}`),
+      leavesOf(item, path === "" ? key : `${path}.${key}`),
     );
   if (value === undefined || value === null || value === "" || value === false) return [];
   return [[path, value as Leaf]];
 }
 
-/* A W-2 holds names and addresses in parts; a document prints them whole. */
-function wholePeople({ employee, employerAddress }: Record<string, unknown>): Record<string, Leaf> {
-  const people: Record<string, Leaf> = {};
+/* What a value object calls the two parties. A page records them under one name. */
+const PARTY_NAMES: Array<[RegExp, string]> = [
+  [
+    /^((employer|payer|lender|filer|entity|broker|issuer)Name|name|institution\.name)$/,
+    "issuer.name",
+  ],
+  [/^((employer|payer|lender|filer|entity)(Tin|Ein)|tin)$/, "issuer.tin"],
+  [/^phone$/, "issuer.phone"],
+  [/^studentName$/, "recipient.name"],
+  [/^(studentTin|recipient\.ssn)$/, "recipient.tin"],
+  [/^address\.street$/, "recipient.street"],
+];
+
+/* A name and an address that a value holds in parts and a document prints whole. */
+function wholeParties(value: Record<string, unknown>): Record<string, unknown> {
   const join = (...parts: unknown[]) => parts.filter(Boolean).join(" ");
-  const address = (party: string, value: unknown) => {
-    if (!isObject(value)) return;
-    people[`${party}.street`] = join(value.line1, value.line2);
-    people[`${party}.cityStateZip`] = join(value.city, value.state, value.zip);
+  const address = (party: string, parts: unknown) =>
+    isObject(parts) && {
+      [`${party}.street`]: join(parts.line1, parts.line2),
+      [`${party}.cityStateZip`]: join(parts.city, parts.state, parts.zip),
+    };
+  const { employee, employerAddress, filerAddress, careAddress, address: own, ...rest } = value;
+  const person = isObject(employee) && {
+    "recipient.name": join(
+      employee.firstName,
+      employee.middleInitial,
+      employee.lastName,
+      employee.suffix,
+    ),
+    "recipient.tin": employee.ssn,
+    ...address("recipient", employee.address),
   };
-  address("issuer", employerAddress);
-  if (isObject(employee)) {
-    const { firstName, middleInitial, lastName, suffix, ssn } = employee;
-    people["recipient.name"] = join(firstName, middleInitial, lastName, suffix);
-    people["recipient.tin"] = ssn as string;
-    address("recipient", employee.address);
-  }
-  return people;
+  /* A care provider's own address has lines; Form 1095-A prints the parts of the recipient's. */
+  const isProvider = isObject(own) && "line1" in own;
+  return {
+    ...rest,
+    ...address("issuer", employerAddress ?? filerAddress ?? (isProvider && own)),
+    ...address("careAddress", careAddress),
+    ...(!isProvider && { address: own }),
+    ...person,
+  };
 }
 
-function expectedValues(value: object, parties: DocumentParties, notPrinted: string[]) {
-  const {
-    employee: _employee,
-    employerAddress: _address,
-    ...rest
-  } = value as Record<string, unknown>;
-  const expected = new Map<string, Leaf>(flatten(parties));
-  for (const [path, leaf] of flatten(rest)) {
-    const key = path.slice(path.lastIndexOf(".") + 1);
-    expected.set(ISSUER[key] ?? path, leaf);
-  }
-  for (const [field, leaf] of Object.entries(wholePeople(value as Record<string, unknown>)))
-    expected.set(field, leaf);
-  /* "earnings.less.boxes" also names "earnings.less.0.boxes.1". */
-  for (const field of [...expected.keys()]) {
-    const general = field.replace(/\.\d+(?=\.|$)/g, "");
-    if (notPrinted.some((name) => general === name || general.startsWith(`${name}.`)))
-      expected.delete(field);
-  }
-  return expected;
+/*
+ * Values that a page shows in words, in a heading, or not at all: what the filer
+ * or the app adds to a fact, the number of a K-1 box, a sale's Form 8949 box.
+ */
+const MAY_BE_ABSENT = [
+  ...["owner", "form", "foreignCurrency", "boxes.box", "coveredIndividuals.dob"],
+  ...["businessId", "farmId", "farmRentalId", "rentalPropertyId", "personalPropertyRental"],
+  ...["providerType", "householdEmployee", "employerProvided", "barredRelative", "taxExempt"],
+  ...["sales.box", "sales.stockPlan", "sales.trade.tradeId", "sales.trade.kind"],
+  ...["sales.trade.adjustmentCode", "sales.trade.adjustmentAmount", "sales.trade.noShareCount"],
+  ...["dividendPayments.kind", "interestPayments.kind", "institution.address"],
+  ...["earnings.less.boxes", "earnings.plus.boxes", "interestInDollars", "interest.date"],
+];
+
+/* A mark stands beside one of several choices, whose names the form prints itself. */
+const CHOICES = ["partnerType", "filerType", "transactionType", "box5"];
+
+/* Amounts above zero that a page prints as taken away. */
+const TAKEN_AWAY = ["capitalAccount.withdrawalsAndDistributions", "interest.taxWithheld"];
+
+const withoutPositions = (path: string): string => path.replace(/\.\d+(?=\.|$)/g, "");
+
+/* "$ (1,204.50)" and "-1,204.50" are below zero, "12.5 %" is 12.5, "NONE" is 0. */
+function amountIn(text: string): number {
+  const digits = text.replace(/[$%(),\s-]/g, "").replace(/^NONE$/, "0");
+  const amount = digits === "" ? NaN : Number(digits);
+  return /^\W*[(-]/.test(text) ? -amount : amount;
 }
 
 const plain = (text: string): string =>
-  text.toLowerCase().replace(/[.,]/g, "").replace(/\s+/g, " ").trim();
+  text
+    .replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1")
+    .toLowerCase()
+    .replace(/[.,]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
-/* Whether a text is the value as a document prints it: "$1,688.41", "XXX-XX-9101", "X". */
-export function prints(text: string, value: Leaf): boolean {
-  if (value === true) return /^(X|\[X\]|(\*+ )?CORRECTED( \*+)?)$/.test(text);
-  if (typeof value === "number") return Number(text.replace(/[$,%\s]/g, "")) === value;
+/** Whether a text is the value as a document prints it: "$1,688.41", "XXX-XX-9101", "X". */
+export function prints(text: string, value: Leaf, path = ""): boolean {
+  if (value === true) return /^\[?X\]?$|^YES$|CORRECTED|^TAX-EXEMPT/i.test(text);
+  if (typeof value === "number") {
+    return amountIn(text) === (TAKEN_AWAY.includes(path) ? -value : value);
+  }
+  if (text === "X") return CHOICES.includes(path);
   const [printed, wanted] = [plain(text), plain(String(value))];
-  if (printed === wanted) return true;
-  const isMasked = /^[xPos*]{3}-?[xPos*]{2}-?\d{4}$/.test(printed);
+  /* The claim number on a Form SSA-1099 is the beneficiary's number and a letter. */
+  if (printed === wanted || (path === "recipient.tin" && printed === `${wanted}a`)) return true;
+  const isMasked = /^[x•*]{2,3}-?[x•*]{2,3}-?\d{4}$/.test(printed);
   return isMasked && printed.slice(-4) === wanted.slice(-4);
 }
 
-/* A name on two lines, or in two cells, is recorded in parts, in reading order. */
-function wrongTexts(texts: string[], value: Leaf): string[] {
+/* A long value is recorded in parts, in reading order: a name on two lines or in two cells. */
+function wrongTexts(texts: string[], value: Leaf, path: string): string[] {
   let open: string[] = [];
   for (const text of texts) {
     open.push(text);
-    if (prints(open.join(" "), value)) open = [];
+    if (prints(open.join(" "), value, path)) open = [];
   }
   return open;
 }
@@ -103,7 +130,7 @@ function wrongTexts(texts: string[], value: Leaf): string[] {
 function overlap(left: DrawnValue, right: DrawnValue): boolean {
   if (left.page !== right.page) return false;
   const shared = (axis: 0 | 1) =>
-    Math.min(left.box[axis] + left.box[axis + 2], right.box[axis] + right.box[axis + 2]) -
+    Math.min(left.box[axis] + left.box[axis + 2]!, right.box[axis] + right.box[axis + 2]!) -
     Math.max(left.box[axis], right.box[axis]);
   return shared(0) > 0.5 && shared(1) > 0.5;
 }
@@ -112,7 +139,20 @@ function overlap(left: DrawnValue, right: DrawnValue): boolean {
 const isOffPage = ({ box: [xPos, yPos, width, height] }: DrawnValue): boolean =>
   xPos < 12 || yPos < 12 || xPos + width > PAGE_W - 12 || yPos + height > PAGE_H - 15;
 
-/** What is wrong, one line each. Empty when the document is right. */
+function placeProblems(drawn: DrawnValue[]): string[] {
+  return drawn.flatMap((left, index) => [
+    ...(isOffPage(left) ? [`off the page: ${left.field} at ${left.box.join(", ")}`] : []),
+    ...drawn
+      .slice(index + 1)
+      .filter((right) => overlap(left, right))
+      .map((right) => `overlap on page ${left.page}: ${left.field} and ${right.field}`),
+  ]);
+}
+
+/**
+ * What is wrong, one line each. Empty when the document is right. A "subtotal."
+ * is the layout's own sum, which the test of that layout checks.
+ */
 export function drawnProblems(
   drawn: DrawnValue[],
   value: object,
@@ -120,23 +160,35 @@ export function drawnProblems(
   /** Value paths, without list positions, that this layout leaves out. */
   notPrinted: string[] = [],
 ): string[] {
-  const expected = expectedValues(value, parties, [...NEVER_PRINTED, ...notPrinted]);
+  const own = leavesOf(wholeParties(value as Record<string, unknown>)).map(
+    ([path, leaf]): [string, Leaf] => [
+      PARTY_NAMES.find(([name]) => name.test(path))?.[1] ?? path,
+      leaf,
+    ],
+  );
+  const expected = new Map<string, Leaf>([...leavesOf(parties), ...own]);
   const texts = new Map<string, string[]>();
-  for (const { field, text } of drawn) texts.set(field, [...(texts.get(field) ?? []), text]);
-  const problems: string[] = [];
-  for (const [field, leaf] of expected)
-    if (!texts.has(field)) problems.push(`not drawn: ${field} = ${leaf}`);
-  for (const [field, found] of texts) {
+  for (const { field, text } of drawn.filter(({ field }) => !field.startsWith("subtotal.")))
+    texts.set(field, [...(texts.get(field) ?? []), text]);
+
+  const mayBeAbsent = (path: string) => {
+    const general = `${withoutPositions(path)}.`;
+    return [...MAY_BE_ABSENT, ...notPrinted].some((name) => general.startsWith(`${name}.`));
+  };
+  /* An empty box is a zero. */
+  const missing = [...expected].filter(
+    ([path, leaf]) => leaf !== 0 && !texts.has(path) && !mayBeAbsent(path),
+  );
+  const wrong = [...texts].flatMap(([field, found]) => {
     const leaf = expected.get(field);
-    const wrong = leaf === undefined ? found : wrongTexts(found, leaf);
-    if (wrong.length > 0)
-      problems.push(`not the value: ${field} = ${leaf}, drawn ${wrong.join(" | ")}`);
-  }
-  drawn.forEach((left, index) => {
-    if (isOffPage(left)) problems.push(`off the page: ${left.field} at ${left.box.join(", ")}`);
-    for (const right of drawn.slice(index + 1))
-      if (overlap(left, right))
-        problems.push(`overlap on page ${left.page}: ${left.field} and ${right.field}`);
+    const texts = leaf === undefined ? found : wrongTexts(found, leaf, withoutPositions(field));
+    return texts.length > 0
+      ? [`not the value: ${field} = ${leaf}, drawn ${texts.join(" | ")}`]
+      : [];
   });
-  return problems;
+  return [
+    ...missing.map(([path, leaf]) => `not drawn: ${path} = ${leaf}`),
+    ...wrong,
+    ...placeProblems(drawn),
+  ];
 }

@@ -121,7 +121,7 @@ function drawPartI(ctx: Ctx, value: MarketplaceCoverageFactValue) {
         "3 Policy issuer’s name",
       ],
       values: [value.marketplaceId, value.policyNumber, value.issuerName ?? ""],
-      fields: ["marketplaceId", "policyNumber", "issuerName"],
+      fields: ["marketplaceId", "policyNumber", "issuer.name"],
     },
     {
       widths: [third * 2 - 30, third / 2 + 10, third / 2 + 20],

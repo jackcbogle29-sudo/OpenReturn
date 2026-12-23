@@ -4,7 +4,7 @@
  */
 
 import { PDFFont, StandardFontEmbedder, StandardFonts } from "@cantoo/pdf-lib";
-import { drawText, fmtMoney, widthOf, wrapText, type Ctx } from "./draw.js";
+import { alignedWidth, drawText, fmtMoney, widthOf, wrapText, type Ctx } from "./draw.js";
 
 type DrawOpts = NonNullable<Parameters<typeof drawText>[4]>;
 
@@ -77,20 +77,27 @@ export function drawFitted(
   return yPos + wanted - size + lines.length * (size + lineGap);
 }
 
-/* One string in one piece, with each part that names a field recorded on its own. */
+export interface TextPart {
+  text: string;
+  field?: string;
+}
+
+/* One string in one piece, with each part that names a field recorded on its own. `right`: x is its end. */
 export function drawParts(
   ctx: Ctx,
-  parts: Array<{ text: string; field?: string }>,
+  parts: TextPart[],
   xPos: number,
   yPos: number,
-  opts: DrawOpts = {},
+  { right, ...opts }: DrawOpts & { right?: boolean } = {},
 ) {
-  drawText(ctx, parts.map(({ text }) => text).join(""), xPos, yPos, opts);
   const { size = 9 } = opts;
   const font = opts.bold ? ctx.bold : opts.italic ? ctx.italic : ctx.reg;
+  const whole = parts.map(({ text }) => text).join("");
+  const xStart = right ? xPos - alignedWidth(font, whole, size) : xPos;
+  drawText(ctx, whole, xStart, yPos, opts);
   const page = ctx.page.doc.getPages().indexOf(ctx.page) + 1;
   const height = size * 0.72;
-  let xPart = xPos;
+  let xPart = xStart;
   for (const { text, field } of parts) {
     const width = widthOf(font, text, size);
     if (field !== undefined && text !== "")

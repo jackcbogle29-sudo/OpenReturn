@@ -43,9 +43,18 @@ export function fmtMoney(amount: number): string {
   return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + dec;
 }
 
+/* The width as drawn. pdf-lib's own width subtracts kerning, which it does not draw. */
 export function widthOf(font: PDFFont, str: string, size: number): number {
-  return font.widthOfTextAtSize(str, size);
+  const inThousandths = [...str].reduce(
+    (width, char) => width + font.widthOfTextAtSize(char, 1000),
+    0,
+  );
+  return inThousandths * (size / 1000);
 }
+
+/* The width to align by, with pdf-lib's kerning: the PDFs in docs/ were made with it and stay as they are. */
+export const alignedWidth = (font: PDFFont, str: string, size: number): number =>
+  font.widthOfTextAtSize(str, size);
 
 const fontOf = (ctx: Ctx, opts: TextOpts): PDFFont =>
   opts.italic ? ctx.italic : opts.bold ? ctx.bold : ctx.reg;
@@ -78,7 +87,7 @@ export function drawTextRight(
   opts: TextOpts & { color?: ReturnType<typeof rgb> } = {},
 ) {
   const { size = 9 } = opts;
-  drawText(ctx, str, xRight - widthOf(fontOf(ctx, opts), str, size), yTopDown, opts);
+  drawText(ctx, str, xRight - alignedWidth(fontOf(ctx, opts), str, size), yTopDown, opts);
 }
 
 export function drawTextCenter(
@@ -89,7 +98,7 @@ export function drawTextCenter(
   opts: TextOpts = {},
 ) {
   const { size = 9 } = opts;
-  drawText(ctx, str, xCenter - widthOf(fontOf(ctx, opts), str, size) / 2, yTopDown, opts);
+  drawText(ctx, str, xCenter - alignedWidth(fontOf(ctx, opts), str, size) / 2, yTopDown, opts);
 }
 
 export function wrapText(font: PDFFont, text: string, maxWidth: number, size: number): string[] {

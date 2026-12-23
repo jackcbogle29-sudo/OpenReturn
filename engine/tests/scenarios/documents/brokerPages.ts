@@ -3,8 +3,7 @@
  * exchange: a page head on every page, "(continued)" titles, "Page x of y".
  */
 
-import type { PDFFont } from "@cantoo/pdf-lib";
-import { PAGE_H, PAGE_W, SHADE, drawText, wrapText, type Ctx } from "./draw.js";
+import { PAGE_H, PAGE_W, SHADE, drawText, widthOf, wrapText, type Ctx } from "./draw.js";
 
 /* A value with its field name is recorded; plain text (a label, a sign) is not. */
 export type Part = string | { text: string; field: string };
@@ -18,10 +17,6 @@ export interface CellOpts {
   color?: Color;
 }
 
-/* The font's own width subtracts kerning, which pdf-lib does not draw. */
-const inkWidth = (font: PDFFont, text: string, size: number) =>
-  [...text].reduce((width, char) => width + font.widthOfTextAtSize(char, size), 0);
-
 const partsOf = (cell: Cell) =>
   (typeof cell === "string" || "text" in cell ? [cell] : cell).map((part) =>
     typeof part === "string" ? { text: part } : part,
@@ -29,7 +24,7 @@ const partsOf = (cell: Cell) =>
 
 export function cellWidth(ctx: Ctx, cell: Cell, size: number, bold = false): number {
   const text = partsOf(cell).map((part) => part.text);
-  return inkWidth(bold ? ctx.bold : ctx.reg, text.join(""), size);
+  return widthOf(bold ? ctx.bold : ctx.reg, text.join(""), size);
 }
 
 /* One line, its parts one after the other. A line too long for the width gets smaller type. */
