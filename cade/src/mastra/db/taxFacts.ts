@@ -42,22 +42,26 @@ function rowToFact(row: Row): TaxFactRow {
 /* tax_facts and assumptions share one shape: one SQL path writes and reads both. */
 export type FactTable = "tax_facts" | "assumptions";
 
+const FACT_COLUMNS =
+  "(id, user_id, filing_id, tax_year, category, fact_key, fact_value, source_note, created_at)";
+const FACT_PLACEHOLDERS = "(?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+const factArgs = (fact: TaxFact): InValue[] => [
+  fact.id,
+  fact.userId,
+  fact.filingId,
+  fact.taxYear,
+  fact.category,
+  fact.key,
+  JSON.stringify(fact.value ?? null),
+  fact.sourceNote ?? null,
+  nowIso(),
+];
+
 function insertFact(fact: TaxFact, table: FactTable = "tax_facts") {
   return {
-    sql: `INSERT INTO ${table}
-            (id, user_id, filing_id, tax_year, category, fact_key, fact_value, source_note, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      fact.id,
-      fact.userId,
-      fact.filingId,
-      fact.taxYear,
-      fact.category,
-      fact.key,
-      JSON.stringify(fact.value ?? null),
-      fact.sourceNote ?? null,
-      nowIso(),
-    ],
+    sql: `INSERT INTO ${table} ${FACT_COLUMNS} VALUES ${FACT_PLACEHOLDERS}`,
+    args: factArgs(fact),
   };
 }
 
@@ -79,6 +83,39 @@ export async function recordFacts(
     "write",
   );
   void scope; // scoping is explicit via fact.userId/filingId on insert
+}
+
+const FACT_COUNT = "SELECT count(*) AS facts FROM tax_facts WHERE filing_id = ?";
+
+/* One statement, so every row goes in or none does: none once the filing holds another number of facts. */
+async function insertWhileCount(scope: Scope, count: number, facts: TaxFact[]): Promise<boolean> {
+  const { rowsAffected } = await getAppDb().execute({
+    sql: `INSERT INTO tax_facts ${FACT_COLUMNS}
+          SELECT * FROM (VALUES ${facts.map(() => FACT_PLACEHOLDERS).join(", ")})
+          WHERE (${FACT_COUNT}) = ?`,
+    args: [...facts.flatMap(factArgs), scope.filingId, count],
+  });
+  return rowsAffected > 0;
+}
+
+/**
+ * Stores the facts of a plan that depends on the facts already recorded. Cade
+ * can call tools in parallel, so another call may write after `plan` reads: the
+ * facts are stored only while the filing still holds as many as before the
+ * read, and otherwise `plan` reads again. Facts are only ever added, so their
+ * number says whether one came in between.
+ */
+export async function recordPlannedFacts<Plan extends { facts: TaxFact[] }>(
+  scope: Scope,
+  plan: () => Promise<Plan>,
+): Promise<Plan> {
+  await ensureAppSchema();
+  for (;;) {
+    const before = await getAppDb().execute({ sql: FACT_COUNT, args: [scope.filingId] });
+    const planned = await plan();
+    if (planned.facts.length === 0) return planned;
+    if (await insertWhileCount(scope, asNum(before.rows[0].facts), planned.facts)) return planned;
+  }
 }
 
 export interface ListFactsOpts {
