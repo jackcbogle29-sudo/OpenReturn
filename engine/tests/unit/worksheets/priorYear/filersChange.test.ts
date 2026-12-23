@@ -56,7 +56,7 @@ const form540 = last("form540", {
 const LAST_YEAR = [
   form1040(),
   last("scheduleD", { line7: -5_000, line15: -40_000, line16: -45_000, line21: -3_000 }),
-  last("charitableCarryover", { totalCarryover: 12_000, fromForm8283Gift: true }),
+  last("charitableCarryover", { totalCarryover: 2_000, fromForm8283Gift: true }),
   form540,
 ];
 
@@ -145,7 +145,7 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
     expect(files(refund, "form-2210")).toMatchObject({ ok: true, value: false });
     expect(pendingFacts(refund)).toEqual(waiting.slice(0, 4));
     expect(priorYearWorkpaper(refund).warnings.join()).toMatch(
-      /No form of this return uses .*: gifts to charity not deducted yet \(\$12,000\)\.$/,
+      /No form of this return uses .*: gifts to charity not deducted yet \(\$2,000\)\.$/,
     );
     /* Not known yet: nobody has decided that Form 1040 files, so there is no tax to compare. */
     const early = evaluate("single", {
@@ -215,6 +215,43 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
         CA_PRIOR_YEAR_AMT_KEYS.creditCarryover,
       ]),
     );
+  });
+
+  it("asks for a share that decides which form files, when no form reads the amount yet", () => {
+    /* Itemized without the gifts is $15,000, under the standard deduction: $12,000 more can win. */
+    const gifts = (totalCarryover: number) =>
+      evaluate("single", { stored: [form1040(), last("charitableCarryover", { totalCarryover })] });
+    const federal = gifts(2_000).deductions.comparison!.federal!;
+    expect(federal.recommendation).toBe("standard");
+    expect(divided(gifts(-federal.margin))).not.toContain("charitable.carryover");
+    expect(divided(gifts(-federal.margin + 1))).toContain("charitable.carryover");
+
+    /* $250 of foreign tax is a credit with no Form 1116, unless an earlier year's is left. */
+    const stored = [form1040(), last("form1116", { passiveCarryover: 3_000 })];
+    const abroad = (box7: number, facts: TaxFactRow[] = []) =>
+      evaluate("single", {
+        stored,
+        facts: [
+          makeFact("investment_income", "account.fund.dividends", {
+            payerName: "Fund",
+            box1a: 20_000,
+            box7,
+          }),
+          ...facts,
+        ],
+      });
+    const key = PRIOR_YEAR_KEYS.foreignTaxCarryoverPassive;
+    expect(files(abroad(250), "form-1116")).toMatchObject({ value: false });
+    expect(divided(abroad(250))).toContain(key);
+    expect(files(abroad(250, [stated(key, 1_500)]), "form-1116")).toMatchObject({ value: true });
+    expect(divided(abroad(0))).not.toContain(key);
+  });
+
+  it("asks for no federal amount on a California return alone", () => {
+    const federal = { "decisions.scope.must_file_federal": false };
+    const scenario = evaluate("single", { stored: [form1040(), form540], decisions: federal });
+    expect(files(scenario, "form-2210")).toMatchObject({ value: false });
+    expect(pendingFacts(scenario)).toEqual([waiting[0]]);
   });
 
   it("leaves a surviving spouse the payments and the 2024 tax whole, and divides the carryovers", () => {
@@ -313,6 +350,13 @@ describe("the facts derived when the filers changed", () => {
     expect(valueOf(resolve(stored, "single"), filedForm2555)).toBeUndefined();
     expect(withShare(0)).toBeUndefined();
     expect(withShare(600)).toBe(true);
+  });
+
+  it("says that FTB 5805 takes the joint amounts whole, when the couple divides them", () => {
+    const warningsOf = (status: FilingStatus) => resolve(LAST_YEAR, status).warnings.join();
+    expect(warningsOf("single")).toContain("FTB 5805 takes the tax, the withholding");
+    expect(warningsOf("qualifying_surviving_spouse")).not.toContain("FTB 5805");
+    expect(warningsOf(JOINT)).toBe("");
   });
 
   it("reads a share of a net operating loss as the rows of the form", () => {
