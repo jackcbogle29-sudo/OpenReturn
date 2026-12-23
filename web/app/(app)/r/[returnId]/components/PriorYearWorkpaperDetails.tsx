@@ -4,6 +4,7 @@ import { briefValue, formatWholeDollars, humanizeKey } from "@/lib/format";
 import {
   formatFormCode,
   type CarryforwardCandidate,
+  type PriorYearPayer,
   type PriorYearWorkpaper,
 } from "@/lib/priorYear";
 
@@ -75,14 +76,20 @@ function FormsAndSignalsSection({ workpaper }: { workpaper: PriorYearWorkpaper }
   );
 }
 
+const payerNames = (payers: PriorYearPayer[] | undefined): string[] =>
+  (payers ?? []).map(({ name, amount }) =>
+    amount === undefined ? name : `${name} (${formatWholeDollars(amount)})`,
+  );
+
 function RecurringAndEntitiesSection({ workpaper }: { workpaper: PriorYearWorkpaper }) {
   const sources = workpaper.recurringSources;
   const { k1s, rentals, businesses } = workpaper.entityCarryovers;
   const groups: Array<[string, string[]]> = [
-    ["Employers", sources?.w2Employers ?? []],
-    ["Interest payers", sources?.interestPayers ?? []],
-    ["Dividend payers", sources?.dividendPayers ?? []],
-    ["Childcare providers", sources?.childcareProviders ?? []],
+    ["Employers", payerNames(sources?.w2Employers)],
+    ["Interest payers", payerNames(sources?.interestPayers)],
+    ["Dividend payers", payerNames(sources?.dividendPayers)],
+    ["Retirement payers", payerNames(sources?.retirementPayers)],
+    ["Childcare providers", payerNames(sources?.childcareProviders)],
     ["Schedule C businesses", businesses.map((biz) => biz.name)],
     ["Rentals", rentals.map((rental) => rental.address || rental.description)],
     ["K-1 entities", k1s.map((k1) => k1.entityName)],
