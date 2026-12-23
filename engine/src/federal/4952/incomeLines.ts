@@ -48,7 +48,8 @@ function form1040Part(
  *   dividends, which line 4b takes out again unless elected
  *   (irs-pub-550-2025::sec::net-investment-income::b03).
  * - Form 8814 line 12 less its Alaska Permanent Fund dividend share (::b03–b05).
- * - Portfolio royalties and a trust's box 5 portfolio income (otherIncome.ts).
+ * - Portfolio royalties, a trust's box 5 portfolio income and the rest of its
+ *   box 14 code E net investment income (otherIncome.ts).
  * Annuities have no fact that tells an investment annuity apart.
  */
 export function line4a(form: Form, info: Form4952FilingInfo): LineAmount {

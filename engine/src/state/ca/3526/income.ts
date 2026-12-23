@@ -21,9 +21,11 @@ import {
 import type { TaxFactRow } from "../../../facts/rows.js";
 import {
   k1ItemsWithRoute,
+  receivedAmounts,
   receivedOnReturn,
   type Receipt,
 } from "../../../federal/passThrough/receipts.js";
+import { trustIncomeAboveBoxes } from "../../../federal/passThrough/trustInvestmentIncome.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { netIncomeOrLoss, rentalDepreciationGap } from "../../../federal/schedule-e/lines.js";
 import { roundDollars, sum } from "../../../money.js";
@@ -126,8 +128,9 @@ function statedInterestDifference(inputs: ResolverInputs): number {
 /*
  * Line 4a: Form 1099-INT box 1 and Form 1099-DIV box 1a (California has no
  * qualified-dividend split), the interest, ordinary dividends and trust
- * portfolio income the K-1s send to the return, portfolio royalties, and the
- * stated California interest differences.
+ * portfolio income the K-1s send to the return, the rest of a trust's net
+ * investment income, portfolio royalties, and the stated California interest
+ * differences.
  */
 export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured {
   return addFigured(
@@ -139,12 +142,16 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
       receivedOnReturn(inputs, "schedule_e_part_iii"),
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
+    fromReceipt(trustIncomeAboveBoxes(inputs)),
     portfolioRoyalties(inputs),
     known(statedInterestDifference(inputs)),
   );
 }
 
-/* A K-1 sends a capital gain or trust portfolio income: investment income other than interest or dividends. */
+/*
+ * A K-1 sends a capital gain or a trust's other investment income: investment
+ * income other than interest or dividends. A capital loss carryover is no income.
+ */
 function k1OtherInvestmentIncome(inputs: ResolverInputs): boolean {
   const gains = [
     ...k1ItemsWithRoute(inputs, "schedule_d_line_5"),
@@ -153,7 +160,8 @@ function k1OtherInvestmentIncome(inputs: ResolverInputs): boolean {
       (item) => item.type === TRUST_PORTFOLIO_TYPE,
     ),
   ];
-  return gains.some((item) => (item.amount ?? 0) !== 0);
+  const trustIncome = receivedAmounts(trustIncomeAboveBoxes(inputs)).length > 0;
+  return trustIncome || gains.some((item) => (item.amount ?? 0) !== 0);
 }
 
 /* A royalty that is, or may be, portfolio income. */
@@ -168,7 +176,7 @@ function hasPortfolioRoyalty(inputs: ResolverInputs): boolean {
  * or dividends" (ca-3526-inst-2025::sec::b-who-must-file::b01). A sale of
  * investment property, a capital gain distribution (1099-DIV box 2a), a
  * section 1256 contract or straddle (Form 6781), a capital asset installment
- * sale, a K-1's capital gain or trust portfolio income, and a portfolio royalty
+ * sale, a K-1's capital gain or other trust investment income, and a portfolio royalty
  * each break it.
  */
 export function onlyInterestOrDividendIncome(inputs: ResolverInputs): boolean {
