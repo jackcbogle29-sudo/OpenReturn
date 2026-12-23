@@ -110,7 +110,7 @@ Each is decided by the author, with a `DECISION` comment and a row in
 
 - **Route an estate's or trust's general business credits.** Before: a Form
   1041 K-1's box 13 codes C, D, E and J have no route to Form 3800
-  (`passThrough/routing.ts`), so Form 8586 line 4 and Form 7207 line 7 are
+  (`passThrough/routes.ts`), so Form 8586 line 4 and Form 7207 line 7 are
   gaps for them. After: a `form_3800` route for the trust table's credit
   items would fix both; it changes the pass-through layer, so it waits for a
   discussion (see "Proposals for a discussion").

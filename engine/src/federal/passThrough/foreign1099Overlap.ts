@@ -28,7 +28,8 @@ import {
 import type { ResolverInputs } from "../../resolverInputs.js";
 import type { PassThroughEntity } from "./items.js";
 import type { Receipt } from "./receipts.js";
-import { itemsWithRoute, type Route, type RoutedEntity } from "./routing.js";
+import type { Route } from "./routes.js";
+import { itemsWithRoute, type RoutedEntity } from "./routing.js";
 
 export const FOREIGN_PARTNERSHIP_1099_OVERLAP_GAP =
   "A Form 1099 reports income that a foreign partnership's Schedule K-1 also reports; only the K-1's amount is reported (irs-1040se-inst-2025::sec::foreign-partnerships::b01), and the engine does not take the Form 1099 amount back out.";

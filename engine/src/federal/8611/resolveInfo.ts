@@ -11,7 +11,7 @@ import { k1KeysWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
 import { flowThroughCopy, hasRecaptureEvent, ownCopy } from "./copies.js";
 import type { Form8611Copy, Form8611FilingInfo } from "./filingInfo.js";
 
-/* Where a K-1's low-income housing recapture goes (passThrough/routing.ts). */
+/* Where a K-1's low-income housing recapture goes (passThrough/routes.ts). */
 const ROUTE = "form_8611_line_8";
 const SECTION_42J5_TYPE = "low_income_housing_recapture_42j5";
 

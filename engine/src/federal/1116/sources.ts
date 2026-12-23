@@ -3,7 +3,7 @@
  * foreign-source income. Form 1116 and the election to claim the credit without
  * it read only this list. It holds Form 1099-DIV box 7, Form 1099-INT box 6,
  * the stated foreign taxes, and the foreign taxes a trust K-1 reports (read
- * through the K-1 routes by item type, passThrough/routing.ts), and a PFIC's
+ * through the K-1 routes by item type, passThrough/routes.ts), and a PFIC's
  * foreign tax under the general rules (Form 8621).
  */
 

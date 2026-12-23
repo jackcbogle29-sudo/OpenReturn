@@ -22,7 +22,7 @@ import { resolve4797Info } from "../4797/resolveInfo.js";
 import { form6252TotalsOf } from "../6252/resolveInfo.js";
 import { form8621Feeds } from "../8621/totals.js";
 import { k1KeysWithRoute, receivedOnReturnAt, routedOnReturn } from "../passThrough/receipts.js";
-import type { Route } from "../passThrough/routing.js";
+import type { Route } from "../passThrough/routes.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { scheduleDDocumentFallbacks } from "./mustFile.js";
 import { form8824Fallback, scheduleDMissingInputs, scheduleDSalesInfo } from "./salesInfo.js";

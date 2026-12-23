@@ -13,7 +13,8 @@ import {
   itemsOf,
   type PassThroughEntity,
 } from "../../../../src/federal/passThrough/items.js";
-import { routeEntities, routeOf } from "../../../../src/federal/passThrough/routing.js";
+import { routeOf } from "../../../../src/federal/passThrough/routes.js";
+import { routeEntities } from "../../../../src/federal/passThrough/routing.js";
 import { passThroughGaps } from "../../../../src/federal/schedule-e/partII.js";
 
 const FORMS: K1Form[] = ["1120-S", "1065", "8865", "1041"];

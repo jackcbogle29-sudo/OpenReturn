@@ -23,13 +23,8 @@ import {
   type PassThroughItem,
 } from "./items.js";
 import type { LimitContext } from "./limits.js";
-import {
-  allowedWithRoute,
-  itemsWithRoute,
-  routeEntities,
-  type Route,
-  type RoutedEntity,
-} from "./routing.js";
+import type { Route } from "./routes.js";
+import { allowedWithRoute, itemsWithRoute, routeEntities, type RoutedEntity } from "./routing.js";
 
 /* One item a route receives, with the K-1 it came from (a payer row names it). */
 export interface ReceivedItem {

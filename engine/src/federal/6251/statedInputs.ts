@@ -10,7 +10,7 @@ import { resolve1116Info } from "../1116/resolveInfo.js";
 import { k1ItemsWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
 import type { AmtStatedAdjustments, TrustAmtItems } from "./filingInfo.js";
 
-/* Where a trust's box 12 items go (passThrough/routing.ts). */
+/* Where a trust's box 12 items go (passThrough/routes.ts). */
 const ROUTE = "form_6251";
 /* trustBoxes.ts: the detail of each box 12 code. */
 const CODE_A_DETAIL = "adjustment_total";

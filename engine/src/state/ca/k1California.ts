@@ -7,7 +7,8 @@
 
 import type { K1HoldingFactValue } from "../../facts/index.js";
 import { passThroughEntitiesOnReturn } from "../../federal/passThrough/items.js";
-import { itemsWithRoute, type Route } from "../../federal/passThrough/routing.js";
+import type { Route } from "../../federal/passThrough/routes.js";
+import { itemsWithRoute } from "../../federal/passThrough/routing.js";
 import { spousePropertiesOnReturn } from "../../federal/rentals/passive.js";
 import { sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";

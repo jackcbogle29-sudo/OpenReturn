@@ -54,7 +54,7 @@ layers, and each layer reads only the one before it.
    Schedule E's `passThroughLimitContext` slot (`limitContextFrom`). Form 8582
    reads the K-1 rows from Schedule E's `passiveK1Activities` slot
    (`form8582Rows.ts`), the same rows the stage builds.
-5. **Routing** (`routing.ts`, `receipts.ts`, and the forms). `ROUTES` lists,
+5. **Routing** (`routes.ts`, `routing.ts`, `receipts.ts`, and the forms). `ROUTES` lists,
    for each K-1 form, the item types that have a line, and each route names
    its destination (`interest_list`, `schedule_d_line_12`, ...). A form that
    adds K-1 items to its own amounts reads a receipt: `receivedAt(routed,

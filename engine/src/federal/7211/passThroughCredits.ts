@@ -9,7 +9,7 @@
  * - The partnership and S corporation codes are passThrough items with the
  *   detail clean_electricity_production, routed to Form 3800.
  * - The trust table names code E with the same detail, but routes no credit
- *   yet (passThrough/routing.ts), so a trust's credit is a gap here, as on
+ *   yet (passThrough/routes.ts), so a trust's credit is a gap here, as on
  *   Form 8586 line 4.
  * - Any other notice of the credit (Form 1099-PATR box 12): a stated Form 3800
  *   line 1gg credit that names its pass-through entity (passThroughEin).
