@@ -34,6 +34,7 @@ import {
   sumInvestmentBox,
   type ResolverInputs,
 } from "../../../resolverInputs.js";
+import { k1PortfolioDifferences } from "../schedule-ca/k1Differences.js";
 
 /* An amount, or the keys it waits on, or why the engine cannot figure it. */
 export interface Figured {
@@ -113,9 +114,9 @@ export const portfolioRoyaltyExpenses = (inputs: ResolverInputs): Figured =>
 
 /*
  * The Schedule CA (540) line 2 differences the taxpayer states: column B, U.S.
- * obligations other than 1099-INT box 3 (a K-1's Treasury interest); column C,
- * the interest California taxes and federal law does not (another state's
- * bonds, ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03). The
+ * obligations other than 1099-INT box 3; column C, the interest California
+ * taxes and federal law does not (another state's bonds,
+ * ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03). The
  * 1099-INT box 3 interest is left out of line 4a from the start.
  */
 function statedInterestDifference(inputs: ResolverInputs): number {
@@ -124,10 +125,25 @@ function statedInterestDifference(inputs: ResolverInputs): number {
 }
 
 /*
+ * The K-1s' California differences in interest and dividends: line 4a takes the
+ * amounts of "Schedules K-1 (100S, 541, 565, or 568)".
+ */
+function k1Difference(inputs: ResolverInputs): Figured {
+  const { interest, dividends } = k1PortfolioDifferences(inputs);
+  const parts = [interest, dividends].map(({ difference, waitingKeys }): Figured =>
+    difference === "waits"
+      ? { waitsOn: waitingKeys }
+      : known(difference.addition - difference.subtraction),
+  );
+  return addFigured(...parts);
+}
+
+/*
  * Line 4a: Form 1099-INT box 1 and Form 1099-DIV box 1a (California has no
  * qualified-dividend split), the interest, ordinary dividends and trust
- * portfolio income the K-1s send to the return, portfolio royalties, and the
- * stated California interest differences.
+ * portfolio income the K-1s send to the return with their California
+ * differences, portfolio royalties, and the stated California interest
+ * differences.
  */
 export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured {
   return addFigured(
@@ -139,6 +155,7 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
       receivedOnReturn(inputs, "schedule_e_part_iii"),
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
+    k1Difference(inputs),
     portfolioRoyalties(inputs),
     known(statedInterestDifference(inputs)),
   );

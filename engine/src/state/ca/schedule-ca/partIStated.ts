@@ -19,6 +19,7 @@ import { assumedNone } from "../../../types.js";
 import type { Form3805pFilingInfo } from "../3805p/filingInfo.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
 import { hsaDividendAddition, hsaInterestAddition } from "./hsaEarnings.js";
+import { k1Column } from "./k1Differences.js";
 import { statedAddition, statedSubtraction } from "./statedAdjustments.js";
 import type { ScheduleCa } from "./types.js";
 
@@ -115,7 +116,8 @@ function copiedSchedule1Lines(): Bindings {
  * bonds" (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b01). Form
  * 1099-INT box 3 holds that interest; the part Form 8815 excludes (Schedule B
  * line 3) is not in column A, so it comes off. The taxpayer states the other
- * U.S. obligations (a K-1's Treasury interest). Blank while a 1099-INT waits.
+ * U.S. obligations; a K-1's Treasury interest is that K-1's own answer
+ * (k1Differences.ts). Blank while a 1099-INT or a K-1 waits.
  */
 export function treasuryInterestColumnB(input: {
   treasuryInterest: number;
@@ -128,27 +130,43 @@ export function treasuryInterestColumnB(input: {
 
 function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
   const treasury = info.caTreasuryInterest;
-  if (treasury === "waits") return undefined;
-  return treasuryInterestColumnB({
+  const k1 = k1Column(info.caK1Interest, "subtraction");
+  if (treasury === "waits" || k1 === "waits") return undefined;
+  const columnB = treasuryInterestColumnB({
     treasuryInterest: treasury ?? 0,
     educationExclusion: sum(form["schedule-b.0.line.3_excludable_savings_bond_interest"]),
     statedOther: statedSubtraction(info, "2b"),
   });
+  return sumOrBlank(columnB, k1);
 }
 
 /*
- * Lines 2b and 3b column C: the stated addition and the HSA's interest or
- * dividends (hsaEarnings.ts, decision schedule-ca-5). Blank while the HSA
- * answer waits. Line 3 with neither keeps its earlier gap (see above).
+ * Lines 2b and 3b column C: the stated addition, the HSA's interest or
+ * dividends (hsaEarnings.ts, decision schedule-ca-5) and the K-1s' additions
+ * (k1Differences.ts). Blank while an answer waits. Line 3 with none of them
+ * keeps its earlier gap (see above), column B too.
  */
 function line2bAddition(_: Form, info: ScheduleCaFilingInfo) {
-  if (info.caHsaEarnings === "waits") return undefined;
-  return sumOrBlank(statedAddition(info, "2b"), hsaInterestAddition(info.caHsaEarnings));
+  const k1 = k1Column(info.caK1Interest, "addition");
+  if (info.caHsaEarnings === "waits" || k1 === "waits") return undefined;
+  return sumOrBlank(statedAddition(info, "2b"), hsaInterestAddition(info.caHsaEarnings), k1);
+}
+
+function line3bSubtraction(_: Form, info: ScheduleCaFilingInfo) {
+  const k1 = k1Column(info.caK1Dividends, "subtraction");
+  if (k1 === "waits") return undefined;
+  const amount = sumOrBlank(statedSubtraction(info, "3b"), k1);
+  return amount ?? assumedNone(LINE_3B_SUBTRACTIONS_NOT_STATED);
 }
 
 function line3bAddition(_: Form, info: ScheduleCaFilingInfo) {
-  if (info.caHsaEarnings === "waits") return undefined;
-  const amount = sumOrBlank(statedAddition(info, "3b"), hsaDividendAddition(info.caHsaEarnings));
+  const k1 = k1Column(info.caK1Dividends, "addition");
+  if (info.caHsaEarnings === "waits" || k1 === "waits") return undefined;
+  const amount = sumOrBlank(
+    statedAddition(info, "3b"),
+    hsaDividendAddition(info.caHsaEarnings),
+    k1,
+  );
   return amount ?? assumedNone(LINE_3B_ADDITIONS_NOT_STATED);
 }
 
@@ -188,8 +206,7 @@ export const partIStatedBindings: Bindings = {
   "0.line.2b_subtractions": line2bSubtraction,
   "0.line.2b_additions": line2bAddition,
   // No input says this applies: a reader counts the gap as nothing (gapsOnRead.ts).
-  "0.line.3b_subtractions": (_, info) =>
-    statedSubtraction(info, "3b") ?? assumedNone(LINE_3B_SUBTRACTIONS_NOT_STATED),
+  "0.line.3b_subtractions": line3bSubtraction,
   "0.line.3b_additions": line3bAddition,
   "0.line.4b_subtractions": (_, info) => statedSubtraction(info, "4b"),
   "0.line.4b_additions": (_, info) => statedAddition(info, "4b"),

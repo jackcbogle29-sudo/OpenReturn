@@ -130,6 +130,19 @@ no item allowed, so the return never uses the printed amounts
 (`federal/8082/QUESTIONS.md`). With no K-1 by the due date, the K-1 fact
 holds the owner's estimates and nothing changes.
 
+**California takes its own amounts.** The holding states what the California
+Schedule K-1 (100S, 541, 565 or 568) gives, one answer for each federal item
+that California can take differently; 0 is an answer, and California income
+waits while one is missing (`state/ca/k1California.ts`).
+
+| Route of the federal item | Answer | California line |
+| --- | --- | --- |
+| `schedule_e_part_ii`, `schedule_e_part_iii` | `californiaScheduleEAdjustment` | Schedule CA line 5, unless FTB 3801 files |
+| `interest_list` | `californiaInterestAdjustment` | Schedule CA line 2 (`schedule-ca/k1Differences.ts`) and FTB 3526 line 4a |
+| `form_1040_line_2a` | `californiaTaxExemptInterestAdjustment` | Schedule CA line 2 column C and FTB 3526 line 4a |
+| `dividend_list` | `californiaDividendAdjustment` | Schedule CA line 3 and FTB 3526 line 4a |
+| `schedule_d_line_5`, `schedule_d_line_12` | `californiaCapitalGain` | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
+
 ## What this first step handles
 
 - One or more S corporation K-1s (four rows) with box 1 income and an owner

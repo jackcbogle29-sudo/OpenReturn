@@ -3,9 +3,10 @@
  * lines 4d and 4e, federal/4952/lines.ts) are the start; California's own
  * capital amounts differ from them only where Schedule D (540) says they do
  * (ca-540-sched-d-inst-2025::sec::purpose::b01): a sale's California basis, the
- * California capital loss carryover, and a capital asset installment sale's
- * FTB 3805E gain. Each difference keeps the holding period of its sale, so
- * line 4c (long-term gain over short-term loss) can be figured too.
+ * California capital loss carryover, a capital asset installment sale's
+ * FTB 3805E gain, and a K-1's gain on its California Schedule K-1. Each
+ * difference keeps the holding period of its sale, so line 4c (long-term gain
+ * over short-term loss) can be figured too.
  */
 
 import {
@@ -23,6 +24,7 @@ import { num, type ResolverInputs } from "../../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
 import { scheduleDRow } from "../3805e/totals.js";
+import { k1GainsOnReturns, termOfK1Gain, type K1GainOnReturns } from "../k1CapitalGain.js";
 import { salesWithBases } from "../schedule-d-ca/mustFile.js";
 
 /* California's capital gain less the federal one, by holding period. */
@@ -114,12 +116,27 @@ function installmentDifference(inputs: ResolverInputs): CaliforniaCapitalDiffere
   };
 }
 
+const K1_TERM_GAP =
+  "A California Schedule K-1 has another net capital gain than the federal K-1, which has both a short-term and a long-term amount (or neither); the owner states one net California amount, and line 4c needs its long-term part.";
+
+/* One K-1's difference, in the holding period of its federal gain. */
+function k1GainDifference(gain: K1GainOnReturns): CaliforniaCapitalDifference {
+  if (gain.gap !== undefined) return { ...NONE, gap: gain.gap };
+  if (gain.waitsOn.length > 0) return { ...NONE, waitsOn: gain.waitsOn };
+  const amount = sum(gain.california) - sum(gain.federal);
+  if (amount === 0) return NONE;
+  const term = termOfK1Gain(gain.entity);
+  if (term === undefined) return { ...NONE, gap: K1_TERM_GAP };
+  return term === "long" ? { ...NONE, longTerm: amount } : { ...NONE, shortTerm: amount };
+}
+
 /* Every California difference of the investment capital amounts. */
 export function californiaCapitalDifference(inputs: ResolverInputs): CaliforniaCapitalDifference {
   const parts = [
     salesDifference(inputs),
     carryoverDifference(inputs),
     installmentDifference(inputs),
+    ...k1GainsOnReturns(inputs).map(k1GainDifference),
   ];
   return {
     shortTerm: sum(...parts.map((part) => part.shortTerm)),

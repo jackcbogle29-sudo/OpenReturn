@@ -159,6 +159,43 @@ amount entered on your federal Schedule 1 line 19a"
 is about column A; column C takes the alimony the federal return does not
 deduct. No doubt changes a dollar amount.
 
+### 13. A K-1's California interest, dividends and capital gain (done)
+
+- Source: the California Schedule K-1 sends column (c) of its interest and
+  dividend lines to Schedule CA lines 2 and 3, "column B or column C"
+  (`ca-565-sched-k1-inst-2025::sec::line-5-interest-income::b01`,
+  `::line-6-dividends::b01`), and its capital gain to Schedule D (540) line 2
+  (`::line-8-and-line-9-net-short-term-and-net-long-term-capital-gain-loss::b01`).
+- Default: every K-1 with a federal amount of that kind is asked, on its
+  holding (`facts/kinds/k1Holding.ts`); 0 is an answer. Lines 2, 3 and 7a and
+  Part I's totals wait until then. A gain that is not the federal K-1's files
+  Schedule D (540).
+- The 565 and 568 instructions name no line for tax-exempt interest; the 541
+  ones do (`ca-541-sched-k1-inst-2025::sec::line-14a-tax-exempt-interest::b01`),
+  and Schedule CA line 2 column C names "Non-California bonds if the interest
+  was passed through to you from S corporations, trusts, partnerships"
+  (`ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03`). The owner
+  states the part California taxes for all four forms.
+- Changes dollars: yes.
+
+### 14. A K-1 capital loss that a loss limit cuts (open)
+
+- Source: "you must first apply the basis, at-risk, and the passive activity
+  loss limitations before such losses/deductions can be deducted on your
+  California return" (`ca-565-sched-k1-inst-2025::sec::schedule-k-1-565::b01`).
+  The K-1 prints the loss before the limits.
+- Default (`k1CapitalGain.ts`): when the California K-1 prints the federal
+  K-1's amount, California takes what the federal limits allow, since
+  "California tax law conforms to federal tax law concerning basis
+  limitations" (`::basis-rules::b01`). When it prints another amount and a
+  federal limit changed the loss, Schedule D (540) is a gap: no fact holds the
+  California basis.
+- Changes dollars: yes, for an owner whose California basis is not the federal one.
+- FTB 3526 line 4c needs the long-term part of a California difference, and
+  the owner states one net gain. The difference takes the holding period of
+  the federal K-1's gain; with both a short-term and a long-term amount, FTB
+  3526 is a gap (`3526/dispositions.ts`).
+
 ## Pattern change: proposals for a discussion
 
 1. **Gaps that read as "nothing applies".** Before: several lines answer
@@ -228,6 +265,7 @@ income tax variables and parameters. The FTB text decides each lead.
 | --- | --- |
 | Part I column A copies (1b, 1d, 1e, 1h, 2a, B1, 8g–8v, 24b–24z) | stated rule |
 | Line 2 column B (1099-INT box 3) | stated rule |
+| Lines 2, 3 and 7a from a California Schedule K-1 | stated rule (stated amounts) |
 | Lines 2a and 19a column C, 2b, 19b, 19c (alimony) | stated rule |
 | Line 1 column B, line 24c column B, Part II 8e column B, 11 and 12 column C | stated rule (blank or copy by rule) |
 | Stated columns B and C, Part I and Part II | own reading (stated answers) |

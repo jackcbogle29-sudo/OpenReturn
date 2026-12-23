@@ -32,7 +32,11 @@ export type ReadField = (fieldId: string) => unknown;
 export type Ca3853Info = BaseFilingInfo &
   Pick<
     Form3853FilingInfo,
-    "ca3853" | "form3803Children" | "caTreasuryInterest" | "passThroughTaxExemptInterest"
+    | "ca3853"
+    | "form3803Children"
+    | "caTreasuryInterest"
+    | "caK1Interest"
+    | "passThroughTaxExemptInterest"
   >;
 type Result<T> = T | Unsupported | undefined;
 
@@ -115,12 +119,13 @@ const countsSocialSecurity = ({ kind, coverage }: Ca3853Member) =>
  * Step 3 question 2 (step-2-flat-dollar-amount::b01–b02): Schedule CA (540)
  * line 2a plus line 2b column B less line 2b column C, never below 0. Falls
  * back to Form 1040 line 2a when Schedule CA does not file; waits while
- * 1099-INT exchange rates or K-1 tax-exempt interest wait.
+ * 1099-INT exchange rates, K-1 tax-exempt interest or a K-1's California
+ * interest wait.
  */
 function caTaxExemptInterest(read: ReadField, info: Ca3853Info): number | undefined {
   if (info.passThroughTaxExemptInterest?.kind === "waiting") return undefined;
   if (info.mustFile?.["schedule-ca"]?.value === true) {
-    if (info.caTreasuryInterest === "waits") return undefined;
+    if (info.caTreasuryInterest === "waits" || info.caK1Interest === "waits") return undefined;
     const line2a = numberOrBlank(read("schedule-ca.0.line.2a_federal")) ?? 0;
     const columnB = numberOrBlank(read("schedule-ca.0.line.2b_subtractions")) ?? 0;
     const columnC = numberOrBlank(read("schedule-ca.0.line.2b_additions")) ?? 0;

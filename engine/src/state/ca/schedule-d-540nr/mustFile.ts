@@ -13,7 +13,8 @@
  * federal Form 4797 amount: a federal section 1231 loss can be a California
  * gain, which "Forms 540 and 540NR filers" enter on Schedule D line 1
  * (ca-540-sched-d1-face-2025::sec::face-part-i::b03), with no federal Schedule
- * D at all (law audit schedule-d-540nr-F2). The explicit decision still wins.
+ * D at all (law audit schedule-d-540nr-F2). A K-1 with a California gain and no
+ * federal one files it the same way. The explicit decision still wins.
  */
 
 import { CA_CAPITAL_LOSS_CARRYOVER_KEY, isDividendFactKey } from "../../../facts/index.js";
@@ -27,6 +28,7 @@ import {
 } from "../../../resolverInputs.js";
 import { asFullYearResident } from "../540nr/californiaForms.js";
 import { files540NR } from "../540nr/mustFile.js";
+import { k1GainsAgainstFederal } from "../k1CapitalGain.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import { distributionsNotConverted } from "../schedule-d-ca/resolveInfo.js";
 
@@ -54,6 +56,7 @@ export function scheduleD540NRMustFile(inputs: ResolverInputs): MustFileResoluti
   // A gain that waits for line 8's answer is a California gain too (Schedule D-1 asks it on Form 540).
   const section1231Differs =
     residentSection1231?.differs === true || residentSection1231?.waits === true;
+  const k1Gains = k1GainsAgainstFederal(inputs).differ;
   return resolveMustFile(inputs.decisionByKey, {
     explicitKey: MUST_FILE_KEY,
     fallbacks: [
@@ -71,6 +74,12 @@ export function scheduleD540NRMustFile(inputs: ResolverInputs): MustFileResoluti
       {
         rule: `fallback: Form 540NR files (${with540NR}) and, figured as a resident's, the Schedule D-1 section 1231 gain differs from the federal Form 4797 gain (${section1231Differs})`,
         value: with540NR && section1231Differs,
+        triggeredByDecisionKeys: FORM_540NR_KEYS,
+      },
+      {
+        rule: `fallback: Form 540NR files (${with540NR}) and ${k1Gains.length} K-1(s) have a California capital gain that is not the federal one`,
+        value: with540NR && k1Gains.length > 0,
+        triggeredByFactKeys: k1Gains,
         triggeredByDecisionKeys: FORM_540NR_KEYS,
       },
     ],

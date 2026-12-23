@@ -40,6 +40,7 @@ import {
 } from "../../../resolverInputs.js";
 import { ssnOf } from "../../../values.js";
 import { form3803InputsOf, form3803Lines } from "../3803/lines.js";
+import { k1PortfolioDifferences } from "../schedule-ca/k1Differences.js";
 import { missingRequiredEcn, needsMonthsBefore2025 } from "./codes.js";
 import type { Ca3853Household, Ca3853Member } from "./filingInfo.js";
 import {
@@ -225,8 +226,8 @@ const THRESHOLD_STATUSES: ReadonlySet<string> = new Set([
 /*
  * Gross income matters to Part II only when the household income holds
  * amounts gross income does not: tax-exempt interest (1099-INT boxes 3 and 8,
- * 1099-DIV box 12, stated Schedule CA line 2b column B subtractions, K-1 line
- * 2a, or a child's exempt/counted income on FTB 3803) or a claimed dependent's
+ * 1099-DIV box 12, Schedule CA line 2b column B subtractions stated or from a
+ * K-1, K-1 line 2a, or a child's exempt/counted income on FTB 3803) or a claimed dependent's
  * own MAGI. Not asked when the California wages alone are over the gross
  * income threshold.
  */
@@ -240,6 +241,8 @@ function grossIncomeAsked(
     inputs.factByKey.get(makeChildInvestmentIncomeFactKey(dependentSlug)),
   ) as Array<ChildInvestmentIncomeFactValue | undefined>;
   const stated2bSubtraction = readCaScheduleCaStatedAmounts(inputs.facts).subtractions["2b"] ?? 0;
+  const k1Interest = k1PortfolioDifferences(inputs).interest.difference;
+  const k1Subtraction = k1Interest === "waits" ? 0 : k1Interest.subtraction;
   const k1TaxExemptInterest = k1ItemsWithRoute(inputs, "form_1040_line_2a").some(
     (item) => (item.amount ?? 0) > 0,
   );
@@ -255,7 +258,8 @@ function grossIncomeAsked(
     sumInvestmentBox(inputs, "box8", isInterestFactKey) +
       sumInvestmentBox(inputs, "box3", isInterestFactKey) +
       sumInvestmentBox(inputs, "box12", isDividendFactKey) +
-      stated2bSubtraction >
+      stated2bSubtraction +
+      k1Subtraction >
       0 ||
     k1TaxExemptInterest ||
     children.some(childAddsMagi) ||

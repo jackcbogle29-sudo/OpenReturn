@@ -15,6 +15,7 @@ import { files540TwoEZ } from "../540-2ez/mustFile.js";
 import { resolveActivityAdjustments } from "./activities.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
 import { hsaEarningsAnswers, resolveHsaEarnings } from "./hsaEarnings.js";
+import { resolveK1Differences } from "./k1Differences.js";
 import { resolveStatedAdjustments } from "./statedAdjustments.js";
 import { treatyMissingInputs } from "./treatyAnswers.js";
 
@@ -41,6 +42,7 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
   const { mustFile, increasedStandardDeduction: raised } = resolveScheduleAInfo(inputs);
   const itemizes = mustFile?.["schedule-a"]?.value === true && raised === false;
   const { activityMissingInputs, ...activities } = resolveActivityAdjustments(inputs);
+  const { k1MissingInputs, ...k1Differences } = resolveK1Differences(inputs);
   return {
     mustFile: { "schedule-ca": resolution },
     /* A California itemizer states the fees once (Part II line 21); 0 is an answer. */
@@ -54,6 +56,8 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
         ...(files540 ? treatyMissingInputs(inputs) : []),
         // Lines 2b and 3b column C: each HSA's interest and dividends; 0 is an answer.
         ...(files540 ? missingInputs(hsaEarningsAnswers(inputs)) : []),
+        // Lines 2b, 3b and 7a: each K-1's California interest, dividends and capital gain; 0 is an answer.
+        ...(files540 ? k1MissingInputs : []),
       ],
     },
     caInvestmentFees,
@@ -61,5 +65,6 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
     // The columns B and C the taxpayer states (schedule-ca/statedAdjustments.ts).
     ...resolveStatedAdjustments(inputs),
     ...resolveHsaEarnings(inputs),
+    ...k1Differences,
   };
 }

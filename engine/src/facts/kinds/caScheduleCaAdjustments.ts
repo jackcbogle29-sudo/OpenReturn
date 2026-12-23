@@ -27,8 +27,10 @@ type FactRow = { key: string; value: unknown; category: string };
  *   (::line-1a-through-line-1i-and-line-1z::b02, ::b03,
  *   ::d-medicaid-waiver-payments-not-reported-on-federal-form-s-w-2::b01,
  *   ::h-other-earned-income::b01).
- * - 2b: other U.S. obligations than 1099-INT box 3, such as K-1 interest from
- *   Treasury bonds (::line-2-taxable-interest::b01). 3b, 4b: FTB 3803
+ * - 2b: other U.S. obligations than 1099-INT box 3
+ *   (::line-2-taxable-interest::b01); a K-1's Treasury interest is that K-1's
+ *   own answer (californiaInterestAdjustment, k1Holding.ts), which the engine
+ *   adds. 3b, 4b: FTB 3803
  *   dividends, the IRA basis difference (::line-3-ordinary-dividends::b01,
  *   ::line-4a-and-line-4b-ira-distributions::b01).
  * - b8b: California lottery winnings; b8v: digital asset income California
@@ -75,10 +77,11 @@ export const CA_SCHEDULE_CA_STATED_SUBTRACTIONS = [
  * - 2b: tax-exempt interest California taxes: non-California state and
  *   municipal bonds (::line-2-taxable-interest::b03). 3b: CFC
  *   dividends, RIC gains, pre-1987 S corporation earnings
- *   (::line-3-ordinary-dividends::b01). The HSA's interest and dividends are
- *   their own answer (caHsaEarnings.ts), which the engine adds to these two
- *   lines: a stated 2b or 3b amount must not include them, or they count
- *   twice. 4b, 5b: the IRA basis difference, the
+ *   (::line-3-ordinary-dividends::b01). The HSA's interest and dividends
+ *   (caHsaEarnings.ts) and a K-1's California differences (k1Holding.ts) are
+ *   their own answers, which the engine adds to these two lines: a stated 2b
+ *   or 3b amount must not include them, or they count twice.
+ *   4b, 5b: the IRA basis difference, the
  *   three-year rule annuity (::line-5a-and-line-5b-pensions-and-annuities::b01).
  * - b8e: an Archer MSA rolled over to an HSA; b8k: stock option income
  *   California taxes otherwise; b8v; c20; c24b, c24f, c24g, c24z
