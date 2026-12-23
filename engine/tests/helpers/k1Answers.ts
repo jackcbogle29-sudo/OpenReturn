@@ -182,7 +182,7 @@ function ownFact(question: K1Question, value: Fields): Fields {
 
 export const SALE_GAIN = 2500;
 
-/* The sale of one interest: the Form 8949 row, its box, and the holding's gain and key. */
+/* The sale of one interest, for its basis of 10,000 at that day (the K-1's worksheet): the Form 8949 row, its box, and the holding's gain and key. */
 function saleOf(entityId: string) {
   const tradeId = `${entityId}-interest`;
   const key = makeTradeFactKey("k1-interests", tradeId);

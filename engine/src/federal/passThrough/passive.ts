@@ -12,15 +12,17 @@ import { prorateDollars, roundDollars, sum } from "../../money.js";
 import { overallOf, type PassiveActivity } from "../8582/activities.js";
 import { shareLosses } from "../8582/allocation.js";
 import { withAmount } from "./basis.js";
-import type { PassThroughItem } from "./items.js";
+import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { isLossOrDeduction, isPortfolio, TRUST_OWN_DEDUCTIONS } from "./itemTypes.js";
 import type { EntityItems, LimitContext, LimitStage, StageOutcome } from "./limits.js";
 import {
   noSpecialAllowance,
+  released,
   saleGainOf,
   sortPassiveK1,
   type PassiveK1Activity,
 } from "./passiveActivity.js";
+import { activityWithAmount } from "./passiveGroups.js";
 import { isPubliclyTraded, withNetGainPortion } from "./publiclyTraded.js";
 import { passAll, unsupportedFor } from "./stageHelpers.js";
 
@@ -72,9 +74,14 @@ function allowedParts(activity: PassiveK1Activity, unallowed: number): StageOutc
   };
 }
 
-/* Every loss of the activity allowed: its own items and its carried loss. */
-const allowedInFull = (activity: PassiveK1Activity): StageOutcome =>
-  passAll([...activity.passive, ...(activity.carried ? [activity.carried] : [])]);
+/* The activity's own items and its carried loss. */
+const itemsIn = (activity: PassiveK1Activity): PassThroughItem[] => [
+  ...activity.passive,
+  ...(activity.carried ? [activity.carried] : []),
+];
+
+/* Every loss of the activity allowed. */
+const allowedInFull = (activity: PassiveK1Activity): StageOutcome => passAll(itemsIn(activity));
 
 /* What the form allows one activity. */
 type Decide = (activity: PassiveK1Activity) => StageOutcome;
@@ -155,35 +162,76 @@ function together(passed: PassThroughItem[], outcomes: StageOutcome[]): StageOut
 }
 
 /*
+ * The K-1s of one publicly traded partnership: units in two brokerage accounts, or
+ * two spouses' on a joint return, come on two K-1s with one EIN, and the limits
+ * are "applied separately with respect to items attributable to each publicly
+ * traded partnership" (usc-26-2025::sec::s469::k-1), not to each K-1.
+ */
+const poolOf = ({ key, ein }: PassThroughEntity) => ein.replace(/\D/g, "") || key;
+
+/*
  * One publicly traded partnership's activities, "Combine any current-year
  * income, gains, and losses, and any prior-year unallowed losses"
- * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11). An overall
- * loss is allowed to the extent of its income, the rest shared among its losing
- * activities as Parts VII and VIII share it (::b12, ::b13); an overall gain
- * allows every loss.
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11), the gain on a
+ * sale of its units with them. An overall gain allows every loss. An overall loss
+ * is allowed in full once the entire interest is sold, in every account (::b14;
+ * usc-26-2025::sec::s469::k-3); else to the extent of its income, the rest
+ * shared among its losing activities as Parts VII and VIII share it (::b12, ::b13).
  */
-function inOwnPool(activities: PassiveK1Activity[]): StageOutcome[] {
-  if (activities.length === 0) return [];
+function inOwnPool(
+  members: ReadonlyArray<PassThroughEntity>,
+  activities: ReadonlyArray<PassiveK1Activity>,
+): Decide {
   const rows = activities.flatMap((activity) => activity.rows);
-  const overall = combined(rows) + saleGainOf(activities[0].entity);
-  if (overall < 0) return activities.map(limitedBy({ part4: [], part5: rows }, overall));
-  const items = activities.flatMap((activity) => [
-    ...activity.passive,
-    ...(activity.carried ? [activity.carried] : []),
-  ]);
-  return [passAll(withNetGainPortion(items, overall))];
+  const overall = combined(rows) + sum(...members.map(saleGainOf));
+  const sold = members.every(({ holding }) => holding?.disposedOfEntirely === true);
+  if (overall < 0 && sold) return (activity) => passAll(released(itemsIn(activity)));
+  if (overall < 0) return limitedBy({ part4: [], part5: rows }, overall);
+  const split = withNetGainPortion(activities.flatMap(itemsIn), overall);
+  return ({ entity, rows: [{ k1 }] }) =>
+    passAll(
+      split.filter(
+        (item) => item.entityKey === entity.key && activityWithAmount(item) === k1?.type,
+      ),
+    );
+}
+
+type SortedEntity = { entity: PassThroughEntity; activities: PassiveK1Activity[] };
+
+/* What each partnership's own pool allows, by the pool. */
+function ownPools(traded: ReadonlyArray<SortedEntity>): Map<string, Decide> {
+  const pools = new Map<string, SortedEntity[]>();
+  for (const each of traded) {
+    const pool = poolOf(each.entity);
+    pools.set(pool, [...(pools.get(pool) ?? []), each]);
+  }
+  return new Map(
+    [...pools].map(([pool, members]) => [
+      pool,
+      inOwnPool(
+        members.map(({ entity }) => entity),
+        members.flatMap(({ activities }) => activities),
+      ),
+    ]),
+  );
 }
 
 export const passiveLimit: LimitStage = (entities, context) => {
   const owned = entities
     .filter((entry) => entry.entity.form !== "1041")
     .map((entry) => ({ entity: entry.entity, sorted: sortPassiveK1(entry, context) }));
-  const decide = onForm8582(
+  const sortedOf = (traded: boolean) =>
     owned.flatMap(({ entity, sorted }) =>
-      sorted.kind === "sorted" && !isPubliclyTraded(entity) ? sorted.activities : [],
-    ),
+      sorted.kind === "sorted" && isPubliclyTraded(entity) === traded
+        ? [{ entity, activities: sorted.activities }]
+        : [],
+    );
+  const onForm = onForm8582(
+    sortedOf(false).flatMap(({ activities }) => activities),
     context,
   );
+  const pools = ownPools(sortedOf(true));
+  const decide: Decide = (activity) => (pools.get(poolOf(activity.entity)) ?? onForm)(activity);
   return new Map([
     ...entities
       .filter((entry) => entry.entity.form === "1041")
@@ -192,10 +240,7 @@ export const passiveLimit: LimitStage = (entities, context) => {
       entity.key,
       sorted.kind === "stopped"
         ? sorted.outcome
-        : together(
-            sorted.passed,
-            isPubliclyTraded(entity) ? inOwnPool(sorted.activities) : sorted.activities.map(decide),
-          ),
+        : together(sorted.passed, sorted.activities.map(decide)),
     ]),
   ]);
 };

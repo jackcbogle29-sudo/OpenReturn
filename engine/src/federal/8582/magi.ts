@@ -12,8 +12,8 @@
  * read each other. The FDII/GILTI deduction is not modeled, so nothing is
  * added back for it. A Form 4835 farm rental counts only when a real estate
  * professional materially participated in it (nonpassiveFarmRentals). The K-1s:
- * Schedule E Part II's nonpassive columns (nonpassivePartII), Part III's column
- * (f) (trustOtherIncome) and the sale of an interest (line7aWithoutPassiveSales).
+ * Schedule E Part II's nonpassive columns (nonpassivePartII), Part III's
+ * total (trustIncome) and the sale of an interest (line7aWithoutPassiveSales).
  */
 
 import { atLeast, numberOrBlank, roundDollars, sum } from "../../money.js";
@@ -262,14 +262,15 @@ function line7aWithoutPassiveSales(form: MagiFields, info: MagiInfo): number | u
 }
 
 /*
- * A trust K-1's box 5 income, Schedule E Part III column (f): it is not
- * passive, so line 6 counts it. Column (d) (boxes 6 to 8) is passive and stays
- * out. Undefined while Part III has a row and its total is not a number.
+ * The trust K-1s' income, Schedule E Part III line 37. Box 5 (column (f)) is not
+ * passive. Boxes 6 to 8 (column (d)) are not on Form 8582 (decision
+ * passThrough-8), and line 6 leaves out only "Passive activity income or loss
+ * included on Form 8582" (irs-pub-925-2025::sec::rental-activities::b10).
+ * Undefined while Part III has a row and its total is not a number.
  */
-function trustOtherIncome(form: MagiFields, info: MagiInfo): number | undefined {
+function trustIncome(form: MagiFields, info: MagiInfo): number | undefined {
   if (partIIIEntities(info).length === 0) return 0;
-  const line37 = numberOrBlank(form["schedule-e.1.line.37_total_estate_trust_income"]);
-  return line37 === undefined ? undefined : sum(form["schedule-e.1.line.34a_totals_col_f"]);
+  return numberOrBlank(form["schedule-e.1.line.37_total_estate_trust_income"]);
 }
 
 /*
@@ -310,7 +311,7 @@ export function modifiedAgiBeforeFloor(form: MagiFields, info: MagiInfo): number
   const parts = [
     nonpassiveScheduleE(form, info),
     nonpassivePartII(form, info),
-    trustOtherIncome(form, info),
+    trustIncome(form, info),
     nonpassiveFarmRentals(form, info),
     line7aWithoutPassiveSales(form, info),
   ];

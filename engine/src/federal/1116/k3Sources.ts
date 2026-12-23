@@ -189,7 +189,8 @@ function k3ForeignTaxOf(routed: RoutedEntity): K3ForeignTax {
   const sources = schedule === undefined ? [] : k3Sources(entity, schedule);
   const taxed = sources.some((source) => source.foreignTaxPaid > 0);
   if (routed.kind === "unsupported") {
-    const stopped = schedule?.otherParts === true || (taxed && routed.allowed.length === 0);
+    const taxAllowed = routed.allowed.some((item) => item.type === "foreign_tax_paid");
+    const stopped = schedule?.otherParts === true || (taxed && !taxAllowed);
     if (stopped) return { sources: [], gap: routed.reasons.join(" ") };
   }
   if (taxed && routed.kind === "waiting") return { sources: [], waitsOn: routed.factKeys };

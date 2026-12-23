@@ -307,3 +307,32 @@ describe("the trust's own deductions and the passive and at-risk limits", () => 
     expect(value("form-1040.line.11a")).toBe(450000 + 100 - 500 - 4000);
   });
 });
+
+describe("a K-1's boxes that other lines read", () => {
+  it("box 14 code F, gross farm income, goes on Schedule E line 42 and stops nothing", () => {
+    // 450,000 + 6,000: box 6 has the income already.
+    const run = trustReturn({
+      boxes: [
+        { box: "6", amount: 6000 },
+        { box: "14", code: "F", amount: 21000 },
+      ],
+    });
+    expect(run.value("schedule-e.1.line.42_farming_fishing_reconciliation")).toBe(21000);
+    expect(run.value("form-1040.line.11a")).toBe(456000);
+  });
+
+  it("a loss in box 4a is a gap that says where a trust's loss belongs", () => {
+    const run = trustReturn({
+      boxes: [
+        { box: "1", amount: 200 },
+        { box: "4a", amount: -5000 },
+      ],
+    });
+    expect(run.gap("schedule-d.0.line.12_net_long_term_passthrough")).toMatch(
+      /box 11 codes C and D/,
+    );
+    expect(run.value("form-1040.line.7a")).toBeUndefined();
+    expect(run.value("form-1040.line.11a")).toBeUndefined();
+    expect(run.value("form-1040.line.2b")).toBe(200);
+  });
+});

@@ -18,6 +18,7 @@ import {
   type PassThroughEntity,
   type PassThroughItem,
 } from "./items.js";
+import { isPortfolio, roleOf } from "./itemTypes.js";
 import { applyLossLimits, type LimitContext } from "./limits.js";
 import { form8582MayReadIt } from "./otherFormIncome.js";
 import { routeOf, type Route } from "./routes.js";
@@ -29,8 +30,9 @@ import { kindMissing } from "./statementItems.js";
  * - routed: every item has a line; allowed holds them;
  * - waiting: an answer is missing; the lines wait on factKeys;
  * - unsupported: a case the engine does not handle; reasons name each one.
- *   allowed holds the items the limits let through (none when a limit
- *   stopped the entity), so an item with a route still reaches its line.
+ *   allowed holds the items the limits let through, or, when a limit stopped
+ *   the entity, the ones that no limit can change (untouchedByLimits), so an item
+ *   with a route still reaches its line.
  */
 export type RoutedEntity =
   | { entity: PassThroughEntity; kind: "routed"; allowed: PassThroughItem[] }
@@ -126,6 +128,25 @@ export function negativeRoyaltyReason(entity: PassThroughEntity): string | undef
   return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0; Schedule E line 4 takes no negative royalty, and the engine does not place it.`;
 }
 
+/*
+ * A capital loss in box 3 or 4a of a trust's or an estate's K-1: only an ended one
+ * passes a capital loss on, in box 11 codes C and D ("Upon termination of the trust
+ * or decedent’s estate, the beneficiary succeeding to the property is allowed to
+ * deduct any unused capital loss carryover under section 1212",
+ * irs-1041k1-inst-2025::sec::box-11-codes-c-and-d-unused-capital-loss::b01). So the
+ * amount is a misread sign or the trustee's error.
+ */
+const isTrustCapitalLoss = (entity: PassThroughEntity, item: PassThroughItem): boolean =>
+  entity.form === "1041" &&
+  (item.type === "net_short_term_capital_gain" || item.type === "net_long_term_capital_gain") &&
+  (item.amount ?? 0) < 0;
+
+function trustCapitalLossReason(entity: PassThroughEntity): string | undefined {
+  const losses = entity.items.filter((item) => isTrustCapitalLoss(entity, item));
+  if (losses.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0. A trust or an estate passes on a capital loss only in its last year, in box 11 codes C and D: check the K-1, or ask the trustee.`;
+}
+
 /* A section 1231 amount whose activity nobody can tell: passive or not decides its lines (activityType.ts). */
 function section1231Reason(entity: PassThroughEntity): string | undefined {
   const carried = [...entity.priorYearItems, ...carriedAtRiskItems(entity)];
@@ -176,6 +197,28 @@ function statementMissing(entity: PassThroughEntity, items: PassThroughItem[]): 
 const scheduleK3Unread = ({ k1 }: PassThroughEntity): boolean =>
   k1.form !== "1041" && k1.scheduleK3Attached === true && k1.scheduleK3 === undefined;
 
+/*
+ * What a K-1 stopped at a limit still sends to its lines: portfolio income, such as
+ * interest, dividends and a net capital gain. No limit holds income back, and no
+ * passive rule reads portfolio income. A line that would also take a loss or a
+ * deduction of the K-1 gets nothing, so it stays a gap.
+ */
+function untouchedByLimits(entity: PassThroughEntity): PassThroughItem[] {
+  const isPlainIncome = ({ type, amount }: PassThroughItem) =>
+    isPortfolio(type) &&
+    ["income", "subset"].includes(roleOf(type)) &&
+    amount !== undefined &&
+    amount >= 0;
+  const limitedRoutes = new Set(
+    [...everyItem(entity), ...carriedAtRiskItems(entity)]
+      .filter((item) => !isPlainIncome(item))
+      .map((item) => routeOf(entity.form, item.type)),
+  );
+  return entity.items.filter(
+    (item) => isPlainIncome(item) && !limitedRoutes.has(routeOf(entity.form, item.type)),
+  );
+}
+
 /* The limits, then the routes, for each entity in order. */
 export function routeEntities(
   entities: ReadonlyArray<PassThroughEntity>,
@@ -183,7 +226,7 @@ export function routeEntities(
 ): RoutedEntity[] {
   return applyLossLimits(entities, context).map((limited): RoutedEntity => {
     const { entity } = limited;
-    const allowed = limited.kind === "allowed" ? limited.allowed : [];
+    const allowed = limited.kind === "allowed" ? limited.allowed : untouchedByLimits(entity);
     const passiveIncome = form8582MayReadIt(entity, entities, context);
     const reasons = defined([
       limited.kind === "unsupported" ? limited.reason : undefined,
@@ -192,6 +235,7 @@ export function routeEntities(
       depletionReason(entity),
       scheduleK3Reason(entity),
       partIIILossReason(entity),
+      trustCapitalLossReason(entity),
       conversionLossReason(entity),
       negativeRoyaltyReason(entity),
       section1231Reason(entity),
@@ -202,7 +246,8 @@ export function routeEntities(
     if (limited.kind === "unsupported" || reasons.length > 0) {
       // A K-1 reported differently on Form 8082 sends no printed amount to a line.
       const kept = entity.reportedDifferently === undefined ? allowed : [];
-      return { entity, kind: "unsupported", reasons, allowed: kept };
+      const sent = kept.filter((item) => !isTrustCapitalLoss(entity, item));
+      return { entity, kind: "unsupported", reasons, allowed: sent };
     }
     if (limited.kind === "waiting") {
       const k3Keys = scheduleK3Unread(entity) ? [entity.key] : [];

@@ -57,7 +57,10 @@ layers, and each layer reads only the one before it.
    (interest, dividends, capital gains) skip the passive stage. The basis
    stage of an S corporation reads `basis.ts`, which figures every Form 7203
    line; Form 7203's rules read the same computation. A partner's basis stage
-   reads `partnerBasis.ts`, the Partner's Basis Worksheet. The passive stage
+   reads `partnerBasis.ts`, the Partner's Basis Worksheet. After a sale of all of
+   the interest the K-1 waits on its holding while the recorded sale's basis is not
+   the worksheet's (`saleBasis.ts`): a Form 1099-B shows what the interest cost,
+   not what is left of it. The passive stage
    puts each passive activity of a partnership or an S corporation K-1 on
    Form 8582 Part IV or V with the return's rentals and allows what Part VIII
    allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes
@@ -75,7 +78,8 @@ layers, and each layer reads only the one before it.
    its destination (`interest_list`, `schedule_d_line_12`, ...). A form that
    adds K-1 items to its own amounts reads a receipt: `receivedAt(routed,
    route)` gives the items the limits allow, or says a K-1 waits, or gives
-   the gap of a K-1 the limits stopped. Part II and Part III of Schedule E
+   the gap of a K-1 the limits stopped (its portfolio income still reaches its
+   lines: no limit changes it, `routing.ts`). Part II and Part III of Schedule E
    read their rows from the routed entities directly, four and two on a sheet of
    page 2; more K-1s take more sheets (`schedule-e/spec.ts`), and more than five
    passive activities more copies of Form 8582 (`8582/copies.ts`).
@@ -98,7 +102,7 @@ a wait with no rule there fails.
 | 1120-S | box 16 code A tax-exempt interest | `form_1040_line_2a` | Form 1040 line 2a |
 | 1120-S | box 16 codes B, C, D, E | `form_7203` | the basis computation only (Form 7203 lines 3k, 8a, 6, and Part II line 19); a gain on the repayment stops the K-1 |
 | 1120-S | box 16 code F foreign taxes | `schedule_3_line_1` | the item moves only the basis (Form 7203 line 46); the credit's Form 1116 sources are the rows of Schedule K-3 (`1116/k3Sources.ts`), and the line waits for the schedule |
-| 1120-S | box 17 code V statement | `qbi` | one more business on Form 8995 or 8995-A (`qbi/`) for each trade on the statement, its QBI scaled to the allowed loss (a gap with several trades) |
+| 1120-S | box 17 code V statement | `qbi` | one more business on Form 8995 or 8995-A (`qbi/`) for each trade on the statement, its QBI scaled to the allowed loss (a gap with several trades; with income in another of boxes 1 to 3 only when the statement's amount shows whether the loss is in it), and the statement's section 1231 line added as far as Form 4797 makes it ordinary (`qbi/form4797.ts`) |
 | 1120-S, 1065 | box 17 code AC, box 20 code AG: gross receipts for section 448(c) | `no_line` | none: it informs Form 8990 only |
 | 1120-S, 1065 | box 17 code AJ; box 6c and box 20 codes N, U, V, X, AA, AJ, AO, AX, AY (`information_only`) | `no_line` | none: for another kind of partner, or already in another box (QUESTIONS.md item 24). Code N makes the K-1 a gap when the partner's basis does not cover every loss |
 | 1120-S, 1065 | box 17 code U, box 20 code Y: net investment income statement | `form_8960_line_7` | unsupported there and on line 13: AGI is complete, the net investment income tax is not figured (`8960/modifications.ts`) |
@@ -121,7 +125,7 @@ a wait with no rule there fails.
 | 1065 | box 11 codes L and R | `form_4797_line_10` | one Form 4797 line 10 row for each K-1 (`4797/k1Gains.ts`) |
 | 1065 | box 13 code M, health insurance the partnership paid | `schedule_1_line_17` | Schedule 1 line 17 through Form 7206 (`7206/plans.ts`): the owner's plan fact gives the premiums without the months of an employer's plan, and line 17 waits for it. The partnership's QBI takes the deduction off (`qbi/lines.ts`). It moves no basis (decision passThrough-7) |
 | 1065 | box 14 code A; code C | `schedule_se` | Schedule SE line 2, or line 1a for a farm partnership, on the copy of the person the holding names; code C is the nonfarm optional method's gross income (`schedule-se/partnerships.ts`, QUESTIONS.md item 11 there) |
-| 1065 | box 14 code B | `schedule_e_line_42` | Schedule E line 42; Schedule SE reads it as a farm partnership's gross farm income |
+| 1065, 1120-S, 1041 | box 14 code B; box 17 code AN; box 14 code F | `schedule_e_line_42` | Schedule E line 42; Schedule SE reads a partnership's as its gross farm income |
 | 1065 | box 18 code A; codes B, C; box 19 | `form_1040_line_2a`; `partner_basis` | Form 1040 line 2a; the Partner's Basis Worksheet only (box 19 code C is line 8c, Form 7217 column (e) of each distribution fact, `federal/7217`; codes other than A and C are unsupported there) |
 | 1065 | box 20 code Z statement | `qbi` | the same rows as an S corporation's, less the partner's own deductions for the partnership: the deductible part of self-employment tax and the health insurance (`qbi/lines.ts`, `qbi/ownerDeductions.ts`) |
 | 1065 | box 21 foreign taxes | `schedule_3_line_1` | as an S corporation's box 16 code F: the basis worksheet takes the item, Form 1116 the rows of Schedule K-3 |
@@ -130,7 +134,7 @@ a wait with no rule there fails.
 | 1041 | box 1 interest | `interest_list` | a Schedule B line 1 payer row (the trust's name); Form 1040 line 2b |
 | 1041 | box 2a ordinary dividends | `dividend_list` | a Schedule B line 5 payer row; Form 1040 line 3b |
 | 1041 | box 2b qualified dividends | `qualified_dividends` | Form 1040 line 3a, so the qualified dividends worksheet |
-| 1041 | box 3, box 4a net short-term and long-term gain | `schedule_d_line_5`, `schedule_d_line_12` | Schedule D lines 5 and 12 |
+| 1041 | box 3, box 4a net short-term and long-term gain | `schedule_d_line_5`, `schedule_d_line_12` | Schedule D lines 5 and 12; an amount below 0 is a gap that says where a trust's loss belongs (`routing.ts`) |
 | 1041 | box 4b, box 4c | `schedule_d_line_18`, `schedule_d_line_19` | the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 11 (lines 18 and 19) |
 | 1041 | boxes 5 to 8 income | `schedule_e_part_iii` | Schedule E line 33 column (f) for box 5, (d) for boxes 6 to 8 (`schedule-e/partIII.ts`) |
 | 1041 | box 10 estate tax | `schedule_a_line_16` | Schedule A line 16 (`schedule-a/trustDeductions.ts`); Schedule CA Part II line 16 column B takes it off again; Form 8960 asks for the part that belongs to line 10 |
@@ -347,19 +351,23 @@ item 15).
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
 
+- **A trust's boxes 6 to 8** are not on the form: income there frees no passive
+  loss and counts on line 6 (decision passThrough-8); a loss there is a gap.
+
 ## What the publicly traded partnership step handles
 
 - Each partnership whose K-1 has item D checked is one pool: this year's passive
   items, the gain on a sale of all its units and its carried passive losses
-  (`publiclyTraded.ts`, `passive.ts`). It is not on Form 8582 and no other
+  (`publiclyTraded.ts`, `passive.ts`). K-1s with one EIN (units in two accounts, or
+  each spouse's) are one pool, whatever box 23 says of its activities. It is not on Form 8582 and no other
   activity's income frees its loss. No answer about active participation or the
   source of its net income is asked.
 - Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row
   with line 27 Yes; the net gain portion of the
   Schedule E income is nonpassive, column (k), and the rest column (h). Overall
   loss: allowed up to the same partnership's income, the rest carried, shared
-  among its activities as Form 8582 Parts VII and VIII do. All units sold at an
-  overall loss: every loss is released.
+  among its activities as Form 8582 Parts VII and VIII do. All units sold, in
+  every account, at an overall loss: every loss is released.
 - Readers: Form 8582 line 6 counts the net gain wherever it is reported; Form
   4952 and FTB 3526 line 4a take the column (k) part (`ptpInvestmentIncome.ts`);
   Form 8960 keeps it in net investment income. Form 8995 line 6 takes no
@@ -375,7 +383,8 @@ item 15).
 - The 28% rate gain and unrecaptured section 1250 gain worksheets.
 - **The special allowance below line 5's limit** next to a K-1's passive loss
   (QUESTIONS.md item 33).
-- **A passive section 1231 loss** (box 10 or 9): Form 4797 takes it only as Form
+- **A passive section 1231 loss** (box 10 or 9) that is not a publicly traded
+  partnership's (its pool allows it): Form 4797 takes it only as Form
   8582 allows it, which needs the K-1's loss on two forms (Part IX). It is a gap.
 - **The other partnership items** (QUESTIONS.md item 39): the rest of box 11, box
   12 (Form 4562), box 15 codes AP to AU and ZZ, box 17 (Form 6251), and a partial

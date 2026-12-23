@@ -114,10 +114,21 @@ describe("form4797Activities", () => {
     expect(result).toEqual({ amounts: [{ key: "a", ordinary: -300, total: -300 }] });
   });
 
-  it("a net section 1231 loss of two activities is a gap for the ordinary amounts, not the totals", () => {
+  // No gain or loss is capital when the losses are the larger part (usc-26-2025::sec::s1231::a-2).
+  it("a net section 1231 loss of two activities leaves each its own amount as ordinary", () => {
     const result = form4797Activities([partI("a", -500), partI("b", 100)], lines(-400));
+    expect(result).toEqual({
+      amounts: [
+        { key: "a", ordinary: -500, total: -500 },
+        { key: "b", ordinary: 100, total: 100 },
+      ],
+    });
+  });
+
+  it("line 12 with the section 1231 gains of two activities is a gap, not the totals", () => {
+    const result = form4797Activities([partI("a", 500), partI("b", 100)], lines(600, 300));
     expect(result.ordinaryGap).toBeDefined();
-    expect(result.amounts.map((each) => each.total)).toEqual([-500, 100]);
+    expect(result.amounts.map((each) => each.total)).toEqual([500, 100]);
   });
 
   it("a capital section 1231 gain of two activities splits nothing: no gap", () => {

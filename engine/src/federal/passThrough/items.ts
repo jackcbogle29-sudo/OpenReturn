@@ -45,7 +45,7 @@ import {
   readStockBasisFacts,
   type StockBasisAnswers,
 } from "../../facts/kinds/stockBasisAnswers.js";
-import { recordedSaleGain } from "../../facts/kinds/trade.js";
+import { recordedSaleBasis, recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
 import { activityTypeOf, isSection1231, withSection1231Kind } from "./activityType.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
@@ -181,6 +181,8 @@ export interface PassThroughEntity {
   stockBasis?: StockBasisAnswers;
   /* The gain or loss of the recorded sales the holding names (dispositionSaleKeys); absent while one is missing. */
   dispositionSaleGain?: number;
+  /* The basis of those sales, as Form 8949 uses it. */
+  dispositionSaleBasis?: number;
 }
 
 type CarriedBasisItem = {
@@ -446,6 +448,7 @@ export function passThroughEntitiesOnReturn(
       propertyDistributions: distributions.filter((fact) => fact.value.k1Key === key),
       stockBasis: stockBasis.get(makeStockBasisFactKey(key)),
       dispositionSaleGain: recordedSaleGain(facts, holding?.dispositionSaleKeys),
+      dispositionSaleBasis: recordedSaleBasis(facts, holding?.dispositionSaleKeys),
     };
   });
   const offReturn = (entity: PassThroughEntity) => !joint && entity.holding?.owner === "spouse";
@@ -548,9 +551,24 @@ const isOtherFormInvestmentIncome = (
 ) => ON_ANOTHER_FORM.includes(item.type) && holding?.materiallyParticipated !== true;
 
 /*
+ * A guaranteed payment that Form 8960 line 4b does not take out, or cannot place
+ * (8960/lines.ts byEarnings): one for capital, a total above boxes 4a and 4b, or
+ * one for services that no self-employment earnings hold.
+ */
+function isGuaranteedInvestmentIncome(items: PassThroughItem[], item: PassThroughItem): boolean {
+  if (item.type === "guaranteed_payment_capital") return true;
+  if (item.type === "guaranteed_payments_total") return guaranteedPaymentsOnlyInTotal(items) > 0;
+  const earnings = items.filter((each) => each.type === "self_employment_earnings");
+  return (
+    item.type === "guaranteed_payment_services" && sum(...earnings.map((each) => each.amount)) <= 0
+  );
+}
+
+/*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio
  * item (interest, dividends, gains, other portfolio income), income from a
- * passive activity or a trading business, canceled debt or a Form 4797 gain
+ * passive activity or a trading business, a guaranteed payment that is or may be
+ * such income, canceled debt or a Form 4797 gain
  * unless the owner works in the business, or net investment income the K-1
  * names itself: a beneficiary's adjustment
  * (irs-1041k1-inst-2025::sec::box-14-other-information::b03), or a partnership's
@@ -568,6 +586,7 @@ export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): b
           (isPortfolio(item.type) ||
             isTradingIncome(holding, item) ||
             isOtherFormInvestmentIncome(holding, item) ||
+            isGuaranteedInvestmentIncome(items, item) ||
             isPassiveActivityIncome(value.form, holding, item))),
     );
   });

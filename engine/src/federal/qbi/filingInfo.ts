@@ -41,6 +41,15 @@ export interface QbiBusiness {
    */
   statementQbi?: number;
   /*
+   * The section 1231 line of a K-1's statement for this trade, as a part of the
+   * K-1's whole section 1231 gain or loss (qbi/form4797.ts): "unstated" when the
+   * statement has no such line on file, "unknown" when the part cannot be told.
+   * Undefined with no section 1231 amount on the K-1.
+   */
+  section1231Share?: number | "unstated" | "unknown";
+  /* That amount ends as ordinary income or loss, and the line is unstated: the QBI waits for the K-1 fact. */
+  section1231LineWaits?: boolean;
+  /*
    * Form 8995 line 3: the qualified part of a K-1's basis loss carried from an
    * earlier year and allowed this year, a positive amount, unrounded.
    */

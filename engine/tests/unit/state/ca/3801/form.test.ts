@@ -12,6 +12,7 @@ import {
   makeRetirementDistributionFactKey,
   makeW2FactKey,
   SPOUSE_KEYS,
+  type K1HoldingFactValue,
   type PartnershipK1FactValue,
 } from "../../../../../src/facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../../../../../src/facts/rows.js";
@@ -249,6 +250,43 @@ describe("FTB 3801 gaps", () => {
     const loss = run(factsWith({}, [], units(-9000)));
     expect(loss.result(LINE_3)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
     expect(loss.result(LINE_5_C)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
+  });
+
+  /*
+   * Sold this year at an overall loss: federal law releases the carried loss, off
+   * Form 8582. California releases its own prior year unallowed loss, which
+   * nothing states.
+   */
+  it("an interest sold with a carried passive loss is a gap", () => {
+    const soldWith = (passive: number) =>
+      run(
+        factsWith(
+          {},
+          [],
+          k1Facts(cadsuaneScenario.facts)
+            .filter(({ key }) => key.endsWith("tar-valon-boatworks"))
+            .map((fact) => ({
+              ...fact,
+              value: fact.key.startsWith("k1.partnership.")
+                ? {
+                    ...(fact.value as PartnershipK1FactValue),
+                    boxes: [{ box: "1", amount: -2000 }],
+                    section199A: undefined,
+                  }
+                : {
+                    ...(fact.value as K1HoldingFactValue),
+                    disposedOfEntirely: true,
+                    gainOnDisposition: 0,
+                    carriedLosses: { passive },
+                  },
+            })),
+        ),
+      );
+    expect(soldWith(3000).result(LINE_5_C)).toMatchObject({
+      unsupported: true,
+      reason: PASSIVE_K1_GAP,
+    });
+    expect(soldWith(0).result(LINE_3)).toMatchObject({ ok: true, value: -9500 });
   });
 
   it("excluded adoption benefits make line 6 a gap", () => {

@@ -350,20 +350,20 @@ describe("8995-a-schedule-c-F4: pass-through and rental qbiGap flags guarded acr
       w2WagesPaid: 0,
       qualifiedPropertyUbia: 100_000,
     };
-    // Two § 1231 losses across two activities (rental + business) trigger Form 4797 SHARE_GAP on both.
+    // Two § 1231 gains of two activities with an earlier year's loss on line 8: line 12 cannot be split (SHARE_GAP).
     const facts: TaxFactRow[] = [
       ...baseIdentity(),
       highW2(300_000),
       fact("rental", rentalKey, rental),
       fact("rental", "rental.payments_require_1099", false),
       fact("rental", "rental.real_estate_professional", true),
-      fact("other", SECTION_1231_KEYS.nonrecapturedLosses, 0),
+      fact("other", SECTION_1231_KEYS.nonrecapturedLosses, 1_000),
       fact("other", makeBusinessPropertySaleFactKey("rental-land"), {
         description: "Rental land parcel",
         kind: "land",
         dateAcquired: "2020-01-10",
         dateSold: "2025-06-15",
-        grossSalesPrice: 8_000,
+        grossSalesPrice: 12_000,
         costOrOtherBasis: 10_000,
         rentalId: "oak-duplex",
       } satisfies BusinessPropertySaleFactValue),
@@ -372,7 +372,7 @@ describe("8995-a-schedule-c-F4: pass-through and rental qbiGap flags guarded acr
         kind: "land",
         dateAcquired: "2020-01-10",
         dateSold: "2025-06-15",
-        grossSalesPrice: 7_000,
+        grossSalesPrice: 13_000,
         costOrOtherBasis: 10_000,
         businessId: NO_BUSINESS,
       } satisfies BusinessPropertySaleFactValue),

@@ -114,7 +114,7 @@ const RENTAL = [
   harness.row("rental", RENTAL_KEYS.paymentsRequire1099, false),
 ];
 
-/* The sale of all of the pipeline units, held more than a year. */
+/* The sale of all of the pipeline units, held more than a year: 20,000 of basis, this year's box 1 in it. */
 const SALE_KEY = makeTradeFactKey("private", "pipeline-units");
 const sale = (gain: number) =>
   harness.row("investment_income", SALE_KEY, {
@@ -126,7 +126,8 @@ const sale = (gain: number) =>
     costBasis: 20000,
     noShareCount: true,
   });
-const sold = (gain: number): K1HoldingFactValue => ({
+const sold = (gain: number, box1 = 0): K1HoldingFactValue => ({
+  partnershipBasisAtStart: 20000 - box1,
   disposedOfEntirely: true,
   gainOnDisposition: gain,
   dispositionSaleKeys: [SALE_KEY],
@@ -213,7 +214,7 @@ describe("a publicly traded partnership with an overall gain", () => {
     const run = evaluate(
       500000,
       units("pipeline", [{ box: "1", amount: 1000 }], {
-        ...sold(5000),
+        ...sold(5000, 1000),
         carriedLosses: { passive: 3000 },
       }),
       [sale(5000)],
@@ -267,6 +268,81 @@ describe("a publicly traded partnership with an overall loss", () => {
   });
 });
 
+/*
+ * "applied separately with respect to items attributable to each publicly traded
+ * partnership" (usc-26-2025::sec::s469::k-1): units in two accounts come on two
+ * K-1s with one EIN, and are one pool.
+ */
+describe("one publicly traded partnership on two K-1s", () => {
+  const second = (boxes: K1Box[], answers: K1HoldingFactValue = {}) =>
+    units("timber", boxes, answers, { entityName: NAMES.pipeline, entityEin: "00-0008301" });
+
+  it("nets the two: a net gain of 600", () => {
+    const run = evaluate(
+      400000,
+      units("pipeline", [{ box: "1", amount: 1000 }]),
+      second([{ box: "1", amount: -400 }]),
+    );
+    expect(run.line29).toEqual([400, 400, 600]);
+    expect(run.agi).toBe(400600);
+  });
+
+  it("shares the income of one with the loss of the other", () => {
+    // 1,000 - 3,000: 1,000 of the loss is allowed.
+    const run = evaluate(
+      400000,
+      units("pipeline", [{ box: "1", amount: 1000 }]),
+      second([{ box: "1", amount: -3000 }]),
+    );
+    expect(run.line29).toEqual([1000, 1000, undefined]);
+    expect(run.agi).toBe(400000);
+  });
+
+  it("releases the losses only when the units in both accounts are sold", () => {
+    // One account sold at a gain of 200: -1,000 + 200 - 500, so 200 of the losses is allowed.
+    const first = units("pipeline", [{ box: "1", amount: -1000 }], sold(200, -1000));
+    const half = evaluate(400000, first, second([{ box: "1", amount: -500 }]), [sale(200)]);
+    expect(half.agi).toBe(400000);
+    // Both sold, the second for its basis: every loss. 400,000 + 200 - 1,000 - 500.
+    const both = evaluate(
+      400000,
+      first,
+      second([{ box: "1", amount: -500 }], { disposedOfEntirely: true, gainOnDisposition: 0 }),
+      [sale(200)],
+    );
+    expect(both.agi).toBe(398700);
+  });
+});
+
+describe("what a publicly traded partnership's K-1 prints and nothing asks about", () => {
+  it("box 23: its activities are one pool however many they are", () => {
+    const run = evaluate(
+      400000,
+      units(
+        "pipeline",
+        [
+          { box: "1", amount: 1000 },
+          { box: "5", amount: 50 },
+        ],
+        {},
+        { moreThanOnePassiveActivity: true },
+      ),
+    );
+    expect(run.agi).toBe(401050);
+  });
+
+  // No special allowance (usc-26-2025::sec::s469::k-1): the loss of 5,000 is held back.
+  it("a rental with no kind of partner on item G", () => {
+    const run = evaluate(
+      400000,
+      units("pipeline", [{ box: "2", amount: -5000 }], {}, { partnerType: undefined }),
+    );
+    expect(run.pending.pendingFacts).not.toContain(makeK1HoldingFactKey("pipeline"));
+    expect(run.line29[0] ?? 0).toBe(0);
+    expect(run.agi).toBe(400000);
+  });
+});
+
 describe("Form 8582 line 6 next to a publicly traded partnership", () => {
   const partII = (run: ReturnType<typeof evaluate>) => [
     run.value("form-8582", "0.line.6_modified_agi"),
@@ -285,7 +361,7 @@ describe("Form 8582 line 6 next to a publicly traded partnership", () => {
 
   // The net gain is 1,000 + 5,000 − 3,000, wherever it is reported: line 6 = 113,000.
   it("counts the net gain of units sold at a gain", () => {
-    const answers = { ...sold(5000), carriedLosses: { passive: 3000 } };
+    const answers = { ...sold(5000, 1000), carriedLosses: { passive: 3000 } };
     const run = evaluate(110000, RENTAL, units("pipeline", [{ box: "1", amount: 1000 }], answers), [
       sale(5000),
     ]);

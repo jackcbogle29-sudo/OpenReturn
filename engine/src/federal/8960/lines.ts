@@ -85,13 +85,14 @@ export function nonpassiveK1Adjustments(
   if (unknown.length > 0) {
     const names = unknown.map(({ entity, item }) => `${entity.name}, ${describeItem(item)}`);
     return unsupported(
-      `${names.join("; ")}: whether it is net investment income (Form 8960 line 4b) is not modeled: only guaranteed payments for services, and all of a partner's ordinary business income, come out with the self-employment earnings in box 14 code A.`,
+      `${names.join("; ")}: whether it is net investment income (Form 8960 line 4b) is not modeled: the K-1 does not say how much of it is in the self-employment earnings in box 14 code A, or whether a guaranteed payment is for services or for capital.`,
     );
   }
   const rows = new Map<string, number[]>();
   for (const { entity, item } of receipt.items) {
     if (placeOf(entity, item) !== "out") continue;
-    const row = `${entity.key}:${isServicePayment(item)}:${item.fromPriorYear === true}`;
+    const payment = isServicePayment(item) || item.type === "guaranteed_payment_capital";
+    const row = `${entity.key}:${payment ? item.type : ""}:${item.fromPriorYear === true}`;
     rows.set(row, [...(rows.get(row) ?? []), item.amount ?? 0]);
   }
   return [...rows.values()]
@@ -186,8 +187,17 @@ const isServicePayment = (item: PassThroughItem) => item.type === "guaranteed_pa
  * business that's taken into account in determining self-employment income";
  * cfr-26-2025::sec::s1.1411-9::a). The K-1 prints the earnings as one amount:
  * they hold the payments for services (box 4a) first, and box 1 with the rest
- * when the rest covers all of it. A part of box 1, a loss, a payment for
- * capital (box 4b) and a total (box 4c) above boxes 4a and 4b are not placed.
+ * when the rest covers all of it. A part of box 1, a loss, and a total (box 4c)
+ * above boxes 4a and 4b are not placed.
+ *
+ * DECISION (2026-12-23, by the author, 8960-2): a payment for capital (box 4b)
+ * that is not in those earnings stays in NII. The rule for guaranteed payments
+ * is "[Reserved]" (cfr-26-2025::sec::s1.1411-4::g-10), and the instructions do not
+ * name them. For the passive rules such a payment is interest: "Interest
+ * (including amounts treated as interest under paragraph (e)(2)(ii) of this
+ * section, relating to certain payments to partners for the use of capital)"
+ * (cfr-26-2025::sec::s1.469-2t::c-3-i-A), and interest is NII
+ * (usc-26-2025::sec::s1411::c-1). The tax can be too high, never too low.
  */
 function byEarnings(entity: PassThroughEntity, item: PassThroughItem): Place {
   const amountOf = (type: ItemType) =>
@@ -196,11 +206,16 @@ function byEarnings(entity: PassThroughEntity, item: PassThroughItem): Place {
   const services = amountOf("guaranteed_payment_services");
   const amount = item.amount ?? 0;
   if (isServicePayment(item)) return earnings > 0 ? "out" : "unknown";
-  if (item.type === "guaranteed_payment_capital") return "unknown";
+  const capital = amountOf("guaranteed_payment_capital");
   if (item.type === "guaranteed_payments_total") {
-    return amount > services + amountOf("guaranteed_payment_capital") ? "unknown" : "in";
+    return amount > services + capital ? "unknown" : "in";
   }
   const rest = earnings - services;
+  if (item.type === "guaranteed_payment_capital") {
+    const business = amountOf("ordinary_business_income");
+    if (rest <= 0 || roundDollars(rest) === roundDollars(business)) return "in";
+    return business >= 0 && rest >= business + capital ? "out" : "unknown";
+  }
   if (item.type !== "ordinary_business_income" || rest === 0) return "in";
   return amount > 0 && rest >= amount ? "out" : "unknown";
 }

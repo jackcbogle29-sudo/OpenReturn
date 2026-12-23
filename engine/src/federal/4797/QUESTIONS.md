@@ -76,12 +76,15 @@ default the engine applies, and whether the default can change a dollar amount.
     have section 1231 amounts. A section 1231 gain that ends as capital gain
     (line 9, or line 7 with no line 8) stays out. A sale with no answer, or one
     that names an activity not on the return, is asked again while the return
-    has a business or a rental; the QBI waits. Open: when line 11 or 12 holds
-    an amount and the section 1231 amounts come from two or more activities, the
-    text does not say how the ordinary part splits. Default: that activity's QBI
-    is a gap (`activities.ts` SHARE_GAP). A K-1's activity counts among them, and
-    a K-1 with a section 199A statement whose own section 1231 amount ends
-    ordinary is a gap too: the statement does not say whether its QBI has it.
+    has a business or a rental; the QBI waits. With a net loss (line 11) every
+    section 1231 gain and loss is ordinary (usc-26-2025::sec::s1231::a-2), so each
+    activity has its own. Open: when line 12 holds an amount and the section 1231
+    amounts come from two or more activities, the text does not say how the
+    ordinary part splits. Default: that activity's QBI is a gap (`activities.ts`
+    SHARE_GAP). A K-1's activity counts among them. A K-1's section 199A statement
+    has its section 1231 items on a line of their own (`section1231Income`): the
+    part of it that ends ordinary is added to the QBI, and the return asks for the
+    line when it matters and is not on file (`qbi/form4797.ts`).
     Changes dollars: no (a gap). Berelain:
     every sale is the shop's, so line 12's 15,000 is the shop's QBI, and Form
     8995 line 15 is 17,746 (the line 14 limit; line 10 is 18,416).

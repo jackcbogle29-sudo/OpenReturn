@@ -167,7 +167,13 @@ const WORKER: Owner = {
   loanBalanceAtStart: 5000,
   carriedLosses: { passive: 400, basis: { ordinaryBusinessLoss: 300 } },
 };
-const SELLER: Owner = { disposedOfEntirely: true, carriedLosses: { passive: 500 } };
+/* 11,000 of basis at the start and a loss of 1,000: the 10,000 of the recorded sale (k1Answers.ts). */
+const SELLER: Owner = {
+  disposedOfEntirely: true,
+  carriedLosses: { passive: 500 },
+  partnershipBasisAtStart: 11000,
+  stockBasisAtStart: 11000,
+};
 
 describe("every box and code of the K-1s", () => {
   it.each(FORMS)("an investor in California, Form %s", { timeout: 300_000 }, async (form) => {

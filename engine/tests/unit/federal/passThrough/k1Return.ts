@@ -10,10 +10,13 @@ import {
   isW2FactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
+  makeRentalFactKey,
   makeSCorporationK1FactKey,
+  RENTAL_KEYS,
   type K1Box,
   type K1HoldingFactValue,
   type PartnershipK1FactValue,
+  type RentalFactValue,
   type SCorporationK1FactValue,
   type W2FactValue,
 } from "../../../../src/facts/index.js";
@@ -24,13 +27,14 @@ import { cadsuaneScenario as base } from "../../../scenarios/synthetic/cadsuane/
 const harness = scenarioHarness(base);
 export const { row, decisionsWith } = harness;
 
-const own = base.facts
-  .filter(({ key }) => !isK1FactKey(key) && !isK1HoldingFactKey(key))
-  .map((fact) =>
-    isW2FactKey(fact.key)
-      ? { ...fact, value: { ...(fact.value as W2FactValue), box1: 400000, box5: 400000 } }
-      : fact,
-  );
+const ownFacts = (wages: number) =>
+  base.facts
+    .filter(({ key }) => !isK1FactKey(key) && !isK1HoldingFactKey(key))
+    .map((fact) =>
+      isW2FactKey(fact.key)
+        ? { ...fact, value: { ...(fact.value as W2FactValue), box1: wages, box5: wages } }
+        : fact,
+    );
 
 export const LP_KEY = makePartnershipK1FactKey("fund");
 export const LP_HOLDING_KEY = makeK1HoldingFactKey("fund");
@@ -91,8 +95,32 @@ export function shareholder(
   ];
 }
 
-export function evaluateK1s(facts: TaxFactRow[], decisions = base.decisions) {
-  const run = harness.evaluate([...own, ...facts], decisions);
+/* The return's own rental, with active participation and this loss. */
+export function ownRental(loss: number): TaxFactRow[] {
+  const rental: RentalFactValue = {
+    propertyType: "single_family",
+    address: { street: "9 Elm Street", city: "Tampa", state: "FL", zip: "33602" },
+    fairRentalDays: 365,
+    personalUseDays: 0,
+    rentsReceived: 10000,
+    expenses: { repairs: 10000 + loss },
+    activeParticipation: true,
+    allInvestmentAtRisk: true,
+    priorYearUnallowedLoss: 0,
+    disposedOfEntirely: false,
+    qualifiedBusiness: false,
+    specifiedService: false,
+  };
+  return [
+    row("rental", makeRentalFactKey("elm-street"), rental),
+    row("rental", RENTAL_KEYS.realEstateProfessional, false),
+    row("rental", RENTAL_KEYS.paymentsRequire1099, false),
+  ];
+}
+
+/* `wages` in place of the 400,000. */
+export function evaluateK1s(facts: TaxFactRow[], decisions = base.decisions, wages = 400000) {
+  const run = harness.evaluate([...ownFacts(wages), ...facts], decisions);
   /* A line's gap text; undefined when it is no gap. */
   const gapOf = (formId: string, line: string) => {
     const result = run.field(formId, line);
