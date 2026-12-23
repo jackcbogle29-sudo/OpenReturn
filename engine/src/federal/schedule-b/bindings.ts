@@ -30,9 +30,9 @@ const printed = (payer: PayerAmount): PrintedRow => ({
   amount: payer.gap !== undefined ? unsupported(payer.gap) : roundDollars(payer.amount),
 });
 
-/* An adjustment prints as the amount subtracted: "Subtract this amount from the subtotal". */
+/* An adjustment prints with no sign: "Subtract this amount from the subtotal". */
 const printedBelowSubtotal = (payer: PayerAmount): PrintedRow =>
-  printed({ ...payer, amount: payer.amount === undefined ? undefined : -payer.amount });
+  printed({ ...payer, amount: payer.amount === undefined ? undefined : Math.abs(payer.amount) });
 
 function payerRows(
   line: string,
@@ -50,7 +50,7 @@ function payerRows(
 }
 
 /*
- * MANUAL EDIT: line 1 with an ABP Adjustment: "Under your last entry on line 1,
+ * MANUAL EDIT: line 1 with an OID or ABP Adjustment: "Under your last entry on line 1,
  * put a subtotal of all interest listed on line 1. Below this subtotal, enter"
  * the adjustment (irs-1040sb-inst-2025::sec::line-1::b02, b04). The subtotal
  * is line 2 before the adjustment, rounded the same way.
@@ -58,8 +58,8 @@ function payerRows(
 function interestRows(info: ScheduleBFilingInfo): PrintedRow[] | undefined {
   const payers = info.interestPayers;
   if (!payers) return undefined;
-  const listed = payers.filter((payer) => payer.subtracted !== true);
-  const adjustments = payers.filter((payer) => payer.subtracted === true);
+  const listed = payers.filter((payer) => payer.belowSubtotal !== true);
+  const adjustments = payers.filter((payer) => payer.belowSubtotal === true);
   if (adjustments.length === 0) return listed.map(printed);
   const subtotal = withPassThrough(info.passThroughInterest, () =>
     payerTotal(listed, info.rounding),

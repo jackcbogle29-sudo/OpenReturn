@@ -1,6 +1,7 @@
 import type { FactsView } from "../../types.js";
 import type { TaxFactRow } from "../rows.js";
 import type { AmountBox, IncomeInForeignCurrency } from "./foreignCurrency.js";
+import { isOidFactKey } from "./originalIssueDiscount.js";
 
 /* The 1099-INT as printed. */
 export interface InterestBoxes {
@@ -56,13 +57,19 @@ export function makeInterestFactKey(accountSlug: string): string {
   return `account.${accountSlug}.interest`;
 }
 
-/* Keeps 1099-INT box sums apart from 1099-DIV boxes with the same number. */
+export const isForm1099IntKey = (key: string): boolean => INT_KEY_RE.test(key);
+
+/*
+ * A Form 1099-INT, or a Form 1099-OID, which the forms read as the 1099-INT
+ * boxes it means (incomeForForms.ts). Keeps their box sums apart from 1099-DIV
+ * boxes with the same number.
+ */
 export function isInterestFactKey(key: string): boolean {
-  return INT_KEY_RE.test(key);
+  return isForm1099IntKey(key) || isOidFactKey(key);
 }
 
 export function isInterestFact(fact: TaxFactRow): boolean {
-  return fact.category === INT_CATEGORY && INT_KEY_RE.test(fact.key);
+  return fact.category === INT_CATEGORY && isForm1099IntKey(fact.key);
 }
 
 export function parseInterestFact(fact: TaxFactRow): InterestFact | null {

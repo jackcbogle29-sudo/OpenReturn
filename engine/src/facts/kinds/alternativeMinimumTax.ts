@@ -31,6 +31,15 @@ export const AMT_KEYS = {
    * (kinds/isoExercise.ts) clears it.
    */
   isoForm3921: "amt.iso_exercise_form_3921",
+  /*
+   * Line 2g, a number: how much of the tax-exempt OID of the Forms 1099-OID
+   * (box 11 less box 6) is from specified private activity bonds; 0 is an
+   * answer. Form 1099-INT has a box for that interest (box 9), Form 1099-OID has
+   * none. Asked when a form has box 11 and no box 2: such a bond's stated
+   * interest is "in boxes 8 and 9 on Form 1099-INT"
+   * (irs-1099int-inst-2025::sec::specific-instructions-for-form::b02).
+   */
+  privateActivityBondOid: "amt.private_activity_bond_oid",
 } as const;
 
 /*

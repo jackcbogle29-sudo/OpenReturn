@@ -92,8 +92,8 @@ function line2cOutcome(form: Form, info: AmtInfo): Line2cOutcome {
 /*
  * MANUAL EDIT: combine lines 1b through 3 (each negative line holds its own sign), then
  * the MFS add-on (irs-6251-inst-2025::sec::line-4-alternative-minimum-taxable-income::b01).
- * A gap among lines 1b to 3 is a gap here; blank while line 2c, 2j or 2t waits (sum()
- * would count it as 0). MANUAL EDIT: the REMIC floor, after the MFS add-on: "the
+ * A gap among lines 1b to 3 is a gap here; blank while line 2c, 2g, 2j or 2t waits
+ * (sum() would count it as 0). MANUAL EDIT: the REMIC floor, after the MFS add-on: "the
  * amount you enter on line 4 may not be less than the amount on Schedule E, line 38,
  * column (c)" (irs-6251-inst-2025::sec::special-rule-for-holders-of-a-residual-interest-in-a::b01).
  */
@@ -196,8 +196,8 @@ function partIBindings() {
     "0.line.2f_alternative_tax_nol_deduction": (form: Form, info: AmtInfo) => line2f(form, info),
     /*
      * MANUAL EDIT: irs-6251-inst-2025::sec::line-2g-interest-from-private-activity-bonds::b01–b02.
-     * 1099-INT box 9 plus 1099-DIV box 13, and the private activity bond part of
-     * each Form 8814 line 1b (::b02). KNOWN GAP: no fact holds a deduction
+     * 1099-INT box 9 plus 1099-DIV box 13, the stated part of the tax-exempt OID,
+     * and the private activity bond part of each Form 8814 line 1b (::b02). KNOWN GAP: no fact holds a deduction
      * allocable to that interest, so nothing reduces it.
      */
     "0.line.2g_private_activity_bond_interest": (_: Form, info: AmtInfo) => {
@@ -207,6 +207,7 @@ function partIBindings() {
         (figured) => figured.privateActivityBondInterest,
       );
       if (typeof childInterest !== "number") return childInterest;
+      if (info.privateActivityBondInterest === "waits") return undefined;
       const interest = roundDollars(sum(info.privateActivityBondInterest, childInterest));
       return interest !== undefined && interest > 0 ? interest : undefined;
     },

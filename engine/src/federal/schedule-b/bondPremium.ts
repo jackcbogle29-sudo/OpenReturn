@@ -56,7 +56,7 @@ export function bondPremium(inputs: ResolverInputs): BondPremium {
   const row = (fields: Partial<PayerAmount>): PayerAmount => ({
     payerName: ABP_ADJUSTMENT,
     amount: undefined,
-    subtracted: true,
+    belowSubtotal: true,
     ...fields,
   });
   if (typeof election !== "boolean") {

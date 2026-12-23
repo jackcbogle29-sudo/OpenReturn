@@ -10,7 +10,7 @@
  * No fact ties a Form 1099 to a K-1, so the engine cannot tell an overlap from
  * two separate incomes, and the lines that add both would count it twice. When
  * a foreign partnership's K-1 has interest, dividends or a capital gain and the
- * return has a Form 1099 of the same type (1099-INT, 1099-DIV, 1099-B), the
+ * return has a Form 1099 of the same type (1099-INT or 1099-OID, 1099-DIV, 1099-B), the
  * return asks one answer
  * (FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY). While it is missing, the K-1's
  * receipts on those routes wait; with a yes they are a named gap, because the
@@ -35,7 +35,7 @@ export const FOREIGN_PARTNERSHIP_1099_OVERLAP_GAP =
 
 /*
  * The routes of the K-1 items a Form 1099 can also report, each with the Form
- * 1099 of the same type: interest on Form 1099-INT, dividends on Form 1099-DIV,
+ * 1099 of the same type: interest on Form 1099-INT or 1099-OID, dividends on Form 1099-DIV,
  * a capital gain on Form 1099-B (a sale) or Form 1099-DIV (a capital gain
  * distribution).
  */

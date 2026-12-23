@@ -1,0 +1,188 @@
+/*
+ * Forms 1099-OID on a whole return: Schedule B's payer rows and OID
+ * Adjustment, Form 1040 lines 2a and 2b while a bond's OID is not known, and
+ * California's lines for tax-exempt OID. The base is alex, a California return
+ * with one W-2 and no interest. Sources: irs-1040sb-inst-2025::sec::line-1::b03,
+ * b04 and ::general-instructions::b01.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  AMT_KEYS,
+  BOND_PREMIUM_ELECTION_KEY,
+  caScheduleCaAdditionKey,
+  FOREIGN_TAX_CREDIT_KEYS,
+  makeInterestFactKey,
+  makeOidFactKey,
+  makeTaxableOidKey,
+  OID_AS_PRINTED_KEY,
+  type InterestFactValue,
+  type OidBoxes,
+} from "../../../../src/facts/index.js";
+import type { TaxFactRow } from "../../../../src/facts/rows.js";
+import { OID_LOSS_GAP } from "../../../../src/incomeForForms.js";
+import { isGap, scenarioHarness } from "../../../helpers/scenarioHarness.js";
+import { alexScenario as base } from "../../../scenarios/alex/index.js";
+
+const { row, evaluate } = scenarioHarness(base);
+/* alex's answer key prints no Schedule CA; it files here. */
+const decisions = base.decisions.filter(
+  (each) => each.decisionKey !== "decisions.scope.must_file_schedule_ca",
+);
+const income = (key: string, value: unknown) => row("investment_income", key, value);
+const oid = (account: string, bond: string, boxes: OidBoxes) =>
+  income(makeOidFactKey(account, bond), { payerName: `Payer ${account}`, ...boxes });
+const form1099Int = (account: string, boxes: Omit<InterestFactValue, "payerName">) =>
+  income(makeInterestFactKey(account), { payerName: `Payer ${account}`, ...boxes });
+const asPrinted = (answer: boolean) => income(OID_AS_PRINTED_KEY, answer);
+const figured = (account: string, bond: string, amount: number) =>
+  income(makeTaxableOidKey(makeOidFactKey(account, bond)), amount);
+const amortizes = income(BOND_PREMIUM_ELECTION_KEY, true);
+
+function run(...facts: TaxFactRow[]) {
+  const view = evaluate([...base.facts, ...facts], decisions);
+  const { value, field } = view;
+  const rows = Array.from({ length: 14 }, (_, index) => [
+    value("schedule-b", `0.line.1_payer_name_${index + 1}`),
+    value("schedule-b", `0.line.1_amount_${index + 1}`),
+  ]).filter(([name]) => name !== undefined);
+  const reason = (formId: string, id: string) =>
+    (field(formId, id) as { reason?: string } | undefined)?.reason;
+  return { ...view, rows, reason, pendingFacts: view.pending.pendingFacts };
+}
+
+const LINE_2 = "0.line.2_total_interest";
+const LINE_4 = "0.line.4_taxable_interest";
+
+describe("Schedule B line 1", () => {
+  it("lists one row for all the bonds of an account, then the OID and ABP Adjustments", () => {
+    const { rows, value } = run(
+      form1099Int("granite", { box1: 218.4, box11: 100 }),
+      oid("granite", "tips", { box8: 2914.5 }),
+      oid("granite", "note", { box1: 1260, box2: 450, box6: 84 }),
+      oid("harborline", "cd", { box1: 640.15 }),
+      asPrinted(true),
+      amortizes,
+    );
+    expect(rows).toEqual([
+      ["Payer granite", 218],
+      ["Payer granite", 4625],
+      ["Payer harborline", 640],
+      ["Subtotal", 5483],
+      ["OID Adjustment", 84],
+      ["ABP Adjustment", 100],
+    ]);
+    expect(value("schedule-b", LINE_2)).toBe(5299);
+    expect(value("form-1040", "line.2b")).toBe(5299);
+  });
+
+  it("adds the OID Adjustment when more OID is reported than printed", () => {
+    const { rows, value } = run(
+      oid("cobalt", "strip", { box8: 1480 }),
+      asPrinted(false),
+      figured("cobalt", "strip", 1600),
+    );
+    expect(rows).toEqual([
+      ["Payer cobalt", 1480],
+      ["Subtotal", 1480],
+      ["OID Adjustment", 120],
+    ]);
+    expect(value("schedule-b", LINE_4)).toBe(1600);
+  });
+
+  it("nets bonds that go both ways in one row", () => {
+    const { rows, value } = run(
+      oid("cobalt", "strip", { box8: 1480 }),
+      oid("cobalt", "note", { box1: 312 }),
+      asPrinted(false),
+      figured("cobalt", "strip", 1105.6),
+      figured("cobalt", "note", 400),
+    );
+    expect(rows.slice(1)).toEqual([
+      ["Subtotal", 1792],
+      ["OID Adjustment", 286],
+    ]);
+    expect(value("schedule-b", LINE_2)).toBe(1506);
+  });
+
+  it("shows a deflation adjustment as an OID Adjustment, not in the payer's row", () => {
+    const { rows, value } = run(oid("cobalt", "tips", { box8: -38.2, box2: 140 }), asPrinted(true));
+    expect(rows).toEqual([
+      ["Payer cobalt", 140],
+      ["Subtotal", 140],
+      ["OID Adjustment", 38],
+    ]);
+    expect(value("form-1040", "line.2b")).toBe(102);
+    expect(value("schedule-ca", "0.line.2b_subtractions")).toBe(102);
+  });
+});
+
+describe("who files Schedule B", () => {
+  it("files below $1,500 for an adjustment, and not without one", () => {
+    const withPremium = run(oid("harborline", "cd", { box1: 640, box6: 40 }), asPrinted(true));
+    expect(withPremium.files("schedule-b")).toBe(true);
+    expect(withPremium.value("form-1040", "line.2b")).toBe(600);
+    const without = run(oid("harborline", "cd", { box1: 640 }), asPrinted(true));
+    expect(without.files("schedule-b")).toBe(false);
+    expect(without.value("form-1040", "line.2b")).toBe(640);
+  });
+});
+
+describe("a bond whose OID is not known", () => {
+  const muni = oid("granite", "muni", { box11: 750, box2: 10 });
+  const california = row("state_local_tax", caScheduleCaAdditionKey("2b"), 0);
+
+  it("with no answer: the lines wait, the answer is pending, and the listed rows print", () => {
+    const view = run(oid("cobalt", "strip", { box8: 1480 }), form1099Int("bank", { box1: 900 }));
+    expect(view.pendingFacts).toContain(OID_AS_PRINTED_KEY);
+    expect(view.rows[1]).toEqual(["Payer cobalt", 1480]);
+    expect(view.value("schedule-b", LINE_2)).toBeUndefined();
+    expect(isGap(view.field("form-1040", "line.2b"))).toBe(false);
+    expect(view.value("form-1040", "line.2b")).toBeUndefined();
+    expect(view.value("schedule-ca", "0.line.2b_subtractions")).toBeUndefined();
+  });
+
+  it("a gap is line 2b's reason, and the tax-exempt interest stays", () => {
+    const view = run(
+      oid("cobalt", "tips", { box8: -138, box2: 40 }),
+      asPrinted(true),
+      muni,
+      california,
+    );
+    expect(isGap(view.field("schedule-b", LINE_4))).toBe(true);
+    expect(view.reason("form-1040", "line.2b")).toBe(OID_LOSS_GAP);
+    expect(view.value("form-1040", "line.2a")).toBe(760);
+  });
+
+  it("does not hold the foreign tax credit", () => {
+    const fund = form1099Int("fund", { box1: 50, box6: 5, box7: "Portugal" });
+    const creditable = row("foreign", FOREIGN_TAX_CREDIT_KEYS.someTaxNotCreditable, false);
+    const view = run(fund, creditable, oid("cobalt", "strip", { box8: 1480 }));
+    expect(view.result.filingInfo.foreignTax?.taxesWaiting).toBe(false);
+  });
+});
+
+describe("tax-exempt OID", () => {
+  const muni = oid("granite", "muni", { box11: 812.4, box6: 62.4 });
+  const key = caScheduleCaAdditionKey("2b");
+  const answer = (amount: number) => row("state_local_tax", key, amount);
+  const COLUMN_C = "0.line.2b_additions";
+  const LINE_16 = "line.16_ca_adjustments_additions";
+
+  it("is Form 1040 line 2a net of box 6, and California asks how much it taxes", () => {
+    const view = run(muni);
+    expect(view.value("form-1040", "line.2a")).toBe(750);
+    expect(view.missingOf("schedule-ca")).toContain(key);
+    expect(view.value("schedule-ca", COLUMN_C)).toBeUndefined();
+    expect(view.value("form-540", LINE_16)).toBeUndefined();
+    expect(view.pendingFacts).toContain(AMT_KEYS.privateActivityBondOid);
+    expect(view.pendingFacts).not.toContain(OID_AS_PRINTED_KEY);
+  });
+
+  it("the answer is column C; 0 is an answer", () => {
+    expect(run(muni, answer(750)).value("schedule-ca", COLUMN_C)).toBe(750);
+    const none = run(muni, answer(0));
+    expect(none.missingOf("schedule-ca")).not.toContain(key);
+    expect(none.value("schedule-ca", COLUMN_C)).toBeUndefined();
+  });
+});

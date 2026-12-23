@@ -71,11 +71,10 @@ export function educatorExpensesAfterExclusion(
 }
 
 /*
- * Line 18: the penalty on early withdrawal of savings, 1099-INT box 2 summed over
- * every account, cents kept (irs-1040-inst-2025::sec::line-18::b01: "The Form
- * 1099-INT or Form 1099-OID you received will show the amount of any penalty you
- * were charged"). Form 1099-OID has no fact kind yet. Undefined when no 1099-INT
- * prints box 2.
+ * Line 18: the penalty on early withdrawal of savings, 1099-INT box 2 and 1099-OID
+ * box 3 summed over every account, cents kept (irs-1040-inst-2025::sec::line-18::b01:
+ * "The Form 1099-INT or Form 1099-OID you received will show the amount of any
+ * penalty you were charged"). Undefined when no form prints one.
  */
 export function earlyWithdrawalPenalty(inputs: ResolverInputs): number | undefined {
   const penalties = factsInCategory(inputs, "investment_income")

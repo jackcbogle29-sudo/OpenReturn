@@ -1,7 +1,12 @@
 /* Source: irs-6251-inst-2025::sec::who-must-file::b01 (Who Must File; the engine sees only the ISO spread). */
 
 import { describe, expect, it } from "vitest";
-import { AMT_KEYS } from "../../../../src/facts/index.js";
+import {
+  AMT_KEYS,
+  makeInterestFactKey,
+  makeOidFactKey,
+  type OidBoxes,
+} from "../../../../src/facts/index.js";
 import { resolve6251Info } from "../../../../src/federal/6251/resolveInfo.js";
 import { makeResolverInputs } from "../../../../src/resolverInputs.js";
 
@@ -49,5 +54,40 @@ describe("resolve6251Info", () => {
   it("still waits for the Form 3921 of a stated spread above the limit", () => {
     const inputs = makeResolverInputs({ facts: [spread(275000)], decisions: [] });
     expect(resolve6251Info(inputs).missingInputs?.["form-6251"]).toEqual([AMT_KEYS.isoForm3921]);
+  });
+});
+
+describe("line 2g: tax-exempt OID that may be a private activity bond's", () => {
+  const investment = (key: string, value: unknown) => ({
+    key,
+    category: "investment_income",
+    value,
+  });
+  const oid = (boxes: OidBoxes) =>
+    investment(makeOidFactKey("granite", "muni"), { payerName: "Granite Peak", ...boxes });
+  const box9 = investment(makeInterestFactKey("granite"), { payerName: "Granite Peak", box9: 200 });
+  const answer = (value: number) => ({
+    key: AMT_KEYS.privateActivityBondOid,
+    category: "other",
+    value,
+  });
+  const info = (facts: ReturnType<typeof investment>[]) =>
+    resolve6251Info(makeResolverInputs({ facts, decisions: [mustFile6251(true)] }));
+  const asks = (facts: ReturnType<typeof investment>[]) =>
+    info(facts).missingInputs?.["form-6251"]?.includes(AMT_KEYS.privateActivityBondOid);
+
+  it("box 11 with no box 2 asks, and the line waits", () => {
+    expect(asks([oid({ box11: 500 })])).toBe(true);
+    expect(info([oid({ box11: 500 })]).privateActivityBondInterest).toBe("waits");
+  });
+
+  it("adds the answer to Form 1099-INT box 9; 0 is an answer", () => {
+    expect(info([oid({ box11: 500 }), box9, answer(300)]).privateActivityBondInterest).toBe(500);
+    expect(asks([oid({ box11: 500 }), answer(0)])).toBe(false);
+  });
+
+  it("does not ask beside a box 2 (that bond's interest is on Form 1099-INT), nor for a taxable bond", () => {
+    expect(asks([oid({ box11: 500, box2: 60 })])).toBe(false);
+    expect(asks([oid({ box1: 500 })])).toBe(false);
   });
 });

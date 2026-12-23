@@ -6,7 +6,7 @@
 
 import type { AIDecisionRow, TaxFactRow } from "./facts/rows.js";
 import type { FilingInfo } from "./filingInfo.js";
-import { incomeInDollars } from "./incomeInDollars.js";
+import { incomeForForms } from "./incomeForForms.js";
 
 export interface EngineDerivation {
   decidedBy: "engine";
@@ -134,9 +134,9 @@ export interface EvaluatedForm<F extends BaseFormField = AnyFormField> {
   fields: F[];
 }
 
-/* Foreign-currency income reads in dollars, kept to the cent (incomeInDollars.ts). */
+/* Foreign-currency income reads in dollars, and each Form 1099-OID as interest (incomeForForms.ts). */
 export function makeFactsView(recorded: TaxFactRow[]): FactsView {
-  const rows = incomeInDollars(recorded).facts;
+  const rows = incomeForForms(recorded).facts;
   const byKey = new Map(rows.map((row) => [row.key, row]));
   return {
     get: (key) => byKey.get(key),

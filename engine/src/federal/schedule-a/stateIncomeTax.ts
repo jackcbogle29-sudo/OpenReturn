@@ -78,7 +78,7 @@ function wageWithholding(inputs: ResolverInputs): TaxWithheld[] {
 /*
  * Withholding on the other information returns, every state and locality
  * (::b01): W-2G box 15 (state in box 13), 1099-G box 11 (box 10a), 1099-DIV
- * box 16 (box 14), 1099-INT box 17 (box 15), 1099-K box 8 (box 6), 1099-MISC box 16 (box 17), 1099-NEC
+ * box 16 (box 14), 1099-INT box 17 (box 15), 1099-OID box 14 (box 12), 1099-K box 8 (box 6), 1099-MISC box 16 (box 17), 1099-NEC
  * box 5 (box 6), 1099-R box 14 (box 15) and its local tax in box 17 (locality in box 18).
  */
 function otherFormsWithholding(inputs: ResolverInputs): TaxWithheld[] {

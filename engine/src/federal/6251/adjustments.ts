@@ -84,7 +84,11 @@ export function partIWaits(info: AmtInfo): boolean {
   const adjustments = adjustmentsOf(info);
   const wellsWait =
     adjustments.oilGasWells !== undefined && adjustments.independentProducer === undefined;
-  return wellsWait || info.trustAmtItems?.kind === "waiting";
+  return (
+    wellsWait ||
+    info.trustAmtItems?.kind === "waiting" ||
+    info.privateActivityBondInterest === "waits"
+  );
 }
 
 /*
