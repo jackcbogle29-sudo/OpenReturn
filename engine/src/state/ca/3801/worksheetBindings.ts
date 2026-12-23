@@ -10,10 +10,11 @@ import { unsupported, type Unsupported } from "../../../types.js";
 import { californiaAfterLimits, federalAfterLimits } from "./afterLimits.js";
 import type { CaScheduleEActivity } from "./californiaRentals.js";
 import { contextOf, fromContext, isUnsupportedResult } from "./context.js";
+import { rowOnCopy } from "./copies.js";
 import type { Form3801FilingInfo } from "./filingInfo.js";
 import type { Fn } from "./partBindings.js";
 
-/* Rows printed on Side 2 for each worksheet. */
+/* Rows printed on Side 2 of each copy for each worksheet (copies.ts). */
 const WORKSHEET_ROWS = 7;
 
 /* Column (b) of the Passive Activity Worksheet: every activity here is on federal Schedule E. */
@@ -33,8 +34,9 @@ function passiveWorksheetBindings(): Record<string, Fn> {
   const out: Record<string, Fn> = {};
   for (let rowNumber = 1; rowNumber <= WORKSHEET_ROWS; rowNumber++) {
     const cell = (value: (activity: CaScheduleEActivity) => number | string | undefined) =>
-      fromContext((context) => {
-        const activity = context.activities.filter((entry) => entry.passive)[rowNumber - 1];
+      fromContext((context, info) => {
+        const passive = context.activities.filter((entry) => entry.passive);
+        const activity = passive[rowOnCopy(info, rowNumber, WORKSHEET_ROWS)];
         return activity ? value(activity) : undefined;
       });
     const key = `1.passive_worksheet.row${rowNumber}`;
@@ -104,11 +106,11 @@ export function scheduleEAdjustment(
   return california === undefined || federal === undefined ? undefined : california - federal;
 }
 
-function rowsBinding(read: (rows: AdjustmentRow[]) => unknown): Fn {
+function rowsBinding(read: (rows: AdjustmentRow[], info: Form3801FilingInfo) => unknown): Fn {
   return (form, info) => {
     const rows = scheduleERows(form, info);
     if (rows === undefined || isUnsupportedResult(rows)) return rows;
-    return read(rows);
+    return read(rows, info);
   };
 }
 
@@ -116,8 +118,8 @@ function scheduleEWorksheetBindings(): Record<string, Fn> {
   const out: Record<string, Fn> = {};
   for (let rowNumber = 1; rowNumber <= WORKSHEET_ROWS; rowNumber++) {
     const cell = (value: (row: AdjustmentRow) => number | string | undefined) =>
-      rowsBinding((rows) => {
-        const row = rows[rowNumber - 1];
+      rowsBinding((rows, info) => {
+        const row = rows[rowOnCopy(info, rowNumber, WORKSHEET_ROWS)];
         return row ? value(row) : undefined;
       });
     const key = `1.adjustment_worksheet.schedule_e_row${rowNumber}`;

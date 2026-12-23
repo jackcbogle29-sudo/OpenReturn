@@ -22,11 +22,12 @@ import type {
 import type { MagiFields } from "../../../federal/8582/magi.js";
 import { sumOrBlank } from "../../../money.js";
 import { fromContext, type Form3801Context } from "./context.js";
+import { rowOnCopy } from "./copies.js";
 import type { Form3801FilingInfo } from "./filingInfo.js";
 
 export type Fn = (form: MagiFields, info: Form3801FilingInfo) => unknown;
 
-/* Rows printed on the form for each part (Side 3). */
+/* Rows printed on each copy for each part (Side 3; copies.ts). */
 const PART_ROWS = { part4: 5, part5: 5, part6: 5, part7: 6, part8: 5 } as const;
 
 /*
@@ -61,8 +62,8 @@ function activityPartBindings(part: ActivityPart): Record<string, Fn> {
   const prefix = `2.${part}`;
   for (let rowNumber = 1; rowNumber <= PART_ROWS[part]; rowNumber++) {
     const cell = (value: (row: PassiveActivity) => number | string | undefined) =>
-      fromContext((context) => {
-        const row = context.parts[part][rowNumber - 1];
+      fromContext((context, info) => {
+        const row = context.parts[part][rowOnCopy(info, rowNumber, PART_ROWS[part])];
         return row ? value(row) : undefined;
       });
     const key = `${prefix}.row${rowNumber}`;
@@ -99,8 +100,8 @@ function allocationPartBindings<R extends { name: string; factKey: string }>(
   const out: Record<string, Fn> = {};
   for (let rowNumber = 1; rowNumber <= spec.rows; rowNumber++) {
     const cell = (value: (row: R, context: Form3801Context) => number | string | undefined) =>
-      fromContext((context) => {
-        const row = allocated(context, spec)?.[rowNumber - 1];
+      fromContext((context, info) => {
+        const row = allocated(context, spec)?.[rowOnCopy(info, rowNumber, spec.rows)];
         return row ? value(row, context) : undefined;
       }, true);
     const key = `${spec.prefix}.row${rowNumber}`;

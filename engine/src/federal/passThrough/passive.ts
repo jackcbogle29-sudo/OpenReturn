@@ -9,8 +9,8 @@
 
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { prorateDollars, roundDollars, sum } from "../../money.js";
-import { overallOf, ROWS_PER_PART, type PassiveActivity } from "../8582/activities.js";
-import { allocateLosses } from "../8582/allocation.js";
+import { overallOf, type PassiveActivity } from "../8582/activities.js";
+import { shareLosses } from "../8582/allocation.js";
 import { withAmount } from "./basis.js";
 import type { PassThroughItem } from "./items.js";
 import { isLossOrDeduction, isPortfolio, RENTAL_TYPES, type ItemType } from "./itemTypes.js";
@@ -166,27 +166,13 @@ function allowedOnForm8582(
   activity: PassiveK1Activity,
   parts: { part4: PassiveActivity[]; part5: PassiveActivity[] },
 ): StageOutcome {
-  if (parts.part5.length > ROWS_PER_PART) {
-    return unsupportedFor(
-      activity.entity,
-      [],
-      "more than five Form 8582 Part V activities need a continuation statement, which is not modeled.",
-    );
-  }
   const line3 = sum(...[...parts.part4, ...parts.part5].map(overallOf));
   if (line3 >= 0) return allowedInFull(activity);
   // Line 9 is 0 unless Part IV's combined amount (line 1d) is a loss (part-ii-special-allowance-for-rental::b01).
   const line1d = sum(...parts.part4.map(overallOf));
   if (line1d < 0) return unsupportedFor(activity.entity, [], SPECIAL_ALLOWANCE);
-  const allocation = allocateLosses(parts, line3, 0);
-  if (!allocation) {
-    return unsupportedFor(
-      activity.entity,
-      [],
-      "more than five Form 8582 Part VII activities need a continuation statement, which is not modeled.",
-    );
-  }
-  const row = allocation.part8.find((entry) => entry.factKey === activity.entity.key);
+  const { part8 } = shareLosses(parts, line3, 0);
+  const row = part8.find((entry) => entry.factKey === activity.entity.key);
   return row ? allowedParts(activity, row.allowed) : allowedInFull(activity);
 }
 

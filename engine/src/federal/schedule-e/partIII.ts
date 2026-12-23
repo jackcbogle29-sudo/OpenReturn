@@ -4,11 +4,12 @@
  * income (even if not received) or loss" here (irs-1040se-inst-2025::sec::part-iii::b01):
  * boxes 5 to 8 of Schedule K-1 (Form 1041). Interest, dividends and gains go to
  * Schedule B, Form 1040 and Schedule D instead, so a trust K-1 with none of
- * boxes 5 to 8 has no row here. One row per such K-1, in fact order.
+ * boxes 5 to 8 has no row here. One row per such K-1, in fact order, two rows a
+ * copy of page 2 (spec.ts).
  */
 
 import type { FormAccessor } from "../../defineForm.js";
-import { numberOrBlank, roundDollars, sum, sumOrBlank } from "../../money.js";
+import { numberOrBlank, roundDollars, stepsOf, sum, sumOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { ItemType } from "../passThrough/itemTypes.js";
 import type { PassThroughEntity } from "../passThrough/items.js";
@@ -23,12 +24,6 @@ type Fn = (form: Form, info: Info) => unknown;
 
 const ROWS = ["a", "b"] as const;
 type Row = (typeof ROWS)[number];
-
-/* Part III prints two rows. */
-export const PART_III_ROWS = ROWS.length;
-
-export const OVERFLOW_PART_III =
-  "More than two estate or trust K-1s with Part III income need a continuation sheet for Part III, which the engine does not fill.";
 
 const PASSIVE_WITH_FORM_8582 =
   "Form 8582 files, and it does not take a trust K-1's passive income (Part III column (d)), which may allow a passive loss.";
@@ -48,6 +43,9 @@ const PASSIVE_INCOME: ReadonlyArray<ItemType> = [
   "other_net_rental_income",
 ];
 
+/* Columns (c) and (e) take losses and deductions, which stop before a route (routing.ts). */
+const NO_ITEMS: ReadonlyArray<ItemType> = [];
+
 /* The trust K-1s with an item for Part III, in fact order. */
 export function partIIIEntities(info: Pick<Info, "passThroughEntities">): PassThroughEntity[] {
   return (info.passThroughEntities ?? []).filter(
@@ -62,8 +60,15 @@ function routedRows(info: Info): RoutedEntity[] {
   );
 }
 
+/* The copies of page 2 that Part III needs, as Part II's rows do (partII.ts partIICopies). */
+export const partIIICopies = (info: Pick<Info, "passThroughEntities">): number =>
+  stepsOf(partIIIEntities(info).length, ROWS.length);
+
+const entityAt = (info: Info, row: Row): PassThroughEntity | undefined =>
+  partIIIEntities(info)[(info.scheduleECopyIndex ?? 0) * ROWS.length + ROWS.indexOf(row)];
+
 function routedRow(info: Info, row: Row): RoutedEntity | undefined {
-  const entity = partIIIEntities(info)[ROWS.indexOf(row)];
+  const entity = entityAt(info, row);
   return entity && routedRows(info).find((routed) => routed.entity.key === entity.key);
 }
 
@@ -80,14 +85,13 @@ const hasPassiveIncome = (info: Info) =>
   routedRows(info).some((routed) => (allowedOf(routed, PASSIVE_INCOME) ?? 0) > 0);
 
 /*
- * The Part III gap, or undefined: an unsupported trust K-1 with a row, more
- * than two rows, or passive income while Form 8582 files.
+ * The Part III gap, or undefined: an unsupported trust K-1 with a row, or
+ * passive income while Form 8582 files.
  */
 export function partIIIGap(info: Info): Unsupported | undefined {
   const gaps = routedRows(info).flatMap((routed) =>
     routed.kind === "unsupported" ? routed.reasons : [],
   );
-  if (partIIIEntities(info).length > ROWS.length) gaps.push(OVERFLOW_PART_III);
   if (info.mustFile?.["form-8582"]?.value === true && hasPassiveIncome(info)) {
     gaps.push(PASSIVE_WITH_FORM_8582);
   }
@@ -101,38 +105,35 @@ export function partIIIReady(info: Info): boolean {
 }
 
 /* An amount column: blank with no row, the gap, blank while the K-1 waits, else the amount. */
-function amountColumn(types: ReadonlyArray<ItemType> | undefined) {
+function amountColumn(types: ReadonlyArray<ItemType>) {
   return (row: Row): Fn =>
     (_, info) => {
       const routed = routedRow(info, row);
       if (!routed) return undefined;
-      const gap = partIIIGap(info);
-      if (gap) return gap;
-      return types === undefined ? undefined : allowedOf(routed, types);
+      return partIIIGap(info) ?? allowedOf(routed, types);
     };
 }
 
 function rowBindings(row: Row): Record<string, Fn> {
-  const entity = (info: Info) => partIIIEntities(info)[ROWS.indexOf(row)];
+  const entity = (info: Info) => entityAt(info, row);
   const prefix = `1.line.33_row_${row}`;
   return {
     [`${prefix}_col_a_name`]: (_, info) => entity(info)?.name,
     [`${prefix}_col_b_ein`]: (_, info) => entity(info)?.ein,
-    // Columns (c) and (e) take losses and deductions, which stop before a route (routing.ts).
-    [`${prefix}_col_c_passive_deduction_allowed`]: amountColumn(undefined)(row),
+    [`${prefix}_col_c_passive_deduction_allowed`]: amountColumn(NO_ITEMS)(row),
     [`${prefix}_col_d_passive_income`]: amountColumn(PASSIVE_INCOME)(row),
-    [`${prefix}_col_e_nonpassive_deduction_loss`]: amountColumn(undefined)(row),
+    [`${prefix}_col_e_nonpassive_deduction_loss`]: amountColumn(NO_ITEMS)(row),
     [`${prefix}_col_f_other_income`]: amountColumn(OTHER_INCOME)(row),
   };
 }
 
-/* Lines 34a and 34b: one column over rows A and B, once every row is routed. */
-function columnTotal(column: string): Fn {
-  return (form, info) => {
+/* Lines 34a and 34b: one column over every row on every copy, once every row is routed. */
+function columnTotal(types: ReadonlyArray<ItemType>): Fn {
+  return (_, info) => {
     const gap = partIIIGap(info);
     if (gap) return gap;
     if (!partIIIReady(info)) return undefined;
-    return sumOrBlank(...ROWS.map((row) => form[`1.line.33_row_${row}_${column}`]));
+    return sumOrBlank(...routedRows(info).map((routed) => allowedOf(routed, types)));
   };
 }
 
@@ -145,10 +146,10 @@ export function partIIIBindings(): Record<string, Fn> {
   return {
     ...rowBindings("a"),
     ...rowBindings("b"),
-    "1.line.34a_totals_col_d": columnTotal("col_d_passive_income"),
-    "1.line.34a_totals_col_f": columnTotal("col_f_other_income"),
-    "1.line.34b_totals_col_c": columnTotal("col_c_passive_deduction_allowed"),
-    "1.line.34b_totals_col_e": columnTotal("col_e_nonpassive_deduction_loss"),
+    "1.line.34a_totals_col_d": columnTotal(PASSIVE_INCOME),
+    "1.line.34a_totals_col_f": columnTotal(OTHER_INCOME),
+    "1.line.34b_totals_col_c": columnTotal(NO_ITEMS),
+    "1.line.34b_totals_col_e": columnTotal(NO_ITEMS),
     // Line 35: the income columns of line 34a.
     "1.line.35_add_income_columns": whenReady((form) =>
       sumOrBlank(form["1.line.34a_totals_col_d"], form["1.line.34a_totals_col_f"]),

@@ -16,6 +16,7 @@ import {
   type PassiveActivity,
 } from "./activities.js";
 import { allocationBindings } from "./allocationBindings.js";
+import { rowOnCopy } from "./copies.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
 import { form8582GapOf } from "./formGaps.js";
 import { modifiedAgi } from "./magi.js";
@@ -62,7 +63,7 @@ function rowBindings(part: ActivityPart, prefix: string): Record<string, Fn> {
   const out: Record<string, Fn> = {};
   for (let rowNumber = 1; rowNumber <= ROWS_PER_PART; rowNumber++) {
     const row = (form: FormAccessor<Form8582>, info: Form8582FilingInfo) =>
-      activitiesIn(form, info, part)?.[rowNumber - 1];
+      activitiesIn(form, info, part)?.[rowOnCopy(info, rowNumber)];
     const key = `${prefix}.row_${rowNumber}`;
     out[`${key}_name`] = (form, info) => row(form, info)?.name;
     for (const { suffix, amount } of AMOUNT_COLUMNS) {
@@ -196,8 +197,7 @@ const partsIIAndIII: Record<string, Fn> = {
  * (irs-8582-inst-2025::sec::specific-instructions::b01). While a K-1 that is or
  * may be passive is not on the form (passThrough/form8582Rows.ts), or a passive
  * rental's Form 4797 amounts are not known, every line past the header is that
- * gap, which names the K-1 or the sale; so is a part with more rows than it
- * prints (activities.ts, allocation.ts). formGaps.ts holds the gaps; Form 4797
+ * gap, which names the K-1 or the sale. formGaps.ts holds the gaps; Form 4797
  * reads the same ones before it takes an allowed loss (4797/passiveLimit.ts).
  */
 function withFormGaps(bindings: Record<string, Fn>): Record<string, Fn> {
@@ -205,27 +205,25 @@ function withFormGaps(bindings: Record<string, Fn>): Record<string, Fn> {
     Object.entries(bindings).map(([fieldId, binding]): [string, Fn] => {
       if (fieldId.startsWith("0.header.")) return [fieldId, binding];
       const readsLine6 = READS_LINE_6.some((prefix) => fieldId.startsWith(prefix));
-      const allocates = ALLOCATION_PARTS.some((prefix) => fieldId.startsWith(prefix));
       return [
         fieldId,
-        (form, info) =>
-          form8582GapOf((id) => form[id], info, { readsLine6, allocates }) ?? binding(form, info),
+        (form, info) => form8582GapOf((id) => form[id], info, readsLine6) ?? binding(form, info),
       ];
     }),
   );
 }
 
-/* MANUAL EDIT: Parts VI to IX, which share Part VII's rows. */
-const ALLOCATION_PARTS = ["1.part6.", "1.part7.", "1.part8.", "2.part9."];
-
-/* MANUAL EDIT: line 6 and the fields that read it (magiGap.ts). */
+/* MANUAL EDIT: line 6 and the fields that read it (magiGap.ts), Parts VI to IX among them. */
 const READS_LINE_6 = [
   "0.line.6_",
   "0.line.7_",
   "0.line.8_",
   "0.line.9_",
   "0.line.11_",
-  ...ALLOCATION_PARTS,
+  "1.part6.",
+  "1.part7.",
+  "1.part8.",
+  "2.part9.",
 ];
 
 export function register(): void {

@@ -3,13 +3,14 @@
  * Part III (estates and trusts) is in partIII.ts.
  * Hand-written (MANUAL EDIT): the bindings spread partIIBindings. The K-1
  * items come through the loss limits and routes in federal/passThrough/
- * (README.md there). One row per K-1, in fact order; a K-1 whose items have
- * no route makes its amount columns, the totals and line 41 unsupported,
- * with a reason that names the entity and the item type.
+ * (README.md there). One row or more per K-1, in fact order, four rows a copy
+ * of page 2 (spec.ts); a K-1 whose items have no route makes its amount
+ * columns, the totals and line 41 unsupported, with a reason that names the
+ * entity and the item type.
  */
 
 import type { FormAccessor } from "../../defineForm.js";
-import { numberOrBlank, roundDollars, sum, sumOrBlank } from "../../money.js";
+import { numberOrBlank, roundDollars, stepsOf, sum, sumOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { magiWithK1Gap } from "../8582/magiGap.js";
 import { needsForm7203 } from "../passThrough/basis.js";
@@ -17,19 +18,17 @@ import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js
 import type { ItemType } from "../passThrough/itemTypes.js";
 import { k1sOnForm6198, limitContextFrom } from "../passThrough/limits.js";
 import { isPassiveItem, releasedOnDisposition } from "../passThrough/passiveActivity.js";
-import { allowedWithRoute, routeEntities, type RoutedEntity } from "../passThrough/routing.js";
+import {
+  allowedWithRoute,
+  itemsWithRoute,
+  routeEntities,
+  type RoutedEntity,
+} from "../passThrough/routing.js";
 import { remicsOnScheduleE } from "./excessInclusion.js";
 import { line40ForLine41 } from "./farmRental.js";
 import type { ScheduleEFilingInfo } from "./filingInfo.js";
 import type { PartIBindings } from "./lines.js";
-import {
-  OVERFLOW_PART_III,
-  PART_III_ROWS,
-  line37ForLine41,
-  partIIIBindings,
-  partIIIEntities,
-  partIIIGap,
-} from "./partIII.js";
+import { line37ForLine41, partIIIBindings, partIIIEntities, partIIIGap } from "./partIII.js";
 import type { ScheduleE } from "./types.js";
 
 type Form = FormAccessor<ScheduleE>;
@@ -47,13 +46,48 @@ type Row = (typeof ROWS)[number];
 /* Line 28 column (b): "P" for a partnership, "S" for an S corporation. */
 const ENTITY_TYPE_CODE = { "1065": "P", "8865": "P", "1120-S": "S" } as const;
 
-const partIIEntities = (info: PassThroughInfo): PassThroughEntity[] =>
-  (info.passThroughEntities ?? []).filter((entity) => entity.form !== "1041");
-
 /* Every K-1 on the return after the limits and routes, in fact order. */
 function routedEntities(info: PassThroughInfo): RoutedEntity[] {
   return routeEntities(info.passThroughEntities ?? [], limitContextFrom(info));
 }
+
+/*
+ * A partnership or S corporation K-1 with something for Part II or line 42: an
+ * item with a route there, a loss carried from an earlier year (line 27), or a
+ * box of column (e) or (f) to check. One with a missing answer or an item the
+ * engine does not route keeps its row, which shows the gap.
+ *
+ * DECISION (2026-12-23, by the author, schedule-e-4): a K-1 whose items all go
+ * to other forms (a fund's interest, dividends and gains) has no line 28 row.
+ * - Part II: "use Part II to report your share of the partnership or S
+ *   corporation income (even if not received) or loss"
+ *   (irs-1040se-inst-2025::sec::part-ii::b01).
+ * - Line 28: enter the ordinary income or loss, and "each related item required
+ *   to be reported on Schedule E" (irs-1040se-inst-2025::sec::line-28::b01);
+ *   interest goes "on line 2b of Form 1040"
+ *   (irs-1065k1-inst-2025::sec::box-5-interest-income::b01).
+ * The engine follows line 28, the text on what a row holds: such a K-1 has
+ * nothing for one, and a row with no amount adds nothing to line 32.
+ */
+export function onPartII(routed: RoutedEntity): boolean {
+  const { entity } = routed;
+  if (entity.form === "1041") return false;
+  return (
+    routed.kind !== "routed" ||
+    entity.holding === undefined ||
+    itemsWithRoute(entity, "schedule_e_part_ii").length > 0 ||
+    itemsWithRoute(entity, "schedule_e_line_42").length > 0 ||
+    entity.priorYearItems.length > 0 ||
+    needsForm7203(entity) ||
+    k1sOnForm6198([entity], {}).length > 0
+  );
+}
+
+/* The K-1s with a line 28 row, in fact order. */
+const partIIK1s = (info: PassThroughInfo): RoutedEntity[] => routedEntities(info).filter(onPartII);
+
+/* Part II is in use; line 32 is then a number once every K-1 is routed. */
+export const hasPartII = (info: PassThroughInfo): boolean => partIIK1s(info).length > 0;
 
 /*
  * The kind of a line 28 row. The K-1's ordinary income or loss is on its first
@@ -92,7 +126,7 @@ const RELATED_DESCRIPTION: Partial<Record<RowKind, string>> = {
 };
 
 interface PartIIRow {
-  entity: PassThroughEntity;
+  routed: RoutedEntity;
   kind: RowKind;
   /* The K-1's first line: it answers columns (e) and (f). */
   first: boolean;
@@ -155,8 +189,8 @@ const partIIItems = (routed: RoutedEntity, kind: RowKind) =>
     (item) => rowKindOf(routed.entity, item) === kind,
   );
 
-const priorYearLoss = (routed: RoutedEntity | undefined) =>
-  routed && roundDollars(sumOrBlank(...partIIItems(routed, "pya").map((item) => item.amount)));
+const priorYearLoss = (routed: RoutedEntity) =>
+  roundDollars(sumOrBlank(...partIIItems(routed, "pya").map((item) => item.amount)));
 
 /*
  * The current-year kinds a K-1 has, in line order; one line at least. They come
@@ -166,8 +200,9 @@ const priorYearLoss = (routed: RoutedEntity | undefined) =>
  * (usc-26-2025::sec::s465::a), on the activity's own line, though the K-1 may
  * print no item of that kind (atRisk.ts adds it at the at-risk stage).
  */
-function currentKinds(entity: PassThroughEntity, routed: RoutedEntity | undefined): RowKind[] {
-  const allowed = routed ? allowedWithRoute(routed, "schedule_e_part_ii") : [];
+function currentKinds(routed: RoutedEntity): RowKind[] {
+  const { entity } = routed;
+  const allowed = allowedWithRoute(routed, "schedule_e_part_ii");
   const ownLine = allowed.filter((item) => !onPriorYearRow(entity, item));
   const present = new Set(
     [...entity.items, ...entity.priorYearItems, ...ownLine]
@@ -181,72 +216,69 @@ function currentKinds(entity: PassThroughEntity, routed: RoutedEntity | undefine
 
 /* The rows in order: each K-1's first line, its related items' lines, then its PYA row. */
 function partIIRows(info: PassThroughInfo): PartIIRow[] {
-  const routed = routedEntities(info);
-  return partIIEntities(info).flatMap((entity) => {
-    const own = routed.find((entry) => entry.entity.key === entity.key);
-    const pya = (priorYearLoss(own) ?? 0) !== 0;
-    const kinds: RowKind[] = [...currentKinds(entity, own), ...(pya ? (["pya"] as const) : [])];
-    return kinds.map((kind, index) => ({ entity, kind, first: index === 0 }));
+  return partIIK1s(info).flatMap((routed) => {
+    const pya = (priorYearLoss(routed) ?? 0) !== 0;
+    const kinds: RowKind[] = [...currentKinds(routed), ...(pya ? (["pya"] as const) : [])];
+    return kinds.map((kind, index) => ({ routed, kind, first: index === 0 }));
   });
 }
 
 /*
- * The letter of the line 28 row that holds a K-1's passive activity, for Form
- * 8582's second column ("Sch E, line 28A", irs-8582-inst-2025::sec::part-vi::b01);
- * undefined past the four rows.
+ * "If you need more space in Part II or III to list your income or losses,
+ * attach a continuation sheet using the same format as shown in Part II or III.
+ * However, be sure to complete the 'Totals' columns" (parts-ii-and-iii::b01): copy n
+ * of page 2 holds rows 4n + 1 to 4n + 4, and lines 29a to 32 on the first copy
+ * take every row.
  */
-export function passiveActivityRowLetter(
-  info: PassThroughInfo,
-  entityKey: string,
-): string | undefined {
-  const rows = partIIRows(info);
-  const routed = routedEntities(info).find((entry) => entry.entity.key === entityKey);
-  // A carried at-risk loss allowed this year is on its activity's line too (currentKinds).
-  const allowed = routed ? allowedWithRoute(routed, "schedule_e_part_ii") : [];
-  const index = rows.findIndex((row) => {
-    if (row.entity.key !== entityKey || row.kind === "pya") return false;
-    return [...row.entity.items, ...allowed].some(
-      (item) => isPassiveItem(row.entity, item) && rowKindOf(row.entity, item) === row.kind,
+export const partIICopies = (info: PassThroughInfo): number =>
+  stepsOf(partIIRows(info).length, ROWS.length);
+
+const rowAt = (info: Info, row: Row): PartIIRow | undefined =>
+  partIIRows(info)[(info.scheduleECopyIndex ?? 0) * ROWS.length + ROWS.indexOf(row)];
+
+/*
+ * The line 28 row that holds a K-1's passive activity, for Form 8582's second
+ * column ("Sch E, line 28A", irs-8582-inst-2025::sec::part-vi::b01); a row on a
+ * later copy adds the sheet, since each sheet has a row A.
+ */
+export function passiveActivityLine(info: PassThroughInfo, entityKey: string): string {
+  const index = partIIRows(info).findIndex(({ routed, kind }) => {
+    const { entity } = routed;
+    if (entity.key !== entityKey || kind === "pya") return false;
+    // A carried at-risk loss allowed this year is on its activity's line too (currentKinds).
+    return [...entity.items, ...allowedWithRoute(routed, "schedule_e_part_ii")].some(
+      (item) => isPassiveItem(entity, item) && rowKindOf(entity, item) === kind,
     );
   });
-  return index >= 0 && index < ROWS.length ? ROWS[index].toUpperCase() : undefined;
+  if (index < 0) return "28";
+  const slot = index % ROWS.length;
+  const sheet = (index - slot) / ROWS.length + 1;
+  return `28${ROWS[slot].toUpperCase()}${sheet > 1 ? `, sheet ${sheet}` : ""}`;
 }
-
-const rowAt = (info: PassThroughInfo, row: Row) => partIIRows(info)[ROWS.indexOf(row)];
-
-function routedRow(info: Info, row: Row): RoutedEntity | undefined {
-  const entity = rowAt(info, row)?.entity;
-  return entity && routedEntities(info).find((routed) => routed.entity.key === entity.key);
-}
-
-const OVERFLOW_PART_II =
-  "More than four rows of partnership or S corporation K-1s (a carried loss allowed this year, and each separately stated item, takes a row of its own) need a continuation sheet for Part II, which the engine does not fill.";
 
 /* Every reason the return is incomplete because of a K-1, in order; empty when there is none. */
 export function passThroughGaps(info: PassThroughInfo): string[] {
-  const reasons = routedEntities(info).flatMap((routed) =>
+  return routedEntities(info).flatMap((routed) =>
     routed.kind === "unsupported" ? routed.reasons : [],
   );
-  if (partIIRows(info).length > ROWS.length) reasons.push(OVERFLOW_PART_II);
-  if (partIIIEntities(info).length > PART_III_ROWS) reasons.push(OVERFLOW_PART_III);
-  return reasons;
 }
 
 const gapOf = (routed: RoutedEntity): Unsupported | undefined =>
   routed.kind === "unsupported" ? unsupported(routed.reasons.join(" ")) : undefined;
 
+/* What a column holds for a routed row. */
+type Column = (row: PartIIRow) => unknown;
+
 /*
  * An amount column of a row: blank with no K-1 in the row, the gap when the
  * K-1 is unsupported, blank while it waits, else the routed amount.
  */
-function amountColumn(read: (routed: RoutedEntity, row: PartIIRow) => unknown) {
-  return (row: Row): Fn =>
-    (_, info) => {
-      const routed = routedRow(info, row);
-      const current = rowAt(info, row);
-      if (!routed || !current) return undefined;
-      return gapOf(routed) ?? (routed.kind === "routed" ? read(routed, current) : undefined);
-    };
+function amountColumn(read: Column, row: Row): Fn {
+  return (_, info) => {
+    const current = rowAt(info, row);
+    if (!current) return undefined;
+    return gapOf(current.routed) ?? (current.routed.kind === "routed" ? read(current) : undefined);
+  };
 }
 
 /*
@@ -254,8 +286,7 @@ function amountColumn(read: (routed: RoutedEntity, row: PartIIRow) => unknown) {
  * not, and income or loss, added up; a loss as a positive amount. Blank with none.
  */
 function columnAmount(
-  routed: RoutedEntity,
-  kind: RowKind,
+  { routed, kind }: PartIIRow,
   passive: boolean,
   income: boolean,
 ): number | undefined {
@@ -283,11 +314,11 @@ function columnAmount(
  * one on its PYA row. Column (j), section 179, has no route: a K-1 with it is
  * unsupported.
  */
-const nonpassiveIncome = amountColumn((routed, row) => columnAmount(routed, row.kind, false, true));
-const nonpassiveLoss = amountColumn((routed, row) => columnAmount(routed, row.kind, false, false));
-const passiveIncome = amountColumn((routed, row) => columnAmount(routed, row.kind, true, true));
-const passiveLoss = amountColumn((routed, row) => columnAmount(routed, row.kind, true, false));
-const noRouteYet = amountColumn(() => undefined);
+const nonpassiveIncome: Column = (row) => columnAmount(row, false, true);
+const nonpassiveLoss: Column = (row) => columnAmount(row, false, false);
+const passiveIncome: Column = (row) => columnAmount(row, true, true);
+const passiveLoss: Column = (row) => columnAmount(row, true, false);
+const noRouteYet: Column = () => undefined;
 
 /*
  * Column (e) is checked for a loss, a distribution, a sale of stock or a loan
@@ -299,22 +330,21 @@ const noRouteYet = amountColumn(() => undefined);
  * (k1sOnForm6198). A PYA row and a related item's line leave both to the K-1's
  * first line.
  */
-const basisComputationColumn = amountColumn((routed, row) =>
-  row.first ? needsForm7203(routed.entity) : undefined,
-);
-const notAtRiskColumn = amountColumn((routed, row) =>
-  row.first ? k1sOnForm6198([routed.entity], {}).length > 0 : undefined,
-);
+const basisComputation: Column = ({ routed, first }) =>
+  first ? needsForm7203(routed.entity) : undefined;
+const notAtRisk: Column = ({ routed, first }) =>
+  first ? k1sOnForm6198([routed.entity], {}).length > 0 : undefined;
 
 /* Column (a): the K-1's name; a related item's line adds its description; a PYA row starts with "PYA". */
-function rowName(row: PartIIRow): string {
-  if (row.kind === "pya") return `PYA ${row.entity.name}`;
-  const description = row.first ? undefined : RELATED_DESCRIPTION[row.kind];
-  return description ? `${row.entity.name}, ${description}` : row.entity.name;
+function rowName({ routed, kind, first }: PartIIRow): string {
+  const { name } = routed.entity;
+  if (kind === "pya") return `PYA ${name}`;
+  const description = first ? undefined : RELATED_DESCRIPTION[kind];
+  return description ? `${name}, ${description}` : name;
 }
 
 function rowBindings(row: Row): Record<string, Fn> {
-  const entity = (info: Info) => rowAt(info, row)?.entity;
+  const entity = (info: Info) => rowAt(info, row)?.routed.entity;
   const prefix = `1.line.28_row_${row}`;
   return {
     [`${prefix}_col_a_name`]: (_, info) => {
@@ -332,47 +362,39 @@ function rowBindings(row: Row): Record<string, Fn> {
       return k1?.form === "1065" ? k1.foreignPartnership : undefined;
     },
     [`${prefix}_col_d_ein`]: (_, info) => entity(info)?.ein,
-    [`${prefix}_col_e_basis_computation_required`]: basisComputationColumn(row),
-    [`${prefix}_col_f_amount_not_at_risk`]: notAtRiskColumn(row),
-    [`${prefix}_col_g_passive_loss_allowed`]: passiveLoss(row),
-    [`${prefix}_col_h_passive_income`]: passiveIncome(row),
-    [`${prefix}_col_i_nonpassive_loss_allowed`]: nonpassiveLoss(row),
-    [`${prefix}_col_j_section_179_deduction`]: noRouteYet(row),
-    [`${prefix}_col_k_nonpassive_income`]: nonpassiveIncome(row),
+    [`${prefix}_col_e_basis_computation_required`]: amountColumn(basisComputation, row),
+    [`${prefix}_col_f_amount_not_at_risk`]: amountColumn(notAtRisk, row),
+    [`${prefix}_col_g_passive_loss_allowed`]: amountColumn(passiveLoss, row),
+    [`${prefix}_col_h_passive_income`]: amountColumn(passiveIncome, row),
+    [`${prefix}_col_i_nonpassive_loss_allowed`]: amountColumn(nonpassiveLoss, row),
+    [`${prefix}_col_j_section_179_deduction`]: amountColumn(noRouteYet, row),
+    [`${prefix}_col_k_nonpassive_income`]: amountColumn(nonpassiveIncome, row),
   };
 }
 
 /*
  * The Part II gap, or undefined. Waiting rows leave the totals blank
- * (partIIReady); a K-1 that is unsupported, or more than four, makes them
- * unsupported.
+ * (partIIReady); a K-1 that is unsupported makes them unsupported.
  */
 function partIIGap(info: Info): Unsupported | undefined {
-  const gaps = routedEntities(info)
-    .filter((routed) => routed.entity.form !== "1041" && routed.kind === "unsupported")
-    .flatMap((routed) => (routed.kind === "unsupported" ? routed.reasons : []));
-  if (partIIRows(info).length > ROWS.length) gaps.push(OVERFLOW_PART_II);
+  const gaps = partIIK1s(info).flatMap((routed) =>
+    routed.kind === "unsupported" ? routed.reasons : [],
+  );
   return gaps.length > 0 ? unsupported(gaps.join(" ")) : undefined;
 }
 
 /* Every Part II row is routed: the totals can be added. */
 function partIIReady(info: Info): boolean {
-  const keys = new Set(partIIEntities(info).map((entity) => entity.key));
-  return (
-    keys.size > 0 &&
-    routedEntities(info)
-      .filter((routed) => keys.has(routed.entity.key))
-      .every((routed) => routed.kind === "routed")
-  );
+  const k1s = partIIK1s(info);
+  return k1s.length > 0 && k1s.every((routed) => routed.kind === "routed");
 }
 
-/* Lines 29a and 29b: one column over rows A–D, once every row is routed. */
-function columnTotal(column: string): Fn {
-  return (form, info) => {
+/* Lines 29a and 29b: one column over every row on every copy, once every row is routed. */
+function columnTotal(read: Column): Fn {
+  return (_, info) => {
     const gap = partIIGap(info);
     if (gap) return gap;
-    if (!partIIReady(info)) return undefined;
-    return sumOrBlank(...ROWS.map((row) => form[`1.line.28_row_${row}_${column}`]));
+    return partIIReady(info) ? sumOrBlank(...partIIRows(info).map(read)) : undefined;
   };
 }
 
@@ -399,7 +421,7 @@ function priorYearLossAllowed(info: Info): boolean {
 
 function line27(yes: boolean): Fn {
   return (_, info) => {
-    if (partIIEntities(info).length === 0) return undefined;
+    if (!hasPartII(info)) return undefined;
     const gap = partIIGap(info);
     if (gap) return gap;
     return partIIReady(info) ? priorYearLossAllowed(info) === yes : undefined;
@@ -429,15 +451,15 @@ function line41(form: Form, info: Info): number | Unsupported | undefined {
   const line26 = numberOrBlank(form["0.line.26_total_income_or_loss"]);
   const line32 = numberOrBlank(form["1.line.32_total_partnership_s_corp_income"]);
   const line37 = line37ForLine41(form, info);
-  const hasPartII = partIIEntities(info).length > 0;
+  const partII = hasPartII(info);
   const hasPartIII = partIIIEntities(info).length > 0;
   const line39 = numberOrBlank(form["1.line.39_remic_income_combined"]);
   const hasPartIV = remicsOnScheduleE(info).length > 0;
   if (info.partIInUse && line26 === undefined) return undefined;
-  if (hasPartII && line32 === undefined) return undefined;
+  if (partII && line32 === undefined) return undefined;
   if (hasPartIII && line37 === undefined) return undefined;
   if (hasPartIV && line39 === undefined) return undefined;
-  const anyPart = info.partIInUse || hasPartII || hasPartIII || hasPartIV;
+  const anyPart = info.partIInUse || partII || hasPartIII || hasPartIV;
   if (!anyPart && line40 === undefined) return undefined;
   return sum(line26, line32, line37, line39, line40);
 }
@@ -450,11 +472,11 @@ export function partIIBindings(): PartIBindings {
     ...rowBindings("b"),
     ...rowBindings("c"),
     ...rowBindings("d"),
-    "1.line.29a_totals_col_h": columnTotal("col_h_passive_income"),
-    "1.line.29a_totals_col_k": columnTotal("col_k_nonpassive_income"),
-    "1.line.29b_totals_col_g": columnTotal("col_g_passive_loss_allowed"),
-    "1.line.29b_totals_col_i": columnTotal("col_i_nonpassive_loss_allowed"),
-    "1.line.29b_totals_col_j": columnTotal("col_j_section_179_deduction"),
+    "1.line.29a_totals_col_h": columnTotal(passiveIncome),
+    "1.line.29a_totals_col_k": columnTotal(nonpassiveIncome),
+    "1.line.29b_totals_col_g": columnTotal(passiveLoss),
+    "1.line.29b_totals_col_i": columnTotal(nonpassiveLoss),
+    "1.line.29b_totals_col_j": columnTotal(noRouteYet),
     // Line 30: the income columns of line 29a.
     "1.line.30_add_income_columns": (form, info) =>
       partIIGap(info) ??
