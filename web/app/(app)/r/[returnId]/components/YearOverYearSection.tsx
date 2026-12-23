@@ -30,8 +30,8 @@ export function YearOverYearSection({
             {title}
           </div>
           <ul className="space-y-1.5 leading-relaxed text-ink-secondary">
-            {items.map((item) => (
-              <li key={item}>{item}</li>
+            {items.map((item, index) => (
+              <li key={index}>{item}</li>
             ))}
           </ul>
         </div>

@@ -50,7 +50,7 @@ describe("the comparison with last year", () => {
       ["To answer", ["Which is right?"]],
       ["Answered", ["Did it end? Yes."]],
       ["Explained", ["Federal result: ..."]],
-      ["Smaller changes", ["Did you pay any?"]],
+      ["Not asked, for the CPA", ["Did you pay any?"]],
     ]);
   });
 
