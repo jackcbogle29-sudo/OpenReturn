@@ -101,7 +101,7 @@ function allowedLoss(read: FieldReader, info: OtherFormsInfo, key: string, net: 
   const limit = info.form4797PassiveLimit;
   if (limit === undefined) return amount(net);
   if (limit.waits) return WAITING;
-  const formGap = form8582GapOf(read, info, { readsLine6: true, allocates: true });
+  const formGap = form8582GapOf(read, info, true);
   if (formGap) return gap(`Form 8582: ${formGap.reason}`);
   const allocation = lossAllocation(read, info);
   if (allocation === undefined) return WAITING;

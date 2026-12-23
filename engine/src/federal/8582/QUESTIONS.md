@@ -63,11 +63,16 @@ a change to how the engine works.
    rows on a large loss: one third of a $500,000 unallowed loss is $166,665
    with 0.33333, $166,667 exact.
 
-8. **The copy count.** One copy of Part IX for each activity
-   (`part-ix-activities-with-losses-reported-on-two::b02`). Done: the count
-   reads the facts (Schedule E line 21 is `line21Amount`), with line 9 as 0.
-   With a Part IV loss, Part II needs line 6, which is a gap with a Form 4797
-   amount, so the count is one. Changes dollars: no.
+8. **The copies.** "If you need additional lines for any of the Parts IV
+   through IX, you can either attach copies of the applicable pages of Form
+   8582, or your own schedule" (`line-3::b01`), and one copy of Part IX for
+   each activity (`part-ix-activities-with-losses-reported-on-two::b02`).
+   Done (`copies.ts`): copy n prints rows 5n + 1 to 5n + 5 of Parts IV to VIII
+   and the nth activity of Part IX, on the pages that have one. The text gives
+   no rule for the totals: Parts I to III and the total rows print on the
+   first copy only and take every activity, as Form 4797's do. Pages 2 and 3
+   have no place for a name, so the copies stay in page order behind the form.
+   Changes dollars: no.
 
 9. **A sale whose activity is not answered.** Form 4797 asks for the
    activity of each sale; until then its amount is on no Form 8582 row.
@@ -106,15 +111,7 @@ a change to how the engine works.
 
 A. **Form 4797 takes the allowed loss.** Done 2026-12-02: item 12.
 
-B. **Rows past five on more copies.** Before: every amount of the form is a
-   named gap when Part IV or V holds more than five rows, and Parts VI to IX
-   when Part VII does; the instructions give no rule for more rows. After:
-   rows 6 to 10 of each part print on a second copy of pages 1 and 2, with the
-   totals on the first copy, as Form 4797 does ("use additional forms",
-   `4797/copies.ts`). The page list for a later copy is one list per form, so
-   Part IX's copies (page 3 only) and these copies need a change to
-   `FormCopies`. FTB 3801 and the K-1 stage read `allocateLosses`, which
-   stops at five Part VII rows.
+B. **Rows past five on more copies.** Done 2026-12-23: item 8.
 
 C. **More forms for Part IX.** Before: the engine puts a rental's own schedule
    and Form 4797's two parts on the form; a passive Schedule C or F business,
@@ -148,4 +145,4 @@ C. **More forms for Part IX.** Before: the engine puts a rental's own schedule
 | Part IX columns (a) to (e) and totals | published example (part-ix-2::b01), whole dollars (8582-1) |
 | Part IX form lines and carried-loss form | own reading (items 4, 5) |
 | Part IX copies | stated rule (b02) |
-| Rows past five | a named gap: no rule (Proposal B) |
+| Rows past five | stated rule (line-3::b01); the totals on the first copy are our reading (item 8) |

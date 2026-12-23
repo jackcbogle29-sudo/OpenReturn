@@ -14,7 +14,7 @@ As a Category 1 filer with a direct interest he completes his own Schedule K-1 (
 
 **Schedule O.** Three of the sixteen properties (Schedule G lines 2, 5 and 12) were contributed on January 10, 2025, $2,400,000 in all, the contribution of his Form 8865; his capital went from 50% to 60%. They are his Schedule O rows (`scheduleO.ts`): section 721(c) property under the gain deferral method, so column (g) is 0. The other thirteen were contributed in 2023.
 
-Forms checked: Schedule H (Form 8865), Schedule G (Form 8865), Schedule O (Form 8865), Form 8865, Schedule K-1 (Form 8865) (his own copy: Parts I and II), Schedule E, Form 4797, Schedule 1, Form 1040, Schedule 2, Form 8959, Form 8960.
+Forms checked: Schedule H (Form 8865), Schedule G (Form 8865), Schedule O (Form 8865), Form 8865, Schedule K-1 (Form 8865) (his own copy: Parts I and II), Form 4797, Schedule 1, Form 1040, Schedule 2, Form 8959, Form 8960.
 
 ## Inputs
 
@@ -51,7 +51,7 @@ Forms checked: Schedule H (Form 8865), Schedule G (Form 8865), Schedule O (Form 
 | Form 4797 line 10 (g) | each row's gain: Part I rows 1, 2; Part V rows 1, 2, 3 | 412,350; 83,250; 120,000; 30,000; 20,938 (second copy) |
 | Form 4797 lines 20 to 25b | 640,000 + 18,725.60; 900,000 − 260,000; the gain, all 1245 recapture | 658,726; 640,000; 18,726 |
 | Form 4797 lines 17, 18b; Schedule 1 line 4 | the five rows + line 13 (18,726) | 685,264 |
-| Schedule E lines 32, 41; Schedule 1 line 5 | the K-1 has no amounts | 0; 0; 0 |
+| Schedule E; Schedule 1 line 5 | the K-1 has no amounts | does not file; blank |
 | Form 1040 lines 8, 9, 11a | 248,000 + 685,264 | 685,264; 933,264 |
 | Form 1040 line 15 | 933,264 − 15,750 | 917,514 |
 | Form 1040 line 16 | 2025 single rates: 188,769.75 + (917,514 − 626,350) × 37% | 296,500 |

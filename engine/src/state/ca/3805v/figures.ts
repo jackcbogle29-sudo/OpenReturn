@@ -8,6 +8,7 @@
 import { readIfPrinted } from "../../../defineForm.js";
 import type { Form4684FilingInfo } from "../../../federal/4684/filingInfo.js";
 import type { ScheduleEFilingInfo } from "../../../federal/schedule-e/filingInfo.js";
+import { hasPartII } from "../../../federal/schedule-e/partII.js";
 import { atLeast, roundDollars, sum } from "../../../money.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { isUnsupportedResult } from "../3801/context.js";
@@ -30,7 +31,11 @@ export type Info = Form3805VFilingInfo &
   Pick<Form4684FilingInfo, "form4684SectionB"> &
   Pick<
     ScheduleEFilingInfo,
-    "partIInUse" | "passThroughEntities" | "farmRentalInUse" | "rentalProperties"
+    | "partIInUse"
+    | "passThroughEntities"
+    | "passThroughLimitContext"
+    | "farmRentalInUse"
+    | "rentalProperties"
   > &
   Pick<Form3805ZFilingInfo, "enterpriseZone"> &
   Pick<Form3807FilingInfo, "lambraNolCarryovers"> &
@@ -219,9 +224,8 @@ function scheduleEBusinessWaits(form: Read, info: Info): boolean {
   if (info.partIInUse && typeof form["schedule-e.0.line.26_total_income_or_loss"] !== "number") {
     return true;
   }
-  const hasPartII = (info.passThroughEntities ?? []).some((entity) => entity.form !== "1041");
   if (
-    hasPartII &&
+    hasPartII(info) &&
     typeof form["schedule-e.1.line.32_total_partnership_s_corp_income"] !== "number"
   ) {
     return true;

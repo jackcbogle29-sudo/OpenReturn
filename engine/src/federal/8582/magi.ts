@@ -24,6 +24,7 @@ import { isRentalActivity, selfRentalState } from "../rentals/passive.js";
 import { educatorExpensesBeforeExclusion } from "../schedule-1/adjustments.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
 import { line21OfProperty } from "../schedule-e/lines.js";
+import { hasPartII } from "../schedule-e/partII.js";
 import { rentalDispositionState } from "./activities.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
 
@@ -214,7 +215,7 @@ function releasedLosses(info: MagiInfo): number | undefined {
  * while Part II has a row and its total is not a number.
  */
 function nonpassivePartII(form: MagiFields, info: MagiInfo) {
-  if (!(info.passThroughEntities ?? []).some((entity) => entity.form !== "1041")) return 0;
+  if (!hasPartII(info)) return 0;
   const line32 = numberOrBlank(form["schedule-e.1.line.32_total_partnership_s_corp_income"]);
   const released = releasedLosses(info);
   if (line32 === undefined || released === undefined) return undefined;

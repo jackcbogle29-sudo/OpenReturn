@@ -69,7 +69,9 @@ layers, and each layer reads only the one before it.
    adds K-1 items to its own amounts reads a receipt: `receivedAt(routed,
    route)` gives the items the limits allow, or says a K-1 waits, or gives
    the gap of a K-1 the limits stopped. Part II and Part III of Schedule E
-   read their rows from the routed entities directly.
+   read their rows from the routed entities directly, four and two on a sheet of
+   page 2; more K-1s take more sheets (`schedule-e/spec.ts`), and more than five
+   passive activities more copies of Form 8582 (`8582/copies.ts`).
 
 **Routes today.**
 
@@ -113,9 +115,10 @@ layers, and each layer reads only the one before it.
 
 A route whose destination the engine does not fill is still a route: the
 line there is unsupported and names the entity, so the rest of the return
-computes. A trust K-1 whose items all go to Schedule B, Schedule D or Form
-1040 does not file Schedule E; it files it only while it is unsupported or
-waits on an answer.
+computes. A K-1 whose items all go to Schedule B, Schedule D, Form 1040 or
+another form has no row on Schedule E and does not file it (`onPartII` in
+`schedule-e/partII.ts`, decision schedule-e-4); it files it only while it is
+unsupported or waits on an answer.
 
 **Nothing is dropped.** A K-1 with any item that has no route is
 unsupported. Its row's amount columns, the Part II or Part III totals and
@@ -138,7 +141,7 @@ holds the owner's estimates and nothing changes.
 
 ## What this first step handles
 
-- One or more S corporation K-1s (four rows) with box 1 income and an owner
+- One or more S corporation K-1s with box 1 income and an owner
   who materially participated: Schedule E Part II, Schedule 1 line 5.
 - The box 17 code V statement: QBI, W-2 wages, UBIA and the specified service
   answer go to Form 8995 or 8995-A. Without a statement the K-1 adds nothing

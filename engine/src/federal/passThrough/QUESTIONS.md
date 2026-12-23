@@ -403,12 +403,16 @@ Each question has its source and the default the code uses now.
     first line takes the first kind it has of box 1, box 2, box 3 and boxes 4a
     to 4c; each other kind is a line of its own named "<entity>, rental real
     estate", "<entity>, other rental" or "<entity>, guaranteed payments"; the
-    PYA row comes last. Columns (e) and (f) are on the first line only. Each
-    line counts toward the four rows, and more than four make Part II
-    unsupported, as before. The wording of the description is ours: the block
-    gives only "depletion" as an example. Form 8582's second column names the
-    row of the K-1's passive activity, "Sch E, line 28A"
-    (irs-8582-inst-2025::sec::part-vi::b01).
+    PYA row comes last. Columns (e) and (f) are on the first line only. A
+    sheet of page 2 prints four lines; more go on "a continuation sheet using
+    the same format" with the totals on the first
+    (irs-1040se-inst-2025::sec::parts-ii-and-iii::b01), so a K-1's lines can
+    run from one sheet to the next. The wording of the description is ours:
+    the block gives only "depletion" as an example. Form 8582's second column
+    names the row of the K-1's passive activity, "Sch E, line 28A"
+    (irs-8582-inst-2025::sec::part-vi::b01); each sheet has a row A, so a row
+    on a later one adds its number ("Sch E, line 28A, sheet 2"), our wording.
+    A K-1 with nothing for Schedule E has no line (decision schedule-e-4).
 41. **Passive K-1s Form 8582 cannot take.** Part I combines every passive
     activity (irs-8582-inst-2025::sec::specific-instructions::b01). A passive
     or unanswered S corporation K-1, a beneficiary's boxes 6 to 8 (passive in

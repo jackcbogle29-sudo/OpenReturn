@@ -72,7 +72,7 @@ export function contextOf(form: MagiFields, info: Form3801FilingInfo): ContextRe
   return { activities, parts, lines, magiGap, allocation };
 }
 
-type Reader<T> = (context: Form3801Context) => T;
+type Reader<T> = (context: Form3801Context, info: Form3801FilingInfo) => T;
 
 /*
  * A binding from the context: a gap or a wait passes through; a field that
@@ -83,6 +83,6 @@ export function fromContext<T>(read: Reader<T>, readsLine6 = false) {
     const context = contextOf(form, info);
     if (context === undefined || isUnsupportedResult(context)) return context;
     if (readsLine6 && context.magiGap) return unsupported(context.magiGap);
-    return read(context);
+    return read(context, info);
   };
 }

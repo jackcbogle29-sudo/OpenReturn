@@ -19,7 +19,6 @@ export const FORM_IDS = [
   "form-8881",
   "schedule-c",
   "schedule-se",
-  "schedule-e",
   "schedule-1",
   "form-8995-a",
   "form-6251",

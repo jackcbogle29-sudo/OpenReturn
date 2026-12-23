@@ -18,7 +18,7 @@ import type { Form8814Totals } from "../8814/filingInfo.js";
 import { selfRentalState } from "../rentals/passive.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
 import { line21OfProperty, totalExpenses } from "../schedule-e/lines.js";
-import { passThroughGaps, type PassThroughInfo } from "../schedule-e/partII.js";
+import { hasPartII, passThroughGaps, type PassThroughInfo } from "../schedule-e/partII.js";
 import { partIIIEntities } from "../schedule-e/partIII.js";
 import { line22OfProperty, type PropertyLossInfo } from "../schedule-e/totals.js";
 import type { Worksheet1 } from "./credit.js";
@@ -59,8 +59,8 @@ export const PASS_THROUGH_GAP =
  * (irs-pub-596-2025::sec::passive-activities::b01): line 29a column (h) and
  * line 34a column (d), less line 29b column (g) and line 34b column (c).
  * Nonpassive K-1 income (columns (k) and (f)) is not investment income. 0 with
- * no K-1; a K-1 the engine does not route is a gap; waiting while line 32, or
- * line 37 with a Part III row, is blank.
+ * no K-1; a K-1 the engine does not route is a gap; waiting while line 32 with
+ * a Part II row, or line 37 with a Part III row, is blank.
  */
 function passThroughPassive(
   form: Lines,
@@ -68,9 +68,8 @@ function passThroughPassive(
 ): Worksheet1 | { kind: "amount"; amount: number } {
   if ((info.passThroughEntities ?? []).length === 0) return { kind: "amount", amount: 0 };
   if (passThroughGaps(info).length > 0) return { kind: "unsupported", reason: PASS_THROUGH_GAP };
-  const hasPartII = (info.passThroughEntities ?? []).some((entity) => entity.form !== "1041");
   if (
-    hasPartII &&
+    hasPartII(info) &&
     numberOrBlank(form["schedule-e.1.line.32_total_partnership_s_corp_income"]) === undefined
   ) {
     return { kind: "waiting" };

@@ -4,8 +4,8 @@
  * (irs-8582-inst-2025): parts-viii-and-ix::b01 (Part IX for losses on two or
  * more forms), part-ix-activities-with-losses-reported-on-two::b02 (one copy of
  * Part IX for each activity), part-viii-allowed-losses::b01 (Part VIII when one
- * form reports the whole loss). The instructions give no rule for a part with
- * more rows than it prints (QUESTIONS.md): the form is a gap then.
+ * form reports the whole loss), line-3::b01 (copies for more rows than a part
+ * prints).
  */
 
 import { describe, expect, it } from "vitest";
@@ -13,18 +13,12 @@ import type { RentalFactValue } from "../../../../src/facts/index.js";
 import {
   form4797AmountsOf,
   form4797GapOf,
-  MORE_ROWS_THAN_PRINTED,
-  rowsOverflowGap,
   withOtherForms,
   type ActivitiesInfo,
   type OtherFormAmount,
   type PassiveActivity,
 } from "../../../../src/federal/8582/activities.js";
-import {
-  allocateAllLosses,
-  allocateLosses,
-  part7OverflowGap,
-} from "../../../../src/federal/8582/allocation.js";
+import { allocateLosses } from "../../../../src/federal/8582/allocation.js";
 import { form8582CopyCount } from "../../../../src/federal/8582/copies.js";
 import { MAGI_WITH_FORM_4797_GAP, magiWithK1Gap } from "../../../../src/federal/8582/magiGap.js";
 import { part9Blocks } from "../../../../src/federal/8582/part9.js";
@@ -68,7 +62,7 @@ const COTTAGE = passiveRow("C", "c", { netIncome: 2000, priorUnallowedLoss: 1500
 const MIERIN = { part4: [DUPLEX], part5: [CONDO, COTTAGE] };
 
 describe("Form 8582 Parts VII to IX for two activities with losses on two or more forms", () => {
-  const allocation = allocateAllLosses(MIERIN, -8800, 0);
+  const allocation = allocateLosses(MIERIN, -8800, 0);
 
   it("Part VII: 14,300 and 2,500 of 16,800 share 8,800: 0.85119 → 7,490, 0.14881 → 1,310", () => {
     expect(allocation?.part7.map((row) => [row.loss, row.ratio, row.unallowed])).toEqual([
@@ -126,7 +120,7 @@ describe("Form 8582 Part VIII for a loss on one other form", () => {
   it("$1,000 of Schedule E income and a $4,500 Form 4797 loss (part-iv-2::b02): Part VIII on Form 4797", () => {
     const rental = passiveRow("R", "a", { netIncome: 1000 }, [partI(-4500)]);
     const other = passiveRow("S", "b", { netIncome: 1500 });
-    const allocation = allocateAllLosses({ part4: [], part5: [rental, other] }, -2000, 0);
+    const allocation = allocateLosses({ part4: [], part5: [rental, other] }, -2000, 0);
     expect(allocation?.part9).toBeUndefined();
     expect(allocation?.part8).toEqual([
       {
@@ -206,48 +200,6 @@ describe("Form 8582 rows from Form 4797 and the gaps", () => {
     expect(form4797GapOf(gapInfo(false))).toBeUndefined();
   });
 
-  const k1Rows = (count: number): PassiveActivity[] =>
-    Array.from({ length: count }, (_, index) =>
-      passiveRow(`k1.${index}`, undefined, { netLoss: 1000 }),
-    );
-
-  it("six Part V rows are more than the form prints: a gap; five are not", () => {
-    const info = (count: number): ActivitiesInfo => ({
-      filingStatus: "single",
-      passiveK1Activities: { rows: k1Rows(count), settled: true },
-    });
-    expect(rowsOverflowGap(info(6), () => undefined)).toBe(MORE_ROWS_THAN_PRINTED("Part V"));
-    expect(rowsOverflowGap(info(5), () => undefined)).toBeUndefined();
-  });
-
-  it("three Part IV and three Part V losses are six Part VII rows: Parts VI to IX are a gap", () => {
-    const info: ActivitiesInfo = {
-      filingStatus: "single",
-      rentalProperties: (["a", "b", "c"] as const).map((column) =>
-        property(`rental.property.${column}`, column, { activeParticipation: true }),
-      ),
-      passiveK1Activities: { rows: k1Rows(3), settled: true },
-    };
-    const read = (fieldId: string) =>
-      ({
-        "schedule-e.0.line.21_income_or_loss_a": -2000,
-        "schedule-e.0.line.21_income_or_loss_b": -2000,
-        "schedule-e.0.line.21_income_or_loss_c": -2000,
-        "form-8582.0.line.3_combined": -9000,
-        "form-8582.0.line.9_special_allowance": 0,
-      })[fieldId];
-    expect(
-      rowsOverflowGap(info, (column) => read(`schedule-e.0.line.21_income_or_loss_${column}`)),
-    ).toBeUndefined();
-    expect(part7OverflowGap(read, info)).toBe(MORE_ROWS_THAN_PRINTED("Part VII"));
-  });
-
-  it("allocateLosses stays undefined past five Part VII rows; allocateAllLosses gives them all", () => {
-    const rows = k1Rows(6);
-    expect(allocateLosses({ part4: [], part5: rows }, -6000, 0)).toBeUndefined();
-    expect(allocateAllLosses({ part4: [], part5: rows }, -6000, 0)?.part7).toHaveLength(6);
-  });
-
   it("line 6 is a gap with a passive rental's Form 4797 amount when Part II applies", () => {
     const info = (total: number) => ({
       rentalProperties: [property("rental.property.a", "a")],
@@ -315,5 +267,20 @@ describe("Form 8582 copies: one for each Part IX activity", () => {
     expect(form8582CopyCount(info(["rental.property.b"]))).toBe(1);
     expect(form8582CopyCount(info([]))).toBe(1);
     expect(form8582CopyCount(undefined)).toBe(1);
+  });
+
+  it("five activities fit one copy of Parts IV to VIII; the K-1s after them need more", () => {
+    const withK1s = (count: number): ActivitiesInfo => ({
+      ...info([]),
+      passiveK1Activities: {
+        rows: Array.from({ length: count }, (_, index) =>
+          passiveRow(`k1.${index}`, undefined, { netLoss: 1000 }),
+        ),
+        settled: true,
+      },
+    });
+    expect(form8582CopyCount(withK1s(3))).toBe(1);
+    expect(form8582CopyCount(withK1s(4))).toBe(2);
+    expect(form8582CopyCount(withK1s(9))).toBe(3);
   });
 });

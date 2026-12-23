@@ -16,7 +16,7 @@ import { isRentalActivity, selfRentalState } from "../rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../schedule-e/filingInfo.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
 
-/* Each part prints five rows; the instructions give no rule for more (QUESTIONS.md). */
+/* Parts IV to VIII print five rows each; more rows go on more copies (copies.ts). */
 export const ROWS_PER_PART = 5;
 
 export type ActivityPart = "part4" | "part5";
@@ -344,23 +344,8 @@ export function activitiesByPart(
   // A property past Schedule E's three columns is on no column the engine reads.
   if (info.rentalPropertiesOverflow) return undefined;
   const { rows, waiting } = collectRows(info, line21);
-  const settled = (part: ActivityPart) =>
-    waiting.has(part) || rows[part].length > ROWS_PER_PART ? undefined : rows[part];
+  const settled = (part: ActivityPart) => (waiting.has(part) ? undefined : rows[part]);
   return { part4: settled("part4"), part5: settled("part5") };
-}
-
-export const MORE_ROWS_THAN_PRINTED = (part: string) =>
-  `Form 8582 ${part} has more activities than its five rows, and the instructions give no rule for the rows past five (an attached statement or another copy), which the engine does not write.`;
-
-/* A part that holds more rows than it prints: every amount of the form is this gap (QUESTIONS.md). */
-export function rowsOverflowGap(info: ActivitiesInfo, line21: Line21Reader): string | undefined {
-  if (info.rentalPropertiesOverflow) return undefined;
-  const { rows, waiting } = collectRows(info, line21);
-  const over = (["part4", "part5"] as const).find(
-    (part) => !waiting.has(part) && rows[part].length > ROWS_PER_PART,
-  );
-  if (over === undefined) return undefined;
-  return MORE_ROWS_THAN_PRINTED(over === "part4" ? "Part IV" : "Part V");
 }
 
 /* Both parts, or undefined while either waits: Parts VI–VIII and Schedule E line 22 need every row. */

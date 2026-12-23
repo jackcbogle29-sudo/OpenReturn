@@ -22,7 +22,7 @@ import {
   type PassiveActivities,
   type PassiveActivity,
 } from "../../../../src/federal/8582/activities.js";
-import { allocateAllLosses } from "../../../../src/federal/8582/allocation.js";
+import { allocateLosses } from "../../../../src/federal/8582/allocation.js";
 import {
   lossEntriesOf,
   part9Blocks,
@@ -88,7 +88,7 @@ describe("Form 8582 Part IX: the Example of Form 8949 transactions (part-ix-2::b
       row("I", "a", "part5", { netLoss: 3000, priorUnallowedLoss: 1000 }),
       row("II", "b", "part5", { netIncome: 1100, netLoss: 230 }),
     );
-    const allocation = allocateAllLosses(activities, -3130, 0);
+    const allocation = allocateLosses(activities, -3130, 0);
     expect(allocation?.part7).toEqual([
       { factKey: "I", column: "a", name: "I", loss: 4000, ratio: "1.00000", unallowed: 3130 },
     ]);
@@ -104,7 +104,7 @@ describe("Form 8582 Part VII: Terry's three activities (irs-pub-925-2025 a-b-c-t
       row("B", "b", "part5", { netLoss: 16000 }),
       row("C", "c", "part5", { netIncome: 4000 }),
     );
-    const allocation = allocateAllLosses(activities, -21000, 0);
+    const allocation = allocateLosses(activities, -21000, 0);
     expect(allocation?.part7.map((entry) => entry.unallowed)).toEqual([7560, 13440]);
     expect(allocation?.part8.map((entry) => entry.allowed)).toEqual([1440, 2560]);
     expect(allocation?.part9).toBeUndefined();

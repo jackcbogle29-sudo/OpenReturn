@@ -10,7 +10,7 @@ His Form 8865 prints the partnership's answers and its statements (Schedules B, 
 
 The purchase of 15% is his section 6046A event, so he also files Schedule P (Form 8865). Its one Part I row is the purchase: 255,000 euros at the day's rate (decision 8865-schedule-p-1), his direct interest from 45% to 60%. The contribution of the building is reported under Category 3, not on Schedule P (`exceptions-to-filing::b06`).
 
-Forms that file: Form 1040, Schedule 1, Schedule E, Form 8865, Schedule G (Form 8865), Schedule O (Form 8865), Schedule P (Form 8865).
+Forms that file: Form 1040, Form 8865, Schedule G (Form 8865), Schedule O (Form 8865), Schedule P (Form 8865).
 
 ## Inputs
 
@@ -52,8 +52,7 @@ Each euro amount is divided by 0.886 and rounded to the dollar on its line; tota
 | N 19 (a), (c)      | 67,720 + 101,580 + 1,806; 27,088 + 21,106               | 171,106; 48,194              |
 | Schedule G line 2  | 150,000 − 90,000; (b) 60,000 − (2,500 − 1,500)          | 60,000; 59,000               |
 | Schedule P, Part I | 255,000 euros × 1.1714 (H.10, 09/12/2025); 45% to 60%   | 298,707                      |
-| Schedule E 32, 41  | the K-1 has no amounts                                  | 0; 0                         |
-| 1040 line 8        | Schedule 1 line 10, from Schedule E line 41             | 0                            |
+| Schedule E         | the K-1 has no amounts                                  | does not file                |
 | 1040 line 11a      | W-2 box 1                                               | 185,000                      |
 | 1040 line 15       | 185,000 − 15,750                                        | 169,250                      |
 | 1040 line 16       | the 2025 rate schedule, single                          | 33,467                       |

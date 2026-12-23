@@ -16,11 +16,9 @@ import { ALAR_TAX_YEAR, ALAR_USER_ID, alarFacts } from "./facts.js";
 const FORM_IDS = [
   "form-8609-a",
   "form-8586",
-  "schedule-e",
   "form-8582-cr",
   "form-3800",
   "form-8959",
-  "schedule-1",
   "schedule-2",
   "schedule-3",
   "form-1040",

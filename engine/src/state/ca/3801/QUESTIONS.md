@@ -151,16 +151,17 @@ default changes a dollar amount.
   property F).
 - Changes dollars: no (the income passes through either way).
 
-## 12. More than three Schedule E properties
+## 12. More activities than a part prints
 
-- The whole form is unsupported (`OVERFLOW_GAP`), as federal Form 8582 is.
-  The limit is Schedule E's: it has three columns, and the engine files no
-  second Schedule E. FTB 3801's own rows hold more (five in Parts IV to VI and
-  VIII, six in Part VII, seven on each Side 2 worksheet).
-- What it takes: Schedule E copies first (`copies` in `federal/index.ts`, as
-  Form 8949 and Form 1116 repeat), with the totals of lines 23 to 26 on one
-  copy only; then Form 8582 and this form read every copy's columns. More than
-  five rows in a part also needs an attached statement. Not done here.
+- "If you need more space, attach additional sheets", for both Side 2
+  worksheets (`::step-1-figuring-your-california-passive-activity-income-loss::b01`,
+  `::step-4-figuring-the-california-adjustment::b02`); Parts IV to VIII follow
+  federal Form 8582, whose instructions take copies of the pages
+  (`irs-8582-inst-2025::sec::line-3::b01`).
+- Done (`copies.ts`): each later copy prints the next rows (five in Parts IV to
+  VI and VIII, six in Part VII, seven on each worksheet) on the sides that have
+  one; Side 1 and every total print on the first copy and take every activity.
+- Changes dollars: no.
 
 ## Second opinions
 

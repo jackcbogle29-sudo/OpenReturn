@@ -159,7 +159,7 @@ export function form4797AfterPassiveLimit(
   const limit = info.form4797PassiveLimit;
   if (limit === undefined) return info.form4797;
   if (limit.waits) return undefined;
-  const gap = form8582GapOf(read, info, { readsLine6: true, allocates: true });
+  const gap = form8582GapOf(read, info, true);
   if (gap) return unsupported(`Form 8582: ${gap.reason}`);
   const allocation = lossAllocation(read, info);
   if (allocation === undefined) return undefined;

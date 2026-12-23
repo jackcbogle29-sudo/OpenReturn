@@ -18,4 +18,6 @@ export interface Form3801FilingInfo
     > {
   /* The California figures (formScope.ts); undefined on a return with no California form. */
   form3801Figures?: Form3801Figures;
+  /* The copy being printed (copies.ts); absent means the first. */
+  form3801CopyIndex?: number;
 }

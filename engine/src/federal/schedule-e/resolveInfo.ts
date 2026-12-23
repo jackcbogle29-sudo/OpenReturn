@@ -36,6 +36,7 @@ import {
   personalUseUnknown,
   rentsUnstated,
 } from "./lines.js";
+import { onPartII } from "./partII.js";
 import { homeCarryoversOpen } from "./personalUse.js";
 import { homeParticipation } from "./totals.js";
 
@@ -162,9 +163,9 @@ function passThroughOpenKeys(inputs: ResolverInputs): string[] {
 }
 
 /*
- * The K-1s that file Schedule E: every partnership and S corporation K-1
- * (Part II), and a trust K-1 with an item for Part III
- * (irs-1040se-inst-2025::sec::part-iii::b01). A trust K-1 whose items all go
+ * The K-1s that file Schedule E: a partnership or S corporation K-1 with a
+ * Part II row (partII.ts), and a trust K-1 with an item for Part III
+ * (irs-1040se-inst-2025::sec::part-iii::b01). A K-1 whose items all go
  * elsewhere (Schedule B, Schedule D, Form 1040) files it only while it is
  * unsupported (line 41 shows the gap) or waits on an answer.
  */
@@ -175,11 +176,11 @@ function k1sOnScheduleE(
   const routed = routeEntities(k1.entities, context);
   return routed
     .filter(
-      ({ entity, kind }) =>
-        entity.form !== "1041" ||
-        itemsWithRoute(entity, "schedule_e_part_iii").length > 0 ||
-        kind !== "routed" ||
-        k1.missingHoldingKeys.includes(entity.holdingKey),
+      (each) =>
+        onPartII(each) ||
+        itemsWithRoute(each.entity, "schedule_e_part_iii").length > 0 ||
+        each.kind !== "routed" ||
+        k1.missingHoldingKeys.includes(each.entity.holdingKey),
     )
     .map(({ entity }) => entity.key);
 }
@@ -212,8 +213,8 @@ function remicsOnReturn(inputs: ResolverInputs) {
  * rents of a community property (irs-pub-504-2025::sec::community-income::b01)
  * belongs here. The fact holds neither share, so a spouse's or joint property
  * files the schedule and waits on its key, as a spouse's Schedule C business does.
- * MANUAL EDIT: a Schedule K-1 files it too (Parts II and III,
- * irs-1040se-inst-2025::sec::part-ii::b01), and so does any K-1 whose items have no
+ * MANUAL EDIT: a Schedule K-1 with a row in Part II or III files it too
+ * (irs-1040se-inst-2025::sec::part-ii::b01), and so does any K-1 whose items have no
  * route yet, so its line 41 shows the gap (passThrough/README.md; k1sOnScheduleE).
  */
 export function resolveScheduleEInfo(inputs: ResolverInputs): ScheduleEFilingInfo {
