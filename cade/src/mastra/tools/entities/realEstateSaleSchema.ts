@@ -133,6 +133,12 @@ export const realEstateSaleInput = z.object({
     .optional()
     .describe("Joint return: the factKey of the other spouse's form for the same property"),
   description: z.string().describe("The property's address"),
+  /*
+   * An inherited home put up for sale "is a capital asset held for investment",
+   * its loss deductible, "even though it was the decedent's personal residence and
+   * even if you didn't rent it out"; one that a beneficiary lives in is not
+   * (irs-pub-559-2025::sec::income-to-include-2::b04, of an estate that sells).
+   */
   use: z
     .enum(["main_home", "personal", "investment", "rental", "business"])
     .optional()

@@ -37,6 +37,11 @@ describe("form1099SFact", () => {
     expect(form1099SFact({ ...LAKESHORE, box2: 1_521_000 }).key).toBe(key);
   });
 
+  it("keeps the boxes that change the sale", () => {
+    const boxes = { box4: true, box5: false, box6: 2350.4 };
+    expect(form1099SFact({ ...LAKESHORE, ...boxes }).value).toMatchObject(boxes);
+  });
+
   it("keeps the two forms of a couple apart", () => {
     const hers = form1099SFact({ ...LAKESHORE, transferor: "taxpayer" });
     const theirs = form1099SFact({ ...LAKESHORE, transferor: "spouse" });

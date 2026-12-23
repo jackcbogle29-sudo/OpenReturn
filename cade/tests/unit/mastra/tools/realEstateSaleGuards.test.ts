@@ -154,6 +154,14 @@ describe("a sale the return cannot figure", () => {
     const before = { personalUseBefore: true };
     expect(record({ ...RENTAL_AT_A_LOSS, ...before })).toThrow(/former_home_sold_at_loss/);
     expect(record({ ...LAND, ...AT_A_LOSS, ...before })).toThrow(/former_home_sold_at_loss/);
+    // 600,000.50 less 31,500.75 of selling expenses is under this basis.
+    const small = {
+      startingBasis: 575_000,
+      buyingCosts: [],
+      improvements: [],
+      basisReductions: [],
+    };
+    expect(record({ ...LAND, ...small, ...before })).toThrow(/former_home_sold_at_loss/);
     expect(record({ ...RENTAL, ...before })).not.toThrow();
     expect(record(RENTAL_AT_A_LOSS)).not.toThrow();
   });
