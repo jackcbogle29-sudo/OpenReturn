@@ -13,6 +13,10 @@ const SCHEDULE_8812 = "irs-1040s8-face-2025::sec::face-part-i::";
 const FORM_8959 = "irs-8959-face-2025::sec::face-part-";
 const FORM_8960 = "irs-8960-face-2025::sec::face-part-";
 
+/* No effect on the tax: line 17 is 44,260 either way. */
+const CENTS_IN_LINE_5D =
+  'The engine adds lines 5a and 5b with their cents, 14,122.51, so the form shows 14,123 under 2,860 and 11,262. "Add lines 5a through 5c" (irs-1040sa-face-2025::sec::face-page-1::b01) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").';
+
 export const expected: FamilyExpected = {
   /*
    * Schedule B: over $1,500 of interest, and of dividends. Schedule D and Form 8949:
@@ -389,5 +393,10 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_1040}2::b03`, work: "78,094 - 73,016 = 5,078" },
     ],
+  },
+  engineErrors: {
+    "schedule-a.0.line.5d_total_state_local_taxes": CENTS_IN_LINE_5D,
+    "schedule-a.0.line.5e_salt_cap": CENTS_IN_LINE_5D,
+    "schedule-a.0.line.7_total_taxes": CENTS_IN_LINE_5D,
   },
 };
