@@ -1,6 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey } from "@openreturn/engine/facts";
+import { isAttachmentFactKey, isForm1099SFactKey } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
@@ -62,6 +62,20 @@ const SSN_KEYS = new Set([
 const isBadSsnFact = (fact: z.infer<typeof factInput>) =>
   SSN_KEYS.has(fact.key) && ssnOf(String(fact.value)) === undefined;
 
+/*
+ * A Form 1099-S or a sale of real estate. Its own tool checks the form, the
+ * property and the answers against each other; a fact written here would skip
+ * that, and under a wrong key or category the return never reads it.
+ */
+const isRealEstateSaleFact = ({ key, value }: z.infer<typeof factInput>) => {
+  const { kind } = (value ?? {}) as { kind?: unknown };
+  return (
+    isForm1099SFactKey(key) ||
+    key.startsWith("real_estate_sale.") ||
+    (key.startsWith("business_property_sale.") && (kind === "section_1250" || kind === "land"))
+  );
+};
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -92,6 +106,12 @@ export const recordTaxFacts = createTool({
     if (attachmentFacts.length > 0) {
       throw new Error(
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
+      );
+    }
+    const saleKeys = facts.filter(isRealEstateSaleFact).map((fact) => fact.key);
+    if (saleKeys.length > 0) {
+      throw new Error(
+        `${saleKeys.join(", ")} is a Form 1099-S or a sale of real estate. Nothing was recorded. Load the real-estate-sale skill and use ingest-1099-s, record-real-estate-sale or take-back-real-estate-sale.`,
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
