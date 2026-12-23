@@ -5,7 +5,7 @@
  * filename + pages in sourceNote). Every row writes straight into `tax_facts`.
  */
 
-import { marksOf } from "@openreturn/engine";
+import { isSamePerson } from "@openreturn/engine";
 import {
   PRIOR_YEAR_RETURN_CATEGORY,
   PRIOR_YEAR_RETURN_KEYS,
@@ -268,10 +268,12 @@ export function formsLeftBehind(
       PriorYearForm1040FactValue | undefined;
   const [before, after] = [form1040Of(onFile), form1040Of(facts)];
   if (!before || !after) return [];
-  const marks = ({ taxpayer, spouse }: PriorYearForm1040FactValue) =>
-    [taxpayer, spouse].flatMap((person) => (person ? marksOf(person) : []));
-  const isSamePerson = marks(before).some((mark) => marks(after).includes(mark));
-  if (isSamePerson && before.returnYear === after.returnYear) return [];
+  const filers = ({ taxpayer, spouse }: PriorYearForm1040FactValue) =>
+    [taxpayer, spouse].filter((person) => person !== undefined);
+  const isTheirs = filers(before).some((one) =>
+    filers(after).some((other) => isSamePerson(one, other)),
+  );
+  if (isTheirs && before.returnYear === after.returnYear) return [];
   const [replaced] = facts as readonly [TaxFact];
   return onFile
     .filter(({ key, value }) => value !== null && !facts.some((fact) => fact.key === key))

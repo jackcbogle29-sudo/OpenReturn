@@ -55,8 +55,10 @@ export function anotherPersons({ form1040, year }: LastYear, now: ThisYear): Cha
   if (!isAnotherPersons(form1040, now.scenario.filingInfo, now.fact)) return undefined;
   const { firstName, lastName } = form1040.taxpayer!;
   const ask =
-    `The ${year} return on file is for ${[firstName, lastName].filter(Boolean).join(" ")}: neither ` +
-    "the name nor the number is yours. Is it the right file?";
+    `The ${year} return on file is for ${[firstName, lastName].filter(Boolean).join(" ")}` +
+    (isNamesake
+      ? ", with a Social Security number that is not yours. Is the return yours, or a relative's of the same name?"
+      : ": neither the name nor the number is yours. Is it the right file?");
   return changeOf(ANOTHER_PERSON_ITEM_ID, ask, { when: "now", rank: RANK.first });
 }
 
@@ -84,6 +86,9 @@ function moved(last: LastYear, now: ThisYear): Change[] {
   if (from && !isCalifornia(from) && caResidencyStatus === "full_year") {
     const ask =
       `Your ${last.year} return gives a home in ${from}, and this one counts you as a California ` +
+  const { taxpayerFirstName, spouseFirstName } = now.scenario.filingInfo;
+  const nameOf = (name: string | undefined) => marksOf({ firstName: name })[0];
+  const isNamesake = [taxpayerFirstName, spouseFirstName].map(nameOf).includes(nameOf(firstName));
       `resident for all of ${year}. When did you move to California?`;
     return [changeOf(id, ask, rest)];
   }

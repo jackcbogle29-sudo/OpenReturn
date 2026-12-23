@@ -53,10 +53,23 @@ export function marksOf({ firstName, ssn }: { firstName?: string; ssn?: string }
   return [name, ...(digits.length === 4 ? [digits] : [])];
 }
 
+type Person = Pick<PriorYearPersonInfo, "firstName" | "ssn">;
+
+/* A digit or two can be misread. An ITIN starts with 9, and its holder can get a Social Security number. */
+function numbersDiffer(one: Person, other: Person): boolean {
+  const [a, b] = [one, other].map(({ ssn }) => (ssn ?? "").replace(/\D/g, "")) as [string, string];
+  const areWhole = a.length === 9 && b.length === 9 && a.startsWith("9") === b.startsWith("9");
+  return areWhole && [...a].filter((digit, at) => digit !== b[at]).length > 2;
+}
+
+/* By the name or the number. With both numbers in full, a father and a son of one name are two people. */
+export const isSamePerson = (one: Person, other: Person): boolean =>
+  !numbersDiffer(one, other) && marksOf(one).some((mark) => marksOf(other).includes(mark));
+
 /*
- * Nobody on last year's return is on this one, by name or by number: the wrong
- * file, unless the taxpayer said that it is theirs. A joint return can list
- * either spouse first, and a page can mask a number: then nothing is decided.
+ * Nobody on last year's return is on this one: the wrong file, unless the taxpayer
+ * said that it is theirs. A joint return can list either spouse first, and a page
+ * can mask a number: then nothing is decided.
  */
 export function isAnotherPersons(
   last: LastYearsFilers | undefined,
@@ -68,16 +81,15 @@ export function isAnotherPersons(
   const filers = [
     { firstName: now.taxpayerFirstName, ssn: now.taxpayerSSN },
     { firstName: now.spouseFirstName, ssn: now.spouseSSN },
-  ];
-  const marks = filers.filter(({ firstName }) => firstName).flatMap(marksOf);
+  ].filter(({ firstName }) => firstName);
   const isOther = (person: PriorYearPersonInfo) => {
     const [name, number] = marksOf(person);
-    return Boolean(name && number) && !marks.includes(name!) && !marks.includes(number!);
+    return Boolean(name && number) && !filers.some((filer) => isSamePerson(filer, person));
   };
   const couple = [last?.taxpayer, last?.spouse].filter((person) => person !== undefined);
   return (
     answer?.outcome !== "expected" &&
-    marks.length >= 2 &&
+    filers.flatMap(marksOf).length >= 2 &&
     last?.taxpayer !== undefined &&
     couple.every(isOther)
   );
