@@ -1,14 +1,18 @@
-import type {
-  ForeignPartnershipK1FactValue,
-  K1FactValue,
-  K1ForeignIncomeStatement,
-  PartnerCapitalAccount,
-  PartnerLiabilities,
-  PartnerShares,
-  PartnershipK1FactValue,
-  SCorporationK1FactValue,
-  Section199AStatement,
-  TrustK1FactValue,
+import {
+  K1_BOX_KINDS,
+  type ForeignPartnershipK1FactValue,
+  type K1Box,
+  type K1FactValue,
+  type K1ForeignIncomeStatement,
+  type K1ScheduleK3,
+  type K3CountryIncome,
+  type PartnerCapitalAccount,
+  type PartnerLiabilities,
+  type PartnerShares,
+  type PartnershipK1FactValue,
+  type SCorporationK1FactValue,
+  type Section199AStatement,
+  type TrustK1FactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 
@@ -28,7 +32,20 @@ const percent = z.number().nonnegative();
 type OwnFields<T> = Exclude<keyof T, keyof K1FactValue>;
 type PartShape<T> = { [K in OwnFields<T>]-?: z.ZodType<T[K]> };
 
-export const boxSchema = z.object({
+const kindDescription = `Only for a box that its statement explains, and copied from that statement, never worked out: Form 1065 box 11 codes A and ZZ, box 13 codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ, box 12 codes L and ZZ, box 17 code ZZ; Form 1041 box 11 code B; and the section 1231 gain (1065 box 10, 1120-S box 9) of a K-1 that also has two of business, rental real estate and other rental income. Leave it out while the statement is missing, and ask for the statement. The kinds:
+- trading: gain, loss, income or expense of the entity's own business of trading securities or commodities, a mark-to-market (section 475) gain included
+- ordinary_portfolio: ordinary income from investments that is not interest, a dividend, a royalty or a capital gain
+- short_term_gain, long_term_gain: a capital gain or loss
+- section_1256: gain or loss from section 1256 contracts
+- business, rental_real_estate, other_rental: part of the same activity as box 1, box 2 or box 3
+- investment_interest: interest on money borrowed to hold investments
+- listed_itemized: an expense Schedule A line 16 lists, such as amortizable bond premium
+- not_deductible: an investment expense with no deduction in 2025, such as management or advisory fees passed to an investor
+- state_income_tax, real_estate_tax, personal_property_tax, home_mortgage_interest: Form 1041 box 11 code B only
+- information: the statement says the amount is already in another box, or that it is not income or a deduction
+- other: the statement names something else`;
+
+const box: { [K in keyof K1Box]-?: z.ZodType<K1Box[K]> } = {
   box: z.string().describe("The box as printed, without the word Box: '1', '4a', '8a', '17'"),
   code: z
     .string()
@@ -39,7 +56,14 @@ export const boxSchema = z.object({
     .describe(
       "The amount, signed: a loss (printed in parentheses or with a minus) is negative. Leave it out when the box prints only STMT",
     ),
-});
+  kind: z.enum(K1_BOX_KINDS).optional().describe(kindDescription),
+  description: z
+    .string()
+    .optional()
+    .describe("With kind only: the statement line's own words, such as 'Section 988 gain'"),
+};
+
+export const boxSchema = z.object(box);
 
 const section199A: { [K in keyof Section199AStatement]-?: z.ZodType<Section199AStatement[K]> } = {
   businessName: z.string().optional().describe("The trade or business the statement names"),
@@ -54,6 +78,54 @@ const section199A: { [K in keyof Section199AStatement]-?: z.ZodType<Section199AS
   qualifiedPtpIncome: signed.optional().describe("Qualified PTP income (a partnership only)"),
 };
 
+const countryIncome: { [K in keyof K3CountryIncome]-?: z.ZodType<K3CountryIncome[K]> } = {
+  country: z
+    .string()
+    .describe(
+      "The country's name in English (the schedule prints a two-letter code), or RIC for income that came through a mutual fund",
+    ),
+  interest: amount.optional().describe("Part II Section 1 line 6"),
+  ordinaryDividends: amount
+    .optional()
+    .describe("Part II Section 1 line 7, which leaves out the qualified dividends"),
+  qualifiedDividends: amount.optional().describe("Part II Section 1 line 8"),
+  foreignTax: amount
+    .optional()
+    .describe(
+      "The direct foreign taxes of this country and column, in U.S. dollars: Part III Section 4 line 1 (Form 1120-S: Section 3 line 1)",
+    ),
+};
+
+const scheduleK3: { [K in keyof K1ScheduleK3]-?: z.ZodType<K1ScheduleK3[K]> } = {
+  foreignIncome: z
+    .array(z.object(countryIncome))
+    .describe(
+      "One row for each country with an amount in column (c), passive category income. For a limited partner with less than 10%, also one row for each country with an amount in column (b), (d) or (e). An empty list when there is no foreign income and no foreign tax",
+    ),
+  relatedDeductions: amount
+    .optional()
+    .describe(
+      "Part II Section 2, the same columns: the total of lines 25 to 38 and 44 to 50. Leave it out when there are none",
+    ),
+  interestExpense: amount
+    .optional()
+    .describe(
+      "Part II Section 2 lines 39 to 43, every column: the total interest expense. Leave it out when there is none",
+    ),
+  otherParts: z
+    .boolean()
+    .describe(
+      "True when the schedule has an amount the fields above do not hold: foreign income on a Part II Section 1 line other than 6, 7 and 8; a loss, or an expense other than interest in column (f), in Section 2; an amount in column (b), (d) or (e) when the owner is not a limited partner with less than 10%; an amount in column (f) when the owner lives and works abroad; foreign oil and gas taxes, a splitter arrangement, high-taxed income or a partner loan in Part I; a reduction of taxes or a foreign tax redetermination in Part III; a distribution from a foreign corporation; a controlled foreign corporation inclusion (section 951(a) or 951A); a passive foreign investment company (PFIC). Otherwise false: the parts for corporations and foreign partners (section 250, section 960, base erosion, a foreign partner's income) do not count",
+    ),
+};
+
+const scheduleK3Part = z
+  .object(scheduleK3)
+  .optional()
+  .describe(
+    "What the attached Schedule K-3 says for the foreign tax credit. Read the schedule, or ask the user for it; leave this out until somebody has read it. A schedule with nothing for this owner is an empty foreignIncome with otherParts false",
+  );
+
 const sCorporation: PartShape<SCorporationK1FactValue> = {
   allocationPercent: percent
     .optional()
@@ -65,6 +137,7 @@ const sCorporation: PartShape<SCorporationK1FactValue> = {
     .describe("Part II item I: loans from the shareholder, beginning of the year"),
   loansAtEnd: amount.optional().describe("Part II item I: loans from the shareholder, end of year"),
   scheduleK3Attached: z.boolean().optional().describe("Box 14: Schedule K-3 is attached"),
+  scheduleK3: scheduleK3Part,
   moreThanOneAtRiskActivity: z
     .boolean()
     .optional()
@@ -132,6 +205,7 @@ const partnership: PartShape<PartnershipK1FactValue> = {
   section704cAtStart: signed.optional().describe("Item N: section 704(c) gain (loss), beginning"),
   section704cAtEnd: signed.optional().describe("Item N: section 704(c) gain (loss), ending"),
   scheduleK3Attached: z.boolean().optional().describe("Box 16: Schedule K-3 is attached"),
+  scheduleK3: scheduleK3Part,
   moreThanOneAtRiskActivity: z
     .boolean()
     .optional()
@@ -172,6 +246,7 @@ const foreignPartnership: PartShape<ForeignPartnershipK1FactValue> = {
   section704cAtStart: signed.optional().describe("Item G: section 704(c) gain (loss), beginning"),
   section704cAtEnd: signed.optional().describe("Item G: section 704(c) gain (loss), ending"),
   scheduleK3Attached: z.boolean().optional().describe("Box 16: Schedule K-3 is attached"),
+  scheduleK3: scheduleK3Part,
 };
 
 /* The statement a trustee attaches for the foreign taxes in box 14 code B. */
@@ -230,13 +305,19 @@ export const ingestScheduleK1Input = z.object({
   boxes: z
     .array(boxSchema)
     .describe(
-      "Part III: every amount, in the order printed, one entry per box and code. A box with several codes has one entry per code. Do not add, net or move amounts",
+      "Part III: every amount, in the order printed, one entry per box and code. A box with several codes has one entry per code, and a box that takes a kind has one entry per line of its statement. Do not add, net or move amounts",
     ),
   section199A: z
     .object(section199A)
     .optional()
     .describe(
-      "The section 199A statement (1120-S box 17 code V, 1065 box 20 code Z, 1041 box 14 code I), as printed",
+      "The section 199A statement (1120-S box 17 code V, 1065 box 20 code Z, 1041 box 14 code I), as printed. When it lists several trades or businesses, the first one",
+    ),
+  moreSection199A: z
+    .array(z.object(section199A))
+    .optional()
+    .describe(
+      "The other trades, businesses or aggregations on the same section 199A statement, one entry each. Never add two of them together: the wage limit is figured for each",
     ),
   sCorporation: z
     .object(sCorporation)

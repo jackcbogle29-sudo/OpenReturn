@@ -5,6 +5,7 @@ import {
   makeK1HoldingFactKey,
   type K1CarriedBasisLosses,
   type K1CarriedLosses,
+  type K1CarriedPassiveLosses,
   type K1HoldingFactValue,
   type K1Section163jAnswers,
   type PartnerLiabilities,
@@ -37,6 +38,14 @@ const basisLosses: { [K in keyof K1CarriedBasisLosses]-?: z.ZodType<K1CarriedBas
   foreignTaxes: amount.optional().describe("Line 46"),
 };
 
+const passiveLosses: {
+  [K in keyof K1CarriedPassiveLosses]-?: z.ZodType<K1CarriedPassiveLosses[K]>;
+} = {
+  ordinaryBusinessLoss: amount.optional().describe("The business (box 1)"),
+  netRentalRealEstateLoss: amount.optional().describe("The rental real estate (box 2)"),
+  otherNetRentalLoss: amount.optional().describe("The other rental (box 3)"),
+};
+
 const carriedLosses: { [K in keyof K1CarriedLosses]-?: z.ZodType<K1CarriedLosses[K]> } = {
   basis: z
     .object(basisLosses)
@@ -51,6 +60,12 @@ const carriedLosses: { [K in keyof K1CarriedLosses]-?: z.ZodType<K1CarriedLosses
       "Losses the at-risk limit held back (last year's Form 6198), by item, positive amounts: a box 1 loss is ordinaryBusinessLoss",
     ),
   passive: amount.optional().describe("Prior-year unallowed passive loss (last year's Form 8582)"),
+  passiveByItem: z
+    .object(passiveLosses)
+    .optional()
+    .describe(
+      "The same passive loss split by activity, positive amounts that add up to passive. Only for a K-1 with more than one of business income (box 1), rental real estate income (box 2) and other rental income (box 3): last year's Form 8582 has a row for each",
+    ),
 };
 
 const section163j: { [K in keyof K1Section163jAnswers]-?: z.ZodType<K1Section163jAnswers[K]> } = {
@@ -220,6 +235,12 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .describe(
       "The gain on the sale of the entire interest, signed: a loss is negative. Only when the owner sold the whole interest in a partnership this year",
     ),
+  dispositionSaleKey: z
+    .string()
+    .optional()
+    .describe(
+      "The fact key of the recorded sale behind gainOnDisposition, the Form 8949 row (account.<account>.trades.<trade>). Record the sale first and copy its key; never make one up. Not needed when the gain is 0",
+    ),
   californiaCapitalGain: z
     .number()
     .optional()
@@ -231,6 +252,23 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .optional()
     .describe(
       "California return: the total California adjustment, column (c) of the California Schedule K-1, on the items that go on federal Schedule E (ordinary business income, rental income, guaranteed payments, section 179), signed: negative when California's amount is less income; 0 when none",
+    ),
+  californiaInterestAdjustment: z
+    .number()
+    .optional()
+    .describe(
+      "California return: column (c) of the interest line of the California Schedule K-1 (565 and 568 line 5, 100S line 4, 541 line 1), signed: negative when California taxes less, such as interest on U.S. Treasury obligations; 0 when none. Not the tax-exempt interest",
+    ),
+  californiaTaxExemptInterestAdjustment: amount
+    .optional()
+    .describe(
+      "California return: the part of the K-1's tax-exempt interest that California taxes, such as interest on bonds of another state or its cities, a positive amount whatever sign the California Schedule K-1 prints; 0 only when the K-1 or the fund says that California taxes none of it",
+    ),
+  californiaDividendAdjustment: z
+    .number()
+    .optional()
+    .describe(
+      "California return: column (c) of the dividend line of the California Schedule K-1 (565 and 568 line 6, 100S line 5, 541 line 2), signed: negative when California taxes less; 0 when none",
     ),
   section163j: z.object(section163j).optional().describe(section163jDescription),
 };

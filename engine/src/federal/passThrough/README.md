@@ -9,14 +9,19 @@ layers, and each layer reads only the one before it.
    the entity (name, EIN, form), the header answers the K-1 prints, and the
    boxes as printed (box, code, amount). A box printed `STMT` has no amount.
    The section 199A statement (S corporation box 17 code V) is part of the
-   fact. Nothing is interpreted here.
+   fact, one entry for each trade or business (`section199A`, then
+   `moreSection199A`), and so is what Schedule K-3 says for the foreign tax
+   credit (`scheduleK3`). A box whose meaning only its statement gives has one
+   entry for each statement line, with its `kind` (`K1_BOX_KINDS`). Nothing is
+   interpreted here.
 2. **The holding** (`facts/kinds/k1Holding.ts`). One fact for each entity,
    with the owner's answers that no K-1 prints: whose K-1 it is on a joint
    return, material participation, active participation and the real estate
    professional answer, all of the investment at risk, the Form 7203 answers
    (stock basis at the start, contributions, loans, debt basis), a partner's
    basis at the start, losses carried from earlier years by each limit (basis
-   losses by item), and an interest that ended with the gain on it. It shares
+   losses by item), an interest that ended with the gain on it and the sale
+   that reports that gain, and the amounts of the California Schedule K-1. It shares
    the K-1's id: `k1.holding.<id>` goes with `k1.s_corporation.<id>`. The
    carried basis losses become items marked `fromPriorYear` (`priorYearItemsOf`
    in `items.ts`); a carried passive loss becomes one at the passive stage,

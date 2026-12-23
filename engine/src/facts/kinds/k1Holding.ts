@@ -58,6 +58,16 @@ export interface K1CarriedBasisLosses {
   foreignTaxes?: number;
 }
 
+/*
+ * A carried passive loss by the activity it came from, with the item names of
+ * K1CarriedBasisLosses: the business (box 1), the rental real estate (box 2)
+ * and the other rental (box 3) of one K-1 are separate passive activities.
+ */
+export type K1CarriedPassiveLosses = Pick<
+  K1CarriedBasisLosses,
+  "ordinaryBusinessLoss" | "netRentalRealEstateLoss" | "otherNetRentalLoss"
+>;
+
 /* Losses held back from earlier years, by the limit that held them, positive amounts. */
 export interface K1CarriedLosses {
   /* Not allowed by the basis limit, by item (Form 7203 Part III column (b)). */
@@ -74,6 +84,12 @@ export interface K1CarriedLosses {
   atRisk?: K1CarriedBasisLosses;
   /* Prior-year unallowed passive loss (irs-1120sk1-inst-2025::sec::passive-activity-limitations::b08). Form 8582. */
   passive?: number;
+  /*
+   * The same loss by activity: last year's Form 8582 Part VII or VIII has a row
+   * for each. Asked only when the K-1 has more than one of boxes 1, 2 and 3,
+   * since `passive` does not say whose loss it is; the parts add up to `passive`.
+   */
+  passiveByItem?: K1CarriedPassiveLosses;
 }
 
 /* One year of a carried ordinary loss (K1HoldingFactValue.carriedLossYears): positive amounts. */
@@ -292,6 +308,13 @@ export interface K1HoldingFactValue {
    */
   gainOnDisposition?: number;
   /*
+   * The fact key of the recorded sale behind that gain, the Form 8949 row that
+   * puts it on the return (account.<account>.trades.<trade>, trade.ts):
+   * gainOnDisposition decides only what the loss limits release. Asked when
+   * gainOnDisposition is a gain or a loss; with 0 there is no row to name.
+   */
+  dispositionSaleKey?: string;
+  /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
    * line 2 combines: "Combine gain(s) and loss(es) from all California
@@ -309,6 +332,34 @@ export interface K1HoldingFactValue {
    * item and FTB 3801 does not file.
    */
   californiaScheduleEAdjustment?: number;
+  /*
+   * California return: column (c) of the interest line of the entity's
+   * California Schedule K-1 (ca-565-sched-k1-inst-2025::sec::line-5-interest-income::b01,
+   * ca-568-sched-k1-inst-2025::sec::line-5-interest-income::b01,
+   * ca-541-sched-k1-inst-2025::sec::line-1-interest::b01,
+   * ca-100s-sched-k1-inst-2025::sec::line-4-through-line-8-and-line-10a-portfolio-income-loss::b01), signed as
+   * californiaScheduleEAdjustment: negative for interest California does not
+   * tax, such as U.S. Treasury interest (Schedule CA (540) line 2 column B,
+   * ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b01), positive for
+   * more income (column C). 0 when there is no difference.
+   */
+  californiaInterestAdjustment?: number;
+  /*
+   * California return: the part of the K-1's federally tax-exempt interest that
+   * California taxes, such as interest on another state's bonds, a positive
+   * amount (Schedule CA (540) line 2 column C, ::line-2-taxable-interest::b03;
+   * ca-541-sched-k1-inst-2025::sec::line-14a-tax-exempt-interest::b01). Apart
+   * from californiaInterestAdjustment, because one goes in column B and the
+   * other in column C. 0 when California taxes none of it.
+   */
+  californiaTaxExemptInterestAdjustment?: number;
+  /*
+   * California return: column (c) of the dividend line of the entity's
+   * California Schedule K-1 (ca-565-sched-k1-inst-2025::sec::line-6-dividends::b01,
+   * ca-541-sched-k1-inst-2025::sec::line-2-dividends::b01), signed the same way:
+   * Schedule CA (540) line 3 column B or C. 0 when there is no difference.
+   */
+  californiaDividendAdjustment?: number;
   /* Form 8990: the entity's statement amounts that no K-1 box prints (k1Section163j.ts). */
   section163j?: K1Section163jAnswers;
 }
@@ -340,6 +391,9 @@ const isOptionalSigned = (value: unknown): boolean =>
 const isOptionalBoolean = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
+const isOptionalFactKey = (value: unknown): boolean =>
+  value === undefined || (typeof value === "string" && value.length > 0);
+
 const AMOUNT_FIELDS = [
   "stockBasisAtStart",
   "capitalContributions",
@@ -349,6 +403,15 @@ const AMOUNT_FIELDS = [
   "partnershipBasisAtStart",
   "carriedQualifiedBusinessLoss",
   "carriedPassiveQualifiedBusinessLoss",
+  "californiaTaxExemptInterestAdjustment",
+] as const;
+
+const SIGNED_FIELDS = [
+  "gainOnDisposition",
+  "californiaCapitalGain",
+  "californiaScheduleEAdjustment",
+  "californiaInterestAdjustment",
+  "californiaDividendAdjustment",
 ] as const;
 
 /* The items a basis loss is carried by; any other key makes the holding malformed. */
@@ -369,6 +432,13 @@ export const CARRIED_BASIS_LOSS_ITEMS = [
   "foreignTaxes",
 ] as const satisfies ReadonlyArray<keyof K1CarriedBasisLosses>;
 
+/* The items a passive loss is carried by. */
+export const CARRIED_PASSIVE_LOSS_ITEMS = [
+  "ordinaryBusinessLoss",
+  "netRentalRealEstateLoss",
+  "otherNetRentalLoss",
+] as const satisfies ReadonlyArray<keyof K1CarriedPassiveLosses>;
+
 const isAmountsByKey = (value: unknown, keys: ReadonlyArray<string>): boolean =>
   value === undefined ||
   (isRecord(value) &&
@@ -384,10 +454,11 @@ const isLiabilities = (value: unknown): boolean =>
 function isCarriedLosses(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
-  const { basis, atRisk, ...others } = value;
+  const { basis, atRisk, passiveByItem, ...others } = value;
   return (
     isAmountsByKey(basis, CARRIED_BASIS_LOSS_ITEMS) &&
     isAmountsByKey(atRisk, CARRIED_BASIS_LOSS_ITEMS) &&
+    isAmountsByKey(passiveByItem, CARRIED_PASSIVE_LOSS_ITEMS) &&
     isAmountsByKey(others, ["passive"])
   );
 }
@@ -426,9 +497,8 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
   return (
     (value.owner === undefined || value.owner === "taxpayer" || value.owner === "spouse") &&
     AMOUNT_FIELDS.every((field) => isOptionalAmount(value[field])) &&
-    isOptionalSigned(value.gainOnDisposition) &&
-    isOptionalSigned(value.californiaCapitalGain) &&
-    isOptionalSigned(value.californiaScheduleEAdjustment) &&
+    SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
+    isOptionalFactKey(value.dispositionSaleKey) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.netIncomeSource === undefined ||

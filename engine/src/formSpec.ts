@@ -47,21 +47,30 @@ export interface FormSpec extends FormSpecFields {
   copies?: {
     count(info: FilingInfo | undefined): number;
     select(info: FilingInfo | undefined, index: number): FilingInfo | undefined;
-    laterCopyPages?: readonly number[];
+    laterCopyPages?: LaterCopyPages<FilingInfo>;
   };
   filesWhenItsLines?(lines: LineLookup, info: FilingInfo): LinesVerdict;
   attachments?: ReadonlyArray<DeclaredAttachment<FilingInfo>>;
 }
+
+/*
+ * The pages (0-based) a later copy appends: one list for every later copy, or
+ * a rule that gives each copy its own (a copy that continues only one of the
+ * form's parts). The rule reads the return's info, as count does, and the
+ * copy's index, 1 for the first later copy.
+ */
+export type LaterCopyPages<TInfo> =
+  readonly number[] | ((info: TInfo | undefined, index: number) => readonly number[]);
 
 /* The evaluator passes the merged FilingInfo, which holds the form's own slots. */
 export interface FormCopies<TInfo extends BaseFilingInfo> {
   count(info: TInfo | undefined): number;
   select<T extends TInfo>(info: T | undefined, index: number): T | undefined;
   /*
-   * The pages (0-based) each later copy appends; absent means every page. Form
-   * 8863 says "Use additional copies of page 2 as needed for each student".
+   * The pages each later copy appends; absent means every page. Form 8863 says
+   * "Use additional copies of page 2 as needed for each student".
    */
-  laterCopyPages?: readonly number[];
+  laterCopyPages?: LaterCopyPages<TInfo>;
 }
 
 export function makeFormSpec<TInfo extends BaseFilingInfo>(

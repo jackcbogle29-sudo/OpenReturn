@@ -37,6 +37,8 @@ function printedBox(box: IngestScheduleK1Input["boxes"][number]): K1Box {
     box: boxLabelOf(box.box),
     ...(code === undefined ? {} : { code }),
     ...(box.amount === undefined ? {} : { amount: box.amount }),
+    ...(box.kind === undefined ? {} : { kind: box.kind }),
+    ...(box.description === undefined ? {} : { description: box.description }),
   };
 }
 
@@ -74,6 +76,7 @@ function k1ValueOf(input: IngestScheduleK1Input): K1FactValue {
     ...(input.amendedK1 === undefined ? {} : { amendedK1: input.amendedK1 }),
     boxes: input.boxes.map(printedBox),
     ...(input.section199A === undefined ? {} : { section199A: input.section199A }),
+    ...(input.moreSection199A === undefined ? {} : { moreSection199A: input.moreSection199A }),
   };
   switch (input.form) {
     case "1120-S":

@@ -438,3 +438,22 @@ Each question has its source and the default the code uses now.
     more income as nonpassive than the worksheets: fewer passive losses are
     freed. Licensing of intangible property applies to royalties, which a
     partnership K-1 does not route (box 7). Dollars: yes, in those rare cases.
+45. **Schedule K-3: what the fact holds.** Neither Schedule K-3 nor its partner
+    instructions are in the corpus; the Form 1116 instructions describe the
+    parts they read (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b01
+    to ::b12). The line numbers of interest and dividends (Part II Section 1
+    lines 6 to 8) and the list of parts were read on irs.gov on 2026-12-23
+    from Schedule K-3 (Form 1065) 2025 and its partner instructions. Default
+    (`K1ScheduleK3` in `facts/kinds/scheduleK1.ts`): one row for each country
+    with its income and its tax, because the schedule prints the tax by country
+    and not by kind of income; the deductions once for the schedule, because it
+    does not print them by country. Base erosion (section 59A), section 250,
+    section 960 and the foreign partner parts are for corporations and foreign
+    partners, so an amount there is not one of `otherParts`. To do: add the two
+    documents to the corpus and cite them.
+46. **A carried passive loss with two activities on one K-1.** The business
+    (box 1), the rental real estate (box 2) and the other rental (box 3) are
+    separate passive activities (item 35), and `carriedLosses.passive` is one
+    amount. Default: the owner splits it by item in
+    `carriedLosses.passiveByItem`, with the names of the carried basis losses;
+    the parts add up to `passive`, which stays the total that every bound reads.

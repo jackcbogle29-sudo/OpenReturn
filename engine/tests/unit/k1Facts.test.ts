@@ -60,6 +60,114 @@ describe("reading K-1 and holding facts", () => {
     expect(malformedKeys).toEqual(["k1.partnership.oak", "k1.trust.ash"]);
   });
 
+  /* The one K-1 of a list, read back, or the word malformed. */
+  const readBack = (value: object, key = "k1.partnership.oak") => {
+    const { k1s, malformedKeys } = readK1Facts([{ key, category: "k1", value }]);
+    return malformedKeys.length > 0 ? "malformed" : k1s[0].value;
+  };
+  const fund = { ...k1, form: "1065" };
+
+  it("reads a box with one entry for each line of its statement, and refuses an unknown kind", () => {
+    const boxes = [
+      { box: "11", code: "ZZ", amount: 900, kind: "trading", description: "Section 988 gain" },
+      { box: "11", code: "ZZ", amount: -300, kind: "short_term_gain" },
+      { box: "10", amount: 4000, kind: "rental_real_estate" },
+      { box: "20", code: "ZZ" },
+    ];
+    expect(readBack({ ...fund, boxes })).toEqual({ ...fund, boxes });
+    expect(readBack({ ...fund, boxes: [{ box: "11", code: "ZZ", kind: "royalty" }] })).toBe(
+      "malformed",
+    );
+    expect(readBack({ ...fund, boxes: [{ box: "11", description: 5 }] })).toBe("malformed");
+    // One item for each entry, with what its statement line says.
+    const facts = [{ key: "k1.partnership.oak", category: "k1", value: { ...fund, boxes } }];
+    const [entity] = passThroughEntitiesOnReturn(facts, true).entities;
+    expect(
+      entity.items.map(({ amount, kind, description }) => [amount, kind, description]),
+    ).toEqual([
+      [900, "trading", "Section 988 gain"],
+      [-300, "short_term_gain", undefined],
+      [4000, "rental_real_estate", undefined],
+      [undefined, undefined, undefined],
+    ]);
+  });
+
+  it("reads the other trades of a section 199A statement, and refuses one that is not a statement", () => {
+    const value = {
+      ...fund,
+      section199A: { businessName: "Trade A", qualifiedBusinessIncome: 100000, w2Wages: 10000 },
+      moreSection199A: [
+        { businessName: "Trade B", qualifiedBusinessIncome: -5000, w2Wages: 90000 },
+      ],
+    };
+    expect(readBack(value)).toEqual(value);
+    expect(readBack({ ...value, moreSection199A: [{ w2Wages: -1 }] })).toBe("malformed");
+    expect(readBack({ ...value, moreSection199A: [undefined] })).toBe("malformed");
+    expect(readBack({ ...value, moreSection199A: { w2Wages: 1 } })).toBe("malformed");
+  });
+
+  it("reads Schedule K-3 by country, and refuses one read only in part", () => {
+    const scheduleK3 = {
+      foreignIncome: [
+        { country: "Japan", ordinaryDividends: 2000, qualifiedDividends: 5000, foreignTax: 700 },
+        { country: "Ireland", interest: 1000 },
+      ],
+      relatedDeductions: 120,
+      interestExpense: 300,
+      otherParts: false,
+    };
+    expect(readBack({ ...fund, scheduleK3 })).toEqual({ ...fund, scheduleK3 });
+    expect(readBack({ ...k1, scheduleK3 }, sCorpKey)).toEqual({ ...k1, scheduleK3 });
+    const nothing = { foreignIncome: [], otherParts: false };
+    expect(readBack({ ...fund, scheduleK3: nothing })).toEqual({ ...fund, scheduleK3: nothing });
+    for (const partial of [
+      {},
+      { foreignIncome: [] },
+      { otherParts: false },
+      { foreignIncome: [{ interest: 1000 }], otherParts: false },
+      { foreignIncome: [{ country: "Japan", foreignTax: -700 }], otherParts: false },
+      { ...nothing, interestExpense: "300" },
+    ]) {
+      expect(readBack({ ...fund, scheduleK3: partial })).toBe("malformed");
+    }
+  });
+
+  it("reads the sale and the California amounts of a holding, and refuses a wrong type", () => {
+    const value = {
+      gainOnDisposition: -4000,
+      dispositionSaleKey: "account.private.trades.oak-interest",
+      californiaInterestAdjustment: -400,
+      californiaTaxExemptInterestAdjustment: 1200,
+      californiaDividendAdjustment: 0,
+    };
+    const read = (holding: object) =>
+      readK1HoldingFacts([{ key: "k1.holding.oak", category: "k1", value: holding }]);
+    expect(read(value).holdings.get("k1.holding.oak")).toEqual(value);
+    for (const wrong of [
+      { dispositionSaleKey: "" },
+      { dispositionSaleKey: 7 },
+      { californiaInterestAdjustment: "-400" },
+      { californiaTaxExemptInterestAdjustment: -1200 },
+      { californiaDividendAdjustment: true },
+    ]) {
+      expect(read(wrong).malformedKeys).toEqual(["k1.holding.oak"]);
+    }
+  });
+
+  it("reads a carried passive loss by activity, and counts it once in the loss floor", () => {
+    const holding = (passiveByItem: object) => ({
+      key: "k1.holding.oak",
+      category: "k1",
+      value: { carriedLosses: { passive: 900, passiveByItem } },
+    });
+    const split = holding({ ordinaryBusinessLoss: 200, netRentalRealEstateLoss: 700 });
+    expect(readK1HoldingFacts([split]).malformedKeys).toEqual([]);
+    expect(passThroughLossFloor([split])).toBe(-900);
+    expect(readK1HoldingFacts([holding({ otherLoss: 900 })]).malformedKeys).toEqual([
+      "k1.holding.oak",
+    ]);
+  });
+
   it("lists a holding with a negative basis as malformed", () => {
     const { holdings, malformedKeys } = readK1HoldingFacts([
       { key: "k1.holding.harbor", category: "k1", value: { materiallyParticipated: true } },

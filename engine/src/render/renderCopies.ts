@@ -59,7 +59,10 @@ export async function renderFormCopies(opts: {
     );
     const filled = await fillFromCatalog({ blankPdfBytes, form: copyForm, catalog });
     warnings.push(...filled.warnings.map((warning) => `copy ${i + 1}: ${warning}`));
-    await appendPages(merged, filled.pdfBytes, spec.copies.laterCopyPages);
+    const { laterCopyPages } = spec.copies;
+    const pages =
+      typeof laterCopyPages === "function" ? laterCopyPages(ctx.filingInfo, i) : laterCopyPages;
+    await appendPages(merged, filled.pdfBytes, pages);
   }
   return {
     pdfBytes: Buffer.from(await merged.save()),

@@ -34,6 +34,7 @@ import {
   k1EntityIdOf,
   readK1Facts,
   type K1Box,
+  type K1BoxKind,
   type K1FactValue,
   type K1Form,
 } from "../../facts/kinds/scheduleK1.js";
@@ -87,6 +88,9 @@ export interface PassThroughItem {
   box: string;
   code?: string;
   label: string;
+  /* What the entity's statement says the amount is, and its words (K1Box). */
+  kind?: K1BoxKind;
+  description?: string;
   /*
    * A loss or deduction the basis limit held back in an earlier year, carried to
    * this one (the holding's carriedLosses.basis); box and code are the K-1's
@@ -305,6 +309,8 @@ export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
         box: entry.box,
         code: entry.code,
         label: row.label,
+        kind: entry.kind,
+        description: entry.description,
       };
     });
   const statement = STATEMENT_BOXES[k1.form];

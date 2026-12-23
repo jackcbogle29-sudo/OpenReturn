@@ -19,15 +19,85 @@ export type K1Form = "1065" | "8865" | "1120-S" | "1041";
 export type PartnershipK1Form = "1065" | "8865";
 
 /*
+ * What the entity's statement says an amount is, for a box whose title does
+ * not say it:
+ * - other portfolio and "other" boxes: Form 1065 box 11 codes A and ZZ, box 13
+ *   codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ,
+ *   box 12 codes L and ZZ, box 17 code ZZ. The entity must "attach a statement
+ *   to tell you what kind of portfolio income is reported"
+ *   (irs-1065k1-inst-2025::sec::box-11-other-income-loss::b01);
+ * - a section 1231 gain or loss (Form 1065 box 10, Form 1120-S box 9) on a K-1
+ *   with more than one activity: a statement "will identify the section 1231
+ *   gain (loss) from each activity"
+ *   (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01);
+ * - a trust's box 11 code B: "The fiduciary will provide you with a statement
+ *   of allowable deductions" (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01).
+ *
+ * The kinds copy the statement; nothing classifies here:
+ * - trading: a gain, loss, income or expense of the entity's own trade of
+ *   trading securities or commodities, a mark-to-market gain (box 20 code AK)
+ *   among them (irs-1065k1-inst-2025::sec::part-xiii::b05);
+ * - ordinary_portfolio: portfolio income that is not interest, a dividend, a
+ *   royalty or a capital gain;
+ * - short_term_gain, long_term_gain: a capital gain or loss, signed;
+ * - section_1256: a net gain or loss from section 1256 contracts;
+ * - business, rental_real_estate, other_rental: an amount of the same activity
+ *   as the K-1's ordinary business income, net rental real estate income or
+ *   other net rental income (boxes 1, 2 and 3);
+ * - investment_interest: interest on debt that carries investments;
+ * - listed_itemized: an expense that Schedule A line 16 lists, such as bond
+ *   premium (irs-1040sa-inst-2025::sec::other-itemized-deductions-2::b01);
+ * - not_deductible: an expense with no deduction in 2025, such as a fund's
+ *   management fee to an investor (irs-1065k1-inst-2025::sec::box-13-other-deductions::b18);
+ * - state_income_tax, real_estate_tax, personal_property_tax,
+ *   home_mortgage_interest: an itemized deduction of its own Schedule A line;
+ * - information: the statement says the amount is also in another box, or is
+ *   not an amount of income or deduction;
+ * - other: the statement names something else.
+ * A form takes a kind only where its rule names the box and the kind; every
+ * other pair is a gap, as "other" is, and never dropped.
+ */
+export const K1_BOX_KINDS = [
+  "trading",
+  "ordinary_portfolio",
+  "short_term_gain",
+  "long_term_gain",
+  "section_1256",
+  "business",
+  "rental_real_estate",
+  "other_rental",
+  "investment_interest",
+  "listed_itemized",
+  "not_deductible",
+  "state_income_tax",
+  "real_estate_tax",
+  "personal_property_tax",
+  "home_mortgage_interest",
+  "information",
+  "other",
+] as const;
+
+export type K1BoxKind = (typeof K1_BOX_KINDS)[number];
+
+/*
  * One amount the K-1 prints in Part III: the box ("1", "4a", "17"), the code
  * where the box has codes ("V", "ZZ"), and the amount, signed (a loss is
  * negative). The amount is absent when the K-1 prints "STMT" for an item that
  * is an attached statement only (irs-1120sk1-inst-2025::sec::specific-instructions::b03).
+ * A box that K1_BOX_KINDS names has one entry for each line of its statement,
+ * so two entries can have the same box and code.
  */
 export interface K1Box {
   box: string;
   code?: string;
   amount?: number;
+  /* Absent on such a box: nobody has read its statement yet. */
+  kind?: K1BoxKind;
+  /*
+   * The statement line's own words, for a form line that lists the type of each
+   * amount (Schedule 1 line 8z, irs-1040-inst-2025::sec::line-8z::b01; Schedule A line 16).
+   */
+  description?: string;
 }
 
 /*
@@ -69,8 +139,93 @@ interface K1Entity {
   amendedK1?: boolean;
   /* Part III: the amounts, in the order printed. */
   boxes: K1Box[];
-  /* The section 199A statement, when the K-1 has one; more than one trade or business is not modeled. */
+  /* The section 199A statement, when the K-1 has one: its first (often its only) trade or business. */
   section199A?: Section199AStatement;
+  /*
+   * The statement's other trades, businesses or aggregations, one entry each:
+   * the W-2 wages and UBIA are those "of each qualified trade, business, or
+   * aggregation" (irs-1065k1-inst-2025::sec::box-20-other-information::b18), so
+   * they are never added together.
+   */
+  moreSection199A?: Section199AStatement[];
+}
+
+/*
+ * One country's passive income and tax on Schedule K-3, as the schedule prints
+ * them: Part II Section 1 gives the income on a line for each kind, "by country
+ * and by category of income" (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b01),
+ * and Part III gives the tax "by country and by category of income" (::b10),
+ * not by kind of income. U.S. dollars, cents kept, never negative. The line
+ * numbers are the 2025 schedule's own (federal/passThrough/QUESTIONS.md item 45).
+ */
+export interface K3CountryIncome {
+  /*
+   * Form 1116 line i: the country's name, as a Form 1099-INT states it (the
+   * schedule prints a two-letter code), or "RIC" for income passed through from
+   * a mutual fund (irs-1116-inst-2025::sec::specific-instructions::b02).
+   */
+  country: string;
+  /* Part II Section 1 line 6. */
+  interest?: number;
+  /* Line 7: ordinary dividends, which leave out line 8. */
+  ordinaryDividends?: number;
+  /* Line 8. */
+  qualifiedDividends?: number;
+  /* The direct foreign taxes, paid or accrued (Part III Section 4 line 1; Form 1120-S: Section 3 line 1). */
+  foreignTax?: number;
+}
+
+/*
+ * What the owner's Schedule K-3 (Form 1065, 8865 or 1120-S) says for an
+ * individual who is a U.S. citizen or resident: the foreign tax credit reads it
+ * and not the K-1's tax ("See Schedule K-3 to complete your Form 1116",
+ * irs-1065k1-inst-2025::sec::box-21-foreign-taxes-paid-or::b01). A schedule
+ * with nothing for the owner has no rows and otherParts false. Absent: nobody
+ * has read the schedule yet.
+ *
+ * The rows are passive category income: column (c), and for a limited partner
+ * with less than 10% also a row for each amount in columns (b), (d) and (e),
+ * since such a partner "must generally categorize" all of it as passive
+ * (irs-1116-inst-2025::sec::general-information-for-partners-and-s::b01).
+ */
+export interface K1ScheduleK3 {
+  foreignIncome: K3CountryIncome[];
+  /*
+   * Part II Section 2, the same columns, lines 25 to 38 and 44 to 50: the
+   * deductions "allocated and apportioned" to that income, Form 1116 line 2
+   * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b07).
+   * The schedule does not split them by country: "you may use any reasonable
+   * method to allocate" them (::general-information-for-partners-and-s::b01).
+   * Absent: none.
+   */
+  relatedDeductions?: number;
+  /*
+   * Part II Section 2 lines 39 to 43, every column: interest expense, which
+   * Form 1116 line 4b apportions
+   * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b08,
+   * ::b09). Absent: none.
+   */
+  interestExpense?: number;
+  /*
+   * True when the schedule has an amount for this owner that no field above
+   * holds (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3,
+   * the blocks named here):
+   * - foreign gross income on another line of Part II Section 1, a loss in its
+   *   Section 2, or an expense other than interest in Section 2 column (f);
+   * - an amount in columns (b), (d) or (e) when the owner is not a limited
+   *   partner with less than 10%: it is not passive category income;
+   * - an amount in column (f) when the owner's tax home is in a foreign
+   *   country; for every other owner it is U.S. source income (::b02 to ::b05);
+   * - foreign oil and gas taxes, a splitter arrangement, high-taxed income or a
+   *   partner loan (Part I; ::b12), a reduction of taxes or a foreign tax
+   *   redetermination (::b11);
+   * - a distribution from a foreign corporation, an inclusion of a controlled
+   *   foreign corporation (section 951(a) or 951A), or a passive foreign
+   *   investment company.
+   * The parts only a corporation or a foreign partner uses do not count
+   * (section 250, section 960, base erosion, a foreign partner's income).
+   */
+  otherParts: boolean;
 }
 
 /* Schedule K-1 (Form 1120-S): a shareholder's share. */
@@ -86,6 +241,8 @@ export interface SCorporationK1FactValue extends K1Entity {
   loansAtEnd?: number;
   /* Box 14: Schedule K-3 is attached (irs-1120sk1-inst-2025::sec::box-14-international-transactions::b01). */
   scheduleK3Attached?: boolean;
+  /* What that schedule says, or one the corporation sent when asked. */
+  scheduleK3?: K1ScheduleK3;
   /* Box 18: more than one activity for at-risk purposes (::box-18-more-than-one-activity-for-at-risk). */
   moreThanOneAtRiskActivity?: boolean;
   /* Box 19: more than one activity for passive activity purposes (::box-19-more-than-one-activity-for-passive). */
@@ -131,6 +288,8 @@ interface PartnerK1Header extends K1Entity {
   section704cAtEnd?: number;
   /* Box 16: Schedule K-3 is attached (::box-16-international-transactions). */
   scheduleK3Attached?: boolean;
+  /* What that schedule says, or one the partnership sent when asked. */
+  scheduleK3?: K1ScheduleK3;
 }
 
 /* Schedule K-1 (Form 1065): a partner's share. */
@@ -325,12 +484,17 @@ const isOptionalText = (value: unknown): boolean =>
 const isOptionalBoolean = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
+const isOptionalKind = (value: unknown): boolean =>
+  value === undefined || (K1_BOX_KINDS as ReadonlyArray<unknown>).includes(value);
+
 const isBox = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value.box === "string" &&
   value.box.length > 0 &&
   isOptionalText(value.code) &&
-  isOptionalSigned(value.amount);
+  isOptionalSigned(value.amount) &&
+  isOptionalKind(value.kind) &&
+  isOptionalText(value.description);
 
 const isStatement = (value: unknown): boolean =>
   value === undefined ||
@@ -342,6 +506,30 @@ const isStatement = (value: unknown): boolean =>
     isOptionalBoolean(value.specifiedService) &&
     isOptionalSigned(value.section199ADividends) &&
     isOptionalSigned(value.qualifiedPtpIncome));
+
+/* The other trades or businesses: each entry is a statement, never an empty place in the list. */
+const isMoreStatements = (value: unknown): boolean =>
+  value === undefined ||
+  (Array.isArray(value) && value.every((entry) => entry !== undefined && isStatement(entry)));
+
+const isCountryIncome = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.country === "string" &&
+  value.country.length > 0 &&
+  isOptionalAmount(value.interest) &&
+  isOptionalAmount(value.ordinaryDividends) &&
+  isOptionalAmount(value.qualifiedDividends) &&
+  isOptionalAmount(value.foreignTax);
+
+/* The rows and otherParts are required: a schedule read in part never looks like one with nothing on it. */
+const isScheduleK3 = (value: unknown): boolean =>
+  value === undefined ||
+  (isRecord(value) &&
+    Array.isArray(value.foreignIncome) &&
+    value.foreignIncome.every(isCountryIncome) &&
+    isOptionalAmount(value.relatedDeductions) &&
+    isOptionalAmount(value.interestExpense) &&
+    typeof value.otherParts === "boolean");
 
 const isForeignIncome = (value: unknown): boolean =>
   value === undefined ||
@@ -363,6 +551,8 @@ function isK1(value: unknown, form: K1Form): value is K1FactValue {
     value.boxes.every(isBox) &&
     isOptionalBoolean(value.finalK1) &&
     isStatement(value.section199A) &&
+    isMoreStatements(value.moreSection199A) &&
+    isScheduleK3(value.scheduleK3) &&
     isForeignIncome(value.foreignIncome)
   );
 }
