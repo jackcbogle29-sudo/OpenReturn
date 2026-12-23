@@ -17,6 +17,7 @@ import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
 import { UNMODELED_GAP } from "../../../../../src/state/ca/3801/californiaRentals.js";
 import { californiaRentalGains } from "../../../../../src/state/ca/3801/rentalSales.js";
 import { decisionsWithPreparerStyle } from "../../../../helpers/preparer.js";
+import { FORM_KEY } from "../../../../scenarios/synthetic/theodrin/facts.js";
 import { theodrinScenario as base } from "../../../../scenarios/synthetic/theodrin/index.js";
 
 const isBuilding = (fact: TaxFactRow) => fact.key.endsWith("-building");
@@ -27,6 +28,7 @@ const CABIN = makeRentalFactKey("cabin");
 /*
  * The facts with the building and the land sold at these gains: $240,000 of cost
  * and $24,000 of expenses less $100,000 of depreciation, and $92,000 for the land.
+ * The Form 1099-S shows the two prices.
  */
 const soldAt = (
   buildingGain: number,
@@ -34,6 +36,10 @@ const soldAt = (
   building: Partial<BusinessPropertySaleFactValue> = {},
 ): TaxFactRow[] =>
   base.facts.map((fact) => {
+    if (fact.key === FORM_KEY) {
+      const box2 = 164000 + buildingGain + 92000 + landGain;
+      return { ...fact, value: { ...(fact.value as object), box2 } };
+    }
     if (!isSale(fact)) return fact;
     const changes = isBuilding(fact)
       ? { grossSalesPrice: 164000 + buildingGain, ...building }

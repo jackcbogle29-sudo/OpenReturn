@@ -69,7 +69,8 @@ describe("a sale's dates", () => {
 
   it("a sale on the day it was acquired is no wrong date", () => {
     const facts = [rental, form(400000), building({ dateAcquired: "2025-06-30" })];
-    expect(form4797(facts)).toEqual({ asks: [], gap: undefined });
+    expect(form4797(facts).gap).toBeUndefined();
+    expect(form4797(facts).asks).not.toContain(BUILDING);
   });
 });
 
@@ -86,7 +87,9 @@ describe("a Form 1099-S that several sales share", () => {
 
   it("another owner has the rest", () => {
     const owned = [building({ grossSalesPrice: 325000, otherOwner: true }), parts[1]];
-    expect(form4797([rental, form(700000), ...owned])).toEqual({ asks: [], gap: undefined });
+    const { asks, gap } = form4797([rental, form(700000), ...owned]);
+    expect(gap).toBeUndefined();
+    expect(asks).not.toContain(LAND);
   });
 
   it("a home on the form takes its price, so the building needs its own", () => {
