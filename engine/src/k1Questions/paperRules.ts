@@ -7,12 +7,14 @@ import {
   scheduleK3Of,
   section199AStatementsOf,
   type K1Form,
+  type K3CountryIncome,
   type Section199AStatement,
 } from "../facts/index.js";
 import { isSection1231, section1231KindMissing } from "../federal/passThrough/activityType.js";
 import type { PassThroughItem } from "../federal/passThrough/items.js";
-import { roleOf } from "../federal/passThrough/itemTypes.js";
+import { roleOf, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { amountMissing } from "../federal/passThrough/openFacts.js";
+import { formatDollars, sum } from "../money.js";
 import {
   entityWord,
   has,
@@ -95,6 +97,33 @@ const k3Attached = ({ entity }: K1Case) =>
 
 const k3Unread = (k1: K1Case) => !isTrust(k1) && scheduleK3Of(k1.entity.k1) === undefined;
 
+/* What Schedule K-3 prints for each country, the K-1 item whose total it is a part of, and its name. */
+const K3_PARTS: ReadonlyArray<[(row: K3CountryIncome) => number, ItemType, string]> = [
+  [(row) => sum(row.interest), "interest", "interest"],
+  [(row) => sum(row.ordinaryDividends, row.qualifiedDividends), "ordinary_dividends", "dividends"],
+  [(row) => sum(row.foreignTax), "foreign_tax_paid", "foreign tax"],
+];
+
+/*
+ * The parts of Schedule K-3 that are more than the K-1's own box, so one of the
+ * papers was misread: line 7 of the schedule leaves out the qualified dividends and
+ * box 6a does not. The credit would be too large. A dollar for each country is
+ * rounding, and a box printed STMT says nothing.
+ */
+function k3AboveK1({ entity }: K1Case): string[] {
+  const schedule = scheduleK3Of(entity.k1);
+  if (schedule === undefined || schedule.comparedWithK1 === true) return [];
+  const rows = schedule.foreignIncome;
+  return K3_PARTS.flatMap(([partOf, type, name]) => {
+    const shown = sum(...rows.map(partOf));
+    const items = entity.items.filter((item) => item.type === type);
+    const printed = sum(...items.map((item) => item.amount));
+    if (items.some((item) => item.amount === undefined)) return [];
+    if (shown <= printed + rows.length) return [];
+    return [`$${formatDollars(shown)} of ${name} (the K-1 has $${formatDollars(printed)})`];
+  });
+}
+
 export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
   ofPaper(
     ["boxes.amount"],
@@ -150,6 +179,13 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => !k3Attached(k1) && k3Unread(k1) && has(k1, "foreign_tax_paid"),
     (k1) =>
       `The K-1 shows foreign tax that you paid. The credit for it needs a Schedule K-3. Can you ask ${entityWord(k1)} for that schedule and upload it?`,
+  ),
+  ofPaper(
+    ["scheduleK3"],
+    (k1) => k3AboveK1(k1).length > 0,
+    (k1) =>
+      `The Schedule K-3 shows more than the K-1 itself: ${listed(k3AboveK1(k1))}. Can you read both again? The schedule's line for ordinary dividends leaves out the qualified dividends. If both papers do say this, tell me so.`,
+    { always: true },
   ),
   ofPaper(
     ["foreignIncome"],

@@ -256,6 +256,22 @@ const CASES: Case[] = [
     asks: ["scheduleK3"],
   })),
   {
+    name: "a Schedule K-3 with more dividends than the K-1",
+    form: "1065",
+    boxes: [
+      { box: "6a", amount: 6000 },
+      { box: "21", amount: 900 },
+    ],
+    header: {
+      scheduleK3Attached: true,
+      scheduleK3: {
+        foreignIncome: [{ country: "France", ordinaryDividends: 41200, foreignTax: 900 }],
+        otherParts: false,
+      },
+    },
+    asks: ["scheduleK3"],
+  },
+  {
     name: "a passive loss held back last year",
     form: "1065",
     boxes: PROFIT,
@@ -408,6 +424,43 @@ describe("what the K-1's header, its statements and earlier years add", () => {
     expect(open.map(({ entityId, questions }) => [entityId, questions[0].fields])).toEqual([
       ["spouses", ["owner"]],
     ]);
+  });
+
+  /* The Schedule K-3 question of a K-1 with $6,000 in box 6a, $300 in box 5 and $900 in box 21. */
+  const k3Question = (row: object, more: object = {}) => {
+    const boxes = [
+      { box: "5", amount: 300 },
+      { box: "6a", amount: 6000 },
+      { box: "21", amount: 900 },
+    ];
+    const scheduleK3 = {
+      foreignIncome: [{ country: "France", ...row }],
+      totalGrossIncome: 50000,
+      otherParts: false,
+      ...more,
+    };
+    const facts = [k1Fact("acme", "1065", boxes, { scheduleK3Attached: true, scheduleK3 })];
+    const { filingInfo, pending } = read({ facts: [...own, ...facts], decisions: decisionsOf({}) });
+    const open = k1OpenQuestions({ filingInfo, facts, pendingFacts: [...pending] });
+    return open
+      .flatMap(({ questions }) => questions)
+      .filter(({ fields }) => fields.includes("scheduleK3"))
+      .map(({ question }) => question);
+  };
+
+  it("a Schedule K-3 that shows more than the K-1's own boxes", () => {
+    const [question, ...others] = k3Question({
+      interest: 500,
+      ordinaryDividends: 41200,
+      foreignTax: 1000,
+    });
+    expect(others).toEqual([]);
+    expect(question).toContain(
+      "$500 of interest (the K-1 has $300), $41,200 of dividends (the K-1 has $6,000) and $1,000 of foreign tax (the K-1 has $900)",
+    );
+    const inside = { interest: 300, ordinaryDividends: 2000, qualifiedDividends: 4001 };
+    expect(k3Question({ ...inside, foreignTax: 900 })).toEqual([]);
+    expect(k3Question({ ordinaryDividends: 41200 }, { comparedWithK1: true })).toEqual([]);
   });
 
   it("a K-1 the engine cannot read", () => {

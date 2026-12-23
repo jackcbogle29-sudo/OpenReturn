@@ -131,6 +131,12 @@ const scheduleK3: { [K in keyof ScheduleK3Input]-?: z.ZodType<ScheduleK3Input[K]
     .describe(
       "True when the schedule has an amount the fields above do not hold: foreign income on a Part II Section 1 line other than 6, 7 and 8; a loss, or an expense other than interest in column (f), in Section 2; an amount in column (b), (d) or (e) when the owner is not a limited partner with less than 10%; an amount in column (f) when the owner lives and works abroad; foreign oil and gas taxes, a splitter arrangement, high-taxed income or a partner loan in Part I; a reduction of taxes or a foreign tax redetermination in Part III; a distribution from a foreign corporation; a controlled foreign corporation inclusion (section 951(a) or 951A); a passive foreign investment company (PFIC). Otherwise false: the parts for corporations and foreign partners (section 250, section 960, base erosion, a foreign partner's income) do not count",
     ),
+  comparedWithK1: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only after the tool said that the schedule shows more foreign interest, dividends or tax than the K-1, and both papers were read again and the amounts are right",
+    ),
 };
 
 const scheduleK3Part = z
