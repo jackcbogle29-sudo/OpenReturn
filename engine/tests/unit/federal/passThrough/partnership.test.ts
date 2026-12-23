@@ -198,15 +198,20 @@ describe("the partner's basis (the Partner's Basis Worksheet)", () => {
     }
   });
 
-  it("reports a partial sale (item J) and a final K-1 with no disposition recorded", () => {
-    const partial = partnership("partial", [{ box: "1", amount: 100 }], owner(1000), {
-      decreasedBySale: true,
-    });
-    expect(basisOutcome(partial)?.kind).toBe("unsupported");
-    const final = partnership("final", [{ box: "1", amount: 100 }], owner(1000), {
-      finalK1: true,
-    });
-    expect(basisOutcome(final)?.kind).toBe("unsupported");
+  it("asks about a final K-1 or an item J decrease, and reports one that was not a whole sale", () => {
+    const box = [{ box: "1", amount: 100 }];
+    for (const [id, header] of Object.entries({
+      partial: { decreasedBySale: true },
+      final: { finalK1: true },
+    })) {
+      const unanswered = partnership(id, box, owner(1000), header);
+      expect(basisOutcome(unanswered)).toEqual({
+        kind: "waiting",
+        factKeys: [unanswered.holdingKey],
+      });
+      const kept = partnership(id, box, { ...owner(1000), disposedOfEntirely: false }, header);
+      expect(basisOutcome(kept)?.kind).toBe("unsupported");
+    }
   });
 });
 
