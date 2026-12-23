@@ -9,7 +9,11 @@ export const NET_INVESTMENT_INCOME_KEYS = {
    * Line 10, category "investment_income": a number, recorded only when the
    * taxpayer states one. Deductions and modifications properly allocable to
    * net investment income that lines 1–9 leave out
-   * (irs-8960-inst-2025::sec::line-10-additional-modifications::b01).
+   * (irs-8960-inst-2025::sec::line-10-additional-modifications::b01). Form 8960
+   * asks for it when Schedule A deducts a trust K-1's estate tax (Form 1041 box
+   * 10): the part "allocable to net investment income"
+   * (cfr-26-2025::sec::s1.1411-4::f-3-v) belongs here, and the K-1 does not
+   * state it. 0 is an answer.
    */
   additionalModifications: "investment_income.niit_additional_modifications",
   /*

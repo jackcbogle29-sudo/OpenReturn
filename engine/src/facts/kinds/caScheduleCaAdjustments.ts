@@ -39,8 +39,9 @@ type FactRow = { key: string; value: unknown; category: string };
  *   Schedule A line 6; p2_13: an expired conservation carryover or pre-2002
  *   appreciated stock; p2_15: the federal casualty loss over California's;
  *   p2_16: California lottery losses, federal estate tax on income in respect
- *   of a decedent, a Social Security repayment, a claim of right taken as a
- *   credit for California (Part II instructions for each line).
+ *   of a decedent (not a trust K-1's box 10, which the engine adds), a Social
+ *   Security repayment, a claim of right taken as a credit for California
+ *   (Part II instructions for each line).
  */
 export const CA_SCHEDULE_CA_STATED_SUBTRACTIONS = [
   "1b",
