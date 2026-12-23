@@ -1,26 +1,30 @@
 import { createTool } from "@mastra/core/tools";
 import {
   INHERITED,
-  getForm1099SFacts,
-  getRealEstateSaleFacts,
   isRealEstateSale,
   isUnsupportedRealEstateSale,
-  isoOfSaleDate,
-  makeBusinessPropertySaleFactKey,
   makeRealEstateSaleFactKey,
-  readBusinessPropertySaleFacts,
   type BusinessPropertySaleFactValue,
   type Form1099SFactValue,
-  type RealEstateSaleFactValue,
   type TaxFactRow,
   type UnsupportedRealEstateSale,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, recordFacts } from "../../db/taxFacts";
+import { listFacts, newestFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { saleIdOfForm } from "../ingest/ingest1099S";
-import { slugify } from "../ingest/ingestShared";
+import { recordIngestRows, slugify } from "../ingest/ingestShared";
+import { checkGainOrLoss, checkProperty, formsOf, priceOf, toCents } from "./realEstateSaleChecks";
+import {
+  BUSINESS_PROPERTY,
+  REAL_ESTATE,
+  businessPropertyKeys,
+  givenSaleId,
+  refuse,
+  refuseSecondRecord,
+  saleIdOfForm,
+  salesOnReturn,
+} from "./realEstateSaleIdentity";
 import { realEstateSaleInput, type Cost, type RealEstateSaleInput } from "./realEstateSaleSchema";
 
 type Row = Pick<TaxFactRow, "category" | "key" | "value">;
@@ -35,8 +39,6 @@ export interface SaleRecord {
   totalSellingExpenses?: number;
 }
 
-const CENTS = 100;
-const toCents = (amount: number) => Math.round(amount * CENTS) / CENTS;
 const total = (costs: Cost[]) => toCents(costs.reduce((sum, { amount }) => sum + amount, 0));
 
 /* YYYY-MM-DD as the real estate sale fact holds it: MM/DD/YYYY. */
@@ -45,15 +47,10 @@ function printedDate(iso: string): string {
   return `${month}/${day}/${year}`;
 }
 
-const REAL_ESTATE = "capital_gains";
-const BUSINESS_PROPERTY = "other";
-
-const refuse = (reason: string): never => {
-  throw new Error(`${reason} Nothing was recorded.`);
-};
-
 const NEEDED = [
   "use",
+  "buyer",
+  "howAcquired",
   "startingBasis",
   "buyingCosts",
   "improvements",
@@ -71,20 +68,26 @@ type Figured = Required<
 
 const isBusinessUse = (use: RealEstateSaleInput["use"]) => use === "rental" || use === "business";
 
-/* The answers that a sale the return figures needs; 0 and an empty list are answers. */
+/* The answers that a sale the return figures needs; 0, false and an empty list are answers. */
 function figuredAnswers(input: RealEstateSaleInput): Figured {
-  const answers = {
-    ...input,
-    dateAcquired: input.inherited === true ? INHERITED : input.dateAcquired,
-  };
+  const { use, howAcquired, dateSold } = input;
+  const dateAcquired = howAcquired === "inherited" ? INHERITED : input.dateAcquired;
+  const answers = { ...input, dateAcquired };
+  const isPersonal = use === "main_home" || use === "personal";
+  const wasRented = !isBusinessUse(use) && (input.depreciation ?? 0) > 0;
   const needed = [
     ...NEEDED,
     "dateAcquired" as const,
-    ...(input.use === "main_home" ? (["mainHome"] as const) : []),
-    ...(isBusinessUse(input.use) ? (["rentalOrBusiness"] as const) : []),
+    ...(use === "main_home" ? (["mainHome"] as const) : []),
+    ...(isBusinessUse(use) ? (["rentalOrBusiness"] as const) : []),
+    ...(use !== undefined && !isPersonal ? (["personalUseBefore"] as const) : []),
+    ...(wasRented ? (["rentalLossesNotAllowed"] as const) : []),
   ];
   const missing = needed.filter((name) => answers[name] === undefined);
   if (missing.length > 0) refuse(`The sale still needs: ${missing.join(", ")}.`);
+  if (dateAcquired !== INHERITED && dateAcquired !== undefined && dateAcquired > dateSold) {
+    refuse(`dateAcquired ${dateAcquired} is after the sale, ${dateSold}: ask for the right date.`);
+  }
   return answers as Figured;
 }
 
@@ -108,39 +111,17 @@ function costOf(answers: Figured) {
       total(answers.improvements) -
       total(answers.basisReductions),
   );
-  if (cost < answers.depreciation) {
+  const before1997 = answers.mainHome?.depreciationBeforeMay1997 ?? 0;
+  const adjustedBasis = toCents(cost - answers.depreciation - before1997);
+  if (adjustedBasis < 0) {
     refuse("The depreciation and the amounts taken off the basis are more than the property cost.");
   }
   const note = [
     `starting basis ${answers.startingBasis}`,
     ...lists,
-    `depreciation ${answers.depreciation}`,
+    `depreciation ${toCents(answers.depreciation + before1997)}`,
   ];
-  return { cost, note: note.join("; ") };
-}
-
-/* The Forms 1099-S the sale names, each recorded. */
-function formsOf(input: RealEstateSaleInput, facts: readonly TaxFactRow[]): Form1099SFactValue[] {
-  const forms = getForm1099SFacts(facts);
-  return [input.form1099SKey, input.secondForm1099SKey]
-    .filter((key) => key !== undefined)
-    .map(
-      (key) => forms.get(key) ?? refuse(`No Form 1099-S is recorded as ${key}: ingest it first.`),
-    );
-}
-
-/* The price of this return's part: the stated one, else the forms' gross proceeds. */
-function priceOf(input: RealEstateSaleInput, printed: Form1099SFactValue[]): number {
-  if (input.sellersPrice !== undefined) return input.sellersPrice;
-  if (printed.length === 0) {
-    refuse("The sale needs a Form 1099-S (form1099SKey) or, when none came, sellersPrice.");
-  }
-  if (printed.some((form) => form.box4 === true)) {
-    refuse(
-      "The form's property or services box is checked, so its gross proceeds are not the whole price: ask for the full price, with the value of what they received, and pass it as sellersPrice.",
-    );
-  }
-  return toCents(printed.reduce((sum, form) => sum + form.box2, 0));
+  return { cost, adjustedBasis, note: note.join("; ") };
 }
 
 const namedForms = ({ form1099SKey, secondForm1099SKey }: RealEstateSaleInput) => ({
@@ -150,7 +131,7 @@ const namedForms = ({ form1099SKey, secondForm1099SKey }: RealEstateSaleInput) =
 
 /* A home, a second home or an investment: one real_estate_sale fact. */
 function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Figured): Row[] {
-  const { use, depreciation, mainHome } = answers;
+  const { use, depreciation, mainHome, howAcquired } = answers;
   const value = {
     description: input.description,
     dateAcquired:
@@ -159,11 +140,17 @@ function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Fig
     ...namedForms(input),
     grossProceeds: input.sellersPrice,
     buyersTax: input.buyersPartOfTax,
-    basis: toCents(costOf(answers).cost - depreciation),
+    basis: costOf(answers).adjustedBasis,
     sellingExpenses: total(answers.sellingExpenses),
     use,
     ...(use === "main_home"
-      ? { mainHome: { ...mainHome, depreciationAfterMay1997: depreciation } }
+      ? {
+          mainHome: {
+            ...mainHome,
+            depreciationAfterMay1997: depreciation,
+            gift: howAcquired === "gift" ? true : undefined,
+          },
+        }
       : { depreciation }),
   };
   if (!isRealEstateSale(value)) {
@@ -246,45 +233,6 @@ function businessPropertyRows(
   ];
 }
 
-const businessPropertyKeys = (saleId: string): [string, string] => [
-  makeBusinessPropertySaleFactKey(`${saleId}-building`),
-  makeBusinessPropertySaleFactKey(`${saleId}-land`),
-];
-
-/* The newest row of each key: facts are append-only, newest first. */
-function currentFacts(rows: readonly TaxFactRow[]): TaxFactRow[] {
-  const seen = new Set<string>();
-  return rows.filter((row) => !seen.has(row.key) && seen.add(row.key));
-}
-
-interface SaleOnReturn {
-  saleId: string;
-  category: string;
-  key: string;
-  dateSold: string | undefined;
-}
-
-const slugOf = (key: string) => key.split(".")[1] ?? "";
-
-/* Each real estate sale on the return: its fact, the saleId it was recorded under, and the closing date. */
-function salesOnReturn(facts: readonly TaxFactRow[]): SaleOnReturn[] {
-  const realEstate = getRealEstateSaleFacts(facts).map(({ key, value }) => ({
-    saleId: slugOf(key),
-    category: REAL_ESTATE,
-    key,
-    dateSold: isoOfSaleDate((value as Partial<RealEstateSaleFactValue> | null)?.dateSold),
-  }));
-  const business = readBusinessPropertySaleFacts(facts)
-    .sales.filter(({ value }) => value.kind === "section_1250" || value.kind === "land")
-    .map(({ key, value }) => ({
-      saleId: slugOf(key).replace(/-(building|land)$/, ""),
-      category: BUSINESS_PROPERTY,
-      key,
-      dateSold: value.dateSold,
-    }));
-  return [...realEstate, ...business];
-}
-
 /*
  * The facts of one sale. A second answer about a sale lands on the same keys;
  * when what the property was changes, the facts of the earlier answer are taken
@@ -298,19 +246,15 @@ export function realEstateSaleRecord(
   if (!input.dateSold.startsWith(`${year}-`)) {
     refuse(`The closing date is ${input.dateSold}: this sale is not on the ${year} return.`);
   }
-  const facts = currentFacts(rows);
-  const sales = salesOnReturn(facts);
+  const facts = newestFacts(rows);
   const saleId =
-    input.saleId ||
+    givenSaleId(input.saleId ?? "") ||
     (form1099SKey ? saleIdOfForm(form1099SKey) : slugify(input.description.split(",")[0] ?? "")) ||
     "property";
+  const sales = salesOnReturn(facts);
   const ofThisSale = sales.filter((sale) => sale.saleId === saleId);
-  const sameDay = sales.find(({ dateSold }) => dateSold === input.dateSold);
-  if (ofThisSale.length === 0 && sameDay !== undefined && input.differentProperty !== true) {
-    refuse(
-      `A sale with the same closing date is already recorded as saleId ${sameDay.saleId}: pass that saleId to correct it, or differentProperty true when the user says that this is a different property.`,
-    );
-  }
+  if (ofThisSale.length === 0) refuseSecondRecord(input, sales);
+  checkProperty(input, facts);
   const record = saleFacts(input, saleId, formsOf(input, facts));
   const factKeys = record.rows.map(({ key }) => key);
   const replaced = ofThisSale
@@ -334,14 +278,16 @@ function saleFacts(input: RealEstateSaleInput, saleId: string, forms: Form1099SF
   }
   const answers = figuredAnswers(input);
   const price = priceOf(input, forms);
-  const { cost, note } = costOf(answers);
+  const { adjustedBasis, note } = costOf(answers);
+  const totalSellingExpenses = total(answers.sellingExpenses);
+  checkGainOrLoss(input, toCents(price - totalSellingExpenses - adjustedBasis));
   return {
     rows: isBusinessUse(answers.use)
       ? businessPropertyRows(input, saleId, answers, price)
       : realEstateRows(input, saleId, answers),
-    sourceNote: `${input.sourceNote} (${note})`,
-    adjustedBasis: toCents(cost - answers.depreciation),
-    totalSellingExpenses: total(answers.sellingExpenses),
+    sourceNote: `${input.sourceNote} (${note}${input.formAlsoCovers === undefined ? "" : `; the form also covers ${input.formAlsoCovers}`})`,
+    adjustedBasis,
+    totalSellingExpenses,
   };
 }
 
@@ -362,17 +308,7 @@ export const recordRealEstateSale = createTool({
     const { year } = input;
     const existing = await listFacts(scope, { taxYear: year, limit: 2000 });
     const { rows, sourceNote, ...result } = realEstateSaleRecord(input, existing);
-    await recordFacts(
-      scope,
-      rows.map((row) => ({
-        ...row,
-        id: crypto.randomUUID(),
-        userId,
-        filingId,
-        taxYear: year,
-        sourceNote,
-      })),
-    );
+    await recordIngestRows({ scope, userId, filingId, year, sourceNote }, rows);
     return result;
   },
 });

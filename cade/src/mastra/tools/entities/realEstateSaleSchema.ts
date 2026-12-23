@@ -26,7 +26,9 @@ type SchemasOf<T> = {
 };
 
 const periods: SchemasOf<PartialExclusionPeriods> = {
-  monthsOwned: amount.describe("Whole months they owned the home in the 5 years before the sale"),
+  monthsOwned: amount.describe(
+    "Whole months they owned the home in the 5 years before the sale. Joint return: the time either spouse owned it",
+  ),
   monthsLived: amount.describe("Whole months they lived there in the 5 years before the sale"),
   monthsSinceLastExcludedSale: amount
     .optional()
@@ -40,11 +42,8 @@ const nonqualifiedUse: SchemasOf<NonqualifiedUsePeriod> = {
   to: z.iso.date().describe("The day it became the main home (again), YYYY-MM-DD"),
 };
 
-/* The tool writes depreciationAfterMay1997 from `depreciation`. */
-type MainHomeAnswers = Omit<
-  MainHomeExclusion,
-  "depreciationAfterMay1997" | "depreciationBeforeMay1997" | "ownedFrom" | "gift"
->;
+/* The tool writes depreciationAfterMay1997 from `depreciation`, and gift from `howAcquired`. */
+export type MainHomeAnswers = Omit<MainHomeExclusion, "depreciationAfterMay1997" | "gift">;
 
 const mainHome: SchemasOf<MainHomeAnswers> = {
   ownershipTestMet: z
@@ -75,6 +74,15 @@ const mainHome: SchemasOf<MainHomeAnswers> = {
     .array(z.object(nonqualifiedUse))
     .optional()
     .describe("Those times, when nonqualifiedUseAfter2008 is true"),
+  ownedFrom: z.iso
+    .date()
+    .optional()
+    .describe(
+      "A gift or an inherited home, with nonqualifiedUseAfter2008 true: the day they became the owner, YYYY-MM-DD",
+    ),
+  depreciationBeforeMay1997: amount
+    .optional()
+    .describe("Only when there was any: the depreciation from before May 7, 1997"),
   claimsPartialExclusion: flag.describe(
     "Asked when a person does not meet a test: the main reason for the sale was a change of workplace, a health reason or an unforeseeable event",
   ),
@@ -117,7 +125,7 @@ export const realEstateSaleInput = z.object({
     .string()
     .optional()
     .describe(
-      "The saleId that ingest-1099-s or an earlier call returned. Pass it to correct a sale, and when the form comes after the sale was recorded",
+      "The saleId that ingest-1099-s returned. For a sale that is already recorded, the saleId of that sale: to correct it, and to add the form that came later",
     ),
   form1099SKey: z.string().optional().describe("The factKey of the sale's Form 1099-S"),
   secondForm1099SKey: z
@@ -129,24 +137,46 @@ export const realEstateSaleInput = z.object({
     .enum(["main_home", "personal", "investment", "rental", "business"])
     .optional()
     .describe(
-      "What the property was when sold. personal: a vacation or second home, a timeshare. investment: land or property held to gain value, not rented. Leave it out only with notSupported",
+      "What the property was when sold. personal: a vacation or second home, a timeshare, or an inherited home that they or their family lived in. investment: land or property held to gain value and not rented; an inherited home that nobody in the family used and that was put up for sale. Leave it out only with notSupported",
     ),
   notSupported: z
     .enum(REAL_ESTATE_SALE_GAPS)
     .optional()
     .describe(
-      "Only when one applies; the return then says that this sale needs a CPA, and only description, dateSold, the forms and a rental's rentalId are needed. paid_over_time: the buyer pays in later years too (for a main home whose whole gain is excluded, record the sale with mainHome.sellerFinanced instead); exchange: a section 1031 exchange; foreclosure_or_short_sale: a foreclosure, or a sale for less than the loan; home_rented_when_sold: a rental when sold, in which they lived for 2 of the last 5 years; other_depreciation: bonus or accelerated depreciation, or appliances or furniture sold with it; held_for_resale: bought to fix and resell; price_not_final: part of the price depends on something later; gift_below_basis: a gift worth less than the giver had paid; condemned: sold to a government, or under its threat to take it",
+      "Only when one applies; the return then says that this sale needs a CPA, and only description, dateSold, the forms and a rental's rentalId are needed. paid_over_time: the buyer pays in later years too (for a main home whose whole gain is excluded, record the sale with mainHome.sellerFinanced instead); exchange: a section 1031 exchange; foreclosure_or_short_sale: a foreclosure, or a sale for less than the loan; home_rented_when_sold: a rental when sold, in which they lived for 2 of the last 5 years; other_depreciation: bonus or accelerated depreciation, or appliances or furniture sold with it; held_for_resale: bought to fix and resell; price_not_final: part of the price depends on something later; gift_below_basis: a gift worth less than the giver had paid; condemned: sold to a government, or under its threat to take it; former_home_sold_at_loss: they once lived in it or used it themselves, then rented it out or held it as an investment, and sold it at a loss; sold_to_related_party: sold at a loss to a relative, or sold to a company or trust of their own; rental_losses_not_used: a former rental, not one when sold, whose losses of earlier years were never allowed",
+    ),
+  howAcquired: z
+    .enum(["bought", "inherited", "gift"])
+    .optional()
+    .describe(
+      "bought: also built, or an exchange. gift: also from a spouse, or from a former spouse because of a divorce",
     ),
   dateAcquired: z.iso
     .date()
     .optional()
-    .describe("The date they got it, YYYY-MM-DD. A gift: the date the giver got it"),
-  inherited: flag.describe("True when it came from someone who died; then leave dateAcquired out"),
+    .describe(
+      "The date they got it, YYYY-MM-DD. A gift: the date the giver got it. Inherited: leave it out",
+    ),
   dateSold: z.iso.date().describe("Date of closing, YYYY-MM-DD"),
+  buyer: z
+    .enum(["unrelated", "spouse", "relative", "own_company_or_trust"])
+    .optional()
+    .describe(
+      "Who bought it. spouse: also a former spouse because of a divorce. relative: a brother, sister, parent, grandparent, child or grandchild. own_company_or_trust: a company that they and those relatives own more than half of, or a trust that they set up, run or benefit from",
+    ),
+  personalUseBefore: flag.describe(
+    "use rental, business or investment: true when they lived in it or used it themselves at any time before",
+  ),
   sellersPrice: amount
     .optional()
     .describe(
-      "Only when no Form 1099-S came, when the form's property or services box is checked, or when its gross proceeds also hold the part of an owner who is not on this return (or both spouses' forms show the whole price): the price of this return's part, before the costs of selling",
+      "The price of this return's part, before the costs of selling. Only when no Form 1099-S came, when the form's property or services box is checked, when both spouses' forms show the same amount, or with formAlsoCovers",
+    ),
+  formAlsoCovers: z
+    .enum(["another_owner", "another_property"])
+    .optional()
+    .describe(
+      "Only when the user says so: the form's gross proceeds also hold the part of an owner who is not on this return, or the price of another property sold with this one",
     ),
   startingBasis: amount
     .optional()
@@ -176,12 +206,15 @@ export const realEstateSaleInput = z.object({
   depreciation: amount
     .optional()
     .describe(
-      "All straight line depreciation taken or that could have been taken, this year's included; 0 if none. A main home: only what is after May 6, 1997; an earlier amount is a basisReductions item",
+      "All straight line depreciation taken or that could have been taken, this year's included; 0 if none. A main home: only what is after May 6, 1997 (mainHome.depreciationBeforeMay1997 has the rest)",
     ),
+  rentalLossesNotAllowed: flag.describe(
+    "Not a rental or business property when sold, with depreciation: true when losses from renting it out were never allowed (last year's Form 8582)",
+  ),
   buyersPartOfTax: amount
     .optional()
     .describe(
-      "Only when the form's 'Buyer's part of real estate tax' also holds another owner's part: this return's part of it",
+      "Only when the form's 'Buyer's part of real estate tax' also holds another owner's or property's part: this return's part of it. 0 when it pays back tax that they paid before this year",
     ),
   mainHome: z
     .object(mainHome)
@@ -216,7 +249,7 @@ export const realEstateSaleInput = z.object({
     .optional()
     .describe("use rental or business: how the cost and the price split"),
   differentProperty: flag.describe(
-    "True only after the tool said that another sale has the same closing date, and the user confirmed that this one is a different property",
+    "True only when another sale is recorded and the user said that this one is a different property",
   ),
   sourceNote: z.string().default("Real estate sale answers stated by the user"),
 });
