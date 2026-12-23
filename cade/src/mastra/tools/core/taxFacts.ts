@@ -73,6 +73,9 @@ function throwIfRefused(refusals: readonly string[]): void {
   if (refusals.length > 0) throw new Error(`Nothing was recorded. ${refusals.join(" ")}`);
 }
 
+/* One payment call at a time: Cade can send two in one turn, and the second must see the first. */
+let queue: Promise<unknown> = Promise.resolve();
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -113,10 +116,6 @@ export const recordTaxFacts = createTool({
     throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? []));
     const { scope, userId, filingId } = await requireUserContext(context);
     const payments = facts.filter((fact) => isEstimatedTaxPaymentFactKey(fact.key));
-    if (payments.length > 0) {
-      const recorded = await listFacts(scope, { taxYear: year, limit: 2000 });
-      throwIfRefused(paymentConflicts(payments, recorded));
-    }
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,
@@ -127,7 +126,16 @@ export const recordTaxFacts = createTool({
       value: fact.value,
       sourceNote: fact.sourceNote,
     }));
-    await recordFacts(scope, rows);
+    if (payments.length === 0) await recordFacts(scope, rows);
+    else {
+      const run = queue.then(async () => {
+        const recorded = await listFacts(scope, { taxYear: year, limit: 2000 });
+        throwIfRefused(paymentConflicts(payments, recorded));
+        await recordFacts(scope, rows);
+      });
+      queue = run.catch(() => undefined);
+      await run;
+    }
     return { recorded: rows.map(({ key, id }) => ({ key, id })) };
   },
 });

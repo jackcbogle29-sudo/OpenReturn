@@ -140,6 +140,16 @@ describe("recorded estimated tax payments", () => {
     expect(await refund()).toBe(without + 4000);
     await expect(record(payment("total", 4000))).rejects.toThrow(/count twice/);
   });
+
+  it.each([
+    ["the same key", "q1"],
+    ["the total", "total"],
+  ])("two calls sent at once see each other: %s", async (_, slug) => {
+    const sent = [record(payment("q1", 1000)), record(payment(slug, 700))];
+    const results = await Promise.allSettled(sent);
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
+    expect(await refund()).toBe(without + 1000);
+  });
 });
 
 describe("a payment saved before the tool checked it", () => {
