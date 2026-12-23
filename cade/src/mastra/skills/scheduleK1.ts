@@ -1,6 +1,6 @@
 import { recordK1Holding } from "../tools/entities/recordK1Holding";
 import { ingestScheduleK1 } from "../tools/ingest/ingestScheduleK1";
-import { K1_STOP, k1LimitLines, k1UnnamedLines } from "./scheduleK1Limits";
+import { K1_STOP, k1LimitLines, k1PartLines, k1UnnamedLines } from "./scheduleK1Limits";
 import { topicSkill } from "./topicSkill";
 
 export const scheduleK1Skill = topicSkill({
@@ -26,6 +26,8 @@ export const scheduleK1Skill = topicSkill({
 - **Health insurance**: a partnership's K-1 with box 13 code M has its question in \`openQuestions\`. For an S corporation's K-1 with more than 2% in item G, ask once, with the questions of the K-1, whether the corporation paid the user's health insurance or paid them back for it. If yes, ask the premiums paid in 2025 for the user and their family, without any month in which an employer of the user or the spouse offered a plan that it helped to pay. Record with \`record-tax-facts\`, category \`health_coverage\`, key \`se_health_plan.<slug>\`, value \`{ "description": …, "establishedUnder": { "kind": "s_corporation", "factKey": … }, "healthPremiums": … }\`: the \`factKey\` is the key of the W-2 the corporation gave the user, and record it only when that W-2's box 1 has the premiums in it. Add \`"throughMarketplace": true\` when there is a Form 1095-A.
 - **What we do not handle**: \`notHandled\`, from the tools and in \`k1s\`, says when the return cannot take a K-1. Say: "${K1_STOP}" Then name the item in plain words, without the engine's sentence or its citations, and add the line below that fits. Offer to keep collecting everything for a CPA. Say it once for each K-1, not on every turn, and once more at the hand-off: the return is not finished without that K-1. The items:
 ${k1LimitLines}
-- **What the tools do not name**: the rest of the K-1 is on the return, and these parts are not. Look for them yourself, and say the line once:
+- **A part we do not handle**: \`partsNotHandled\`, from the tools and in \`k1s\`, says that the K-1 is on the return and a line of another form is blank because of it. Do not say the sentence above. Say in plain words which part is missing, and the line below that fits, once for each reason (several K-1s can have the same one) and once more at the hand-off: the return is not finished without that line.
+${k1PartLines}
+- **What the tools cannot see**: look for these on the paper yourself, and say the line once:
 ${k1UnnamedLines}`,
 });

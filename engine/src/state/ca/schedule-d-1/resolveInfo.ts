@@ -8,6 +8,7 @@ import {
   type BusinessPropertySaleFact,
   type Section179RecaptureFact,
 } from "../../../facts/index.js";
+import { k1Conversions } from "../../../federal/4684/k1Conversions.js";
 import type { Form4797FilingInfo } from "../../../federal/4797/filingInfo.js";
 import { placeProperty, saleGap, type PlacedProperty } from "../../../federal/4797/properties.js";
 import {
@@ -70,6 +71,9 @@ function differingKeys(
 
 const CASUALTY_GAP =
   "Federal Form 4797 line 7 or 17 holds an amount from a part Schedule D-1 does not take: a Form 4684 Section B casualty or theft amount for line 3 or 14, which this schedule takes from federal Form 4684 'using California amounts' (ca-540-sched-d1-inst-2025::sec::b-special-rules::b01). Lines 3, 14 and 7 to 21 are a gap.";
+
+/* Named, so that the K-1's own list of gaps has it (k1Questions/partGaps.ts). */
+const K1_CASUALTY = " A Schedule K-1 has such an amount.";
 
 const K1_GAP =
   "Federal Form 4797 line 10 has a Schedule K-1's ordinary gain, whose California amount (Schedule K-1 (565)) no fact states. Lines 7 to 21 are a gap.";
@@ -231,7 +235,9 @@ function receivedOf(
     installment: californiaInstallment(inputs),
     exchanges: californiaExchanges(inputs),
     k1s,
-    casualtyGap: untaken ? CASUALTY_GAP : undefined,
+    casualtyGap: untaken
+      ? `${CASUALTY_GAP}${k1Conversions(inputs).keys.length > 0 ? K1_CASUALTY : ""}`
+      : undefined,
     k1Gap: k1Row ? K1_GAP : undefined,
   };
 }

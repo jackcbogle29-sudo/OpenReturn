@@ -3,8 +3,10 @@
  * the one list: the schedule-k1 skill prints it, and Cade's scope line points to
  * the skill. When the engine learns an item, take its line out here.
  *
- * The engine decides, K-1 by K-1 (the tools' notHandled): the list only gives the
- * words, and an item that is not on it gets the opening sentence.
+ * The engine decides, K-1 by K-1: notHandled when the K-1 itself cannot go on the
+ * return, partsNotHandled when it is on it and a line of another form is blank
+ * because of it. The lists only give the words, and an item that is not on them
+ * gets the opening sentence. K1_UNNAMED has what no tool can see.
  */
 
 export const K1_STOP =
@@ -17,8 +19,8 @@ export interface K1Limit {
   say?: string;
 }
 
-/* An item the tools do not name, because the rest of the K-1 is on the return: Cade looks for it and says the line. */
-export type K1Unnamed = Required<K1Limit>;
+/* A part that has words of its own. */
+export type K1Part = Required<K1Limit>;
 
 export const K1_LIMITS: ReadonlyArray<K1Limit> = [
   {
@@ -85,9 +87,10 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
   },
 ];
 
-export const K1_UNNAMED: ReadonlyArray<K1Unnamed> = [
+/* The K-1 is on the return, and partsNotHandled has the reason of a line that is not. */
+export const K1_PARTS: ReadonlyArray<K1Part> = [
   {
-    item: "The net investment income statement (1065 box 20 code Y, 1120-S box 17 code U)",
+    item: "The net investment income statement (1065 box 20 code Y, 1120-S box 17 code U), or a guaranteed payment in 1065 box 4 on Form 8960",
     say: "Your income is complete. The 3.8% tax needs a CPA.",
   },
   {
@@ -95,22 +98,51 @@ export const K1_UNNAMED: ReadonlyArray<K1Unnamed> = [
     say: "A CPA must figure your deduction for these gifts.",
   },
   {
+    item: "For a user who itemizes, mortgage interest or investment interest in 1041 box 11 code B",
+    say: "A CPA must take this deduction of the trust.",
+  },
+  {
+    item: "Business income on a trust's or an estate's section 199A statement",
+    say: "The deduction for this business income needs a CPA.",
+  },
+  {
+    item: "Alternative minimum tax items (1041 box 12 codes G to I)",
+    say: "These items change a second tax calculation, the alternative minimum tax. A CPA must do it.",
+  },
+  {
+    item: "A credit in 1065 box 15 or 1120-S box 13 that has a form of its own (codes E to G, AY and BC)",
+    say: "This credit needs a form that a CPA must fill in.",
+  },
+  {
     item: "A California return with a K-1 from a rental or a business the user does not work in, and a loss from any such rental or business, this year's or an earlier year's (a publicly traded partnership counts only with a loss of its own)",
     say: "California figures this loss on its own form. A CPA must do that part.",
+  },
+  {
+    item: "A California return with a casualty gain or an ordinary gain on business property (1065 box 11 codes B, L and R, 1120-S box 10 code B)",
+    say: "California needs its own amount for this gain. A CPA must do that part.",
   },
   {
     item: "A gain on business property (1065 box 10, 1120-S box 9) from a business the user does not work in, on a return with a loss from a rental the user helps to manage",
     say: "How much of the rental's loss you can deduct depends on this gain. A CPA must figure it.",
   },
+];
+
+/* Nothing on file tells the tools: Cade looks for it on the paper. */
+export const K1_UNNAMED: ReadonlyArray<K1Part> = [
   {
     item: "Income the K-1 reports for another state",
     say: "This K-1 reports income in other states. They may want their own return.",
+  },
+  {
+    item: "A California return with other income in 1065 box 11 or 1120-S box 10, when column (c) of that line of the California Schedule K-1 is not 0",
+    say: "California counts this K-1's other income in another way. A CPA must change that line of your California return.",
   },
 ];
 
 export const k1LimitLines = K1_LIMITS.map(({ item, say }) =>
   say === undefined ? `  - ${item}.` : `  - ${item} → "${say}"`,
 ).join("\n");
-export const k1UnnamedLines = K1_UNNAMED.map(({ item, say }) => `  - ${item} → "${say}"`).join(
-  "\n",
-);
+const partLines = (parts: ReadonlyArray<K1Part>) =>
+  parts.map(({ item, say }) => `  - ${item} → "${say}"`).join("\n");
+export const k1PartLines = partLines(K1_PARTS);
+export const k1UnnamedLines = partLines(K1_UNNAMED);

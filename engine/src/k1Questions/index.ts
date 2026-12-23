@@ -4,7 +4,7 @@
  * The key alone (`k1.holding.<id>`) names one fact that holds some thirty
  * answers. Also the answers the engine reads as "no" or "none" when nobody
  * gave them, where a yes changes the numbers (rule.ts `always`), and the
- * reasons why the engine cannot take a K-1 at all.
+ * reasons why the engine cannot take a K-1 at all, or a part of it (partGaps.ts).
  *
  * The rules are in one file for each subject. They only choose what to ask:
  * the forms decide what the return waits for. A wait with no question is a
@@ -25,10 +25,12 @@ import { isLossOrDeduction } from "../federal/passThrough/itemTypes.js";
 import { limitContextFrom } from "../federal/passThrough/limits.js";
 import { routeEntities, type RoutedEntity } from "../federal/passThrough/routing.js";
 import type { FilingInfo } from "../filingInfo.js";
+import type { EvaluatedForm } from "../types.js";
 import { BASIS_RULES } from "./basisRules.js";
 import { californiaRule } from "./californiaRules.js";
 import { OWNER_RULES } from "./ownerRules.js";
 import { amountsUnread, PAPER_RULES, statementTotal } from "./paperRules.js";
+import { k1GapReasons, reasonsAbout } from "./partGaps.js";
 import { RETURN_RULES } from "./returnRules.js";
 import {
   atRiskKeyOf,
@@ -55,6 +57,12 @@ export interface K1OpenQuestions {
   questions: K1Question[];
   /* Why the engine cannot take this K-1, one sentence each; its lines stay blank. */
   notHandled: string[];
+  /*
+   * Lines of other forms that cannot be figured because of this K-1, one reason
+   * each; the rest of it is on the return. Empty for a K-1 of notHandled, and
+   * when the caller gives no forms.
+   */
+  partsNotHandled: string[];
 }
 
 /* The paper first, while the user has it in hand; then the owner's part; then California's paper. */
@@ -139,6 +147,8 @@ export interface K1QuestionInputs {
   filingInfo: FilingInfo;
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   pendingFacts: ReadonlyArray<string>;
+  /* The evaluated lines, for partsNotHandled. */
+  forms?: ReadonlyMap<string, EvaluatedForm>;
 }
 
 const CALIFORNIA_FORMS = ["form-540", "form-540nr"];
@@ -171,15 +181,19 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     askedOnce.add(text);
     return isNew;
   };
+  const gaps = k1GapReasons(inputs.forms ?? new Map(), entities);
   const onReturn = routeEntities(entities, limits).map((routed) => ({
     entityId: k1EntityIdOf(routed.entity.key) ?? routed.entity.key,
     entityName: routed.entity.name,
     form: routed.entity.form,
     questions: questionsOf(caseOf(routed.entity), routed.kind === "unsupported").filter(once),
     notHandled: reasonsOf(routed),
+    partsNotHandled:
+      routed.kind === "unsupported" ? [] : reasonsAbout(gaps, routed.entity, entities),
   }));
   return [...onReturn, ...offReturn(inputs, entities)].filter(
-    ({ questions, notHandled }) => questions.length + notHandled.length > 0,
+    ({ questions, notHandled, partsNotHandled }) =>
+      questions.length + notHandled.length + partsNotHandled.length > 0,
   );
 }
 
@@ -208,6 +222,7 @@ function offReturn(
       form: k1FormOfKey(key) as K1Form,
       questions: [question],
       notHandled: [],
+      partsNotHandled: [],
     };
   });
 }

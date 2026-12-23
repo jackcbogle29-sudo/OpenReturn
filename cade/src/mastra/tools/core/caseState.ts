@@ -10,7 +10,7 @@ import { z } from "zod";
 import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { attachmentForCade } from "./attachments";
-import { notHandledField, openK1s, openQuestionsField } from "./k1Questions";
+import { notHandledField, openK1s, openQuestionsField, partsNotHandledField } from "./k1Questions";
 import { requireUserContext } from "./userContext";
 
 type EvaluatedFormSummary = {
@@ -203,6 +203,7 @@ export const getCaseState = createTool({
           entityName: z.string(),
           openQuestions: openQuestionsField,
           notHandled: notHandledField,
+          partsNotHandled: partsNotHandledField,
         }),
       )
       .describe(

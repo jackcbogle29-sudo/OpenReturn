@@ -185,7 +185,7 @@ export const recordK1Holding = createTool({
   id: "record-k1-holding",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Record the owner's answers about one Schedule K-1 that no K-1 prints: whose it is, participation, basis, loans, amounts at risk, losses from earlier years, a sale of the interest, and the California amounts. Pass the entityId that ingest-schedule-k1 returned. Pass only the answers the user gave: a field you leave out keeps its earlier answer. A no, a 0 and an empty object are answers too: record them. Do no arithmetic. Returns the questions still open (openQuestions) and what the return cannot take (notHandled).",
+    "Record the owner's answers about one Schedule K-1 that no K-1 prints: whose it is, participation, basis, loans, amounts at risk, losses from earlier years, a sale of the interest, and the California amounts. Pass the entityId that ingest-schedule-k1 returned. Pass only the answers the user gave: a field you leave out keeps its earlier answer. A no, a 0 and an empty object are answers too: record them. Do no arithmetic. Returns the questions still open (openQuestions) what the return cannot take (notHandled), and the lines of other forms it leaves blank (partsNotHandled).",
   inputSchema: recordK1HoldingInput,
   outputSchema: z.object({
     factKey: z.string(),

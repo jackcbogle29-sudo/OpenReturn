@@ -45,7 +45,7 @@ type OwnerPath =
 export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, string> &
   Partial<Record<OwnerPath, string>> = {
   "boxes.amount": `${PAPER}: boxes, each of these boxes with its amount`,
-  tradesFinancialInstruments: `${OWNER}: tradesFinancialInstruments. When the statement's line is not trading after all: ${PAPER}, boxes, that box again with the right kind`,
+  tradesFinancialInstruments: `${OWNER}: tradesFinancialInstruments; when the statement's line is not trading after all, ${PAPER}, boxes, that box again with the right kind`,
   "boxes.kind": `${PAPER}: boxes, one entry for each line of the statement, with its amount, kind and description`,
   section199A: `${PAPER}: section199A, and moreSection199A for a second business, each with all its amounts`,
   scheduleK3: `${PAPER}: partnership.scheduleK3, sCorporation.scheduleK3 or foreignPartnership.scheduleK3, the one for the form`,
@@ -141,21 +141,28 @@ export const notHandledField = z
     "Why the return cannot take this K-1 yet, one reason each. Its lines stay blank. See the limits in the schedule-k1 skill.",
   );
 
+export const partsNotHandledField = z
+  .array(z.string())
+  .describe(
+    "The K-1 is on the return, but these lines of other forms cannot be figured because of it, one reason each. See the schedule-k1 skill.",
+  );
+
 export interface K1ForCade {
   entityId: string;
   entityName: string;
   openQuestions: Array<z.infer<typeof openQuestion>>;
   notHandled: string[];
+  partsNotHandled: string[];
 }
 
-/* Every K-1 on the return with an open question or an item the engine cannot take. */
+/* Every K-1 on the return with an open question, or with something the engine cannot take. */
 export function openK1s(
   scenario: EvaluatedScenario,
   pendingFacts: ReadonlyArray<string>,
 ): K1ForCade[] {
-  const { filingInfo, facts } = scenario;
-  return k1OpenQuestions({ filingInfo, facts, pendingFacts }).map(
-    ({ entityId, entityName, questions, notHandled }) => ({
+  const { filingInfo, facts, forms } = scenario;
+  return k1OpenQuestions({ filingInfo, facts, pendingFacts, forms }).map(
+    ({ entityId, entityName, questions, notHandled, partsNotHandled }) => ({
       entityId,
       entityName,
       openQuestions: questions.map((question) => ({
@@ -163,11 +170,12 @@ export function openK1s(
         record: recordOf(question),
       })),
       notHandled,
+      partsNotHandled,
     }),
   );
 }
 
-export type K1Progress = Pick<K1ForCade, "openQuestions" | "notHandled"> & { note?: string };
+export type K1Progress = Omit<K1ForCade, "entityId" | "entityName"> & { note?: string };
 
 /*
  * The open questions of the K-1 a tool has just written. The fact is stored by
@@ -182,14 +190,18 @@ export async function k1ProgressOf(
   try {
     const scenario = await loadAndEvaluateScenario(scope, filing);
     const k1s = openK1s(scenario, pendingInputs(scenario).pendingFacts);
-    const { openQuestions = [], notHandled = [] } =
-      k1s.find((k1) => k1.entityId === entityId) ?? {};
-    return { openQuestions, notHandled };
+    const {
+      openQuestions = [],
+      notHandled = [],
+      partsNotHandled = [],
+    } = k1s.find((k1) => k1.entityId === entityId) ?? {};
+    return { openQuestions, notHandled, partsNotHandled };
   } catch (error) {
     console.error("K-1 questions failed", error);
     return {
       openQuestions: [],
       notHandled: [],
+      partsNotHandled: [],
       note: "Recorded. The open questions could not be read: call get-case-state for them.",
     };
   }
@@ -199,5 +211,6 @@ export async function k1ProgressOf(
 export const k1ProgressFields = {
   openQuestions: openQuestionsField,
   notHandled: notHandledField,
+  partsNotHandled: partsNotHandledField,
   note: z.string().optional(),
 };
