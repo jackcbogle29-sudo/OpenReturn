@@ -1,11 +1,18 @@
 /*
  * MANUAL EDIT: written by hand; the generator cannot bind payer lists row by row.
- * Rows are whole dollars (IRS: "if you round, round all amounts"). With more
- * payers than rows, several payers share a row (sharedRows).
+ * Row amounts are whole dollars (IRS: "if you round, round all amounts"). With
+ * more payers than rows, several payers share a row (sharedRows).
  */
 
 import { defineForm, type BindingFn, type FormAccessor } from "../../defineForm.js";
-import { atLeast, formatDollars, numberOrBlank, roundDollars, sum } from "../../money.js";
+import {
+  atLeast,
+  formatDollars,
+  formatWithCents,
+  numberOrBlank,
+  roundDollars,
+  sum,
+} from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { withForm8814 } from "../8814/totals.js";
 import type { Receipt } from "../passThrough/receipts.js";
@@ -36,15 +43,22 @@ const printed = (payer: PayerAmount): PrintedRow => ({
   amount: payer.gap !== undefined ? unsupported(payer.gap) : roundDollars(payer.amount),
 });
 
-/* "List more than one payer ... clearly show the amount paid next to each payer's name", and the total as the amount. */
-function sharedRow(payers: PayerAmount[]): PrintedRow {
+/*
+ * Each payer's name with the amount paid, and their total. The amounts keep
+ * their cents: "include cents when adding the amounts and round off only the
+ * total" (irs-1040-inst-2025::sec::rounding-off-to-whole::b01). So the row's
+ * amount is the sum of what it lists, rounded as the subtotal is. With
+ * "sum_rounded_rows" both round each payer first.
+ */
+function sharedRow(payers: PayerAmount[], rounding: ScheduleBRounding | undefined): PrintedRow {
+  const format = rounding === "sum_rounded_rows" ? formatDollars : formatWithCents;
   const names = payers.map(({ payerName, amount }) =>
-    amount === undefined ? payerName : `${payerName} $${formatDollars(amount)}`,
+    amount === undefined ? payerName : `${payerName} $${format(amount)}`,
   );
   const text = names.join("; ");
   return {
     payerName: text.length > ROW_CHARACTERS ? unsupported(MORE_PAYERS_GAP) : text,
-    amount: payerTotal(payers, "round_total"),
+    amount: payerTotal(payers, rounding),
   };
 }
 
@@ -56,14 +70,18 @@ function sharedRow(payers: PayerAmount[]): PrintedRow {
  * space and enter the total in the “Amount” column"
  * (irs-1040sb-inst-2025::sec::general-instructions::b01).
  */
-function sharedRows(payers: PayerAmount[], rows: number): PrintedRow[] {
+function sharedRows(
+  payers: PayerAmount[],
+  rows: number,
+  rounding: ScheduleBRounding | undefined,
+): PrintedRow[] {
   if (payers.length <= rows) return payers.map(printed);
   const fuller = payers.length % rows;
   const each = (payers.length - fuller) / rows;
   const startOf = (row: number) => row * each + atLeast(0, row - (rows - fuller));
   return Array.from({ length: rows }, (_, row) => {
     const payersOfRow = payers.slice(startOf(row), startOf(row + 1));
-    return payersOfRow.length === 1 ? printed(payersOfRow[0]) : sharedRow(payersOfRow);
+    return payersOfRow.length === 1 ? printed(payersOfRow[0]) : sharedRow(payersOfRow, rounding);
   });
 }
 
@@ -97,13 +115,13 @@ function interestRows(info: ScheduleBFilingInfo): PrintedRow[] | undefined {
   if (!payers) return undefined;
   const listed = payers.filter((payer) => payer.belowSubtotal !== true);
   const adjustments = payers.filter((payer) => payer.belowSubtotal === true);
-  if (adjustments.length === 0) return sharedRows(listed, INTEREST_ROWS);
+  if (adjustments.length === 0) return sharedRows(listed, INTEREST_ROWS, info.rounding);
   const subtotal = withPassThrough(info.passThroughInterest, () =>
     payerTotal(listed, info.rounding),
   );
   // The subtotal and each adjustment keep a row of their own.
   return [
-    ...sharedRows(listed, INTEREST_ROWS - 1 - adjustments.length),
+    ...sharedRows(listed, INTEREST_ROWS - 1 - adjustments.length, info.rounding),
     { payerName: "Subtotal", amount: subtotal },
     ...adjustments.map(printedBelowSubtotal),
   ];
@@ -223,7 +241,8 @@ export function register(): void {
     ...payerRows(
       "5",
       DIVIDEND_ROWS,
-      (info) => info.dividendPayers && sharedRows(info.dividendPayers, DIVIDEND_ROWS),
+      (info) =>
+        info.dividendPayers && sharedRows(info.dividendPayers, DIVIDEND_ROWS, info.rounding),
     ),
     /*
      * MANUAL EDIT: line 5 lists each Form 8814 line 9; the total waits with Form 8814 (::line-9::b01).

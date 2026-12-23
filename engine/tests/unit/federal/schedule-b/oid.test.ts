@@ -45,8 +45,10 @@ const figured = (account: string, bond: string, oid: number, printedOid: number)
   income(makeTaxableOidKey(makeOidFactKey(account, bond)), { oid, printedOid });
 const amortizes = income(BOND_PREMIUM_ELECTION_KEY, true);
 
-function run(...facts: TaxFactRow[]) {
-  const view = evaluate([...base.facts, ...facts], decisions);
+const run = (...facts: TaxFactRow[]) => runWith(facts, []);
+
+function runWith(facts: TaxFactRow[], more: typeof decisions) {
+  const view = evaluate([...base.facts, ...facts], [...decisions, ...more]);
   const { value, field } = view;
   const rows = Array.from({ length: 14 }, (_, index) => [
     value("schedule-b", `0.line.1_payer_name_${index + 1}`),
@@ -133,7 +135,7 @@ describe("more payers than line 1 has rows (general-instructions::b01, b02)", ()
     expect(rows).toHaveLength(14);
     expect(rows.slice(10)).toEqual([
       ["Payer 11", 200],
-      ["Payer 12 $200; Payer cobalt $500", 700],
+      ["Payer 12 $200.40; Payer cobalt $500", 700],
       ["Subtotal", 2905],
       ["OID Adjustment", 10],
     ]);
@@ -143,9 +145,34 @@ describe("more payers than line 1 has rows (general-instructions::b01, b02)", ()
   it("every row holds two or three when there are many", () => {
     const { rows, value } = run(...banks(30), ...adjusted);
     expect(rows).toHaveLength(14);
-    expect(rows[0]).toEqual(["Payer 1 $200; Payer 2 $200", 401]);
-    expect(rows[11]).toEqual(["Payer 29 $200; Payer 30 $200; Payer cobalt $500", 901]);
+    expect(rows[0]).toEqual(["Payer 1 $200.40; Payer 2 $200.40", 401]);
+    expect(rows[11]).toEqual(["Payer 29 $200.40; Payer 30 $200.40; Payer cobalt $500", 901]);
     expect(value("schedule-b", LINE_2)).toBe(6502);
+  });
+
+  /*
+   * 24 banks of $100.50, two to a row, and $500 with an adjustment of $10. In
+   * all 2,412 and 500 with the cents, or 24 × 101 and 500 with each rounded.
+   */
+  it.each([
+    ["round_total", "Payer 1 $100.50; Payer 2 $100.50", 201, 2912],
+    ["sum_rounded_rows", "Payer 1 $101; Payer 2 $101", 202, 2924],
+  ])("%s: a shared row adds what it lists, and the rows add to the subtotal", (...expected) => {
+    const [rounding, names, amount, subtotal] = expected;
+    const half = Array.from({ length: 24 }, (_, index) =>
+      form1099Int(`${index + 1}`, { box1: 100.5 }),
+    );
+    const { rows, value } = runWith(
+      [...half, ...adjusted],
+      [{ ...decisions[0], decisionKey: "decisions.rounding.schedule_b", decision: rounding }],
+    );
+    expect(rows[0]).toEqual([names, amount]);
+    expect(rows.slice(12)).toEqual([
+      ["Subtotal", subtotal],
+      ["OID Adjustment", 10],
+    ]);
+    expect(rows.slice(0, 12).reduce((total, [, each]) => total + Number(each), 0)).toBe(subtotal);
+    expect(value("schedule-b", LINE_2)).toBe(subtotal - 10);
   });
 
   it("names too long for a row are a named gap, and the total still counts them", () => {
