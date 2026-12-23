@@ -72,21 +72,31 @@ export const line25b = (_: unknown, info: Form1040FilingInfo) =>
   roundDollars(info.form1099FederalWithholding);
 
 /*
- * MANUAL EDIT: line 25c = W-2G box 4 (rounded sum) + Form 8959 line 24; blank
- * when neither has an amount (irs-1040-inst-2025::sec::line-25c-other-forms::b01).
- * Schedule K-1, 1042-S, 8805 and 8288-A withholding is not modeled: no facts.
+ * MANUAL EDIT: line 25c = W-2G box 4 and Schedule K-1 withholding (rounded sum)
+ * + Form 8959 line 24; blank when none has an amount
+ * (irs-1040-inst-2025::sec::line-25c-other-forms::b01). The K-1 amounts are
+ * Form 1041 box 13 code B, Form 1065 box 15 code O and Form 1120-S box 13 code O.
+ * 1042-S, 8805 and 8288-A withholding is not modeled: no facts.
  */
 export function line25c(form: Form, info: Form1040FilingInfo) {
   const medicare = form["form-8959.0.line.24_total_additional_medicare_tax_withholding"];
-  const w2g = roundDollars(info.w2gFederalWithholding);
-  return typeof medicare !== "number" && w2g === undefined ? undefined : sum(medicare, w2g);
+  const documents = roundDollars(
+    sumOrBlank(
+      info.w2gFederalWithholding,
+      ...(info.k1BackupWithholding ?? []).map(({ item }) => item.amount),
+    ),
+  );
+  return typeof medicare !== "number" && documents === undefined
+    ? undefined
+    : sum(medicare, documents);
 }
 
 export const line25d = (form: Form) => sum(form["line.25a"], form["line.25b"], form["line.25c"]);
 
 /*
- * MANUAL EDIT: line 26 = the 2025 estimated tax payments and the 2024
- * overpayment applied to 2025 (irs-1040-inst-2025::sec::line-26::b01); blank with none.
+ * MANUAL EDIT: line 26 = the 2025 estimated tax payments, a trust's for its
+ * beneficiary included (2210/payments.ts), and the 2024 overpayment applied to
+ * 2025 (irs-1040-inst-2025::sec::line-26::b01); blank with none.
  */
 export const line26 = (_: unknown, info: Form1040FilingInfo) => info.estimatedTaxPaid;
 

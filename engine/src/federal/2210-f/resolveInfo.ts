@@ -1,7 +1,6 @@
 import {
   ESTIMATED_TAX_KEYS,
   FARMER_ESTIMATED_TAX_KEYS,
-  getEstimatedTaxPaymentFacts,
   isWaiverRequest,
   PRIOR_YEAR_KEYS,
 } from "../../facts/index.js";
@@ -15,6 +14,7 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import { dayNumber } from "../2210/dates.js";
+import { estimatedTaxPayments } from "../2210/payments.js";
 import type { DatedPayment } from "../2210/penaltyWorksheet.js";
 import { farmerTest, MUST_FILE_2210F_KEY } from "./farmerTest.js";
 import type { Form2210FAnswers, Form2210FFilingInfo } from "./filingInfo.js";
@@ -112,7 +112,7 @@ function exceptionApplies(inputs: ResolverInputs): MustFileResolution | undefine
 function payments(inputs: ResolverInputs) {
   const byDueDate: number[] = [];
   const late: DatedPayment[] = [];
-  for (const fact of getEstimatedTaxPaymentFacts(inputs.facts)) {
+  for (const fact of estimatedTaxPayments(inputs)) {
     const day = dayNumber(fact.value.date);
     if (day === undefined) return undefined;
     if (day <= DUE_DATE) byDueDate.push(fact.value.amount);

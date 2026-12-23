@@ -36,6 +36,7 @@ import type { RentalProperty, ScheduleEFilingInfo } from "../schedule-e/filingIn
 import type { EicLineSlot } from "../schedule-eic/eicAnswers.js";
 import type { ScheduleJFilingInfo } from "../schedule-j/filingInfo.js";
 import type { ScheduleSEFilingInfo } from "../schedule-se/filingInfo.js";
+import type { K1WithholdingInfo } from "./requiredAttachments.js";
 
 /*
  * The Dependents table reads Schedule 8812's `dependents` slot. Line 27a reads
@@ -67,6 +68,7 @@ export interface Form1040FilingInfo
   extends
     BaseFilingInfo,
     EicLineSlot,
+    K1WithholdingInfo,
     Pick<Form2106FilingInfo, "form2106Totals" | "form2106TotalsGap">,
     Pick<Form3903FilingInfo, "movingReimbursementExcess" | "movingTotalsGap">,
     Pick<
@@ -136,7 +138,7 @@ export interface Form1040FilingInfo
   passThroughInterest?: Receipt;
   passThroughOrdinaryDividends?: Receipt;
   passThroughQualifiedDividends?: Receipt;
-  /** Line 2a: a K-1's tax-exempt interest (S corporation box 16 code A). */
+  /** Line 2a: a K-1's tax-exempt interest (S corporation box 16 code A, partnership box 18 code A, trust box 14 code A). */
   passThroughTaxExemptInterest?: Receipt;
   /** Lines 4a–4c. */
   iraDistributions?: IraLine;
