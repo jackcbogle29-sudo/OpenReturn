@@ -12,6 +12,7 @@ import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { prorateDollars, roundDollars, sum } from "../../money.js";
 import { overallOf, type PassiveActivity } from "../8582/activities.js";
 import { shareLosses } from "../8582/allocation.js";
+import { activityTypeOf } from "./activityType.js";
 import { withAmount } from "./basis.js";
 import type { PassThroughItem } from "./items.js";
 import {
@@ -77,7 +78,7 @@ export function passiveForSCorporation({ entity, items }: EntityItems): StageOut
   if (sorted.length === 0 && !carried) return passAll(items);
   const passive = businessIsPassive(entity.holding);
   if (passive === undefined) return { kind: "waiting", factKeys: [entity.holdingKey] };
-  const rental = sorted.some((item) => RENTAL_TYPES.includes(item.type));
+  const rental = sorted.some((item) => RENTAL_TYPES.includes(activityTypeOf(item) ?? item.type));
   const k1 = entity.k1;
   const severalActivities =
     (k1.form === "1065" || k1.form === "1120-S") && k1.moreThanOnePassiveActivity;

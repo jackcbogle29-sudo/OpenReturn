@@ -39,6 +39,8 @@ function entityFor(form: K1Form, row: BoxRow, amount: number | undefined): PassT
         amount,
         // Box 11 code B: the trust's statement says which Schedule A line it is for.
         ...(row.type === "termination_deduction" ? { kind: "real_estate_tax" } : {}),
+        // A section 1231 amount alone: the statement says whose it is.
+        ...(row.type === "net_section_1231_gain" ? { kind: "business" } : {}),
       },
     ],
     ...(row.type === "section_199a_information" ? { section199A: STATEMENT } : {}),
@@ -201,6 +203,7 @@ describe("the box tables", () => {
       "1120-S box 8a (net_long_term_capital_gain)",
       "1120-S box 8b (collectibles_gain)",
       "1120-S box 8c (unrecaptured_section_1250_gain)",
+      "1120-S box 9 (net_section_1231_gain)",
       "1120-S box 12 code A (charitable_contribution)",
       "1120-S box 12 code B (charitable_contribution)",
       "1120-S box 12 code C (charitable_contribution)",
@@ -240,6 +243,7 @@ describe("the box tables", () => {
       "1065 box 9a (net_long_term_capital_gain)",
       "1065 box 9b (collectibles_gain)",
       "1065 box 9c (unrecaptured_section_1250_gain)",
+      "1065 box 10 (net_section_1231_gain)",
       "1065 box 13 code A (charitable_contribution)",
       "1065 box 13 code B (charitable_contribution)",
       "1065 box 13 code C (charitable_contribution)",

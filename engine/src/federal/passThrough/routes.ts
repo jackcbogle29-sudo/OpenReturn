@@ -35,6 +35,8 @@ import type { ItemType } from "./itemTypes.js";
  * - form_1040_line_25c: backup withholding, with a copy of the K-1 attached;
  * - form_1040_line_26: estimated tax a trust paid for the beneficiary, which
  *   Form 2210 counts on January 15, 2026 (2210/payments.ts);
+ * - form_4797_line_2: a net section 1231 gain or loss, a line 2 row of its own
+ *   (4797/k1Section1231.ts);
  * - form_4952_line_4a: a trust's net investment income, for the part that line
  *   4a does not have yet (4952/otherIncome.ts);
  * - form_7203: an item that only moves the shareholder's basis (Form 7203);
@@ -91,6 +93,7 @@ export type Route =
   | "form_1040_line_2a"
   | "form_1040_line_25c"
   | "form_1040_line_26"
+  | "form_4797_line_2"
   | "form_4952_line_4a"
   | "form_7203"
   | "partner_basis"
@@ -131,6 +134,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     collectibles_gain: "schedule_d_line_18",
     // irs-1120sk1-inst-2025::sec::box-8c-unrecaptured-section-1250-gain::b01: the worksheet's line 5
     unrecaptured_section_1250_gain: "schedule_d_line_19",
+    // irs-1120sk1-inst-2025::sec::box-9-net-section-1231-gain-loss::b02: "in column (g) of Form 4797 ... line 2"
+    net_section_1231_gain: "form_4797_line_2",
     // irs-1120sk1-inst-2025::sec::box-12-other-deductions::b06: code A on Schedule A line 11
     charitable_contribution: "schedule_a_line_11",
     // irs-1120sk1-inst-2025::sec::box-16-items-affecting-shareholder-basis::b01: code A on Form 1040 line 2a
@@ -195,6 +200,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     collectibles_gain: "schedule_d_line_18",
     // irs-1065k1-inst-2025::sec::box-9c-unrecaptured-section-1250-gain::b01
     unrecaptured_section_1250_gain: "schedule_d_line_19",
+    // irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01: "in column (g) of Form 4797, line 2"
+    net_section_1231_gain: "form_4797_line_2",
     // irs-1065k1-inst-2025::sec::box-13-other-deductions::b01: code A on Schedule A line 11
     charitable_contribution: "schedule_a_line_11",
     // irs-1065k1-inst-2025::sec::box-18-tax-exempt-income-and::b01: code A on Form 1040 line 2a

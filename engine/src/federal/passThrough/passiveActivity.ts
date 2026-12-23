@@ -13,26 +13,29 @@ import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars, sum } from "../../money.js";
 import type { PassiveActivity } from "../8582/activities.js";
+import { activityTypeOf, isSection1231 } from "./activityType.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
-import { labelOf, RENTAL_TYPES, type ItemType } from "./itemTypes.js";
+import { labelOf, RENTAL_TYPES } from "./itemTypes.js";
 import type { EntityItems, StageOutcome } from "./limits.js";
 import { recharacterizationOf } from "./recharacterization.js";
 import { passAll, unsupportedFor } from "./stageHelpers.js";
 
-/* A trade or business item (boxes 1, 10, 11, 12 and 13's deductions). */
-const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
-  "ordinary_business_income",
-  "other_income",
-  "net_section_1231_gain",
-  "section_179_deduction",
-  "other_deduction",
-];
+/*
+ * The passive items with a place on Form 8582: the ones a Schedule E Part II
+ * column takes, and a section 1231 gain, which goes on Form 4797 in full. A
+ * passive section 1231 loss is allowed on Form 4797 only as Form 8582 allows it
+ * (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01).
+ */
+const isRouted = (item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  (isSection1231(item) && (item.amount ?? 0) > 0);
 
-/* The passive items a Schedule E Part II column takes; the others have no Form 8582 row here. */
-const ROUTED_PASSIVE_TYPES: ReadonlyArray<ItemType> = ["ordinary_business_income", ...RENTAL_TYPES];
-
-/* The activity a passive item belongs to: a trade or business, rental real estate, other rental. */
-const activityKindOf = (type: ItemType) => (BUSINESS_TYPES.includes(type) ? "business" : type);
+/* The items of a trade or business, and those of a rental. */
+const isBusinessItem = (item: PassThroughItem) =>
+  activityTypeOf(item) === "ordinary_business_income";
+const isRentalItem = (item: PassThroughItem) =>
+  RENTAL_TYPES.includes(activityTypeOf(item) ?? item.type);
 
 /* One K-1's passive activity: its Part V row and the items in it. */
 export interface PassiveK1Activity {
@@ -55,9 +58,7 @@ const hasAmount = (item: PassThroughItem) => (item.amount ?? 0) !== 0;
 function candidatesOf(entity: PassThroughEntity, items: PassThroughItem[]): PassThroughItem[] {
   const passiveBusiness = businessIsPassive(entity.holding) === true;
   return items.filter(
-    (item) =>
-      hasAmount(item) &&
-      (RENTAL_TYPES.includes(item.type) || (passiveBusiness && BUSINESS_TYPES.includes(item.type))),
+    (item) => hasAmount(item) && (isRentalItem(item) || (passiveBusiness && isBusinessItem(item))),
   );
 }
 
@@ -73,34 +74,45 @@ function passiveItemsOf(entity: PassThroughEntity, items: PassThroughItem[]): Pa
 const carriedPassiveLoss = (entity: PassThroughEntity) =>
   roundDollars(entity.holding?.carriedLosses?.passive ?? 0);
 
-/* The prior-year unallowed loss as an item of the activity's kind, from the K-1 box of its first item. */
+/* The prior-year unallowed loss as an item of the activity, from the K-1 box of its first item on Schedule E. */
 function carriedItem(
   entity: PassThroughEntity,
-  like: PassThroughItem,
+  passive: PassThroughItem[],
 ): PassThroughItem | undefined {
   const amount = carriedPassiveLoss(entity);
   if (amount <= 0) return undefined;
+  const like = passive.find((item) => !isSection1231(item)) ?? passive[0];
+  const type = activityTypeOf(like) ?? like.type;
   return {
     entityKey: entity.key,
-    type: like.type,
+    type,
     box: like.box,
     amount: -amount,
-    label: `${labelOf(like.type)}: passive loss carried from an earlier year`,
+    label: `${labelOf(type)}: passive loss carried from an earlier year`,
     fromPriorYear: true,
     passiveCarryover: true,
   };
 }
 
-/* Columns (a) and (b) of the row: this year's net, and the gain on an entire disposition apart. */
+/*
+ * Columns (a) and (b) of the row: this year's net on Schedule E, and apart from it
+ * the section 1231 gain on Form 4797 ("If an activity has net income on one form
+ * or schedule and a net loss on another form or schedule, report the net amounts
+ * separately", irs-8582-inst-2025::sec::part-iv-2::b02) and the gain on an entire
+ * disposition.
+ */
 function rowOf(entity: PassThroughEntity, passive: PassThroughItem[]): PassiveActivity {
-  const net = roundDollars(sum(...passive.map((item) => item.amount)));
+  const totalOf = (items: PassThroughItem[]) =>
+    roundDollars(sum(...items.map((item) => item.amount)));
+  const net = totalOf(passive.filter((item) => !isSection1231(item)));
+  const section1231 = totalOf(passive.filter(isSection1231));
   const gain = roundDollars(entity.holding?.gainOnDisposition ?? 0);
   return {
     factKey: entity.key,
     part: "part5",
     name: entity.name,
-    netIncome: Math.max(0, net) + Math.max(0, gain),
-    netLoss: Math.max(0, -net) + Math.max(0, -gain),
+    netIncome: Math.max(0, net) + Math.max(0, section1231) + Math.max(0, gain),
+    netLoss: Math.max(0, -net) + Math.max(0, -section1231) + Math.max(0, -gain),
     priorUnallowedLoss: Math.max(0, carriedPassiveLoss(entity)),
   };
 }
@@ -108,8 +120,8 @@ function rowOf(entity: PassThroughEntity, passive: PassThroughItem[]): PassiveAc
 /* The questions a K-1 with passive candidates waits on, or undefined when answered. */
 function missingAnswer(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
   const holding = entity.holding;
-  const business = items.some((item) => hasAmount(item) && BUSINESS_TYPES.includes(item.type));
-  const rental = items.some((item) => hasAmount(item) && RENTAL_TYPES.includes(item.type));
+  const business = items.some((item) => hasAmount(item) && isBusinessItem(item));
+  const rental = items.some((item) => hasAmount(item) && isRentalItem(item));
   const carried = carriedPassiveLoss(entity) > 0;
   if (holding === undefined) return true;
   if ((business || carried) && businessIsPassive(holding) === undefined) return true;
@@ -122,7 +134,10 @@ function missingAnswer(entity: PassThroughEntity, items: PassThroughItem[]): boo
  * participate (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16).
  */
 function activeParticipation(entity: PassThroughEntity, passive: PassThroughItem[]) {
-  if (!passive.some((item) => item.type === "net_rental_real_estate_income")) return false;
+  const realEstate = passive.some(
+    (item) => activityTypeOf(item) === "net_rental_real_estate_income",
+  );
+  if (!realEstate) return false;
   const k1 = entity.k1;
   if (k1.form === "1065" && k1.partnerType === "limited") return false;
   return entity.holding?.activelyParticipated;
@@ -137,10 +152,13 @@ function caseNotModeled(entity: PassThroughEntity, passive: PassThroughItem[]): 
   if (k1.form === "1065" && k1.moreThanOnePassiveActivity === true) {
     return "more than one passive activity (box 23) needs the partnership's statement of each activity, which is not modeled.";
   }
-  if (new Set(passive.map((item) => activityKindOf(item.type))).size > 1) {
+  if (new Set(passive.map(activityTypeOf)).size > 1) {
     return "a trade or business and a rental, or two kinds of rental, are separate passive activities that the K-1 does not split, which is not modeled.";
   }
-  const unrouted = passive.filter((item) => !ROUTED_PASSIVE_TYPES.includes(item.type));
+  const unrouted = passive.filter((item) => !isRouted(item));
+  if (unrouted.some(isSection1231)) {
+    return "a passive section 1231 loss goes through Form 8582 before Form 4797 line 2 (irs-4797-inst-2025::sec::passive-loss-limitations::b01), which is not modeled for a K-1.";
+  }
   if (unrouted.length > 0) {
     return "a passive item other than ordinary business or rental income (loss) has no Form 8582 row in the engine.";
   }
@@ -177,18 +195,12 @@ export function isPassiveItem(entity: PassThroughEntity, item: PassThroughItem):
 /* A partnership K-1's passive stage before Form 8582: an outcome, or its activity for the form. */
 export function sortPartnership({ entity, items }: EntityItems): SortedPartnership {
   const outcome = (value: StageOutcome): SortedPartnership => ({ kind: "outcome", outcome: value });
-  const candidates = items.filter(
-    (item) =>
-      hasAmount(item) && (RENTAL_TYPES.includes(item.type) || BUSINESS_TYPES.includes(item.type)),
-  );
+  const candidates = items.filter((item) => hasAmount(item) && activityTypeOf(item) !== undefined);
   if (candidates.length === 0 && carriedPassiveLoss(entity) === 0) return outcome(passAll(items));
   if (missingAnswer(entity, items)) {
     return outcome({ kind: "waiting", factKeys: [entity.holdingKey] });
   }
-  if (
-    candidates.some((item) => RENTAL_TYPES.includes(item.type)) &&
-    entity.holding?.realEstateProfessional === true
-  ) {
+  if (candidates.some(isRentalItem) && entity.holding?.realEstateProfessional === true) {
     return outcome(
       unsupportedFor(
         entity,
@@ -248,7 +260,7 @@ function activityOrDisposition(
   if (disposed && entity.holding?.gainOnDisposition === undefined) {
     return { kind: "outcome", outcome: { kind: "waiting", factKeys: [entity.holdingKey] } };
   }
-  const carried = carriedItem(entity, passive[0]);
+  const carried = carriedItem(entity, passive);
   const nonpassive = items.filter((item) => !passive.includes(item));
   if (releasedOnDisposition(entity, items)) {
     return {

@@ -11,100 +11,31 @@ import { describe, expect, it } from "vitest";
 import {
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
   INVESTMENT_INTEREST_KEYS,
-  isK1FactKey,
-  isK1HoldingFactKey,
-  isW2FactKey,
-  makeK1HoldingFactKey,
   makeMiscIncomeFactKey,
-  makePartnershipK1FactKey,
   makeRentalFactKey,
-  makeSCorporationK1FactKey,
   RENTAL_KEYS,
   type K1Box,
-  type K1HoldingFactValue,
   type PartnershipK1FactValue,
   type RentalFactValue,
-  type W2FactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { FOREIGN_PARTNERSHIP_1099_OVERLAP_GAP } from "../../../../src/federal/passThrough/foreign1099Overlap.js";
 import { itemsOf, type PassThroughEntity } from "../../../../src/federal/passThrough/items.js";
 import { k1RoyaltyExpenses } from "../../../../src/federal/passThrough/royalties.js";
-import { scenarioHarness } from "../../../helpers/scenarioHarness.js";
-import { cadsuaneScenario as base } from "../../../scenarios/synthetic/cadsuane/index.js";
+import {
+  decisionsWith,
+  evaluateK1s,
+  limitedPartner,
+  LP_HOLDING_KEY,
+  LP_KEY,
+  row,
+  shareholder,
+} from "./k1Return.js";
 
-const harness = scenarioHarness(base);
-const { row } = harness;
-
-const own = base.facts
-  .filter(({ key }) => !isK1FactKey(key) && !isK1HoldingFactKey(key))
-  .map((fact) =>
-    isW2FactKey(fact.key)
-      ? { ...fact, value: { ...(fact.value as W2FactValue), box1: 400000, box5: 400000 } }
-      : fact,
-  );
-
-const LP_KEY = makePartnershipK1FactKey("fund");
-const LP_HOLDING_KEY = makeK1HoldingFactKey("fund");
-
-/* A limited partner, all at risk, with $50,000 of basis at the start. */
-function limitedPartner(
-  boxes: K1Box[],
-  holding: Partial<K1HoldingFactValue> = {},
-  k1: Partial<PartnershipK1FactValue> = {},
-): TaxFactRow[] {
-  return [
-    row("k1", LP_KEY, {
-      form: "1065",
-      entityName: "Harbor Royalty Fund LP",
-      entityEin: "00-0008201",
-      partnerType: "limited",
-      boxes,
-      ...k1,
-    }),
-    row("k1", LP_HOLDING_KEY, {
-      owner: "taxpayer",
-      materiallyParticipated: false,
-      netIncomeSource: "none",
-      allInvestmentAtRisk: true,
-      partnershipBasisAtStart: 50000,
-      ...holding,
-    }),
-  ];
-}
-
-const S_KEY = makeSCorporationK1FactKey("press");
-
-function shareholder(boxes: K1Box[], holding: Partial<K1HoldingFactValue> = {}): TaxFactRow[] {
-  return [
-    row("k1", S_KEY, {
-      form: "1120-S",
-      entityName: "Dockside Press, Inc.",
-      entityEin: "00-0008202",
-      sharesAtStart: 100,
-      sharesAtEnd: 100,
-      boxes,
-    }),
-    row("k1", makeK1HoldingFactKey("press"), {
-      owner: "taxpayer",
-      materiallyParticipated: true,
-      allInvestmentAtRisk: true,
-      stockBasisAtStart: 20000,
-      ...holding,
-    }),
-  ];
-}
-
-const evaluate = (facts: TaxFactRow[], decisions = base.decisions) =>
-  harness.evaluate([...own, ...facts], decisions);
-type Run = ReturnType<typeof evaluate>;
-
-const partI = (run: Run, line: string) => run.value("schedule-e", `0.line.${line}`);
-const gapOf = (run: Run, formId: string, line: string) => {
-  const result = run.field(formId, line);
-  return result?.ok === false && result.unsupported === true ? result.reason : undefined;
-};
-const partIGap = (run: Run, line: string) => gapOf(run, "schedule-e", `0.line.${line}`);
+const partI = (run: ReturnType<typeof evaluateK1s>, line: string) =>
+  run.value("schedule-e", `0.line.${line}`);
+const partIGap = (run: ReturnType<typeof evaluateK1s>, line: string) =>
+  run.gapOf("schedule-e", `0.line.${line}`);
 const LINE_41 = "1.line.41_total_income_or_loss";
 
 const ROYALTIES: K1Box = { box: "7", amount: 12000 };
@@ -113,7 +44,7 @@ const INTEREST: K1Box = { box: "5", amount: 3000 };
 
 describe("an S corporation's box 6 (example A)", () => {
   it("is a royalty column next to the shareholder's box 1 on line 28", () => {
-    const run = evaluate(
+    const run = evaluateK1s(
       shareholder([
         { box: "1", amount: 4200 },
         { box: "6", amount: 600 },
@@ -135,7 +66,7 @@ describe("an S corporation's box 6 (example A)", () => {
   });
 
   it("with box 12 code I above the royalties, line 25 takes the loss", () => {
-    const run = evaluate(
+    const run = evaluateK1s(
       shareholder([
         { box: "6", amount: 600 },
         { box: "12", code: "I", amount: 900 },
@@ -160,10 +91,10 @@ describe("a partnership's box 7 with code I (example B)", () => {
     row("charitable", "charitable.cash", 30000),
     row("charitable", "charitable.all_to_fifty_percent_organizations", true),
   ];
-  const itemized = harness.decisionsWith("decisions.itemize_vs_standard", "itemized");
+  const itemized = decisionsWith("decisions.itemize_vs_standard", "itemized");
 
   it("goes to Schedule E, Form 4952 and Form 8960", () => {
-    const run = evaluate(
+    const run = evaluateK1s(
       [...limitedPartner([INTEREST, ROYALTIES, EXPENSES]), ...investing],
       itemized,
     );
@@ -195,7 +126,7 @@ describe("a partnership's box 7 with code I (example B)", () => {
 
   it("the basis limit cuts code I before line 19", () => {
     // Basis: 0 + 3,000 + 12,000 − 14,000 distributed = 1,000 for the 2,000 of code I.
-    const run = evaluate(
+    const run = evaluateK1s(
       limitedPartner([INTEREST, ROYALTIES, EXPENSES, { box: "19", code: "A", amount: 14000 }], {
         partnershipBasisAtStart: 0,
       }),
@@ -207,7 +138,7 @@ describe("a partnership's box 7 with code I (example B)", () => {
   });
 
   it("code I with no basis left and no royalty has no column", () => {
-    const run = evaluate(
+    const run = evaluateK1s(
       limitedPartner([INTEREST, EXPENSES, { box: "19", code: "A", amount: 3000 }], {
         partnershipBasisAtStart: 0,
       }),
@@ -220,7 +151,7 @@ describe("a partnership's box 7 with code I (example B)", () => {
 
 describe("oil and gas depletion that nobody figured", () => {
   it("box 20 code T: lines 4 and 19 print, and the net is a gap that names the question", () => {
-    const run = evaluate(limitedPartner([ROYALTIES, EXPENSES, { box: "20", code: "T" }]));
+    const run = evaluateK1s(limitedPartner([ROYALTIES, EXPENSES, { box: "20", code: "T" }]));
     expect(partI(run, "4_royalties_received_a")).toBe(12000);
     expect(partI(run, "19_other_a")).toBe(2000);
     for (const line of [
@@ -231,12 +162,12 @@ describe("oil and gas depletion that nobody figured", () => {
       expect(partIGap(run, line)).toMatch(/box 20 code T.*depletion deduction for each property/);
     }
     expect(partI(run, "26_total_income_or_loss")).toBeUndefined();
-    expect(gapOf(run, "schedule-e", LINE_41)).toMatch(/oil and gas depletion/);
+    expect(run.gapOf("schedule-e", LINE_41)).toMatch(/oil and gas depletion/);
     expect(run.value("form-1040", "line.11a")).toBeUndefined();
   });
 
   it("box 17 code R on an S corporation's K-1", () => {
-    const run = evaluate(
+    const run = evaluateK1s(
       shareholder([
         { box: "6", amount: 600 },
         { box: "17", code: "R" },
@@ -248,20 +179,20 @@ describe("oil and gas depletion that nobody figured", () => {
   });
 
   it("holds a K-1 with business income and no royalty too", () => {
-    const run = evaluate(
+    const run = evaluateK1s(
       shareholder([
         { box: "1", amount: 4200 },
         { box: "17", code: "R", amount: 900 },
       ]),
     );
-    expect(gapOf(run, "schedule-e", LINE_41)).toMatch(/box 17 code R/);
+    expect(run.gapOf("schedule-e", LINE_41)).toMatch(/box 17 code R/);
     expect(run.value("form-1040", "line.11a")).toBeUndefined();
   });
 });
 
 describe("a royalty amount that is not known", () => {
   it("a royalty printed STMT waits on the K-1", () => {
-    const run = evaluate(limitedPartner([{ box: "7" }]));
+    const run = evaluateK1s(limitedPartner([{ box: "7" }]));
     expect(partI(run, "4_royalties_received_a")).toBeUndefined();
     expect(run.missingOf("schedule-e")).toContain(LP_KEY);
     expect(partI(run, "26_total_income_or_loss")).toBeUndefined();
@@ -269,9 +200,9 @@ describe("a royalty amount that is not known", () => {
   });
 
   it("a royalty below 0 is a gap on its line", () => {
-    const run = evaluate(limitedPartner([{ box: "7", amount: -500 }]));
+    const run = evaluateK1s(limitedPartner([{ box: "7", amount: -500 }]));
     expect(partIGap(run, "4_royalties_received_a")).toMatch(/royalties \(box 7\) is below 0/);
-    expect(gapOf(run, "schedule-e", LINE_41)).toMatch(/below 0/);
+    expect(run.gapOf("schedule-e", LINE_41)).toMatch(/below 0/);
     expect(run.value("form-1040", "line.11a")).toBeUndefined();
   });
 
@@ -295,8 +226,8 @@ describe("a royalty amount that is not known", () => {
       row("rental", RENTAL_KEYS.paymentsRequire1099, false),
     ];
     const answered = (overlap: boolean) =>
-      evaluate([...facts, row("k1", FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY, overlap)]);
-    const asked = evaluate(facts);
+      evaluateK1s([...facts, row("k1", FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY, overlap)]);
+    const asked = evaluateK1s(facts);
     expect(partI(asked, "4_royalties_received_b")).toBeUndefined();
     expect(asked.missingOf("form-1040")).toContain(FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY);
     expect(asked.value("form-1040", "line.11a")).toBeUndefined();
@@ -319,7 +250,7 @@ describe("the columns", () => {
         qualifiedBusiness: false,
         tradeOrBusiness: false,
       });
-    const run = evaluate([
+    const run = evaluateK1s([
       property("one", 100),
       property("two", 200),
       property("three", 300),

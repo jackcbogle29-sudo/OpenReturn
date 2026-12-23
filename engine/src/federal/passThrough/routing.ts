@@ -9,6 +9,8 @@
 
 import { section199AStatementsOf } from "../../facts/index.js";
 import { scheduleK3Of } from "../../facts/kinds/scheduleK1.js";
+import { section1231WithoutActivity } from "./activityType.js";
+import { carriedAtRiskItems } from "./atRisk.js";
 import { depletionReason, isOilAndGasDepletion } from "./depletion.js";
 import {
   describeItem,
@@ -101,6 +103,14 @@ export function negativeRoyaltyReason(entity: PassThroughEntity): string | undef
   return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0; Schedule E line 4 takes no negative royalty, and the engine does not place it.`;
 }
 
+/* A section 1231 amount whose activity nobody can tell: passive or not decides its lines (activityType.ts). */
+function section1231Reason(entity: PassThroughEntity): string | undefined {
+  const carried = [...entity.priorYearItems, ...carriedAtRiskItems(entity)];
+  const open = section1231WithoutActivity(entity, carried);
+  if (open.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${open.map(describeItem).join(", ")}: whether it is from the entity's trade or business, its rental real estate or another rental is not known, so the passive rules cannot place it.`;
+}
+
 /*
  * A Form 8082 notice reports items of this K-1 differently from the K-1 as
  * received. The return must use the owner's amounts and treatment
@@ -159,6 +169,7 @@ export function routeEntities(
       scheduleK3Reason(entity),
       partIIILossReason(entity),
       negativeRoyaltyReason(entity),
+      section1231Reason(entity),
       treatedAsPaidReason(entity),
       reportedDifferentlyReason(entity),
     ]);

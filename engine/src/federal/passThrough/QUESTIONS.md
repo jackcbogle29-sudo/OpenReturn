@@ -355,9 +355,9 @@ Each question has its source and the default the code uses now.
     business and a rental are separate activities, and so are rental real
     estate and other rentals. Default: box 23 checked, or passive items of two
     kinds on one K-1, is unsupported. A publicly traded partnership is figured
-    apart from Form 8582 (::b10): unsupported. Only box 1, 2 and 3 items can be
-    in the activity; another passive item (box 10, 11, 12 or 13) is
-    unsupported. A carried passive loss with no passive item this year (a
+    apart from Form 8582 (::b10): unsupported. Only box 1, 2 and 3 items and a
+    section 1231 gain can be in the activity; another passive item (a box 10
+    loss, box 11, 12 or 13) is unsupported. A carried passive loss with no passive item this year (a
     former passive activity, or one whose kind is not known) is unsupported.
 36. **A basis loss and the passive limit.** The limits apply in order
     (irs-1040se-inst-2025::sec::special-rules-that-limit-losses::b02: "After
@@ -386,7 +386,7 @@ Each question has its source and the default the code uses now.
     of line 6 stay in the code but are not reached: with a K-1, a line 6 that
     is used is a gap (item 43).
 39. **Partnership items with no route.** Box 20 codes A and B are Form 4952
-    amounts. Boxes 10, 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
+    amounts. Boxes 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
     unrouted, each a named gap on Schedule E line 41, as the business-tax
     depth rule asks.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
@@ -551,3 +551,12 @@ Each question has its source and the default the code uses now.
     where the K-1 gives it
     (irs-1065k1-inst-2025::sec::box-20-other-information::b12).
     Leaving out a deduction nobody reported makes income higher, not lower.
+53. **Which activity a section 1231 amount is from.** "If the partnership had net
+    section 1231 gain (loss) from more than one activity, it'll attach a
+    statement" (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01);
+    with one activity the K-1 says nothing more. Default: the K-1's only one of
+    boxes 1, 2 and 3 (`activityType.ts`). With two of them the K-1 fact is asked
+    for the box's `kind`. With none it is asked only of an owner who works in the
+    business or is a real estate professional: for any other the amount is passive
+    either way. A section 1231 loss carried from an earlier year has no kind on
+    the holding, so where the kind decides it is a gap.

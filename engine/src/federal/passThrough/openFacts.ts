@@ -1,12 +1,13 @@
 /*
  * The facts a K-1 waits on before its first loss limit (limits.ts): an amount
- * the K-1 prints only as "STMT", and the recorded sale of an interest the
- * owner disposed of. Each would otherwise be read as 0, or left out, with no
+ * the K-1 prints only as "STMT", the activity of a section 1231 amount, and the
+ * recorded sale of an interest the owner disposed of. Each would otherwise be read as 0, or left out, with no
  * question to the owner.
  */
 
 import type { K1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars } from "../../money.js";
+import { section1231KindMissing } from "./activityType.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { routeOf, type Route } from "./routes.js";
 
@@ -64,10 +65,14 @@ function saleMissing(entity: PassThroughEntity): boolean {
   return entity.form !== "1041" && holding.disposedToSpouse !== true;
 }
 
-/* The K-1's open facts, each once: the K-1 for a missing amount, the holding for the sale. */
+/* The K-1 does not say an amount, or which activity a section 1231 amount is from (activityType.ts). */
+const statementUnread = (entity: PassThroughEntity): boolean =>
+  entity.items.some((item) => amountMissing(entity.form, item)) || section1231KindMissing(entity);
+
+/* The K-1's open facts, each once: the K-1 for its statement, the holding for the sale. */
 export function openFactsOf(entity: PassThroughEntity): string[] {
   return [
-    ...(entity.items.some((item) => amountMissing(entity.form, item)) ? [entity.key] : []),
+    ...(statementUnread(entity) ? [entity.key] : []),
     ...(saleMissing(entity) ? [entity.holdingKey] : []),
   ];
 }

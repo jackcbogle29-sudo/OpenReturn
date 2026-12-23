@@ -47,6 +47,7 @@ import {
 } from "../../facts/kinds/stockBasisAnswers.js";
 import { recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
+import { activityTypeOf, isSection1231, withSection1231Kind } from "./activityType.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
 import { FOREIGN_PARTNERSHIP_BOXES } from "./foreignPartnershipBoxes.js";
 import { isPortfolio, labelOf, RENTAL_TYPES, roleOf, type ItemType } from "./itemTypes.js";
@@ -297,7 +298,8 @@ export const atRiskCarriedItemsOf = (
 
 /*
  * Each box with an amount other than 0 is an item; a box with no amount
- * (STMT) is an item too, since it says a statement exists. A section 199A
+ * (STMT) is an item too, since it says a statement exists. A section 1231
+ * amount takes the K-1's only activity (activityType.ts). A section 199A
  * statement adds its box's item when the boxes do not list it.
  */
 export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
@@ -320,9 +322,10 @@ export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
     });
   const statement = STATEMENT_BOXES[k1.form];
   const listed = items.some((item) => item.box === statement.box && item.code === statement.code);
-  if (section199AStatementsOf(k1).length === 0 || listed) return items;
+  const known = withSection1231Kind(items, items);
+  if (section199AStatementsOf(k1).length === 0 || listed) return known;
   const row = rowFor(table, statement.box, statement.code);
-  return [...items, { entityKey: key, type: row.type, label: row.label, ...statement }];
+  return [...known, { entityKey: key, type: row.type, label: row.label, ...statement }];
 }
 
 const sameBox = (row: K1Box, reported: K1BoxAsReported) =>
@@ -402,6 +405,7 @@ export function passThroughEntitiesOnReturn(
     const holdingKey = makeK1HoldingFactKey(k1EntityIdOf(key) ?? key);
     const holding = holdings.get(holdingKey);
     const reported = k1AsReported(value, different.get(key));
+    const items = itemsOf(key, reported.k1);
     return {
       key,
       holdingKey,
@@ -410,8 +414,8 @@ export function passThroughEntitiesOnReturn(
       ein: value.entityEin,
       k1: value,
       holding,
-      items: itemsOf(key, reported.k1),
-      priorYearItems: priorYearItemsOf(key, holding, value.form),
+      items,
+      priorYearItems: withSection1231Kind(priorYearItemsOf(key, holding, value.form), items),
       atRisk: atRisk.get(makeAtRiskFactKey(key)),
       excessBusinessInterestCarryforward: partnershipCarryforwardOf(facts, key),
       excessBusinessInterestPartnershipExempt: partnershipExemptOf(facts, key),
@@ -482,9 +486,16 @@ export function passThroughIncomeUpperBound(facts: ReadonlyArray<FactRow>): numb
   return sum(...perK1);
 }
 
+/* Boxes 1 to 3 of a partnership's or an S corporation's K-1 and its section 1231 amount; a trust's boxes 6 to 8. */
+const isActivityIncome = (item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  isSection1231(item);
+
 /*
- * Income from a passive activity: every rental, and a trade or business the
- * owner does not materially participate in (irs-8960-inst-2025::sec::passive-activity::b01).
+ * Income from a passive activity, a section 1231 gain among it: every rental, and a
+ * trade or business the owner does not materially participate in
+ * (irs-8960-inst-2025::sec::passive-activity::b01).
  * A trust's business and rental income goes in Schedule E Part III column (d),
  * passive income (QUESTIONS.md item 16), so a trust K-1's is passive too.
  */
@@ -493,8 +504,8 @@ function isPassiveActivityIncome(
   holding: K1HoldingFactValue | undefined,
   item: PassThroughItem,
 ): boolean {
-  if (RENTAL_TYPES.includes(item.type)) return true;
-  if (item.type !== "ordinary_business_income") return false;
+  if (!isActivityIncome(item)) return false;
+  if (RENTAL_TYPES.includes(activityTypeOf(item) ?? item.type)) return true;
   return form === "1041" || businessIsPassive(holding) === true;
 }
 
@@ -504,7 +515,7 @@ function isPassiveActivityIncome(
  * (usc-26-2025::sec::s1411::c-2, (B)).
  */
 const isTradingIncome = (holding: K1HoldingFactValue | undefined, item: PassThroughItem) =>
-  holding?.tradesFinancialInstruments === true && item.type === "ordinary_business_income";
+  holding?.tradesFinancialInstruments === true && isActivityIncome(item);
 
 /*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio

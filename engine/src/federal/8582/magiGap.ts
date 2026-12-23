@@ -7,7 +7,7 @@
  * builds line 6 from AGI's parts and does not yet count every K-1 amount the
  * way irs-8582-inst-2025::sec::line-6::b01 asks (QUESTIONS.md item 43), and it
  * reads Schedule 1 line 4 and Form 1040 line 7a, which carry a passive rental's
- * Form 4797 amount that line 6 leaves out (irs-pub-925-2025::sec::rental-activities::b10).
+ * (or a passive K-1's) Form 4797 amount that line 6 leaves out (irs-pub-925-2025::sec::rental-activities::b10).
  * So line 6, the lines that read it (7 to 9, 11, Parts VI to IX) and Schedule
  * E's allowed rental loss are this gap rather than an amount from a blank. A
  * return with neither, or with no Part IV loss, is unchanged. The name stays
@@ -16,6 +16,7 @@
 
 import { numberOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
+import { isActivityOfK1 } from "../passThrough/activityType.js";
 import type { FieldReader } from "./allocation.js";
 
 export const MAGI_WITH_K1_GAP =
@@ -28,6 +29,7 @@ export const MAGI_WITH_FORM_4797_GAP =
 export interface MagiGapInfo {
   passThroughEntities?: ReadonlyArray<unknown>;
   rentalProperties?: ReadonlyArray<{ factKey: string; passive?: boolean }>;
+  passiveK1Activities?: { rows: ReadonlyArray<{ factKey: string }> };
   form4797Activities?: {
     amounts: ReadonlyArray<{ key: string; total: number }>;
     section1231?: ReadonlyArray<{ key: string; amount: number }>;
@@ -37,22 +39,25 @@ export interface MagiGapInfo {
 }
 
 /*
- * A passive rental on the return with a Form 4797 gain or loss (4797/activities.ts):
- * a total, or a Part I amount that a Part II amount offsets. Form 4797 takes such
- * a rental's allowed loss from Parts VII to IX (4797/passiveLimit.ts), which read
- * line 9, so line 6 must not read Schedule 1 line 4 then.
+ * A passive rental or K-1 on the return with a Form 4797 gain or loss
+ * (4797/activities.ts): a total, or a Part I amount that a Part II amount offsets.
+ * Form 4797 takes such a rental's allowed loss from Parts VII to IX
+ * (4797/passiveLimit.ts), which read line 9, so line 6 must not read Schedule 1
+ * line 4 then.
  */
 function passiveForm4797Amount(info: MagiGapInfo): boolean {
-  const passive = new Set(
-    (info.rentalProperties ?? []).flatMap((property) =>
-      property.passive === true ? [property.factKey] : [],
-    ),
-  );
+  const passive = [
+    ...(info.rentalProperties ?? []).filter((property) => property.passive === true),
+    ...(info.passiveK1Activities?.rows ?? []),
+  ].map((activity) => activity.factKey);
   const activities = info.form4797Activities;
   return [
     ...(activities?.amounts ?? []).map((entry) => ({ key: entry.key, amount: entry.total })),
     ...(activities?.section1231 ?? []),
-  ].some((entry) => entry.amount !== 0 && passive.has(entry.key));
+  ].some(
+    ({ key, amount }) =>
+      amount !== 0 && passive.some((each) => key === each || isActivityOfK1(key, each)),
+  );
 }
 
 /* The gap, or undefined when line 6 is not needed or the return has neither case. */

@@ -2,6 +2,7 @@ import type { FormAccessor } from "../../defineForm.js";
 import type { K1NetIncomeSource } from "../../facts/index.js";
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
+import { activityTypeOf, isSection1231, k1ActivityKey } from "../passThrough/activityType.js";
 import {
   describeItem,
   type PassThroughEntity,
@@ -121,19 +122,43 @@ const OUT_OF_NII_SOURCES: ReadonlyArray<K1NetIncomeSource> = [
 function recharacterizedOutOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
   const source = entity.holding?.netIncomeSource;
   if (source === undefined || !OUT_OF_NII_SOURCES.includes(source)) return false;
-  const activityItem = item.type === "ordinary_business_income" || RENTAL_TYPES.includes(item.type);
-  return activityItem && !isPassiveItem(entity, item);
+  return isActivityAmount(item) && !isPassiveItem(entity, item);
 }
 
-/* A K-1 item that line 4b takes out of NII whatever the K-1's self-employment earnings. */
+/* The net amount of a business or rental (boxes 1 to 3), or its section 1231 gain or loss. */
+const isActivityAmount = (item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  isSection1231(item);
+
+/*
+ * A K-1 item of a nonpassive section 162 trade or business, whatever the K-1's
+ * self-employment earnings: line 4b takes its income or loss out of NII, and line
+ * 5b its section 1231 gain or loss (nonpassiveK1Sales).
+ */
 function outOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (entity.holding?.tradesFinancialInstruments === true || item.passiveCarryover === true) {
     return false;
   }
   const business =
-    entity.holding?.materiallyParticipated === true && item.type === "ordinary_business_income";
+    entity.holding?.materiallyParticipated === true &&
+    isActivityAmount(item) &&
+    activityTypeOf(item) === "ordinary_business_income";
   return business || recharacterizedOutOfNii(entity, item);
 }
+
+/*
+ * The K-1 activities whose section 1231 amount line 5b takes out: "Gain or loss
+ * from the sale of property held in a non-section 1411 trade or business"
+ * (irs-8960-inst-2025::sec::line-5b-net-gain-or-loss-from-disposition-of::b01),
+ * by their names on Form 4797 (4797/k1Section1231.ts).
+ */
+export const nonpassiveK1Sales = (receipt: Receipt): string[] =>
+  receipt.kind === "received"
+    ? receipt.items
+        .filter(({ entity, item }) => outOfNii(entity, item))
+        .map(({ entity, item }) => k1ActivityKey(entity, item))
+    : [];
 
 /* What line 4b does with a K-1 item that line 4a took in: "unknown" is the gap. */
 type Place = "in" | "out" | "unknown";

@@ -92,6 +92,7 @@ const installmentRow = (amount: number): SaleRow => ({
 });
 
 export interface Form4797Inputs {
+  /* The sales, and each K-1's section 1231 amount as a line 2 row. */
   properties: PlacedProperty[];
   installment?: InstallmentAmounts;
   /* Box 2 of each Form 1099-S the sales name, each form once. */
@@ -111,10 +112,11 @@ export interface Form4797Inputs {
    */
   casualty?: CasualtyAmounts;
   /*
-   * Form 6198 waits on a business's amounts at risk (atRiskLimit.ts): lines 4,
-   * 7–12, 15, 17 and 18b wait, as for a Form 6252 amount.
+   * Form 6198 waits on a business's amounts at risk (atRiskLimit.ts), or a K-1
+   * with a section 1231 amount waits (k1Section1231.ts): lines 4, 7–12, 15, 17 and
+   * 18b wait, as for a Form 6252 amount.
    */
-  atRiskWaits?: boolean;
+  limitWaits?: boolean;
 }
 
 export interface CasualtyAmounts {
@@ -263,7 +265,7 @@ export function form4797Lines(inputs: Form4797Inputs): Form4797Lines {
   const summary = partIIISummary(partIIIColumns);
   const line6 = positiveOrBlank(summary.line32);
   const casualty = casualtyLines(inputs.casualty);
-  const waits = installment?.waits === true || casualty.waits || inputs.atRiskWaits === true;
+  const waits = installment?.waits === true || casualty.waits || inputs.limitWaits === true;
   const line4 = waits ? undefined : totalOrBlank(installment?.line4);
   const { line5, line16 } = inputs.likeKindExchanges ?? {};
   const { line3, line14 } = casualty;

@@ -20,6 +20,7 @@
 import type { K1NetIncomeSource } from "../../facts/index.js";
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars, sum } from "../../money.js";
+import { activityTypeOf } from "./activityType.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { RENTAL_TYPES } from "./itemTypes.js";
 
@@ -54,10 +55,6 @@ const SPLIT_GAP =
 const mismatchGap = (source: K1NetIncomeSource, rental: boolean) =>
   `the net income source "${source}" belongs to ${rental ? "a trade or business" : "a rental"}, and this K-1's passive activity is ${rental ? "a rental" : "a trade or business"}: the answer does not fit the K-1.`;
 
-/* One activity: every candidate a rental of one kind, or every one a business item. */
-const kindOf = (item: PassThroughItem) =>
-  RENTAL_TYPES.includes(item.type) ? item.type : "business";
-
 /*
  * Whether the K-1's passive candidates (passiveActivity.ts: the rentals, and
  * the business items of a partner who did not materially participate) are
@@ -70,7 +67,7 @@ export function recharacterizationOf(
   candidates: ReadonlyArray<PassThroughItem>,
 ): Recharacterization {
   if (!isPartnershipK1Form(entity.form) || candidates.length === 0) return PASSIVE;
-  if (new Set(candidates.map(kindOf)).size > 1) return PASSIVE;
+  if (new Set(candidates.map(activityTypeOf)).size > 1) return PASSIVE;
   const holding = entity.holding;
   const carried = roundDollars(holding?.carriedLosses?.passive ?? 0);
   const gain = holding?.disposedOfEntirely === true ? roundDollars(holding.gainOnDisposition) : 0;
@@ -80,7 +77,7 @@ export function recharacterizationOf(
   if (source === undefined) return { kind: "waiting" };
   if (source === "none") return PASSIVE;
   if (source === "equity_financed_lending") return { kind: "unsupported", reason: LENDING_GAP };
-  const rental = RENTAL_TYPES.includes(candidates[0].type);
+  const rental = RENTAL_TYPES.includes(activityTypeOf(candidates[0]) ?? candidates[0].type);
   const fits = rental ? RENTAL_SOURCES.includes(source) : BUSINESS_SOURCES.includes(source);
   if (!fits) return { kind: "unsupported", reason: mismatchGap(source, rental) };
   if (carried > 0 || (gain ?? 0) !== 0) return { kind: "unsupported", reason: SPLIT_GAP };

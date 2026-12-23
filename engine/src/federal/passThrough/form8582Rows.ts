@@ -15,8 +15,9 @@ import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars } from "../../money.js";
 import type { PassiveActivity, PassiveK1Activities } from "../8582/activities.js";
+import { activityTypeOf } from "./activityType.js";
 import { entityTitle, type PassThroughEntity, type PassThroughItem } from "./items.js";
-import { RENTAL_TYPES, type ItemType } from "./itemTypes.js";
+import { RENTAL_TYPES } from "./itemTypes.js";
 import {
   applyLossLimits,
   LIMIT_STAGES,
@@ -37,23 +38,15 @@ export interface OtherPassiveActivities {
   withDeductionsKeys: string[];
 }
 
-/* A trade or business item (boxes 1 and the business boxes after it). */
-const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
-  "ordinary_business_income",
-  "other_income",
-  "net_section_1231_gain",
-  "section_179_deduction",
-  "other_deduction",
-];
-
 const carriedPassive = (entity: PassThroughEntity) =>
   (entity.holding?.carriedLosses?.passive ?? 0) > 0;
 
 /* A business or rental item that is or may be passive for this owner; one with no amount yet (STMT) counts. */
 function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (item.amount === 0) return false;
-  if (RENTAL_TYPES.includes(item.type)) return true;
-  if (!BUSINESS_TYPES.includes(item.type)) return false;
+  const type = activityTypeOf(item);
+  if (type === undefined) return false;
+  if (RENTAL_TYPES.includes(type)) return true;
   return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
 }
 

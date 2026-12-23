@@ -11,7 +11,8 @@
  *
  * A Schedule C business with line G "Yes" is a nonpassive section 162 trade or
  * business, as on line 4b (line-4b-adjustment-for-net-income-or-loss::b01), so
- * its sales come out. A passive business's, a rental's and a sale with no
+ * its sales come out, and so does the section 1231 amount of a K-1's nonpassive
+ * business (lines.ts nonpassiveK1Sales). A passive business's, a rental's and a sale with no
  * business's gain stays in NII. A rental that line 4b takes out as a
  * nonpassive trade or business is a gap: its sale is not modeled. Line 2(d)
  * takes a Form 6252 business sale's gain (form6252Line5b), and line 2(e) the
