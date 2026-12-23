@@ -64,7 +64,10 @@ export interface Form6251FilingInfo
   itemizesDeductions?: boolean;
   /** Line 2c: last year's AMT Form 4952 line 7 (investment_interest.amt_disallowed_carryover). */
   amtDisallowedInterestCarryover?: number;
-  /** Line 2g: 1099-INT box 9, 1099-DIV box 13 and the stated tax-exempt OID; undefined with none of the forms, "waits" while the OID is not stated. */
+  /**
+   * Line 2g: 1099-INT box 9, 1099-DIV box 13 and the stated part of the tax-exempt
+   * OID. Undefined with none of the forms, "waits" while that part is not stated.
+   */
   privateActivityBondInterest?: number | "waits";
   /** Line 2i: the incentive stock option spread (the Forms 3921, else amt.iso_exercise_spread); undefined while unstated. */
   isoExerciseSpread?: number;

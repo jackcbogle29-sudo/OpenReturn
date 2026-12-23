@@ -107,8 +107,8 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
      * for an exercise, so a return that files for another reason (Form 8801, the
      * decision) does not wait on it, and line 2i is blank.
      * Line 2t needs the independent producer answer for stated oil and gas
-     * wells. Line 2g needs the private activity bond part of the tax-exempt OID.
-     * Line 2j waits with a trust K-1 that waits. Line 8 needs the AMT
+     * wells. Line 2g needs the private activity bond part of the tax-exempt
+     * OID. Line 2j waits with a trust K-1 that waits. Line 8 needs the AMT
      * foreign tax credit carryover of a category whose regular one is above 0. The other stated
      * adjustments are not asked: absent means none (QUESTIONS.md).
      */

@@ -56,8 +56,9 @@ const keyed = (inputs: ResolverInputs, category: string, isKey: (key: string) =>
 /*
  * The forms with a state box, and the boxes that hold California income or
  * California tax withheld: W-2 boxes 15 to 17, W-2G 13 to 15, 1099-INT 15 and
- * 17 (1099-OID 12 and 14), 1099-MISC 16 to 18, 1099-K 6 and 8, 1099-NEC 5 to 7, 1099-R 14 to 16
- * (the forms' state boxes, as state/ca/540/withholding.ts reads them).
+ * 17 (1099-OID 12 and 14), 1099-MISC 16 to 18, 1099-K 6 and 8, 1099-NEC 5 to
+ * 7, 1099-R 14 to 16 (the forms' state boxes, as state/ca/540/withholding.ts
+ * reads them).
  */
 function californiaForms(inputs: ResolverInputs): Array<[Boxes[], StateBoxes]> {
   return [

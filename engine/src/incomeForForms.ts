@@ -29,7 +29,7 @@ import { atLeast, sum } from "./money.js";
 
 /* What the forms read of a Form 1099-OID beside its Form 1099-INT boxes. */
 export interface OidOnReturn {
-  /* What Schedule B line 1 lists: the printed OID (nothing for a deflation adjustment), interest and market discount. */
+  /* What Schedule B line 1 lists: the printed OID (none when it is negative), interest and market discount. */
   listed: number;
   /* The listed OID less the OID to report: Schedule B's OID Adjustment, negative when more is reported. */
   adjustment: number;

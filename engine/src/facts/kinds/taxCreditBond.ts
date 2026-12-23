@@ -110,8 +110,8 @@ export interface TaxCreditBondFactValue {
   passThroughCredit?: number;
   /*
    * A held bond: true when the credit is already in box 1 of a Form 1099-INT, or
-   * on a Form 1099-OID, the taxpayer received, so Schedule B has it; false when no information
-   * return reports it as interest (irs-8912-inst-2025::sec::line-20::b01).
+   * on a Form 1099-OID, the taxpayer received, so Schedule B has it; false when
+   * no information return reports it as interest (irs-8912-inst-2025::sec::line-20::b01).
    */
   creditOnForm1099Int?: boolean;
   /* A pass-through clean renewable energy bond: the taxable income attributable to the interest (line-12::b02). */

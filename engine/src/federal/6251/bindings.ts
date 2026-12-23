@@ -197,8 +197,9 @@ function partIBindings() {
     /*
      * MANUAL EDIT: irs-6251-inst-2025::sec::line-2g-interest-from-private-activity-bonds::b01–b02.
      * 1099-INT box 9 plus 1099-DIV box 13, the stated part of the tax-exempt OID,
-     * and the private activity bond part of each Form 8814 line 1b (::b02). KNOWN GAP: no fact holds a deduction
-     * allocable to that interest, so nothing reduces it.
+     * and the private activity bond part of each Form 8814 line 1b (::b02).
+     * KNOWN GAP: no fact holds a deduction allocable to that interest, so
+     * nothing reduces it.
      */
     "0.line.2g_private_activity_bond_interest": (_: Form, info: AmtInfo) => {
       const childInterest = withForm8814(

@@ -33,9 +33,9 @@ import {
 export interface ScheduleCaStatedInfo {
   /** Columns B and C as stated, by line; absent lines have no California difference. */
   caStatedAmounts?: CaScheduleCaStatedAmounts;
-  /** Line 2 column B: the Treasury interest in federal income; "waits" while a 1099-INT waits for its exchange rate, or the premium for its answer. */
+  /** Line 2 column B: the Treasury interest in federal income; "waits" while an amount or the premium's answer is not known. */
   caTreasuryInterest?: number | "waits";
-  /** Line 2 column C waits: the return has tax-exempt OID, and no answer says how much is from bonds California taxes. */
+  /** Line 2 column C waits: no answer says how much tax-exempt OID is from bonds California taxes. */
   caExemptOidWaits?: boolean;
   /** Line 19b: the last name of the person paid alimony. */
   caAlimonyRecipientLastName?: string;
