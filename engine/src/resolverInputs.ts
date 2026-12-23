@@ -233,7 +233,9 @@ const FILING_STATUSES: ReadonlySet<unknown> = new Set<FilingStatus>([
   "qualifying_surviving_spouse",
 ]);
 
-export function filingStatusOf(inputs: ResolverInputs): FilingStatus | undefined {
+export function filingStatusOf(
+  inputs: Pick<ResolverInputs, "decisionByKey">,
+): FilingStatus | undefined {
   const raw = inputs.decisionByKey.get("decisions.scope.filing_status");
   return FILING_STATUSES.has(raw) ? (raw as FilingStatus) : undefined;
 }
@@ -242,7 +244,9 @@ export function filingStatusOf(inputs: ResolverInputs): FilingStatus | undefined
  * The California return's filing status: the stated California status when it
  * is a filing status, else the federal one (facts/kinds/caRdp.ts).
  */
-export function californiaFilingStatusOf(inputs: ResolverInputs): FilingStatus | undefined {
+export function californiaFilingStatusOf(
+  inputs: Pick<ResolverInputs, "factByKey" | "decisionByKey">,
+): FilingStatus | undefined {
   const raw = inputs.factByKey.get(CA_FILING_STATUS_KEY);
   return FILING_STATUSES.has(raw) ? (raw as FilingStatus) : filingStatusOf(inputs);
 }

@@ -15,8 +15,9 @@ import { catalog as bundledCatalog, getFormSpec, registerAllForms } from "./regi
 import { type RenderedWidget } from "./render/fillFromCatalog.js";
 import { renderFormCopies } from "./render/renderCopies.js";
 import type { RequiredAttachment } from "./requiredAttachments.js";
+import { californiaFilingStatusOf, filingStatusOf } from "./resolverInputs.js";
 import type { AnyFormField, DerivationContext, EvaluatedForm } from "./types.js";
-import { resolvePriorYearFacts } from "./worksheets/priorYear/index.js";
+import { resolvePriorYearFacts, type DerivedPriorYearFact } from "./worksheets/priorYear/index.js";
 
 export {
   ASSUMABLE_KEYS,
@@ -49,6 +50,9 @@ export {
   type PriorYearWorkpaper,
   type ResolvedPriorYearFacts,
 } from "./worksheets/priorYear/index.js";
+export { yearOverYear, yearOverYearItems } from "./yearOverYear/evaluate.js";
+export { yearOverYearSlug } from "./yearOverYear/payerNames.js";
+export type { ExpectedSource, YearOverYear } from "./yearOverYear/types.js";
 
 /* Which kind of rule a catalog field has: a binding, an unsupported reason, or none yet. */
 export function bindingKind(fieldId: string): "binding" | "unsupported" | undefined {
@@ -82,6 +86,8 @@ export interface EvaluatedScenario {
   assumptionsInUse: TaxFactRow[];
   /** Foreign-currency income facts that lack a rate (incomeInDollars.ts): each is a pending fact. */
   factsWaitingForRate: string[];
+  /** Last year's joint amounts with no stated share for this filer (worksheets/priorYear): each is a pending fact. */
+  jointAmountsToDivide: DerivedPriorYearFact[];
   decisions: AIDecisionRow[];
   filingInfo: FilingInfo;
   authEmail: string | null;
@@ -119,10 +125,17 @@ function supersede<T>(rows: T[], keyer: (row: T) => string): T[] {
 export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
   const { filing, authEmail = null } = inputs;
   const facts = supersede(inputs.facts, (fact) => fact.key);
-  const priorYear = resolvePriorYearFacts(facts);
+  const decisions = supersede(inputs.decisions, (decision) => decision.decisionKey);
+  const recorded = {
+    factByKey: new Map(facts.map((fact) => [fact.key, fact.value])),
+    decisionByKey: new Map(decisions.map((row) => [row.decisionKey, row.decision])),
+  };
+  const priorYear = resolvePriorYearFacts(facts, {
+    filingStatus: filingStatusOf(recorded),
+    californiaFilingStatus: californiaFilingStatusOf(recorded),
+  });
   const assumptions = supersede(inputs.assumptions ?? [], (assumption) => assumption.key);
   const filled = fillGaps(priorYear.facts, assumptions);
-  const decisions = supersede(inputs.decisions, (decision) => decision.decisionKey);
   // The forms read foreign-currency income in dollars; a fact that lacks a date waits (incomeInDollars.ts).
   const { waitingForRate } = incomeInDollars(filled.facts);
 
@@ -144,6 +157,7 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
     facts,
     assumptionsInUse,
     factsWaitingForRate: waitingForRate,
+    jointAmountsToDivide: priorYear.toDivide,
     decisions,
     filingInfo,
     authEmail,

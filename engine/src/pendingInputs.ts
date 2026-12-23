@@ -14,10 +14,13 @@ export function pendingInputs(scenario: {
   assumptionsInUse: ReadonlyArray<{ key: string }>;
   /* Foreign-currency income facts that lack a rate (incomeInDollars.ts). */
   factsWaitingForRate?: ReadonlyArray<string>;
+  /* Last year's joint amounts with no stated share for this filer (worksheets/priorYear). */
+  jointAmountsToDivide?: ReadonlyArray<{ key: string }>;
 }): PendingInputs {
   const { pendingDecisions, pendingFacts } = collectPending(scenario.forms.values());
   addPendingIdentityFacts(scenario.filingInfo, pendingFacts);
   scenario.factsWaitingForRate?.forEach((key) => pendingFacts.add(key));
+  scenario.jointAmountsToDivide?.forEach(({ key }) => pendingFacts.add(key));
   return {
     pendingDecisions: Array.from(pendingDecisions).sort(),
     pendingFacts: Array.from(pendingFacts).sort(),

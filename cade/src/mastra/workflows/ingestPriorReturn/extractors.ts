@@ -41,7 +41,7 @@ ${SHARED_VISION_RULES}`,
 
   federal_schedule_1: `Extract the prior-year Federal Schedule 1 (Form 1040) Part I (Additional Income) and Part II (Adjustments to Income):
 - Part I: line1 (state/local tax refund), line2a (alimony), line3 (Schedule C business), line4 (Form 4797), line5 (Schedule E rentals/royalties/K-1s), line6 (farm), line7 (unemployment), line8z (line 8z or line 9 total other income), line10 (total additional income).
-- Part II: line13 (HSA), line15 (deductible SE tax), line16 (SEP/SIMPLE), line17 (SE health insurance), line20 (IRA), line21 (student loan interest), line26 (total adjustments).
+- Part II: line13 (HSA), line15 (deductible SE tax), line16 (SEP/SIMPLE), line17 (SE health insurance), line19a (alimony paid), line20 (IRA), line21 (student loan interest), line26 (total adjustments).
 ${SHARED_VISION_RULES}`,
 
   federal_itemized: `Extract 2024 Schedule A, Form 4952 line 7 (disallowed investment interest carryover), and any charitable contribution carryover schedule shown on these pages.
@@ -62,12 +62,15 @@ ${SHARED_VISION_RULES}`,
 Only populate forms actually shown on these pages; leave absent forms null or empty.
 ${SHARED_VISION_RULES}`,
 
-  federal_entities: `Extract recurring payers and activity-scoped carryovers shown on these pages (Schedule B, C, E, H, Form 2441, Form 4562, Form 7203, Form 8582, Form 8829, Partner Basis Worksheets):
+  federal_entities: `Extract recurring payers and activity-scoped carryovers shown on these pages (Schedule B, C, E, H, Form W-2, Form 1099-R, Form 2441, Form 4562, Form 7203, Form 8582, Form 8829, Partner Basis Worksheets):
 - k1s: each partnership/S-corp/trust listed on Schedule E Part II, Form 7203, Partner Basis Worksheet, or Form 8582 (name, EIN if not redacted, ending basis, suspended basis/at-risk/passive losses)
 - rentals: each Schedule E Part I property (description, address if not redacted, property type, UBIA, Form 8582 suspended passive loss, depreciation)
 - businesses: each Schedule C business (name, principal business, code, Form 8829 line 43/44 carryovers, depreciation)
-- interestPayers & dividendPayers: payer names listed on Schedule B
-- childcareProviders: provider names on Form 2441
+- interestPayers & dividendPayers: one entry for each payer row of Schedule B Part I and Part II, or of a statement that continues them, with the amount printed on that row (two rows with one name are two entries; no subtotal rows)
+- childcareProviders: each provider on Form 2441 line 1, with the amount paid in column (e)
+- w2Employers: one entry for each Form W-2 or each row of a W-2 summary (employer name, EIN if not redacted, box 1 wages)
+- retirementPayers: one entry for each Form 1099-R or each row of a 1099-R summary (payer name, TIN if not redacted, box 1 gross distribution)
+- For a payer whose amount is not printed, return amount 0
 - hasHouseholdEmployee: "yes" if Schedule H is present
 - hasForeignAccounts: "yes" if Schedule B Part III line 7a is Yes
 ${SHARED_VISION_RULES}`,

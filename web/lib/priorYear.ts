@@ -5,6 +5,8 @@
  *   - cade/src/mastra/db/priorYearIngestRuns.ts
  */
 
+import type { YearOverYear } from "./yearOverYear";
+
 export type PriorYearRunStatus = "running" | "completed" | "failed";
 export type PriorYearRunStage = "inspecting" | "triaging" | "extracting" | "saving";
 
@@ -41,7 +43,6 @@ export interface DerivedPriorYearFact {
   key: string;
   value: unknown;
   sourceNote: string;
-  overriddenByCurrentYear: boolean;
 }
 
 export interface PriorYearIncomeRow {
@@ -58,14 +59,18 @@ export interface PriorYearActivitySignals {
   suggestedTopics: string[];
 }
 
+export interface PriorYearPayer {
+  name: string;
+  amount?: number;
+}
+
 export interface PriorYearRecurringSources {
   returnYear: number;
-  w2Employers?: string[];
-  interestPayers?: string[];
-  dividendPayers?: string[];
-  retirementPayers?: string[];
-  childcareProviders?: string[];
-  mortgageLenders?: string[];
+  w2Employers?: PriorYearPayer[];
+  interestPayers?: PriorYearPayer[];
+  dividendPayers?: PriorYearPayer[];
+  retirementPayers?: PriorYearPayer[];
+  childcareProviders?: PriorYearPayer[];
   hasHouseholdEmployee?: boolean;
   hasForeignAccounts?: boolean;
   formsPresent?: string[];
@@ -105,6 +110,7 @@ export interface PriorYearWorkpaper {
 
 export interface PriorYearState {
   workpaper: PriorYearWorkpaper;
+  yearOverYear: YearOverYear;
   runs: PriorYearIngestRun[];
 }
 
@@ -120,6 +126,8 @@ const FORM_LABELS: Record<string, string> = {
   schedule_e: "Schedule E",
   schedule_h: "Schedule H",
   schedule_se: "Schedule SE",
+  form_w2: "Form W-2",
+  form_1099r: "Form 1099-R",
   form_8949: "Form 8949",
   form_4562: "Form 4562",
   form_4952: "Form 4952",

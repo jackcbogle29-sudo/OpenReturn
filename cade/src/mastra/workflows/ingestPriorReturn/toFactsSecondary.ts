@@ -9,6 +9,7 @@ import {
   type PriorYearEntityCarryoversFactValue,
   type PriorYearForm540FactValue,
   type PriorYearK1Carryover,
+  type PriorYearPayer,
   type PriorYearRecurringSourcesFactValue,
   type PriorYearRentalCarryover,
 } from "@openreturn/engine/facts";
@@ -164,34 +165,48 @@ export function addEntityCarryovers(
   );
 }
 
+type PayerRow = { name: string; amount: number; ein?: string };
+
+/* Rows as printed: two accounts at one bank stay two entries. */
+function payers(rows: readonly PayerRow[]): PriorYearPayer[] | undefined {
+  const named = rows.flatMap((row): PriorYearPayer[] => {
+    const name = str(row.name);
+    const ein = str(row.ein ?? "");
+    if (!name) return [];
+    return [{ name, ...(row.amount ? { amount: row.amount } : {}), ...(ein ? { ein } : {}) }];
+  });
+  return named.length > 0 ? named : undefined;
+}
+
+/* A packet holds several copies of one form: the same name and amount is one form. A copy that prints the EIN wins. */
+function oneOfEachCopy(rows: readonly PayerRow[]): PayerRow[] {
+  const byForm = new Map<string, PayerRow>();
+  for (const row of rows) {
+    const form = `${row.name.trim().toLowerCase()}|${row.amount}`;
+    if (!byForm.get(form)?.ein) byForm.set(form, row);
+  }
+  return Array.from(byForm.values());
+}
+
 export function addRecurringSources(
   ctx: FactCollector,
   year: number,
   bundle: ExtractedGroupBundle,
   formsDetected: readonly string[],
 ): void {
-  const interest = new Set<string>();
-  const dividends = new Set<string>();
-  const childcare = new Set<string>();
-  let hasHouseholdEmployee = false;
-  let hasForeignAccounts = false;
-  for (const part of bundle.federalEntities) {
-    part.interestPayers.forEach((name) => interest.add(name));
-    part.dividendPayers.forEach((name) => dividends.add(name));
-    part.childcareProviders.forEach((name) => childcare.add(name));
-    if (part.hasHouseholdEmployee === "yes") hasHouseholdEmployee = true;
-    if (part.hasForeignAccounts === "yes") hasForeignAccounts = true;
-  }
-  const recurring: PriorYearRecurringSourcesFactValue = {
+  const parts = bundle.federalEntities;
+  const recurring = cleanObj<PriorYearRecurringSourcesFactValue>({
     returnYear: year,
-    ...(interest.size > 0 ? { interestPayers: Array.from(interest) } : {}),
-    ...(dividends.size > 0 ? { dividendPayers: Array.from(dividends) } : {}),
-    ...(childcare.size > 0 ? { childcareProviders: Array.from(childcare) } : {}),
-    ...(hasHouseholdEmployee ? { hasHouseholdEmployee: true } : {}),
-    ...(hasForeignAccounts ? { hasForeignAccounts: true } : {}),
-    ...(formsDetected.length > 0 ? { formsPresent: [...formsDetected] } : {}),
-  };
-  if (Object.keys(recurring).length > 1) {
+    w2Employers: payers(oneOfEachCopy(parts.flatMap((part) => part.w2Employers))),
+    interestPayers: payers(parts.flatMap((part) => part.interestPayers)),
+    dividendPayers: payers(parts.flatMap((part) => part.dividendPayers)),
+    retirementPayers: payers(oneOfEachCopy(parts.flatMap((part) => part.retirementPayers))),
+    childcareProviders: payers(parts.flatMap((part) => part.childcareProviders)),
+    hasHouseholdEmployee: parts.some((part) => part.hasHouseholdEmployee === "yes") || undefined,
+    hasForeignAccounts: parts.some((part) => part.hasForeignAccounts === "yes") || undefined,
+    formsPresent: formsDetected.length > 0 ? [...formsDetected] : undefined,
+  });
+  if (recurring && Object.keys(recurring).length > 1) {
     push(
       ctx,
       PRIOR_YEAR_RETURN_KEYS.recurringSources,

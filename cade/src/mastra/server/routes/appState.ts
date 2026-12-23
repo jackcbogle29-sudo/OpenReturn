@@ -1,6 +1,6 @@
 import { MASTRA_RESOURCE_ID_KEY } from "@mastra/core/request-context";
 import { registerApiRoute } from "@mastra/core/server";
-import { priorYearWorkpaper } from "@openreturn/engine";
+import { priorYearWorkpaper, yearOverYear } from "@openreturn/engine";
 import { cade } from "../../agents/cade";
 import { cadeWorkingMemorySchema, type PlanItem } from "../../agents/cade.workingMemory";
 import { resolveOwnerFilingForYear } from "../../db/filings";
@@ -77,6 +77,7 @@ export const appStateRoute = registerApiRoute("/app/state", {
       deductions: deductionsView(scenario),
       priorYear: {
         workpaper: priorYearWorkpaper(scenario),
+        yearOverYear: yearOverYear(scenario),
         runs: priorYearRuns,
       },
       attachments: scenario.attachments.map((attachment) => attachmentForWeb(attachment, uploads)),

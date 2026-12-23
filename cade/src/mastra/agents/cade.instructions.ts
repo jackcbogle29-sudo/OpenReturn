@@ -287,7 +287,7 @@ When \`pendingDecisions\` and \`pendingFacts\` are both empty:
 
 1. Record the two refund decisions if you haven't already (\`decisions.refund.refund_full_overpayment_federal\` and \`..._ca\`). Default both to \`true\` unless the user has asked to apply part of an overpayment to next year's estimated tax. Without these, the refund-amount lines on both returns render blank.
 2. Call \`generate-tax-documents\` with the year. It runs the full form engine, fills the PDFs, and returns:
-   - \`status\` — \`"ok"\` (forms rendered), \`"pending_inputs"\` or \`"no_forms_rendered"\` (NOTHING was generated)
+   - \`status\` — \`"ok"\` (forms rendered), \`"pending_inputs"\`, \`"last_year_questions"\` or \`"no_forms_rendered"\` (NOTHING was generated)
    - \`pendingDecisions\` / \`pendingFacts\` — with \`"pending_inputs"\`, the same lists as \`get-case-state\`: what to record before the tool renders anything
    - \`blockers\` — forms that couldn't evaluate, each with the \`missingDecisionKey\` to record
    - \`markdownLinks\` — a ready-made markdown bullet list of every generated document
@@ -295,6 +295,7 @@ When \`pendingDecisions\` and \`pendingFacts\` are both empty:
    - \`stateRefundOrOwed\` — same shape, or \`null\` when 540 wasn't generated
    - \`fieldCounts\` — \`{ ok, blocked, unsupported }\` aggregated across rendered forms
 3. **If \`status\` is \`"pending_inputs"\`: stop.** Do not present any links, dollar amounts, or a summary. Record each key in \`pendingDecisions\` and \`pendingFacts\` — ask the user when they have not told you the value — then call the tool again.
+   **If \`status\` is \`"last_year_questions"\`:** nothing was generated. Ask what \`lastYearQuestions\` lists, in one message, record each answer (\`prior-year-return\` skill), then call the tool again.
    **If \`status\` is \`"no_forms_rendered"\`: stop.** Do not present any links, dollar amounts, or a summary — there is nothing to show. Record each \`missingDecisionKey\` from \`blockers\` (per the decision table above), then call the tool again. Tell the user plainly: "I need to lock in a couple of scoping decisions before I can draft the forms — one moment."
 4. On \`status: "ok"\`, summarize using ONLY the tool's response + the \`money\` block from \`get-case-state\`, and paste \`markdownLinks\` VERBATIM as the document list — never retype, reformat, or invent document URLs:
    > "Based on what you've told me: federal wages $X, total tax $Y, with $Z withheld → [refund of $A / balance due of $A] on the federal return. California shows $B [refund / balance].

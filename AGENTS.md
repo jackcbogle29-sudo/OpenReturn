@@ -359,6 +359,16 @@ A filing has a second thread, `${userId}::${year}::deductions` (`cade/src/mastra
 - **A requested action belongs to a conversation.** Each `requested_actions` row records the conversation whose Cade asked (`db/requestedActions.ts`). Each agent gets its own `request-document-upload` tool from `requestDocumentUploadFor(conversation)`, so the model never names the conversation. The web app shows a card next to its conversation only: the return page shows the return's cards, and the Deductions tab shows its own. `dismiss-requested-action` closes a document's cards in both conversations, because both read its facts. `close-deductions` dismisses the cards the deductions conversation still has open, unless a rough amount is in use: then the document still brings the exact amount.
 - **The web app shows it on its own route,** `/r/[returnId]/deductions`. `AppShell` keeps one message buffer per conversation (`web/lib/chatSession.ts` names each agent and thread) and the route picks the one the chat pane shows. `/app/state` carries `deductions` (`deductions/state.ts`, `deductionsView`): the step, the comparison, the items, the named expenses and the closing's paragraph and records. The route's page shows them, and the Deductions card on the return page shows the step, then the paragraph. `web/lib/deductions.ts` mirrors the shape by hand.
 
+## Last year's return beside this year's
+
+`yearOverYear(scenario)` (`engine/src/yearOverYear/evaluate.ts`) compares the stored 2024 return with this one. Code finds the changes; Cade only asks what it returns.
+
+- **It asks only when the answer could change the return.** A document proves a rise, so only a fall, a missing source, or two amounts that contradict are asked about. What the law or a fact on file explains is a note. `whyNot` says what could not be compared: a return for another year, income lines that do not add up, a list of payers that adds up to less than its line.
+- **One cause, one question.** The rules read payers and inputs, never totals. All missing forms are one question (`Change.group`), and `coveredBy` in `lines.ts` keeps a line quiet when a missing form explains it. At most 6 are asked, by the tax at stake; the rest are notes for the CPA.
+- **An open question stops `generate-tax-documents`** (`last_year_questions`), because a form that never arrived leaves no input pending. "Not sure" is an answer, so it never locks. The answer is a fact `year_over_year.<id>` that only `answer-last-year-questions` writes: code stamps both years' amounts, and the question comes back only when one moves.
+- **A joint return last year, not a joint one this year:** its carryovers wait as pending facts for this filer's share (DECISION priorYear-1), and one question asks for all of them. "Not sure" leaves them off the return and names them for the CPA.
+- **A new rule** is one row of `LINE_RULES`, or a few lines in `household.ts` or `carryovers.ts`, with its row in `rules.test.ts`. Then run `YEAR_OVER_YEAR_FULL=1 npx vitest run tests/integration/yearOverYear.test.ts` in `engine/`: it uses each scenario as its own last year, so a question there is a false alarm.
+
 ## Tax facts schema
 
 `tax_facts` rows are keyed by `(taxpayer_id, year, category, fact_key)` in spirit — we don't enforce uniqueness yet because we want an append-only audit log of what was told to us and when.

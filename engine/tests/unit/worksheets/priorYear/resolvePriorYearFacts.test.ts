@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CA_FILING_STATUS_KEY,
   PRIOR_YEAR_KEYS,
   PRIOR_YEAR_RETURN_CATEGORY,
   PRIOR_YEAR_RETURN_KEYS,
@@ -14,7 +15,12 @@ import {
   type PriorYearScheduleDFactValue,
   type TaxFactRow,
 } from "../../../../src/facts/index.js";
-import { evaluateScenario, priorYearWorkpaper } from "../../../../src/index.js";
+import {
+  evaluateScenario,
+  pendingInputs,
+  priorYearWorkpaper,
+  readyToFile,
+} from "../../../../src/index.js";
 import type { AnyFormField } from "../../../../src/types.js";
 
 const USER_ID = "prior-year-test-user";
@@ -333,5 +339,131 @@ describe("resolvePriorYearFacts integration with evaluateScenario", () => {
     expect(workpaper.derivedFacts.some((fact) => fact.key === PRIOR_YEAR_KEYS.federalAgi)).toBe(
       false,
     );
+  });
+});
+
+describe("a joint return last year, not a joint one this year (priorYear-1)", () => {
+  const last = (key: string, value: object) =>
+    makeFact(PRIOR_YEAR_RETURN_CATEGORY, key, { returnYear: 2024, ...value });
+  const lastYear = [
+    last(PRIOR_YEAR_RETURN_KEYS.form1040, {
+      filingStatus: "married_filing_jointly",
+      lines: { line11: 397_000, line15: 367_800, line22: 75_000, line24: 75_000, line36: 9_000 },
+    }),
+    last(PRIOR_YEAR_RETURN_KEYS.scheduleD, {
+      line7: -5_000,
+      line15: -40_000,
+      line16: -45_000,
+      line21: -3_000,
+    }),
+    last(PRIOR_YEAR_RETURN_KEYS.charitableCarryover, { totalCarryover: 12_000 }),
+    last(PRIOR_YEAR_RETURN_KEYS.form540, {
+      returnForm: "540",
+      lines: { line48: 24_000, line71: 23_900, line98: 4_200 },
+    }),
+  ];
+  const evaluate = (status: string | undefined, facts: TaxFactRow[] = [], stored = lastYear) =>
+    evaluateScenario({
+      filing: FILING,
+      facts: [...facts, ...base2025Facts(), ...stored],
+      decisions: [
+        ...(status ? [makeDecision("decisions.scope.filing_status", status)] : []),
+        ...base2025Decisions().filter((row) => row.decisionKey !== "decisions.scope.filing_status"),
+      ],
+    });
+  const waiting = [
+    "ca_payments.prior_year_overpayment_applied",
+    "capital_gains.long_term_loss_carryover",
+    "capital_gains.short_term_loss_carryover",
+    "charitable.carryover",
+    "estimated_tax.prior_year_overpayment_applied",
+    "prior_year.federal_tax",
+  ];
+  const line26 = (scenario: ReturnType<typeof evaluate>) =>
+    fieldValue(scenario.forms.get("form-1040")!.fields, "form-1040.line.26");
+
+  it("puts no joint amount on the return and waits for this filer's share of each", () => {
+    const scenario = evaluate("single");
+    expect(line26(scenario)).toBeUndefined();
+    expect(scenario.forms.get("schedule-d")!.mustFile).toMatchObject({ ok: true, value: false });
+    expect(pendingInputs(scenario).pendingFacts).toEqual(expect.arrayContaining(waiting));
+    expect(readyToFile(pendingInputs(scenario))).toBe(false);
+    const { warnings, derivedFacts } = priorYearWorkpaper(scenario);
+    expect(warnings.join()).toContain("the federal refund put toward 2025 tax ($9,000)");
+    /* What describes last year's return stays: its AGI, not a share of it. */
+    expect(derivedFacts.map((fact) => fact.key)).toContain(PRIOR_YEAR_KEYS.federalAgi);
+  });
+
+  it("takes each stated share, 0 included, and stops asking", () => {
+    const shares = waiting.map((key, index) => makeFact("other", key, index * 1_000));
+    const scenario = evaluate("single", shares);
+    expect(line26(scenario)).toBe(4_000);
+    expect(scenario.jointAmountsToDivide).toEqual([]);
+    expect(pendingInputs(scenario).pendingFacts).not.toEqual(expect.arrayContaining([waiting[0]]));
+    expect(priorYearWorkpaper(scenario).warnings).toEqual([]);
+  });
+
+  it("asks for nothing more when no part of any amount is this filer's", () => {
+    const stored = [
+      ...lastYear,
+      last(PRIOR_YEAR_RETURN_KEYS.form6251, { line1: 367_800, line10: 75_000, line11: 6_000 }),
+      last(PRIOR_YEAR_RETURN_KEYS.form8801, { line26: 1_500 }),
+      last(PRIOR_YEAR_RETURN_KEYS.nol, {
+        carryovers: [{ yearOfLoss: 2022, carryoverTo2025: 10_000 }],
+      }),
+      last(PRIOR_YEAR_RETURN_KEYS.form1116, { passiveCarryover: 700 }),
+    ];
+    const none = evaluate("single", [], stored).jointAmountsToDivide.map(({ key }) =>
+      makeFact("other", key, 0),
+    );
+    expect(none).toHaveLength(waiting.length + 4);
+    expect(pendingInputs(evaluate("single", none, stored)).pendingFacts).toEqual(
+      pendingInputs(evaluate("single", [], [])).pendingFacts,
+    );
+  });
+
+  it("leaves a surviving spouse the payments and the 2024 tax whole, and divides the carryovers", () => {
+    const scenario = evaluate("qualifying_surviving_spouse");
+    expect(line26(scenario)).toBe(9_000);
+    expect(scenario.jointAmountsToDivide.map(({ key }) => key)).toEqual([
+      "capital_gains.short_term_loss_carryover",
+      "capital_gains.long_term_loss_carryover",
+      "charitable.carryover",
+    ]);
+    expect(priorYearWorkpaper(scenario).derivedFacts.map(({ key }) => key)).toEqual(
+      expect.arrayContaining(["prior_year.federal_tax", "prior_year.ca_tax", waiting[0]]),
+    );
+  });
+
+  it("asks for both spouses' 2024 tax after a marriage, and keeps the rest of the one return", () => {
+    const [form1040, ...rest] = lastYear;
+    const single = { ...(form1040!.value as object), filingStatus: "single" };
+    const scenario = evaluate(
+      "married_filing_jointly",
+      [],
+      [{ ...form1040!, value: single }, ...rest],
+    );
+    expect(line26(scenario)).toBe(9_000);
+    expect(scenario.jointAmountsToDivide).toEqual([]);
+    expect(pendingInputs(scenario).pendingFacts).toContain("prior_year.federal_tax");
+    const { warnings, derivedFacts } = priorYearWorkpaper(scenario);
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join()).toContain("FTB 5805 needs both spouses' 2024 California tax");
+    expect(derivedFacts.map(({ key }) => key)).not.toContain("prior_year.ca_tax");
+  });
+
+  it("uses the amounts whole on a joint return, and while the status is undecided", () => {
+    for (const status of ["married_filing_jointly", undefined]) {
+      const scenario = evaluate(status);
+      expect(scenario.jointAmountsToDivide).toEqual([]);
+      expect(line26(scenario)).toBe(9_000);
+    }
+  });
+
+  it("follows the California status for California amounts", () => {
+    const stillJoint = makeFact("filing_status", CA_FILING_STATUS_KEY, "married_filing_jointly");
+    const keys = evaluate("single", [stillJoint]).jointAmountsToDivide.map((row) => row.key);
+    expect(keys).toContain("estimated_tax.prior_year_overpayment_applied");
+    expect(keys).not.toContain("ca_payments.prior_year_overpayment_applied");
   });
 });
