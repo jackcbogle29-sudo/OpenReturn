@@ -3,11 +3,11 @@ import {
   CA_BUSINESS_LOSS_LIMIT_KEYS,
   CA_CAPITAL_LOSS_CARRYOVER_KEY,
   CA_NOL_KEYS,
-  NOL_KEYS,
   getBusinessCasualtyEventFacts,
   getCaNolCarryoverRows,
   getCasualtyEventFacts,
   getPonziTheftFacts,
+  NOL_KEYS,
   readCaScheduleCaStatedAmounts,
 } from "../../../facts/index.js";
 import { rentalAnswerKey } from "../../../federal/461/classify.js";
@@ -17,7 +17,7 @@ import { receivedOnReturn } from "../../../federal/passThrough/receipts.js";
 import { roundDollars } from "../../../money.js";
 import { num, resolveMustFile, type ResolverInputs } from "../../../resolverInputs.js";
 import { californiaBusinessLosses } from "../3461/mustFile.js";
-import { californiaK1Amount } from "../k1California.js";
+import { californiaK1Amount, SCHEDULE_E_ROUTES } from "../k1California.js";
 import { scheduleDCaMustFile } from "../schedule-d-ca/mustFile.js";
 import {
   californiaCapitalFigures,
@@ -138,7 +138,7 @@ export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
   );
   const caK1ScheduleE = californiaK1Amount(
     inputs,
-    ["schedule_e_part_ii", "schedule_e_part_iii"],
+    SCHEDULE_E_ROUTES,
     "californiaScheduleEAdjustment",
   ).amount;
   const caK1Loss = caK1ScheduleE !== undefined && caK1ScheduleE < 0 ? -caK1ScheduleE : 0;

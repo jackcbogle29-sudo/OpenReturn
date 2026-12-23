@@ -385,12 +385,8 @@ Each question has its source and the default the code uses now.
     A trust's Part III column (f) income is still not added. These K-1 parts
     of line 6 stay in the code but are not reached: with a K-1, a line 6 that
     is used is a gap (item 43).
-39. **Partnership items with no route.** Box 7 royalties go on Schedule E line
-    4 (irs-1065k1-inst-2025::sec::box-7-royalties::b01), a Part I
-    column the engine fills from rental facts only. Box 14 goes on Schedule SE
-    (irs-1040se-inst-2025::sec::domestic-partnerships::b02), which reads
-    Schedule C only today. Box 20 codes A and B are Form 4952 amounts. Boxes
-    10, 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
+39. **Partnership items with no route.** Box 20 codes A and B are Form 4952
+    amounts. Boxes 10, 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
     unrouted, each a named gap on Schedule E line 41, as the business-tax
     depth rule asks.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
@@ -546,3 +542,12 @@ Each question has its source and the default the code uses now.
     itemized deductions, which are not in code B
     (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01); the
     taxpayer states California's with the other Part II amounts.
+52. **K-1 royalties.** "Use a separate column (A, B, or C) for each royalty
+    property" (irs-1040se-inst-2025::sec::line-4::b01), and a K-1 prints one
+    total. Default: one column for each K-1. A carried basis loss of code I has
+    no line of its own on the holding (`otherDeductions` holds it), so next
+    year it is a gap, not a line 19 amount. Code T or code R missing on the K-1
+    of an entity with oil and gas income: nothing is asked, because code T is
+    where the K-1 gives it
+    (irs-1065k1-inst-2025::sec::box-20-other-information::b12).
+    Leaving out a deduction nobody reported makes income higher, not lower.

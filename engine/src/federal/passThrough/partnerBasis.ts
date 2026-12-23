@@ -74,13 +74,12 @@ const LOSS_LINES: Partial<Record<ItemType, PartnerLossLine>> = {
   section_179_deduction: "15i",
   charitable_contribution: "15j",
   investment_interest_expense: "15k",
+  royalty_deduction: "15l",
+  portfolio_deduction: "15o",
   other_deduction: "15p",
 };
 
 function lossLineOf(item: PassThroughItem): PartnerLossLine | undefined {
-  if (item.type === "portfolio_deduction") {
-    return item.detail === "royalty_deductions" ? "15l" : "15o";
-  }
   if (item.type === "other_deduction" && item.detail === "section_59e_expenditures") return "15m";
   return LOSS_LINES[item.type];
 }

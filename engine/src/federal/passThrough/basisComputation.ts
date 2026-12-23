@@ -49,6 +49,7 @@ const PART_III_LINES: Partial<Record<ItemType, PartIIILine>> = {
   charitable_contribution: "42",
   investment_interest_expense: "43",
   portfolio_deduction: "45",
+  royalty_deduction: "45",
   foreign_tax_paid: "46",
 };
 

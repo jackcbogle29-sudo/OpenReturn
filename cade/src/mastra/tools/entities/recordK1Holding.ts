@@ -256,7 +256,7 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .number()
     .optional()
     .describe(
-      "California return: the total California adjustment, column (c) of the California Schedule K-1, on the items that go on federal Schedule E (ordinary business income, rental income, guaranteed payments, section 179), signed: negative when California's amount is less income; 0 when none",
+      "California return: the total California adjustment, column (c) of the California Schedule K-1, on the items that go on federal Schedule E (ordinary business income, rental income, guaranteed payments, royalties, section 179), signed: negative when California's amount is less income; 0 when none",
     ),
   californiaInterestAdjustment: z
     .number()

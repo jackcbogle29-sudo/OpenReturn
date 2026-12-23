@@ -18,9 +18,9 @@ import { ITEMIZE_KEY } from "../8829/deductionChoice.js";
 import { withDeclinedRefuelingGap } from "../8911/declined.js";
 import { form8582K1Activities } from "../passThrough/form8582Rows.js";
 import { passThroughEntitiesOnReturn } from "../passThrough/items.js";
-import type { LimitContext } from "../passThrough/limits.js";
 import { limitContextOf } from "../passThrough/receipts.js";
-import { itemsWithRoute, routeEntities } from "../passThrough/routing.js";
+import { itemsWithRoute, routeEntities, type RoutedEntity } from "../passThrough/routing.js";
+import { k1RoyaltyProperties, type K1RoyaltyProperty } from "../passThrough/royalties.js";
 import {
   booleanFact,
   isPassiveActivity,
@@ -148,36 +148,36 @@ function passiveAnswers(
   };
 }
 
+type K1sOnReturn = ReturnType<typeof passThroughEntitiesOnReturn>;
+
 /*
  * MANUAL EDIT: the K-1 answers Parts II and III wait on: a K-1 or holding fact
  * that cannot be read, a spouse's K-1 on a separate return, a K-1 with no
  * holding, and an answer the loss limits or routes wait on (passThrough/routing.ts).
  */
-function passThroughOpenKeys(inputs: ResolverInputs): string[] {
-  const status = filingStatusOf(inputs);
-  const k1 = passThroughEntitiesOnReturn(inputs.facts, spousePropertiesOnReturn(status));
-  const waiting = routeEntities(k1.entities, limitContextOf(inputs)).flatMap((routed) =>
-    routed.kind === "waiting" ? routed.factKeys : [],
-  );
+function passThroughOpenKeys(k1: K1sOnReturn, routed: RoutedEntity[]): string[] {
+  const waiting = routed.flatMap((each) => (each.kind === "waiting" ? each.factKeys : []));
   return [...k1.malformedKeys, ...k1.spouseKeys, ...k1.missingHoldingKeys, ...waiting];
 }
 
 /*
  * The K-1s that file Schedule E: a partnership or S corporation K-1 with a
- * Part II row (partII.ts), and a trust K-1 with an item for Part III
+ * Part II row (partII.ts) or royalties for Part I (passThrough/royalties.ts),
+ * and a trust K-1 with an item for Part III
  * (irs-1040se-inst-2025::sec::part-iii::b01). A K-1 whose items all go
  * elsewhere (Schedule B, Schedule D, Form 1040) files it only while it is
  * unsupported (line 41 shows the gap) or waits on an answer.
  */
 function k1sOnScheduleE(
-  k1: ReturnType<typeof passThroughEntitiesOnReturn>,
-  context: LimitContext,
+  k1: K1sOnReturn,
+  routed: RoutedEntity[],
+  royalties: K1RoyaltyProperty[],
 ): string[] {
-  const routed = routeEntities(k1.entities, context);
   return routed
     .filter(
       (each) =>
         onPartII(each) ||
+        royalties.some((property) => property.key === each.entity.key) ||
         itemsWithRoute(each.entity, "schedule_e_part_iii").length > 0 ||
         each.kind !== "routed" ||
         k1.missingHoldingKeys.includes(each.entity.holdingKey),
@@ -229,16 +229,20 @@ export function resolveScheduleEInfo(inputs: ResolverInputs): ScheduleEFilingInf
   const paymentsRequire1099 = booleanFact(inputs.factByKey.get(RENTAL_KEYS.paymentsRequire1099));
   const filed1099s = booleanFact(inputs.factByKey.get(RENTAL_KEYS.filedRequired1099s));
   const professional = booleanFact(inputs.factByKey.get(RENTAL_KEYS.realEstateProfessional));
-  const rentalFiles = properties.length + spouseKeys.length > 0;
   const context = limitContextOf(inputs);
-  const k1Keys = k1sOnScheduleE(k1, context);
+  const routed = routeEntities(k1.entities, context);
+  const k1Royalties = k1RoyaltyProperties(inputs, routed);
+  const k1Keys = k1sOnScheduleE(k1, routed, k1Royalties);
+  const rentalFiles = properties.length + spouseKeys.length > 0;
+  // Line A asks about every Part I column, a K-1's royalties too.
+  const hasPartI = rentalFiles || k1Royalties.length > 0;
   // MANUAL EDIT: Form 4835's net goes on line 40 (irs-4835-inst-2025::sec::face-part-ii::b02).
   const form4835 = resolve4835Info(inputs).mustFile?.["form-4835"];
   const farmRental = form4835?.value === true;
   const remics = remicsOnReturn(inputs);
   const files =
     rentalFiles || farmRental || remics.length > 0 || k1Keys.length + k1.spouseKeys.length > 0;
-  const rentalColumns = rentalColumnsOf(inputs);
+  const rentalColumns = rentalColumnsOf(inputs, k1Royalties);
   // MANUAL EDIT: a 1099-MISC's rents or royalties with no place yet leave the schedule open (miscIncome.ts).
   const miscOpen = unsettledMiscRentsAndRoyaltiesKeys(inputs.facts);
   const open =
@@ -280,11 +284,11 @@ export function resolveScheduleEInfo(inputs: ResolverInputs): ScheduleEFilingInf
           ).map((key) => [key, undefined]),
         ),
         ...Object.fromEntries(miscOpen.map((key) => [key, undefined])),
-        ...Object.fromEntries(passThroughOpenKeys(inputs).map((key) => [key, undefined])),
+        ...Object.fromEntries(passThroughOpenKeys(k1, routed).map((key) => [key, undefined])),
         ...Object.fromEntries(
           remics.filter((remic) => remic.missing.length > 0).map((remic) => [remic.key, undefined]),
         ),
-        ...(rentalFiles ? { [RENTAL_KEYS.paymentsRequire1099]: paymentsRequire1099 } : {}),
+        ...(hasPartI ? { [RENTAL_KEYS.paymentsRequire1099]: paymentsRequire1099 } : {}),
         ...passiveAnswers(properties, professional),
         ...(paymentsRequire1099 === true ? { [RENTAL_KEYS.filedRequired1099s]: filed1099s } : {}),
         // A home's limit with interest or taxes waits on the deduction choice (personalUse.ts).
@@ -302,7 +306,7 @@ export function resolveScheduleEInfo(inputs: ResolverInputs): ScheduleEFilingInf
     },
     rentalProperties: rentalColumns.properties,
     rentalPropertiesOverflow: rentalColumns.overflow,
-    partIInUse: rentalFiles || malformedKeys.length > 0,
+    partIInUse: hasPartI || malformedKeys.length > 0,
     passThroughEntities: k1.entities.length > 0 ? k1.entities : undefined,
     passThroughLimitContext: k1.entities.length > 0 ? context : undefined,
     passiveK1Activities: form8582K1Activities(k1.entities, context),

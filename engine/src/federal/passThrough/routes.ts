@@ -21,6 +21,8 @@ import type { ItemType } from "./itemTypes.js";
  *   California's goes on Schedule D (540) line 6, not line 2;
  * - schedule_d_line_18, schedule_d_line_19: the 28% rate gain and unrecaptured
  *   section 1250 gain worksheets;
+ * - schedule_e_part_i: royalties and their deductions, a Schedule E Part I column
+ *   of the K-1's own, lines 4 and 19 (royalties.ts);
  * - schedule_e_part_ii: Schedule E line 28 column (i) or (k);
  * - schedule_e_part_iii: Schedule E line 33 column (d) or (f);
  * - qbi: the section 199A statement on Form 8995 or 8995-A;
@@ -79,6 +81,7 @@ export type Route =
   | "schedule_d_line_12_carryover"
   | "schedule_d_line_18"
   | "schedule_d_line_19"
+  | "schedule_e_part_i"
   | "schedule_e_part_ii"
   | "schedule_e_part_iii"
   | "qbi"
@@ -116,6 +119,10 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     ordinary_dividends: "dividend_list",
     // irs-1120sk1-inst-2025::sec::box-5b-qualified-dividends::b01
     qualified_dividends: "qualified_dividends",
+    // irs-1120sk1-inst-2025::sec::box-6-royalties::b01: "on Schedule E (Form 1040), line 4"
+    royalties: "schedule_e_part_i",
+    // irs-1120sk1-inst-2025::sec::box-12-other-deductions::b09: code I, "on Schedule E (Form 1040), line 19"
+    royalty_deduction: "schedule_e_part_i",
     // irs-1120sk1-inst-2025::sec::box-7-net-short-term-capital-gain-loss::b01
     net_short_term_capital_gain: "schedule_d_line_5",
     // irs-1120sk1-inst-2025::sec::box-8a-net-long-term-capital-gain-loss::b01
@@ -176,6 +183,10 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     ordinary_dividends: "dividend_list",
     // irs-1065k1-inst-2025::sec::box-6b-qualified-dividends::b01
     qualified_dividends: "qualified_dividends",
+    // irs-1065k1-inst-2025::sec::box-7-royalties::b01: "on Schedule E (Form 1040), line 4"
+    royalties: "schedule_e_part_i",
+    // irs-1065k1-inst-2025::sec::box-13-other-deductions::b09: code I, "on Schedule E (Form 1040), line 19"
+    royalty_deduction: "schedule_e_part_i",
     // irs-1065k1-inst-2025::sec::box-8-net-short-term-capital-gain-loss::b01
     net_short_term_capital_gain: "schedule_d_line_5",
     // irs-1065k1-inst-2025::sec::box-9a-net-long-term-capital-gain-loss::b01

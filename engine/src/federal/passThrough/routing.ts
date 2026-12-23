@@ -9,6 +9,7 @@
 
 import { section199AStatementsOf } from "../../facts/index.js";
 import { scheduleK3Of } from "../../facts/kinds/scheduleK1.js";
+import { depletionReason, isOilAndGasDepletion } from "./depletion.js";
 import {
   describeItem,
   entityTitle,
@@ -54,10 +55,13 @@ function iraPartnerReason(entity: PassThroughEntity): string | undefined {
     : `${entityTitle(entity)}: ${describeItem(named)} says that the partner is an IRA. An IRA's K-1 does not go on its owner's return: take this K-1 off the return.`;
 }
 
+/* An item with no route that a reason of its own names. */
+const hasOwnReason = (item: PassThroughItem) => namesAnIra(item) || isOilAndGasDepletion(item);
+
 /* The entity's items with no route, each named by its type and box; whatever the limits did. */
 function unroutedReason(entity: PassThroughEntity): string | undefined {
   const unrouted = everyItem(entity).filter(
-    (item) => routeOf(entity.form, item.type) === undefined && !namesAnIra(item),
+    (item) => routeOf(entity.form, item.type) === undefined && !hasOwnReason(item),
   );
   if (unrouted.length === 0) return undefined;
   return `${entityTitle(entity)}: ${unrouted.map(describeItem).join(", ")} has no route in the engine yet.`;
@@ -84,6 +88,17 @@ function partIIILossReason(entity: PassThroughEntity): string | undefined {
   );
   if (losses.length === 0) return undefined;
   return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")}: a loss on Schedule E Part III is not modeled.`;
+}
+
+/*
+ * A royalty below 0 (one paid back): Schedule E line 4 takes royalties "from oil,
+ * gas, or mineral properties ... copyrights, and patents"
+ * (irs-1040se-inst-2025::sec::line-4::b01), and no text places a loss there.
+ */
+export function negativeRoyaltyReason(entity: PassThroughEntity): string | undefined {
+  const losses = entity.items.filter((item) => item.type === "royalties" && (item.amount ?? 0) < 0);
+  if (losses.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0; Schedule E line 4 takes no negative royalty, and the engine does not place it.`;
 }
 
 /*
@@ -140,8 +155,10 @@ export function routeEntities(
       limited.kind === "unsupported" ? limited.reason : undefined,
       iraPartnerReason(entity),
       unroutedReason(entity),
+      depletionReason(entity),
       scheduleK3Reason(entity),
       partIIILossReason(entity),
+      negativeRoyaltyReason(entity),
       treatedAsPaidReason(entity),
       reportedDifferentlyReason(entity),
     ]);

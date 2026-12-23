@@ -19,15 +19,26 @@ import {
   type RentalFactValue,
 } from "../../../facts/index.js";
 import type { TaxFactRow } from "../../../facts/rows.js";
+import { entityTitle, type PassThroughEntity } from "../../../federal/passThrough/items.js";
 import {
   k1ItemsWithRoute,
   receivedAmounts,
   receivedOnReturn,
   type Receipt,
 } from "../../../federal/passThrough/receipts.js";
+import { itemsWithRoute } from "../../../federal/passThrough/routing.js";
+import {
+  k1RoyaltiesOnReturn,
+  k1RoyaltyExpenses,
+  type K1RoyaltyProperty,
+} from "../../../federal/passThrough/royalties.js";
 import { trustIncomeAboveBoxes } from "../../../federal/passThrough/trustInvestmentIncome.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
-import { netIncomeOrLoss, rentalDepreciationGap } from "../../../federal/schedule-e/lines.js";
+import {
+  k1AmountsGap,
+  netIncomeOrLoss,
+  rentalDepreciationGap,
+} from "../../../federal/schedule-e/lines.js";
 import { roundDollars, sum } from "../../../money.js";
 import {
   factsInCategory,
@@ -108,11 +119,44 @@ function royaltyExpenses(property: { key: string; value: RentalFactValue }): Fig
   return known(income - net);
 }
 
+const isPartIIItem = (entity: PassThroughEntity) =>
+  itemsWithRoute(entity, "schedule_e_part_ii").some((item) => (item.amount ?? 0) !== 0);
+
+/*
+ * A K-1's royalties, at the California amount of its Schedule K-1 (100S, 565 or
+ * 568): the federal amount with column (c)
+ * (ca-565-sched-k1-inst-2025::sec::line-7-royalties::b01). The holding states one
+ * column (c) amount for every Schedule E item, so a difference on a K-1 with
+ * more than royalties cannot be placed.
+ */
+function k1RoyaltyIncome({ value, entity }: K1RoyaltyProperty): Figured {
+  if (value.k1Hold?.kind === "waits") return { waitsOn: value.k1Hold.factKeys };
+  const gap = k1AmountsGap(value);
+  if (gap !== undefined) return { waitsOn: [], gap };
+  const adjustment = roundDollars(entity.holding?.californiaScheduleEAdjustment);
+  if (adjustment === undefined) return { waitsOn: [entity.holdingKey] };
+  if (adjustment !== 0 && isPartIIItem(entity)) {
+    return {
+      waitsOn: [],
+      gap: `${entityTitle(entity)}: its California Schedule E adjustment is stated in one amount for the royalties and the business or rental income together, so form FTB 3526 line 4a cannot take the royalties' part.`,
+    };
+  }
+  return known(sum(value.royaltiesReceived, adjustment));
+}
+
 export const portfolioRoyalties = (inputs: ResolverInputs): Figured =>
-  addFigured(known(0), ...royaltyProperties(inputs).map(royaltyIncome));
+  addFigured(
+    known(0),
+    ...royaltyProperties(inputs).map(royaltyIncome),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyIncome),
+  );
 
 export const portfolioRoyaltyExpenses = (inputs: ResolverInputs): Figured =>
-  addFigured(known(0), ...royaltyProperties(inputs).map(royaltyExpenses));
+  addFigured(
+    known(0),
+    ...royaltyProperties(inputs).map(royaltyExpenses),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyExpenses),
+  );
 
 /*
  * The Schedule CA (540) line 2 differences the taxpayer states: column B, U.S.
@@ -183,9 +227,10 @@ function k1OtherInvestmentIncome(inputs: ResolverInputs): boolean {
 
 /* A royalty that is, or may be, portfolio income. */
 function hasPortfolioRoyalty(inputs: ResolverInputs): boolean {
-  return royaltyProperties(inputs).some(
+  const own = royaltyProperties(inputs).some(
     ({ value }) => value.royaltyActivity === undefined || value.royaltyActivity === "portfolio",
   );
+  return own || k1RoyaltiesOnReturn(inputs).length > 0;
 }
 
 /*
