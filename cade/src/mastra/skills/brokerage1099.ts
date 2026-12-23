@@ -3,7 +3,7 @@ import { ingest1099Div, ingest1099Int, ingest1099Misc } from "../tools/ingest/in
 import { topicSkill } from "./topicSkill";
 
 /* One question, two ways to it: a stated correct basis, and a Form 3922 (form3922.ts). */
-export const otherSharesRule = `- **Other shares** (\`capital_gains.other_shares_within_30_days.<trade key>\`): the correct basis makes the sale a loss that the broker did not check for a wash sale. Ask whether they, their spouse or an IRA got any other shares of the same company within 30 days before or after the sale (another vesting, a plan purchase, reinvested dividends). Record a boolean, category \`capital_gains\`. If yes, say that we do not figure that wash sale yet and a CPA must.`;
+export const otherSharesRule = `- **Other shares** (\`capital_gains.other_shares_within_30_days.<trade key>\`): the correct basis makes the sale a loss that the broker did not check for a wash sale. Ask whether they, their spouse or an IRA got any other shares of the same company within 30 days before or after the sale (another vesting, a plan purchase, reinvested dividends). A Form 3922 of another purchase with a box 2 date in those days means yes. Record a boolean, category \`capital_gains\`. If yes, say that we do not figure that wash sale yet and a CPA must.`;
 
 export const brokerage1099Skill = topicSkill({
   name: "forms-1099-int-div-misc-b",
