@@ -75,6 +75,8 @@ export interface Change {
   when: "now" | "settled";
   /* Rough dollars of tax at stake, for the order within a rank. Never shown. */
   stake: number;
+  /* The pending facts that the question asks for: they do not hold the check up, and an answer is about these only. */
+  keys?: readonly string[];
   /* Changes of one group are one question. */
   group?: "forms" | "activities" | "dependents" | "carryovers";
 }

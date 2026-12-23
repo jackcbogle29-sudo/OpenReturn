@@ -4,10 +4,13 @@ export {
 } from "./capitalLossCarryover.js";
 export { amountInWords, amountOf, nameOfAmount } from "./carriedAmounts.js";
 export {
+  dividesPayments,
   filersChange,
   filersOf,
   formerSpouse,
+  hasNewSpouse,
   isAnotherPersons,
+  isSamePerson,
   isSplit,
   marksOf,
 } from "./filers.js";

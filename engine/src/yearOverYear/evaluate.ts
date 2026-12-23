@@ -128,30 +128,35 @@ function causesOf(changes: readonly Change[]): Change[][] {
 const isNear = (then: number | null, now: number | null): boolean =>
   Math.abs((then ?? 0) - (now ?? 0)) <= Math.max(100, 0.1 * Math.abs(then ?? 0));
 
+/* An answer about pending facts stands until the question asks for another. */
+const covers = (answer: YearOverYearAnswerFactValue, keys: readonly string[] = []): boolean =>
+  keys.every((key) => answer.keys?.includes(key));
+
 function answersThatStand(
   { facts }: ComparedScenario,
   changes: readonly Change[],
 ): YearOverYear["answered"] {
   const byKey = new Map(facts.map((fact) => [fact.key, fact]));
-  return changes.flatMap(({ id, prior, current }) => {
+  return changes.flatMap(({ id, prior, current, keys }) => {
     const fact = byKey.get(makeYearOverYearAnswerKey(id));
     const answer = fact?.value as YearOverYearAnswerFactValue | undefined;
-    if (!answer || !isNear(answer.prior, prior) || !isNear(answer.current, current)) return [];
+    if (!answer || !covers(answer, keys)) return [];
+    if (!isNear(answer.prior, prior) || !isNear(answer.current, current)) return [];
     return [{ id, outcome: answer.outcome, note: fact?.sourceNote ?? null }];
   });
 }
 
-/* Last year's joint amounts are pending themselves, and this check asks about them: they do not hold it up. */
-function isSettled(scenario: ComparedScenario): boolean {
+/* A pending fact that this check asks for itself does not hold it up. */
+function isSettled(scenario: ComparedScenario, changes: readonly Change[]): boolean {
   const pending = pendingInputs(scenario);
-  const joint = new Set(scenario.jointAmountsToDivide.map(({ key }) => key));
-  const pendingFacts = pending.pendingFacts.filter((key) => !joint.has(key));
+  const askedHere = new Set(changes.flatMap(({ keys }) => keys ?? []));
+  const pendingFacts = pending.pendingFacts.filter((key) => !askedHere.has(key));
   return readyToFile({ ...pending, pendingFacts });
 }
 
 export function yearOverYear(scenario: ComparedScenario): YearOverYear {
   const { changes, notes, checklist, asking, ...rest } = compare(scenario);
-  const settled = isSettled(scenario);
+  const settled = isSettled(scenario, changes);
   const answered = answersThatStand(scenario, changes);
   const isAnswered = (id: string) => answered.some((answer) => answer.id === id);
 
@@ -183,15 +188,15 @@ export function yearOverYear(scenario: ComparedScenario): YearOverYear {
   };
 }
 
-/* Each change found, with its question and the two amounts that an answer is about. */
+/* Each change found, with its question and what an answer is about: two amounts, or pending facts. */
 export function yearOverYearItems(
   scenario: ComparedScenario,
-): ReadonlyMap<string, Pick<Change, "ask" | "prior" | "current">> {
+): ReadonlyMap<string, Pick<Change, "ask" | "prior" | "current" | "keys">> {
   const { changes, asking } = compare(scenario);
   return new Map(
     changes.map((change) => {
-      const { id, prior, current } = change;
-      return [id, { ask: questionFor([change], asking), prior, current }];
+      const { id, prior, current, keys } = change;
+      return [id, { ask: questionFor([change], asking), prior, current, keys }];
     }),
   );
 }

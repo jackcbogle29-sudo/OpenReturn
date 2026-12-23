@@ -121,4 +121,34 @@ describe("notes", () => {
         "up $3,000, tax withheld down $1,000. Total tax was 10% of income in 2024, 13.3% in 2025.",
     );
   });
+
+  it("tells the CPA that a couple's community income may need Form 8958", () => {
+    const years = (state: string, rest: TwoYears = {}, status = "married_filing_jointly") => ({
+      last: { form1040: { filingStatus: status, address: { state } } },
+      ...rest,
+    });
+    const told = (one: TwoYears) =>
+      yearOverYear(twoYears(one)).notes.filter(({ id }) => id === "note.community_property");
+    expect(told(years("CA")).map(({ text }) => text)).toEqual([
+      "The 2024 return was joint, one of the two is not on this one, and California is a community " +
+        "property state: each is taxed on half of what both earned until the community ended (Form " +
+        "8958). It ends on the day the two separated for good. That day is not on file, so ask for " +
+        "it: one before 2025 changes little here.",
+    ]);
+    expect(told(years("TX"))[0]!.text).toContain("at the latest with the divorce");
+    /* Another state, no joint return last year, and a surviving spouse. */
+    expect(told(years("OH"))).toEqual([]);
+    expect(told(years("CA", {}, "single"))).toEqual([]);
+    const widowed = { info: { filingStatus: "qualifying_surviving_spouse" } } as TwoYears;
+    expect(told(years("CA", widowed))).toEqual([]);
+    /* A fact on file settles it. */
+    for (const key of [
+      "community_property.item.wages",
+      "community_property.spouses_living_apart_rules",
+      "filing_status.lived_apart_from_spouse_all_year",
+    ]) {
+      const value = key.includes("item") ? { line: "wages", total: 1 } : true;
+      expect(told(years("CA", { facts: [["other", key, value]] }))).toEqual([]);
+    }
+  });
 });

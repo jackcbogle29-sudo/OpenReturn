@@ -197,7 +197,17 @@ export function form2210Outcome(form: ReturnAccessor, info: Form2210Info): Form2
   const amounts = partIReturnAmounts(form, info);
   if (!answers || !amounts || !info.filingStatus) return { kind: "waiting" };
   const { partI, stops } = linesBefore2024(amounts, answers, info);
-  if (stops) return { kind: "figured", result: { partI, boxes: NO_BOXES } };
+  /*
+   * The 2024 tax or income of a new spouse is not known. Only line 8 can check box E, and
+   * without a box the form says "don't file Form 2210" and "Leave the penalty line on your
+   * return blank": "The IRS will figure any penalty ... and send you a bill"
+   * (irs-2210-face-2025::sec::face-part-ii::b01;
+   * irs-2210-inst-2025::sec::the-irs-will-figure-the-penalty-for::b01). So no form and no
+   * penalty go on this draft, and last year's workpaper leaves the form to the CPA.
+   */
+  if (stops || answers.priorYearLeftToCpa) {
+    return { kind: "figured", result: { partI, boxes: NO_BOXES } };
+  }
   /* Farm income and no answer yet to the two-thirds test: Form 2210 or Form 2210-F (resolveInfo.ts). */
   if (answers.farmerTestWaits) return { kind: "waiting", partI };
   const inputs = formInputs(form, info, answers, amounts);

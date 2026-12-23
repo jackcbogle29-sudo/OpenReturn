@@ -4,6 +4,7 @@ import {
   FARMER_ESTIMATED_TAX_KEYS,
   getDatedWithholdingFacts,
   getEstimatedTaxPaymentFacts,
+  isNewSpouseUnknown,
   isWaiverRequest,
   makeAnnualizedPeriodFactKey,
   PRIOR_YEAR_KEYS,
@@ -101,10 +102,14 @@ function answers(
   const request = inputs.factByKey.get(ESTIMATED_TAX_KEYS.waiverRequest);
   const joint = inputs.factByKey.get(PRIOR_YEAR_KEYS.filedJointReturn);
   const periods = annualizedPeriods(inputs);
+  const { federalTax, federalAgi } = PRIOR_YEAR_KEYS;
   return {
     estimatedPayments: payments,
-    priorYearTax: noTwelveMonthReturn ? undefined : num(inputs, PRIOR_YEAR_KEYS.federalTax),
-    priorYearAgi: noTwelveMonthReturn ? undefined : num(inputs, PRIOR_YEAR_KEYS.federalAgi),
+    priorYearTax: noTwelveMonthReturn ? undefined : num(inputs, federalTax),
+    priorYearAgi: noTwelveMonthReturn ? undefined : num(inputs, federalAgi),
+    priorYearLeftToCpa:
+      !noTwelveMonthReturn &&
+      isNewSpouseUnknown((key) => inputs.factByKey.get(key), federalTax, federalAgi),
     noTwelveMonthReturn,
     noLiabilityFullYearResident: noTwelveMonthReturn ? noLiabilityException(inputs) : undefined,
     jointReturn2024: typeof joint === "boolean" ? joint : undefined,
@@ -188,7 +193,7 @@ function required(
   form: Form2210Answers | undefined,
   farmer: FarmerTest,
 ): string[] {
-  if (!form) return [];
+  if (!form || form.priorYearLeftToCpa) return [];
   const periods = annualizedPeriods(inputs);
   const asked: Record<string, unknown> = {
     [PRIOR_YEAR_KEYS.filedJointReturn]: form.jointReturn2024,

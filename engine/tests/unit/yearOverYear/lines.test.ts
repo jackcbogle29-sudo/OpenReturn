@@ -148,6 +148,28 @@ describe("a line that fell", () => {
     expect(asked(years(4))).toEqual([]);
   });
 
+  it("asks for the January payment when one of four is missing", () => {
+    const years = (count: number, paid: number): TwoYears => ({
+      last: { form1040: { lines: { line26: 100_000 } } },
+      lines: { "form-1040.line.26": paid },
+      facts: [1, 2, 3, 4]
+        .slice(0, count)
+        .map((quarter) => ["estimated_payments", `estimated_tax.payment.q${quarter}`, {}]),
+    });
+    const [question] = yearOverYear(twoYears(years(3, 75_000))).questions;
+    expect(question).toEqual({
+      ids: ["line.estimated_tax"],
+      ask:
+        "Estimated tax payments: $100,000 in 2024, $75,000 in 2025. The last payment for 2025 was " +
+        "due in January 2026. Is a payment missing here?",
+    });
+    expect(asked(years(3, 80_000))).toEqual(["line.estimated_tax"]);
+    expect(asked(years(3, 80_001))).toEqual([]);
+    /* With none on file, line 26 is last year's refund, which varies. */
+    expect(asked(years(0, 75_000))).toEqual([]);
+    expect(asked(years(4, 75_000))).toEqual([]);
+  });
+
   it("asks nothing of a loss that shrinks or turns into a profit: it is more income", () => {
     const years = (rent: number, profit: number): TwoYears => ({
       last: { schedule1: { line3: -9_000, line5: -27_000 } },

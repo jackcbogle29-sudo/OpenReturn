@@ -312,6 +312,9 @@ describe("formsLeftBehind", () => {
   it("empties the forms of another person's or another year's return that the right one lacks", () => {
     const gone = [[PRIOR_YEAR_RETURN_KEYS.scheduleD, null]];
     expect(left([returnOf(dorian), lossesOf(2024)], [returnOf(marcus)])).toEqual(gone);
+    /* His father, of the same name. */
+    const senior = { ...marcus, ssn: "300-12-4567" };
+    expect(left([returnOf(senior), lossesOf(2024)], [returnOf(marcus)])).toEqual(gone);
     expect(left([returnOf(marcus, 2023), lossesOf(2023)], [returnOf(marcus)])).toEqual(gone);
     const both = [returnOf(marcus), lossesOf(2024)];
     expect(left([returnOf(dorian), lossesOf(2024)], both)).toEqual([]);

@@ -7,6 +7,7 @@ import {
   FOREIGN_TAX_CARRYOVER_CATEGORY,
   FOREIGN_TAX_CARRYOVER_KEYS,
   INVESTMENT_INTEREST_KEYS,
+  isNewSpouseUnknown,
   NOL_CATEGORY,
   NOL_KEYS,
   PRIOR_YEAR_KEYS,
@@ -50,6 +51,20 @@ function countAgeAndBlindnessBoxes(form1040: PriorYearForm1040FactValue): number
   ].filter((flag) => flag === true).length;
 }
 
+/*
+ * "Add your 2024 tax ... to your spouse's 2024 tax" (irs-2210-inst-2025::sec::line-19::b03),
+ * and the 110% rule of line 8 then tests both adjusted gross incomes, added
+ * (2210/QUESTIONS.md, item 12). One spouse's alone would make the penalty too low.
+ */
+function newSpouseWarning(byKey: ReadonlyMap<string, TaxFactRow>, year: number): string {
+  const { federalTax, federalAgi } = PRIOR_YEAR_KEYS;
+  const isUnknown = isNewSpouseUnknown((key) => byKey.get(key)?.value, federalTax, federalAgi);
+  const then = isUnknown
+    ? "The taxpayer does not know the other spouse's, so Form 2210 (Form 2210-F for a farmer) is left to the CPA: page 1 goes with this return only when box E applies, which needs line 8. The penalty line is blank. If a penalty is owed, the IRS figures it and sends a bill."
+    : "They are asked if Form 2210 needs them.";
+  return `The ${year} return is not from both of this year's spouses. Form 2210 line 8 takes the ${year} tax of both, and their adjusted gross incomes, so neither is taken from it. ${then}`;
+}
+
 export function resolveFederalCore(
   ctx: EmitContext,
   byKey: ReadonlyMap<string, TaxFactRow>,
@@ -62,14 +77,7 @@ export function resolveFederalCore(
   const isDivided = dividesPayments(ctx.filers);
   const taxResult = computePriorYearFederalTax(form1040, sched2, sched3);
   if (hasNewSpouse(ctx.filers)) {
-    /*
-     * "Add your 2024 tax ... to your spouse's 2024 tax" (irs-2210-inst-2025::sec::line-19::b03),
-     * and the 110% rule of line 8 then tests both adjusted gross incomes, added
-     * (2210/QUESTIONS.md, item 12). One spouse's alone would make the penalty too low.
-     */
-    ctx.warnings.push(
-      `The ${year} return is not from both of this year's spouses. Form 2210 line 8 takes the ${year} tax of both, and their adjusted gross incomes, so neither is taken from it. They are asked if Form 2210 needs them.`,
-    );
+    ctx.warnings.push(newSpouseWarning(byKey, year));
   } else {
     if (taxResult.warning) ctx.warnings.push(taxResult.warning);
     emit(

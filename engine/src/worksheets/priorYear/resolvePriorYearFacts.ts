@@ -10,8 +10,8 @@
  */
 
 import {
+  isLeftToCpa,
   JOINT_SPLIT_ITEM_ID,
-  makeYearOverYearAnswerKey,
   PRIOR_YEAR_KEYS,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
@@ -41,31 +41,43 @@ export interface ResolvedPriorYearFacts {
   unstated: DerivedPriorYearFact[];
   /** Those of them that this return waits for: each is a pending fact. */
   toDivide: DerivedPriorYearFact[];
+  /** Those of them that the taxpayer was asked for and gave no share of. */
+  leftToCpa: DerivedPriorYearFact[];
   warnings: string[];
 }
 
+/*
+ * The amounts with no share stated: the ones this return waits for, the ones the taxpayer
+ * was asked for and gave no share of, and the carryovers that only a later year uses.
+ */
+function sortUnstated(ctx: EmitContext, notRead: readonly string[] = []) {
+  const fact = (key: string) => ctx.stated.get(key)?.value;
+  const isLeft = ({ key }: DerivedPriorYearFact) => isLeftToCpa(fact, JOINT_SPLIT_ITEM_ID, key);
+  const isRead = ({ key }: DerivedPriorYearFact) => !notRead.includes(key);
+  const rest = ctx.unstated.filter((amount) => !isLeft(amount));
+  return {
+    leftToCpa: ctx.unstated.filter(isLeft),
+    toDivide: rest.filter(isRead),
+    /* The 2024 tax is no carryover: once this return does not read it, nothing does. */
+    forLater: rest.filter((amount) => !isRead(amount) && amount.key !== PRIOR_YEAR_KEYS.federalTax),
+  };
+}
+
 /* Why this filer's share of each amount is missing, for the workpaper. */
-function divisionWarnings(
-  unstated: readonly DerivedPriorYearFact[],
-  toDivide: readonly DerivedPriorYearFact[],
-  noShareGiven: boolean,
-): string[] {
-  const named = (amounts: readonly DerivedPriorYearFact[]) => amounts.map(amountInWords).join(", ");
-  /* The 2024 tax is no carryover: once this return does not read it, nothing does. */
-  const forLater = unstated.filter(
-    (amount) => !toDivide.includes(amount) && amount.key !== PRIOR_YEAR_KEYS.federalTax,
-  );
+function divisionWarnings(amounts: ReturnType<typeof sortUnstated>): string[] {
   const lead = "Last year's return was joint, and one of the two is not on this one. ";
-  const open = noShareGiven
-    ? "The taxpayer gave no share of these amounts, so a CPA must divide them"
-    : "This return waits for this filer's share of each amount";
+  const named = (some: readonly DerivedPriorYearFact[], why: string) =>
+    some.length > 0 ? [`${lead}${why}: ${some.map(amountInWords).join(", ")}.`] : [];
   return [
-    ...(toDivide.length > 0 ? [`${lead}${open}: ${named(toDivide)}.`] : []),
-    ...(forLater.length > 0
-      ? [
-          `${lead}No form of this return uses these amounts, so this filer's share is not asked; divide them before a later return does: ${named(forLater)}.`,
-        ]
-      : []),
+    ...named(amounts.toDivide, "This return waits for this filer's share of each amount"),
+    ...named(
+      amounts.leftToCpa,
+      "The taxpayer gave no share of these amounts, so a CPA must divide them",
+    ),
+    ...named(
+      amounts.forLater,
+      "No form of this return uses these amounts, so this filer's share is not asked; divide them before a later return does",
+    ),
   ];
 }
 
@@ -112,9 +124,10 @@ const asRead = (facts: readonly TaxFactRow[], restated: ReadonlyMap<string, unkn
  * (irs-pub-550-2025::sec::capital-losses::b07; 26 CFR 1.170A-10(d)(4)(iii)).
  *
  * The year-over-year check asks for the shares. A taxpayer who answers with none ("not
- * sure", "none is mine") does not lock the return: it goes on without the amounts, and
- * the workpaper names them for the CPA. Only the 2024 tax is then used whole, because
- * Form 2210 needs one: the penalty can come out too high, never too low.
+ * sure", "none is mine") does not lock the return: it goes on without the amounts that
+ * the question named, and the workpaper names them for the CPA. An amount that a later
+ * document brings is asked then. Only the 2024 tax is used whole after such an answer,
+ * because Form 2210 needs one: the penalty can come out too high, never too low.
  */
 export function resolvePriorYearFacts(
   facts: TaxFactRow[],
@@ -122,7 +135,8 @@ export function resolvePriorYearFacts(
 ): ResolvedPriorYearFacts {
   const byKey = new Map<string, TaxFactRow>(facts.map((fact) => [fact.key, fact]));
   const anchor = facts.find((fact) => fact.key.startsWith("prior_year_return."));
-  if (!anchor) return { facts, derived: [], unstated: [], toDivide: [], warnings: [] };
+  const nothing = { facts, derived: [], unstated: [], toDivide: [], leftToCpa: [], warnings: [] };
+  if (!anchor) return nothing;
 
   const form1040 = byKey.get(PRIOR_YEAR_RETURN_KEYS.form1040)?.value as
     PriorYearForm1040FactValue | undefined;
@@ -133,7 +147,7 @@ export function resolvePriorYearFacts(
 
   const isOthers = isAnotherPersons(form1040, now, (key) => byKey.get(key)?.value);
   const whyNot = whyNotUsed(anchor.taxYear - 1, form1040 ?? form540, isOthers);
-  if (whyNot) return { facts, derived: [], unstated: [], toDivide: [], warnings: [whyNot] };
+  if (whyNot) return { ...nothing, warnings: [whyNot] };
 
   const ctx: EmitContext = {
     existingKeys: new Set(facts.map((fact) => fact.key)),
@@ -160,15 +174,14 @@ export function resolvePriorYearFacts(
   resolveCalifornia({ ...ctx, filers }, byKey);
 
   const { rows, derived, unstated } = ctx;
-  const noShareGiven = byKey.has(makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID));
-  const tax = unstated.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
-  if (noShareGiven && tax) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
-  const read = unstated.filter(({ key }) => !now.jointAmountsNotRead?.includes(key));
+  const amounts = sortUnstated(ctx, now.jointAmountsNotRead);
+  const tax = amounts.leftToCpa.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
+  if (tax) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
   return {
     facts: rows.length + ctx.restated.size > 0 ? [...asRead(facts, ctx.restated), ...rows] : facts,
     derived,
     unstated,
-    toDivide: noShareGiven ? [] : read,
-    warnings: [...ctx.warnings, ...divisionWarnings(unstated, read, noShareGiven)],
+    ...amounts,
+    warnings: [...ctx.warnings, ...divisionWarnings(amounts)],
   };
 }

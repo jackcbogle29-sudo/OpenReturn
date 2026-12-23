@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { JOINT_SPLIT_ITEM_ID, makeYearOverYearAnswerKey } from "../../../src/facts";
 import { yearOverYear, yearOverYearItems } from "../../../src/yearOverYear/evaluate";
 import { LINE_RULES } from "../../../src/yearOverYear/lines";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
+import { notSure, twoYears, type TwoYears } from "../../helpers/twoYears";
 
 const check = (years: TwoYears) => yearOverYear(twoYears(years));
 const asked = (years: TwoYears): string[] => check(years).questions.flatMap(({ ids }) => ids);
@@ -190,6 +190,12 @@ describe("a joint return last year, not a joint one this year", () => {
     info: { interestPayers: [{ payerName: "Harbor Ridge", amount: 1_200 }] },
   };
 
+  /* "Not sure" about the shares. */
+  const answersOf = (years: TwoYears) =>
+    notSure(twoYears(years))
+      .filter(({ key }) => key === makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID))
+      .map(({ category, key, value }): [string, string, unknown] => [category, key, value]);
+
   it("asks for the shares and the missing forms, not about each line", () => {
     const { questions, notes, lines } = check(split);
     expect(questions.map(({ ids }) => ids)).toEqual([
@@ -223,12 +229,38 @@ describe("a joint return last year, not a joint one this year", () => {
   });
 
   it("goes on without the shares when the taxpayer is not sure", () => {
-    const total = yearOverYearItems(twoYears(split)).get(JOINT_SPLIT_ITEM_ID)!.prior;
-    const facts = [answer(JOINT_SPLIT_ITEM_ID, total, null, "not_sure")];
-    const scenario = twoYears({ ...split, facts });
+    const scenario = twoYears({ ...split, facts: answersOf(split) });
     expect(scenario.jointAmountsToDivide).toEqual([]);
     const { questions, answered } = yearOverYear(scenario);
     expect(questions.map(({ ids }) => ids)).toEqual([["form.k1.lakeview-partners"]]);
     expect(answered.map(({ id }) => id)).toEqual([JOINT_SPLIT_ITEM_ID]);
+  });
+
+  it("asks for an amount that comes after the answer, alone, and never for one twice", () => {
+    const scheduleD = { line7: -5_000, line15: -40_000, line16: -45_000, line21: -3_000 };
+    const lines = {
+      line1z: 200_000,
+      line26: 9_000,
+      line36: 5_000,
+      line11: 180_000,
+      line15: 150_000,
+    };
+    const form1040 = { filingStatus: "married_filing_jointly", lines };
+    const more = { ...split, last: { ...split.last, form1040, scheduleD } };
+    const first = answersOf(split);
+    const later = check({ ...more, facts: first });
+    expect(later.questions[0]).toMatchObject({ ids: [JOINT_SPLIT_ITEM_ID] });
+    expect(later.questions[0]!.ask).toContain(
+      "belongs here: unused short-term capital losses ($2,000) and unused long-term capital losses ($40,000).",
+    );
+    expect(later.questions[0]!.ask).not.toContain("gifts to charity");
+    expect(later.answered).toEqual([]);
+    /* The second answer replaces the first and covers both, also an amount that has a share for now. */
+    const gifts: [string, string, unknown] = ["charitable", "charitable.carryover", 500];
+    for (const facts of [first, [...first, gifts]]) {
+      const second = answersOf({ ...more, facts });
+      expect(asked({ ...more, facts: second })).toEqual(["form.k1.lakeview-partners"]);
+      expect(twoYears({ ...more, facts: second }).jointAmountsToDivide).toEqual([]);
+    }
   });
 });

@@ -272,7 +272,7 @@ export const answerLastYearQuestions = createTool({
   id: "answer-last-year-questions",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Record the taxpayer's answers about changes from last year's return: the ids in yearOverYear.questions, on its checklist, or in lastYearQuestions of generate-tax-documents. Only for a change that is real (expected) or that the taxpayer does not know about (not_sure: the CPA gets the question). When they give an amount, record that fact instead; when a form is still coming, drop an upload card instead: the question then clears by itself. The tool writes both years' amounts beside the answer, and asks again only when an amount moves.",
+    "Record the taxpayer's answers about changes from last year's return: the ids in yearOverYear.questions, on its checklist, or in lastYearQuestions of generate-tax-documents. Only for a change that is real (expected) or that the taxpayer does not know about (not_sure: the CPA gets the question). When they give an amount, record that fact instead; when a form is still coming, drop an upload card instead: the question then clears by itself. The tool writes what the answer is about beside it (both years' amounts, or the amounts asked for), and asks again only when an amount moves or another one is needed.",
   inputSchema: z.object({
     answers: z
       .array(
@@ -297,8 +297,8 @@ export const answerLastYearQuestions = createTool({
     const facts = answers.flatMap(({ id, outcome, words }) => {
       const item = items.get(id);
       if (!item) return [];
-      const { ask, prior, current } = item;
-      const value: YearOverYearAnswerFactValue = { outcome, prior, current };
+      const { ask, ...about } = item;
+      const value: YearOverYearAnswerFactValue = { outcome, ...about };
       const key = makeYearOverYearAnswerKey(id);
       const sourceNote = `${ask} The taxpayer said: ${words}`;
       const row = { id: crypto.randomUUID(), userId, filingId, taxYear };

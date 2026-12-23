@@ -21,14 +21,10 @@ import {
   yearOverYearItems,
   type EvaluatedScenario,
 } from "../../src";
-import {
-  JOINT_SPLIT_ITEM_ID,
-  makeYearOverYearAnswerKey,
-  PRIOR_YEAR_RETURN_KEYS,
-  type TaxFactRow,
-} from "../../src/facts";
+import { JOINT_SPLIT_ITEM_ID, PRIOR_YEAR_RETURN_KEYS, type TaxFactRow } from "../../src/facts";
 import { kindOfDocument, ordinaryYear } from "../helpers/lastYearVariants";
 import { besideLastYear, mirrorLastYear } from "../helpers/mirrorLastYear";
+import { notSure } from "../helpers/twoYears";
 import { loadScenario, scenarioNames } from "../scenarios";
 
 const FULL = process.env.YEAR_OVER_YEAR_FULL === "1";
@@ -92,24 +88,6 @@ async function pairOf(name: string, seed?: number) {
 
 const asked = (scenario: EvaluatedScenario): string[] =>
   yearOverYear(scenario).questions.flatMap(({ ids }) => ids);
-
-/* The taxpayer is not sure of anything that is asked. */
-function notSure(scenario: EvaluatedScenario): TaxFactRow[] {
-  const items = yearOverYearItems(scenario);
-  return asked(scenario).map((id) => {
-    const { ask, prior, current } = items.get(id)!;
-    return {
-      id: `answer-${id}`,
-      userId: "u",
-      taxYear: 2025,
-      category: "other",
-      key: makeYearOverYearAnswerKey(id),
-      value: { outcome: "not_sure", prior, current },
-      sourceNote: ask,
-      createdAt: "2026-02-01T00:00:00Z",
-    };
-  });
-}
 
 describe("last year's return is this year's", () => {
   it.each(names)("%s asks nothing", async (name) => {

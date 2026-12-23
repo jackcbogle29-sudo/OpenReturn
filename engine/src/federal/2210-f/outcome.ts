@@ -83,5 +83,13 @@ export function form2210FOutcome(
   );
   if (neverFiles(before2024)) return { kind: "figured", lines: before2024 };
   const { line1, line2, line3, line4, line6, line7, line8, line9 } = before2024;
-  return { kind: "waiting", lines: { line1, line2, line3, line4, line6, line7, line8, line9 } };
+  const upToLine9 = { line1, line2, line3, line4, line6, line7, line8, line9 };
+  /*
+   * As on Form 2210 (2210/outcome.ts): with no box, "leave the penalty line on your return
+   * blank, and don't attach Form 2210-F. If you owe the penalty, the IRS will send you a bill"
+   * (irs-2210f-inst-2025::sec::the-irs-will-figure-the-penalty-for::b01).
+   */
+  return answers.priorYearLeftToCpa
+    ? { kind: "figured", lines: { ...upToLine9, boxA: false, boxB: false } }
+    : { kind: "waiting", lines: upToLine9 };
 }

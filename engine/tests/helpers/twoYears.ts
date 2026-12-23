@@ -1,12 +1,14 @@
 /* A pair of years for the year-over-year check, written with only the amounts that a test is about. */
 
 import {
+  makeYearOverYearAnswerKey,
   PRIOR_YEAR_RETURN_CATEGORY,
   PRIOR_YEAR_RETURN_KEYS,
   type TaxFactRow,
 } from "../../src/facts/index.js";
 import type { FilingInfo } from "../../src/filingInfo.js";
 import { resolvePriorYearFacts } from "../../src/worksheets/priorYear/index.js";
+import { yearOverYear, yearOverYearItems } from "../../src/yearOverYear/evaluate.js";
 import type { ComparedScenario } from "../../src/yearOverYear/types.js";
 
 const INCOME = ["line1z", "line2b", "line3b", "line4b", "line5b", "line6b", "line7", "line8"];
@@ -100,4 +102,15 @@ export function twoYears({
     factsWaitingForRate: [],
     jointAmountsToDivide: resolvePriorYearFacts(rows, filingInfo).toDivide,
   };
+}
+
+/* The taxpayer is not sure of anything that is asked, written as Cade writes it (answer-last-year-questions). */
+export function notSure(scenario: ComparedScenario): TaxFactRow[] {
+  const items = yearOverYearItems(scenario);
+  return yearOverYear(scenario)
+    .questions.flatMap(({ ids }) => ids)
+    .map((id) => {
+      const { ask, ...about } = items.get(id)!;
+      return fact("other", makeYearOverYearAnswerKey(id), { outcome: "not_sure", ...about }, ask);
+    });
 }
