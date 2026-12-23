@@ -46,10 +46,31 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "Your work in real estate can change how this rental is taxed. A CPA must decide that.",
   },
   {
-    item: "In a business the owner does not work in: a section 1231 loss, or an item in 1065 box 11 code B or D to S, or box 13 codes J to AD",
+    item: "A section 1231 loss (1065 box 10, 1120-S box 9) of a rental, or of a business the owner does not work in",
   },
   {
-    item: "Small business stock (1065 box 11 codes M to O), section 1061 (box 20 code AM), interest charges (box 20 codes O to Q, 1120-S box 17 codes M to O), section 409A (1065 box 20 code AI)",
+    item: "In a business the owner does not work in, on a return with a loss from a rental or another such business: a casualty gain (1065 box 11 code B, 1120-S box 10 code B), canceled debt or an ordinary gain (1065 box 11 codes E, L and R)",
+    say: "This income could let you deduct more of your losses. A CPA must combine the two.",
+  },
+  {
+    item: "A loss held back in earlier years, when the owner did not work in the business, and this year they do",
+    say: "The loss from the earlier years has rules of its own. A CPA must take it.",
+  },
+  {
+    item: "Other income in 1065 box 11 codes D, F, I to K, P, Q and S or 1120-S box 10 codes D to G, I to K and S, and a net casualty loss (code B)",
+  },
+  {
+    item: "Other deductions in 1065 box 13 codes J, M to P, R, S and V to AD, or 1120-S box 12 codes J, M, O and W to AC",
+  },
+  {
+    item: "Alternative minimum tax items (1065 box 17, 1120-S box 15)",
+    say: "These items change a second tax calculation, the alternative minimum tax. A CPA must do it.",
+  },
+  {
+    item: "Royalties below 0 (1065 box 7, 1120-S box 6)",
+  },
+  {
+    item: "Small business stock (1065 box 11 codes M to O, 1120-S box 10 codes M to O), section 1061 (1065 box 20 code AM), interest charges (1065 box 20 codes O to Q, 1120-S box 17 codes M to O), section 409A (1065 box 20 code AI)",
   },
   {
     item: "A Schedule K-3 with a controlled foreign corporation, a passive foreign investment company (PFIC) or a foreign corporation's distribution",
@@ -74,8 +95,12 @@ export const K1_UNNAMED: ReadonlyArray<K1Unnamed> = [
     say: "A CPA must figure your deduction for these gifts.",
   },
   {
-    item: "A California return with a loss from a K-1's business or rental that the user does not work in, this year's or an earlier year's",
+    item: "A California return with a K-1 from a rental or a business the user does not work in, and a loss from any such rental or business, this year's or an earlier year's (a publicly traded partnership counts only with a loss of its own)",
     say: "California figures this loss on its own form. A CPA must do that part.",
+  },
+  {
+    item: "A gain on business property (1065 box 10, 1120-S box 9) from a business the user does not work in, on a return with a loss from a rental the user helps to manage",
+    say: "How much of the rental's loss you can deduct depends on this gain. A CPA must figure it.",
   },
   {
     item: "Income the K-1 reports for another state",
