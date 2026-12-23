@@ -3,7 +3,6 @@ import {
   GAMBLING_KEYS,
   businessesOnReturn,
   farmsOnReturn,
-  form6781AmountFactKeys,
   getGamblingWinningsFacts,
   getGovernmentPaymentsFacts,
   getLtcBenefitsFacts,
@@ -38,6 +37,7 @@ import { withDeclinedWorkOpportunityBusinesses } from "../5884/declined.js";
 import { form6252TotalsOf } from "../6252/resolveInfo.js";
 import { form6252IncomeUpperBound, hasInvestmentInstallmentSale } from "../6252/upperBound.js";
 import { line1Row } from "../6781/lines.js";
+import { form6781AmountKeys } from "../6781/resolveInfo.js";
 import { form8621IncomeUpperBound, form8621Totals } from "../8621/totals.js";
 import { form8814IncomeUpperBound } from "../8814/children.js";
 import { form8824GainUpperBound, form8824HasInvestmentIncome } from "../8824/upperBound.js";
@@ -269,7 +269,7 @@ export function investmentSignals(
     form8814IncomeUpperBound(inputs) > 0 ||
     icDiscBoycottDividendUpperBound(inputs) > 0 ||
     carryover ||
-    form6781AmountFactKeys(inputs.facts).length > 0 ||
+    form6781AmountKeys(inputs).length > 0 ||
     trading ||
     getPficFundFacts(inputs.facts).length > 0 ||
     passThroughHasInvestmentIncome(inputs.facts) ||

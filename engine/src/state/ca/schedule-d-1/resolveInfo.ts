@@ -70,11 +70,15 @@ function differingKeys(
 const CASUALTY_GAP =
   "Federal Form 4797 line 7 or 17 holds an amount from a part Schedule D-1 does not take: a Form 4684 Section B casualty or theft amount for line 3 or 14, which this schedule takes from federal Form 4684 'using California amounts' (ca-540-sched-d1-inst-2025::sec::b-special-rules::b01). Lines 3, 14 and 7 to 21 are a gap.";
 
+const K1_GAP =
+  "Federal Form 4797 line 10 has a Schedule K-1's ordinary gain, whose California amount (Schedule K-1 (565)) no fact states. Lines 7 to 21 are a gap.";
+
 /* The amounts other forms send (received.ts) and the gap of a federal part this schedule does not take. */
 interface Received {
   installment: CaliforniaInstallment;
   exchanges: CaliforniaExchanges;
   casualtyGap?: string;
+  k1Gap?: string;
 }
 
 /*
@@ -94,7 +98,10 @@ function summaryGapOf(
   passiveGap: string | undefined,
 ): string | undefined {
   const receivedGap =
-    received.casualtyGap ?? received.installment.gap ?? received.exchanges.receipt.gap;
+    received.casualtyGap ??
+    received.k1Gap ??
+    received.installment.gap ??
+    received.exchanges.receipt.gap;
   if (federal.form4797SummaryGap ?? receivedGap) return federal.form4797SummaryGap ?? receivedGap;
   if (passiveGap) return passiveGap;
   const losses = placed.flatMap((each) =>
@@ -210,11 +217,13 @@ interface Figured {
 }
 
 function receivedOf(inputs: ResolverInputs, federal: Form4797FilingInfo): Received {
+  const k1Row = federal.form4797?.partIIRows.some((row) => row.fromScheduleK1) === true;
   const untaken = federal.form4797 !== undefined && federalHasUntakenPart(federal.form4797);
   return {
     installment: californiaInstallment(inputs),
     exchanges: californiaExchanges(inputs),
     casualtyGap: untaken ? CASUALTY_GAP : undefined,
+    k1Gap: k1Row ? K1_GAP : undefined,
   };
 }
 

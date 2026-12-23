@@ -106,9 +106,13 @@ export function register(): void {
       // MANUAL EDIT: line 10 = the stated modifications and the early withdrawal penalty (deductions.ts).
       "0.line.10": line10,
       "0.line.11": (form) => sum(form["0.line.9d"], form["0.line.10"]),
-      // MANUAL EDIT: the separate-spouse gap (elections.ts) holds line 12 too.
-      "0.line.12": (form, info) =>
-        separateSpouseGap(info) ?? netInvestmentIncome(form["0.line.8"], form["0.line.11"]),
+      // MANUAL EDIT: the separate-spouse gap (elections.ts) holds line 12 too, and line 12 waits while line 8 does.
+      "0.line.12": (form, info) => {
+        const separate = separateSpouseGap(info);
+        if (separate) return separate;
+        const income = form["0.line.8"];
+        return income === undefined ? undefined : netInvestmentIncome(income, form["0.line.11"]);
+      },
       // MANUAL EDIT: the Line 13—MAGI Worksheet (modifications.ts).
       "0.line.13": line13,
       // MANUAL EDIT: statutory thresholds, not indexed for inflation; $125,000 for the U.S. spouse without the NIIT election (elections.ts).

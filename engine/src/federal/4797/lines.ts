@@ -94,6 +94,8 @@ const installmentRow = (amount: number): SaleRow => ({
 export interface Form4797Inputs {
   properties: PlacedProperty[];
   installment?: InstallmentAmounts;
+  /* The K-1s' rows for line 10 (k1Gains.ts); a K-1 that waits holds lines 4 and 7 to 18b as Form 6252 does. */
+  k1Gains?: { rows: SaleRow[]; waits: boolean };
   /* Box 2 of each Form 1099-S the sales name, each form once. */
   reportedProceeds: number[];
   /* The answer for line 8; undefined when not recorded. */
@@ -122,6 +124,8 @@ export interface CasualtyAmounts {
   line14?: number;
   line35IncomeProducing?: number;
   waits: boolean;
+  /* Every amount is a K-1's (4684/k1Conversions.ts). */
+  onlyK1s?: boolean;
 }
 
 const rowsIn = (properties: PlacedProperty[], part: "part_i" | "part_ii"): SaleRow[] =>
@@ -258,12 +262,17 @@ export function form4797Lines(inputs: Form4797Inputs): Form4797Lines {
   const partIIRows = [
     ...rowsIn(inputs.properties, "part_ii"),
     ...(installment?.waits ? [] : (installment?.line10 ?? []).map(installmentRow)),
+    ...(inputs.k1Gains?.rows ?? []),
   ];
   const partIIIColumns = columnsOf(inputs.properties);
   const summary = partIIISummary(partIIIColumns);
   const line6 = positiveOrBlank(summary.line32);
   const casualty = casualtyLines(inputs.casualty);
-  const waits = installment?.waits === true || casualty.waits || inputs.atRiskWaits === true;
+  const waits =
+    installment?.waits === true ||
+    inputs.k1Gains?.waits === true ||
+    casualty.waits ||
+    inputs.atRiskWaits === true;
   const line4 = waits ? undefined : totalOrBlank(installment?.line4);
   const { line5, line16 } = inputs.likeKindExchanges ?? {};
   const { line3, line14 } = casualty;
