@@ -34,7 +34,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.withholding",
-      why: "It went up: she owed $3,570 for 2024 and had $250 more taken each payday.",
+      why: "It went up: she owed $3,571 for 2024 and had $250 more taken each payday.",
     },
     {
       id: "line.mortgage_interest",
