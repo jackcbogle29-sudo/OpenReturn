@@ -42,6 +42,8 @@ describe("one payer, printed in two ways", () => {
     ["1200 Maple Ave, San Jose, CA 95113", "1200 Maple Avenue", true],
     ["1200 N. Maple Ave Unit 3, San Jose CA", "1200 North Maple Ave #3", true],
     ["1310 Maple Ave, San Jose", "1200 Maple Ave", false],
+    ["Tullis Draw Lease, Rankin, TX 79778", "Tullis Draw Lease", true],
+    ["Mockernut 17-20 Unit 1H & 2H", "Mockernut 17-20 Unit Wells 1H and 2H", true],
   ])("the property %s | %s: %s", (one, other, same) => {
     expect(isSameStreet(addressWords(one), addressWords(other))).toBe(same);
   });
