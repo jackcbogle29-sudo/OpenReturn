@@ -117,15 +117,54 @@ describe("the OID to report", () => {
     expect(interest.box1).toBe(75);
   });
 
+  const answered = (answer: unknown) => row(makeTaxableOidKey(BOND), answer);
+  const figure = (oid: number, forPrinted = 1480) => answered({ oid, printedOid: forPrinted });
+
   it("printed wrong: waits for the bond's own figure, then takes it with no box 6", () => {
     expect(read({ box8: 1480 }, [NOT_AS_PRINTED]).waitingFor).toEqual([makeTaxableOidKey(BOND)]);
-    const figured = (oid: number) => [NOT_AS_PRINTED, row(makeTaxableOidKey(BOND), oid)];
-    const less = read({ box8: 1480, box6: 10 }, figured(1105.6)).interest;
+    const less = read({ box8: 1480, box6: 10 }, [NOT_AS_PRINTED, figure(1105.6)]).interest;
     expect(less.box3).toBe(1105.6);
     expect(less.oid.adjustment).toBeCloseTo(374.4, 5);
-    const more = read({ box8: 1480 }, figured(1600)).interest;
+    const more = read({ box8: 1480 }, [NOT_AS_PRINTED, figure(1600)]).interest;
     expect(more.box3).toBe(1600);
     expect(more.oid).toMatchObject({ listed: 1480, adjustment: -120 });
+  });
+
+  it("another bond printed wrong: this one's answer is as printed, on a corrected form too", () => {
+    const asPrinted = [NOT_AS_PRINTED, answered("as_printed")];
+    expect(read({ box1: 312, box6: 12 }, asPrinted)).toMatchObject({
+      interest: { box1: 300, oid: { listed: 312, adjustment: 12 } },
+      waitingFor: [],
+    });
+    const corrected = read({ box1: 5312, box6: 12 }, asPrinted).interest;
+    expect(corrected).toMatchObject({ box1: 5300, oid: { listed: 5312, adjustment: 12 } });
+  });
+
+  it("a figure is asked for again when the form prints another OID", () => {
+    for (const forReturn of [[NOT_AS_PRINTED], [AS_PRINTED], []]) {
+      const { interest, waitingFor } = read({ box8: 1600 }, [...forReturn, figure(1105.6)]);
+      expect(waitingFor).toEqual([makeTaxableOidKey(BOND)]);
+      expect(waitsForExchangeRate(interest)).toBe(true);
+    }
+    expect(read({ box8: 0, box2: 5 }, [figure(1105.6)])).toMatchObject({
+      interest: { box3: 5 },
+      waitingFor: [],
+    });
+  });
+
+  it("a figure counts whatever the answer for the return is", () => {
+    for (const forReturn of [[AS_PRINTED], [NOT_AS_PRINTED], []]) {
+      const { interest, waitingFor } = read({ box8: 1480 }, [...forReturn, figure(1105.6)]);
+      expect(waitingFor).toEqual([]);
+      expect(interest.box3).toBe(1105.6);
+    }
+  });
+
+  it("an answer that is no figure keeps waiting", () => {
+    for (const answer of [1105.6, "1105.60", { oid: "1105.60", printedOid: 1480 }, { oid: 5 }]) {
+      const { waitingFor } = read({ box8: 1480 }, [AS_PRINTED, answered(answer)]);
+      expect(waitingFor).toEqual([makeTaxableOidKey(BOND)]);
+    }
   });
 
   it("two bonds ask the one question once", () => {

@@ -6,7 +6,7 @@
  *
  * The OID to report is the printed OID less the acquisition premium of box 6,
  * a reduction that needs no election (usc-26-2025::sec::s1272::a-7), or the
- * taxpayer's own figure (makeTaxableOidKey). A fact whose OID to report is not
+ * figure the taxpayer gives (makeTaxableOidKey). A fact whose OID to report is not
  * known leaves its interest box out and is held as a foreign amount with no
  * rate is: it waits for an answer, which is a pending input
  * (waitsForExchangeRate), or it is a gap (exchangeRateGap).
@@ -15,6 +15,7 @@
 import {
   interestBoxesOf,
   isOidFactKey,
+  isOidFigure,
   makeInterestFactKey,
   makeTaxableOidKey,
   OID_AS_PRINTED_KEY,
@@ -64,6 +65,27 @@ function otherInterest(key: string, form: OidFactValue, valueOf: ValueOf): numbe
   return sum(form.box2 ?? onForm1099Int, form.box5);
 }
 
+/*
+ * The OID to report on a taxable bond, or the answer it waits for. The bond's
+ * own answer comes before the one for the whole return. A figure for another
+ * printed OID, or an answer that is no figure, is asked for again and never left
+ * out in silence; a form that prints no OID has nothing to ask.
+ */
+function taxableOid(
+  key: string,
+  form: OidFactValue,
+  valueOf: ValueOf,
+): { oid: number } | { asks: string } {
+  const printed = printedOid(form);
+  const net = { oid: sum(printed, -sum(form.box6)) };
+  const own = valueOf(makeTaxableOidKey(key)) ?? undefined;
+  if (isOidFigure(own) && own.printedOid === printed) return { oid: own.oid };
+  if (own === "as_printed" || printed === 0) return net;
+  const asPrinted = valueOf(OID_AS_PRINTED_KEY);
+  if (own !== undefined || asPrinted === false) return { asks: makeTaxableOidKey(key) };
+  return asPrinted === true ? net : { asks: OID_AS_PRINTED_KEY };
+}
+
 /* The OID to report, the answer it waits for, or why it is a gap. */
 function oidToReport(
   key: string,
@@ -75,12 +97,11 @@ function oidToReport(
   const premium = sum(form.box6);
   if (kind === undefined) return { gap: OID_KIND_GAP };
   if (premium > atLeast(0, printed)) return { gap: OID_PREMIUM_GAP };
-  if (kind === "exempt" || printed === 0) return { oid: sum(printed, -premium) };
-  const asPrinted = valueOf(OID_AS_PRINTED_KEY);
-  if (typeof asPrinted !== "boolean") return { asks: OID_AS_PRINTED_KEY };
-  const oid = asPrinted ? sum(printed, -premium) : valueOf(makeTaxableOidKey(key));
-  if (typeof oid !== "number") return { asks: makeTaxableOidKey(key) };
-  return sum(oid, otherInterest(key, form, valueOf)) < 0 ? { gap: OID_LOSS_GAP } : { oid };
+  if (kind === "exempt") return { oid: sum(printed, -premium) };
+  const taxable = taxableOid(key, form, valueOf);
+  if ("asks" in taxable) return taxable;
+  const interest = sum(taxable.oid, otherInterest(key, form, valueOf));
+  return interest < 0 ? { gap: OID_LOSS_GAP } : taxable;
 }
 
 function asInterest(form: OidFactValue, reported: ReturnType<typeof oidToReport>): OidAsInterest {

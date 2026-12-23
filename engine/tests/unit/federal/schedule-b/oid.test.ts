@@ -36,8 +36,8 @@ const oid = (account: string, bond: string, boxes: OidBoxes) =>
 const form1099Int = (account: string, boxes: Omit<InterestFactValue, "payerName">) =>
   income(makeInterestFactKey(account), { payerName: `Payer ${account}`, ...boxes });
 const asPrinted = (answer: boolean) => income(OID_AS_PRINTED_KEY, answer);
-const figured = (account: string, bond: string, amount: number) =>
-  income(makeTaxableOidKey(makeOidFactKey(account, bond)), amount);
+const figured = (account: string, bond: string, oid: number, printedOid: number) =>
+  income(makeTaxableOidKey(makeOidFactKey(account, bond)), { oid, printedOid });
 const amortizes = income(BOND_PREMIUM_ELECTION_KEY, true);
 
 function run(...facts: TaxFactRow[]) {
@@ -81,7 +81,7 @@ describe("Schedule B line 1", () => {
     const { rows, value } = run(
       oid("cobalt", "strip", { box8: 1480 }),
       asPrinted(false),
-      figured("cobalt", "strip", 1600),
+      figured("cobalt", "strip", 1600, 1480),
     );
     expect(rows).toEqual([
       ["Payer cobalt", 1480],
@@ -96,8 +96,8 @@ describe("Schedule B line 1", () => {
       oid("cobalt", "strip", { box8: 1480 }),
       oid("cobalt", "note", { box1: 312 }),
       asPrinted(false),
-      figured("cobalt", "strip", 1105.6),
-      figured("cobalt", "note", 400),
+      figured("cobalt", "strip", 1105.6, 1480),
+      figured("cobalt", "note", 400, 312),
     );
     expect(rows.slice(1)).toEqual([
       ["Subtotal", 1792],

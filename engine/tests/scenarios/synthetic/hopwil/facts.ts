@@ -102,10 +102,10 @@ export const hopwilFacts: TaxFactRow[] = [
   income(OID_AS_PRINTED_KEY, false, "Verbal: the STRIPS was bought from another holder in 2012."),
   income(
     makeTaxableOidKey(STRIPS_KEY),
-    1105.6,
+    { oid: 1105.6, printedOid: 1480 },
     "Verbal: the OID the broker figured from the 2012 purchase price (Pub. 1212).",
   ),
-  income(makeTaxableOidKey(CD_KEY), 312, "As printed: the CD was opened at the bank."),
+  income(makeTaxableOidKey(CD_KEY), "as_printed", "Verbal: the CD was opened at the bank."),
   fact("health_coverage", "health_coverage.full_year_mec", true, "Verbal: employer plan all year."),
   fact("use_tax", "use_tax.owed_amount", 0, "Verbal: no purchases that owe use tax."),
 ];

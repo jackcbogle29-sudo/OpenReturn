@@ -59,11 +59,37 @@ export const isOidFactKey = (key: string): boolean => OID_KEY_RE.test(key);
 export const oidAccountOf = (key: string): string => OID_KEY_RE.exec(key)?.[1] ?? "";
 
 /*
- * Category "investment_income", a number: the OID to report for one bond,
- * figured under Publication 1212, after any acquisition premium. Asked for
- * each taxable bond when OID_AS_PRINTED_KEY is false.
+ * Category "investment_income": the OID to report for one taxable bond. Asked
+ * for each when OID_AS_PRINTED_KEY is false; once given, it counts whatever
+ * that answer is.
  */
-export const makeTaxableOidKey = (oidFactKey: string): string => `${oidFactKey}.taxable_oid`;
+export const makeTaxableOidKey = (oidFactKey: string): string => `${oidFactKey}${TAXABLE_OID}`;
+
+export const isTaxableOidKey = (key: string): boolean =>
+  key.endsWith(TAXABLE_OID) && isOidFactKey(key.slice(0, -TAXABLE_OID.length));
+
+const TAXABLE_OID = ".taxable_oid";
+
+/*
+ * A bond's OID that someone gives under Publication 1212, after any acquisition
+ * premium, with the printed OID it was given for. When a corrected form prints
+ * another OID, the figure no longer counts and is asked for again.
+ */
+export interface OidFigure {
+  oid: number;
+  printedOid: number;
+}
+
+/* "as_printed": the printed OID less box 6, which the engine takes from the form on file. */
+export type TaxableOid = "as_printed" | OidFigure;
+
+export function isOidFigure(answer: unknown): answer is OidFigure {
+  const figure = answer as Partial<OidFigure> | null | undefined;
+  return typeof figure?.oid === "number" && typeof figure.printedOid === "number";
+}
+
+export const isTaxableOid = (answer: unknown): answer is TaxableOid =>
+  answer === "as_printed" || isOidFigure(answer);
 
 /* The box that holds the OID says what the bond's interest is. */
 const KIND_OF_BOX = { box1: "taxable", box8: "treasury", box11: "exempt" } as const;
