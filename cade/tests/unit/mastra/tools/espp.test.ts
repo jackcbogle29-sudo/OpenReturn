@@ -93,6 +93,14 @@ describe("ingest-3922", () => {
     ]);
   });
 
+  it("says when it replaced a form with another number of shares", async () => {
+    const replaced = async (box6: number) =>
+      (await run<{ replaced?: string }>(ingest3922, { ...FORM, box6 })).replaced;
+    expect(await replaced(400)).toBeUndefined();
+    expect(await replaced(400)).toBeUndefined();
+    expect(await replaced(150)).toContain("400 shares");
+  });
+
   it("takes every box of the engine's fact, and refuses a date of another shape or on no calendar", () => {
     const boxes: Record<
       Exclude<keyof EsppPurchaseFactValue, "employerName" | "employerTin">,

@@ -45,7 +45,7 @@ export const recordEsppSales = createTool({
     otherDisposition: z
       .boolean()
       .describe(
-        "True when any of these shares left the user another way this year: a gift, or a transfer to someone other than their spouse; or the user died owning some. Ask; do not assume.",
+        "True when any of these shares left the user another way this year: a gift, a donation to a charity, or a transfer to someone other than their spouse; or the user died owning some. Ask; do not assume.",
       ),
     sourceNote: z.string().describe("Where this came from: the user's words, the 1099-B"),
   }),

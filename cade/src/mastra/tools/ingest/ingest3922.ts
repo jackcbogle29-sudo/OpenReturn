@@ -1,10 +1,12 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  getEsppPurchases,
   makeEsppPurchaseFactKey,
   makeEsppSalesFactKey,
   type EsppPurchaseFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
+import { listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
@@ -78,6 +80,10 @@ export const ingest3922 = createTool({
   outputSchema: z.object({
     factKey: z.string().describe("The purchaseKey that record-espp-sales takes"),
     salesKey: z.string().describe("The answer the return now needs"),
+    replaced: z
+      .string()
+      .optional()
+      .describe("Set when this form took the place of one with another number of shares"),
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
@@ -90,8 +96,13 @@ export const ingest3922 = createTool({
     };
     const slug = slugify(employerSlug || employer.name) || "employer";
     const factKey = makeEsppPurchaseFactKey(slug, keyDateOf(boxes.box2), keyDateOf(boxes.box1));
+    const [before] = getEsppPurchases(await listFactsByKeys(scope, year, [factKey]));
     const ctx = { scope, userId, filingId, year, sourceNote };
     await recordIngestFact(ctx, "other", factKey, value);
-    return { factKey, salesKey: makeEsppSalesFactKey(factKey) };
+    const replaced =
+      before !== undefined && before.form.box6 !== value.box6
+        ? `This form replaced one with the same boxes 1 and 2 and ${before.form.box6} shares in box 6. A corrected form does that. When both are real, the other spouse's needs an employerSlug of its own, and one purchase moved in two parts needs one call with box 6 of both added.`
+        : undefined;
+    return { factKey, salesKey: makeEsppSalesFactKey(factKey), replaced };
   },
 });
