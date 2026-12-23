@@ -149,7 +149,6 @@ export function WorkpaperDetails({ workpaper }: { workpaper: PriorYearWorkpaper 
                 <span className="text-ink-secondary">{humanizeKey(fact.key)}</span>
                 <span className="font-medium text-ink-primary tabular-nums">
                   {briefValue(fact.value)}
-                  {fact.overriddenByCurrentYear ? " (2025 overrides)" : ""}
                 </span>
               </div>
             ))}
