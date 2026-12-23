@@ -44,7 +44,7 @@ const EXACT_NAME: ReadonlySet<SourceFamily> = new Set(["k1", "rental", "business
 const shortOf = (one: Source, other: Source): boolean =>
   !EXACT_NAME.has(one.family) && isShortForm(one.words, other.words);
 
-/* A source with no name is matched by its kind only: with two codes, the first three digits. */
+/* A page with no name on it is matched by what it is. The first three digits of a business code say that. */
 const canBeCounted = ({ family, code }: Source, now: Source): boolean =>
   EXACT_NAME.has(family) && (!code || !now.code || code.slice(0, 3) === now.code.slice(0, 3));
 
@@ -123,7 +123,7 @@ const CAN_FALL: Partial<Record<SourceFamily, Array<[AmountKind, what: string, id
 };
 
 /* Fewer forms than last year, and more is gone than interest rates explain. */
-const FORM_LESS: Drop = { share: 0.3, floor: 300 };
+const FEWER_FORMS: Drop = { share: 0.3, floor: 300 };
 
 /*
  * A second form of a payer can be missing: another account, or the spouse's W-2 from one employer.
@@ -141,7 +141,7 @@ const fellChanges = (
     const elsewhere = fresh
       .filter(({ family }) => family === last.family)
       .flatMap(({ amounts }) => amounts[kind] ?? []);
-    const drop = before.length > after.length ? FORM_LESS : HALVED;
+    const drop = before.length > after.length ? FEWER_FORMS : HALVED;
     if (!dropped(prior, current + sum(...elsewhere), drop)) return [];
     const amounts = `${dollars(prior)} of ${what} in ${year}, ${dollars(current)} in ${year + 1}`;
     const ask = `${last.name} (${amounts})`;

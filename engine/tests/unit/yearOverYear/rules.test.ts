@@ -230,6 +230,22 @@ describe("who paid the taxpayer", () => {
     expect(asked(years(46_000))).toEqual([]);
   });
 
+  it("asks for the second W-2 when both spouses work for one employer", () => {
+    const years = (...rows: number[]): TwoYears => ({
+      last: {
+        form1040: { lines: { line1z: 160_000 } },
+        recurringSources: {
+          w2Employers: rows.map((amount) => ({ name: "Old Mill Co", amount })),
+        },
+      },
+      lines: { "form-1040.line.1z": 100_000 },
+      facts: [w2("Old Mill", 100_000)],
+    });
+    expect(asked(years(100_000, 60_000))).toEqual(["form.wages.old-mill.fell"]);
+    /* One W-2 in both years: the pay fell, and nothing is missing. */
+    expect(asked(years(160_000))).toEqual([]);
+  });
+
   it("takes a new job for the old one while the wages hold", () => {
     const last = {
       form1040: { lines: { line1z: 60_000 } },
