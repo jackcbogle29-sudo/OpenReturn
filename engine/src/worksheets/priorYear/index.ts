@@ -3,11 +3,10 @@ export {
   type CapitalLossCarryoverResult,
 } from "./capitalLossCarryover.js";
 export { amountInWords, amountOf, nameOfAmount } from "./carriedAmounts.js";
-export { isSplit } from "./emitContext.js";
+export { filersChange, filersOf, formerSpouse, isSplit, marksOf } from "./filers.js";
 export { computePriorYearFederalTax, type PriorYearFederalTaxResult } from "./form2210PriorTax.js";
 export { computePriorYearCaTax, type PriorYearCaTaxResult } from "./ftb5805PriorTax.js";
 export {
-  filersChange,
   resolvePriorYearFacts,
   type DerivedPriorYearFact,
   type ResolvedPriorYearFacts,

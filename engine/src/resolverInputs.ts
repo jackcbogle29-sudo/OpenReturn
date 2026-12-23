@@ -19,6 +19,9 @@ export interface ResolverInputs {
   trades: PartitionedTrades;
 }
 
+/* The facts and decisions by key, before the trades are sorted. */
+export type RecordedInputs = Pick<ResolverInputs, "factByKey" | "decisionByKey">;
+
 export function makeResolverInputs(opts: {
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   decisions: ReadonlyArray<{ decisionKey: string; decision: unknown }>;
@@ -61,7 +64,7 @@ export function w2Owner(
   return employee === taxpayer ? "taxpayer" : "spouse";
 }
 
-export function text(inputs: ResolverInputs, key: string): string | undefined {
+export function text(inputs: Pick<ResolverInputs, "factByKey">, key: string): string | undefined {
   const value = inputs.factByKey.get(key);
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") {

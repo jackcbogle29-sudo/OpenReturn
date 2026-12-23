@@ -158,7 +158,7 @@ describe("a document is missing", () => {
 });
 
 describe("a joint return last year and a single one this year", () => {
-  it("waits for the shares, asks for them, and goes on when the taxpayer is not sure", async () => {
+  it("waits for the share, asks for it, and goes on when the taxpayer is not sure", async () => {
     const { own, last, evaluated } = await pairOf(SINGLE);
     const joint = last.map((fact) =>
       fact.key === PRIOR_YEAR_RETURN_KEYS.form1040
@@ -167,9 +167,10 @@ describe("a joint return last year and a single one this year", () => {
     );
     const rows = [...own, ...joint];
     const waiting = evaluated(rows);
-    const shares = ["estimated_tax.prior_year_overpayment_applied", "prior_year.federal_tax"];
-    expect(pendingInputs(waiting).pendingFacts).toEqual(shares);
-    /* The shares are pending because of this check, so they do not hold it up. */
+    /* This return has a refund, so no form reads the 2024 tax and its share is not asked. */
+    const key = "estimated_tax.prior_year_overpayment_applied";
+    expect(pendingInputs(waiting).pendingFacts).toEqual([key]);
+    /* The share is pending because of this check, so it does not hold it up. */
     expect(yearOverYear(waiting)).toMatchObject({ settled: true, compared: "all" });
     expect(asked(waiting)).toEqual([JOINT_SPLIT_ITEM_ID]);
 
@@ -177,11 +178,11 @@ describe("a joint return last year and a single one this year", () => {
     expect(readyToFile(pendingInputs(notDivided))).toBe(true);
     expect(asked(notDivided)).toEqual([]);
     expect(priorYearWorkpaper(notDivided).warnings.join()).toContain(
-      "a CPA must divide them: the 2024 federal tax",
+      "a CPA must divide them: the federal refund put toward 2025 tax ($9,000).",
     );
 
-    const stated = shares.map((key) => ({ ...own[0]!, id: key, category: "other", key, value: 0 }));
-    const divided = evaluated([...stated, ...rows]);
+    const stated = { ...own[0]!, id: key, category: "estimated_payments", key, value: 0 };
+    const divided = evaluated([stated, ...rows]);
     expect(readyToFile(pendingInputs(divided))).toBe(true);
     expect(asked(divided)).toEqual([]);
   });

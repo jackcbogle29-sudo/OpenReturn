@@ -31,7 +31,8 @@ import {
 } from "../../facts/index.js";
 import { roundDollars } from "../../money.js";
 import { computeCapitalLossCarryoverFrom2024 } from "./capitalLossCarryover.js";
-import { emit, emitPositive, emitShare, isSplit, type EmitContext } from "./emitContext.js";
+import { emit, emitPositive, emitShare, type EmitContext } from "./emitContext.js";
+import { dividesPayments, hasNewSpouse, isSplit } from "./filers.js";
 import { computePriorYearFederalTax } from "./form2210PriorTax.js";
 
 function factVal<Value>(byKey: ReadonlyMap<string, TaxFactRow>, key: string): Value | undefined {
@@ -57,20 +58,31 @@ export function resolveFederalCore(
   const year = form1040.returnYear;
   const sched2 = factVal<PriorYearSchedule2FactValue>(byKey, PRIOR_YEAR_RETURN_KEYS.schedule2);
   const sched3 = factVal<PriorYearSchedule3FactValue>(byKey, PRIOR_YEAR_RETURN_KEYS.schedule3);
-  const agiNote = `${year} Form 1040 line 11`;
-  emit(ctx, "other", PRIOR_YEAR_KEYS.federalAgi, form1040.lines.line11, agiNote);
 
-  const isSeparated = ctx.filers === "separated";
+  const isDivided = dividesPayments(ctx.filers);
   const taxResult = computePriorYearFederalTax(form1040, sched2, sched3);
-  if (taxResult.warning) ctx.warnings.push(taxResult.warning);
-  if (ctx.filers === "joined") {
-    /* "Add your 2024 tax ... to your spouse's 2024 tax" (irs-2210-inst-2025::sec::line-19::b03). */
+  if (hasNewSpouse(ctx.filers)) {
+    /*
+     * "Add your 2024 tax ... to your spouse's 2024 tax" (irs-2210-inst-2025::sec::line-19::b03),
+     * and the 110% rule of line 8 then tests both adjusted gross incomes, added
+     * (2210/QUESTIONS.md, item 12). One spouse's alone would make the penalty too low.
+     */
     ctx.warnings.push(
-      `The ${year} return is one spouse's. Form 2210 takes both spouses' ${year} tax, so its line 8 is asked.`,
+      `The ${year} return is not from both of this year's spouses. Form 2210 line 8 takes the ${year} tax of both, and their adjusted gross incomes, so neither is taken from it. They are asked if Form 2210 needs them.`,
     );
   } else {
+    if (taxResult.warning) ctx.warnings.push(taxResult.warning);
+    emit(
+      ctx,
+      "other",
+      PRIOR_YEAR_KEYS.federalAgi,
+      form1040.lines.line11,
+      `${year} Form 1040 line 11`,
+    );
+    /* Of a joint tax of 0, each share is 0. */
     const taxNote = `${year} Form 2210 line 8 worksheet`;
-    emitShare(ctx, "other", PRIOR_YEAR_KEYS.federalTax, taxResult.tax, taxNote, isSeparated);
+    const isTaxDivided = isDivided && taxResult.tax !== 0;
+    emitShare(ctx, "other", PRIOR_YEAR_KEYS.federalTax, taxResult.tax, taxNote, isTaxDivided);
   }
 
   if (form1040.filingStatus) {
@@ -86,7 +98,7 @@ export function resolveFederalCore(
     overpayKey,
     form1040.lines.line36,
     `${year} Form 1040 line 36`,
-    isSeparated,
+    isDivided,
   );
 }
 
@@ -358,7 +370,10 @@ export function resolveFederalAmt(
     form8801?.line26,
     "2024 Form 8801 line 26",
   );
-  if (form1040?.filedForm2555 !== undefined && !isSplit(ctx.filers)) {
+  /* It describes the 2024 return, but a yes puts Form 8801 in scope, so on a split return it waits for a share. */
+  const { form6251: taxKey, creditCarryforward: creditKey } = PRIOR_YEAR_MINIMUM_TAX_KEYS;
+  const hasShare = [taxKey, creditKey].some((key) => Boolean(byKey.get(key)?.value));
+  if (form1040?.filedForm2555 !== undefined && (hasShare || !isSplit(ctx.filers))) {
     emit(
       ctx,
       "other",

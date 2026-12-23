@@ -17,22 +17,24 @@ import {
   type TaxFactRow,
 } from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
-import { emit, emitPositive, emitShare, isSplit, type EmitContext } from "./emitContext.js";
+import { emit, emitPositive, emitShare, type EmitContext } from "./emitContext.js";
+import { dividesPayments, hasNewSpouse, isSplit } from "./filers.js";
 import { computePriorYearCaTax } from "./ftb5805PriorTax.js";
 
 function factVal<Value>(byKey: ReadonlyMap<string, TaxFactRow>, key: string): Value | undefined {
   return byKey.get(key)?.value as Value | undefined;
 }
 
-/* The amounts of FTB 5805: the 2024 tax, what was withheld, and the lump-sum tax. */
+/* The amounts of FTB 5805: the 2024 tax and California AGI, what was withheld, and the lump-sum tax. */
 function resolveFtb5805Amounts(ctx: EmitContext, form540: PriorYearForm540FactValue): void {
   const tag = `${form540.returnYear} Form ${form540.returnForm.toUpperCase()}`;
-  if (ctx.filers === "joined") {
+  if (hasNewSpouse(ctx.filers)) {
     ctx.warnings.push(
-      `The ${tag} is one spouse's. FTB 5805 needs both spouses' ${form540.returnYear} California tax, so it is not filled from this return.`,
+      `The ${tag} is not from both of this year's spouses. FTB 5805 needs the ${form540.returnYear} California tax and adjusted gross income of both, so it is not filled from this return.`,
     );
     return;
   }
+  emit(ctx, "other", PRIOR_YEAR_KEYS.caAgi, form540.lines.line17, `${tag} line 17`);
   const { line34, line71, line73 } = form540.lines;
   const caTax = computePriorYearCaTax(form540);
   if (caTax.warning) ctx.warnings.push(caTax.warning);
@@ -42,15 +44,11 @@ function resolveFtb5805Amounts(ctx: EmitContext, form540: PriorYearForm540FactVa
     const withheld = roundDollars(sum(line71, line73));
     emit(ctx, "other", PRIOR_YEAR_KEYS.caWithholding, withheld, `${tag} lines 71 & 73`);
   }
-  const lumpSumTax = roundDollars(line34 ?? 0);
-  if (lumpSumTax > 0) {
-    emit(ctx, "other", PRIOR_YEAR_KEYS.caLumpSumTax, lumpSumTax, `${tag} line 34`);
-  }
+  emitPositive(ctx, "other", PRIOR_YEAR_KEYS.caLumpSumTax, line34, `${tag} line 34`, false);
 }
 
 function resolveForm540Core(ctx: EmitContext, form540: PriorYearForm540FactValue): void {
   const tag = `${form540.returnYear} Form ${form540.returnForm.toUpperCase()}`;
-  emit(ctx, "other", PRIOR_YEAR_KEYS.caAgi, form540.lines.line17, `${tag} line 17`);
   resolveFtb5805Amounts(ctx, form540);
   const overpayKey = CA_PAYMENT_KEYS.priorYearOverpaymentApplied;
   emitPositive(
@@ -59,7 +57,7 @@ function resolveForm540Core(ctx: EmitContext, form540: PriorYearForm540FactValue
     overpayKey,
     form540.lines.line98,
     `${tag} line 98`,
-    ctx.filers === "separated",
+    dividesPayments(ctx.filers),
   );
 }
 
