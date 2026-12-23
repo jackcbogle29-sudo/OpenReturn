@@ -7,7 +7,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
-import { correctsField, noteField, recordDocument } from "./recordDocument";
+import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
 
 /*
  * "Paid qualified medical expenses" is a verbal fact (hsa.distributions_all_qualified).
@@ -60,11 +60,13 @@ const withoutBlanks = <T extends object>(value: T): T =>
 
 const tinSlug = (tin: string | undefined) => (tin ? `tin-${tin.split("-").join("")}` : "payer");
 
+const accountOf = ({ accountSlug, payer }: Form1099SAInput): string =>
+  idFor(accountSlug, slugify(payer.name), tinSlug(payer.tin));
+
 export function form1099SAFact(input: Form1099SAInput): {
   key: string;
   value: HsaDistributionFactValue;
 } {
-  const slug = idFor(input.accountSlug, slugify(input.payer.name), tinSlug(input.payer.tin));
   const value = withoutBlanks<HsaDistributionFactValue>({
     payerName: input.payer.name,
     payerTin: input.payer.tin,
@@ -76,7 +78,7 @@ export function form1099SAFact(input: Form1099SAInput): {
     owner: input.owner,
   });
   const distributionId = idFor(input.distributionId, distributionIdOf(input));
-  const key = makeHsaDistributionFactKey(slug, distributionId);
+  const key = makeHsaDistributionFactKey(accountOf(input), distributionId);
   return { key, value };
 }
 
@@ -96,7 +98,16 @@ export const ingest1099SA = createTool({
       year: input.year,
       sourceNote: input.sourceNote,
     };
-    const { key, value } = form1099SAFact(input);
+    const defaultId = await defaultIdOf(
+      ctx,
+      input,
+      distributionIdOf({ ...input, owner: undefined }),
+      (id) => makeHsaDistributionFactKey(accountOf(input), id),
+    );
+    const { key, value } = form1099SAFact({
+      ...input,
+      distributionId: input.distributionId || defaultId,
+    });
     const { note } = await recordDocument(ctx, {
       name: `Form 1099-SA from ${input.payer.name}`,
       facts: [{ category: "hsa", key, value }],

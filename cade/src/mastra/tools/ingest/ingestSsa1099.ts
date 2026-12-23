@@ -8,6 +8,8 @@ import {
   correctsField,
   formIdField,
   noteField,
+  ownerFirst,
+  ownersKeyOf,
   recordDocument,
   withFormId,
 } from "./recordDocument";
@@ -52,7 +54,8 @@ export const ingestSsa1099 = createTool({
       box5: input.box5,
       box6: input.box6,
     };
-    const factKey = makeSocialSecurityFactKey(withFormId(ssaSlug(input.owner), input.formId));
+    const keyOf = (id: string) => makeSocialSecurityFactKey(withFormId(id, input.formId));
+    const factKey = await ownersKeyOf(ctx, ownerFirst(input.owner).map(ssaSlug).map(keyOf), value);
     const { note } = await recordDocument(ctx, {
       name: "Form SSA-1099",
       facts: [{ category: "retirement", key: factKey, value }],

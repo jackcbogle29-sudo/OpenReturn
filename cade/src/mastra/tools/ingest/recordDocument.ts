@@ -1,7 +1,7 @@
 import type { TaxFactRow } from "@openreturn/engine/facts";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
 import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
 
 /*
@@ -85,11 +85,34 @@ const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =
     `${document.name}: ${recorded.key} already holds other values (${recorded.sourceNote ?? "no source note"}). Different: ${differencesOf(document, recorded)}. Nothing was recorded. If this is the same form, corrected or completed, call again with corrects: true. If it is another form, ${document.ifAnother}. If you cannot tell, ask the user.`,
   );
 
+/*
+ * A form whose key holds other values can still be on file: under another id
+ * (the second account at a bank), or replaced since by its correction. A second
+ * read of it must not count twice, or undo the correction.
+ */
+async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
+  const [{ category, key, value }] = document.facts;
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const same = rows.find((row) => sameValue(row.value, value));
+  if (same === undefined) return;
+  throw new Error(
+    same.key === key
+      ? `${document.name}: ${key} held these values until a correction replaced them. Nothing was recorded. Leave this form out. Only if the correction was wrong, call again with corrects: true.`
+      : `${document.name}: this form is already recorded under ${same.key}. Nothing was recorded. If it is another form with the same numbers, ${document.ifAnother}.`,
+  );
+}
+
 const sameAgain = (document: IngestedDocument): string =>
   `Already recorded under ${document.facts[0].key} with the same values, so nothing was written. If it is another form with the same numbers, ${document.ifAnother}.`;
 
 const replacedForm = (document: IngestedDocument, recorded: TaxFactRow): string =>
   `Replaced the form recorded under ${recorded.key}. Different: ${differencesOf(document, recorded)}. If that was another form, record that one again with corrects: true, then this one under its own id, if the tool takes one.`;
+
+const holds = (recorded: TaxFactRow[], fact: FactInput): boolean =>
+  recorded.some(
+    (row) =>
+      row.key === fact.key && row.category === fact.category && sameValue(row.value, fact.value),
+  );
 
 /* The facts to write and what to tell Cade, or an error that says how to call again. */
 function planFor(
@@ -97,12 +120,7 @@ function planFor(
   recorded: TaxFactRow[],
 ): { changed: FactInput[]; note?: string } {
   if (document.corrects && recorded.length === 0) throw nothingToCorrect(document);
-  const isRecorded = (fact: FactInput) =>
-    recorded.some(
-      (row) =>
-        row.key === fact.key && row.category === fact.category && sameValue(row.value, fact.value),
-    );
-  const changed = document.facts.filter((fact) => !isRecorded(fact));
+  const changed = document.facts.filter((fact) => !holds(recorded, fact));
   if (changed.length === 0) return { changed, note: sameAgain(document) };
   const replaced = recorded.find((row) =>
     changed.some((fact) => fact.key === row.key && !sameValue(row.value, fact.value)),
@@ -119,7 +137,11 @@ export async function recordDocument(
 ): Promise<{ note?: string; factsWritten: number }> {
   const keys = document.facts.map((fact) => fact.key);
   const { facts, note } = await recordPlannedFacts(ctx.scope, async () => {
-    const plan = planFor(document, await listFactsByKeys(ctx.scope, ctx.year, keys));
+    const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
+    if (!document.corrects && recorded.length > 0 && !holds(recorded, document.facts[0])) {
+      await throwIfOnFile(ctx, document);
+    }
+    const plan = planFor(document, recorded);
     const alongside = plan.changed.length > 0 ? ((await document.alongside?.()) ?? []) : [];
     const rows = [...plan.changed, ...alongside].map((fact) => factRow(ctx, fact));
     return { facts: rows, note: plan.note };
@@ -127,16 +149,25 @@ export async function recordDocument(
   return { note, factsWritten: facts.length };
 }
 
+type Owner = "taxpayer" | "spouse";
+
 interface OwnedForm {
-  owner?: "taxpayer" | "spouse";
+  owner?: Owner;
   employee?: { ssn?: string };
 }
+
+const isW2 = (form: OwnedForm): boolean => "employerEin" in form;
 
 /* An employee's copy can print the last four digits alone. */
 const lastDigitsOf = (ssn: string): string => ssn.replace(/\D/g, "").slice(-4);
 
-/* By the SSN when both print one (a W-2), else by the owner. A form with no owner can be either spouse's. */
+/*
+ * By the SSN when both print one (a W-2), else by the owner. A form with no owner can be either
+ * spouse's. Every box equal is one form read twice: the call then has to say that it is not.
+ */
 function canBeOnePersons(recorded: OwnedForm, form: OwnedForm): boolean {
+  const { owner, employee } = form;
+  if (isW2(form) && sameValue({ ...recorded, owner, employee }, form)) return true;
   const [recordedSsn, ssn] = [recorded.employee?.ssn, form.employee?.ssn];
   if (recordedSsn && ssn) return lastDigitsOf(recordedSsn) === lastDigitsOf(ssn);
   return !recorded.owner || !form.owner || recorded.owner === form.owner;
@@ -160,6 +191,22 @@ export async function defaultIdOf(
     .map((row) => row.key);
   return ids.find((each) => recorded.includes(keyOf(each))) ?? ids[0];
 }
+
+/*
+ * For a form whose fact holds no owner: the other spouse's key when it
+ * holds these very values. The form was then read before Cade knew whose it was.
+ */
+export async function ownersKeyOf(
+  ctx: IngestCtx,
+  [own, other]: string[],
+  value: object,
+): Promise<string> {
+  const [held] = await listFactsByKeys(ctx.scope, ctx.year, [other]);
+  return held && sameValue(held.value, value) ? other : own;
+}
+
+export const ownerFirst = (owner: Owner): Owner[] =>
+  owner === "spouse" ? ["spouse", "taxpayer"] : ["taxpayer", "spouse"];
 
 /*
  * As idFor, but an id with a dot stays when a saved fact holds it. The engine

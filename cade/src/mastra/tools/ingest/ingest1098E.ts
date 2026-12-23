@@ -11,6 +11,8 @@ import {
   correctsField,
   formIdField,
   noteField,
+  ownerFirst,
+  ownersKeyOf,
   recordDocument,
   withFormId,
 } from "./recordDocument";
@@ -63,8 +65,9 @@ export const ingest1098E = createTool({
       box1: input.box1,
       box2: input.box2,
     };
-    const slug = withFormId(studentLoanSlug(input.lenderName, input.owner), input.formId);
-    const factKey = makeStudentLoanInterestFactKey(slug);
+    const keyOf = (id: string) => makeStudentLoanInterestFactKey(withFormId(id, input.formId));
+    const ids = ownerFirst(input.owner).map((owner) => studentLoanSlug(input.lenderName, owner));
+    const factKey = await ownersKeyOf(ctx, ids.map(keyOf), value);
     const { note } = await recordDocument(ctx, {
       name: `Form 1098-E from ${input.lenderName}`,
       facts: [{ category: "education", key: factKey, value }],

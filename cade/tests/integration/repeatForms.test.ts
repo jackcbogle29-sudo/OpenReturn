@@ -452,7 +452,9 @@ describe("a second form with the first one's key", () => {
       expect(added).toHaveLength(1);
       expect(added.filter((key) => !isRead!(key))).toEqual([]);
       /* The id of a recorded form is no leave to replace it. */
-      await expect(call(filing, tool, { ...form, ...ownId })).rejects.toThrow(/corrects: true/);
+      await expect(call(filing, tool, { ...form, ...ownId })).rejects.toThrow(
+        /already recorded under .*Nothing was recorded/,
+      );
       expect(await factsOf(filing)).toEqual(both);
     },
   );
@@ -664,6 +666,60 @@ describe("two spouses' Forms W-2 from one employer", () => {
     await expect(call(filing, W2, { ...alexW2, box1: 1 })).rejects.toThrow(/Nothing was recorded/);
     expect((await factsOf(filing))["identity.name.first"]).toBe("Alexandra");
   });
+});
+
+describe("a form read again when its key holds other values", () => {
+  const box1 = (amount: number) => ({ payer, box1: amount });
+
+  it("the second account's form, with no id this time: is named, and not added", async () => {
+    const filing = await newFiling();
+    await call(filing, "ingest-1099-int", box1(412));
+    await call(filing, "ingest-1099-int", { ...box1(1188), accountSlug: "first-river-2" });
+    const before = await rowsOf(filing);
+    await expect(call(filing, "ingest-1099-int", box1(1188))).rejects.toThrow(
+      /already recorded under account\.first-river-2\.interest\. Nothing was recorded/,
+    );
+    expect(await rowsOf(filing)).toEqual(before);
+  });
+
+  it("the W-2 that a W-2c replaced: is left out, unless the correction was wrong", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, alexW2);
+    await call(filing, W2, { ...alexW2, box1: 81000, corrects: true });
+    await expect(call(filing, W2, alexW2)).rejects.toThrow(/Leave this form out/);
+    expect(line(await evaluate(filing), "1a")).toBe(81000);
+    await call(filing, W2, { ...alexW2, corrects: true });
+    expect(line(await evaluate(filing), "1a")).toBe(80000);
+  });
+});
+
+describe("one form read for the other spouse the second time", () => {
+  it.each<[string, Input]>([
+    ["ingest-ssa-1099", { box5: 20000 }],
+    ["ingest-1098-e", { lenderName: "Loan Servicer", box1: 900 }],
+    ["ingest-1099-sa", { payer, box1: 1200, box3: "1", box5: "HSA" }],
+    [W2, { ...kimW2, employee: undefined }],
+  ])("%s: stays one form", async (tool, form) => {
+    for (const [first, second] of [
+      [undefined, "spouse"],
+      ["spouse", undefined],
+    ]) {
+      const filing = await jointFiling();
+      await call(filing, tool, { ...form, owner: first });
+      const before = await keysOf(filing);
+      await call(filing, tool, { ...form, owner: second }).catch((error: Error) =>
+        expect(error.message).toMatch(/Different: owner/),
+      );
+      expect(await keysOf(filing)).toEqual(before);
+    }
+  });
+});
+
+it("a W-2 that masks its SSN records no SSN for the return", async () => {
+  const filing = await newFiling();
+  await call(filing, W2, { ...alexW2, employee: { ...alexW2.employee, ssn: "XXX-XX-0001" } });
+  expect(await keysOf(filing)).toContain("identity.name.first");
+  expect(await keysOf(filing)).not.toContain("identity.ssn");
 });
 
 describe("one Form 1099-R read before Cade knew whose it was", () => {

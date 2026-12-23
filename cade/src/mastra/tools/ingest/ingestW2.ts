@@ -1,4 +1,5 @@
 import { createTool } from "@mastra/core/tools";
+import { ssnOf } from "@openreturn/engine";
 import { SPOUSE_KEYS, makeW2FactKey, type W2FactValue } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
@@ -158,11 +159,13 @@ export const ingestW2 = createTool({
 /* The latest write wins, so a later user-stated correction supersedes these. */
 function identityFactsOf({ employee, employerName, owner }: W2FactValue): FactInput[] {
   if (employee === undefined) return [];
+  /* An employee's copy can print XXX-XX-1234: the return then still needs the whole number. */
+  const ssn = ssnOf(employee.ssn) && employee.ssn;
   /* One fact per address part: each form field binds to its own sub-fact. */
   const taxpayer = {
     "identity.name.first": employee.firstName,
     "identity.name.last": employee.lastName,
-    "identity.ssn": employee.ssn,
+    "identity.ssn": ssn,
     "identity.address.street": employee.address?.line1,
     "identity.address.apt": employee.address?.line2,
     "identity.address.city": employee.address?.city,
@@ -173,7 +176,7 @@ function identityFactsOf({ employee, employerName, owner }: W2FactValue): FactIn
   const spouse = {
     [SPOUSE_KEYS.firstName]: employee.firstName,
     [SPOUSE_KEYS.lastName]: employee.lastName,
-    [SPOUSE_KEYS.ssn]: employee.ssn,
+    [SPOUSE_KEYS.ssn]: ssn,
   };
   return Object.entries(owner === "spouse" ? spouse : taxpayer)
     .filter(([, value]) => value)
