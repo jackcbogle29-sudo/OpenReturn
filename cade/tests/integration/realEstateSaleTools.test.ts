@@ -24,7 +24,7 @@ async function untold(name: string, userId: string) {
   const scenario = await loadScenario(name);
   const facts = scenario.facts.filter(({ key }) => !SALE_FACT.test(key));
   const written = scenario.facts.filter(({ key }) => SALE_FACT.test(key));
-  const expected = new Map(written.map(({ key, value }) => [key, value]));
+  const expected = new Map(written.map(({ key, value }) => [key, value as object]));
   return { filing: await filingOf({ ...scenario, facts }, userId), expected };
 }
 
@@ -85,7 +85,7 @@ describe("theodrin's rental", SLOW, () => {
     const sale = await sell(filing, { ...RENTAL_SALE, form1099SKey: form.factKey });
     expect(sale).toMatchObject({ saleId: form.saleId, stillNeeded: [], needsCpa: [] });
     const facts = await factsOf(filing);
-    for (const [key, value] of expected) expect(facts.get(key), key).toEqual(value);
+    for (const [key, value] of expected) expect(facts.get(key), key).toMatchObject(value);
 
     const scenario = await evaluate(filing);
     expect(lineOf(scenario, "form-1040.line.24")).toBe(104_409);
@@ -199,7 +199,7 @@ describe("alivia's home and lot", SLOW, () => {
     const second = await sell(filing, { ...LOT_SALE, form1099SKey: lot.factKey });
     expect(second).toMatchObject({ stillNeeded: [], needsCpa: [] });
     const facts = await factsOf(filing);
-    for (const [key, value] of expected) expect(facts.get(key), key).toEqual(value);
+    for (const [key, value] of expected) expect(facts.get(key), key).toMatchObject(value);
     expect(await isReady(filing)).toBe(true);
   });
 

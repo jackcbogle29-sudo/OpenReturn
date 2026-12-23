@@ -100,8 +100,23 @@ describe("a home, a second home or land", () => {
     };
     expect(valueOf(realEstateSaleRecord(input, [form()]), SALE_KEY)).toMatchObject({
       grossProceeds: 300_000,
+      otherOwner: true,
       buyersTax: 412.5,
     });
+  });
+
+  it("says when the form's other property is not recorded yet", () => {
+    const first: RealEstateSaleInput = {
+      ...LAND,
+      sellersPrice: 300_000,
+      formAlsoCovers: "another_property",
+    };
+    const land = realEstateSaleRecord(first, [form()]);
+    expect(land.otherPropertyToRecord).toBe(true);
+    expect(valueOf(land, SALE_KEY)).toMatchObject({ otherOwner: false });
+    const second = { ...first, sellersPrice: 300_000.5, saleId: "lot-2", differentProperty: true };
+    const lot = realEstateSaleRecord(second, after(land, [form()]));
+    expect(lot.otherPropertyToRecord).toBe(false);
   });
 
   it("records what daerid's facts.ts holds for the home", async () => {

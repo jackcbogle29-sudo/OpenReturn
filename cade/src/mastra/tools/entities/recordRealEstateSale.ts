@@ -39,6 +39,8 @@ export interface SaleRecord {
   sourceNote: string;
   adjustedBasis?: number;
   totalSellingExpenses?: number;
+  /* The form also holds the price of a property whose sale is not recorded yet. */
+  otherPropertyToRecord: boolean;
 }
 
 const total = (costs: Cost[]) => toCents(costs.reduce((sum, { amount }) => sum + amount, 0));
@@ -131,6 +133,11 @@ const namedForms = ({ form1099SKey, secondForm1099SKey }: RealEstateSaleInput) =
   secondForm1099SKey,
 });
 
+/* Whose the rest of the form's gross proceeds is: an owner's who is not on this return, or another property's. */
+const restOfForm = ({ formAlsoCovers }: RealEstateSaleInput) => ({
+  otherOwner: formAlsoCovers === undefined ? undefined : formAlsoCovers === "another_owner",
+});
+
 /* A home, a second home or an investment: one real_estate_sale fact. */
 function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Figured): Row[] {
   const { use, depreciation, mainHome, howAcquired } = answers;
@@ -140,6 +147,7 @@ function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Fig
       answers.dateAcquired === INHERITED ? INHERITED : printedDate(answers.dateAcquired),
     dateSold: printedDate(input.dateSold),
     ...namedForms(input),
+    ...restOfForm(input),
     grossProceeds: input.sellersPrice,
     buyersTax: input.buyersPartOfTax,
     basis: costOf(answers).adjustedBasis,
@@ -206,6 +214,7 @@ function businessPropertyRows(
     dateAcquired: answers.dateAcquired,
     dateSold: input.dateSold,
     ...namedForms(input),
+    ...restOfForm(input),
     ...propertyOnReturn(input),
     partOfHome: split.partOfHome,
   };
@@ -262,7 +271,16 @@ export function realEstateSaleRecord(
   const replaced = ofThisSale
     .filter(({ key }) => !factKeys.includes(key))
     .map(({ category, key }) => ({ category, key, value: { replacedBy: factKeys[0] } }));
-  return { ...record, saleId, factKeys, rows: [...record.rows, ...replaced] };
+  const isShared = sales.some(
+    (sale) => sale.saleId !== saleId && sale.forms.includes(form1099SKey ?? ""),
+  );
+  return {
+    ...record,
+    saleId,
+    factKeys,
+    rows: [...record.rows, ...replaced],
+    otherPropertyToRecord: input.formAlsoCovers === "another_property" && !isShared,
+  };
 }
 
 function saleFacts(input: RealEstateSaleInput, saleId: string, forms: Form1099SFactValue[]) {
@@ -287,7 +305,7 @@ function saleFacts(input: RealEstateSaleInput, saleId: string, forms: Form1099SF
     rows: isBusinessUse(answers.use)
       ? businessPropertyRows(input, saleId, answers, price)
       : realEstateRows(input, saleId, answers),
-    sourceNote: `${input.sourceNote} (${note}${input.formAlsoCovers === undefined ? "" : `; the form also covers ${input.formAlsoCovers}`})`,
+    sourceNote: `${input.sourceNote} (${note})`,
     adjustedBasis,
     totalSellingExpenses,
   };
@@ -319,10 +337,19 @@ export const recordRealEstateSale = createTool({
     const { scope, userId, filingId } = await requireUserContext(context);
     const { year } = input;
     const existing = await listFacts(scope, { taxYear: year, limit: 2000 });
-    const { rows, sourceNote, ...result } = realEstateSaleRecord(input, existing);
+    const { rows, sourceNote, otherPropertyToRecord, ...result } = realEstateSaleRecord(
+      input,
+      existing,
+    );
     await recordIngestRows({ scope, userId, filingId, year, sourceNote }, rows);
     const inputs = await loadScenarioInputs(scope, { id: filingId, taxYear: year });
     const saleKeys = rows.map(({ key }) => key);
-    return { ...result, ...saleOutcome(inputs, saleKeys) };
+    const { stillNeeded, needsCpa } = saleOutcome(inputs, saleKeys);
+    const otherProperty = otherPropertyToRecord
+      ? [
+          "The sale of the other property on the form is not recorded: record it with the same form1099SKey, its own sellersPrice, formAlsoCovers another_property and differentProperty true.",
+        ]
+      : [];
+    return { ...result, stillNeeded: [...stillNeeded, ...otherProperty], needsCpa };
   },
 });
