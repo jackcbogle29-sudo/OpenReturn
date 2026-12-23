@@ -30,7 +30,7 @@ interface Interest extends ByYear<Checks> {
 
 /* Texas production tax: 4.6% of oil, 7.5% of gas and its liquids after the cost of marketing them. */
 const [OIL_TAX, GAS_TAX] = [0.046, 0.075];
-/* Percentage depletion of a royalty owner (section 613A(c)), on the value at the well. */
+/* Percentage depletion of a royalty owner (section 613A(c)), on the value at the well (Reg. 1.613-3). */
 const DEPLETION = 0.15;
 
 /** An owner's year: box 2 of Form 1099-MISC is before any tax or deduct. */
@@ -72,8 +72,8 @@ export function royaltyProperty(interest: Interest): RentalFactValue {
 /*
  * 13.3333 net acres in a 1,280-acre unit, leased at 1/4: 13.3333 / 1,280 x 1/4.
  * Two horizontal Spraberry wells, two miles long, on production since March 2022.
- * They made 430 barrels a day in the third year and 320 in the fourth, and more
- * gas with each barrel. Gas brings next to nothing in West Texas.
+ * Together they made 430 barrels a day in the third year and 320 in the fourth, and
+ * more gas with each barrel. Gas brings next to nothing in West Texas.
  */
 export const MOCKERNUT: Interest = {
   address: {
@@ -124,7 +124,7 @@ export const TULLIS: Interest = {
   },
 };
 
-/* 1/32 of the minerals under a lease of 1951 at 1/8. A waterflood of shallow sand: oil only, almost no decline. */
+/* 1/32 of the minerals under a lease of 1951 at 1/8. A waterflood of shallow sand: oil only, 5% less each year. */
 export const HACKBERRY: Interest = {
   address: { street: "Hackberry Flat Cook Sand Unit", city: "Albany", state: "TX", zip: "76430" },
   decimal: 0.00390625,
