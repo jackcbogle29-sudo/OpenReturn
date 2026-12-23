@@ -193,6 +193,8 @@ describe("the box tables", () => {
     const routedRows = routed.filter(({ form }) => form !== "8865");
     expect(routedRows.map(({ name }) => name)).toEqual([
       "1120-S box 1 (ordinary_business_income)",
+      "1120-S box 2 (net_rental_real_estate_income)",
+      "1120-S box 3 (other_net_rental_income)",
       "1120-S box 4 (interest)",
       "1120-S box 5a (ordinary_dividends)",
       "1120-S box 5b (qualified_dividends)",

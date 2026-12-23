@@ -8,8 +8,8 @@
  *
  * The basis stage figures an S corporation shareholder's basis (Form 7203,
  * basis.ts) and a partner's (the Partner's Basis Worksheet, partnerBasis.ts).
- * The passive stage (passive.ts) puts a passive partnership K-1 on Form 8582
- * with the return's rentals. The at-risk stage (atRisk.ts) figures Form 6198
+ * The passive stage (passive.ts) puts the passive activities of a partnership's
+ * or an S corporation's K-1 on Form 8582 with the return's rentals. The at-risk stage (atRisk.ts) figures Form 6198
  * when some of the investment is not at risk. The excess business loss stage
  * allows every item: Form 461 figures that limit outside Schedule E.
  */
@@ -44,6 +44,14 @@ export interface LimitContext {
    * Undefined when the caller does not know them: a passive K-1 loss is then unsupported.
    */
   passiveRentals?: PassiveRentals;
+  /* A married person filing separately: lived apart from the spouse all year (Form 8582 Part IV's caution). */
+  livedApartFromSpouseAllYear?: boolean;
+  /*
+   * The least that modified AGI (Form 8582 line 6) can be, from the facts
+   * (8582/magiFloor.ts): at or above line 5 there is no special allowance.
+   * Undefined when the facts give no bound.
+   */
+  modifiedAgiFloor?: number;
   /*
    * The K-1s that are or may be passive but that the engine cannot put on Form
    * 8582 (form8582Rows.ts): a losing K-1 activity is then unsupported, or waits.
@@ -73,9 +81,10 @@ export interface EntityItems {
  * - unsupported: a case the engine does not handle, in one sentence.
  */
 export type StageOutcome =
-  | { kind: "applied"; allowed: PassThroughItem[]; carried: PassThroughItem[] }
-  | { kind: "waiting"; factKeys: string[] }
-  | { kind: "unsupported"; reason: string };
+  { kind: "applied"; allowed: PassThroughItem[]; carried: PassThroughItem[] } | StoppedOutcome;
+
+export type StoppedOutcome =
+  { kind: "waiting"; factKeys: string[] } | { kind: "unsupported"; reason: string };
 
 /* A stage answers for every entity it is given, by the entity's K-1 key. */
 export type LimitStage = (

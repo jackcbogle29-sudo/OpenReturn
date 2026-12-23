@@ -21,7 +21,7 @@ import type { ItemType } from "./itemTypes.js";
  *   California's goes on Schedule D (540) line 6, not line 2;
  * - schedule_d_line_18, schedule_d_line_19: the 28% rate gain and unrecaptured
  *   section 1250 gain worksheets;
- * - schedule_e_part_ii: Schedule E line 28 column (i) or (k);
+ * - schedule_e_part_ii: Schedule E line 28 columns (g) to (i) and (k);
  * - schedule_e_part_iii: Schedule E line 33 column (d) or (f);
  * - qbi: the section 199A statement on Form 8995 or 8995-A;
  * - schedule_a_line_11: a cash charitable contribution, with the return's own
@@ -110,6 +110,10 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
   "1120-S": {
     // irs-1120sk1-inst-2025::sec::income-loss::b01
     ordinary_business_income: "schedule_e_part_ii",
+    // irs-1120sk1-inst-2025::sec::box-2-net-rental-real-estate-income-loss::b02
+    net_rental_real_estate_income: "schedule_e_part_ii",
+    // irs-1120sk1-inst-2025::sec::box-3-other-net-rental-income-loss::b01
+    other_net_rental_income: "schedule_e_part_ii",
     // irs-1120sk1-inst-2025::sec::box-4-interest-income::b01
     interest: "interest_list",
     // irs-1120sk1-inst-2025::sec::box-5a-ordinary-dividends::b01

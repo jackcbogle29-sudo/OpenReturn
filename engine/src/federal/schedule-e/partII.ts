@@ -12,12 +12,13 @@
 import type { FormAccessor } from "../../defineForm.js";
 import { numberOrBlank, roundDollars, stepsOf, sum, sumOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
-import { magiWithK1Gap } from "../8582/magiGap.js";
+import type { K1ActivityRef } from "../8582/activities.js";
+import { line6Gap } from "../8582/magiGap.js";
 import { needsForm7203 } from "../passThrough/basis.js";
 import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
-import type { ItemType } from "../passThrough/itemTypes.js";
+import { RENTAL_DESCRIPTION, type ItemType } from "../passThrough/itemTypes.js";
 import { k1sOnForm6198, limitContextFrom } from "../passThrough/limits.js";
-import { isPassiveItem, releasedOnDisposition } from "../passThrough/passiveActivity.js";
+import { activityTypeOf, isPassiveItem } from "../passThrough/passiveGroups.js";
 import {
   allowedWithRoute,
   itemsWithRoute,
@@ -94,8 +95,8 @@ export const hasPartII = (info: PassThroughInfo): boolean => partIIK1s(info).len
  * The kind of a line 28 row. The K-1's ordinary income or loss is on its first
  * line, and "each related item ... stated separately on Schedule K-1" on a
  * separate line that follows it, described in column (a)
- * (irs-1040se-inst-2025::sec::line-28::b01): a partnership's rentals (boxes 2
- * and 3) and guaranteed payments (boxes 4a to 4c). Losses carried from earlier
+ * (irs-1040se-inst-2025::sec::line-28::b01): the rentals (boxes 2 and 3) and a
+ * partnership's guaranteed payments (boxes 4a to 4c). Losses carried from earlier
  * years and allowed now go "on a separate line" with "PYA" in column (a), never
  * netted against the current year
  * (irs-1040se-inst-2025::sec::losses-not-allowed-in-prior-years-due-to-the-basis::b01).
@@ -121,8 +122,8 @@ const CURRENT_KINDS: ReadonlyArray<RowKind> = [
 
 /* Column (a)'s description of a related item's line. */
 const RELATED_DESCRIPTION: Partial<Record<RowKind, string>> = {
-  rental_real_estate: "rental real estate",
-  other_rental: "other rental",
+  rental_real_estate: RENTAL_DESCRIPTION.net_rental_real_estate_income,
+  other_rental: RENTAL_DESCRIPTION.other_net_rental_income,
   guaranteed: "guaranteed payments",
 };
 
@@ -155,7 +156,7 @@ interface PartIIRow {
  */
 function onPriorYearRow(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (item.fromPriorYear !== true) return false;
-  if (item.passiveCarryover === true) return releasedOnDisposition(entity);
+  if (item.passiveCarryover === true) return item.releasedByDisposition === true;
   return !isPassiveItem(entity, item);
 }
 
@@ -238,17 +239,17 @@ const rowAt = (info: Info, row: Row): PartIIRow | undefined =>
   partIIRows(info)[(info.scheduleECopyIndex ?? 0) * ROWS.length + ROWS.indexOf(row)];
 
 /*
- * The line 28 row that holds a K-1's passive activity, for Form 8582's second
- * column ("Sch E, line 28A", irs-8582-inst-2025::sec::part-vi::b01); a row on a
- * later copy adds the sheet, since each sheet has a row A.
+ * The line 28 row that holds one passive activity of a K-1, for Form 8582's
+ * second column ("Sch E, line 28A", irs-8582-inst-2025::sec::part-vi::b01); a
+ * row on a later copy adds the sheet, since each sheet has a row A.
  */
-export function passiveActivityLine(info: PassThroughInfo, entityKey: string): string {
+export function passiveActivityLine(info: PassThroughInfo, activity: K1ActivityRef): string {
   const index = partIIRows(info).findIndex(({ routed, kind }) => {
     const { entity } = routed;
-    if (entity.key !== entityKey || kind === "pya") return false;
-    // A carried at-risk loss allowed this year is on its activity's line too (currentKinds).
+    if (entity.key !== activity.key || kind === "pya") return false;
+    // A carried loss allowed this year is on its activity's line too (currentKinds).
     return [...entity.items, ...allowedWithRoute(routed, "schedule_e_part_ii")].some(
-      (item) => isPassiveItem(entity, item) && rowKindOf(entity, item) === kind,
+      (item) => activityTypeOf(item) === activity.type && rowKindOf(entity, item) === kind,
     );
   });
   if (index < 0) return "28";
@@ -409,14 +410,12 @@ function columnTotal(read: Column): Fn {
  * (irs-1040se-inst-2025::sec::prior-year-unallowed-losses-from-a-passive::b01).
  */
 function priorYearLossAllowed(info: Info): boolean {
-  const reported = (entity: PassThroughEntity, item: PassThroughItem) =>
+  const reported = (item: PassThroughItem) =>
     item.fromPriorYear === true &&
-    (item.passiveCarryover !== true || releasedOnDisposition(entity));
+    (item.passiveCarryover !== true || item.releasedByDisposition === true);
   return routedEntities(info).some(
     (routed) =>
-      routed.entity.form !== "1041" &&
-      routed.kind === "routed" &&
-      routed.allowed.some((item) => reported(routed.entity, item)),
+      routed.entity.form !== "1041" && routed.kind === "routed" && routed.allowed.some(reported),
   );
 }
 
@@ -442,8 +441,8 @@ function line41(form: Form, info: Info): number | Unsupported | undefined {
   if (gaps.length > 0) return unsupported(gaps.join(" "));
   const partIII = partIIIGap(info);
   if (partIII) return partIII;
-  // Line 26 is Form 8582 line 6's gap with a K-1 (8582/magiGap.ts): line 41 shows it too.
-  const magiGap = info.partIInUse ? magiWithK1Gap((fieldId) => form[fieldId], info) : undefined;
+  // Line 26 is Form 8582 line 6's gap (8582/magiGap.ts): line 41 shows it too.
+  const magiGap = info.partIInUse ? line6Gap((fieldId) => form[fieldId], info) : undefined;
   if (magiGap) return magiGap;
   // MANUAL EDIT: line 40, Form 4835 (farmRental.ts): its gap, or wait while it waits.
   const line40 = line40ForLine41(form, info);

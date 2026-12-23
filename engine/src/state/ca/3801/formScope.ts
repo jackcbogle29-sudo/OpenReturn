@@ -16,6 +16,7 @@ import type { FarmRentalSummary } from "../../../federal/4835/filingInfo.js";
 import { isGap } from "../../../federal/4835/lines.js";
 import { resolve4835Info } from "../../../federal/4835/resolveInfo.js";
 import { buildingDeductionsByActivity } from "../../../federal/7205/figures.js";
+import { factKeyOfRow } from "../../../federal/8582/activities.js";
 import {
   form8582K1Activities,
   hasPassiveDeductions,
@@ -80,7 +81,7 @@ function k1Scope(inputs: ResolverInputs, joint: boolean) {
     passive,
     settled: k1?.settled ?? true,
     triggers: [
-      ...(k1?.rows ?? []).filter(hasPassiveDeductions).map((row) => row.factKey),
+      ...new Set((k1?.rows ?? []).filter(hasPassiveDeductions).map(factKeyOfRow)),
       ...(k1?.unmodeledWithDeductions ?? []),
     ],
   };

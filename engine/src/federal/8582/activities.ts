@@ -12,6 +12,7 @@
 
 import type { RentalFactValue } from "../../facts/index.js";
 import { numberOrBlank, roundDollars, sum } from "../../money.js";
+import type { ItemType } from "../passThrough/itemTypes.js";
 import { isRentalActivity, selfRentalState } from "../rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../schedule-e/filingInfo.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
@@ -35,8 +36,10 @@ export interface OtherFormAmount {
 }
 
 export interface PassiveActivity {
-  /* The property's fact key, or the K-1's. */
+  /* The property's fact key; for a K-1 activity, a key of its own (one K-1 can have three). */
   factKey: string;
+  /* A K-1 activity: the K-1's fact key, and the item type of its box (1, 2 or 3). */
+  k1?: K1ActivityRef;
   /* The Schedule E Part I column; undefined for a K-1 activity (Schedule E line 28). */
   column?: PropertyColumn;
   part: ActivityPart;
@@ -49,7 +52,17 @@ export interface PassiveActivity {
   priorUnallowedLoss: number;
   /* The current year amounts on other forms, already in columns (a) and (b); absent with none. */
   otherForms?: OtherFormAmount[];
+  /* The gain or loss on the sale of the K-1 interest, already in columns (a) and (b): Form 8949 reports it. */
+  saleGain?: number;
 }
+
+export interface K1ActivityRef {
+  key: string;
+  type: ItemType;
+}
+
+/* The fact behind a row: the property, or the K-1. */
+export const factKeyOfRow = (row: PassiveActivity): string => row.k1?.key ?? row.factKey;
 
 const lossOf = (entry: OtherFormAmount) => (entry.net < 0 ? -entry.net : 0);
 const incomeOf = (entry: OtherFormAmount) => (entry.net > 0 ? entry.net : 0);
@@ -122,9 +135,10 @@ export function form4797GapOf(info: ActivitiesInfo): string | undefined {
 export type PassiveActivities = Record<ActivityPart, PassiveActivity[]>;
 
 /*
- * The Part V rows of the K-1s (irs-8582-inst-2025::sec::part-v::b01), after
- * Schedule E's properties. settled is false while a K-1 that may be passive
- * waits or is unsupported before the passive limit: Part V waits on it.
+ * The rows of the K-1s in Parts IV and V (irs-8582-inst-2025::sec::part-iv-2::b01,
+ * ::part-v::b01), after Schedule E's properties. settled is false while a K-1
+ * that may be passive waits or is unsupported before the passive limit: both
+ * parts wait on it, since the missing answer can be the one that places it.
  */
 export interface PassiveK1Activities {
   rows: PassiveActivity[];
@@ -331,8 +345,8 @@ function collectRows(info: ActivitiesInfo, line21: Line21Reader) {
     for (const row of [withOtherForms(current, others), ...prior]) rows[row.part].push(row);
   }
   const k1 = info.passiveK1Activities;
-  if (k1 && !k1.settled) waiting.add("part5");
-  rows.part5.push(...(k1?.rows ?? []));
+  if (k1 && !k1.settled) for (const part of ["part4", "part5"] as const) waiting.add(part);
+  for (const row of k1?.rows ?? []) rows[row.part].push(row);
   return { rows, waiting };
 }
 

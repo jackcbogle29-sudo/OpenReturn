@@ -14,9 +14,8 @@ import { computeQdcg } from "../../worksheets/qdcg.js";
 import { qdcgInputsFromReturn, scheduleDWorksheetTax } from "../1040/qdcgInputs.js";
 import { isGap, type Cell } from "../3800/cells.js";
 import { isGap as isFarmGap } from "../4835/lines.js";
-import { modifiedAgiBeforeFloor } from "../8582/magi.js";
-import { magiWithK1Gap } from "../8582/magiGap.js";
-import { releasedOnDisposition } from "../passThrough/passiveActivity.js";
+import { modifiedAgiBeforeFloor, releasedLosses } from "../8582/magi.js";
+import { line6Gap } from "../8582/magiGap.js";
 import { filesScheduleJ, scheduleJLines } from "../schedule-j/form.js";
 import type { PassiveLimitInfo } from "./filingInfo.js";
 
@@ -31,8 +30,6 @@ const NO_FORM_8582_GAP =
   "The return has a passive activity that Form 8582 does not take (no deductions), so its net passive income (Form 8582-CR line 6, irs-8582cr-inst-2025::sec::line-6::b01) is not figured.";
 const DISPOSITION_GAP =
   "An entire disposition of a passive activity: net passive income is reduced by its overall loss before line 6 (irs-8582cr-inst-2025::sec::line-6::b01), and the engine does not figure that loss apart from Schedule E.";
-const MAGI_K1_GAP =
-  "Modified adjusted gross income (Form 8582-CR lines 10 and 22) is built as Form 8582 line 6 is, which is not modeled for a return with a Schedule K-1 (federal/8582/magiGap.ts).";
 const ADOPTION_GAP =
   "Modified adjusted gross income adds back excluded employer adoption benefits (irs-8582cr-inst-2025::sec::line-10::b01), which need Form 8839.";
 
@@ -147,8 +144,9 @@ export function netPassiveIncomeOf(form: Accessor, info: PassiveLimitInfo): Cell
     if (line3 === undefined) return "waiting";
     income = atLeast(0, line3);
   }
-  const disposed = (info.passThroughEntities ?? []).some((entity) => releasedOnDisposition(entity));
-  return income > 0 && disposed ? unsupported(DISPOSITION_GAP) : income;
+  const released = releasedLosses(info);
+  if (income === 0 || released === 0) return income;
+  return released === undefined ? "waiting" : unsupported(DISPOSITION_GAP);
 }
 
 /*
@@ -158,7 +156,7 @@ export function netPassiveIncomeOf(form: Accessor, info: PassiveLimitInfo): Cell
  */
 export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | Waiting {
   if (!files(info, "form-8582")) return undefined;
-  const k1Gap = info.passiveK1Activities?.gap ?? magiWithK1Gap((id) => form[id], info);
+  const k1Gap = info.passiveK1Activities?.gap ?? line6Gap((id) => form[id], info);
   if (k1Gap) return typeof k1Gap === "string" ? unsupported(k1Gap) : k1Gap;
   const line3 = numberOrBlank(form["form-8582.0.line.3_combined"]);
   if (line3 === undefined) return "waiting";
@@ -174,10 +172,10 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
 /*
  * Lines 10 and 22: Form 8582's modified AGI, which leaves out every passive
  * amount, plus the net passive income of line 6's source (Form 8582 line 3
- * when it shows income). With no K-1 (a K-1 is a gap here), Form 8582 line 3
- * adds the passive amounts that AGI counts and Form 8582's MAGI leaves out:
- * each passive property's Schedule E line 21, and its prior-year loss, which
- * net passive income allows in full.
+ * when it shows income). Form 8582 line 3 adds the passive amounts that AGI
+ * counts and Form 8582's MAGI leaves out: the net of each passive property and
+ * K-1 activity, the gain on a K-1 interest sold at an overall gain, and the
+ * prior-year losses, which net passive income allows in full.
  *
  * DECISION (2026-11-26, by the author): net passive income counts in modified AGI on lines 10 and 22.
  * - Form 8582-CR instructions, line 10 (line 22 uses the same amount): "combine
@@ -194,7 +192,6 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
  * of Form 8582, where MAGI matters only when line 3 is a loss.
  */
 export function magiOf(form: Accessor, info: PassiveLimitInfo): Cell | Waiting {
-  if ((info.passThroughEntities ?? []).length > 0) return unsupported(MAGI_K1_GAP);
   if ((info.adoptionBenefits ?? 0) > 0) return unsupported(ADOPTION_GAP);
   const withoutPassive = modifiedAgiBeforeFloor(form, info);
   if (withoutPassive === undefined) return "waiting";

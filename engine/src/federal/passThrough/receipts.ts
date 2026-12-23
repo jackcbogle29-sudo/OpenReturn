@@ -5,12 +5,18 @@
  * receipt: the items, or why they are not known yet.
  */
 
-import { businessesOnReturn, farmsOnReturn, rentalsOnReturn } from "../../facts/index.js";
+import {
+  businessesOnReturn,
+  farmsOnReturn,
+  rentalsOnReturn,
+  SPOUSE_KEYS,
+} from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../types.js";
+import { magiFloor } from "../8582/magiFloor.js";
 import { passiveRentalsOf } from "../8582/rentalRows.js";
-import { spousePropertiesOnReturn } from "../rentals/passive.js";
+import { booleanFact, spousePropertiesOnReturn } from "../rentals/passive.js";
 import { netProfit } from "../schedule-c/lines.js";
 import { netIncomeOrLoss } from "../schedule-e/lines.js";
 import { farmNetProfitAmount } from "../schedule-f/lines.js";
@@ -155,16 +161,17 @@ export function otherBusinessLosses(inputs: ResolverInputs): OtherBusinessLosses
 
 /* What every loss limit reads besides the items, for a resolver. */
 export function limitContextOf(inputs: ResolverInputs): LimitContext {
+  const entities = entitiesOnReturn(inputs);
+  const businessLosses = otherBusinessLosses(inputs);
   const context: LimitContext = {
     filingStatus: filingStatusOf(inputs),
-    otherBusinessLosses: otherBusinessLosses(inputs),
+    livedApartFromSpouseAllYear: booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear)),
+    otherBusinessLosses: businessLosses,
     passiveRentals: passiveRentalsOf(inputs),
+    modifiedAgiFloor: magiFloor(inputs, entities, businessLosses),
   };
   // The basis and at-risk stages read none of the context, so the K-1s Form 8582 cannot take come first.
-  return {
-    ...context,
-    otherPassiveActivities: otherPassiveActivitiesOf(entitiesOnReturn(inputs), context),
-  };
+  return { ...context, otherPassiveActivities: otherPassiveActivitiesOf(entities, context) };
 }
 
 /* Every K-1 on this return after the limits and the routes, for a resolver. */

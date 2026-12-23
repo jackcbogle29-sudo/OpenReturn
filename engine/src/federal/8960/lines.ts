@@ -8,7 +8,7 @@ import {
   type PassThroughItem,
 } from "../passThrough/items.js";
 import { RENTAL_TYPES, type ItemType } from "../passThrough/itemTypes.js";
-import { isPassiveItem } from "../passThrough/passiveActivity.js";
+import { isPassiveItem } from "../passThrough/passiveGroups.js";
 import type { Receipt } from "../passThrough/receipts.js";
 import { selfRentalState } from "../rentals/passive.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
@@ -68,9 +68,9 @@ export function section162Nonpassive(property: RentalProperty): boolean | undefi
  * while a K-1 waits; the gap when one is unsupported. An entity whose business
  * is trading financial instruments or commodities stays in NII (the holding's
  * tradesFinancialInstruments; usc-26-2025::sec::s1411::c-2). Only the box 1
- * business counts, and the net income a partnership's passive activity has
- * recharacterized as nonpassive (recharacterizedOutOfNii): a partnership's
- * other rentals are passive (column (h) or (g)) and stay in NII. What a
+ * business counts, and the net income a passive activity has recharacterized as
+ * nonpassive (recharacterizedOutOfNii): the other rentals of a partnership or an
+ * S corporation are passive (column (h) or (g)) and stay in NII. What a
  * partner's self-employment earnings take in comes out too (byEarnings), a
  * guaranteed payment on a row of its own; the gap names an item no rule places.
  */
@@ -117,7 +117,7 @@ const OUT_OF_NII_SOURCES: ReadonlyArray<K1NetIncomeSource> = [
   "significant_participation",
 ];
 
-/* A partnership item that Schedule E reports as nonpassive because its activity's net income is recharacterized. */
+/* A K-1 item that Schedule E reports as nonpassive because its activity's net income is recharacterized. */
 function recharacterizedOutOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
   const source = entity.holding?.netIncomeSource;
   if (source === undefined || !OUT_OF_NII_SOURCES.includes(source)) return false;

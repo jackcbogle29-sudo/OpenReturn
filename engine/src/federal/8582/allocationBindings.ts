@@ -8,7 +8,7 @@ import type { FormAccessor } from "../../defineForm.js";
 import { sumOrBlank } from "../../money.js";
 import type { PropertyColumn } from "../schedule-e/filingInfo.js";
 import { passiveActivityLine } from "../schedule-e/partII.js";
-import { ROWS_PER_PART } from "./activities.js";
+import { ROWS_PER_PART, type K1ActivityRef } from "./activities.js";
 import {
   lossAllocation,
   type LossAllocation,
@@ -32,7 +32,7 @@ interface PartSpec<R> {
   totals: ReadonlyArray<Cell<R>>;
 }
 
-type Activity = { factKey: string; column?: PropertyColumn };
+type Activity = { factKey: string; column?: PropertyColumn; k1?: K1ActivityRef };
 
 /*
  * The schedule that reports the activity's own loss. A rental's allowed loss is
@@ -45,10 +45,7 @@ type Activity = { factKey: string; column?: PropertyColumn };
  * its letter as the example writes "Sch E, line 28A" (part-vi::b01).
  */
 function scheduleLine(info: Form8582FilingInfo, activity: Activity): string | undefined {
-  const { column } = activity;
-  if (column === undefined) {
-    return `Sch E, line ${passiveActivityLine(info, activity.factKey)}`;
-  }
+  if (activity.k1) return `Sch E, line ${passiveActivityLine(info, activity.k1)}`;
   const property = info.rentalProperties?.find((entry) => entry.factKey === activity.factKey);
   if (!property) return undefined;
   return property.value.propertyType === "royalties" ? "Sch E, line 21" : "Sch E, line 22";

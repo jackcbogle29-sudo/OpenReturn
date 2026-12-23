@@ -21,6 +21,10 @@ export const isMfsApart = (info: {
 }) =>
   info.filingStatus === "married_filing_separately" && info.livedApartFromSpouseAllYear === true;
 
+/* Line 5: at or above it, modified AGI leaves no allowance (line 9 is 0). */
+export const allowanceThreshold = (info: Parameters<typeof isMfsApart>[0]) =>
+  isMfsApart(info) ? ALLOWANCE_THRESHOLD_MFS_APART : ALLOWANCE_THRESHOLD;
+
 /* "Multiply line 7 by 50% (0.50). Do not enter more than $25,000" (Form 8582 line 8; Form 8582-CR lines 12 and 24). */
 export const halfOfExcess = (excess: number, cap: number) =>
   Math.min(roundDollars(excess * ALLOWANCE_RATE), cap);

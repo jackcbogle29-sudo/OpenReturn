@@ -9,7 +9,7 @@ import {
   type PassThroughEntity,
   type PassThroughItem,
 } from "./items.js";
-import type { EntityItems, LimitStage, StageOutcome } from "./limits.js";
+import type { EntityItems, LimitStage, StageOutcome, StoppedOutcome } from "./limits.js";
 
 export const passAll = (items: PassThroughItem[]): StageOutcome => ({
   kind: "applied",
@@ -22,7 +22,7 @@ export const unsupportedFor = (
   entity: PassThroughEntity,
   items: PassThroughItem[],
   what: string,
-): StageOutcome => {
+): StoppedOutcome => {
   const named = items.length > 0 ? ` ${items.map(describeItem).join(", ")}:` : "";
   return { kind: "unsupported", reason: `${entityTitle(entity)}:${named} ${what}` };
 };

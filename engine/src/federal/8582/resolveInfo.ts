@@ -28,7 +28,7 @@ import {
   spousePropertiesOnReturn,
 } from "../rentals/passive.js";
 import { netIncomeOrLoss } from "../schedule-e/lines.js";
-import { placementOf, type ActivitiesInfo } from "./activities.js";
+import { factKeyOfRow, placementOf, type ActivitiesInfo } from "./activities.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
 
 const MUST_FILE_KEY = "decisions.scope.must_file_8582";
@@ -80,7 +80,7 @@ function undecidedKeys(
     .map((property) => property.key);
 }
 
-/* The K-1 Part V rows, as Schedule E's resolver puts them in the info. */
+/* The K-1 rows of Parts IV and V, as Schedule E's resolver puts them in the info. */
 function passiveK1Rows(inputs: ResolverInputs) {
   const entities = passThroughEntitiesOnReturn(
     inputs.facts,
@@ -170,7 +170,7 @@ export function resolve8582Info(inputs: ResolverInputs): Form8582FilingInfo {
   const k1 = passiveK1Rows(inputs);
   // A K-1 the engine cannot put on the form, with a passive loss, files it too: its amounts are then a gap.
   const k1Filing = [
-    ...(k1?.rows ?? []).filter(hasPassiveDeductions).map((row) => row.factKey),
+    ...new Set((k1?.rows ?? []).filter(hasPassiveDeductions).map(factKeyOfRow)),
     ...(k1?.unmodeledWithDeductions ?? []),
   ];
   const k1Open = k1 !== undefined && !k1.settled;

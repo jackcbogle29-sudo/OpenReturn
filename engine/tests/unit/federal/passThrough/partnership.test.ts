@@ -73,6 +73,9 @@ const limited = (entities: PassThroughEntity[], context = CONTEXT) =>
 const allowedOf = (entry: LimitedEntity | undefined) =>
   entry?.kind === "allowed" ? entry.allowed : [];
 
+const carriedOf = (entry: LimitedEntity | undefined) =>
+  entry?.kind === "allowed" ? entry.carried.passive.map((item) => item.amount) : [];
+
 const amounts = (entry: LimitedEntity | undefined) =>
   allowedOf(entry).map((item) => ({ type: item.type, amount: item.amount }));
 
@@ -360,7 +363,8 @@ describe("the passive stage and Form 8582", () => {
     expect(result.get(income.key)?.kind).toBe("allowed");
   });
 
-  it("asks a general partner about active participation in rental real estate, and reports a yes", () => {
+  /* With a yes the loss is in Part IV: line 6 decides whether Part II allows any of it. */
+  it("asks a general partner about active participation in rental real estate", () => {
     const general = (activelyParticipated?: boolean) =>
       partnership(
         "general",
@@ -370,19 +374,18 @@ describe("the passive stage and Form 8582", () => {
       );
     expect(limited([general()]).get("k1.partnership.general")?.kind).toBe("waiting");
     expect(limited([general(true)]).get("k1.partnership.general")?.kind).toBe("unsupported");
+    const below = limited([general(true)], { ...CONTEXT, modifiedAgiFloor: 149999 });
+    expect(below.get("k1.partnership.general")?.kind).toBe("unsupported");
+    const past = limited([general(true)], { ...CONTEXT, modifiedAgiFloor: 150000 });
+    expect(carriedOf(past.get("k1.partnership.general"))).toEqual([-500]);
     expect(limited([general(false)]).get("k1.partnership.general")?.kind).toBe("allowed");
   });
 
-  it("reports a publicly traded partnership and a business and a rental on one K-1", () => {
+  it("reports a publicly traded partnership", () => {
     const ptp = partnership("ptp", [{ box: "1", amount: -500 }], INVESTOR, {
       publiclyTraded: true,
     });
     expect(limited([ptp]).get(ptp.key)?.kind).toBe("unsupported");
-    const mixed = partnership("mixed", [
-      { box: "1", amount: -500 },
-      { box: "2", amount: 900 },
-    ]);
-    expect(limited([mixed]).get(mixed.key)?.kind).toBe("unsupported");
   });
 
   it("passes a materially participating partner's business, and keeps the rental passive", () => {
