@@ -181,6 +181,14 @@ const distributionsOf = (entity: PassThroughEntity) => entity.propertyDistributi
 const isBusinessInterest = (item: PassThroughItem) => item.detail === "business_interest_expense";
 
 /*
+ * Noncash gifts (box 20 code AH): the part of the gift up to the partnership's basis
+ * in the property "is limited to your outside basis", the rest is not
+ * (irs-1065k1-inst-2025::sec::part-xiii::b04). The worksheet takes the whole gift of
+ * box 13, which is right while the basis covers everything.
+ */
+const isNoncashGift = (item: PassThroughItem) => item.detail === "noncash_charitable_contributions";
+
+/*
  * Items whose effect on basis the worksheet here does not figure: business
  * interest expense next to a Form 7217 (its line 4 is the worksheet's line 7,
  * with line 4n in it), excess business interest expense (line 15n), a
@@ -500,6 +508,11 @@ export function partnerBasisGaps(
     );
   }
   const heldBack = rows.some((row) => row.carriedOut > 0);
+  if (heldBack && entity.items.some(isNoncashGift)) {
+    gaps.push(
+      `${title}: the partner's basis does not cover every deduction, and a noncash gift (box 20 code AH) counts against it only by the partnership's basis in the property (section 704(d)(3)), which is not modeled.`,
+    );
+  }
   if (heldBack && entity.items.some(isBusinessInterest)) {
     gaps.push(
       `${title}: the partner's basis does not cover every loss, and business interest expense (box 20 code N) is then a loss class of its own (the Partner's Basis Worksheet line 15q), which is not modeled.`,

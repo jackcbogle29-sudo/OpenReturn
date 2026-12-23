@@ -446,8 +446,8 @@ const BOX_17: BoxTable = [
   info("AU", "Advanced manufacturing investment property", "manufacturing_property"),
   // box-17-other-information::b18
   info("AV", "Clean electricity investment property", "clean_electricity_property"),
-  // box-17-other-information::b18
-  info("AW", "Reportable transactions", "reportable_transactions"),
+  // box-17-other-information::b18, ::b19: Form 8886, which discloses the transaction and changes no line
+  coded("17", "AW", "information_only", "Reportable transactions", "reportable_transactions"),
   // box-17-other-information::b20
   info("BA", "Domestic research or experimental expenditures", "research_expenditures"),
   // box-17-other-information::b21; the statement's kind decides the type (statementItems.ts)

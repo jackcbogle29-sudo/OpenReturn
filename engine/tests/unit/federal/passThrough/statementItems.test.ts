@@ -97,6 +97,17 @@ describe("a K-1 with such boxes on a return", () => {
     expect(result.value("form-8960.0.line.12")).toBe(3250);
   });
 
+  it("rounds each portfolio amount on line 8z, as Form 8960 line 7 does", () => {
+    const boxes = [
+      { box: "11", code: "A", amount: 10.5, kind: "ordinary_portfolio" as const },
+      { box: "11", code: "ZZ", amount: 7.4, kind: "ordinary_portfolio" as const },
+    ];
+    const result = fundReturn({ boxes, holding: INVESTS });
+    expect(result.value("schedule-1.0.line.8z")).toBe(18);
+    expect(result.value("form-8960.0.line.7")).toBe(18);
+    expect(result.value("form-1040.line.11a")).toBe(450018);
+  });
+
   it("takes portfolio income on Schedule 1 line 8z and Form 8960 line 7", () => {
     const income = { box: "11", code: "A", amount: 700, kind: "ordinary_portfolio" as const };
     const result = fundReturn({

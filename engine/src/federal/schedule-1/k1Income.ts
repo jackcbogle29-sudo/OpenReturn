@@ -15,17 +15,22 @@
 
 import type { OtherIncomeItem } from "../../facts/index.js";
 import type { LineAmount } from "../../lineAmount.js";
-import { sum } from "../../money.js";
+import { roundDollars, sum } from "../../money.js";
 import type { ResolverInputs } from "../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { figuredPart, type Figured } from "../4952/otherIncome.js";
 import { resolve982Info } from "../982/resolveInfo.js";
-import { k1EntitiesWithRoute, receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
+import {
+  k1EntitiesWithRoute,
+  receivedOnReturn,
+  type Receipt,
+  type ReceivedItem,
+} from "../passThrough/receipts.js";
 
 export interface K1ScheduleOneIncome {
   /* Line 8c's part, cents kept. */
   canceledDebt: Figured;
-  /* Line 8z's part, and its entries. */
+  /* Line 8z's part, and its entries, in whole dollars. */
   portfolio: Figured;
   portfolioItems: OtherIncomeItem[];
 }
@@ -36,11 +41,17 @@ const WITH_FORM_982 =
 const NEGATIVE_DEBT =
   "A Schedule K-1 has a negative amount of canceled debt (box 11 code E), which is not income of Schedule 1 line 8c: check the K-1's statement.";
 
+/* An amount as line 8z lists it, so that the line is the sum of its list. */
+const inDollars = ({ item }: ReceivedItem): number => sum(roundDollars(item.amount));
+
 /* A receipt's total, or what holds it. */
-function figuredFrom(receipt: Receipt): Figured {
+function figuredFrom(
+  receipt: Receipt,
+  amountOf: (received: ReceivedItem) => number = ({ item }) => item.amount ?? 0,
+): Figured {
   if (receipt.kind === "waiting") return { waitsOn: receipt.factKeys };
   if (receipt.kind === "unsupported") return { waitsOn: [], gap: receipt.reason };
-  return { waitsOn: [], amount: sum(...receipt.items.map(({ item }) => item.amount)) };
+  return { waitsOn: [], amount: sum(...receipt.items.map(amountOf)) };
 }
 
 /* Line 8c's part. */
@@ -57,10 +68,10 @@ export function k1ScheduleOneIncome(inputs: ResolverInputs): K1ScheduleOneIncome
   const items = portfolio.kind === "received" ? portfolio.items : [];
   return {
     canceledDebt: canceledDebtOf(inputs),
-    portfolio: figuredFrom(portfolio),
-    portfolioItems: items.map(({ entity, item }) => ({
-      description: item.description ?? `Portfolio income, ${entity.name}`,
-      amount: item.amount ?? 0,
+    portfolio: figuredFrom(portfolio, inDollars),
+    portfolioItems: items.map((received) => ({
+      description: received.item.description ?? `Portfolio income, ${received.entity.name}`,
+      amount: inDollars(received),
     })),
   };
 }

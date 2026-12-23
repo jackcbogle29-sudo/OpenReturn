@@ -28,6 +28,7 @@ export type Owner = Partial<K1HoldingFactValue>;
 export const QUIET: Owner = {
   owner: "taxpayer",
   tradesFinancialInstruments: false,
+  receivedForServices: false,
   materiallyParticipated: false,
   realEstateProfessional: false,
   activelyParticipated: false,

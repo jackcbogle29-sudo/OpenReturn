@@ -157,6 +157,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .describe(
       "True only when the entity's business is trading stocks, securities, options or commodities (a trading partnership or fund); its income stays in net investment income (Form 8960)",
     ),
+  receivedForServices: z
+    .boolean()
+    .optional()
+    .describe(
+      "Partnership with box 20 code AM (section 1061): the owner, or someone in the family, got the interest for work in an investment business (a carried interest). False when they only put money in",
+    ),
   netIncomeSource: z
     .enum(K1_NET_INCOME_SOURCES)
     .optional()

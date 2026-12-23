@@ -433,6 +433,15 @@ const CASES: Case[] = [
     asks: ["disposedOfEntirely", "partnershipBasisAtStart"],
   },
   {
+    name: "section 1061 information next to a long-term gain",
+    form: "1065",
+    boxes: [
+      { box: "9a", amount: 9000 },
+      { box: "20", code: "AM" },
+    ],
+    asks: ["receivedForServices"],
+  },
+  {
     name: "a trading fund",
     form: "1065",
     boxes: [...LOSS, { box: "9a", amount: 900 }],

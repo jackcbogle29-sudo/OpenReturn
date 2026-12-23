@@ -20,6 +20,7 @@ import {
 } from "./items.js";
 import { isPortfolio, roleOf } from "./itemTypes.js";
 import { applyLossLimits, type LimitContext } from "./limits.js";
+import { carriedInterestInformation } from "./openFacts.js";
 import { form8582MayReadIt } from "./otherFormIncome.js";
 import { routeOf, type Route } from "./routes.js";
 import { treatedAsPaidReason } from "./section163j.js";
@@ -59,6 +60,19 @@ function iraPartnerReason(entity: PassThroughEntity): string | undefined {
   return named === undefined
     ? undefined
     : `${entityTitle(entity)}: ${describeItem(named)} says that the partner is an IRA. An IRA's K-1 does not go on its owner's return: take this K-1 off the return.`;
+}
+
+/*
+ * Section 1061 information (box 20 code AM), for an owner who got the interest for
+ * services: a long-term gain held three years or less "shall be treated as short-term
+ * capital gain" (usc-26-2025::sec::s1061::a). It changes nothing for an owner who only
+ * put money in, nor with no long-term gain from the interest. The K-1 waits until
+ * the owner has said which it is (openFacts.ts).
+ */
+function carriedInterestReason(entity: PassThroughEntity): string | undefined {
+  const information = carriedInterestInformation(entity);
+  if (information === undefined || entity.holding?.receivedForServices !== true) return undefined;
+  return `${entityTitle(entity)}: ${describeItem(information)}: you got this interest for work in an investment business, so a part of its long-term gain is taxed as short-term gain, which the engine does not figure.`;
 }
 
 /* An item with no route that a reason of its own names. */
@@ -231,6 +245,7 @@ export function routeEntities(
     const reasons = defined([
       limited.kind === "unsupported" ? limited.reason : undefined,
       iraPartnerReason(entity),
+      carriedInterestReason(entity),
       unroutedReason(entity),
       depletionReason(entity),
       scheduleK3Reason(entity),

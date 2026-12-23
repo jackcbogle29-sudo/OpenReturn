@@ -484,20 +484,20 @@ const BOXES_20_AND_21: BoxTable = [
   coded("20", "AF", "excess_business_interest_income", "Excess business interest income"),
   // part-xiii::b02
   coded("20", "AG", "gross_receipts_448c", "Gross receipts for section 448(c)"),
-  // part-xiii::b04
-  info("AH", "Noncash charitable contributions", "noncash_charitable_contributions"),
+  // part-xiii::b04: the gift is in box 13; the amounts matter only to a short basis (partnerBasis.ts)
+  noEntry("AH", "Noncash charitable contributions", "noncash_charitable_contributions"),
   // part-xiii::b04
   info("AI", "Interest and tax on deferred compensation to partners", "deferred_compensation"),
   // part-xiii::b05: gross amounts behind the K-1's own boxes, which Form 461 reads through the return's lines
   noEntry("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
   // part-xiii::b05; the statement's kind decides the type (statementItems.ts)
   info("AK", "Gain from mark-to-market election", "mark_to_market_gain"),
-  // part-xiii::b05
-  info("AL", "Section 721(c) partnership", "section_721c"),
-  // part-xiii::b07
-  info("AM", "Section 1061 information", "section_1061"),
-  // part-xiii::b07
-  info("AN", "Farming and fishing business", "farming_fishing_business"),
+  // part-xiii::b05, ::b06: remedial items already in box 1; only the U.S. transferor reports more (QUESTIONS.md item 24)
+  noEntry("AL", "Section 721(c) partnership", "section_721c"),
+  // part-xiii::b07: for an owner who got the interest for services (routing.ts, carriedInterestReason)
+  noEntry("AM", "Section 1061 information", "section_1061"),
+  // part-xiii::b07: for the income averaging of Schedule J, which a farmer or fisherman may elect (section 1301)
+  noEntry("AN", "Farming and fishing business", "farming_fishing_business"),
   // part-xiii::b07: for a partner that is itself a publicly traded partnership
   noEntry("AO", "PTP information", "ptp_information"),
   // part-xiii::b07
@@ -514,8 +514,8 @@ const BOXES_20_AND_21: BoxTable = [
   info("AU", "Advanced manufacturing investment property", "manufacturing_property"),
   // part-xiii::b09
   info("AV", "Clean electricity investment property", "clean_electricity_property"),
-  // part-xiii::b09
-  info("AW", "Reportable transactions", "reportable_transactions"),
+  // part-xiii::b09, ::b10: Form 8886, which discloses the transaction and changes no line
+  noEntry("AW", "Reportable transactions", "reportable_transactions"),
   // part-xiii::b10: for a corporation
   noEntry("AX", "Corporate alternative minimum tax (CAMT)", "corporate_amt"),
   // part-xiii::b10, ::b11: for a foreign corporation or a nonresident alien

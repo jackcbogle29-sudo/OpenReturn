@@ -8,6 +8,7 @@ import { businessIsPassive, type K1CarriedPassiveLosses } from "../facts/kinds/k
 import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
 import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
+import { carriedInterestInformation } from "../federal/passThrough/openFacts.js";
 import { activeParticipationAsked } from "../federal/passThrough/passiveActivity.js";
 import { sum } from "../money.js";
 import {
@@ -160,6 +161,13 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => !isTrust(k1) && k1.holding.tradesFinancialInstruments === false && callsItTrading(k1),
     `Two answers disagree: a line on this K-1's statement is recorded as trading, and the fund as no trader. ${TRADER} And what does the statement call that line, in its own words?`,
     { always: true },
+  ),
+  ofHolding(
+    ["receivedForServices"],
+    (k1) =>
+      k1.holding.receivedForServices === undefined &&
+      carriedInterestInformation(k1.entity) !== undefined,
+    "Did you, or someone in your family, get this interest for work at the fund's manager or in another investment business? If you only put money in, the answer is no.",
   ),
   ofHolding(
     ["materiallyParticipated"],

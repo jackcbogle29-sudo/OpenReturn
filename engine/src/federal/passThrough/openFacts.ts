@@ -110,10 +110,27 @@ const traderUnsettled = ({ form, items, holding }: PassThroughEntity): boolean =
   holding?.tradesFinancialInstruments !== true &&
   items.some((item) => item.kind === "trading");
 
-/* The K-1's open facts, each once: the K-1 for its statement, the holding for the sale and the trader answer. */
+/* Section 1061 information next to a long-term gain, or to a sale of the interest: it can matter to an owner who got the interest for services (routing.ts). */
+export function carriedInterestInformation(entity: PassThroughEntity): PassThroughItem | undefined {
+  const { items, holding } = entity;
+  const hasGain = items.some(
+    ({ type, amount }) => type === "net_long_term_capital_gain" && (amount ?? 1) > 0,
+  );
+  return hasGain || holding?.disposedOfEntirely === true
+    ? items.find((item) => item.detail === "section_1061")
+    : undefined;
+}
+
+const servicesUnanswered = (entity: PassThroughEntity): boolean =>
+  carriedInterestInformation(entity) !== undefined &&
+  entity.holding?.receivedForServices === undefined;
+
+/* The K-1's open facts, each once: the K-1 for its statement, the holding for the owner's answers. */
 export function openFactsOf(entity: PassThroughEntity): string[] {
   return [
     ...(statementUnread(entity) ? [entity.key] : []),
-    ...(saleMissing(entity) || traderUnsettled(entity) ? [entity.holdingKey] : []),
+    ...(saleMissing(entity) || traderUnsettled(entity) || servicesUnanswered(entity)
+      ? [entity.holdingKey]
+      : []),
   ];
 }
