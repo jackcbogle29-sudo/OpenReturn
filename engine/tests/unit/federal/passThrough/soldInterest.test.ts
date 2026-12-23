@@ -185,3 +185,36 @@ describe("the basis of the sale and the K-1's own", () => {
     expect(run(20000).pending.pendingFacts).toContain(S_HOLDING_KEY);
   });
 });
+
+describe("a sale that is paid for over time", () => {
+  /* Basis 50,000 + 50,000; 600,000 for the interest, of which 100,000 is paid this year. */
+  const partner = (holding: K1HoldingFactValue, ...more: TaxFactRow[]) =>
+    evaluate(
+      limitedPartner(
+        [{ box: "1", amount: 50000 }],
+        { disposedOfEntirely: true, ...holding },
+        { finalK1: true },
+      ),
+      more,
+    );
+  const LINE_41 = "1.line.41_total_income_or_loss";
+
+  it("is a named gap, with the gain on file or not, and asks for nothing", () => {
+    for (const run of [
+      partner({ paidOverTime: true }),
+      partner({ paidOverTime: true, ...sold(500000) }, sale(600000, 100000)),
+    ]) {
+      expect(run.gapOf("schedule-e", LINE_41)).toMatch(/payments that go on after 2025/);
+      expect(agi(run)).toBeUndefined();
+      expect(run.pending.pendingFacts).not.toContain(LP_HOLDING_KEY);
+    }
+  });
+
+  it("changes nothing for a loss, or when all of the price came this year", () => {
+    // 400,000 + 50,000 - 20,000, more than the 3,000 of capital loss a year: 447,000.
+    const loss = partner({ paidOverTime: true, ...sold(-20000) }, sale(80000, 100000));
+    expect(agi(loss)).toBe(447000);
+    const paid = partner({ paidOverTime: false, ...sold(500000) }, sale(600000, 100000));
+    expect(agi(paid)).toBe(950000);
+  });
+});

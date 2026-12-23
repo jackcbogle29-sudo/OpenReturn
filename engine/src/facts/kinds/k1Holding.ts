@@ -326,7 +326,9 @@ export interface K1HoldingFactValue {
    * ends. The gain is then reported as the payments come, "under the installment
    * method" (usc-26-2025::sec::s453::a), and the held-back passive losses are
    * released in the same ratio (usc-26-2025::sec::s469::g-3). Asked with the
-   * sale; absent or false: all of the price was paid this year.
+   * sale. Absent or false: all of the price was paid this year, or the owner
+   * elects out of the method and reports the whole gain now
+   * (usc-26-2025::sec::s453::d).
    */
   paidOverTime?: boolean;
   /*

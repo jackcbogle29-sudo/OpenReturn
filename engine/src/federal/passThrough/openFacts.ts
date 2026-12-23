@@ -68,13 +68,13 @@ export function amountMissing(form: K1Form, item: PassThroughItem): boolean {
  * needs none. After an entire disposition a partner and a shareholder are
  * asked for the gain, but not a shareholder whose stock went to a spouse (no
  * gain, usc-26-2025::sec::s1041::a); a beneficiary's holding of a trust that
- * ended has none.
+ * ended has none. A sale paid for over time is a gap (limits.ts), whatever its gain.
  */
 function saleMissing(entity: PassThroughEntity): boolean {
   const holding = entity.holding;
   const gain = roundDollars(holding?.gainOnDisposition);
   if (gain !== undefined) return gain !== 0 && roundDollars(entity.dispositionSaleGain) !== gain;
-  if (holding?.disposedOfEntirely !== true) return false;
+  if (holding?.disposedOfEntirely !== true || holding.paidOverTime === true) return false;
   return entity.form !== "1041" && holding.disposedToSpouse !== true;
 }
 

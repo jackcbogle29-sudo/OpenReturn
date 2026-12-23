@@ -170,8 +170,24 @@ export const basisLimit: LimitStage = perEntity((entry) => {
   return differs ? { kind: "waiting", factKeys: [entry.entity.holdingKey] } : outcome;
 });
 
+/*
+ * An interest sold at a gain for payments that go on after the year: the year's
+ * part of the gain is on Form 6252 (usc-26-2025::sec::s453::a, ::c), and a passive
+ * loss is released in the ratio of that gain (usc-26-2025::sec::s469::g-3). No
+ * Form 6252 fact names a K-1. A loss is never on the installment method, "income
+ * from an installment sale" is, so it is all this year's.
+ */
+const PAID_OVER_TIME_GAP =
+  "the interest was sold for payments that go on after 2025, so this year's part of the gain (Form 6252), and of the losses that the sale releases, are not modeled for a K-1.";
+
+function soldOverTime({ holding }: PassThroughEntity): boolean {
+  const sold = holding?.disposedOfEntirely === true || holding?.partialDisposal !== undefined;
+  return sold && holding.paidOverTime === true && (holding.gainOnDisposition ?? 1) > 0;
+}
+
 function basisOf({ entity, items }: EntityItems): StageOutcome {
   if (entity.form === "1041") return passAll(items);
+  if (soldOverTime(entity)) return unsupportedFor(entity, [], PAID_OVER_TIME_GAP);
   if (isPartnershipK1Form(entity.form)) {
     const ended = partnershipEnded(entity);
     if (ended) return unsupportedFor(entity, [], ended);
