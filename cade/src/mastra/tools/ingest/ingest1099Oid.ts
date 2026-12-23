@@ -85,9 +85,12 @@ function problemOf(bond: Bond, child: boolean): string | undefined {
     : undefined;
 }
 
-/* The form's boxes in one order, to compare two readings. */
-const boxesOf = (form: OidFactValue) =>
-  JSON.stringify((Object.keys(BOXES) as Array<keyof OidBoxes>).map((box) => form[box] ?? null));
+/* What the form says, to compare two readings: its kind of OID, and the boxes in one order. A 0 is a blank box. */
+const contentOf = (form: OidFactValue) =>
+  JSON.stringify([
+    oidKindOf(form),
+    ...(Object.keys(BOXES) as Array<keyof OidBoxes>).map((box) => form[box] || null),
+  ]);
 
 /* The bonds on file whose fact key starts so, the latest reading of each. */
 async function bondsOnFile(ctx: IngestCtx, keyStart: string): Promise<Map<string, OidFactValue>> {
@@ -191,7 +194,7 @@ export const ingest1099Oid = createTool({
     const factKeys = forms.map((form) => form.formKey);
     const changed = forms
       .map((form) => ({ ...form, before: onFile.get(form.formKey) }))
-      .filter(({ value, before }) => !before || boxesOf(before) !== boxesOf(value));
+      .filter(({ value, before }) => !before || contentOf(before) !== contentOf(value));
     const result = {
       accountSlug: slug,
       replaced: changed.filter(({ before }) => before).map((form) => form.formKey),

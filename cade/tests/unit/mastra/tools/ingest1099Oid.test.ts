@@ -180,6 +180,20 @@ describe("an answer for the whole return given before a bond came in", () => {
     expect(answers()).toEqual([true, 6000, null]);
   });
 
+  it("stands when the same form is read again with its zeros written out", async () => {
+    await ingest(NOTE);
+    keep(factOf(OID_AS_PRINTED_KEY, true));
+    const { replaced, askAgain } = await ingest({ ...NOTE, box3: 0, box6: 0, box8: 0, box12: "" });
+    expect({ replaced, askAgain }).toEqual({ replaced: [], askAgain: [] });
+    expect(answers()[0]).toBe(true);
+  });
+
+  it("is taken back when a bond's other interest turns out to be tax-exempt", async () => {
+    const coupon = { description: "Harlow Water 3% 2035", box2: 75 };
+    await ingest({ ...coupon, box1: 0 });
+    expect((await ingest({ ...coupon, box11: 0 })).askAgain).toEqual([CALIFORNIA]);
+  });
+
   it("counted a tax-exempt bond that is taken back", async () => {
     await ingest(NEW_YORK);
     keep(factOf(CALIFORNIA, 6000, "state_local_tax"));
