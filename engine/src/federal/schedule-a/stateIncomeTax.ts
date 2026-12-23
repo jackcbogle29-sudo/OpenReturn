@@ -8,6 +8,8 @@
  *   for every state and locality;
  * - mandatory contributions to a state disability or family leave fund, from
  *   W-2 box 14;
+ * - California tax withheld on a property sale or a pass-through payment (Forms
+ *   593 and 592-B, decision schedule-a-1);
  * - estimated payments made during 2025, with a prior-year refund credited to 2025;
  * - tax paid in 2025 for a prior year, such as the balance due with the 2024 return.
  * "Don't reduce your deduction by any" refund (::b02): nothing is subtracted.
@@ -15,6 +17,7 @@
 
 import {
   CA_PAYMENT_KEYS,
+  CA_RETURN_AMOUNT_KEYS,
   getGamblingWinningsFacts,
   getGovernmentPaymentsFacts,
   getNonemployeeCompensationFacts,
@@ -137,11 +140,30 @@ function stateFundContributions(inputs: ResolverInputs): unknown[] {
   return entries.filter((entry) => isStateFundLabel(entry?.label)).map((entry) => entry.amount);
 }
 
+/*
+ * California income tax withheld in 2025 on the sale of California real estate
+ * (Form 593) and on a pass-through entity's or other payment (Form 592-B), which
+ * Form 540 line 73 credits.
+ *
+ * DECISION (2026-12-23, by the author, schedule-a-1): it is state income tax
+ * paid in 2025. Text A lists the forms that "may also show state and local
+ * income taxes withheld", and names neither one
+ * (irs-1040sa-inst-2025::sec::state-and-local-income-taxes::b01). Text B:
+ * "State and local ... income ... taxes" are deducted in the year "paid"
+ * (usc-26-2025::sec::s164::a). The list says "may also show", so it is not
+ * closed, and the statute decides.
+ */
+const californiaWithholdingAtSource = (inputs: ResolverInputs) => [
+  num(inputs, CA_RETURN_AMOUNT_KEYS.withholding593),
+  num(inputs, CA_RETURN_AMOUNT_KEYS.withholding592B),
+];
+
 /* Line 5a's income taxes; a stated answer that is missing counts as 0 while it is asked. */
 export function stateLocalIncomeTaxPaid(inputs: ResolverInputs): number {
   return sum(
     ...taxWithheld(inputs).map((withheld) => withheld.amount),
     ...stateFundContributions(inputs),
+    ...californiaWithholdingAtSource(inputs),
     num(inputs, STATE_ESTIMATED_PAYMENTS),
     num(inputs, CA_PAYMENT_KEYS.priorYearOverpaymentApplied),
     num(inputs, STATE_PRIOR_YEAR_BALANCE_PAID),
