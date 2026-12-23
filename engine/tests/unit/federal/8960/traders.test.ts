@@ -186,6 +186,7 @@ function receipt(
     holdingKey: "k1_holding.p1",
     form: "1065",
     name: "Partners LP",
+    ein: "00-0008960",
     k1: { form: "1065", entityName: "Partners LP", entityEin: "00-0008960", boxes: [] },
     holding,
     items: entityItems,
