@@ -1,19 +1,29 @@
 import { recordK1Holding } from "../tools/entities/recordK1Holding";
 import { ingestScheduleK1 } from "../tools/ingest/ingestScheduleK1";
+import { K1_STOP, k1LimitLines, k1UnnamedLines } from "./scheduleK1Limits";
 import { topicSkill } from "./topicSkill";
 
 export const scheduleK1Skill = topicSkill({
   name: "schedule-k1",
   description:
-    "A Schedule K-1 (Form 1120-S, 1065 or 1041), or the user owns part of an S corporation or a partnership, or is the beneficiary of a trust or an estate. Also when `pendingFacts` lists a `k1.*` key.",
+    "A Schedule K-1 (Form 1120-S, 1065, 8865 or 1041), its statements, its Schedule K-3 or a California Schedule K-1 (100S, 541, 565 or 568). Also when the user owns part of an S corporation or a partnership or fund, sold such an interest, or is the beneficiary of a trust or an estate; when `get-case-state` returns an entry in `k1s`; or when `pendingFacts` lists a key with `k1` in it.",
   tools: { ingestScheduleK1, recordK1Holding },
-  instructions: `- **Schedule K-1** (from an S corporation, Form 1120-S; a partnership, Form 1065; or an estate or trust, Form 1041) → \`ingest-schedule-k1\`. One call per K-1. Set \`form\` from the K-1's title and fill only that form's object. Copy every Part III box as printed, one entry per box and code, a loss as a negative amount, and a box that prints only STMT with no amount. Never add, net or move amounts: the return routes each box. Copy the section 199A statement when the K-1 has one. The call returns an \`entityId\`: pass it again to correct the K-1.
-- **The owner's answers** (no K-1 prints them) → \`record-k1-holding\` with the same \`entityId\`. A field you leave out keeps its earlier answer. After each K-1, and while \`pendingFacts\` lists \`k1.holding.<entityId>\`, ask the questions that apply:
-  - On a joint return, whose K-1 it is: Part II names the person.
-  - An S corporation or partnership with business or rental income or loss: did the owner materially participate (the seven tests, for example more than 500 hours)?
-  - A loss or deduction from the activity: is all of the owner's investment at risk?
-  - An S corporation with a loss, a deduction, a distribution (box 16 code D) or a loss carried from last year: stock basis at the start of 2025 (last year's Form 7203 line 15), capital contributed or stock bought in 2025, how the stock was acquired, loans to the corporation at the start of 2025 and new loans (0 if none), and with loans the debt basis at the start of 2025 (Form 7203 line 21).
-  - Losses held back in earlier years: by item for the basis limit (last year's Form 7203 Part III column (e)), the at-risk loss (Form 6198) and the passive loss (Form 8582), and the qualified (QBI) part of a carried ordinary loss. Did they sell or give up the whole interest in 2025?
-  Record only what the user states or a document shows. A trust or estate K-1 needs only whose it is, and only on a return that is not joint.
-- **Limits**: where the return marks a K-1 line unsupported (for example a partnership loss, a passive activity, a loss from a trust, a foreign tax credit, Schedule K-3), say that we do not handle it yet and a CPA must figure that part.`,
+  instructions: `- **Schedule K-1** (from an S corporation, Form 1120-S; a partnership or fund, Form 1065; a foreign partnership, Form 8865; or an estate or trust, Form 1041) → \`ingest-schedule-k1\`. One call per K-1. Set \`form\` from the K-1's title and fill only that form's object. Copy every Part III box as printed, one entry per box and code, a loss as a negative amount. Never add, net or move amounts: the return routes each box, and the tools add what must be added.
+  - A box that prints STMT: read the attached statement and enter its total. Leave the amount out only when no statement came, and for the section 199A statement, which has its own fields.
+  - A box that takes a \`kind\` (the tool lists them): one entry for each line of its statement, with the line's own amount.
+  - Copy the section 199A statement, and Schedule K-3 when it is there.
+- **What a K-1 still needs**: both tools return \`openQuestions\`, and \`get-case-state\` returns them for every K-1 in \`k1s\`, also on a later day. That list is the only source: ask nothing about a K-1 that is not on it, except the health insurance below. Each entry has the \`question\` and \`record\`, the tool and field that take the answer.
+  - While the user still has documents to upload, hold these questions.
+  - What the paper in the conversation answers, record without asking: for example the owner's name in Part II, or what was put in on item L.
+  - Ask the rest in the list's order, one K-1 at a time, at most three questions in one message. Name the K-1. Keep every condition of a question when you put it in your own words.
+  - Record each answer at once. A no is an answer (\`false\`), so is nothing (0) and none (an empty object): without it the question comes back.
+  - The user does not know: do not guess, and do not record 0. Leave the question open, say which paper has the answer or who to ask, and go on with the others.
+  - The tool returns the list again after each call. An answer can open a new question. Go on until every question was asked, also when \`readyToFile\` is \`true\`: an answer still missing then counts as no, so name it at the hand-off.
+- **A statement, a Schedule K-3 or a correction that comes later** → \`ingest-schedule-k1\` with \`onlyChanges\` true, the same \`form\` and \`entityId\`, and only the boxes or parts that change.
+- **A California Schedule K-1** (100S, 541, 565 or 568) is not a second K-1: do not ingest it. Its columns answer the California question of the federal K-1 with the same entity.
+- **Health insurance**: with the questions of the K-1, ask once whether the business paid the user's health insurance or paid them back for it. Only for an S corporation's K-1 with more than 2% in item G, or a partnership's K-1 with an amount in box 13 code M. If yes, ask the premiums paid in 2025 for the user and their family, without any month in which an employer of the user or the spouse offered a plan that it helped to pay. Record with \`record-tax-facts\`, category \`health_coverage\`, key \`se_health_plan.<slug>\`, value \`{ "description": …, "establishedUnder": { "kind": "s_corporation", "factKey": … }, "healthPremiums": … }\`: for an S corporation the key of the W-2 it gave the user, and only when that W-2's box 1 has the premiums in it; for a partnership \`"kind": "partnership"\` and the key of the K-1. Add \`"throughMarketplace": true\` when there is a Form 1095-A.
+- **What we do not handle**: \`notHandled\`, from the tools and in \`k1s\`, says when the return cannot take a K-1. Say: "${K1_STOP}" Then name the item in plain words, without the engine's sentence or its citations, and add the line below that fits. Offer to keep collecting everything for a CPA. Say it once for each K-1, not on every turn, and once more at the hand-off: the return is not finished without that K-1. The items:
+${k1LimitLines}
+- **What the tools do not name**: the rest of the K-1 is on the return, and these parts are not. Look for them yourself, and say the line once:
+${k1UnnamedLines}`,
 });

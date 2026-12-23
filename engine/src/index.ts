@@ -27,6 +27,14 @@ export {
 export type { DeductionsComparison, JurisdictionComparison } from "./deductions/compare.js";
 export type { DeductionsSummary } from "./deductions/evaluate.js";
 export type { ItemState, ItemStatus } from "./deductions/items.js";
+export { termOfDates } from "./federal/8949/term.js";
+export {
+  k1OpenQuestions,
+  type K1AnswerField,
+  type K1OpenQuestions,
+  type K1Question,
+} from "./k1Questions/index.js";
+export { sum } from "./money.js";
 export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
 export type { AttachmentKind, RequiredAttachment } from "./requiredAttachments.js";

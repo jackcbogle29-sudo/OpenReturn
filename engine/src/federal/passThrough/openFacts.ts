@@ -51,7 +51,7 @@ const readsAmount = (form: K1Form, route: Route) =>
  * The K-1 fact is asked again for the statement's amount. An item with no
  * route is a gap that names it (routing.ts).
  */
-function amountMissing(form: K1Form, item: PassThroughItem): boolean {
+export function amountMissing(form: K1Form, item: PassThroughItem): boolean {
   const route = routeOf(form, item.type);
   return item.amount === undefined && route !== undefined && readsAmount(form, route);
 }

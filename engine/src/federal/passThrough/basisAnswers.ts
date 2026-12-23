@@ -59,16 +59,16 @@ const ASKED_BY: ReadonlyArray<
   ["oilAndGasDepletion", isOilAndGasDepletion],
 ];
 
-function adjustmentsMissing(entity: PassThroughEntity): boolean {
+/* The lines that a K-1 item or box 14 asks for and the owner has not stated. */
+export function adjustmentsUnstated(entity: PassThroughEntity): Array<keyof StockBasisAdjustments> {
   const stated = entity.stockBasis?.adjustments;
-  const fromItems = ASKED_BY.some(
-    ([field, asks]) => entity.items.some(asks) && stated?.[field] === undefined,
-  );
+  const byItems = ASKED_BY.filter(([, asks]) => entity.items.some(asks)).map(([field]) => field);
   const k3 =
     entity.k1.form === "1120-S" &&
     entity.k1.scheduleK3Attached === true &&
     entity.k1.scheduleK3?.otherParts !== false;
-  return fromItems || (k3 && stated?.cfcInclusions === undefined);
+  const asked = k3 ? [...byItems, "cfcInclusions" as const] : byItems;
+  return asked.filter((field) => stated?.[field] === undefined);
 }
 
 /*
@@ -93,7 +93,7 @@ const statementAmountsMissing = (entity: PassThroughEntity) =>
 
 /* The Form 7203 answers fact is missing an answer a K-1 item or box 14 asks for. */
 export function basisAnswersMissing(entity: PassThroughEntity): boolean {
-  return adjustmentsMissing(entity) || statementAmountsMissing(entity);
+  return adjustmentsUnstated(entity).length > 0 || statementAmountsMissing(entity);
 }
 
 /*

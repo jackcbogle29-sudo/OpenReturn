@@ -1,20 +1,24 @@
 import { createTool } from "@mastra/core/tools";
 import {
   K1_CATEGORY,
-  makeForeignPartnershipK1FactKey,
   makeK1HoldingFactKey,
-  makePartnershipK1FactKey,
-  makeSCorporationK1FactKey,
-  makeTrustK1FactKey,
   type K1Box,
   type K1FactValue,
   type K1Form,
+  type K1ScheduleK3,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
+import { added } from "../core/amounts";
+import { k1ProgressFields, k1ProgressOf } from "../core/k1Questions";
 import { requireUserContext } from "../core/userContext";
-import { ingestScheduleK1Input, type IngestScheduleK1Input } from "./ingestScheduleK1Schema";
+import {
+  ingestScheduleK1Input,
+  type IngestScheduleK1Input,
+  type ScheduleK3Input,
+} from "./ingestScheduleK1Schema";
 import { recordIngestFact, slugify } from "./ingestShared";
+import { K1_KEY_OF_FORM, recordedK1 } from "./recordedK1";
 
 const BOX_WORD = "box";
 
@@ -53,19 +57,27 @@ const PART_OF_FORM: Record<
   "1041": "trust",
 };
 
-const KEY_OF_FORM: Record<K1Form, (entityId: string) => string> = {
-  "1120-S": makeSCorporationK1FactKey,
-  "1065": makePartnershipK1FactKey,
-  "8865": makeForeignPartnershipK1FactKey,
-  "1041": makeTrustK1FactKey,
-};
-
 /* The objects of the other two forms that the call filled: a sign the form is wrong. */
 export function otherFormParts(input: IngestScheduleK1Input): string[] {
   return Object.values(PART_OF_FORM).filter(
     (part) => part !== PART_OF_FORM[input.form] && input[part] !== undefined,
   );
 }
+
+/* The lines of Schedule K-3's deductions and interest as their totals. */
+function k3Of({ relatedDeductions, interestExpense, ...k3 }: ScheduleK3Input): K1ScheduleK3 {
+  return {
+    ...k3,
+    ...(relatedDeductions === undefined ? {} : { relatedDeductions: added(relatedDeductions) }),
+    ...(interestExpense === undefined ? {} : { interestExpense: added(interestExpense) }),
+  };
+}
+
+const withK3 = <Part extends { scheduleK3?: ScheduleK3Input }>(part: Part | undefined) => {
+  if (part?.scheduleK3 === undefined)
+    return part as (Omit<Part, "scheduleK3"> & { scheduleK3?: K1ScheduleK3 }) | undefined;
+  return { ...part, scheduleK3: k3Of(part.scheduleK3) };
+};
 
 /* The fact value: the entity, the boxes as printed and the form's own items. */
 function k1ValueOf(input: IngestScheduleK1Input): K1FactValue {
@@ -80,11 +92,11 @@ function k1ValueOf(input: IngestScheduleK1Input): K1FactValue {
   };
   switch (input.form) {
     case "1120-S":
-      return { form: "1120-S", ...entity, ...input.sCorporation };
+      return { form: "1120-S", ...entity, ...withK3(input.sCorporation) };
     case "1065":
-      return { form: "1065", ...entity, ...input.partnership };
+      return { form: "1065", ...entity, ...withK3(input.partnership) };
     case "8865":
-      return { form: "8865", ...entity, ...input.foreignPartnership };
+      return { form: "8865", ...entity, ...withK3(input.foreignPartnership) };
     case "1041":
       return { form: "1041", ...entity, ...input.trust };
   }
@@ -97,16 +109,40 @@ export function k1FactOf(input: IngestScheduleK1Input): {
   value: K1FactValue;
 } {
   const entityId = input.entityId || slugify(input.entityName) || "entity";
-  return { entityId, key: KEY_OF_FORM[input.form](entityId), value: k1ValueOf(input) };
+  return { entityId, key: K1_KEY_OF_FORM[input.form](entityId), value: k1ValueOf(input) };
 }
+
+const boxId = ({ box, code }: K1Box) => `${box} ${code ?? ""}`;
+
+/* A recorded K-1 with this call's parts on top: a box and code given again replaces its entries, in their place. */
+export function withChanges(recorded: K1FactValue, changes: K1FactValue): K1FactValue {
+  const changed = new Set(changes.boxes.map(boxId));
+  const given = Object.fromEntries(
+    Object.entries(changes).filter(([, value]) => value !== undefined),
+  );
+  const [first] = recorded.boxes.flatMap((each, index) =>
+    changed.has(boxId(each)) ? [index] : [],
+  );
+  const kept = recorded.boxes.filter((each) => !changed.has(boxId(each)));
+  const at = first ?? kept.length;
+  const boxes = [...kept.slice(0, at), ...changes.boxes, ...kept.slice(at)];
+  return { ...recorded, ...given, boxes } as K1FactValue;
+}
+
+const notRecorded = (why: string) => new Error(`${why} Nothing was recorded.`);
 
 export const ingestScheduleK1 = createTool({
   id: "ingest-schedule-k1",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). Writes one fact under category 'k1'. Returns the entityId and the holdingKey: the owner's answers go to record-k1-holding with the same entityId.",
+    "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). To add a statement's amount or correct a box later, call again with onlyChanges true. Writes one fact under category 'k1'. Returns the entityId for record-k1-holding, the questions this K-1 still needs (openQuestions) and what the return cannot take (notHandled).",
   inputSchema: ingestScheduleK1Input,
-  outputSchema: z.object({ factKey: z.string(), entityId: z.string(), holdingKey: z.string() }),
+  outputSchema: z.object({
+    factKey: z.string(),
+    entityId: z.string(),
+    holdingKey: z.string(),
+    ...k1ProgressFields,
+  }),
   execute: async (input, context) => {
     const others = otherFormParts(input);
     if (others.length > 0) {
@@ -115,7 +151,14 @@ export const ingestScheduleK1 = createTool({
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { entityId, key, value } = k1FactOf(input);
+    const { entityId, key, value: given } = k1FactOf(input);
+    const recorded = input.onlyChanges ? await recordedK1(scope, input.year, entityId) : undefined;
+    if (input.onlyChanges && recorded?.key !== key) {
+      throw notRecorded(
+        `onlyChanges: no Form ${input.form} K-1 is recorded under the entityId '${entityId}'. Pass its form and entityId, or the whole K-1 without onlyChanges.`,
+      );
+    }
+    const value = recorded === undefined ? given : withChanges(recorded.value, given);
     const sourceNote =
       input.sourceNote ?? `Schedule K-1 (Form ${input.form}) from ${input.entityName}`;
     await recordIngestFact(
@@ -124,6 +167,7 @@ export const ingestScheduleK1 = createTool({
       key,
       value,
     );
-    return { factKey: key, entityId, holdingKey: makeK1HoldingFactKey(entityId) };
+    const progress = await k1ProgressOf(scope, { id: filingId, taxYear: input.year }, entityId);
+    return { factKey: key, entityId, holdingKey: makeK1HoldingFactKey(entityId), ...progress };
   },
 });

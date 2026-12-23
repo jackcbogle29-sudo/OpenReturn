@@ -88,6 +88,7 @@ src/
 ├── data/             federal tables (rate schedules, tax table, std deduction, EIC table) and California tables (rate schedule, tax table, EITC table)
 ├── worksheets/       IRS/FTB worksheets as pure functions (QDCG, 5695 line 31, …)
 ├── deductions/       the itemized-deductions catalog, item states and the itemize-or-standard comparison (#92); the totals are Schedule A line 17 and Schedule CA line 29 from a pass as if the return itemizes, and the federal standard side adds a net qualified disaster loss (Form 4684)
+├── k1Questions/      the open questions about each Schedule K-1, in words for the user (Cade asks them)
 ├── render/           PDF fill (fillFromCatalog + hand-verified widget overrides)
 ├── federal/          one folder per federal form (spec.ts, catalog.json, bindings.ts, …) + registry (index.ts);
 │                     three folders are not forms: federal/qbi/ holds the code Forms 8995 and 8995-A
