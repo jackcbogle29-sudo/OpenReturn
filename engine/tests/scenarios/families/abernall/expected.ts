@@ -230,12 +230,25 @@ export const expected: FamilyExpected = {
     "form-540.line.33_tax_after_exemption_credits": [2117, "tenforty", "policyengine"], // 2,745 - 628
     "form-540.line.35_total_tax_after_credits": [2117, "tenforty", "policyengine"],
     /*
-     * No renter's credit on line 46, because no fact says that rent was paid. The income is
-     * under the limit of $107,988: with six months of rent it is $120, line 64 is 1,997 and
-     * line 115 is 2,501.
+     * Rent all year, and an income of 99,480: under the limit of 107,988. The calculators were
+     * not told of the rent, so they confirm line 35 and nothing that follows from the credit.
      */
-    "form-540.line.48_tax_after_credits": [2117, "tenforty", "policyengine"],
-    "form-540.line.64_total_tax": [2117, "tenforty", "policyengine"],
+    "form-540.line.46_renters_credit": [
+      120,
+      {
+        cite: "ca-540-2ez-booklet-2025::sec::nonrefundable-renter-s-credit-qualification-record::b05",
+        work: "head of household: 120",
+      },
+    ],
+    "form-540.line.47_total_credits": [120, { cite: `${FORM_540}3::b01`, work: "line 46 alone" }],
+    "form-540.line.48_tax_after_credits": [
+      1997,
+      { cite: `${FORM_540}3::b01`, work: "2,117 - 120 = 1,997" },
+    ],
+    "form-540.line.64_total_tax": [
+      1997,
+      { cite: `${FORM_540}3::b01`, work: "line 48 alone: 2,117 of two calculators, less 120" },
+    ],
     "form-540.line.71_ca_income_tax_withheld": [
       3714,
       {
@@ -266,18 +279,15 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_540}3::b02`, work: "4,498 - 0: covered all year" },
     ],
     "form-540.line.97_overpaid_tax": [
-      2381,
-      "tenforty",
-      { cite: `${FORM_540}3::b02`, work: "4,498 - 2,117 = 2,381" },
+      2501,
+      { cite: `${FORM_540}3::b02`, work: "4,498 - 1,997 = 2,501" },
     ],
     "form-540.line.99_overpaid_tax_available": [
-      2381,
-      "tenforty",
+      2501,
       { cite: `${FORM_540}4::b01`, work: "nothing applied to 2026" },
     ],
     "form-540.line.115_refund_or_no_amount_due": [
-      2381,
-      "tenforty",
+      2501,
       { cite: `${FORM_540}5::b01`, work: "all of line 99 is refunded" },
     ],
   },
