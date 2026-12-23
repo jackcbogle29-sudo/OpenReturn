@@ -66,6 +66,7 @@ function answerOf(field: string, original: Fields): Fields {
 /* The facts with one question answered. */
 function withAnswer(scenario: Scenario, facts: TaxFactRow[], question: K1Question): TaxFactRow[] {
   const original = scenario.facts.find((fact) => fact.key === question.factKey);
+  if (question.fields[0] === "whole_fact") return [noneOf(scenario, question.factKey), ...facts];
   const before = facts.find((fact) => fact.key === question.factKey);
   const value = question.fields.reduce<Fields>(
     (fields, field) => ({ ...fields, ...answerOf(field, (original?.value ?? {}) as Fields) }),
@@ -74,6 +75,13 @@ function withAnswer(scenario: Scenario, facts: TaxFactRow[], question: K1Questio
   const row = { ...(original ?? scenario.facts[0]), key: question.factKey, category: "k1", value };
   const category = original?.category ?? row.category;
   return [{ ...row, category }, ...facts.filter((fact) => fact.key !== question.factKey)];
+}
+
+/* A fact of the whole return that the scenario does not have, answered with none. */
+function noneOf({ facts: [row] }: Scenario, key: string): TaxFactRow {
+  const isCredit = key.startsWith("ca_pte_elective_credit.");
+  const value = isCredit ? { entityName: "Acme", entityId: "1", credit: 0 } : 0;
+  return { ...row, key, category: isCredit ? "state_local_tax" : "estimated_payments", value };
 }
 
 const ROUNDS = 6;
@@ -86,7 +94,7 @@ function answered(scenario: Scenario) {
     const result = run(scenario, facts);
     const open = k1OpenQuestions({ ...result, pendingFacts: pendingInputs(result).pendingFacts });
     const questions = open.flatMap((each) => each.questions);
-    if (questions.length === 0) return result;
+    if (questions.length === 0) return { result, facts };
     facts = questions.reduce((all, question) => withAnswer(scenario, all, question), facts);
   }
   throw new Error(`${scenario.name}: still asking after ${ROUNDS} rounds`);
@@ -103,8 +111,12 @@ describe("the K-1 questions on the scenarios' returns", () => {
     async (_name, scenario) => {
       // Vitest's worker reports between turns of the event loop.
       await setImmediate();
-      const before = run(scenario, scenario.facts);
-      const after = answered(scenario);
+      const { result: after, facts } = answered(scenario);
+      const known = new Set(scenario.facts.map(({ key }) => key));
+      const before = run(scenario, [
+        ...facts.filter(({ key }) => !known.has(key) && !isOwnersAnswer(key)),
+        ...scenario.facts,
+      ]);
       expect(pendingInputs(after)).toEqual(pendingInputs(before));
       expect(linesOf(after)).toEqual(linesOf(before));
     },

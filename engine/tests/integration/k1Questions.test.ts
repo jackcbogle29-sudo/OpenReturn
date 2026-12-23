@@ -56,9 +56,12 @@ interface Return {
   joint?: boolean;
   separate?: boolean;
   california?: boolean;
+  /* A nonresident of California with income there: Form 540NR. */
+  nonresident?: boolean;
+  itemizes?: boolean;
 }
 
-const decisionsOf = ({ joint, separate, california }: Return) =>
+const decisionsOf = ({ joint, separate, california, nonresident, itemizes }: Return) =>
   Object.entries({
     ...DECISIONS,
     "decisions.scope.filing_status": joint
@@ -67,6 +70,8 @@ const decisionsOf = ({ joint, separate, california }: Return) =>
         ? "married_filing_separately"
         : "single",
     "decisions.scope.must_file_ca_540": california === true,
+    "decisions.scope.must_file_540nr": nonresident === true,
+    "decisions.itemize_vs_standard": itemizes ? "itemized" : "standard",
     "decisions.scope.ca_residency": california ? "full_year" : "non_resident",
   }).map(([decisionKey, decision]) => ({ decisionKey, decision }));
 
@@ -84,10 +89,11 @@ function read({ facts, decisions }: Answers) {
  * What K-1s add to the return but is no question about a K-1: a document to
  * attach, the credits that a low income opens, and the other answers of a form
  * that a K-1 amount files: the foreign tax credit (Form 1116), investment
- * interest (Form 4952) and Schedule E Part I. Other skills of Cade ask those.
+ * interest (Form 4952), an itemizer's taxes on investment income (Form 8960 line
+ * 9b) and Schedule E Part I. Other skills of Cade ask those.
  */
 const NOT_ABOUT_A_K1 =
-  /^(attachment|eic|ca_eitc|dependent_care|elderly_or_disabled|identity|foreign_tax_credit|prior_year|investment_interest|rental)\./;
+  /^(attachment|eic|ca_eitc|dependent_care|elderly_or_disabled|identity|foreign_tax_credit|prior_year|investment_interest|rental)\.|^state_local_tax\.allocable_to_investment_income$/;
 
 /* A name from the code, or a part of a question that is missing. */
 const NOT_PLAIN = /_|undefined|NaN|\[object|\.\.|: ;| {2}/;
@@ -316,6 +322,64 @@ const CASES: Case[] = [
     asks: ["materiallyParticipated", "boxes.kind", "carriedLosses"],
   },
   {
+    name: "a fund whose statement calls a line trading",
+    form: "1065",
+    boxes: [{ box: "13", code: "ZZ", kind: "trading", amount: 900 }],
+    owner: { tradesFinancialInstruments: true },
+    asks: ["tradesFinancialInstruments"],
+  },
+  {
+    name: "a section 1256 loss, and bond premium on Schedule A",
+    form: "1065",
+    boxes: [
+      { box: "5", amount: 9000 },
+      { box: "11", code: "C", amount: -4000 },
+      { box: "13", code: "L", kind: "listed_itemized", amount: 700 },
+    ],
+    on: { itemizes: true },
+    asks: [
+      "capital_gains.form_6781_loss_carryback",
+      "investment_income.niit_additional_modifications",
+    ],
+  },
+  {
+    name: "a business the owner worked in, sold",
+    form: "1120-S",
+    boxes: PROFIT,
+    header: { finalK1: true, sharesAtStart: 100, sharesAtEnd: 0 },
+    owner: { ...SELLER, materiallyParticipated: true },
+    asks: ["investment_income.niit_partnership_disposition_adjustment"],
+  },
+  {
+    name: "a fund with nothing in boxes 1 to 3, sold",
+    form: "1065",
+    boxes: [{ box: "5", amount: 20 }],
+    header: { finalK1: true },
+    owner: { disposedOfEntirely: true },
+    asks: ["carriedLosses", "paidOverTime"],
+  },
+  {
+    name: "a California resident's business",
+    form: "1120-S",
+    boxes: PROFIT,
+    on: { california: true },
+    asks: [
+      "californiaScheduleEAdjustment",
+      "ca_pte_elective_credit.acme",
+      "ca_withholding.form_592b",
+    ],
+  },
+  {
+    name: "a Texan's rental in California",
+    form: "1065",
+    boxes: [
+      { box: "2", amount: 20000 },
+      { box: "5", amount: 500 },
+    ],
+    on: { nonresident: true },
+    asks: ["ca_540nr.california_amount.b5", "ca_540nr.california_amount.2b"],
+  },
+  {
     name: "a trading fund",
     form: "1065",
     boxes: [...LOSS, { box: "9a", amount: 900 }],
@@ -328,7 +392,11 @@ describe("what the K-1's header, its statements and earlier years add", () => {
   it.each(CASES)("$name", async ({ form, boxes, header, owner = {}, on = {}, asks }) => {
     const { waits, asked } = await settle([k1Fact("acme", form, boxes, header)], owner, on);
     expect(waits).toEqual([]);
-    expect(asked.map(({ fields }) => fields.split(" ")[1])).toEqual(expect.arrayContaining(asks));
+    /* The field, or the key of a fact of its own. */
+    const names = asked
+      .map(({ fields }) => fields.split(" "))
+      .map(([key, field]) => (field === "whole_fact" && !asks.includes(field) ? key : field));
+    expect(names).toEqual(expect.arrayContaining(asks));
   });
 
   /* A passive loss from earlier years, and nothing in boxes 1 to 3 this year. */

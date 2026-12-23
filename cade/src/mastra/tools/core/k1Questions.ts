@@ -15,14 +15,18 @@ import {
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
   CA_PAYMENT_KEYS,
+  CA_RETURN_AMOUNT_KEYS,
+  caCaliforniaAmountKey,
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
   GENERAL_BUSINESS_CREDIT_KEYS,
   isK1FactKey,
+  makeCaPteElectiveCreditFactKey,
   makeK1BiodieselCreditKey,
   makeLowIncomeHousingRecaptureFactKey,
   makeSelfEmployedHealthPlanFactKey,
   NET_INVESTMENT_INCOME_KEYS,
   SECTION_1231_KEYS,
+  SECTION_1256_CARRYBACK_KEY,
   type K1HoldingFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
@@ -41,6 +45,7 @@ type OwnerPath =
 export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, string> &
   Partial<Record<OwnerPath, string>> = {
   "boxes.amount": `${PAPER}: boxes, each of these boxes with its amount`,
+  tradesFinancialInstruments: `${OWNER}: tradesFinancialInstruments. When the statement's line is not trading after all: ${PAPER}, boxes, that box again with the right kind`,
   "boxes.kind": `${PAPER}: boxes, one entry for each line of the statement, with its amount, kind and description`,
   section199A: `${PAPER}: section199A, and moreSection199A for a second business, each with all its amounts`,
   scheduleK3: `${PAPER}: partnership.scheduleK3, sCorporation.scheduleK3 or foreignPartnership.scheduleK3, the one for the form`,
@@ -56,6 +61,8 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
 };
 
 const TAX_FACTS = "record-tax-facts";
+/* The start of every key of Schedule CA (540NR) column E: "ca_540nr.california_amount.". */
+const CALIFORNIA_AMOUNTS = caCaliforniaAmountKey("2b").slice(0, -"2b".length);
 
 /*
  * The answers that are facts of their own: the category and the value that the
@@ -86,6 +93,19 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [SECTION_1231_KEYS.nonrecapturedLosses, "other", "the amount, positive"],
   [NET_INVESTMENT_INCOME_KEYS.trustMagiAdjustment, "investment_income", "the amount"],
   [NET_INVESTMENT_INCOME_KEYS.additionalModifications, "investment_income", "the amount"],
+  [
+    NET_INVESTMENT_INCOME_KEYS.partnershipDispositionAdjustment,
+    "investment_income",
+    "the part of the gain from the operating business as a negative amount (the part of a loss as a positive one), over all such sales; 0 when none of it is from the operating business",
+  ],
+  [SECTION_1256_CARRYBACK_KEY, "capital_gains", "{ elects: boolean, amount?: number }"],
+  [
+    makeCaPteElectiveCreditFactKey(""),
+    "state_local_tax",
+    "{ entityName: string, entityId: the entity's California corporation number, or its Secretary of State file number or EIN, credit: number (0 if none) }. Tax paid to another state is a fact of its own: key other_state_tax.<two letters of the state>, category state_local_tax, value { state, taxPaid, otherStateAdjustedGrossIncome: the income that state taxed, items: [{ description, californiaAmount, otherStateAmount }], groupNonresidentReturn: true when the entity filed one return there for its owners }",
+  ],
+  [CA_RETURN_AMOUNT_KEYS.withholding592B, "estimated_payments", "the amount"],
+  [CALIFORNIA_AMOUNTS, "state_local_tax", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
   [
     BUSINESS_INTEREST_LIMIT_KEY,

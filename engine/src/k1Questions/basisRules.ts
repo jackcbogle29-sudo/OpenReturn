@@ -215,10 +215,8 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofHolding(
     ["carriedLosses"],
-    (k1) =>
-      !isTrust(k1) &&
-      k1.holding.carriedLosses === undefined &&
-      (activityCount(k1) > 0 || hasLoss(k1)),
+    /* Asked of every one: a sale, or the income of another activity, lets a loss of earlier years through with nothing on this K-1. */
+    (k1) => !isTrust(k1) && k1.holding.carriedLosses === undefined,
     (k1) =>
       `Did last year's return hold back a loss from this K-1? Look for its name on last year's Form 8582, Form 6198 and ${isShareholder(k1) ? "Form 7203" : "the partner's basis worksheet"}. How much was held back, on which form, and for which kind of loss? If you had no K-1 from it before 2025, or nothing was held back, say none.`,
     { always: true },

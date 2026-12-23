@@ -9,6 +9,7 @@ import type { K1Form, K1HoldingFactValue } from "../facts/index.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
+import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import { entityWord, holdingKeyOf, listed, type K1Case, type QuestionRule } from "./rule.js";
 
 const PAPER: Readonly<Record<K1Form, string>> = {
@@ -38,7 +39,6 @@ interface CaliforniaAmount {
 }
 
 /* The K-1's own items on Schedule E, in plain words: "business income and section 179 deduction". */
-const SCHEDULE_E_ROUTES = ["schedule_e_part_i", "schedule_e_part_ii", "schedule_e_part_iii"];
 const PLAIN: Readonly<Partial<Record<ItemType, string>>> = {
   ordinary_business_income: "business income",
   net_rental_real_estate_income: "rental income",
@@ -91,12 +91,17 @@ const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   },
 ];
 
-const amountsMissing = ({ entity, holding }: K1Case) =>
+/* Schedule CA line 5 is a gap while FTB 3801 files, whatever column (c) says (schedule-ca/answerLines.ts). */
+const isUnread = ({ files }: K1Case, field: CaliforniaAmount["field"]) =>
+  field === "californiaScheduleEAdjustment" && files("form-3801");
+
+const amountsMissing = (k1: K1Case) =>
   AMOUNTS.filter(
     ({ field, routes }) =>
-      holding[field] === undefined &&
+      k1.holding[field] === undefined &&
+      !isUnread(k1, field) &&
       routes.some((route) =>
-        itemsWithRoute(entity, route as Route).some((item) => (item.amount ?? 0) !== 0),
+        itemsWithRoute(k1.entity, route as Route).some((item) => (item.amount ?? 0) !== 0),
       ),
   );
 

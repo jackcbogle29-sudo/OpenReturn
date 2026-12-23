@@ -6,32 +6,40 @@
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
   CA_PAYMENT_KEYS,
+  CA_RETURN_AMOUNT_KEYS,
+  caCaliforniaAmountKey,
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
   GENERAL_BUSINESS_CREDIT_KEYS,
   k1EntityIdOf,
+  makeCaPteElectiveCreditFactKey,
   makeK1BiodieselCreditKey,
   makeK1LowIncomeHousingRecaptureFactKey,
   makeSelfEmployedHealthPlanFactKey,
   NET_INVESTMENT_INCOME_KEYS,
   SECTION_1231_KEYS,
+  SECTION_1256_CARRYBACK_KEY,
   type BusinessInterestLimitFactValue,
+  type CaStatedAmountLine,
 } from "../facts/index.js";
+import type { Route } from "../federal/passThrough/routes.js";
+import { itemsWithRoute } from "../federal/passThrough/routing.js";
+import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import { has, isShareholder, isTrust, type K1Case, type QuestionRule } from "./rule.js";
 
 /* A fact of the whole return: the first K-1 that raises it asks it. */
-const ofReturn = (key: string, open: QuestionRule["open"], text: string): QuestionRule => ({
-  fields: ["whole_fact"],
-  factKey: () => key,
-  open,
-  whenStopped: true,
-  text,
-});
+const ofReturn = (
+  key: string,
+  open: QuestionRule["open"],
+  text: string,
+  more: Pick<QuestionRule, "always"> = {},
+): QuestionRule => ofK1Fact(() => key, open, text, more);
 
 const ofK1Fact = (
   factKey: QuestionRule["factKey"],
   open: QuestionRule["open"],
   text: string,
-): QuestionRule => ({ fields: ["whole_fact"], factKey, open, whenStopped: true, text });
+  more: Pick<QuestionRule, "always"> = {},
+): QuestionRule => ({ fields: ["whole_fact"], factKey, open, whenStopped: true, text, ...more });
 
 const isForeignPartnership = ({ entity: { k1 } }: K1Case) =>
   k1.form === "8865" || (k1.form === "1065" && k1.foreignPartnership === true);
@@ -58,6 +66,70 @@ const limitAnswers = (k1: K1Case) =>
   (k1.valueOf(BUSINESS_INTEREST_LIMIT_KEY) ?? {}) as BusinessInterestLimitFactValue;
 const receiptsKnown = (answers: BusinessInterestLimitFactValue) =>
   answers.averageAnnualGrossReceipts !== undefined && answers.taxShelter !== undefined;
+
+/* A sale of a business the owner works in, for Form 8960 line 5c (8960/statedAnswers.ts). */
+const soldOwnBusiness = ({ holding }: K1Case) =>
+  holding.materiallyParticipated === true &&
+  holding.tradesFinancialInstruments !== true &&
+  (holding.disposedOfEntirely === true || holding.partialDisposal !== undefined);
+
+/* A business, a rental or a royalty of the K-1: what California's elective tax and withholding are on. */
+const BUSINESS_ROUTES = [...SCHEDULE_E_ROUTES, "form_4797_line_2"] as const;
+const hasBusinessIncome = ({ entity }: K1Case) =>
+  BUSINESS_ROUTES.some((route) => itemsWithRoute(entity, route).length > 0);
+
+/*
+ * The lines of Schedule CA (540NR) that a K-1 reaches: column E is the taxpayer's
+ * to state, "The California source amounts in column (e) will help you"
+ * (ca-541-sched-k1-inst-2025::sec::specific-line-instructions::b01;
+ * ca-565-sched-k1-inst-2025::sec::c-reporting-information-from-columns-d-and-e::b02).
+ */
+const NONRESIDENT_LINES: ReadonlyArray<
+  [line: CaStatedAmountLine, routes: ReadonlyArray<Route>, what: string]
+> = [
+  ["2b", ["interest_list"], "interest"],
+  ["3b", ["dividend_list"], "dividends"],
+  ["7a", ["schedule_d_line_5", "schedule_d_line_12"], "capital gains and losses"],
+  ["b4", ["form_4797_line_2"], "gains and losses on business property"],
+  ["b5", SCHEDULE_E_ROUTES, "rental, royalty, partnership, S corporation, trust and estate income"],
+];
+const nonresidentRules = NONRESIDENT_LINES.map(([line, routes, what]): QuestionRule =>
+  ofReturn(
+    caCaliforniaAmountKey(line),
+    ({ entity }) => routes.some((route) => itemsWithRoute(entity, route).length > 0),
+    `You did not live in California for the whole year, so its tax counts only your income from California and what you got while you lived there. Of all the ${what} on your return, how much is that? Column (e) of the California Schedule K-1 shows this K-1's part. Give a loss as a negative amount; 0 if none.`,
+  ),
+);
+
+/*
+ * What the California K-1 passes on besides its columns: the elective tax credit
+ * and other states' taxes on the other credits line
+ * (ca-565-sched-k1-inst-2025::sec::line-15f-other-credits::b02, ::b05;
+ * ca-541-sched-k1-inst-2025::sec::line-13d-other-credits::b02), and withholding on
+ * a Form 592-B (ca-565-sched-k1-inst-2025::sec::line-15a-total-withholding::b01).
+ * Each lowers the tax, and the return is complete without it: always asked.
+ */
+const CALIFORNIA_CREDIT_RULES: ReadonlyArray<QuestionRule> = [
+  ofK1Fact(
+    (k1) => makeCaPteElectiveCreditFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key),
+    (k1) =>
+      k1.california &&
+      hasBusinessIncome(k1) &&
+      k1.valueOf(makeCaPteElectiveCreditFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key)) ===
+        undefined,
+    "Two things on the California Schedule K-1 or its statement can lower your California tax. Does it show a pass-through entity elective tax credit, and how much? 0 if none. And does it show income tax that was paid to another state for you: which state, how much tax, and on how much income?",
+    { always: true },
+  ),
+  ofReturn(
+    CA_RETURN_AMOUNT_KEYS.withholding592B,
+    (k1) =>
+      k1.california &&
+      hasBusinessIncome(k1) &&
+      k1.valueOf(CA_RETURN_AMOUNT_KEYS.withholding592B) === undefined,
+    "Did you get a Form 592-B for 2025? It shows California tax that was withheld for you, by a partnership for example. How much in total, over all of them? 0 if you got none.",
+    { always: true },
+  ),
+];
 
 export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ofK1Fact(
@@ -94,14 +166,26 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofReturn(
     NET_INVESTMENT_INCOME_KEYS.additionalModifications,
-    (k1) => isTrust(k1) && has(k1, "estate_tax_deduction"),
-    "How much of the estate tax deduction in box 10 of the K-1 is for investment income, such as interest or dividends? The statement says. 0 if none.",
+    (k1) => has(k1, "estate_tax_deduction", "listed_itemized_deduction"),
+    "Your itemized deductions have an amount from a K-1: the estate tax deduction in box 10 of a trust's or an estate's K-1, or an expense that a fund's statement lists, such as bond premium. Over all of your K-1s, how much of these amounts is for investment income, such as interest or dividends? The statements say. 0 if none.",
+  ),
+  ofReturn(
+    NET_INVESTMENT_INCOME_KEYS.partnershipDispositionAdjustment,
+    soldOwnBusiness,
+    "You worked in this business and sold your interest, and most of such a gain is free of the 3.8% tax on investment income. Suppose that the business had sold everything it owns at market value just before your sale. How much of your gain or loss would come from its operating business, and how much from other things, such as stocks, bonds or property it rents out? The business or its accountant can tell you.",
+  ),
+  ofReturn(
+    SECTION_1256_CARRYBACK_KEY,
+    (k1) => has(k1, "section_1256_gain"),
+    "Your section 1256 contracts, such as futures and index options, ended 2025 with a loss, over this K-1 and everything else. You may carry the loss back to 2022, 2023 and 2024, but only against gains from such contracts in those years. Do you want that, and for how much of the loss? If you had no such gains, the answer is no.",
   ),
   ofReturn(
     CA_PAYMENT_KEYS.k1EstimatedTax,
     (k1) => isTrust(k1) || isShareholder(k1),
     "Did a trust, an estate or an S corporation pay California estimated tax for you for 2025? The California Schedule K-1 shows it. How much in total, over all of them? 0 if none did.",
   ),
+  ...nonresidentRules,
+  ...CALIFORNIA_CREDIT_RULES,
   ofReturn(
     BUSINESS_INTEREST_LIMIT_KEY,
     (k1) => hasInterestAmounts(k1) && !receiptsKnown(limitAnswers(k1)),
