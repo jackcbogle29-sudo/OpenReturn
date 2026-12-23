@@ -6,8 +6,8 @@
  * ordinary dividends ..., annuities, and royalties. ... Also include net
  * investment income from an estate or a trust." Interest and ordinary dividends
  * are Form 1040 lines 2b and 3b (bindings.ts); this file adds portfolio
- * royalties, a trust's other portfolio income and the rest of its net
- * investment income (passThrough/trustInvestmentIncome.ts), and the royalties' expenses.
+ * royalties and their expenses, a trust's other portfolio income, and the rest
+ * of its net investment income (passThrough/trustInvestmentIncome.ts).
  * California's FTB 3526 has its own copy of these rules (state/ca/3526/income.ts).
  */
 

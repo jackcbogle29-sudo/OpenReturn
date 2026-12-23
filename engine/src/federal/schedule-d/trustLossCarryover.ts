@@ -18,7 +18,7 @@ import {
   type Receipt,
 } from "../passThrough/receipts.js";
 
-/* What the ended trusts' K-1s send to lines 5 and 12, apart from the K-1s' gains. */
+/* What the ended trusts' K-1s send to lines 5 and 12, apart from the K-1s' gains. Form 1116 reads it too. */
 export interface TrustLossCarryoverInfo {
   trustShortTermCarryover?: Receipt;
   trustLongTermCarryover?: Receipt;

@@ -176,8 +176,8 @@ function hasPortfolioRoyalty(inputs: ResolverInputs): boolean {
  * or dividends" (ca-3526-inst-2025::sec::b-who-must-file::b01). A sale of
  * investment property, a capital gain distribution (1099-DIV box 2a), a
  * section 1256 contract or straddle (Form 6781), a capital asset installment
- * sale, a K-1's capital gain or other trust investment income, and a portfolio royalty
- * each break it.
+ * sale, a K-1's capital gain or other trust investment income, and a portfolio
+ * royalty each break it.
  */
 export function onlyInterestOrDividendIncome(inputs: ResolverInputs): boolean {
   const trades = factsInCategory(inputs, "investment_income").filter((row) =>

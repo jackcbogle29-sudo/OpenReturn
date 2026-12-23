@@ -4,8 +4,8 @@
  * capital amounts differ from them only where Schedule D (540) says they do
  * (ca-540-sched-d-inst-2025::sec::purpose::b01): a sale's California basis, the
  * California capital loss carryover, an ended trust's, and a capital asset
- * installment sale's FTB 3805E gain. Each difference keeps the holding period of its sale, so
- * line 4c (long-term gain over short-term loss) can be figured too.
+ * installment sale's FTB 3805E gain. Each difference keeps the holding period
+ * of its sale, so line 4c (long-term gain over short-term loss) can be figured too.
  */
 
 import {

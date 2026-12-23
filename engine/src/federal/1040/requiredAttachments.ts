@@ -11,7 +11,11 @@ import type { BaseFilingInfo } from "../../filingInfo.js";
 import type { DeclaredAttachment } from "../../requiredAttachments.js";
 import type { ReceivedItem } from "../passThrough/receipts.js";
 
-/* Line 25c's slot, apart from Form1040FilingInfo so that this file needs no more of it. */
+/*
+ * Line 25c's slot. It has its own interface because the slot interfaces pick
+ * from each other: an attachment typed on the whole Form1040FilingInfo makes
+ * TypeScript resolve them in an order that drops some of the slots.
+ */
 export interface K1WithholdingInfo extends BaseFilingInfo {
   /** Line 25c: each K-1's backup withholding that is not 0; undefined with none. */
   k1BackupWithholding?: ReceivedItem[];
