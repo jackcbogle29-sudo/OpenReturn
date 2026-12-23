@@ -213,9 +213,9 @@ Each question has its source and the default the code uses now.
       from the return's lines (item 12) and does not check them against it;
     - codes AO, AX and AY, for a partner that is a publicly traded
       partnership, a corporation or a foreign person (part-xiii::b07, ::b10, ::b11).
-    Code AR is not one of them. It gives "an IRA partner's unique EIN"
-    (part-xiii::b09): the partner is the IRA and the income is not its owner's,
-    so the K-1 is a gap that says to take it off the return.
+      Code AR is not one of them. It gives "an IRA partner's unique EIN"
+      (part-xiii::b09): the partner is the IRA and the income is not its owner's,
+      so the K-1 is a gap that says to take it off the return.
 25. **Splitting an allowed amount between this year's item and a carried one.**
     Form 7203 Part III prorates each line's columns (a) plus (b) together
     (irs-7203-inst-2025::sec::part-iii::b01, ::b02). The routes need the two
@@ -533,9 +533,12 @@ Each question has its source and the default the code uses now.
     line 4a on their own ("Include investment income reported to you on
     Schedule K-1", same block). Default: code E is read as the total, so only
     the part above those boxes is added, and a smaller code E takes nothing
-    off. A trustee who prints only the income that is in no other box makes
-    line 4a too low by that income; the investment interest left over carries
-    to 2026. FTB 3526 line 4a follows the same rule with the federal amount:
+    off. A trustee may also put the trust's gains in code E, or its income from
+    boxes 6 to 8, and line 4a takes neither ("Don't include on line 4a any net
+    gain", ::b02): each of them above 0 comes off code E too (decision
+    passThrough-6). A trustee who prints only the income that is in no other box
+    makes line 4a too low by that income; the investment interest left over
+    carries to 2026. FTB 3526 line 4a follows the same rule with the federal amount:
     the instructions for Schedule K-1 (541) name no line for it.
 50. **"ES payment claimed" (box 13 code A).** Schedule E's instructions: "enter
     'ES payment claimed' and the amount on the dotted line next to line 37"

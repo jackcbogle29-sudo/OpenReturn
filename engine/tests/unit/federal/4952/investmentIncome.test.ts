@@ -201,6 +201,23 @@ describe("a trust's net investment income (box 14 code E) adds only what its box
     expect(trust(14000, boxes).value(line("4a_gross_investment_income"))).toBe(20200);
   });
 
+  it("leaves out the trust's gains and business income, which line 4a does not take", () => {
+    const gains: K1Box[] = [
+      { box: "3", amount: 2000 },
+      { box: "4a", amount: 25000 },
+    ];
+    const without = trust(15000, [...boxes, ...gains]);
+    const run = trust(42000, [...boxes, ...gains]);
+    // 5,200 of the couple's own + 15,000; the gains of 27,000 are on line 4d.
+    expect(run.value(line("4a_gross_investment_income"))).toBe(20200);
+    expect(run.value(line("4d_net_gain_investment_property"))).toBe(
+      without.value(line("4d_net_gain_investment_property")),
+    );
+    // 20,900 = 15,000 + 5,000 of business income + 900.
+    const business = trust(20900, [...boxes, { box: "6", amount: 5000 }]);
+    expect(business.value(line("4a_gross_investment_income"))).toBe(21100);
+  });
+
   it("is on line 4a alone when the K-1 has no such box", () => {
     expect(trust(700, []).value(line("4a_gross_investment_income"))).toBe(5900);
   });

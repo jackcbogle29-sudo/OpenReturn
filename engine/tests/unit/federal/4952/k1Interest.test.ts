@@ -280,6 +280,41 @@ describe("codes A and B: the investment income and expenses the K-1 states", () 
     expect(result.value(LINE.expenses)).toBe(300);
   });
 
+  it("counts a box 11 gain that code A has too once: on line 4d", () => {
+    const boxes = (investmentIncome: number) => [
+      { box: "1", amount: -4000 },
+      { box: "5", amount: 6000 },
+      { box: "6a", amount: 3000 },
+      { box: "6b", amount: 2000 },
+      { box: "8", amount: -1500 },
+      { box: "9a", amount: 5000 },
+      { box: "11", code: "C", amount: 40000 },
+      { box: "13", code: "H", amount: 60000 },
+      { box: "20", code: "A", amount: investmentIncome },
+    ];
+    for (const investmentIncome of [9000, 49000]) {
+      const result = fundReturn({ boxes: boxes(investmentIncome), holding: TRADES });
+      expect(result.value(LINE.income)).toBe(9000);
+      // 40% of 40,000 less 1,500 is short term; 24,000 and 5,000 are net capital gain, not elected.
+      expect(result.value(LINE.gains)).toBe(43500);
+      // 7,000 + 14,500 less the 4,000 trading loss
+      expect(result.value(LINE.allowed)).toBe(17500);
+      expect(result.value(LINE.carried)).toBe(42500);
+    }
+  });
+
+  it("does the same for a gain that the statement of box 11 code ZZ names", () => {
+    const boxes = [
+      { box: "5", amount: 6000 },
+      { box: "11", code: "ZZ", amount: 8000, kind: "short_term_gain" as const },
+      interest,
+      { box: "20", code: "A", amount: 14500 },
+    ];
+    const result = fundReturn({ boxes, holding: INVESTS });
+    expect(result.value(LINE.income)).toBe(6500);
+    expect(result.value(LINE.gains)).toBe(8000);
+  });
+
   it("asks for a statement's amounts only while Form 4952 files", () => {
     const codes = [
       { box: "20", code: "A" },

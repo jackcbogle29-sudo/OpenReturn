@@ -20,7 +20,14 @@
  *   (irs-4952-form-2025::sec::part-ii-net-investment-income::b01).
  * The engine adds only the part of the stated amount above them, so each dollar
  * counts once. The same goes for a publicly traded partnership's net gain, which
- * line 4a has by itself (ptpInvestmentIncome.ts; QUESTIONS.md item 58). A smaller
+ * line 4a has by itself (ptpInvestmentIncome.ts; QUESTIONS.md item 58), and for the
+ * gains that line 4d has: "Don't include on line 4a any net gain from the
+ * disposition of property held for investment" (::b02). Code A holds what is on
+ * lines 5, 6, 7 and 11
+ * (ca-565-sched-k1-inst-2025::sec::line-20a-and-line-20b-investment-income-and-investment-expenses::b01),
+ * so a gain in box 11 may be in it. No text says what code E holds, so every gain and
+ * all business or rental income of the trust comes off it. Line 4a can then be too
+ * low, never too high. A smaller
  * stated amount takes nothing off: expenses are line 5's, not line 4a's
  * (QUESTIONS.md, "Box 14 code E").
  */
@@ -47,8 +54,37 @@ function onLine4a({ form, items }: PassThroughEntity): number {
 const gainsOf = (items: ReadonlyArray<PassThroughItem>) =>
   sum(...items.map((item) => atLeast(0, item.amount)));
 
-/* The gains that line 4d takes by themselves, each above 0: a trading fund's (tradingResults.ts). */
-const onLine4d = (entity: PassThroughEntity) => gainsOf(tradingItemsOf(entity));
+const GAINS: ReadonlyArray<ItemType> = [
+  "section_1256_gain",
+  "net_short_term_capital_gain",
+  "net_long_term_capital_gain",
+];
+
+/* A trust's gains, and its income that is not from property held for investment. */
+const NOT_LINE_4A_OF_A_TRUST: ReadonlyArray<ItemType> = [
+  ...GAINS,
+  "ordinary_business_income",
+  "net_rental_real_estate_income",
+  "other_net_rental_income",
+];
+
+/* "Other income (loss)", line 11 of Schedule K (line 10 of an S corporation's): boxes 8 and 9a are not in code A. */
+const isOtherIncome = ({ box }: PassThroughItem, { form }: PassThroughEntity) =>
+  box === (form === "1120-S" ? "10" : "11");
+
+/*
+ * What the stated amount may hold besides line 4a's own income, each above 0: a
+ * trading fund's gains (tradingResults.ts), the gains in box 11, and a trust's.
+ */
+function notOnLine4a(entity: PassThroughEntity): number {
+  if (entity.form === "1041") {
+    return gainsOf(entity.items.filter(({ type }) => NOT_LINE_4A_OF_A_TRUST.includes(type)));
+  }
+  const inBox11 = entity.items.filter(
+    (item) => GAINS.includes(item.type) && isOtherIncome(item, entity),
+  );
+  return gainsOf([...tradingItemsOf(entity), ...inBox11]);
+}
 
 /*
  * One amount for each K-1 that states its investment income: the part above the
@@ -66,12 +102,12 @@ export function investmentIncomeAboveBoxes(inputs: ResolverInputs): Receipt {
   const items = entities.map((entity) => {
     const stated = receipt.items.filter((each) => each.entity === entity).map(({ item }) => item);
     const netGain = netGains.filter((each) => each.entity.key === entity.key);
-    const onLine = sum(
+    const elsewhere = sum(
       onLine4a(entity),
-      onLine4d(entity),
+      notOnLine4a(entity),
       totalOf(netGain.map(({ item }) => item)),
     );
-    const amount = atLeast(0, sum(totalOf(stated), -onLine));
+    const amount = atLeast(0, sum(totalOf(stated), -elsewhere));
     return { entity, item: { ...stated[0], amount } };
   });
   return { kind: "received", items };
