@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
   CA_CAPITAL_LOSS_CARRYOVER_KEY,
+  correctBasisKeyOf,
   makeCaliforniaBasisFactKey,
   makeTradeFactKey,
   type TradeFactValue,
@@ -168,6 +169,29 @@ describe("Schedule D (540) when it files", () => {
       `unsupported: ${ADJUSTED_SALE_GAP}`,
     );
     expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(
+      `unsupported: ${ADJUSTED_SALE_GAP}`,
+    );
+  });
+
+  it("takes the correct basis of a sale with code B alone (Form 8949 column (g))", () => {
+    const sale = {
+      tradeId: "smt-b-01",
+      description: "EPSILON INC",
+      quantity: 10,
+      dateAcquired: "01/02/24",
+      dateSold: "03/03/25",
+      proceeds: 1500,
+      costBasis: 1000,
+    };
+    const key = makeTradeFactKey(BROKER, sale.tradeId);
+    const correctBasis = numberFact(correctBasisKeyOf(key), 1200);
+    const line = evaluate([...base.facts, tradeFact(sale), correctBasis]);
+    const before = evaluate(base.facts)("schedule-d-ca", "schedule-d-ca.3.line.8");
+    expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(Number(before) + 300);
+
+    const twoCodes = tradeFact({ ...sale, adjustmentCode: "E", adjustmentAmount: -20 });
+    const gap = evaluate([...base.facts, twoCodes, correctBasis]);
+    expect(gap("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
       `unsupported: ${ADJUSTED_SALE_GAP}`,
     );
   });

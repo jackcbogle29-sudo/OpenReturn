@@ -27,6 +27,8 @@ export function resolve8949Info(inputs: ResolverInputs): Form8949FilingInfo {
         ...inputs.trades.missingQuantityKeys,
         ...inputs.trades.missingTermKeys,
         ...inputs.trades.missingBasisKeys,
+        // A corrected basis makes a loss the broker never tested for a wash sale (correctBasis.ts).
+        ...inputs.trades.missingCorrectionKeys,
       ],
     },
     shortTermTrades: inputs.trades.short,

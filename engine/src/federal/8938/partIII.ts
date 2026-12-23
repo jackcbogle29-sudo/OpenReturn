@@ -111,7 +111,10 @@ function gainsOf(inputs: ResolverInputs, accountSlug: string) {
     ),
   );
   const lines = sales.map((sale) => SCHEDULE_D_LINE[sale.box]);
-  const gap = sales.find((sale) => sale.rateGap !== undefined)?.rateGap;
+  /* No exchange rate, or a column (g) that is a gap: the row's gain is not known. */
+  const gap = sales
+    .map((sale) => sale.rateGap ?? sale.adjustment?.amountGap)
+    .find((reason) => reason !== undefined);
   return { rows, wait, lines, gap };
 }
 

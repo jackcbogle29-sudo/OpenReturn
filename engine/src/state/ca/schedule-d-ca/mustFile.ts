@@ -12,6 +12,7 @@ import {
   readInstallmentSaleFacts,
   type TradeFactValue,
 } from "../../../facts/index.js";
+import type { BoxedTrade } from "../../../federal/8949/copyPlan.js";
 import { qofForm8949FactKeys } from "../../../federal/8997/lines.js";
 import type { MustFileResolution } from "../../../filingInfo.js";
 import { sum } from "../../../money.js";
@@ -48,6 +49,19 @@ function describeSale(trade: TradeFactValue): string {
 }
 
 /*
+ * With code B alone, column (g) is the shown basis less the correct one
+ * (federal/8949/correctBasis.ts), so the correct basis is known. Another code's
+ * amount, and a column (g) that is a gap, stay an adjustment.
+ */
+function correctedBasis({ trade, basis, adjustment }: BoxedTrade) {
+  const codeB = adjustment?.code === "B" && adjustment.amountGap === undefined;
+  const adjusted = (trade.adjustmentAmount ?? 0) !== 0 || adjustment?.amountGap !== undefined;
+  return codeB && basis !== undefined
+    ? { basis: sum(basis, -(adjustment.amount ?? 0)), adjusted: false }
+    : { basis, adjusted };
+}
+
+/*
  * ca-540-sched-d-inst-2025::sec::line-1::b01, "List each capital asset
  * transaction": every sale on the federal return, with its California basis
  * where a fact states one (::line-1::b02), else the federal basis. The boxed
@@ -58,15 +72,16 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
     const californiaBasisKey = californiaBasisKeyOf(inputs.trades.factKeys[index]);
     const californiaBasis = num(inputs, californiaBasisKey);
+    const federal = correctedBasis(boxed);
     return {
       californiaBasisKey,
-      federalBasis: boxed.basis,
+      federalBasis: federal.basis,
       californiaBasis,
       sale: {
         description: describeSale(boxed.trade),
         salesPrice: boxed.trade.proceeds,
-        basis: californiaBasis ?? boxed.basis,
-        adjusted: (boxed.trade.adjustmentAmount ?? 0) !== 0,
+        basis: californiaBasis ?? federal.basis,
+        adjusted: federal.adjusted,
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,
         waitsForRate: boxed.waitsForRate,

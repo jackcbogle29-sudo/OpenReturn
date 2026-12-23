@@ -10,6 +10,7 @@ import {
   makeForeignIncomeStatementKey,
   makeInterestFactKey,
   makeSection1256StatementFactKey,
+  makeTradeFactKey,
   makeW2FactKey,
   type ForeignFinancialAssetFactValue,
 } from "../../../../src/facts/index.js";
@@ -107,6 +108,27 @@ describe("8938-F22: section 1256 contracts in a foreign account", () => {
     expect(run.line("0.line.13e_accounts_gains_losses_col_d")).toBe("Form 1040, line 7a");
     expect(run.line("0.line.13e_accounts_gains_losses_col_e")).toBe("Schedule D, lines 4, 11");
     expect(run.line("1.line.22d_account_no_tax_item")).toBeUndefined();
+  });
+});
+
+describe("line 13e with a sale whose Form 8949 column (g) is a gap", () => {
+  it("is the same gap, not the gain without the adjustment", () => {
+    const facts = withoutForeignAssets([
+      row("foreign", ASSET("moselle"), account("custodial_account")),
+      row("investment_income", makeTradeFactKey("moselle", "s-1"), {
+        tradeId: "s-1",
+        description: "EXAMPLE SA",
+        quantity: 10,
+        dateAcquired: "01/02/24",
+        dateSold: "03/03/25",
+        proceeds: 1000,
+        costBasis: 400,
+        adjustmentCode: "E",
+      }),
+    ]);
+    const run = evaluate(facts, single);
+    const gains = run.field("form-8938", "0.line.13e_accounts_gains_losses_col_c");
+    expect(gains).toMatchObject({ ok: false, reason: expect.stringContaining("Code E needs") });
   });
 });
 

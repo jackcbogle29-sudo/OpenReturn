@@ -1,6 +1,8 @@
 import {
+  correctBasisKeyOf,
   isLongTermBox,
   makeForm8949BoxDecisionKey,
+  makeOtherSharesFactKey,
   printsShareCount,
   printsUnitCount,
   type Form8949Box,
@@ -9,6 +11,7 @@ import {
 import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
 import { isDigitalAssetBox } from "./boxes.js";
 import type { BoxedTrade } from "./copyPlan.js";
+import { isUntestedLoss, withCorrectBasis, withWashSaleGap } from "./correctBasis.js";
 import { netProceedsOfUnreportedSale, rowAdjustment } from "./lines.js";
 import { termOfDates } from "./term.js";
 
@@ -29,17 +32,24 @@ export interface PartitionedTrades {
   missingTermKeys: string[];
   /* The reported-basis key of each trade with no basis in box 1e and none stated. */
   missingBasisKeys: string[];
+  /* The answer each sale with a corrected basis waits for (correctBasis.ts). */
+  missingCorrectionKeys: string[];
 }
 
 type FactRow = { key: string; value: unknown; category: string };
 
-/* Reported basis and stated share counts: numeric facts keyed next to their trade. */
-function statedNumbers(facts: ReadonlyArray<FactRow>): Map<string, number> {
-  const stated = new Map<string, number>();
-  for (const row of facts) {
-    if (row.category === "capital_gains" && typeof row.value === "number") {
-      stated.set(row.key, row.value);
-    }
+/* What the taxpayer states about a sale: its basis and share count, and whether they got other shares. */
+interface StatedAnswers {
+  numbers: Map<string, number>;
+  yesOrNo: Map<string, boolean>;
+}
+
+function statedAnswers(facts: ReadonlyArray<FactRow>): StatedAnswers {
+  const stated: StatedAnswers = { numbers: new Map(), yesOrNo: new Map() };
+  for (const { category, key, value } of facts) {
+    if (category !== "capital_gains") continue;
+    if (typeof value === "number") stated.numbers.set(key, value);
+    if (typeof value === "boolean") stated.yesOrNo.set(key, value);
   }
   return stated;
 }
@@ -109,14 +119,35 @@ export function partitionTrades(
     missingQuantityKeys: [],
     missingTermKeys: [],
     missingBasisKeys: [],
+    missingCorrectionKeys: [],
   };
-  const stated = statedNumbers(facts);
+  const stated = statedAnswers(facts);
   for (const row of facts) {
     if (row.category !== "investment_income") continue;
     if (!TRADE_KEY_RE.test(row.key)) continue;
     addTrade(out, row.key, row.value as TradeFactValue, stated, decisionByKey);
   }
   return out;
+}
+
+/* The sale with its correct basis, or with the key it waits for. */
+function corrected(
+  trade: TradeFactValue,
+  key: string,
+  box: Form8949Box,
+  stated: StatedAnswers,
+): { trade: TradeFactValue; waitsFor?: string } {
+  const correct = stated.numbers.get(correctBasisKeyOf(key));
+  const converted = exchangeRateGap(trade) === undefined && !waitsForExchangeRate(trade);
+  if (correct === undefined || !converted) return { trade };
+  const sale = withCorrectBasis(trade, box, correct);
+  if (sale.adjustmentGap !== undefined || !isUntestedLoss(trade, box, correct)) {
+    return { trade: sale };
+  }
+  const otherSharesKey = makeOtherSharesFactKey(key);
+  const otherShares = stated.yesOrNo.get(otherSharesKey);
+  if (otherShares === undefined) return { trade: sale, waitsFor: otherSharesKey };
+  return { trade: otherShares ? withWashSaleGap(sale) : sale };
 }
 
 /*
@@ -130,10 +161,10 @@ function addTrade(
   out: PartitionedTrades,
   key: string,
   printed: TradeFactValue,
-  stated: Map<string, number>,
+  stated: StatedAnswers,
   decisionByKey: Map<string, unknown>,
 ): void {
-  const quantity = printed.quantity ?? stated.get(`${key}.quantity`);
+  const quantity = printed.quantity ?? stated.numbers.get(`${key}.quantity`);
   const statedTrade: TradeFactValue = { ...printed, quantity };
   const boxKey = makeForm8949BoxDecisionKey(statedTrade.tradeId);
   const { box, longTerm, termKnown } = boxOf(statedTrade, decisionByKey.get(boxKey));
@@ -141,10 +172,16 @@ function addTrade(
     out.missingQuantityKeys.push(`${key}.quantity`);
   }
   if (!termKnown) out.missingTermKeys.push(boxKey);
-  const trade = netProceedsOfUnreportedSale(statedTrade, box);
+  const { trade, waitsFor } = corrected(
+    netProceedsOfUnreportedSale(statedTrade, box),
+    key,
+    box,
+    stated,
+  );
+  if (waitsFor !== undefined) out.missingCorrectionKeys.push(waitsFor);
   (longTerm ? out.long : out.short).push(trade);
   const blankColumn = trade.basisColumnBlank === true ? 0 : undefined;
-  const basis = trade.costBasis ?? stated.get(`${key}.reported_basis`) ?? blankColumn;
+  const basis = trade.costBasis ?? stated.numbers.get(`${key}.reported_basis`) ?? blankColumn;
   // A sale in a foreign currency not converted has no amounts (incomeInDollars.ts).
   const rateGap = exchangeRateGap(printed);
   const waitsForRate = waitsForExchangeRate(printed);
@@ -161,7 +198,7 @@ function addTrade(
     box,
     basis,
     ...(waitsForRate && { waitsForRate: true }),
-    ...((!termKnown || basisMissing) && { waitsForAnswer: true }),
+    ...((!termKnown || basisMissing || waitsFor !== undefined) && { waitsForAnswer: true }),
     ...(rateGap !== undefined && { rateGap }),
     ...(Object.keys(adjustment).length > 0 && { adjustment }),
   });

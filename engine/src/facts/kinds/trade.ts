@@ -110,6 +110,21 @@ export function isReportedBasisFact(fact: TaxFactRow): boolean {
 }
 
 /*
+ * The correct basis of a sale whose box 1e is wrong (Form 8949 code B), as the
+ * taxpayer states it from the broker's supplemental statement: a number, category
+ * capital_gains, keyed next to its trade. Vested stock is the common case: box 1e
+ * leaves out the income already on the W-2.
+ */
+const CORRECT_BASIS_SUFFIX = ".correct_basis";
+
+export const correctBasisKeyOf = (tradeFactKey: string): string =>
+  `${tradeFactKey}${CORRECT_BASIS_SUFFIX}`;
+
+export function isCorrectBasisFact(fact: Pick<TaxFactRow, "key" | "category">): boolean {
+  return fact.category === REPORTED_BASIS_CATEGORY && fact.key.endsWith(CORRECT_BASIS_SUFFIX);
+}
+
+/*
  * Schedule D (540) column (c): the California basis of one sale, where it differs
  * from the federal basis (ca-540-sched-d-inst-2025::sec::line-1::b02). A number in
  * dollars, category capital_gains, keyed next to its trade; absent means the
@@ -124,6 +139,20 @@ export function californiaBasisKeyOf(tradeFactKey: string): string {
 export function makeCaliforniaBasisFactKey(accountSlug: string, tradeId: string): string {
   return californiaBasisKeyOf(makeTradeFactKey(accountSlug, tradeId));
 }
+
+/*
+ * Whether the taxpayer, their spouse or an IRA got other shares of the same
+ * stock within 30 days before or after a sale (a boolean, category
+ * capital_gains). Asked when a corrected basis turns the sale into a loss the
+ * broker never tested for a wash sale (federal/8949/correctBasis.ts).
+ */
+const OTHER_SHARES_KEY_START = "capital_gains.other_shares_within_30_days.";
+
+export const makeOtherSharesFactKey = (tradeFactKey: string): string =>
+  `${OTHER_SHARES_KEY_START}${tradeFactKey}`;
+
+export const isOtherSharesFactKey = (key: string): boolean =>
+  key.startsWith(OTHER_SHARES_KEY_START);
 
 /* Form 8949 column (a) wants the number of shares. When box 1a prints none, the taxpayer states it. */
 export function makeStatedQuantityFactKey(accountSlug: string, tradeId: string): string {
