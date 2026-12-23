@@ -17,6 +17,7 @@ import {
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeK1HoldingFactKey,
+  makePartnershipK1FactKey,
   makeRentalFactKey,
   makeTrustK1FactKey,
   type K1Box,
@@ -102,6 +103,48 @@ describe("4952-F1: line 4a takes a K-1's interest, dividends and trust portfolio
     expect(run.value(line("4b_qualified_dividends"))).toBe(7870);
     // Line 4c 12,330 plus the election of 1,570.
     expect(run.value(line("8_investment_interest_deduction"))).toBe(13900);
+  });
+});
+
+/*
+ * "Also include on line 4a ... net passive income from a passive activity of a
+ * publicly traded partnership" (part-ii-net-investment-income::b01).
+ */
+describe("a publicly traded partnership's net income is investment income", () => {
+  const units = (publiclyTraded: boolean, box1: number) =>
+    evaluate({
+      [makePartnershipK1FactKey("saltgrass")]: {
+        form: "1065",
+        entityName: "Saltgrass Pipelines LP",
+        entityEin: "00-0004953",
+        partnerType: "limited",
+        publiclyTraded,
+        boxes: [{ box: "1", amount: box1 }],
+      },
+      [makeK1HoldingFactKey("saltgrass")]: {
+        owner: "taxpayer",
+        materiallyParticipated: false,
+        netIncomeSource: "none",
+        allInvestmentAtRisk: true,
+        partnershipBasisAtStart: 50000,
+        californiaScheduleEAdjustment: -1000,
+      },
+      [KEYS.expensePaid]: 30000,
+    });
+  const CA_LINE_4A = "form-3526.0.line.4a_gross_investment_income";
+
+  it("8,000 of net income: 8,000 on line 4a, and California's 7,000 on FTB 3526", () => {
+    const run = units(true, 8000);
+    // 5,200 of the couple's own + 8,000; line 8 takes 330 of interest + 8,000 + the election of 1,570.
+    expect(run.value(line("4a_gross_investment_income"))).toBe(13200);
+    expect(run.value(line("8_investment_interest_deduction"))).toBe(9900);
+    const without = units(false, 8000);
+    expect(without.value(line("4a_gross_investment_income"))).toBe(5200);
+    expect((run.value(CA_LINE_4A) as number) - (without.value(CA_LINE_4A) as number)).toBe(7000);
+  });
+
+  it("with a net loss adds nothing", () => {
+    expect(units(true, -8000).value(line("4a_gross_investment_income"))).toBe(5200);
   });
 });
 

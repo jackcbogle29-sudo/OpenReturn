@@ -8,7 +8,7 @@
 import { unsupported, type Unsupported } from "../../types.js";
 import { form4797GapOf, type ActivitiesInfo } from "./activities.js";
 import type { FieldReader } from "./allocation.js";
-import { magiWithK1Gap, type MagiGapInfo } from "./magiGap.js";
+import { line6Gap, type MagiGapInfo } from "./magiGap.js";
 
 /* readsLine6: line 6 and what reads it (lines 7 to 9 and 11, Parts VI to IX) carry its gap too. */
 export function form8582GapOf(
@@ -18,5 +18,5 @@ export function form8582GapOf(
 ): Unsupported | undefined {
   const gap = info.passiveK1Activities?.gap ?? form4797GapOf(info);
   if (gap) return unsupported(gap);
-  return readsLine6 ? magiWithK1Gap(read, info) : undefined;
+  return readsLine6 ? line6Gap(read, info) : undefined;
 }

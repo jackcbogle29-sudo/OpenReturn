@@ -5,12 +5,15 @@ import {
   isStatutoryEmployeeBusiness,
   k1FormOfKey,
   ownerOf,
+  QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY,
   section199AStatementsOf,
   type Section199AStatement,
 } from "../../facts/index.js";
+import { sumOrBlank } from "../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
 import { atRiskCarriedItemsOf, entityTitle, type PassThroughEntity } from "../passThrough/items.js";
+import { activityTypeOf } from "../passThrough/passiveGroups.js";
 import { receivedOnReturn, routedOnReturn } from "../passThrough/receipts.js";
 import type { RoutedEntity } from "../passThrough/routing.js";
 import { netProfit } from "../schedule-c/lines.js";
@@ -23,7 +26,13 @@ import type { QbiBusiness, QbiFilingInfo } from "./filingInfo.js";
 import { withForm4797 } from "./form4797.js";
 import { withHealthPlanGaps } from "./healthInsurance.js";
 import { qbiIncomeMayExceedThreshold } from "./incomeBound.js";
-import { isBusinessLoss, lossTotal, reitPtpWithK1s } from "./reitPtpIncome.js";
+import {
+  carriedPassiveLossNeedsAnswer,
+  isBusinessLoss,
+  lossTotal,
+  reitPtpWithK1s,
+  statesPtpIncome,
+} from "./reitPtpIncome.js";
 import { qbiWages } from "./section280E.js";
 import { withSelfEmploymentShares } from "./selfEmploymentShares.js";
 
@@ -89,7 +98,9 @@ const tradesOf = (entity: PassThroughEntity) =>
  * of the business losses the limits allow. A statement with QBI of 0 or more
  * while a business loss is held back is not modeled, and neither is a statement
  * with several trades: the K-1 does not say whose loss it was. With every trade
- * at a loss and all of the loss held back, each one's QBI is 0.
+ * at a loss and all of the loss held back, each one's QBI is 0. Nor is a K-1
+ * with income in one of boxes 1 to 3 and a loss in another: its QBI is the two
+ * netted, so no share of it follows the loss.
  */
 function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   if (routed.kind !== "routed") return undefined;
@@ -97,6 +108,9 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   const whole = lossTotal(routed.entity.items);
   const allowed = lossTotal(current);
   if (allowed >= whole) return { qbi: statementQbi };
+  if (routed.entity.items.some((item) => activityTypeOf(item) && (item.amount ?? 0) > 0)) {
+    return { gap: INCOME_AND_LOSS_GAP(entityTitle(routed.entity)) };
+  }
   const trades = tradesOf(routed.entity);
   if (trades.length > 1) {
     const everyLoss = trades.every((trade) => (trade.qualifiedBusinessIncome ?? 0) <= 0);
@@ -112,6 +126,9 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   // A loss the limits hold back in full is no QBI at all (0, not a negative zero).
   return { qbi: allowed === 0 ? 0 : (statementQbi * allowed) / whole };
 }
+
+const INCOME_AND_LOSS_GAP = (title: string) =>
+  `${title}: a limit holds back part of the K-1's loss in one of boxes 1 to 3 while another of them has income, and the section 199A statement gives the QBI of the two together: the K-1 does not say how much of the held-back loss is QBI.`;
 
 const SEVERAL_TRADES_GAP = (title: string) =>
   `${title}: a limit holds back part of the K-1's business loss, and its section 199A statement has several trades or businesses: the K-1 does not say whose loss is held back.`;
@@ -169,20 +186,6 @@ function priorYearQbiLossOf(routed: RoutedEntity): number | "waiting" | undefine
   return any ? total : undefined;
 }
 
-/*
- * A passive or at-risk loss carried from an earlier year and allowed now is a
- * QBI loss carryforward too (irs-8995-inst-2025::sec::line-3::b01). When the
- * holding does not state carriedPassiveQualifiedBusinessLoss, its qualified
- * part is not known and becomes a gap.
- */
-const carriedPassiveLossNeedsAnswer = (routed: RoutedEntity) =>
-  routed.kind === "routed" &&
-  routed.entity.holding?.carriedPassiveQualifiedBusinessLoss === undefined &&
-  routed.allowed.some(
-    (item) =>
-      (item.passiveCarryover === true || item.atRiskCarryover === true) && isBusinessLoss(item),
-  );
-
 const CARRIED_PASSIVE_QBI_GAP = (title: string) =>
   `${title}: a passive or at-risk loss carried from an earlier year and allowed this year is a QBI loss carryforward (Form 8995 line 3), whose qualified part is not modeled.`;
 
@@ -191,10 +194,25 @@ export function k1sWithoutCarriedQbiAnswer(inputs: ResolverInputs): string[] {
   return routedOnReturn(inputs)
     .filter(
       (routed) =>
-        tradesOf(routed.entity).some((trade) => trade.qualifiedBusinessIncome !== undefined) &&
+        (statesPtpIncome(routed.entity) ||
+          tradesOf(routed.entity).some((trade) => trade.qualifiedBusinessIncome !== undefined)) &&
         priorYearQbiLossOf(routed) === "waiting",
     )
     .map((routed) => routed.entity.holdingKey);
+}
+
+/*
+ * Form 8995 line 7 and Form 8995-A line 29: the stated carryforward, and "the
+ * qualified portion of PTP (loss) carryforward allowed in calculating taxable
+ * income in the current year" (irs-8995-inst-2025::sec::line-7::b01) of each
+ * publicly traded partnership on the return. Undefined with neither.
+ */
+export function reitPtpLossCarryforward(inputs: ResolverInputs): number | undefined {
+  const allowedNow = routedOnReturn(inputs)
+    .filter(({ entity }) => statesPtpIncome(entity))
+    .map(priorYearQbiLossOf)
+    .filter((loss) => typeof loss === "number");
+  return sumOrBlank(num(inputs, QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY), ...allowedNow);
 }
 
 /*

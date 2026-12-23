@@ -164,11 +164,20 @@ export interface K1HoldingFactValue {
    */
   activelyParticipated?: boolean;
   /*
+   * The owner also actively participated in the year the carried passive loss
+   * of that rental real estate arose: "Don't enter a prior-year unallowed loss
+   * in column (c) of Part IV unless you actively participated in the activity
+   * in both the year the loss arose and the current tax year"
+   * (irs-8582-inst-2025::sec::part-iv-2::b01); without it the carried loss is
+   * in Part V. Asked when activelyParticipated is true and such a loss is carried.
+   */
+  activelyParticipatedWhenLossArose?: boolean;
+  /*
    * The owner, or on a joint return the spouse, was a real estate professional
    * and materially participated in the entity's rental real estate (::b02):
-   * the rental is then nonpassive. Asked for a partnership K-1 with a rental
-   * item, and for a K-1 with a rental real estate credit (box 15 codes C to F,
-   * federal/3800/sources.ts).
+   * the rental is then nonpassive. Asked for a partnership or an S corporation
+   * K-1 with a rental item, and for a K-1 with a rental real estate credit (box
+   * 15 codes C to F, federal/3800/sources.ts).
    */
   realEstateProfessional?: boolean;
   /*
@@ -190,11 +199,12 @@ export interface K1HoldingFactValue {
    */
   tradesFinancialInstruments?: boolean;
   /*
-   * A partnership's passive activity whose net income is recharacterized as
-   * nonpassive (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
+   * A partnership's or an S corporation's passive activity whose net income is
+   * recharacterized as nonpassive
+   * (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
    * irs-pub-925-2025::sec::disclosure-requirement::b04, ::b05):
    * - none: none of the sources below;
-   * - rental_to_nonpassive_activity: the partnership rents property to a trade
+   * - rental_to_nonpassive_activity: the entity rents property to a trade
    *   or business in which the owner materially participates
    *   (irs-pub-925-2025::sec::rental-of-property-to::b01);
    * - nondepreciable_rental: less than 30% of the unadjusted basis of the
@@ -204,8 +214,9 @@ export interface K1HoldingFactValue {
    * - significant_participation: a trade or business the owner took part in
    *   for more than 100 hours without material participation (::significant-participation::b01);
    * - equity_financed_lending: a passive equity-financed lending activity (::totals-1-000::b01).
-   * Asked for a partnership K-1 whose passive activity has net income after
-   * its carried passive loss.
+   * Asked for a K-1 whose passive activity has net income after its carried
+   * passive loss, but not a publicly traded partnership's, whose overall gain is
+   * nonpassive whatever its source.
    */
   netIncomeSource?: K1NetIncomeSource;
   /*
@@ -509,6 +520,7 @@ const BOOLEAN_FIELDS = [
   "disposedToSpouse",
   "materiallyParticipated",
   "activelyParticipated",
+  "activelyParticipatedWhenLossArose",
   "realEstateProfessional",
   "interestAcquiredBefore1990",
   "tradesFinancialInstruments",

@@ -6,8 +6,9 @@
  * ordinary dividends ..., annuities, and royalties. ... Also include net
  * investment income from an estate or a trust." Interest and ordinary dividends
  * are Form 1040 lines 2b and 3b (bindings.ts); this file adds portfolio
- * royalties and their expenses, a trust's other portfolio income, and the rest
- * of its net investment income (passThrough/trustInvestmentIncome.ts).
+ * royalties and their expenses, a trust's other portfolio income and the rest
+ * of its net investment income (passThrough/trustInvestmentIncome.ts), and the
+ * net income of a publicly traded partnership (passThrough/ptpInvestmentIncome.ts).
  * California's FTB 3526 has its own copy of these rules (state/ca/3526/income.ts).
  */
 
@@ -16,6 +17,7 @@ import type { LineAmount } from "../../lineAmount.js";
 import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported } from "../../types.js";
+import { ptpNetIncome } from "../passThrough/ptpInvestmentIncome.js";
 import { receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
 import { trustIncomeAboveBoxes } from "../passThrough/trustInvestmentIncome.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
@@ -97,7 +99,7 @@ function fromReceipt(receipt: Receipt, keep: (type: string) => boolean = () => t
   return known(sum(...items.map(({ item }) => item.amount ?? 0)));
 }
 
-/* Line 4a's portfolio royalties, trust portfolio income and the rest of a trust's net investment income. */
+/* Line 4a's portfolio royalties, trust investment income and publicly traded partnerships' net income. */
 export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
   addFigured(
     known(0),
@@ -107,6 +109,7 @@ export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
     fromReceipt(trustIncomeAboveBoxes(inputs)),
+    fromReceipt(ptpNetIncome(inputs)),
   );
 
 /* Line 5's portfolio royalty expenses. */

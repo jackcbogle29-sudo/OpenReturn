@@ -6,12 +6,12 @@ None. No two official texts point different ways on this form, so the form has n
 
 ## Should we do this now
 
-### Line 7 holds two parts in one stated amount — done (the PTP part waits for PTPs)
+### Line 7 holds two parts — done
 
 - The form face: "Qualified REIT dividends and qualified PTP (loss) carryforward from the prior year" (`irs-8995-face-2025::sec::face-page-1::b02`). Last year's line 17 "must be carried forward to next year" (`irs-8995-inst-2025::sec::line-17::b01`).
 - The instructions add: "Include here the qualified portion of PTP (loss) carryforward allowed in calculating taxable income in the current year" (`irs-8995-inst-2025::sec::line-7::b01`).
-- Done: one stated answer, `qbi.reit_ptp_loss_carryforward` (`facts/kinds/qbiCarryforward.ts`), holds both parts.
-- Not now: a separate PTP part. The engine models no PTP: a PTP's K-1 items are a gap upstream (`passThrough/passiveActivity.ts`, `passThrough/routing.ts`). So in a return the engine computes, the second part is 0. Dollars: none on a modeled return.
+- Done: one stated answer, `qbi.reit_ptp_loss_carryforward` (`facts/kinds/qbiCarryforward.ts`), holds last year's line 17 and the PTP part of a PTP with no K-1 this year.
+- Done (2026-12-23): the PTP part of a PTP with a K-1 comes from the K-1. When a loss carried from an earlier year is allowed this year, its qualified part is the holding's `carriedPassiveQualifiedBusinessLoss` in proportion to the part allowed (`qbi/resolveInfo.ts`); while the holding does not state it, line 6 is a gap. Dollars: 20% of the qualified part.
 
 ### A stated amount of 0 or less — done
 
@@ -47,7 +47,7 @@ None. No two official texts point different ways on this form, so the form has n
 | --- | --- |
 | Header, line 1 rows, lines 2, 4, 5 | stated rule (earlier work) |
 | Line 3 | stated rule (stated answer and a K-1's carried loss) |
-| Line 6 | stated rule (REIT dividends only; no PTP) |
+| Line 6 | stated rule (REIT dividends and qualified PTP income); a PTP loss held back in part is a gap |
 | Line 7 | stated rule (stated answer, face and line-7 text) |
 | Lines 8, 9, 17 | stated rule (form arithmetic) |
 | Lines 10 to 16 | stated rule (earlier work) |

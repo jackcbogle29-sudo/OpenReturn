@@ -152,6 +152,16 @@ export const RENTAL_TYPES: ReadonlyArray<ItemType> = [
 ];
 
 /*
+ * How a rental is named next to the K-1's other activities: "enter a
+ * description of the related item" on its own line of Schedule E line 28
+ * (irs-1040se-inst-2025::sec::line-28::b01), and in Form 8582's parts.
+ */
+export const RENTAL_DESCRIPTION: Partial<Record<ItemType, string>> = {
+  net_rental_real_estate_income: "rental real estate",
+  other_net_rental_income: "other rental",
+};
+
+/*
  * A trust K-1's deductions that no activity gave the beneficiary, so neither
  * the at-risk nor the passive rules read them: the ended trust's own excess
  * deductions, on Schedule 1 line 24k

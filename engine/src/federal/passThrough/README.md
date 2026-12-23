@@ -55,11 +55,15 @@ layers, and each layer reads only the one before it.
    stage of an S corporation reads `basis.ts`, which figures every Form 7203
    line; Form 7203's rules read the same computation. A partner's basis stage
    reads `partnerBasis.ts`, the Partner's Basis Worksheet. The passive stage
-   (`passive.ts`, `passiveActivity.ts`) puts each passive partnership K-1 on
-   Form 8582 Part V with the return's rentals and allows what Part VIII
-   allows. The stages read a `LimitContext` besides the items: the filing
-   status, the return's other business losses and Form 8582's rows for the
-   return's rentals (`limitContextOf` in `receipts.ts`), which a form gets from
+   puts each passive activity of a partnership or an S corporation K-1 on
+   Form 8582 Part IV or V with the return's rentals and allows what Part VIII
+   allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes
+   their rows, `passive.ts` allows the losses. A publicly traded partnership is
+   never on the form and is limited alone (`publiclyTraded.ts`). The stages read a
+   `LimitContext` besides the items: the filing status, the return's other
+   business losses, Form 8582's rows for the return's rentals and the least
+   that Form 8582 line 6 can be (`8582/magiFloor.ts`), all from the facts
+   (`limitContextOf` in `receipts.ts`), which a form gets from
    Schedule E's `passThroughLimitContext` slot (`limitContextFrom`). Form 8582
    reads the K-1 rows from Schedule E's `passiveK1Activities` slot
    (`form8582Rows.ts`), the same rows the stage builds.
@@ -77,7 +81,7 @@ layers, and each layer reads only the one before it.
 
 | Form | Item | Route | Where |
 | --- | --- | --- | --- |
-| 1120-S | box 1 ordinary business income or allowed loss, nonpassive | `schedule_e_part_ii` | Schedule E line 28 (i) or (k); a carried loss allowed now on its own "PYA" row (`schedule-e/partII.ts`) |
+| 1120-S | box 1, boxes 2 and 3, after Form 7203 | `schedule_e_part_ii` | Schedule E line 28, the columns of a partnership's boxes 1 to 3; a carried nonpassive loss allowed now on its own "PYA" row (`schedule-e/partII.ts`) |
 | 1120-S | box 4 interest, box 5a ordinary dividends, box 5b qualified dividends | `interest_list`, `dividend_list`, `qualified_dividends` | Schedule B payer rows; Form 1040 lines 2b, 3b, 3a |
 | 1120-S | box 7, box 8a net short-term and long-term gain or allowed loss; boxes 8b, 8c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5 (lines 18 and 19) |
 | 1120-S | box 12 charitable contributions, allowed | `schedule_a_line_11` | Schedule A line 11 for code A (cash, 60%); any other code is unsupported there |
@@ -266,8 +270,8 @@ waits while one is missing (`state/ca/k1California.ts`).
   in it (`businessIsPassive` in `k1Holding.ts`), and its income is net
   investment income.
 - A passive partnership K-1 on Form 8582 (scenarios `tam`, `cadsuane`): a
-  business the partner does not materially participate in, or a rental, is
-  one Part V activity with its carried passive loss in column (c). Its passive
+  business the partner does not materially participate in is one activity, a
+  rental another, each with its carried passive loss in column (c). Its passive
   income frees other K-1s' losses and the rentals' losses; each losing K-1 is
   allowed its Part VIII column (c), shared between this year's loss and the
   carried one in proportion; the rest carries. Schedule E line 28 shows the
@@ -294,22 +298,56 @@ waits while one is missing (`state/ca/k1California.ts`).
   8995 scales the statement's QBI to the allowed loss; Form 8582 line 6 counts
   Schedule E Part II's nonpassive columns.
 
+## What the Form 8582 step handles
+
+- **An S corporation K-1** whose business is passive, or with a rental (boxes 2
+  and 3): the rows, columns and answers of a partnership's, after Form 7203.
+- **Rental real estate with active participation** (Part IV): a general partner,
+  an LLC member or a shareholder is asked. A limited partner, and spouses who
+  file separately and lived together, are in Part V. A carried loss is in Part
+  IV only with active participation in the year it arose
+  (`activelyParticipatedWhenLossArose`).
+- **The special allowance next to a K-1's loss.** The passive stage cannot read
+  line 6, so it reads its lower bound: the wages less every loss, deduction and
+  adjustment on file (`8582/magiFloor.ts`). At or above line 5 the allowance is
+  0 and the losses are limited; below it they are unsupported (QUESTIONS.md
+  item 33). A return whose K-1s have no loss figures lines 6 to 9 at any income.
+- **Form 8582 line 6 with a K-1** (`8582/magi.ts`): Schedule E Part II's
+  nonpassive columns, a trust's column (f), and the losses a sold interest
+  releases, without the gain on an interest sold at an overall gain. Forms
+  8582-CR and FTB 3801 read the same amount.
+
+## What the publicly traded partnership step handles
+
+- Each partnership whose K-1 has item D checked is one pool: this year's passive
+  items, the gain on a sale of all its units and its carried passive losses
+  (`publiclyTraded.ts`, `passive.ts`). It is not on Form 8582 and no other
+  activity's income frees its loss. No answer about active participation or the
+  source of its net income is asked.
+- Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row
+  with line 27 Yes; the net gain portion of the
+  Schedule E income is nonpassive, column (k), and the rest column (h). Overall
+  loss: allowed up to the same partnership's income, the rest carried, shared
+  among its activities as Form 8582 Parts VII and VIII do. All units sold at an
+  overall loss: every loss is released.
+- Readers: Form 8582 line 6 counts the net gain wherever it is reported; Form
+  4952 and FTB 3526 line 4a take the column (k) part (`ptpInvestmentIncome.ts`);
+  Form 8960 keeps it in net investment income. Form 8995 line 6 takes no
+  qualified PTP loss while all of the loss is held back, and line 7 (Form 8995-A
+  line 29) the qualified part of a carried one allowed now
+  (`carriedPassiveQualifiedBusinessLoss`).
+- Gaps: a qualified PTP amount next to a loss held back in part; a California
+  return with a PTP that has a loss or a carried loss (FTB 3801).
+
 ## What the next steps add
 
 - **The rest of Schedule K-3** (`otherParts`), foreign capital gains first.
 - The 28% rate gain and unrecaptured section 1250 gain worksheets.
-- **A passive S corporation K-1**: the same Form 8582 rows as a partnership's;
-  `passiveForSCorporation` still reports it unsupported. Until then such a
-  K-1, a beneficiary's boxes 6 to 8, or a partnership K-1 the limits stop
-  makes Form 8582's lines a gap that names it (`form8582Rows.ts`,
-  QUESTIONS.md item 41).
-- **The special allowance next to a K-1 loss**: when the return's rental real
-  estate with active participation has a loss, Form 8582 line 9 needs modified
-  AGI, which the limit stage cannot read; a losing K-1 is unsupported then.
-  K-1 rental real estate with active participation (Part IV) waits for it too.
+- **The special allowance below line 5's limit** next to a K-1's passive loss
+  (QUESTIONS.md item 33).
 - **The other partnership items**: box 7 royalties (Schedule E Part I), boxes 10 to 12 (Form 4797 and
   Form 4562), box 15 codes H, AP to AU and ZZ, box 17 (Form 6251), box 20 codes A and B (Form
-  4952), a publicly traded partnership, and a partial sale.
+  4952), and a partial sale.
 
 ## What the at-risk step handles
 

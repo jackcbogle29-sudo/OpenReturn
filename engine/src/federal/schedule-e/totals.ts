@@ -20,7 +20,7 @@ import {
   type ActivitiesInfo,
 } from "../8582/activities.js";
 import { allowedLossForProperty, type FieldReader } from "../8582/allocation.js";
-import { magiWithK1Gap, type MagiGapInfo } from "../8582/magiGap.js";
+import { line6Gap, type MagiGapInfo } from "../8582/magiGap.js";
 import { dwellingUseOf } from "../rentals/dwellingUse.js";
 import { isRentalActivity } from "../rentals/passive.js";
 import { isPrimaryScheduleECopy, propertyInCopy } from "./columns.js";
@@ -126,7 +126,7 @@ function allowedPassiveLoss(
   const activities = passiveActivities(info, (_, entry) => line21OfProperty(read, entry));
   if (!activities) return undefined;
   if ((activityLoss(activities, property.factKey) ?? 0) === 0) return null;
-  if (magiWithK1Gap(read, info)) return undefined;
+  if (line6Gap(read, info)) return undefined;
   const allowed = allowedLossForProperty(read, info, property);
   return allowed ?? undefined;
 }
@@ -314,9 +314,9 @@ function professionalReconciliation(form: Form, info: Info): number | Unsupporte
 
 const orBlank = (amount: Amount) => (amount === null ? undefined : amount);
 
-/* Form 8582 line 6's gap with a K-1 (8582/magiGap.ts), which its allowed losses read. */
+/* Form 8582 line 6's gap (8582/magiGap.ts), which its allowed losses read. */
 function rentalMagiGap(form: Form, info: Info) {
-  return magiWithK1Gap(readerOf(form, info), info);
+  return line6Gap(readerOf(form, info), info);
 }
 
 /* The gap for a property whose loss Form 8582 allows: a passive activity with a loss on it. */

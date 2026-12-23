@@ -18,7 +18,7 @@ The engine fills Form 8582-CR for an individual from Form 3800's passive sources
 | Part VI, lines 38 to 41 | Stated rule; the reduction of the credit is own reading (item 6) |
 | A publicly traded partnership's credit | Unsupported (proposal below) |
 | A recaptured passive carryover | Unsupported (proposal below) |
-| Lines 10 and 22 with a Schedule K-1 on the return | Unsupported (item 7) |
+| Lines 10 and 22 with a Schedule K-1 on the return | Stated rule (item 7) |
 
 ## Two texts conflict
 
@@ -68,8 +68,8 @@ Each item is a doubt with no conflicting text. "Done" names the default the engi
 ### 7. Modified AGI with a Schedule K-1
 
 - Source: line 10 lists the same items as Form 8582 line 6 (`line-10::b01`).
-- Not now: lines 10 and 22 start from Form 8582's modified AGI (`federal/8582/magi.ts`), and they are a gap on a return with a K-1, as Form 8582's are (`federal/8582/magiGap.ts`): the K-1 amounts are not all counted yet. Part IV has no modified AGI test, so a K-1 return computes it. The gap goes when Form 8582's K-1 MAGI is modeled.
-- Changes dollars: no; it is a gap.
+- Done (2026-12-23): lines 10 and 22 start from Form 8582's modified AGI (`federal/8582/magi.ts`), which counts every K-1 amount that is not passive, and add the net passive income of line 6's source, which holds the K-1s' passive amounts.
+- Changes dollars: no; it was a gap.
 
 ### 8. Net passive income without Form 8582
 

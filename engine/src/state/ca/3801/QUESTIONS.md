@@ -190,5 +190,5 @@ default changes a dollar amount.
 | Passive Activity Worksheet | stated rule; column (e) own reading (item 6) |
 | Schedule E adjustment worksheet | stated rule; columns (c), (d) own reading (items 8, 9) |
 | Schedule C and F worksheets | stated rule: blank; a passive business or a farm is a gap |
-| Whole form, passive K-1, 540NR, passive business, farm | unsupported |
+| Whole form, passive K-1, publicly traded partnership with a loss, 540NR, passive business, farm | unsupported |
 | Schedule CA line 5 columns B and C | stated rule; who files own reading (item 1) |

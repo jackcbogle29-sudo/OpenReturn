@@ -27,7 +27,10 @@ import {
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import type { PassThroughEntity } from "../../../../src/federal/passThrough/items.js";
 import { itemsOf, priorYearItemsOf } from "../../../../src/federal/passThrough/items.js";
-import { recharacterizationOf } from "../../../../src/federal/passThrough/recharacterization.js";
+import {
+  passiveGroupsOf,
+  recharacterizationsIn,
+} from "../../../../src/federal/passThrough/passiveGroups.js";
 import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
 import { juilinScenario as base } from "../../../scenarios/synthetic/juilin/index.js";
 
@@ -121,7 +124,7 @@ describe("rental income from a building rented to the owner's own business", () 
   });
 });
 
-describe("recharacterizationOf", () => {
+describe("recharacterizationsIn", () => {
   const entity = (boxes: PartnershipK1FactValue["boxes"], answers: K1HoldingFactValue) => {
     const key = makePartnershipK1FactKey("x");
     const k1 = { ...buildingK1, boxes };
@@ -139,7 +142,11 @@ describe("recharacterizationOf", () => {
   };
   const decide = (boxes: PartnershipK1FactValue["boxes"], answers: K1HoldingFactValue) => {
     const owner = entity(boxes, answers);
-    return recharacterizationOf(owner, owner.items).kind;
+    const groups = passiveGroupsOf(owner, owner.items);
+    if (!Array.isArray(groups)) return groups.kind;
+    return recharacterizationsIn(owner, groups)
+      .map(({ kind }) => kind)
+      .join();
   };
 
   it("leaves a net loss passive, whatever the source", () => {

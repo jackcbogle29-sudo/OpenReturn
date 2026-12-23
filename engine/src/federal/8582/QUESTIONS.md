@@ -88,7 +88,7 @@ a change to how the engine works.
 11. **A K-1 next to a rental that sold property.** The K-1 stage builds the
     rentals' rows from the facts before Form 4797 is figured
     (`rentalRows.ts`). With a Form 4797 sale of a rental, it cannot know the
-    rows, so a losing passive partnership K-1 is a gap ("the return's other
+    rows, so a losing passive K-1 is a gap ("the return's other
     passive activities are not known"). Not now: Form 4797 now takes its
     allowed loss (Proposal A, done), but the K-1 stage still needs each
     rental's Form 4797 amounts from the facts, which Form 4797's resolver

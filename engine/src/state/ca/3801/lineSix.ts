@@ -28,8 +28,8 @@ function passiveLine21(form: MagiFields, property: RentalProperty): number | und
  * Federal net passive income, 0 with a net passive loss; undefined while it
  * waits. With Form 8582, its line 3. Without it no passive activity has a
  * federal loss or carryover that Form 8582 limits, so it is the passive
- * properties' line 21. A K-1 or a farm rental is a gap on line 6 before this
- * (context.ts, formScope.ts).
+ * properties' line 21. A passive K-1 or a farm rental is a gap over the whole
+ * form before this (formScope.ts).
  */
 export function federalNetPassiveIncome(
   form: MagiFields,

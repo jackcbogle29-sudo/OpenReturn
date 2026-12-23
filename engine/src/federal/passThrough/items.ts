@@ -108,6 +108,17 @@ export interface PassThroughItem {
    */
   passiveCarryover?: boolean;
   /*
+   * The owner disposed of the entire interest at an overall loss, so the item's
+   * passive activity is off Form 8582 and every loss of it is allowed
+   * (passiveActivity.ts); set by the passive stage on the activity's items.
+   */
+  releasedByDisposition?: boolean;
+  /*
+   * The net gain portion of a publicly traded partnership's income, which is
+   * nonpassive (publiclyTraded.ts); set by the passive stage.
+   */
+  ptpNetGain?: boolean;
+  /*
    * A loss the at-risk limit held back in an earlier year (the holding's
    * carriedLosses.atRisk, by item), on this year's Form 6198 Part I by its kind;
    * fromPriorYear is true too, so once allowed it takes a "PYA" row like a

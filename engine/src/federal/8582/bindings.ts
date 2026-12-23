@@ -22,8 +22,7 @@ import { form8582GapOf } from "./formGaps.js";
 import { modifiedAgi } from "./magi.js";
 // MANUAL EDIT: Part II amounts (form lines 5 and 8; line-5::b01, line-8::b01 for MFS living apart).
 import {
-  ALLOWANCE_THRESHOLD,
-  ALLOWANCE_THRESHOLD_MFS_APART,
+  allowanceThreshold,
   halfOfExcess,
   isMfsApart,
   MAX_ALLOWANCE,
@@ -155,7 +154,7 @@ const partsIIAndIII: Record<string, Fn> = {
       : undefined,
   "0.line.5_allowance_threshold": (form, info) => {
     if (!partIIApplies(form, info)) return undefined;
-    return mfsApart(info) ? ALLOWANCE_THRESHOLD_MFS_APART : ALLOWANCE_THRESHOLD;
+    return allowanceThreshold(info);
   },
   "0.line.6_modified_agi": (form, info) =>
     partIIApplies(form, info) ? modifiedAgi(form, info) : undefined,

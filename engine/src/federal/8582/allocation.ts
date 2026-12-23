@@ -18,6 +18,7 @@ import {
   overallOf,
   passiveActivities,
   type ActivitiesInfo,
+  type K1ActivityRef,
   type OtherForm,
   type PassiveActivities,
   type PassiveActivity,
@@ -28,10 +29,11 @@ import { ratioText, scaledRatios, sharesOf } from "./ratios.js";
 /* A field read by full id: Form 8582's lines and Schedule E's line 21. */
 export type FieldReader = (fieldId: string) => unknown;
 
-/* One activity of Parts VI to IX: Schedule E column (none for a K-1) and name. */
+/* One activity of Parts VI to IX: its Schedule E column, or its K-1, and name. */
 interface ActivityRef {
   factKey: string;
   column?: PropertyColumn;
+  k1?: K1ActivityRef;
   name: string;
 }
 
@@ -77,7 +79,12 @@ export interface LossAllocation {
 
 const NONE: LossAllocation = { part7: [], part8: [] };
 
-const refOf = ({ factKey, column, name }: ActivityRef): ActivityRef => ({ factKey, column, name });
+const refOf = ({ factKey, column, k1, name }: ActivityRef): ActivityRef => ({
+  factKey,
+  column,
+  ...(k1 ? { k1 } : {}),
+  name,
+});
 
 const overallLoss = (activity: PassiveActivity) => -overallOf(activity);
 

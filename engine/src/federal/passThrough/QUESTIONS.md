@@ -337,28 +337,40 @@ Each question has its source and the default the code uses now.
     column (a) (::b02, Example 1).
 33. **The special allowance next to a K-1 loss.** Form 8582 line 9 needs
     modified AGI (line 6), which the limit stage, run from the facts, does
-    not have. Default: when the return's Part IV rentals have a loss (line 1d)
-    and line 3 is a loss, a K-1 with an overall passive loss is unsupported;
-    a K-1 with passive income is allowed as usual. Form 8582 itself still
-    figures line 9 for the rentals.
+    not have. Default: when Part IV has a loss (line 1d) and line 3 is a loss,
+    the stage reads the least that line 6 can be (`8582/magiFloor.ts`: the W-2
+    wages less every loss, deduction and adjustment on file, no other income).
+    At $150,000 or more ($75,000 on a separate return) "there is no special
+    allowance" (irs-1065k1-inst-2025::sec::passive-activity-limitations::b17),
+    and the losses are limited; below, or with a fact that can take wages out
+    of income by an amount it does not state (the foreign earned income
+    exclusion, a territory, community property), a losing K-1 is unsupported.
+    A K-1 with passive income is allowed as usual, and Form 8582 figures line
+    9 for the return's own rentals at any income. Dollars: no; it is a gap.
 34. **K-1 rental real estate and active participation.** A limited partner
     cannot actively participate
     (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16), so the
-    rental is a Part V row. Default: any other partner is asked
-    (`activelyParticipated`); a yes is unsupported (Part IV and the special
-    allowance for a K-1, item 33); a no is Part V. The box 2 exception that
+    rental is a Part V row. Default: any other partner, and a shareholder, is
+    asked (`activelyParticipated`); a yes is Part IV, a no Part V. A carried
+    loss next to a yes asks whether the owner also took part in the year it
+    arose (`activelyParticipatedWhenLossArose`;
+    irs-8582-inst-2025::sec::part-iv-2::b01). The box 2 exception that
     skips Form 8582 (::box-2-net-rental-real-estate-income-loss::b01, item 1)
     needs active participation, so it never applies here.
-35. **What one K-1 activity is.** Each partnership K-1 is one passive
-    activity unless box 23 is checked
-    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b04). A trade or
-    business and a rental are separate activities, and so are rental real
-    estate and other rentals. Default: box 23 checked, or passive items of two
-    kinds on one K-1, is unsupported. A publicly traded partnership is figured
-    apart from Form 8582 (::b10): unsupported. Only box 1, 2 and 3 items can be
+35. **What one K-1 activity is.** A trade or business, rental real estate and
+    another rental are separate activities
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b04). Default:
+    boxes 1, 2 and 3 are one activity each, with its own Form 8582 row; a K-1
+    with box 23 (box 19 of an S corporation) checked has more of one kind and
+    is unsupported. The holding has one answer for participation, active
+    participation and the source of net income: a source next to two activities
+    with net income is a gap, and so is a gain or loss on the sale of an
+    interest with two, which belongs in part to each
+    (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). A publicly traded partnership is figured
+    apart from Form 8582 (::b10, item 48). Only box 1, 2 and 3 items can be
     in the activity; another passive item (box 10, 11, 12 or 13) is
-    unsupported. A carried passive loss with no passive item this year (a
-    former passive activity, or one whose kind is not known) is unsupported.
+    unsupported. A carried passive loss of a business the owner now works in (a
+    former passive activity) is unsupported.
 36. **A basis loss and the passive limit.** The limits apply in order
     (irs-1040se-inst-2025::sec::special-rules-that-limit-losses::b02: "After
     applying the basis rules, the loss ... may be further reduced by the
@@ -382,9 +394,8 @@ Each question has its source and the default the code uses now.
     (i), every K-1's nonpassive amount, and the losses an entire disposition
     releases (column (g), both rows; `releasedLosses` in `8582/magi.ts`)
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b02).
-    A trust's Part III column (f) income is still not added. These K-1 parts
-    of line 6 stay in the code but are not reached: with a K-1, a line 6 that
-    is used is a gap (item 43).
+    A trust's Part III column (f) income counts, and the gain on an interest
+    sold at an overall gain does not (item 43).
 39. **Partnership items with no route.** Box 7 royalties go on Schedule E line
     4 (irs-1065k1-inst-2025::sec::box-7-royalties::b01), a Part I
     column the engine fills from rental facts only. Box 14 goes on Schedule SE
@@ -412,10 +423,10 @@ Each question has its source and the default the code uses now.
     on a later one adds its number ("Sch E, line 28A, sheet 2"), our wording.
     A K-1 with nothing for Schedule E has no line (decision schedule-e-4).
 41. **Passive K-1s Form 8582 cannot take.** Part I combines every passive
-    activity (irs-8582-inst-2025::sec::specific-instructions::b01). A passive
-    or unanswered S corporation K-1, a beneficiary's boxes 6 to 8 (passive in
-    Part III column (d), item 16), and a partnership K-1 the limits stop with a
-    possibly passive item have no Part V row. Default (`form8582Rows.ts`): such
+    activity (irs-8582-inst-2025::sec::specific-instructions::b01). A
+    beneficiary's boxes 6 to 8 (passive in Part III column (d), item 16), and a
+    partnership or S corporation K-1 the limits stop, or that waits, with a
+    possibly passive item have no row. Default (`form8582Rows.ts`): such
     a K-1 makes every Form 8582 line past the header a gap that names it, and
     a losing partnership activity next to it unsupported; while its answer is
     missing, Part V and those activities wait on it. With a passive loss or a
@@ -427,20 +438,15 @@ Each question has its source and the default the code uses now.
     the worksheet runs whenever item K1 shows a decrease at both ends, so a
     gain above basis is the named gap of item 29; a K-1 with neither end, or
     one end only, and no loss or distribution, passes without it.
-43. **Rebuild Form 8582 line 6 for a return with a K-1.** Line 6 is modified
-    AGI: AGI figured without the listed items
+43. **Form 8582 line 6 for a return with a K-1 (done 2026-12-23).** Line 6 is
+    modified AGI: AGI figured without the listed items
     (irs-8582-inst-2025::sec::line-6::b01; irs-pub-925-2025::sec::rental-activities::b09,
-    ::b10). `magi.ts` builds it from AGI's parts instead, which does not yet
-    count every K-1 amount. Default for now (`8582/magiGap.ts`): when Part II
-    is used (a Part IV rental real estate loss with active participation, and
-    a loss on line 3) and the return has any Schedule K-1, line 6, lines 7 to
-    9 and 11, Parts VI to VIII, and Schedule E lines 22, 25, 26 and 41 are a
-    gap. A return with no K-1, or with no Part IV loss, is unchanged. The
-    rebuild: figure line 6 from AGI less the listed exclusions, with three
-    target cases: a trust's box 5 income (Part III column (f)) counts; the gain
-    on a K-1 interest sold at an overall gain (a passive gain on Form 8582)
-    does not count; a sold K-1's nonpassive amounts count once
-    (`tests/integration/form8582K1Magi.test.ts` keeps the hand figures).
+    ::b10). `magi.ts` builds it from AGI's parts, with each K-1 amount that is
+    not passive: a trust's box 5 income (Part III column (f)) counts; a sold
+    K-1's nonpassive amounts count once; the gain on a K-1 interest sold at an
+    overall gain is passive income on Form 8582, so line 6 takes Form 1040 line
+    7a without it, figured again from Schedule D line 16. Own reading: Form
+    4952 and the other lines that read line 7a keep the gain.
 44. **Passive net income recharacterized as nonpassive (2026-12-02, law audit
     8582-F1).** "Certain income from passive activities must be
     recharacterized and excluded from passive activity income ... (either
@@ -448,8 +454,8 @@ Each question has its source and the default the code uses now.
     (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01); "If
     the result is net income, don't enter any of the income or losses from the
     activity or property on Form 8582" (irs-pub-925-2025::sec::disclosure-requirement::b05).
-    Done (`recharacterization.ts`): a partnership K-1 whose passive activity
-    has net income after its carried passive loss asks the holding's
+    Done (`recharacterization.ts`): a partnership or S corporation K-1 whose
+    passive activity has net income after its carried passive loss asks the holding's
     `netIncomeSource`. A rental rented to the owner's own business, a rental
     of mostly nondepreciable property or one incidental to a development, and
     a significant participation business make the net income nonpassive: off
@@ -497,6 +503,8 @@ Each question has its source and the default the code uses now.
     amount. Default: the owner splits it by item in
     `carriedLosses.passiveByItem`, with the names of the carried basis losses;
     the parts add up to `passive`, which stays the total that every bound reads.
+    A K-1 with one passive activity needs no split; one with no amount in boxes
+    1 to 3 this year does, since nothing shows whose loss it is.
 47. **A fund that trades for its own account.** Its business is not passive for
     any partner or shareholder: "treat such amounts as nonpassive"
     (irs-1065k1-inst-2025::sec::passive-activity-limitations::b18, item 3;
@@ -546,3 +554,19 @@ Each question has its source and the default the code uses now.
     itemized deductions, which are not in code B
     (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01); the
     taxpayer states California's with the other Part II amounts.
+48. **A publicly traded partnership (PTP).** Its items are limited alone
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b10 to ::b14).
+    Own readings:
+    - The net gain portion is "nonpassive income" on "the form or schedule you
+      normally use" (::b11), and the text does not say which form's income it
+      comes from when Schedule E and Schedule D both have some. Default: from
+      Schedule E first, up to its income. Dollars: none in AGI or in Form 8582
+      line 6; Form 4952 line 4a or line 4d can differ.
+    - "To the left of the entry space, enter 'From PTP'" (::b11): Schedule E has
+      no field for it, so nothing prints. Dollars: no.
+    - No worksheet prints the loss carried to next year: Form 8582 is not filed
+      for a PTP, and "To allocate and keep a record of the unallowed losses, use
+      Form 8582, Parts VII, VIII, and IX" (::b13) is for the owner's records.
+      The passive stage has the amount. To do: show it to the owner.
+    - The owner is asked whether they materially participated, as for any
+      partnership: a holder of units does not, but no box says so.

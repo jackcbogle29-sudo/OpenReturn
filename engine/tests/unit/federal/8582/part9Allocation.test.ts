@@ -20,7 +20,7 @@ import {
 } from "../../../../src/federal/8582/activities.js";
 import { allocateLosses } from "../../../../src/federal/8582/allocation.js";
 import { form8582CopyCount } from "../../../../src/federal/8582/copies.js";
-import { MAGI_WITH_FORM_4797_GAP, magiWithK1Gap } from "../../../../src/federal/8582/magiGap.js";
+import { MAGI_WITH_FORM_4797_GAP, line6Gap } from "../../../../src/federal/8582/magiGap.js";
 import { part9Blocks } from "../../../../src/federal/8582/part9.js";
 import type { PropertyColumn } from "../../../../src/federal/schedule-e/filingInfo.js";
 
@@ -212,8 +212,8 @@ describe("Form 8582 rows from Form 4797 and the gaps", () => {
         : fieldId === "form-8582.0.line.1d_rental_combined"
           ? -3000
           : undefined;
-    expect(magiWithK1Gap(read, info(-1500))).toMatchObject({ reason: MAGI_WITH_FORM_4797_GAP });
-    expect(magiWithK1Gap(read, info(0))).toBeUndefined();
+    expect(line6Gap(read, info(-1500))).toMatchObject({ reason: MAGI_WITH_FORM_4797_GAP });
+    expect(line6Gap(read, info(0))).toBeUndefined();
   });
 });
 

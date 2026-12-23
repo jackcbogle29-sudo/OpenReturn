@@ -12,9 +12,9 @@ import {
   makeRetirementDistributionFactKey,
   makeW2FactKey,
   SPOUSE_KEYS,
+  type PartnershipK1FactValue,
 } from "../../../../../src/facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../../../../../src/facts/rows.js";
-import { MAGI_WITH_K1_GAP } from "../../../../../src/federal/8582/magiGap.js";
 import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
 import { ADOPTION_GAP } from "../../../../../src/state/ca/3801/context.js";
 import {
@@ -181,35 +181,33 @@ describe("FTB 3801 on the noal return", () => {
 describe("FTB 3801 gaps", () => {
   const k1Facts = (facts: TaxFactRow[]) => facts.filter((fact) => fact.key.startsWith("k1."));
 
-  it("a nonpassive K-1: the Schedule E worksheet and line 6 are gaps, Part I still prints", () => {
+  /*
+   * Line 6: wages 104,000 + 34,000 and the K-1's nonpassive 15,000 = 153,000,
+   * past line 5's 150,000, so line 9 is 0.
+   */
+  it("a nonpassive K-1: the Schedule E worksheet is a gap, line 6 counts the K-1", () => {
     const { result, value } = run(factsWith({}, [], k1Facts(lanScenario.facts)));
     expect(value(LINE_3)).toBe(-9500);
-    expect(result(LINE_6)).toMatchObject({ unsupported: true, reason: MAGI_WITH_K1_GAP });
+    expect(value(LINE_6)).toBe(153000);
+    expect(value("form-3801.0.line.9_special_allowance")).toBe(0);
     expect(result(LINE_2E)).toMatchObject({ unsupported: true, reason: K1_WORKSHEET_GAP });
     expect(result(LINE_5_C)).toMatchObject({ unsupported: true, reason: K1_WORKSHEET_GAP });
   });
 
-  it("a nonpassive K-1: no number prints on line 6 or anything after it, nor on line 5", () => {
+  it("a nonpassive K-1: no number prints on the worksheet, nor on Schedule CA line 5", () => {
     const { scenario, result } = run(factsWith({}, [], k1Facts(lanScenario.facts)));
     const fields = scenario.forms.get("form-3801")?.fields ?? [];
-    const readsLine6OrWorksheet = (fieldId: string) =>
-      ["line.6", "line.7", "line.8", "line.9", "line.11"].some((line) =>
-        fieldId.startsWith(`form-3801.0.${line}_`),
-      ) ||
-      [
-        "2.part6.",
-        "2.part7.",
-        "2.part8.",
-        "1.adjustment_worksheet.schedule_e",
-        "1.adjustment_worksheet.2",
-      ].some((prefix) => fieldId.startsWith(`form-3801.${prefix}`));
+    const onWorksheet = (fieldId: string) =>
+      ["1.adjustment_worksheet.schedule_e", "1.adjustment_worksheet.2"].some((prefix) =>
+        fieldId.startsWith(`form-3801.${prefix}`),
+      );
     const printed = fields.filter(
       (field) =>
-        readsLine6OrWorksheet(field.fieldId) &&
+        onWorksheet(field.fieldId) &&
         (field.result as Result).ok &&
         typeof (field.result as Result).value === "number",
     );
-    expect(fields.filter((field) => readsLine6OrWorksheet(field.fieldId)).length).toBe(129);
+    expect(fields.filter((field) => onWorksheet(field.fieldId)).length).toBe(31);
     expect(printed.map((field) => field.fieldId)).toEqual([]);
     for (const fieldId of [LINE_5_B, LINE_5_C]) {
       expect(result(fieldId)).toMatchObject({ unsupported: true, reason: K1_WORKSHEET_GAP });
@@ -220,6 +218,37 @@ describe("FTB 3801 gaps", () => {
     const { result } = run(factsWith({}, [], k1Facts(cadsuaneScenario.facts)));
     expect(result(LINE_3)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
     expect(result(LINE_5_C)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
+  });
+
+  /*
+   * "do not include passive income, gains, or losses from a PTP on form FTB 3801,
+   * Side 1" (passive-activity-loss-rules-for-partners-in-ptps::b01). Its loss is
+   * limited alone, on California amounts the engine does not read. With income
+   * only, line 6 takes its net gain: wages 138,000 + 9,000.
+   */
+  it("a publicly traded partnership is off Side 1 with income, and a gap with a loss", () => {
+    const units = (amount: number) =>
+      k1Facts(cadsuaneScenario.facts)
+        .filter(({ key }) => key.endsWith("tar-valon-boatworks"))
+        .map((fact) =>
+          fact.key.startsWith("k1.partnership.")
+            ? {
+                ...fact,
+                value: {
+                  ...(fact.value as PartnershipK1FactValue),
+                  publiclyTraded: true,
+                  boxes: [{ box: "1", amount }],
+                  section199A: undefined,
+                },
+              }
+            : fact,
+        );
+    const income = run(factsWith({}, [], units(9000)));
+    expect(income.value(LINE_3)).toBe(-9500);
+    expect(income.value(LINE_6)).toBe(147000);
+    const loss = run(factsWith({}, [], units(-9000)));
+    expect(loss.result(LINE_3)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
+    expect(loss.result(LINE_5_C)).toMatchObject({ unsupported: true, reason: PASSIVE_K1_GAP });
   });
 
   it("excluded adoption benefits make line 6 a gap", () => {
