@@ -298,7 +298,7 @@ export function priorYearWorkpaper(scenario: {
   const recurring = (byKey.get(PRIOR_YEAR_RETURN_KEYS.recurringSources)?.value ??
     null) as PriorYearRecurringSourcesFactValue | null;
 
-  const resolved = resolvePriorYearFacts([...scenario.facts]);
+  const resolved = resolvePriorYearFacts([...scenario.facts], scenario.filingInfo);
   const jurisdictions: Array<"federal" | "CA"> = [];
   if (form1040) jurisdictions.push("federal");
   if (form540) jurisdictions.push("CA");
