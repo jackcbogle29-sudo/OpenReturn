@@ -75,6 +75,7 @@ const PAPER: Partial<Record<K1AnswerField, unknown>> = {
     foreignIncome: [{ country: "France", ordinaryDividends: 9000, foreignTax: 900 }],
     totalGrossIncome: 9000,
     otherParts: false,
+    comparedWithK1: true,
   },
   foreignIncome: { grossIncome: 9000, country: "France", incomeKind: "dividends" },
 };

@@ -51,7 +51,7 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
   tradesFinancialInstruments: `${OWNER}: tradesFinancialInstruments; when the statement's line is not trading after all, ${PAPER}, boxes, that box again with the right kind`,
   "boxes.kind": `${PAPER}: boxes, one entry for each line of the statement, with its amount, kind and description`,
   section199A: `${PAPER}: section199A, and moreSection199A for a second business, each with all its amounts`,
-  scheduleK3: `${PAPER}: partnership.scheduleK3, sCorporation.scheduleK3 or foreignPartnership.scheduleK3, the one for the form`,
+  scheduleK3: `${PAPER}: partnership.scheduleK3, sCorporation.scheduleK3 or foreignPartnership.scheduleK3, the one for the form, with all of its amounts; comparedWithK1 true in it when both papers were read again and are right`,
   liabilities: `${PAPER}: partnership.liabilitiesAtStart and partnership.liabilitiesAtEnd`,
   foreignIncome: `${PAPER}: trust.foreignIncome`,
   carriedLosses: `${OWNER}: carriedLosses; an empty object when there is none`,

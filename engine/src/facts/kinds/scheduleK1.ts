@@ -244,6 +244,12 @@ export interface K1ScheduleK3 {
    * (section 250, section 960, base erosion, a foreign partner's income).
    */
   otherParts: boolean;
+  /*
+   * True once somebody read both papers again because the schedule shows more
+   * foreign interest, dividends or tax than the K-1's own box (k1Questions/paperRules.ts):
+   * the amounts above stand. It only ends that question.
+   */
+  comparedWithK1?: boolean;
 }
 
 /* Every trade, business or aggregation on the K-1's section 199A statement, in order. */
@@ -560,6 +566,7 @@ const isScheduleK3 = (value: unknown): boolean =>
     isOptionalAmount(value.relatedDeductions) &&
     isOptionalAmount(value.interestExpense) &&
     isOptionalAmount(value.totalGrossIncome) &&
+    (value.comparedWithK1 === undefined || typeof value.comparedWithK1 === "boolean") &&
     typeof value.otherParts === "boolean");
 
 const isForeignIncome = (value: unknown): boolean =>

@@ -161,7 +161,7 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .boolean()
     .optional()
     .describe(
-      "Partnership with box 20 code AM (section 1061): the owner, or someone in the family, got the interest for work in an investment business (a carried interest). False when they only put money in",
+      "Partnership K-1 with box 20 code AM (section 1061): the owner, or a related person, got the interest for work in an investment business, such as a fund manager's share of the profits (a carried interest). False when they only put money in",
     ),
   netIncomeSource: z
     .enum(K1_NET_INCOME_SOURCES)
@@ -269,7 +269,7 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .boolean()
     .optional()
     .describe(
-      "The interest was sold, and part of the price is paid after 2025: a note, installments or an earn-out. False when all of it was paid in 2025",
+      "The interest was sold, and part of the price is paid after 2025: a note, installments or an earn-out. False when all of it was paid in 2025, or when the owner chooses to report the whole gain for 2025",
     ),
   californiaCapitalGain: amountsOf(z.number())
     .optional()
