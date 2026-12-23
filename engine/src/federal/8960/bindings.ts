@@ -94,9 +94,9 @@ export function register(): void {
       "0.line.5b": line5b,
       // MANUAL EDIT: the worksheet line 3(d) the taxpayer states (modifications.ts).
       "0.line.5c": line5c,
-      // MANUAL EDIT: line 5d waits while a Form 4797 sale's business or a Form 6252 sale's line 2(d) answer is missing.
+      // MANUAL EDIT: line 5d waits while a Form 4797 sale's business, a Form 6252 sale's line 2(d) answer or line 5c's adjustment is missing.
       "0.line.5d": (form, info) =>
-        line5bWaits(info)
+        line5bWaits(info) || info.partnershipDispositionAdjustmentWaits === true
           ? undefined
           : sum(form["0.line.5a"], form["0.line.5b"], form["0.line.5c"]),
       // MANUAL EDIT: Form 8814 line 12, K-1 box 14 code H and the stated modifications (modifications.ts).

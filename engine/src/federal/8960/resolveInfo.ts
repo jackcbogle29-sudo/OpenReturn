@@ -24,6 +24,7 @@ import {
   tradeOrBusinessAnswersMissing,
 } from "./mustFile.js";
 import {
+  dispositionAdjustmentWaits,
   form8960StatedAnswers,
   hasNonqualifiedAnnuity,
   mustFileThreshold,
@@ -108,6 +109,7 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
       ],
     },
     ...stated,
+    partnershipDispositionAdjustmentWaits: dispositionAdjustmentWaits(inputs, stated),
     // Line 4b's scheduleCNonpassive; line 5b's nonpassiveBusinessKeys and capitalLossCarriedIn.
     ...signals,
     nonpassiveBusinessKeys: [

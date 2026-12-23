@@ -22,7 +22,12 @@ export const NET_INVESTMENT_INCOME_KEYS = {
    * an interest in a partnership or S corporation in whose trade or business
    * the taxpayer materially participated, figured under Proposed Regulations
    * section 1.1411-7 (irs-8960-inst-2025::sec::line-5c-adjustment-from-disposition-of::b01,
-   * ::disposition-of-partnership-interest-or::b01). Recorded only when stated.
+   * ::disposition-of-partnership-interest-or::b01), for all such sales together.
+   * It is minus the part of the gain (plus the part of a loss) that would not be
+   * net investment income if the entity had sold all of its property at fair
+   * market value just before (usc-26-2025::sec::s1411::c-4): minus the whole gain
+   * when the entity holds only the property of an operating business. Form 8960
+   * asks for it when a K-1's holding shows such a sale; 0 is an answer.
    */
   partnershipDispositionAdjustment: "investment_income.niit_partnership_disposition_adjustment",
   /*
