@@ -17,11 +17,13 @@ import {
   type EsppSalesFactValue,
 } from "../facts/index.js";
 import { printedDateIso } from "../federal/8949/term.js";
+import { isWithin30Days } from "../federal/8949/washSale.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../incomeInDollars.js";
-import { formatDollars, sum } from "../money.js";
+import { atLeast, formatDollars, sum } from "../money.js";
 import { ordinaryIncome, paidFor, type EsppLot } from "./lot.js";
 import {
   fitsDates,
+  isStockOf,
   isUnnamedSaleOf,
   near,
   salesOnFile,
@@ -37,6 +39,11 @@ export interface EsppResult {
    * a stated correct basis (federal/8949/partitionTrades.ts).
    */
   correctBases: ReadonlyMap<string, number | undefined>;
+  /*
+   * By a sale's fact key: the shares of its company that other Forms 3922 show
+   * bought within 30 days of it. An answer about a wash sale cannot be less.
+   */
+  sharesBoughtNear: ReadonlyMap<string, number>;
   /* The plan income that no W-2 holds, for Schedule 1 line 8k; cents kept. */
   unreportedIncome: number;
   incomeGap?: string;
@@ -172,6 +179,21 @@ const W2_EXCESS_TOLERANCE = 0.01;
 const w2ExcessGap = (inW2: number, total: number): string =>
   `The W-2 is said to hold $${formatDollars(inW2)} of income from employee stock purchase plan shares, and the recorded sales make $${formatDollars(total)}. A sale or a Form 3922 is missing, the amount is something else (what was paid into the plan), or the W-2 needs a correction (Form W-2c) that a CPA should see.`;
 
+/* The shares of one other purchase that the owner got within 30 days of the sale and still held at it. */
+function boughtNear(sale: SaleOnFile, purchase: EsppPurchase, links: readonly Link[]): number {
+  const { form, key, employerSlug } = purchase;
+  const exercised = printedDateIso(form.box2);
+  if (sale.sold === undefined || exercised === undefined) return 0;
+  const ofSale = links.filter((link) => link.sale.key === sale.key);
+  const sameCompany =
+    isStockOf(form.employerName, sale) ||
+    ofSale.some((link) => link.purchase.employerSlug === employerSlug);
+  const ownLot = ofSale.some((link) => link.purchase.key === key);
+  if (!sameCompany || ownLot || !isWithin30Days(exercised, sale.sold)) return 0;
+  const soldBefore = links.filter((link) => link.purchase.key === key && link.sold <= sale.sold!);
+  return atLeast(0, sum(form.box6, ...soldBefore.map((link) => -link.shares)));
+}
+
 /*
  * What no W-2 holds of the year's plan income. "Your employer or former employer
  * should report the ordinary income to you as wages in box 1 of Form W-2"
@@ -223,12 +245,13 @@ function incomeOutsideW2s(
 }
 
 export function resolveEspp(facts: readonly FactRow[]): EsppResult {
-  const none = { correctBases: new Map(), unreportedIncome: 0 };
+  const none = { correctBases: new Map(), sharesBoughtNear: new Map(), unreportedIncome: 0 };
   const purchases = getEsppPurchases(facts);
   if (purchases.length === 0) return { ...none, incomeWaits: false, missing: [] };
   const values = new Map(facts.map((fact) => [fact.key, fact.value]));
   const valueOf: ValueOf = (key) => values.get(key);
-  const named = namedSales(purchases, salesOnFile(facts, valueOf), valueOf);
+  const onFile = salesOnFile(facts, valueOf);
+  const named = namedSales(purchases, onFile, valueOf);
   if ("missing" in named) return { ...none, incomeWaits: true, missing: named.missing };
 
   /* A sale in a foreign currency with no rate has no amounts (incomeInDollars.ts). */
@@ -238,12 +261,21 @@ export function resolveEspp(facts: readonly FactRow[]): EsppResult {
   const sales = named.lots
     .filter(([link]) => typeof link!.sale.trade.proceeds === "number")
     .map(figuresOf);
-  const correctBases = new Map(sales.map((sale) => [sale.key, sale.correctBasis]));
+  const links = named.lots.flat();
+  const bases = {
+    correctBases: new Map(sales.map((sale) => [sale.key, sale.correctBasis])),
+    sharesBoughtNear: new Map(
+      [...onFile.values()].map((sale) => [
+        sale.key,
+        sum(...purchases.map((purchase) => boughtNear(sale, purchase, links))),
+      ]),
+    ),
+  };
   const incomeGap = named.otherDisposition ? OTHER_DISPOSITION_GAP : rateGap;
   if (incomeGap !== undefined || waitsForRate) {
-    return { ...none, correctBases, incomeGap, incomeWaits: waitsForRate, missing: [] };
+    return { ...none, ...bases, incomeGap, incomeWaits: waitsForRate, missing: [] };
   }
   const outside = incomeOutsideW2s(purchases, sales, valueOf);
   const incomeWaits = outside.incomeGap === undefined && outside.missing.length > 0;
-  return { correctBases, ...outside, incomeWaits };
+  return { ...bases, ...outside, incomeWaits };
 }

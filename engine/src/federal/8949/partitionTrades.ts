@@ -1,3 +1,4 @@
+import type { EsppResult } from "../../espp/resolve.js";
 import {
   correctBasisKeyOf,
   isCorrectBasisFact,
@@ -43,25 +44,24 @@ export interface PartitionedTrades {
 
 type FactRow = { key: string; value: unknown; category: string };
 
+type PlanFigures = Pick<EsppResult, "correctBases" | "sharesBoughtNear">;
+
 /* What the taxpayer states about a sale: its basis, its share count, and how many other shares they got. */
 interface StatedAnswers {
   numbers: Map<string, number>;
   /* Every sale on file by its fact key, with its stated share count. */
   sales: Map<string, TradeFactValue>;
   unreadCorrectBases: ReadonlySet<string>;
-  /* What Forms 3922 figure for each sale of plan shares (engine/src/espp/). */
-  planBases: ReadonlyMap<string, number | undefined>;
+  /* What Forms 3922 say of each sale. */
+  plan: PlanFigures;
 }
 
-function statedAnswers(
-  facts: ReadonlyArray<FactRow>,
-  planBases: StatedAnswers["planBases"],
-): StatedAnswers {
+function statedAnswers(facts: ReadonlyArray<FactRow>, plan: PlanFigures): StatedAnswers {
   const stated: StatedAnswers = {
     numbers: new Map(),
     sales: new Map(),
     unreadCorrectBases: new Set(unreadCorrectBases(facts)),
-    planBases,
+    plan,
   };
   for (const { category, key, value } of facts) {
     if (category !== "capital_gains") continue;
@@ -154,9 +154,9 @@ function needsCount(trade: TradeFactValue, box: Form8949Box): boolean {
 export function partitionTrades(
   facts: ReadonlyArray<FactRow>,
   decisionByKey: Map<string, unknown>,
-  planBases: StatedAnswers["planBases"] = new Map(),
+  plan: PlanFigures = { correctBases: new Map(), sharesBoughtNear: new Map() },
 ): PartitionedTrades {
-  const stated = statedAnswers(facts, planBases);
+  const stated = statedAnswers(facts, plan);
   const out: PartitionedTrades = {
     short: [],
     long: [],
@@ -186,11 +186,13 @@ function corrected(
   const correctBasisKey = correctBasisKeyOf(key);
   const unread = stated.unreadCorrectBases.has(correctBasisKey);
   const answer = unread ? undefined : stated.numbers.get(correctBasisKey);
-  const correct = stated.planBases.get(key) ?? answer;
+  const correct = stated.plan.correctBases.get(key) ?? answer;
   const converted = exchangeRateGap(trade) === undefined && !waitsForExchangeRate(trade);
   if (!converted) return { trade };
   if (correct === undefined) {
-    return unread || stated.planBases.has(key) ? { trade, waitsFor: correctBasisKey } : { trade };
+    return unread || stated.plan.correctBases.has(key)
+      ? { trade, waitsFor: correctBasisKey }
+      : { trade };
   }
   const sale = withCorrectBasis(trade, box, correct);
   if (sale.adjustmentGap !== undefined || !isUntestedLoss(trade, box, correct)) {
@@ -198,7 +200,8 @@ function corrected(
   }
   const otherSharesKey = makeOtherSharesFactKey(key);
   const otherShares = stated.numbers.get(otherSharesKey);
-  if (otherShares === undefined || otherShares < 0) {
+  const onForms = stated.plan.sharesBoughtNear.get(key) ?? 0;
+  if (otherShares === undefined || otherShares < onForms) {
     return { trade: sale, waitsFor: otherSharesKey };
   }
   const otherSales = [...stated.sales].filter(([each]) => each !== key).map(([, each]) => each);

@@ -86,7 +86,7 @@ const nameWords = (name: string): string => {
 };
 
 /* Whether box 1a names the company of a Form 3922: "BRIGHTWATER INSTRUMENTS INC COM". */
-const isStockOf = (employerName: string, { trade }: SaleOnFile): boolean =>
+export const isStockOf = (employerName: string, { trade }: SaleOnFile): boolean =>
   nameWords(trade.description).includes(nameWords(employerName));
 
 /*

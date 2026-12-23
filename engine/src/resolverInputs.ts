@@ -42,7 +42,7 @@ export function makeResolverInputs(opts: {
     trades: partitionTrades(
       [...facts, ...documents.rows],
       new Map([...documents.boxes, ...decisionByKey]),
-      espp.correctBases,
+      espp,
     ),
     espp,
   };

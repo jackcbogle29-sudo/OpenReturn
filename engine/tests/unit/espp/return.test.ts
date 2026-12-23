@@ -37,7 +37,9 @@ function evaluate(changes: Record<string, unknown> = {}) {
   const added = Object.entries(changes)
     .filter(([key]) => !known.has(key))
     .map(([key, value]): TaxFactRow => {
-      const category = key.startsWith("other_income.") ? "other" : "capital_gains";
+      const sale = key.startsWith("account.") && typeof value === "object" && value !== null;
+      const added = key.startsWith("other_income.") ? "other" : "capital_gains";
+      const category = sale ? "investment_income" : added;
       return { ...base.facts[0]!, id: `f-${key}`, category, key, value };
     });
   const scenario = evaluateScenario({
@@ -141,6 +143,44 @@ describe("Form 8949", () => {
     expect(run.line(AGI)).toBeUndefined();
     /* The other sale is figured. */
     expect(run.line(`${LONG_ROW}gain_loss`)).toBe(7830);
+  });
+
+  it("other shares fewer than a Form 3922 on file shows are asked again", () => {
+    /* 150 shares bought June 30, 2025; the sale moved to 30 days before, and to 31. */
+    const answered = (dateSold: string, otherShares: number, more = {}) =>
+      evaluate({
+        [MARCH]: { ...sale(MARCH), dateSold },
+        [makeOtherSharesFactKey(MARCH)]: otherShares,
+        ...more,
+      });
+    expect(answered("05/31/25", 0).pending).toEqual([makeOtherSharesFactKey(MARCH)]);
+    expect(answered("05/31/25", 149).pending).toEqual([makeOtherSharesFactKey(MARCH)]);
+    expect(answered("05/30/25", 0).pending).toEqual([]);
+    const partial = answered("05/31/25", 150);
+    expect(partial.pending).toEqual([]);
+    expect(String(partial.line(`${ROW}gain_loss`))).toContain("within 30 days");
+    expect(answered("05/31/25", 350).line(`${ROW}gain_loss`)).toBe(0);
+  });
+
+  it("vested stock of the company is asked again too, and another company's is not", () => {
+    const VESTED = MARCH.replace("bwtr-2025-03-14", "vested");
+    const vested = (description: string) =>
+      evaluate({
+        [VESTED]: {
+          ...sale(MARCH),
+          tradeId: "vested",
+          description,
+          symbol: undefined,
+          cusip: undefined,
+          dateAcquired: "06/15/25",
+          dateSold: "06/15/25",
+          costBasis: 0,
+        },
+        [correctBasisKeyOf(VESTED)]: 14900,
+        [makeOtherSharesFactKey(VESTED)]: 0,
+      }).pending;
+    expect(vested("BRIGHTWATER INSTRUMENTS INC COM")).toEqual([makeOtherSharesFactKey(VESTED)]);
+    expect(vested("TIDEWATER INC")).toEqual([]);
   });
 
   it("a box 1e that the form does not explain waits for a stated basis", () => {
