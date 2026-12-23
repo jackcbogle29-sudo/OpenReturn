@@ -11,6 +11,7 @@ import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
   CA_CAPITAL_LOSS_CARRYOVER_KEY,
   makeCaliforniaBasisFactKey,
+  makeRealEstateSaleFactKey,
   makeTradeFactKey,
   type TradeFactValue,
 } from "../../../../../src/facts/index.js";
@@ -170,6 +171,42 @@ describe("Schedule D (540) when it files", () => {
     expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(
       `unsupported: ${ADJUSTED_SALE_GAP}`,
     );
+  });
+
+  /* Decision schedule-d-ca-1: the federal column (h), with columns (b) and (c) blank. */
+  it("a home sale's row is its federal gain after the exclusion", () => {
+    const mainHome = {
+      ownershipTestMet: true,
+      useTestMet: true,
+      excludedGainOnAnotherHomeWithinTwoYears: false,
+      depreciationAfterMay1997: 0,
+      nonqualifiedUseAfter2008: false,
+    };
+    const home = (change: object) => ({
+      ...numberFact(makeRealEstateSaleFactKey("elm"), 0),
+      value: {
+        description: "12 Elm St, Oakland, CA",
+        dateAcquired: "06/16/2014",
+        dateSold: "07/18/2025",
+        grossProceeds: 900000,
+        basis: 500000,
+        sellingExpenses: 60000,
+        use: "main_home",
+        mainHome,
+        ...change,
+      },
+    });
+    const elmRow = (change: object, more: TaxFactRow[] = []) =>
+      resolve([...base.facts, home(change), ...more]).scheduleDCaFigures?.line1.find(
+        (row) => row.description === "12 Elm St, Oakland, CA",
+      );
+    // 900,000 − 60,000 − 500,000 = 340,000, less 250,000.
+    expect(elmRow({})).toMatchObject({ salesPrice: undefined, basis: undefined, gain: 90000 });
+    expect(elmRow({})?.gap).toBeUndefined();
+    const unknown = { ...mainHome, vacantLandOrRemainderInterest: true };
+    expect(elmRow({ mainHome: unknown })?.gap).toContain("vacant land");
+    const basis = numberFact(makeCaliforniaBasisFactKey("real-estate", "real-estate-elm"), 480000);
+    expect(elmRow({}, [basis])?.gap).toBe(ADJUSTED_SALE_GAP);
   });
 
   it("leaves Schedule CA line 7a columns B and C unsupported with no Schedule D (540)", () => {

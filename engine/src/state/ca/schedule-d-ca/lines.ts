@@ -31,6 +31,13 @@ export interface CaliforniaSale {
   basis: number | undefined;
   /* The sale has a federal Form 8949 column (g) adjustment. */
   adjusted: boolean;
+  /*
+   * A real estate sale with that adjustment: its federal column (h), which is
+   * California's gain or loss too (mustFile.ts, decision schedule-d-ca-1).
+   */
+  federalGainOrLoss?: number;
+  /* Why a real estate sale's gain is not figured (schedule-d/homeExclusion.ts). */
+  saleGap?: string;
   /* A foreign-currency sale with no dollar amounts: why the rate cannot be found (incomeInDollars.ts). */
   rateGap?: string;
   /* A foreign-currency sale that waits for its rate's answer. */
@@ -50,7 +57,7 @@ export interface InstallmentRow {
 
 export interface Line1Row {
   description: string;
-  /* Blank on an FTB 3805E row and on the Schedule D-1 row, which carry only a gain. */
+  /* Blank on a row that carries only a gain or loss: FTB 3805E, Schedule D-1, a real estate sale with an adjustment. */
   salesPrice: number | undefined;
   basis: number | undefined;
   /* Column (d) when (c) is more than (b); column (e) when (b) is more than (c). */
@@ -135,6 +142,7 @@ export interface ScheduleDCaFigures {
  * sale whose rate is asked, a basis not stated): the totals never count it as 0.
  */
 export function line1Row(sale: CaliforniaSale): Line1Row {
+  if (sale.saleGap !== undefined || sale.federalGainOrLoss !== undefined) return netRow(sale);
   const salesPrice = roundDollars(sale.salesPrice);
   const basis = roundDollars(sale.basis);
   const known = salesPrice !== undefined && basis !== undefined;
@@ -146,6 +154,23 @@ export function line1Row(sale: CaliforniaSale): Line1Row {
     gain: known && salesPrice > basis ? salesPrice - basis : undefined,
     gap: sale.rateGap ?? (sale.adjusted ? ADJUSTED_SALE_GAP : undefined),
     waits: !known || sale.waitsForRate === true,
+  };
+}
+
+/*
+ * A real estate sale whose federal gain or loss the exclusion, the selling
+ * expenses or a loss that is not deductible changed: no column holds that
+ * change, so the row prints the gain or loss alone, 0 included.
+ */
+function netRow({ description, federalGainOrLoss: net, saleGap }: CaliforniaSale): Line1Row {
+  return {
+    description,
+    salesPrice: undefined,
+    basis: undefined,
+    loss: net !== undefined && net < 0 ? -net : undefined,
+    gain: net !== undefined && net >= 0 ? net : undefined,
+    gap: saleGap,
+    waits: false,
   };
 }
 
