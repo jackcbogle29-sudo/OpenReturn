@@ -3,10 +3,12 @@ import {
   getEsppPurchases,
   makeEsppPurchaseFactKey,
   makeEsppSalesFactKey,
+  type EsppPurchase,
   type EsppPurchaseFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFactsByKeys } from "../../db/taxFacts";
+import type { Scope } from "../../db/appDb";
+import { listFacts, listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
@@ -42,6 +44,34 @@ function refuseImpossiblePrice({
   throw new Error(
     `Nothing recorded: ${box8 === undefined ? "box 8 is blank and box 5" : "box 8"} is under 85% of box 3, and the law allows no such plan. Read boxes 3, 5 and 8 again; a box 8 left out shows up this way. If the form does print these numbers, tell the user that the employer must correct it.`,
   );
+}
+
+/* Every Form 3922 of the return; one taken back (null) is none. */
+async function formsOnFile(scope: Scope, taxYear: number): Promise<EsppPurchase[]> {
+  const rows = await listFacts(scope, { taxYear, category: "other", limit: 2000 });
+  const keys = getEsppPurchases(rows).map((purchase) => purchase.key);
+  return getEsppPurchases(await listFactsByKeys(scope, taxYear, [...new Set(keys)]));
+}
+
+/*
+ * One purchase recorded under two keys (a date or the name read another way)
+ * counts its shares twice, and the second copy can pass for other shares bought
+ * within 30 days, which takes a loss off the return. Code cannot tell it from
+ * another person's purchase of that day, so the result names it.
+ */
+function maybeSamePurchase(
+  forms: readonly EsppPurchase[],
+  key: string,
+  { box2, box5, box6 }: Pick<EsppPurchaseFactValue, "box2" | "box5" | "box6">,
+): string | undefined {
+  const alike = forms.filter(
+    (each) =>
+      each.key !== key &&
+      each.form.box5 === box5 &&
+      (each.form.box6 === box6 || keyDateOf(each.form.box2) === keyDateOf(box2)),
+  );
+  if (alike.length === 0) return undefined;
+  return `Also on file at this price: ${alike.map((each) => each.key).join(", ")}. When that is this same purchase (a date or the employer's name read another way, or the form uploaded twice), its shares count twice: record null under the wrong one's key with record-tax-facts, category other. When it is another purchase (the other spouse's, for example), leave both.`;
 }
 
 export const form3922Input = z.object({
@@ -84,6 +114,10 @@ export const ingest3922 = createTool({
       .string()
       .optional()
       .describe("Set when this form took the place of one with another number of shares"),
+    maybeSamePurchase: z
+      .string()
+      .optional()
+      .describe("Set when a form on file looks like this same purchase: settle it before going on"),
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
@@ -96,13 +130,19 @@ export const ingest3922 = createTool({
     };
     const slug = slugify(employerSlug || employer.name) || "employer";
     const factKey = makeEsppPurchaseFactKey(slug, keyDateOf(boxes.box2), keyDateOf(boxes.box1));
-    const [before] = getEsppPurchases(await listFactsByKeys(scope, year, [factKey]));
+    const forms = await formsOnFile(scope, year);
+    const before = forms.find((purchase) => purchase.key === factKey);
     const ctx = { scope, userId, filingId, year, sourceNote };
     await recordIngestFact(ctx, "other", factKey, value);
     const replaced =
       before !== undefined && before.form.box6 !== value.box6
         ? `This form replaced one with the same boxes 1 and 2 and ${before.form.box6} shares in box 6. A corrected form does that. When both are real, the other spouse's needs an employerSlug of its own, and one purchase moved in two parts needs one call with box 6 of both added.`
         : undefined;
-    return { factKey, salesKey: makeEsppSalesFactKey(factKey), replaced };
+    return {
+      factKey,
+      salesKey: makeEsppSalesFactKey(factKey),
+      replaced,
+      maybeSamePurchase: maybeSamePurchase(forms, factKey, value),
+    };
   },
 });

@@ -38,7 +38,7 @@ function evaluate(changes: Record<string, unknown> = {}) {
     .filter(([key]) => !known.has(key))
     .map(([key, value]): TaxFactRow => {
       const sale = key.startsWith("account.") && typeof value === "object" && value !== null;
-      const added = key.startsWith("other_income.") ? "other" : "capital_gains";
+      const added = /^(other_income|employer)\./.test(key) ? "other" : "capital_gains";
       const category = sale ? "investment_income" : added;
       return { ...base.facts[0]!, id: `f-${key}`, category, key, value };
     });
@@ -160,6 +160,25 @@ describe("Form 8949", () => {
     expect(partial.pending).toEqual([]);
     expect(String(partial.line(`${ROW}gain_loss`))).toContain("within 30 days");
     expect(answered("05/31/25", 350).line(`${ROW}gain_loss`)).toBe(0);
+  });
+
+  it("one purchase on file twice, the first with a wrong grant date: a null takes it back", () => {
+    /* All 200 shares sold ten days after the purchase; the first form's shares would count as others. */
+    const FORM = keyWith("espp_purchase.2024-12-31");
+    const wrongDate = FORM.replace("granted-2024-07-01", "granted-2024-07-07");
+    const form = base.facts.find((fact) => fact.key === FORM)!.value as object;
+    const twice = (first: unknown) =>
+      evaluate({
+        [MARCH]: { ...sale(MARCH), dateSold: "01/10/25" },
+        [wrongDate]: first,
+        [makeEsppSalesFactKey(wrongDate)]: { sales: [], otherDisposition: false },
+      });
+    const both = twice({ ...form, box1: "07/07/2024" });
+    expect(both.pending).toEqual([makeOtherSharesFactKey(MARCH)]);
+    const takenBack = twice(null);
+    expect(takenBack.pending).toEqual([]);
+    expect(takenBack.line(`${ROW}gain_loss`)).toBe(-1200);
+    expect(takenBack.line(AGI)).toBe(evaluate().line(AGI));
   });
 
   it("vested stock of the company is asked again too, and another company's is not", () => {

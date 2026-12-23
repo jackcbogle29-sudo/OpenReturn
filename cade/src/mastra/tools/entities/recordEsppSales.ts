@@ -54,7 +54,9 @@ export const recordEsppSales = createTool({
     const { scope, userId, filingId } = await requireUserContext(context);
     const { year, purchaseKey, sales, otherDisposition, sourceNote } = input;
     const keys = [purchaseKey, ...sales.map((sale) => sale.tradeKey)];
-    const onFile = new Set((await listFactsByKeys(scope, year, keys)).map((fact) => fact.key));
+    /* A null is a form taken back. */
+    const facts = (await listFactsByKeys(scope, year, keys)).filter((fact) => fact.value !== null);
+    const onFile = new Set(facts.map((fact) => fact.key));
     const unknown = keys.filter((key) => !onFile.has(key));
     if (unknown.length > 0) {
       throw new Error(

@@ -257,6 +257,16 @@ describe("an answer that does not fit the documents is asked again", () => {
     );
   });
 
+  it("a form taken back (null) asks nothing, and its answers count for nothing", () => {
+    const none = { key: JUNE_KEY, category: "other", value: null };
+    const changesNothing = { missing: [], incomeWaits: false, unreportedIncome: 0 };
+    expect(resolveEspp([none])).toMatchObject(changesNothing);
+    const answers = [answer(JUNE_KEY, sold("september", 300)), inW2(500)];
+    const withAnswers = resolveEspp([none, trade(septemberSale), ...answers]);
+    expect(withAnswers).toMatchObject(changesNothing);
+    expect(withAnswers.correctBases.size).toBe(0);
+  });
+
   it("a sale that is not on file, and more shares than box 6", () => {
     expect(june({ answer: sold("missing", 300) })).toMatchObject(SALES_ASKED);
     expect(june({ form: { box6: 299 } })).toMatchObject(SALES_ASKED);

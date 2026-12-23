@@ -26,8 +26,13 @@ const { store } = vi.hoisted(() => ({ store: [] as Row[] }));
 
 vi.mock("../../../../src/mastra/db/taxFacts", () => ({
   recordFact: async (_scope: unknown, fact: Row) => void store.push(fact),
+  listFacts: async (_scope: unknown, { category }: { category: string }) =>
+    store.filter((row) => row.category === category).reverse(),
+  /* The newest row of each key. */
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
-    store.filter((row) => keys.includes(row.key)),
+    [...new Map(store.map((row) => [row.key, row])).values()].filter((row) =>
+      keys.includes(row.key),
+    ),
 }));
 vi.mock("../../../../src/mastra/tools/core/userContext", () => ({
   requireUserContext: async () => ({
@@ -101,6 +106,24 @@ describe("ingest-3922", () => {
     expect(await replaced(150)).toContain("400 shares");
   });
 
+  it("names an earlier form that looks like the same purchase, until it is taken back", async () => {
+    const alike = async (changes: object) =>
+      (await run<{ maybeSamePurchase?: string }>(ingest3922, { ...FORM, ...changes }))
+        .maybeSamePurchase;
+    expect(await alike({})).toBeUndefined();
+    /* The same boxes again, and another purchase: another day, price and number of shares. */
+    expect(await alike({})).toBeUndefined();
+    expect(await alike({ box2: "12/31/2023", box5: 39, box6: 150 })).toBeUndefined();
+
+    expect(await alike({ box1: "01/08/2023" })).toContain(PURCHASE);
+    expect(await alike({ employer: { name: "Brightwater Instruments" } })).toContain(PURCHASE);
+    expect(await alike({ box2: "06/03/2023" })).toContain(PURCHASE);
+    expect(await alike({ box1: "01/08/2023", box6: 401 })).toContain(PURCHASE);
+
+    store.push({ key: PURCHASE, category: "other", value: null });
+    expect(await alike({ box1: "01/08/2023" })).not.toContain(PURCHASE);
+  });
+
   it("takes every box of the engine's fact, and refuses a date of another shape or on no calendar", () => {
     const boxes: Record<
       Exclude<keyof EsppPurchaseFactValue, "employerName" | "employerTin">,
@@ -139,6 +162,9 @@ describe("record-espp-sales", () => {
       "nothing",
     );
     expect(store).toHaveLength(1);
+    store.push({ key: PURCHASE, category: "other", value: null });
+    const none = { ...answer, sales: [] };
+    await expect(run(recordEsppSales, none)).rejects.toThrow(PURCHASE);
   });
 
   it("records the answer in the shape the engine reads", async () => {

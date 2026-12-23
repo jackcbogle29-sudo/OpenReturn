@@ -47,14 +47,17 @@ export function isEsppPurchaseFact(fact: Pick<TaxFactRow, "key" | "category">): 
   return fact.category === ESPP_CATEGORY && ESPP_KEY_RE.test(fact.key);
 }
 
+/* A null takes back a form recorded by mistake: a fact is replaced, never deleted. */
 export function getEsppPurchases(
   facts: ReadonlyArray<Pick<TaxFactRow, "key" | "category" | "value">>,
 ): EsppPurchase[] {
-  return facts.filter(isEsppPurchaseFact).map((fact) => ({
-    key: fact.key,
-    employerSlug: ESPP_KEY_RE.exec(fact.key)![1]!,
-    form: fact.value as EsppPurchaseFactValue,
-  }));
+  return facts
+    .filter((fact) => isEsppPurchaseFact(fact) && fact.value !== null)
+    .map((fact) => ({
+      key: fact.key,
+      employerSlug: ESPP_KEY_RE.exec(fact.key)![1]!,
+      form: fact.value as EsppPurchaseFactValue,
+    }));
 }
 
 /* What happened in the tax year to the shares of one Form 3922. */
