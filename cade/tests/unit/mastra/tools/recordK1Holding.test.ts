@@ -168,7 +168,8 @@ describe("the sale of an interest with no Form 1099-B", () => {
       owner: "taxpayer",
       materiallyParticipated: true,
       carriedLosses: {},
-      partnershipBasisAtStart: 5500,
+      /* With the 5,000 in box 1: the 5,500 of the two purchases. */
+      partnershipBasisAtStart: 500,
       capitalContributions: 0,
       disposedOfEntirely: true,
       paidOverTime: false,
@@ -222,6 +223,17 @@ describe("the sale of an interest with no Form 1099-B", () => {
       description: "Stock of Amador Partners LP",
       quantity: 40,
     });
+  });
+
+  it("asks which basis is right when the K-1 gives another one", async () => {
+    putFund(undefined, { finalK1: true });
+    const { openQuestions } = await sell([long]);
+    expect(openQuestions).toEqual([
+      expect.objectContaining({
+        question: expect.stringContaining("a tax basis of $4,000"),
+        record: expect.stringMatching(/^record-k1-holding: interestSales or brokerSales/),
+      }),
+    ]);
   });
 
   /* A broker's row: units bought for 45,000 and sold for 34,000. */

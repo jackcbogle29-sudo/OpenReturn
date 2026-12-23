@@ -177,3 +177,59 @@ describe("a K-1 recorded for the wrong form", () => {
     expect(await line("2b")).toBe(12000);
   });
 });
+
+/*
+ * All units of a publicly traded partnership, bought for 45,000 and sold through
+ * a broker for 34,000. Basis: 21,500 on January 1 less this year's loss of 1,500
+ * = 20,000, so the gain is 14,000, and the sale releases both losses:
+ * 420,000 + 14,000 - 1,500 - 6,000 = 426,500. With the broker's basis it was a
+ * loss of 11,000.
+ */
+describe("a broker's sale of a partnership interest", () => {
+  it("is figured with the owner's tax basis", async () => {
+    const units = "account.apex.trades.plt-2025-06-30";
+    const put = (key: string, category: string, value: object) =>
+      store.facts.unshift({ key, category, value } as never);
+    put("employer.acme", "wages", {
+      owner: "taxpayer",
+      employerName: "Acme",
+      employerEin: "00-0004101",
+      box1: 420000,
+    });
+    put(units, "investment_income", {
+      tradeId: "plt-2025-06-30",
+      description: "PIPELINE LP",
+      dateAcquired: "03/01/20",
+      dateSold: "06/30/25",
+      quantity: 100,
+      proceeds: 34000,
+      costBasis: 45000,
+    });
+    decide({
+      "decisions.scope.filing_status": "single",
+      "decisions.trade.plt-2025-06-30.form_8949_box": "partII.boxE",
+    });
+    const { entityId } = await ingest({
+      form: "1065",
+      entityName: "Pipeline LP",
+      entityEin: "00-4445558",
+      finalK1: true,
+      partnership: { ...partnership, publiclyTraded: true },
+      boxes: [{ box: "1", amount: -1500 }],
+    });
+    const { openQuestions, notHandled } = await answer({
+      entityId,
+      owner: "taxpayer",
+      materiallyParticipated: false,
+      allInvestmentAtRisk: true,
+      partnershipBasisAtStart: 21500,
+      capitalContributions: 0,
+      carriedLosses: { passive: 6000 },
+      disposedOfEntirely: true,
+      brokerSales: [{ saleKey: units, taxBasis: 20000 }],
+    });
+    expect({ openQuestions, notHandled }).toEqual({ openQuestions: [], notHandled: [] });
+    expect(await line("7a")).toBe(14000);
+    expect(await line("11a")).toBe(426500);
+  });
+});
