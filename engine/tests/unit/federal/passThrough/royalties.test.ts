@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import {
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
   INVESTMENT_INTEREST_KEYS,
+  makeInterestFactKey,
   makeMiscIncomeFactKey,
   makeRentalFactKey,
   RENTAL_KEYS,
@@ -122,6 +123,22 @@ describe("a partnership's box 7 with code I (example B)", () => {
     expect(run.value("form-8960", "0.line.17")).toBe(152);
     expect(run.files("form-8582")).toBe(false);
     expect(run.files("form-8995")).toBe(false);
+  });
+
+  it("code I limits the interest deduction that the interest income alone would allow", () => {
+    // Interest of 3,000 is above the 2,900 paid, but 3,000 less 2,000 of code I leaves 1,000.
+    const run = evaluateK1s(
+      [
+        ...limitedPartner([EXPENSES]),
+        row("investment_income", makeInterestFactKey("bank"), { payerName: "Bank", box1: 3000 }),
+        ...investing.filter(({ key }) => key !== INVESTMENT_INTEREST_KEYS.expensePaid),
+        row("investment_income", INVESTMENT_INTEREST_KEYS.expensePaid, 2900),
+      ],
+      itemized,
+    );
+    expect(run.value("form-4952", "0.line.5_investment_expenses")).toBe(2000);
+    expect(run.value("form-4952", "0.line.8_investment_interest_deduction")).toBe(1000);
+    expect(run.value("schedule-a", "0.line.9_investment_interest")).toBe(1000);
   });
 
   it("the basis limit cuts code I before line 19", () => {

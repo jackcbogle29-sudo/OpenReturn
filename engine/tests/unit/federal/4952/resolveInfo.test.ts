@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   INVESTMENT_INTEREST_KEYS,
   makeInterestFactKey,
+  makeRentalFactKey,
   makeSavingsBondCashedFactKey,
   makeSavingsBondExpenseFactKey,
 } from "../../../../src/facts/index.js";
@@ -57,6 +58,29 @@ describe("resolve4952Info", () => {
       answer(INVESTMENT_INTEREST_KEYS.investmentExpenses, 0),
     ]);
     expect(info.mustFile?.["form-4952"]?.value).toBe(true);
+  });
+
+  it("files with a royalty's expenses, which are investment expenses", () => {
+    const royalty = (other: number): Fact => ({
+      key: makeRentalFactKey("patent"),
+      category: "rental",
+      value: {
+        propertyType: "royalties",
+        royaltyActivity: "portfolio",
+        royaltiesReceived: 200,
+        expenses: { other },
+      },
+    });
+    const files = (other: number) =>
+      resolve([
+        interest,
+        royalty(other),
+        expense,
+        answer(INVESTMENT_INTEREST_KEYS.disallowedCarryover, 0),
+        answer(INVESTMENT_INTEREST_KEYS.investmentExpenses, 0),
+      ]).mustFile?.["form-4952"]?.value;
+    expect(files(40)).toBe(true);
+    expect(files(0)).toBe(false);
   });
 
   it("does not file with no expense and no carryover", () => {

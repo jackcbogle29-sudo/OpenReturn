@@ -56,6 +56,8 @@ const answersToAsk = (
  * the exclusion itself needs modified AGI, which a resolver cannot see. Filing
  * when the exception holds changes no amount (line 8 is then all of line 3). The exception needs both answers: while one is missing, the form
  * files and asks for it, so the engine never takes an unanswered question for 0.
+ * A royalty's expenses, a K-1's too, are investment expenses (line 5), so the
+ * exception needs that there are none.
  */
 export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   const answers = {
@@ -77,8 +79,10 @@ export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   const qualifiedDividends = sumInvestmentBox(inputs, "box1b", isDividendFactKey);
   const expense = sum(answers.expensePaid, answers.disallowedCarryover);
   const hasExpense = (answers.expensePaid ?? 0) > 0 || (answers.disallowedCarryover ?? 0) > 0;
+  const royaltyExpenses = royaltyInvestmentExpenses(inputs);
   const exception =
     answers.investmentExpenses === 0 &&
+    royaltyExpenses.amount === 0 &&
     answers.disallowedCarryover === 0 &&
     sum(interest, ordinaryDividends, -qualifiedDividends) > expense;
   const resolution = resolveMustFile(inputs.decisionByKey, {
@@ -96,7 +100,6 @@ export function resolve4952Info(inputs: ResolverInputs): Form4952FilingInfo {
   });
   const files = resolution.value === true;
   const otherIncome = otherInvestmentIncome(inputs);
-  const royaltyExpenses = royaltyInvestmentExpenses(inputs);
   return {
     mustFile: { "form-4952": resolution },
     /* Every line the taxpayer states is asked while the form files; 0 is an answer. */
