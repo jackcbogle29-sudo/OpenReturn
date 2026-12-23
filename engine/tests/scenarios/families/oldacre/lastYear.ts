@@ -14,7 +14,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "form.investment.mossgate-credit-union.interest_fell",
       why: "Two accounts paid $2,905 in 2024, and the one form that is in shows $402. The second account may have a form of its own.",
       answer: {
-        says: "Lorna's certificate matured on December 30, 2024. We took the $51,000 out for a new roof, and it paid nothing in 2025.",
+        says: "Lorna's certificate matured on December 30, 2024. We took the $51,000 out for a new kitchen, and it paid nothing in 2025.",
         outcome: "expected_change",
       },
     },
