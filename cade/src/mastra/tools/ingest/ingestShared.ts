@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
-import { recordFact } from "../../db/taxFacts";
+import { recordFact, recordFacts, type TaxFactRow } from "../../db/taxFacts";
 import { requireUserContext } from "../core/userContext";
 
 export interface IngestCtx {
@@ -27,6 +27,24 @@ export async function recordIngestFact(
     value,
     sourceNote: ctx.sourceNote,
   });
+}
+
+/* The facts of one form or one answer: every one is stored, or none. */
+export async function recordIngestRows(
+  { scope, year, ...fields }: IngestCtx,
+  rows: ReadonlyArray<Pick<TaxFactRow, "category" | "key" | "value">>,
+): Promise<void> {
+  await recordFacts(
+    scope,
+    rows.map(({ category, key, value }) => ({
+      ...fields,
+      id: crypto.randomUUID(),
+      taxYear: year,
+      category,
+      key,
+      value,
+    })),
+  );
 }
 
 export const AddressSchema = z.object({

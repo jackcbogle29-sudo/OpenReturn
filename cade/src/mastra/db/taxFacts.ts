@@ -113,6 +113,12 @@ export async function listFacts(
   return res.rows.map(rowToFact);
 }
 
+/* The newest row of each key: tax_facts is append-only, and listFacts gives the newest first. */
+export function newestFacts(rows: readonly TaxFactRow[]): TaxFactRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(row.key) && seen.add(row.key));
+}
+
 export async function listFactsByKeys(
   scope: Scope,
   taxYear: number,
@@ -127,14 +133,7 @@ export async function listFactsByKeys(
           ORDER BY created_at DESC`,
     args: [scope.filingId, taxYear, ...keys],
   });
-  // tax_facts is append-only; collapse to the latest row per fact_key.
-  const latest = new Map<string, TaxFactRow>();
-  for (const row of res.rows) {
-    const key = asStr(row.fact_key);
-    if (latest.has(key)) continue;
-    latest.set(key, rowToFact(row));
-  }
-  return Array.from(latest.values());
+  return newestFacts(res.rows.map(rowToFact));
 }
 
 export interface OpenQuestion {
