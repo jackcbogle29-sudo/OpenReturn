@@ -136,6 +136,8 @@ type RouteTable = Partial<Record<ItemType, Route>>;
 /* The comment over each entry is the corpus block that sends the item there. */
 const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
   "1120-S": {
+    // irs-1120sk1-inst-2025::sec::box-17-other-information::b16: "as an item of information, on Schedule E ... line 42"
+    gross_farming_fishing_income: "schedule_e_line_42",
     // irs-1120sk1-inst-2025::sec::income-loss::b01
     ordinary_business_income: "schedule_e_part_ii",
     // irs-1120sk1-inst-2025::sec::box-2-net-rental-real-estate-income-loss::b02
@@ -310,6 +312,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     nondeductible_portfolio_deduction: "no_line",
   },
   "1041": {
+    // irs-1041k1-inst-2025::sec::box-14-other-information::b02: "on Schedule E ... line 42"
+    gross_farming_fishing_income: "schedule_e_line_42",
     // irs-1041k1-inst-2025::sec::box-1-interest-income::b01
     interest: "interest_list",
     // irs-1041k1-inst-2025::sec::box-2a-ordinary-dividends::b01

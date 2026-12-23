@@ -128,6 +128,25 @@ export function negativeRoyaltyReason(entity: PassThroughEntity): string | undef
   return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0; Schedule E line 4 takes no negative royalty, and the engine does not place it.`;
 }
 
+/*
+ * A capital loss in box 3 or 4a of a trust's or an estate's K-1: only an ended one
+ * passes a capital loss on, in box 11 codes C and D ("Upon termination of the trust
+ * or decedent’s estate, the beneficiary succeeding to the property is allowed to
+ * deduct any unused capital loss carryover under section 1212",
+ * irs-1041k1-inst-2025::sec::box-11-codes-c-and-d-unused-capital-loss::b01). So the
+ * amount is a misread sign or the trustee's error.
+ */
+const isTrustCapitalLoss = (entity: PassThroughEntity, item: PassThroughItem): boolean =>
+  entity.form === "1041" &&
+  (item.type === "net_short_term_capital_gain" || item.type === "net_long_term_capital_gain") &&
+  (item.amount ?? 0) < 0;
+
+function trustCapitalLossReason(entity: PassThroughEntity): string | undefined {
+  const losses = entity.items.filter((item) => isTrustCapitalLoss(entity, item));
+  if (losses.length === 0) return undefined;
+  return `${entityTitle(entity)}: ${losses.map(describeItem).join(", ")} is below 0. A trust or an estate passes on a capital loss only in its last year, in box 11 codes C and D: check the K-1, or ask the trustee.`;
+}
+
 /* A section 1231 amount whose activity nobody can tell: passive or not decides its lines (activityType.ts). */
 function section1231Reason(entity: PassThroughEntity): string | undefined {
   const carried = [...entity.priorYearItems, ...carriedAtRiskItems(entity)];
@@ -216,6 +235,7 @@ export function routeEntities(
       depletionReason(entity),
       scheduleK3Reason(entity),
       partIIILossReason(entity),
+      trustCapitalLossReason(entity),
       conversionLossReason(entity),
       negativeRoyaltyReason(entity),
       section1231Reason(entity),
@@ -226,7 +246,8 @@ export function routeEntities(
     if (limited.kind === "unsupported" || reasons.length > 0) {
       // A K-1 reported differently on Form 8082 sends no printed amount to a line.
       const kept = entity.reportedDifferently === undefined ? allowed : [];
-      return { entity, kind: "unsupported", reasons, allowed: kept };
+      const sent = kept.filter((item) => !isTrustCapitalLoss(entity, item));
+      return { entity, kind: "unsupported", reasons, allowed: sent };
     }
     if (limited.kind === "waiting") {
       const k3Keys = scheduleK3Unread(entity) ? [entity.key] : [];

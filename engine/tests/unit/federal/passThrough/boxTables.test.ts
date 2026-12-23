@@ -241,6 +241,7 @@ describe("the box tables", () => {
       "1120-S box 17 code AB (excess_business_interest_income)",
       "1120-S box 17 code AC (gross_receipts_448c)",
       "1120-S box 17 code AJ (information_only)",
+      "1120-S box 17 code AN (gross_farming_fishing_income)",
       "1065 box 1 (ordinary_business_income)",
       "1065 box 2 (net_rental_real_estate_income)",
       "1065 box 3 (other_net_rental_income)",
@@ -330,6 +331,7 @@ describe("the box tables", () => {
       "1041 box 14 code A (tax_exempt_interest)",
       "1041 box 14 code B (foreign_tax_paid)",
       "1041 box 14 code E (investment_income)",
+      "1041 box 14 code F (gross_farming_fishing_income)",
       "1041 box 14 code H (net_investment_income)",
       "1041 box 14 code I (section_199a_information)",
     ]);
