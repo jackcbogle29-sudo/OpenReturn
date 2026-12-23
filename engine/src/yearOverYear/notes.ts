@@ -1,7 +1,16 @@
 /* Changes that the law or a fact on file explains: shown, never asked. */
 
-import { ageAtYearEnd, getDependentFacts } from "../facts/index.js";
+import {
+  ageAtYearEnd,
+  COMMUNITY_PROPERTY_KEYS,
+  getCommunityPropertyItemFacts,
+  getDependentFacts,
+  SPOUSE_KEYS,
+} from "../facts/index.js";
+import { COMMUNITY_PROPERTY_STATES } from "../federal/8958/lines.js";
 import { roundToPlaces, sum } from "../money.js";
+import { dividesPayments, filersOf } from "../worksheets/priorYear/index.js";
+import { isCalifornia } from "./household.js";
 import { yearOverYearSlug } from "./payerNames.js";
 import { dollars, type Note } from "./types.js";
 import type { LastYear, ThisYear } from "./views.js";
@@ -38,6 +47,35 @@ function turned17({ form1040, year }: LastYear, now: ThisYear): Note[] {
       id: `note.child_turned_17.${yearOverYearSlug("person", `${firstName} ${lastName}`)}`,
       text: `${firstName} turned 17 in ${year + 1}: the child tax credit becomes the $500 credit for other dependents.`,
     }));
+}
+
+/*
+ * "Each spouse ... is taxed on half the community income for the part of the year before
+ * the community ends" (irs-pub-555-2025::sec::end-of-the-community::b03). No fact holds
+ * that day: Form 8958 takes each item with its community part figured already, so this is
+ * for the CPA and not a question. Spouses who lived apart all year report their own pay
+ * (irs-pub-555-2025::sec::community-property-laws::b04).
+ */
+function communityEnded(last: LastYear, { scenario, fact }: ThisYear): Note[] {
+  const { facts, filingInfo } = scenario;
+  const state = last.state || (filingInfo.homeAddressState ?? "").trim().toUpperCase();
+  const inCalifornia = isCalifornia(state);
+  const isKnown =
+    getCommunityPropertyItemFacts(facts).length > 0 ||
+    [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules, SPOUSE_KEYS.livedApartAllYear].some(
+      (key) => fact(key) === true,
+    );
+  if (!dividesPayments(filersOf(last.form1040, filingInfo)) || isKnown) return [];
+  if (!inCalifornia && !COMMUNITY_PROPERTY_STATES.has(state)) return [];
+  const [where, ends] = inCalifornia
+    ? ["California", "on the day the two separated for good"]
+    : [state, "when the state's law says, at the latest with the divorce"];
+  const text =
+    `The ${last.year} return was joint, one of the two is not on this one, and ${where} is a ` +
+    `community property state: each is taxed on half of what both earned until the community ended ` +
+    `(Form 8958). It ends ${ends}. That day is not on file, so ask for it: one before ` +
+    `${last.year + 1} changes little here.`;
+  return [{ id: "note.community_property", text }];
 }
 
 /* A smaller change needs no explanation. */
@@ -83,6 +121,7 @@ export function explainedChanges(
   const text = `The ${last.year} return was joint and one of the two is not on this one, so the lines are not compared.`;
   return [
     ...(isSplitYear ? [{ id: "note.status", text }] : []),
+    ...communityEnded(last, now),
     ...(useLines ? deductionMethod(last, now) : []),
     ...turned17(last, now),
     ...(useLines ? result(last, now) : []),

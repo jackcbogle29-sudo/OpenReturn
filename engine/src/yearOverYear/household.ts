@@ -73,7 +73,7 @@ function dependentsGone(last: LastYear, now: ThisYear): Change[] {
     });
 }
 
-const isCalifornia = (state: string): boolean => /^CA(LIFORNIA)?$/.test(state);
+export const isCalifornia = (state: string): boolean => /^CA(LIFORNIA)?$/.test(state);
 
 /*
  * Last year's return was filed early this year, so its address was still the

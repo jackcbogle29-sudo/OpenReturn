@@ -4,6 +4,7 @@ export {
 } from "./capitalLossCarryover.js";
 export { amountInWords, amountOf, nameOfAmount } from "./carriedAmounts.js";
 export {
+  dividesPayments,
   filersChange,
   filersOf,
   formerSpouse,
