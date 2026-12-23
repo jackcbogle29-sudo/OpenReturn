@@ -85,7 +85,7 @@ const FAMILIES_OF_FORMS = [
   "rental",
   "business",
 ] as const;
-const HOUSEHOLD = ["state", "home", "joint_split"];
+const HOUSEHOLD = ["state", "home", "joint_split", "employee", "foreign_accounts", "marketplace"];
 const NOTES = ["job_change", "small_source", "deduction_method", "result", "status"];
 
 /* The names that an id may end in: a payer's or a person's, as the check writes them. */
@@ -139,8 +139,11 @@ function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): strin
     ...late
       .filter(({ thisYear }) => !thisYear)
       .map(({ id, form }) => `${id}-${form} is late, and has no 2025 document to arrive`),
-    ...(isLate && !outcomes.has("document_arrives")
-      ? ["a document is late: lastYear.ts needs its question, with the outcome document_arrives"]
+    /* One question can bring an amount and the form that goes with it. */
+    ...(isLate && !outcomes.has("document_arrives") && !outcomes.has("new_fact")
+      ? [
+          "a document is late: lastYear.ts needs its question, with the outcome document_arrives, or new_fact when an answer brings it",
+        ]
       : []),
     ...(!isLate && outcomes.has("document_arrives")
       ? ["lastYear.ts has the outcome document_arrives, and no 2025 document is late"]

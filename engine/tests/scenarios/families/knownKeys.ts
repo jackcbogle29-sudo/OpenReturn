@@ -26,10 +26,15 @@ function factKeys(): string[] {
 
 /* A key also stands in the code that reads it: "use_tax.owed_amount", `decisions.x.${id}`. */
 const KEYS = /["`]([a-z][a-z0-9_]*(?:\.(?:[A-Za-z0-9_-]|\$\{[^}]*\})+)+\.?)["`]/g;
-const keysOf = (code: string): string[] =>
-  [...code.matchAll(KEYS)].map(([, key = ""]) =>
+/* A part of a key that has a name in the file: const LTC_KEY_MIDDLE = "ltc_benefits". */
+const NAMED_PART = /const ([A-Z0-9_]+) = "([^"]*)"/g;
+function keysOf(code: string): string[] {
+  const parts = new Map([...code.matchAll(NAMED_PART)].map(([, name = "", text]) => [name, text]));
+  const spelled = code.replace(/\$\{([A-Z0-9_]+)\}/g, (all, name) => parts.get(name) ?? all);
+  return [...spelled.matchAll(KEYS)].map(([, key = ""]) =>
     key.replace(/\$\{[^}]*\}/g, ANY).replace(/\.$/, `.${ANY}`),
   );
+}
 
 /* The engine's code, by its path from src. */
 const codeFiles = (folder: string): Array<[file: string, code: string]> =>

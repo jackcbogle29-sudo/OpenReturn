@@ -14,6 +14,7 @@ import {
   expectedProblems,
   filedProblems,
   pendingProblems,
+  unaskedProblems,
 } from "./checkResult.js";
 import type { FamilyScenario } from "./family.js";
 
@@ -24,6 +25,7 @@ async function problemsOf(name: string): Promise<string[]> {
     ...recipeProblems(scenario),
     ...lastYearProblems(scenario.family),
     ...pendingProblems(scenario, results),
+    ...unaskedProblems(scenario, results),
     ...expectedProblems(scenario),
     ...filedProblems(scenario, results),
     ...askedProblems(scenario, results),
