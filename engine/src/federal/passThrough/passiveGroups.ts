@@ -72,9 +72,9 @@ const FORMER_PASSIVE_GAP =
 
 /*
  * The carried passive loss of each activity. With one passive activity the
- * holding's amount is its own; with more, last year's Form 8582 has a row for
- * each, and the holding splits the amount (passiveByItem). Waiting while the
- * split is missing or does not add up to the amount.
+ * holding's amount is its own; with more, or with none that has an amount this
+ * year, last year's Form 8582 says whose it is, and the holding splits the
+ * amount (passiveByItem). Waiting while the split is missing or does not add up.
  */
 function carriedByActivity(
   entity: PassThroughEntity,
@@ -84,9 +84,8 @@ function carriedByActivity(
   const split = entity.holding?.carriedLosses?.passiveByItem;
   if (split === undefined && total === 0) return new Map();
   if (split === undefined && passiveTypes.length === 1) return new Map([[passiveTypes[0], total]]);
-  if (split === undefined && passiveTypes.length === 0) {
-    return unsupportedFor(entity, [], FORMER_PASSIVE_GAP);
-  }
+  const formerPassive = passiveTypes.length === 0 && businessIsPassive(entity.holding) === false;
+  if (split === undefined && formerPassive) return unsupportedFor(entity, [], FORMER_PASSIVE_GAP);
   if (split === undefined || roundDollars(sum(...Object.values(split))) !== total) {
     return { kind: "waiting", factKeys: [entity.holdingKey] };
   }

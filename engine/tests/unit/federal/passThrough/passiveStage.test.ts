@@ -171,6 +171,18 @@ describe("a K-1 with a business and a rental", () => {
     ]);
   });
 
+  it("asks whose the carried loss is with nothing in boxes 1 to 3 this year", () => {
+    const interest = [{ box: "5", amount: 100 }];
+    const quiet = (answers: K1HoldingFactValue) =>
+      result(stage(entityOf("1065", interest, answers)));
+    expect(quiet({ carriedLosses: { passive: 1000 } })).toEqual(["k1.holding.sedge"]);
+    const split = { passive: 1000, passiveByItem: { otherNetRentalLoss: 1000 } };
+    expect(quiet({ carriedLosses: split })).toEqual([[100], [-1000]]);
+    // A business the owner works in now: a former passive activity.
+    const former = { materiallyParticipated: true, carriedLosses: { passive: 1000 } };
+    expect(quiet(former)).toContain("former passive activity");
+  });
+
   it("is a gap when the interest is sold at a gain: the K-1 does not split it", () => {
     const sold = { disposedOfEntirely: true, gainOnDisposition: 500 };
     expect(result(stage(entityOf("1065", boxes, sold)))).toContain("does not say how much to each");
