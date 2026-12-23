@@ -14,7 +14,8 @@ import {
   type K1HoldingFactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
-import { evaluateScenario } from "../../../../src/index.js";
+import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
+import { k1OpenQuestions } from "../../../../src/k1Questions/index.js";
 import { decisionRow } from "../../../helpers/fixtureBuilders.js";
 import { fundK1, rymaW2 } from "../../../scenarios/synthetic/ryma/facts.js";
 import { rymaScenario as base } from "../../../scenarios/synthetic/ryma/index.js";
@@ -89,12 +90,13 @@ export function fundReturn(given: FundCase) {
       }),
     ),
   ];
-  const { forms } = evaluateScenario({
+  const result = evaluateScenario({
     filing: { id: "fund-return", taxYear: base.taxYear },
     facts: [...kept, ...changed],
     decisions,
     authEmail: null,
   });
+  const { forms } = result;
   const cell = (id: string) =>
     forms.get(id.slice(0, id.indexOf(".")))?.fields.find((field) => field.fieldId === id)?.result;
   return {
@@ -111,5 +113,13 @@ export function fundReturn(given: FundCase) {
       return mustFile?.ok === true && mustFile.value === true;
     },
     missing: (formId: string) => forms.get(formId)?.missingInputs ?? [],
+    /* The K-1 answers that Cade asks for, by field. */
+    asked: () => {
+      const { filingInfo, facts } = result;
+      const { pendingFacts } = pendingInputs(result);
+      return k1OpenQuestions({ filingInfo, facts, pendingFacts }).flatMap(({ questions }) =>
+        questions.flatMap(({ fields }) => fields as string[]),
+      );
+    },
   };
 }
