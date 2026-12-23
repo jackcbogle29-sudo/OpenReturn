@@ -1,9 +1,16 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey } from "@openreturn/engine/facts";
+import { isAttachmentFactKey, isEstimatedTaxPaymentFactKey } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
+import {
+  listFacts,
+  listFactsByKeys,
+  listOpenQuestions,
+  recordFacts,
+  resolveQuestion,
+} from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
+import { estimatedTaxRefusal, replacedPaymentRefusals } from "./estimatedTaxFacts";
 import { requireUserContext } from "./userContext";
 
 export const CATEGORIES = [
@@ -62,6 +69,10 @@ const SSN_KEYS = new Set([
 const isBadSsnFact = (fact: z.infer<typeof factInput>) =>
   SSN_KEYS.has(fact.key) && ssnOf(String(fact.value)) === undefined;
 
+function throwIfRefused(refusals: readonly string[]): void {
+  if (refusals.length > 0) throw new Error(`Nothing was recorded. ${refusals.join(" ")}`);
+}
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -81,6 +92,13 @@ export const recordTaxFacts = createTool({
         `record-tax-facts takes 1 to ${MAX_FACTS_PER_CALL} facts; got ${facts.length}. Nothing was recorded. Split the facts into calls of ${MAX_FACTS_PER_CALL} or fewer.`,
       );
     }
+    const keys = facts.map((fact) => fact.key);
+    const repeated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    if (repeated.length > 0) {
+      throw new Error(
+        `${[...new Set(repeated)].join(", ")} is in this call twice. Nothing was recorded. A key holds one value: give a second item a key of its own.`,
+      );
+    }
     const badSsnKeys = facts.filter(isBadSsnFact).map((fact) => fact.key);
     if (badSsnKeys.length > 0) {
       throw new Error(
@@ -94,7 +112,14 @@ export const recordTaxFacts = createTool({
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
       );
     }
+    throwIfRefused(facts.flatMap((fact) => estimatedTaxRefusal(fact) ?? []));
     const { scope, userId, filingId } = await requireUserContext(context);
+    const heldPayments = await listFactsByKeys(
+      scope,
+      year,
+      keys.filter(isEstimatedTaxPaymentFactKey),
+    );
+    throwIfRefused(replacedPaymentRefusals(facts, heldPayments));
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,
