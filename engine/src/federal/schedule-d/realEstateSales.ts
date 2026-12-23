@@ -38,7 +38,12 @@ import {
   peopleWhoExclude,
   type HomeExclusion,
 } from "./homeExclusion.js";
-import { namesForm, proceedsOf, type SaleProceeds } from "./realEstateProceeds.js";
+import {
+  namesForm,
+  proceedsOf,
+  salesAndExchanges,
+  type SaleProceeds,
+} from "./realEstateProceeds.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -105,11 +110,11 @@ function datesFit(sale: RealEstateSaleFactValue): boolean {
 function figure(
   { key, value: sale }: FactRow,
   forms: ReadonlyMap<string, Form1099SFactValue>,
-  facts: ReadonlyArray<FactRow>,
+  sales: readonly FactRow[],
   joint: boolean,
 ): FiguredSale | undefined {
   if (!isRealEstateSale(sale) || !datesFit(sale)) return undefined;
-  const proceeds = proceedsOf(key, sale, forms, facts);
+  const proceeds = proceedsOf(key, sale, forms, sales);
   if (proceeds === undefined) return undefined;
   const gain = sum(proceeds.gross, -(sale.sellingExpenses ?? 0), -sale.basis);
   const home = homeOf(sale);
@@ -285,7 +290,7 @@ function addSale(out: RealEstateSales, figured: FiguredSale, joint: boolean): vo
 
 /*
  * Every sale's rows. A sale fact that lacks an answer waits on its own key, and
- * a Form 1099-S that no fact names waits for its sale (realEstateSaleKeyForForm),
+ * a Form 1099-S that no sale names waits for its sale (realEstateSaleKeyForForm),
  * unless a business property sale, an installment sale or an exchange names it.
  */
 export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): RealEstateSales {
@@ -298,13 +303,14 @@ export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): 
     personalUse: { shortTerm: 0, longTerm: 0 },
   };
   const forms = getForm1099SFacts(facts);
+  const sales = salesAndExchanges(facts);
   const figured: FiguredSale[] = [];
   for (const row of getRealEstateSaleFacts(facts)) {
     if (isUnsupportedRealEstateSale(row.value) && soldInTaxYear(row.value.dateSold)) {
       out.unsupported.push({ key: row.key, reason: row.value.notSupported });
       continue;
     }
-    const sale = figure(row, forms, facts, joint);
+    const sale = figure(row, forms, sales, joint);
     if (sale === undefined) waitFor(out, row.key);
     else figured.push(sale);
   }
@@ -316,9 +322,10 @@ export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): 
   return out;
 }
 
-/* The Forms 1099-S that no fact names, and the sale keys the engine asks for them. */
+/* The Forms 1099-S that no sale or exchange names, and the sale keys the engine asks for them. */
 export function unnamedForms1099S(facts: ReadonlyArray<FactRow>): Array<[string, string]> {
+  const sales = salesAndExchanges(facts);
   return [...getForm1099SFacts(facts).keys()]
-    .filter((formKey) => !facts.some((row) => namesForm(row, formKey)))
+    .filter((formKey) => !sales.some((row) => namesForm(row, formKey)))
     .map((formKey) => [formKey, realEstateSaleKeyForForm(formKey)]);
 }
