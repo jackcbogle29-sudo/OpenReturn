@@ -25,16 +25,14 @@ type Fn = (form: Form, info: Info) => unknown;
 const ROWS = ["a", "b"] as const;
 type Row = (typeof ROWS)[number];
 
-const PASSIVE_WITH_FORM_8582 =
-  "Form 8582 files, and it does not take a trust K-1's passive income (Part III column (d)), which may allow a passive loss.";
-
 /*
  * Box 5 is income "that isn't subject to the passive activity rules"
  * (irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01):
  * column (f). Boxes 6 to 8 go in column (d), passive income: the rules for
  * applying the passive limits to a beneficiary "haven't yet been issued"
  * (same block), and treating the income as passive keeps it in net investment
- * income (QUESTIONS.md).
+ * income (QUESTIONS.md). It frees no passive loss (decision passThrough-8,
+ * passThrough/form8582Rows.ts), so Form 8582 changes nothing here.
  */
 const OTHER_INCOME: ReadonlyArray<ItemType> = ["other_portfolio_income"];
 const PASSIVE_INCOME: ReadonlyArray<ItemType> = [
@@ -81,20 +79,11 @@ const allowedOf = (routed: RoutedEntity, types: ReadonlyArray<ItemType>) =>
       )
     : undefined;
 
-const hasPassiveIncome = (info: Info) =>
-  routedRows(info).some((routed) => (allowedOf(routed, PASSIVE_INCOME) ?? 0) > 0);
-
-/*
- * The Part III gap, or undefined: an unsupported trust K-1 with a row, or
- * passive income while Form 8582 files.
- */
+/* The Part III gap, or undefined: an unsupported trust K-1 with a row. */
 export function partIIIGap(info: Info): Unsupported | undefined {
   const gaps = routedRows(info).flatMap((routed) =>
     routed.kind === "unsupported" ? routed.reasons : [],
   );
-  if (info.mustFile?.["form-8582"]?.value === true && hasPassiveIncome(info)) {
-    gaps.push(PASSIVE_WITH_FORM_8582);
-  }
   return gaps.length > 0 ? unsupported(gaps.join(" ")) : undefined;
 }
 

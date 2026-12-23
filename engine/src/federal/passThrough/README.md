@@ -350,6 +350,9 @@ item 15).
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
 
+- **A trust's boxes 6 to 8** are not on the form: income there frees no passive
+  loss and counts on line 6 (decision passThrough-8); a loss there is a gap.
+
 ## What the publicly traded partnership step handles
 
 - Each partnership whose K-1 has item D checked is one pool: this year's passive

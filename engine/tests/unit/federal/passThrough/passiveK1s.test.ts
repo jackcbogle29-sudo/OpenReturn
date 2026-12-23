@@ -13,21 +13,19 @@ import {
   makeForm8949BoxDecisionKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
-  makeRentalFactKey,
   makeSCorporationK1FactKey,
   makeTradeFactKey,
   makeTrustK1FactKey,
-  RENTAL_KEYS,
   type K1Box,
   type K1HoldingFactValue,
   type PartnershipK1FactValue,
-  type RentalFactValue,
   type SCorporationK1FactValue,
   type W2FactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { isGap, scenarioHarness } from "../../../helpers/scenarioHarness.js";
 import { cadsuaneScenario as base } from "../../../scenarios/synthetic/cadsuane/index.js";
+import { ownRental } from "./k1Return.js";
 
 const harness = scenarioHarness(base);
 
@@ -101,29 +99,6 @@ function sCorporation(
       stockBasisAtStart: 40000,
       ...answers,
     }),
-  ];
-}
-
-/* The return's own rental, with active participation and this loss. */
-function ownRental(loss: number): TaxFactRow[] {
-  const rental: RentalFactValue = {
-    propertyType: "single_family",
-    address: { street: "9 Elm Street", city: "Tampa", state: "FL", zip: "33602" },
-    fairRentalDays: 365,
-    personalUseDays: 0,
-    rentsReceived: 10000,
-    expenses: { repairs: 10000 + loss },
-    activeParticipation: true,
-    allInvestmentAtRisk: true,
-    priorYearUnallowedLoss: 0,
-    disposedOfEntirely: false,
-    qualifiedBusiness: false,
-    specifiedService: false,
-  };
-  return [
-    harness.row("rental", makeRentalFactKey("elm-street"), rental),
-    harness.row("rental", RENTAL_KEYS.realEstateProfessional, false),
-    harness.row("rental", RENTAL_KEYS.paymentsRequire1099, false),
   ];
 }
 

@@ -7,10 +7,23 @@
  *
  * Part I combines every passive activity (irs-8582-inst-2025::sec::specific-instructions::b01).
  * A K-1 that is or may be passive and that the engine cannot put on the form (a
- * beneficiary's boxes 6 to 8, a K-1 that a limit stops) leaves the form's
+ * beneficiary's loss in boxes 6 to 8, a K-1 that a limit stops) leaves the form's
  * amounts unknown: it is a gap that names the K-1, or the form's parts wait
  * while its answer is missing. A publicly traded partnership is never on the
  * form (publiclyTraded.ts), so nothing here looks at one.
+ *
+ * DECISION (2026-12-23, by the author, passThrough-8): a beneficiary's income in
+ * boxes 6 to 8 next to another activity's passive loss. The amounts have "the
+ * same character in the hands of the beneficiary as in the hands of the trust"
+ * (usc-26-2025::sec::s652::b, ::sec::s662::b), and Form 8582 Part I combines "all
+ * passive activities" (irs-8582-inst-2025::sec::specific-instructions::b01). But
+ * whether the income is passive at the trust turns on the trustee's
+ * participation, the K-1 does not say it, and "The rules for applying these
+ * limitations to beneficiaries haven’t yet been issued"
+ * (irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01).
+ * The engine leaves the income off the form, so it frees no loss: the deduction
+ * can be too low this year, never too high, and what is held back carries to 2026.
+ * Form 8582 line 6 then counts the income (8582/magi.ts).
  */
 
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
@@ -64,7 +77,11 @@ export const withPassiveDeductions = (entity: PassThroughEntity) =>
   entity.items.some((item) => mayBePassiveItem(entity, item) && (item.amount ?? 0) < 0);
 
 const TRUST_GAP = (entity: PassThroughEntity) =>
-  `${entityTitle(entity)}: a beneficiary's boxes 6 to 8 are passive (Schedule E Part III column (d)), and Form 8582 does not take them in the engine.`;
+  `${entityTitle(entity)}: a loss in boxes 6 to 8, or a passive loss carried from an earlier year, may be passive, and Form 8582 does not take a beneficiary's in the engine.`;
+
+/* A trust or an estate whose boxes 6 to 8 are income: not on the form (passThrough-8). */
+const isTrustIncome = ({ entity, kind }: LimitedEntity) =>
+  entity.form === "1041" && kind === "allowed" && !withPassiveDeductions(entity);
 
 /* Every K-1 after the basis and at-risk limits, which come before the passive one. */
 const beforePassiveLimit = (
@@ -96,6 +113,7 @@ export function otherPassiveActivitiesOf(
   const out: OtherPassiveActivities = { gaps: [], waitingKeys: [], withDeductionsKeys: [] };
   for (const limited of beforePassiveLimit(entities, context)) {
     if (isPubliclyTraded(limited.entity) || !mayBePassive(limited.entity)) continue;
+    if (isTrustIncome(limited)) continue;
     const outcome = stoppedOutcome(limited, context);
     if (outcome === undefined) continue;
     if (outcome.kind === "waiting") out.waitingKeys.push(...outcome.factKeys);

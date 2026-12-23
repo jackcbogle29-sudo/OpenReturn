@@ -136,10 +136,9 @@ Each question has its source and the default the code uses now.
     (irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01;
     irs-8582cr-inst-2025::sec::material-participation::b06). Default: column
     (d), passive income, which keeps it in net investment income (Form 8960
-    line 4a, no line 4b adjustment). While Form 8582 files, Part III is
-    unsupported: Form 8582 takes a partnership K-1's passive income (item
-    32 to 35) but not a trust K-1's, since the beneficiary rules are not
-    issued. Form
+    line 4a, no line 4b adjustment). Form 8582 takes a partnership K-1's
+    passive income (items 32 to 35) but not a trust K-1's, so that income frees
+    no passive loss (decision passThrough-8). Form
     8960's filing test counts the same income: every rental item, a trust's
     business income, and the business income of a K-1 whose owner did not
     materially participate (irs-8960-inst-2025::sec::passive-activity::b01).
@@ -394,7 +393,7 @@ Each question has its source and the default the code uses now.
     (i), every K-1's nonpassive amount, and the losses an entire disposition
     releases (column (g), both rows; `releasedLosses` in `8582/magi.ts`)
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b02).
-    A trust's Part III column (f) income counts, and the gain on an interest
+    A trust's Part III income counts, both columns, and the gain on an interest
     sold at an overall gain does not (item 43).
 39. **K-1 items with no route.** A partnership's box 12 goes on Form 4562. Box 11
     codes D, F, I to K, M to Q and S, box 13 codes J and M to AD, box 17 and the
@@ -423,8 +422,8 @@ Each question has its source and the default the code uses now.
     A K-1 with nothing for Schedule E has no line (decision schedule-e-4).
 41. **Passive K-1s Form 8582 cannot take.** Part I combines every passive
     activity (irs-8582-inst-2025::sec::specific-instructions::b01). A
-    beneficiary's boxes 6 to 8 (passive in Part III column (d), item 16), and a
-    partnership or S corporation K-1 the limits stop, or that waits, with a
+    beneficiary's loss in boxes 6 to 8 (income there is off the form, decision
+    passThrough-8), and a partnership or S corporation K-1 the limits stop, or that waits, with a
     possibly passive item have no row. Default (`form8582Rows.ts`): such
     a K-1 makes every Form 8582 line past the header a gap that names it, and
     a losing partnership activity next to it unsupported; while its answer is
@@ -441,7 +440,7 @@ Each question has its source and the default the code uses now.
     modified AGI: AGI figured without the listed items
     (irs-8582-inst-2025::sec::line-6::b01; irs-pub-925-2025::sec::rental-activities::b09,
     ::b10). `magi.ts` builds it from AGI's parts, with each K-1 amount that is
-    not passive: a trust's box 5 income (Part III column (f)) counts; a sold
+    not passive income on Form 8582: a trust's income (Part III line 37) counts; a sold
     K-1's nonpassive amounts count once; the gain on a K-1 interest sold at an
     overall gain is passive income on Form 8582, so line 6 takes Form 1040 line
     7a without it, figured again from Schedule D line 16. Own reading: Form
