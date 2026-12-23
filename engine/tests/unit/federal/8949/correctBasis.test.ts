@@ -196,10 +196,49 @@ describe("partitionTrades with a stated correct basis", () => {
     });
   });
 
-  it("fewer other shares than were sold, or an unknown count sold: a gap", () => {
+  it("fewer other shares than were sold: the loss of as many shares is left out", () => {
+    /* Pub. 550 Example 1: 100 shares, a $1,000 loss, 75 bought within 30 days: $750 out, $250 left. */
+    const trade = {
+      quantity: 100,
+      dateAcquired: "09/20/24",
+      dateSold: "01/03/25",
+      proceeds: 4000,
+      costBasis: 4000,
+    };
+    const example = { trade, correct: 5000, otherShares: 75 };
+    const { row, asked } = boxed(example);
+    expect(asked).toEqual([]);
+    expect(row.adjustment).toEqual({ code: "BW", amount: -1000 + 750 });
+    expect(row.trade.washSaleLoss).toBe(750);
+    const boxB = boxed({ ...example, box: "partI.boxB" }).row;
+    expect([boxB.basis, boxB.adjustment]).toEqual([5000, { code: "BW", amount: 750 }]);
+    /* A $7 selling expense makes the loss $1,007: 75% is $755.25. */
+    const expense = { ...trade, adjustmentCode: "E", adjustmentAmount: -7 };
+    expect(boxed({ ...example, trade: expense }).row.adjustment).toEqual({
+      code: "BEW",
+      amount: -1007 + 755.25,
+    });
+    /* One share of a reinvested dividend against 200 shares and a $10 loss: 5 cents. */
+    const reinvested = { ...trade, quantity: 200, proceeds: 15990, costBasis: 10200 };
+    expect(
+      boxed({ trade: reinvested, correct: 16000, otherShares: 1 }).row.trade.washSaleLoss,
+    ).toBe(0.05);
+    expect(boxed({ correct: 1100, otherShares: 25 }).row.trade.washSaleLoss).toBe(100);
+    expect(boxed({ correct: 1100, otherShares: 0 }).row.trade.washSaleLoss).toBeUndefined();
+  });
+
+  it("some shares replaced in one of several sales or purchases, or an unknown count sold: a gap", () => {
     const gap = (opts: Parameters<typeof boxed>[0]) =>
       boxed({ correct: 1100, ...opts }).row.adjustment?.amountGap;
-    expect(gap({ otherShares: 9 })).toContain("within 30 days");
+    /* Lots bought on several days can lose different amounts a share. */
+    for (const dateAcquired of ["VARIOUS", undefined]) {
+      expect(gap({ otherShares: 9, trade: { dateAcquired } })).toContain("within 30 days");
+      expect(gap({ otherShares: 10, trade: { dateAcquired } })).toBeUndefined();
+    }
+    const other = { dateAcquired: "02/03/25", costBasis: 500 };
+    expect(gap({ otherShares: 9, more: [{ ...other, dateSold: "09/30/25" }] })).toBeDefined();
+    expect(gap({ otherShares: 9, more: [{ ...other, dateSold: "10/01/25" }] })).toBeUndefined();
+    expect(gap({ otherShares: 9, more: [{}] })).toBeDefined();
     expect(gap({ otherShares: 10, trade: { quantity: undefined } })).toBeDefined();
     const printed = { quantity: undefined, description: "10 sh EXAMPLE INC" };
     expect(gap({ otherShares: 10, trade: printed })).toBeUndefined();
@@ -211,6 +250,10 @@ describe("partitionTrades with a stated correct basis", () => {
     const sameDay = { quantity: 6 };
     expect(amount(15, sameDay)).toBeUndefined();
     expect(amount(16, sameDay)).toBe(-100);
+    /* The rest of one lot bought within the 30 days, sold the same day, is no other share. */
+    const inTheDays = { dateAcquired: "07/15/25" };
+    const parts = { correct: 1100, trade: inTheDays, more: [{ ...sameDay, ...inTheDays }] };
+    expect(boxed({ ...parts, otherShares: 16 }).row.adjustment?.amount).toBe(-100);
     const later = { quantity: 6, dateAcquired: "02/03/25", dateSold: "09/30/25" };
     expect(amount(10, later)).toBeUndefined();
     expect(amount(10, { ...later, dateSold: "10/01/25" })).toBe(-100);

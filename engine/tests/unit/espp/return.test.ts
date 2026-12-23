@@ -136,8 +136,21 @@ describe("Form 8949", () => {
     expect(run.line(AGI)).toBe(Number(evaluate().line(AGI)) + 1200);
   });
 
-  it("a wash sale of some shares is a gap on the row and in the capital gain", () => {
+  it("a wash sale of some shares leaves out the loss of as many", () => {
     const run = evaluate({ [makeOtherSharesFactKey(MARCH)]: 150 });
+    expect(run.pending).toEqual([]);
+    /* 150 of 200 shares: $900 of the $1,200 loss. 14,800 − 10,200 − 5,800 + 900 = −300. */
+    expect(run.line(`${ROW}adjustment_code`)).toBe("BW");
+    expect(run.line(`${ROW}adjustment_amount`)).toBe(-4900);
+    expect(run.line(`${ROW}gain_loss`)).toBe(-300);
+    expect(run.line(AGI)).toBe(Number(evaluate().line(AGI)) + 900);
+  });
+
+  it("a wash sale the engine cannot figure is a gap on the row and in the capital gain", () => {
+    const run = evaluate({
+      [MARCH]: { ...sale(MARCH), dateAcquired: "VARIOUS" },
+      [makeOtherSharesFactKey(MARCH)]: 150,
+    });
     expect(run.pending).toEqual([]);
     expect(String(run.line(`${ROW}gain_loss`))).toContain("within 30 days");
     expect(run.line(AGI)).toBeUndefined();
@@ -158,7 +171,7 @@ describe("Form 8949", () => {
     expect(answered("05/30/25", 0).pending).toEqual([]);
     const partial = answered("05/31/25", 150);
     expect(partial.pending).toEqual([]);
-    expect(String(partial.line(`${ROW}gain_loss`))).toContain("within 30 days");
+    expect(partial.line(`${ROW}gain_loss`)).toBe(-300);
     expect(answered("05/31/25", 350).line(`${ROW}gain_loss`)).toBe(0);
   });
 

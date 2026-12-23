@@ -55,6 +55,12 @@ export interface TradeFactValue {
    * (g). Those columns, column (h) and the box's totals are then the gap.
    */
   adjustmentGap?: string;
+  /*
+   * Set only by the engine (federal/8949/washSale.ts): the wash sale loss it left
+   * out of this sale. It goes on the basis of the new shares, so the taxpayer
+   * needs the amount.
+   */
+  washSaleLoss?: number;
 }
 
 export interface TradeFact {

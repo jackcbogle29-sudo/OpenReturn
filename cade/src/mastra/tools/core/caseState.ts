@@ -89,6 +89,16 @@ export function buildCaseStateForScenario(scenario: EvaluatedScenario) {
     /* The documents the return must include; the model never sees a document id. */
     attachments: scenario.attachments.map(attachmentForCade),
     /*
+     * The wash sale losses the engine left out: each goes on the basis of the new
+     * shares, no form prints the amount, and the broker does not know it.
+     */
+    washSaleLosses: [
+      ...(filingInfo.shortTermTrades ?? []),
+      ...(filingInfo.longTermTrades ?? []),
+    ].flatMap(({ description, dateSold, washSaleLoss }) =>
+      washSaleLoss === undefined ? [] : [{ description, dateSold, lossLeftOut: washSaleLoss }],
+    ),
+    /*
      * Null while a decision or fact is pending: a missing input gives a wrong but
      * plausible number. Assumptions do not null it: their numbers are the taxpayer's.
      */
@@ -194,6 +204,11 @@ export const getCaseState = createTool({
       .boolean()
       .describe("False while any decision, fact or assumption is pending. A CPA still reviews."),
     attachments: attachmentsField,
+    washSaleLosses: z
+      .array(z.object({ description: z.string(), dateSold: z.string(), lossLeftOut: z.number() }))
+      .describe(
+        "Losses the return leaves out as wash sales, in dollars and cents. Tell the user each one: it goes on the basis of the new shares.",
+      ),
     money: z
       .object({
         totalWages: moneyLine,
@@ -249,6 +264,7 @@ export const getCaseState = createTool({
       assumptionsInUse: state.assumptionsInUse,
       readyToFile: state.readyToFile,
       attachments: state.attachments,
+      washSaleLosses: state.washSaleLosses,
       money,
       factCount,
       hasPriorYearReturn: state.hasPriorYearReturn,

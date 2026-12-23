@@ -5,7 +5,7 @@
  */
 
 import { printedShareCount, type Form8949Box, type TradeFactValue } from "../../facts/index.js";
-import { roundDollars, sum } from "../../money.js";
+import { roundDollars, roundToPlaces, sum } from "../../money.js";
 import { daysBetween } from "../8824/lines.js";
 import { isDigitalAssetBox } from "./boxes.js";
 import { columnH } from "./lines.js";
@@ -45,8 +45,8 @@ const WASH_SALE_DAYS = 30;
 export const isWithin30Days = (left: string, right: string): boolean =>
   Math.abs(daysBetween(left, right)) <= WASH_SALE_DAYS;
 
-const PARTIAL_GAP =
-  "With its correct basis this sale is a loss, and other shares of the same stock were acquired within 30 days before or after it. The engine figures that wash sale only when the other shares replace every share of the stock sold around that time and no share acquired in those days was sold this year.";
+const NOT_FIGURED_GAP =
+  "With its correct basis this sale is a loss, and other shares of the same stock were acquired within 30 days before or after it. The engine does not figure that wash sale when some of the shares acquired in those days were sold this year, or when they replace only a part of several sales within 60 days, or of one sale of shares bought on several dates.";
 
 const isSameStock = (left: TradeFactValue, right: TradeFactValue): boolean =>
   (["cusip", "symbol", "description"] as const).some(
@@ -57,22 +57,29 @@ const isSameStock = (left: TradeFactValue, right: TradeFactValue): boolean =>
 const SHARE_TOLERANCE = 0.001;
 
 /*
- * Whether the other shares replace every share of this sale, so that none of its
- * loss counts. Two things take that away. The same shares cannot answer for two
- * losses ("shall be disregarded in determining the deductibility of any other
- * loss", cfr-26-2025::sec::s1.1091-1::e), so they must cover each sale of the
- * stock whose 30 days can hold them too. And when some of them were sold this
- * year, their own basis goes up by the loss (usc-26-2025::sec::s1091::d), which
- * no fact shows. Another part of the same lot, sold the same day, is neither
- * (Rev. Rul. 56-602: QUESTIONS.md, item 14).
+ * The part of this sale's loss that is not allowed, 1 for all of it, or undefined
+ * when the engine cannot figure it. The other shares are matched "with an equal
+ * number of the shares of stock or securities sold"
+ * (cfr-26-2025::sec::s1.1091-1::c): with 75 bought and 100 sold, "you cannot
+ * deduct the loss ($750) on 75 shares" of a $1,000 loss
+ * (irs-pub-550-2025::sec::wash-sales::b06). Shares bought on several dates can
+ * lose different amounts, so a part needs one date acquired.
+ *
+ * Two things take the answer away. The same shares cannot answer for two losses
+ * ("shall be disregarded in determining the deductibility of any other loss",
+ * s1.1091-1::e), so they must cover each sale of the stock whose 30 days can hold
+ * them too. And when some of them were sold this year, their own basis goes up
+ * by the loss (usc-26-2025::sec::s1091::d), which no fact shows. Another part of
+ * the same lot, sold the same day, is neither (Rev. Rul. 56-602: QUESTIONS.md,
+ * item 14).
  */
-function replacesAll(
+function partNotAllowed(
   sale: TradeFactValue,
   otherShares: number,
   otherSales: readonly TradeFactValue[],
-): boolean {
+): number | undefined {
   const { acquired, sold } = saleDates(sale.dateAcquired, sale.dateSold);
-  if (sold === undefined) return false;
+  if (sold === undefined) return undefined;
   const others = otherSales
     .filter((other) => isSameStock(other, sale))
     .map((other) => ({ trade: other, ...saleDates(other.dateAcquired, other.dateSold) }));
@@ -82,24 +89,26 @@ function replacesAll(
     /* An unknown date acquired can be in those days unless the shares were sold before them. */
     return other.sold === undefined || daysBetween(sold, other.sold) >= -WASH_SALE_DAYS;
   });
-  const counts = others
-    .filter(
-      (other) =>
-        other.sold === undefined || Math.abs(daysBetween(other.sold, sold)) <= 2 * WASH_SALE_DAYS,
-    )
-    .concat({ trade: sale, acquired, sold })
-    .map(({ trade }) => trade.quantity ?? printedShareCount(trade.description));
-  const known = counts.every((count) => count !== undefined);
-  return known && !soldThisYear && otherShares + SHARE_TOLERANCE >= sum(...counts);
+  const near = others.filter(
+    (other) =>
+      other.sold === undefined || Math.abs(daysBetween(other.sold, sold)) <= 2 * WASH_SALE_DAYS,
+  );
+  const counts = [sale, ...near.map(({ trade }) => trade)].map(
+    (trade) => trade.quantity ?? printedShareCount(trade.description),
+  );
+  if (soldThisYear || !counts.every((count) => count !== undefined)) return undefined;
+  if (otherShares + SHARE_TOLERANCE >= sum(...counts)) return 1;
+  return near.length === 0 && acquired !== undefined ? otherShares / counts[0]! : undefined;
 }
+
+const CENT_PLACES = 2;
 
 /*
  * The sale with its wash sale loss: "Enter "W" in column (f). Enter as a positive
  * number in column (g) the amount of the loss not allowed"
  * (irs-1040sd-inst-2025::sec::wash-sales::b02), net with the other codes' amounts
- * (irs-8949-inst-2025::sec::part-ii::b29). With as many other shares as were
- * sold the whole loss is not allowed (cfr-26-2025::sec::s1.1091-1::d), so column
- * (g) is what makes column (h) 0.
+ * (irs-8949-inst-2025::sec::part-ii::b29). When no part of the loss is allowed,
+ * column (h) is 0.
  */
 export function withWashSale(
   sale: TradeFactValue,
@@ -107,10 +116,15 @@ export function withWashSale(
   otherSales: readonly TradeFactValue[],
 ): TradeFactValue {
   if (otherShares === 0) return sale;
-  if (!replacesAll(sale, otherShares, otherSales)) return { ...sale, adjustmentGap: PARTIAL_GAP };
+  const part = partNotAllowed(sale, otherShares, otherSales);
+  if (part === undefined) return { ...sale, adjustmentGap: NOT_FIGURED_GAP };
+  const { adjustmentCode = "", adjustmentAmount = 0, costBasis, proceeds } = sale;
+  const loss = sum(costBasis, -proceeds, -adjustmentAmount);
+  const washSaleLoss = roundToPlaces(loss * part, CENT_PLACES);
   return {
     ...sale,
-    adjustmentCode: `${sale.adjustmentCode ?? ""}W`,
-    adjustmentAmount: sum(sale.costBasis, -sale.proceeds),
+    adjustmentCode: `${adjustmentCode}W`,
+    adjustmentAmount: sum(adjustmentAmount, washSaleLoss),
+    washSaleLoss,
   };
 }
