@@ -19,7 +19,7 @@ const spellings = (list: string): ReadonlyMap<string, string> =>
   new Map(list.split(", ").map((pair) => pair.split("=") as [string, string]));
 
 const ABBREVIATIONS = spellings(
-  "1st=first, assn=association, assoc=association, bk=bank, cu=credit union, dept=department, fcu=federal credit union, fd=fund, fds=funds, fed=federal, fin=financial, finl=financial, grp=group, hldgs=holdings, intl=international, inv=investments, investment=investments, invt=investments, invts=investments, mgmt=management, natl=national, ptrs=partners, sav=savings, sec=securities, secs=securities, service=services, svc=services, svcs=services, svgs=savings, tr=trust, univ=university",
+  "1st=first, assn=association, assoc=association, bk=bank, cu=credit union, dept=department, fcu=federal credit union, fd=fund, fds=funds, fed=federal, fin=financial, finl=financial, grp=group, hldgs=holdings, intl=international, inv=investments, investment=investments, invt=investments, invts=investments, mgmt=management, natl=national, ptrs=partners, sav=savings, sec=securities, secs=securities, service=services, svc=services, svcs=services, svgs=savings, tr=trust, treasurydirect=treasury direct, univ=university, us=united states, usa=united states",
 );
 
 const STREET_WORDS = spellings(
@@ -52,9 +52,12 @@ const joinInitials = (list: readonly string[]): string[] =>
 const isAccountNumber = (word: string): boolean =>
   /\d{4,}|^x{2,}\d+$/.test(word) && !/^(19|20)\d\d$/.test(word);
 
-/* What a row of Schedule B says of the income: "Marlow Keene & Co - US Treasury interest". */
+/*
+ * What a row of Schedule B says of the income: "Marlow Keene & Co - US Treasury
+ * interest". At the start of the row the Treasury is the payer.
+ */
 const KIND_OF_INCOME =
-  /\b(u\.?\s?s\.?|united states) (treasur(y|ies)|gov(ernmen)?t)\b|\b(interest|dividends?|obligations?|oid|tax-?exempt|taxable)\b/gi;
+  /(?<=\S.*)\b(u\.?\s?s\.?|united states) (treasur(y|ies)|gov(ernmen)?t)\b|\b(interest|dividends?|obligations?|oid|tax-?exempt|taxable)\b/gi;
 
 /* The words that name a payer, once each, in printed order. */
 export function payerWords(name: string): string[] {

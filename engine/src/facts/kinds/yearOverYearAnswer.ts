@@ -2,7 +2,8 @@
  * The taxpayer's answer about a change from last year's return (yearOverYear/).
  * Category "other"; the source note holds the question, then the taxpayer's words.
  *
- * - expected: the change is real. The bank account was closed, the job ended.
+ * - expected: the change is real, and nothing of it belongs to this year: the bank
+ *   account was closed, or the job ended, before the year began.
  * - not_sure: the taxpayer does not know. The CPA gets the question.
  *
  * Any other answer is a fact or a document of its own, and the change is then gone.

@@ -72,7 +72,8 @@ describe("the questions", () => {
     expect(early).toMatchObject({ compared: "all", settled: false, questions: [], notes: [] });
   });
 
-  it("puts every missing form in one question, eight by name", () => {
+  /* An answer is recorded for each, so each is named. */
+  it("names every missing form in one question", () => {
     const interestPayers = Array.from({ length: 11 }, (_, index) => ({
       name: `Number${index} Prairie Trust`,
       amount: 100 * (index + 1),
@@ -82,9 +83,49 @@ describe("the questions", () => {
     });
     expect(questions).toHaveLength(1);
     expect(questions[0]!.ids).toHaveLength(11);
-    expect(questions[0]!.ask).toContain(
-      "Number3 Prairie Trust ($400 of interest) and 3 smaller ones, and nothing",
-    );
+    for (const { name } of interestPayers) expect(questions[0]!.ask).toContain(`${name} (`);
+  });
+
+  const missing: TwoYears["last"] = {
+    ...MANY.last,
+    form1040: {
+      lines: { line26: 20_000, line1z: 60_000, line2b: 400, line6a: 30_000 },
+      dependents: [{ firstName: "Leo", lastName: "Sample" }],
+    },
+    entityCarryovers: { rentals: [{ description: "Rental", address: "12 Oak St" }] },
+    recurringSources: {
+      interestPayers: [{ name: "First Prairie Bank", amount: 400 }],
+      hasForeignAccounts: true,
+      formsPresent: ["1040", "Form 8962"],
+    },
+  };
+
+  it("asks first about what is missing, however small, and then about amounts", () => {
+    const { questions } = check({ ...MANY, last: missing });
+    expect(questions.map(({ ids }) => ids[0])).toEqual([
+      "line.social_security",
+      "household.marketplace",
+      "form.investment.first-prairie-bank",
+      "household.dependent.leo-sample",
+      "form.rental.12-oak-street",
+      "household.foreign_accounts",
+    ]);
+  });
+
+  it("asks about every missing form, past the cap too", () => {
+    const lines = { line1z: 90_000, line2b: 900, line3b: 900, line4b: 9_000, line5b: 9_000 };
+    const form1040 = { lines: { ...lines, line6a: 30_000 } };
+    const last = { ...missing, form1040, recurringSources: { formsPresent: ["8962"] } };
+    const { questions } = check({ last });
+    expect(questions.map(({ ids }) => ids[0]).sort()).toEqual([
+      "household.marketplace",
+      "line.dividends",
+      "line.interest",
+      "line.ira",
+      "line.pension",
+      "line.social_security",
+      "line.wages",
+    ]);
   });
 });
 
@@ -93,6 +134,8 @@ describe("the wording", () => {
     "%s asks one question",
     (_id, asks) => {
       expect(asks).toMatch(/^[A-Z][^.?]*(\.[^.?]*)?\?$/);
+      /* "It ended in March" is true, and three months of it are still to be reported. */
+      expect(asks).not.toMatch(/\b(end|ended|closed\?)/);
     },
   );
 });
@@ -156,7 +199,8 @@ describe("a joint return last year, not a joint one this year", () => {
     expect(questions[0]!.ask).toBe(
       "Your 2024 return was joint and this one is not, so only your own part of each of these " +
         "amounts belongs here: the federal refund put toward 2025 tax ($5,000) and gifts to charity " +
-        "not deducted yet ($12,000). How much of each is yours?",
+        "not deducted yet ($12,000). How much of each is yours? " +
+        '"Not sure" is a fine answer.',
     );
     expect(notes.map(({ id }) => id)).toContain("note.status");
     expect(lines).toEqual([]);
@@ -172,7 +216,8 @@ describe("a joint return last year, not a joint one this year", () => {
     const [first] = check({ ...split, facts: [gifts] }).questions;
     expect(first!.ask).toBe(
       "Your 2024 return was joint and this one is not, so only your own part of this amount " +
-        "belongs here: the federal refund put toward 2025 tax ($5,000). How much of it is yours?",
+        "belongs here: the federal refund put toward 2025 tax ($5,000). How much of it is yours? " +
+        '"Not sure" is a fine answer.',
     );
     expect(asked({ ...split, facts: [gifts, refund] })).toEqual(["form.k1.lakeview-partners"]);
   });
@@ -233,6 +278,81 @@ describe("two years that are not compared", () => {
     expect(whyNot(9_000, undefined)).toBeNull();
   });
 
+  describe("a return of somebody else", () => {
+    const delphine = { firstName: "Delphine", lastName: "Okoro", ssn: "400-00-0999" };
+    const years = (taxpayer: object, rest: object = {}, facts: TwoYears["facts"] = []) => ({
+      last: {
+        form1040: { taxpayer, ...rest, address: { state: "OH" }, lines: { line1z: 90_000 } },
+        recurringSources: { w2Employers: [{ name: "Mill Creek Schools", amount: 90_000 }] },
+      },
+      facts,
+    });
+
+    it("asks only whether it is the right file, and compares nothing", () => {
+      const result = check(years(delphine));
+      expect(result).toMatchObject({ compared: "nothing", checklist: [], notes: [], lines: [] });
+      expect(result.whyNot).toBe("The 2024 return on file is for another person.");
+      expect(result.questions).toEqual([
+        {
+          ids: ["household.another_person"],
+          ask:
+            "The 2024 return on file is for Delphine Okoro: neither the name nor the number is " +
+            "yours. Is it the right file?",
+        },
+      ]);
+    });
+
+    it.each<[string, object, object]>([
+      ["the number is the same", { ...delphine, ssn: "XXX-XX-0001" }, {}],
+      ["the first name is the same", { ...delphine, firstName: "ROBIN" }, {}],
+      ["the page masks the number", { ...delphine, ssn: undefined }, {}],
+      [
+        "the filer was the spouse",
+        delphine,
+        { spouse: { firstName: "Robin", ssn: "400-00-0001" } },
+      ],
+      ["the spouse's number is masked", delphine, { spouse: { firstName: "Ari" } }],
+    ])("compares when %s", (_what, taxpayer, rest) => {
+      expect(check(years(taxpayer, rest)).compared).toBe("all");
+    });
+
+    it("compares when the taxpayer says that it is theirs", () => {
+      const said = (outcome: "expected" | "not_sure") =>
+        check(years(delphine, {}, [answer("household.another_person", null, null, outcome)]));
+      expect(said("expected").compared).toBe("all");
+      expect(said("not_sure")).toMatchObject({ compared: "nothing", questions: [] });
+    });
+  });
+
+  it("compares no amount of a return whose cents were read as dollars", () => {
+    const now = { "form-1040.line.1z": 220_000, "form-1040.line.2b": 700 };
+    const years = (times: number, dividends = 3_000): TwoYears => ({
+      last: {
+        form1040: {
+          lines: { line1z: 212_300 * times, line2b: 740 * times, line3b: 2_790 * times },
+        },
+      },
+      lines: { ...now, "form-1040.line.3b": dividends },
+    });
+    const misread = check(years(100));
+    expect(misread).toMatchObject({ compared: "sources_only", questions: [], lines: [] });
+    expect(misread.whyNot).toContain("about 100 times this year's");
+    expect(check(years(1))).toMatchObject({ compared: "all", whyNot: null });
+    const home = {
+      ...years(100).last,
+      scheduleA: { line8a: 900_000, line5b: 400_000 },
+    };
+    const facts: TwoYears["facts"] = [
+      ["d", "mortgage.interest_form_1098", 0],
+      ["d", "state_local_tax.real_estate", 0],
+    ];
+    expect(check({ ...years(100), last: home, facts }).questions[0]!.ask).toBe(
+      "You paid mortgage interest and property tax in 2024 and none in 2025. Did you sell the home?",
+    );
+    /* One line that is not 100 times this year's: the fall is real. */
+    expect(check(years(100, 200_000)).compared).toBe("all");
+  });
+
   it("does not take a row for another page as a payer", () => {
     const attached = { name: "See attached statement", amount: 12_400 };
     const { whyNot, checklist, questions } = check({
@@ -254,7 +374,14 @@ describe("two years that are not compared", () => {
     const result = check({ last });
     expect(result.compared).toBe("sources_only");
     expect(result.whyNot).toContain("do not add up to its line 9");
-    expect(result.questions.map(({ ids }) => ids)).toEqual([["form.k1.lakeview-partners"]]);
+    expect(result.questions).toEqual([
+      {
+        ids: ["form.k1.lakeview-partners"],
+        ask:
+          "Your 2024 return had Lakeview Partners LP (a K-1), and none for 2025 is here. Did you " +
+          "still have a share in it in 2025?",
+      },
+    ]);
     expect(result.lines).toEqual([]);
     expect(check({ last: { form1040: { lines: { line9: undefined } } } }).whyNot).toMatch(
       /^The total/,
