@@ -15,8 +15,17 @@ const costs = z.array(
   z.object({ what: z.string().describe("What it was, in a few words"), amount }),
 );
 
-/* A missing, extra or mistyped field (against the engine's type) fails to compile. */
-const periods: { [K in keyof PartialExclusionPeriods]-?: z.ZodType<PartialExclusionPeriods[K]> } = {
+/*
+ * One schema for each field of an engine type: a missing, extra or mistyped
+ * field fails to compile. ZodOptional keeps an optional field's key optional.
+ */
+type SchemasOf<T> = {
+  [K in keyof T]-?: undefined extends T[K]
+    ? z.ZodOptional<z.ZodType<Exclude<T[K], undefined>>>
+    : z.ZodType<T[K]>;
+};
+
+const periods: SchemasOf<PartialExclusionPeriods> = {
   monthsOwned: amount.describe("Whole months they owned the home in the 5 years before the sale"),
   monthsLived: amount.describe("Whole months they lived there in the 5 years before the sale"),
   monthsSinceLastExcludedSale: amount
@@ -26,9 +35,7 @@ const periods: { [K in keyof PartialExclusionPeriods]-?: z.ZodType<PartialExclus
     ),
 };
 
-const nonqualifiedUse: {
-  [K in keyof NonqualifiedUsePeriod]-?: z.ZodType<NonqualifiedUsePeriod[K]>;
-} = {
+const nonqualifiedUse: SchemasOf<NonqualifiedUsePeriod> = {
   from: z.iso.date().describe("First day it was not the main home, YYYY-MM-DD"),
   to: z.iso.date().describe("The day it became the main home (again), YYYY-MM-DD"),
 };
@@ -36,7 +43,7 @@ const nonqualifiedUse: {
 /* The tool writes depreciationAfterMay1997 from `depreciation`. */
 type MainHomeAnswers = Omit<MainHomeExclusion, "depreciationAfterMay1997">;
 
-const mainHome: { [K in keyof MainHomeAnswers]-?: z.ZodType<MainHomeAnswers[K]> } = {
+const mainHome: SchemasOf<MainHomeAnswers> = {
   ownershipTestMet: z
     .boolean()
     .describe(

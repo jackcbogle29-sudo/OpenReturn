@@ -3,7 +3,7 @@ import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import {
   form1099SFact,
-  ingest1099S,
+  form1099SInput,
   saleIdOfForm,
   type Form1099SInput,
 } from "../../../../src/mastra/tools/ingest/ingest1099S";
@@ -52,10 +52,7 @@ describe("form1099SFact", () => {
 
 /* Two revisions of the form number the boxes differently, so each field names its box by the title. */
 it("names each box by its title", () => {
-  const fields = Object.entries(ingest1099S.inputSchema?.shape ?? {}) as Array<
-    [string, { description?: string }]
-  >;
-  const boxes = fields.filter(([name]) => name.startsWith("box"));
+  const boxes = Object.entries(form1099SInput.shape).filter(([name]) => name.startsWith("box"));
   expect(boxes).toHaveLength(6);
   for (const [name, { description }] of boxes) expect(description, name).not.toMatch(/box \d/i);
 });

@@ -14,7 +14,7 @@ import { recordIngestFact, slugify } from "./ingestShared";
  * proceeds are box 2a, the buyer's real estate tax box 4, property or services
  * box 6 and the foreign person box 7. So each field names its box by the title.
  */
-const form1099SInput = z.object({
+export const form1099SInput = z.object({
   year: z.number().int(),
   filer: z.object({
     name: z.string().describe("The FILER'S name: the company that closed the sale"),
