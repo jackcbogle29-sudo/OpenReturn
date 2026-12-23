@@ -432,8 +432,7 @@ const BOX_17: BoxTable = [
   coded("17", "AB", "excess_business_interest_income", "Excess business interest income"),
   // box-17-other-information::b15
   coded("17", "AC", "gross_receipts_448c", "Gross receipts for section 448(c)"),
-  // box-17-other-information::b16: gross amounts behind the K-1's own boxes, which Form 461 reads
-  // through the return's lines
+  // box-17-other-information::b16: gross amounts behind the K-1's own boxes, for Form 461
   coded(
     "17",
     "AJ",

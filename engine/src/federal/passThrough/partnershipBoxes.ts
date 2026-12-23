@@ -432,8 +432,7 @@ const BOXES_20_AND_21: BoxTable = [
   info("L", "Dispositions of property with section 179 deductions", "section_179_dispositions"),
   // box-20-other-information::b06
   info("M", "Recapture of section 179 deduction", "section_179_recapture"),
-  // box-20-other-information::b07, ::b08: "for information only and was already included as a deduction"
-  // (its own loss class when the basis is short, partnerBasis.ts)
+  // box-20-other-information::b08: "for information only"; a loss class when the basis is short (partnerBasis.ts)
   noEntry("N", "Business interest expense (BIE)", "business_interest_expense"),
   // box-20-other-information::b08
   info("O", "Section 453(l)(3) information", "section_453l3"),
@@ -447,8 +446,7 @@ const BOXES_20_AND_21: BoxTable = [
   info("S", "Capital construction fund (CCF) nonqualified withdrawals", "ccf_withdrawals"),
   // box-20-other-information::b12
   info("T", "Depletion information—oil and gas", "oil_gas_depletion"),
-  // box-20-other-information::b12: what is left of the adjustment; its effect on income is box 11 code F or
-  // box 13 code V (box-11-other-income-loss::b03, box-13-other-deductions::b15)
+  // box-20-other-information::b12: what is left at year end; box 11 code F or box 13 code V has the income effect
   noEntry("U", "Section 743(b) basis adjustment", "section_743b_basis_adjustment"),
   // box-20-other-information::b12, ::b13: for a partner that is a tax-exempt organization
   noEntry("V", "Unrelated business taxable income", "unrelated_business_taxable_income"),

@@ -172,6 +172,11 @@ describe("an entire interest disposed of (irs-8582-inst-2025::sec::reporting-an-
     ]);
   });
 
+  it("asks for the sale behind a stated gain though the holding does not say the interest ended", () => {
+    const answers = { ...OWNER, gainOnDisposition: 500 };
+    expect(openFactsOf(entity("1065", interest, answers))).toEqual([HOLDING_KEY]);
+  });
+
   it("adds up the rows of an interest bought at different times, each once", () => {
     const answers = { gainOnDisposition: 50000, dispositionSaleKeys: [lotA, lotB, lotA] };
     const lots = [sale("a", 100000, 60000), sale("b", 30000, 20000)];

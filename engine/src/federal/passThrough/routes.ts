@@ -177,8 +177,7 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     foreign_tax_paid: "schedule_3_line_1",
     // irs-1065k1-inst-2025::sec::part-xiii::b02, ::b03: the partner's share for the section 448(c) test.
     gross_receipts_448c: "no_line",
-    // irs-1065k1-inst-2025::sec::box-6c-dividend-equivalents::b01: "aren't reported on Form 1040"; box 20
-    // codes N, U, V, X, AA, AJ, AO, AX and AY, each with its block in partnershipBoxes.ts
+    // irs-1065k1-inst-2025::sec::box-6c-dividend-equivalents::b01, and each box 20 row's block in partnershipBoxes.ts
     information_only: "no_line",
     // irs-1065k1-inst-2025::sec::box-20-other-information::b14, ::b15: code Y, "to determine your NIIT"
     net_investment_income: "form_8960_line_7",
