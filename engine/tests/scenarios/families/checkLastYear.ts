@@ -5,11 +5,13 @@
  */
 
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
+import type { TradeFactValue } from "../../../src/facts/index.js";
 import { roundDollars, sum } from "../../../src/money.js";
 import type { FilingStatus } from "../../../src/values.js";
+import { ageIn } from "./checkPeople.js";
 import type { Family } from "./family.js";
-import { inYear, TAX_YEARS } from "./familyDocuments.js";
-import { documents2024 } from "./lastYearFacts.js";
+import { familyDocuments, inYear, TAX_YEARS, type FamilyDocument } from "./familyDocuments.js";
+import { claimedIn, documents2024 } from "./lastYearFacts.js";
 import { medicareTax } from "./pay.js";
 import type { DocumentLine, Documents2024 } from "./return2024Documents.js";
 import { californiaTax2024, federalTax2024 } from "./tax2024.js";
@@ -69,11 +71,11 @@ function checkForm1040({ f1040, s1, s2, s3 }: Forms, { sources }: Family) {
   const taxable = f1040.add("11") - f1040.add("12", "13");
   f1040.is("15", Math.max(0, taxable), "line 11 less lines 12 and 13");
   f1040.is("20", s3.add("8"), "Schedule 3 line 8");
+  const tax = Math.max(0, f1040.add("16") + s2.add("2") - f1040.add("19", "20"));
   /* A premium credit paid back is in the tax too, and the facts have no line for it. */
-  if (!sources.some(({ form, lastYear }) => form === "1095-a" && lastYear)) {
-    const tax = f1040.add("16") + s2.add("2") - f1040.add("19", "20");
-    f1040.is("22", Math.max(0, tax), "the tax less lines 19 and 20");
-  }
+  const hasPolicy = sources.some(({ form, lastYear }) => form === "1095-a" && lastYear);
+  const mayPayBack = hasPolicy && s3.add("9") === 0 && f1040.add("22") > tax;
+  if (!mayPayBack) f1040.is("22", tax, "the tax less lines 19 and 20");
   f1040.is("23", s2.add("21"), "Schedule 2 line 21");
   f1040.is("24", f1040.add("22", "23"), "line 22 plus line 23");
   f1040.is("31", s3.add("15"), "Schedule 3 line 15");
@@ -84,11 +86,44 @@ function checkForm1040({ f1040, s1, s2, s3 }: Forms, { sources }: Family) {
 }
 
 function checkSchedules({ s1, s2, s3 }: Forms) {
-  s1.holds("10", "1", "2a", "3", "4", "5", "6", "7", "8z");
+  s1.holds("10", "1", "2a", "3", "4", "5", "6", "7", "8a", "8z");
   s1.holds("26", "13", "15", "16", "17", "19a", "20", "21");
   s2.holds("21", "4", "8", "9", "11", "12");
   s3.holds("8", "1", "2", "3");
   s3.holds("15", "9", "10", "11");
+}
+
+/* Rev. Proc. 2023-34, section 3.06: by the number of children, 0 to 3. */
+const EARNED_INCOME_CREDIT = [
+  { most: 632, rate: 0.0765, falls: 10_330, fallsJoint: 17_250 },
+  { most: 4213, rate: 0.1598, falls: 22_720, fallsJoint: 29_640 },
+  { most: 6960, rate: 0.2106, falls: 22_720, fallsJoint: 29_640 },
+  { most: 7830, rate: 0.2106, falls: 22_720, fallsJoint: 29_640 },
+];
+/* The same, section 3.05: the most of the child tax credit that is paid out, for each child. */
+const MOST_CHILD_CREDIT_PAID = 1700;
+/* The table of the earned income credit goes in steps of $50. */
+const CLOSE_EARNED_INCOME_CREDIT = 10;
+
+/* The two credits paid out cannot be more than the income and the children allow. */
+function checkCreditsPaid({ f1040 }: Forms, family: Family, problems: string[]) {
+  const children = family.dependents ?? [];
+  const { most, rate, falls, fallsJoint } =
+    EARNED_INCOME_CREDIT[Math.min(3, children.length)] ?? EARNED_INCOME_CREDIT[0]!;
+  const isJoint = inYear(family.filingStatus, "lastYear") === "married_filing_jointly";
+  const over = Math.max(0, f1040.add("11") - (isJoint ? fallsJoint : falls));
+  const earned = Math.max(0, most - rate * over);
+  if (f1040.add("27") > earned + CLOSE_EARNED_INCOME_CREDIT) {
+    problems.push(
+      `2024 Form 1040 line 27 is ${f1040.add("27")}, but the most at that income is ${roundDollars(earned)}`,
+    );
+  }
+  const young = claimedIn("lastYear", family).filter((child) => ageIn(child, "lastYear") < 17);
+  if (f1040.add("28") > young.length * MOST_CHILD_CREDIT_PAID) {
+    problems.push(
+      `2024 Form 1040 line 28 is ${f1040.add("28")}, but ${young.length} under 17 give ${young.length * MOST_CHILD_CREDIT_PAID} at most`,
+    );
+  }
 }
 
 function checkDeduction({ f1040, sA }: Forms, family: Family) {
@@ -123,6 +158,58 @@ function checkGains({ f1040, sD }: Forms, family: Family, problems: string[]) {
   }
 }
 
+/* The boxes of a Schedule K-1 for short-term and long-term gains. */
+const K1_GAINS: Partial<Record<string, [short: string, long: string]>> = {
+  "k-1-1065": ["8", "9a"],
+  "k-1-1120-s": ["7", "8a"],
+  "k-1-1041": ["3", "4a"],
+};
+const SHORT_TERM_FUTURES = 0.4;
+
+interface Gains {
+  dividends?: { box2a?: number };
+  box2a?: number;
+  box11?: number;
+  boxes?: Array<{ box: string; amount?: number }>;
+  sales?: Array<{ box: string; trade: TradeFactValue }>;
+}
+
+/* The short-term and the long-term gains that one 2024 document shows. */
+function gainsOn({ form, value }: FamilyDocument): [short: number, long: number] {
+  const { dividends, box2a, box11 = 0, boxes = [], sales = [] } = value as Gains;
+  const [short, long] = K1_GAINS[form] ?? [];
+  const inBox = (name?: string) =>
+    sum(...boxes.filter(({ box }) => box === name).map(({ amount }) => amount));
+  const inPart = (part: string) =>
+    sum(
+      ...sales
+        .filter(({ box }) => box.startsWith(`${part}.`))
+        .flatMap(({ trade }) => [trade.proceeds, -(trade.costBasis ?? 0), trade.adjustmentAmount]),
+    );
+  const futures = form === "1099-b-futures" ? box11 : 0;
+  const paidOut = form === "1099-div" ? box2a : dividends?.box2a;
+  return [
+    sum(inPart("partI"), inBox(short), futures * SHORT_TERM_FUTURES),
+    sum(inPart("partII"), inBox(long), futures * (1 - SHORT_TERM_FUTURES), paidOut),
+  ];
+}
+
+/* Each line of Form 8949 and Schedule D is rounded, so a sum may be two dollars off. */
+const CLOSE_GAIN = 2.01;
+
+function checkGainSources({ sD }: Forms, family: Family, problems: string[]) {
+  if (!family.lastYear.scheduleD) return;
+  const { line7: other } = family.lastYear.noDocument ?? {};
+  const gains = familyDocuments(family, "lastYear").map(gainsOn);
+  /* The losses carried in from 2023 come off, typed with a sign or without. */
+  const carriedIn = Math.abs(sD.add("6")) + Math.abs(sD.add("14"));
+  const wanted = sum(...gains.flat(), other?.amount, -carriedIn);
+  if (Math.abs(sD.add("16") - wanted) <= CLOSE_GAIN) return;
+  problems.push(
+    `2024 Schedule D line 16 is ${sD.add("16")}, but the sales, funds, futures and K-1s of 2024 make ${roundDollars(wanted)}: another gain goes in noDocument.line7`,
+  );
+}
+
 /* Form 8959 line 24: what employers withheld of the extra Medicare tax. It is in line 25d. */
 function extraMedicareWithheld({ w2s }: Documents2024): number {
   const isWithheld = w2s.some(({ box5 = 0 }) => medicareTax(box5) - box5 * MEDICARE > 1);
@@ -130,7 +217,14 @@ function extraMedicareWithheld({ w2s }: Documents2024): number {
   return sum(...w2s.map(({ box5 = 0, box6 = 0 }) => box6 - box5 * MEDICARE));
 }
 
-function checkSources({ f1040, f540 }: Forms, family: Family, documents: Documents2024) {
+function checkSources({ f1040, s1, f540 }: Forms, family: Family, documents: Documents2024) {
+  const benefits = familyDocuments(family, "lastYear").filter(
+    ({ form, source: { options } }) => form === "1099-g" && !options.unusual,
+  );
+  if (benefits.length > 0) {
+    const paid = sum(...benefits.map(({ value }) => (value as { box1?: number }).box1));
+    s1.is("7", paid, "box 1 of the Forms 1099-G");
+  }
   const { noDocument = {}, form540 } = family.lastYear;
   for (const [name, amount] of Object.entries(documents.sums)) {
     const line = name as DocumentLine;
@@ -153,10 +247,11 @@ function checkForm540({ f1040, f540 }: Forms, family: Family) {
     const taxable = Math.max(0, f540.add("17") - california);
     f540.is("19", taxable, "line 17 less the standard deduction");
   }
-  /* The facts have no line for California's estimated payments. Without federal ones there are none. */
-  if (f1040.add("26") > 0) return;
-  const over = f540.add("71", "73") - f540.add("64");
-  f540.is("97", Math.max(0, over), "what was paid over line 64");
+  /* With federal estimated payments there may be California ones, which few recipes type. */
+  if (f1040.add("26") > 0 && f540.add("72") === 0) return;
+  const paid = f540.add("71", "72", "73", "75", "76", "77") - f540.add("91", "92");
+  const over = Math.max(0, paid) - f540.add("64");
+  f540.is("97", Math.max(0, over), "lines 71 to 77 less lines 91, 92 and 64");
   f540.is("100", Math.max(0, -over), "what is owed");
 }
 
@@ -201,9 +296,11 @@ export function lastYearProblems(family: Family): string[] {
   const documents = documents2024(family);
   checkForm1040(forms, family);
   checkSchedules(forms);
+  checkCreditsPaid(forms, family, problems);
   checkDeduction(forms, family);
   checkGains(forms, family, problems);
   checkSources(forms, family, documents);
+  checkGainSources(forms, family, problems);
   checkForm540(forms, family);
   checkTax(forms, family, problems);
   if (forms.f1040.add("6b") > forms.f1040.add("6a") * MOST_BENEFITS_TAXED + CLOSE) {

@@ -117,16 +117,30 @@ export function source<
 
 type Lines<Fact> = Omit<Fact, "returnYear">;
 
+/** What else makes the refund of Form 540, which the facts have no line for. */
+export interface OtherLines540 {
+  /** Estimated payments. */
+  line72?: number;
+  /** The three credits of form FTB 3514: earned income, young child, foster youth. */
+  line75?: number;
+  line76?: number;
+  line77?: number;
+  /** Use tax, and the penalty for a month without health coverage. */
+  line91?: number;
+  line92?: number;
+}
+
 /** The 2024 return: typed by hand from a checked calculation, never worked out here. */
 export interface LastYearReturn {
   /** A blank line is left out, as the reader does. */
   form1040: PriorYearForm1040Lines & { line6a?: number };
-  schedule1?: Lines<PriorYearSchedule1FactValue> & { line19a?: number };
+  /** `line8a` is a net operating loss carried in, below zero. The facts have no line for it. */
+  schedule1?: Lines<PriorYearSchedule1FactValue> & { line8a?: number };
   schedule2?: Lines<PriorYearSchedule2FactValue>;
   schedule3?: Lines<PriorYearSchedule3FactValue> & { line2?: number; line3?: number };
   scheduleA?: Lines<PriorYearScheduleAFactValue>;
   scheduleD?: Lines<PriorYearScheduleDFactValue>;
-  form540?: PriorYearForm540Lines;
+  form540?: PriorYearForm540Lines & OtherLines540;
   /** The user keeps copies of the W-2s and 1099-Rs with it. Without them it names no employer. */
   copiesInPacket?: boolean;
   hasHouseholdEmployee?: boolean;
@@ -146,8 +160,14 @@ export interface LastYearReturn {
   packet?: Omit<Print2024, "digitalAssets" | "foreignAccount">;
   /** Why the tax is not that of the tables: Form 8615, the Schedule D Tax Worksheet, Schedule J. */
   otherTaxMethod?: string;
-  /** An amount on the return that no document in the recipe shows, and why. */
-  noDocument?: Partial<Record<DocumentLine, { amount: number; why: string }>>;
+  /**
+   * An amount on the return that no document in the recipe shows, and why. `payer` is the name that
+   * Schedule B gives it: the buyer who pays off a private note. `line7` is a gain, such as the
+   * year's part of a sale paid in installments.
+   */
+  noDocument?: Partial<
+    Record<DocumentLine | "line7", { amount: number; why: string; payer?: string }>
+  >;
 }
 
 export interface Family {

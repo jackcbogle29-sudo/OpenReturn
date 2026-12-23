@@ -15,9 +15,10 @@ import {
   type SCorporationK1FactValue,
   type TrustK1FactValue,
 } from "../../../src/facts/index.js";
+import { roundDollars } from "../../../src/money.js";
 import type { ConsolidatedValue } from "../documents/consolidated1099.js";
 import { maskTin } from "../documents/printing.js";
-import type { Dependent, Family, Person } from "./family.js";
+import type { Dependent, Family, OtherLines540, Person } from "./family.js";
 import {
   familyDocuments,
   inYear,
@@ -31,10 +32,26 @@ import type { Return2024 } from "./return2024.js";
 import { filesScheduleB, payers2024, readDocuments, type SaleBox } from "./return2024Documents.js";
 
 const RETURN_YEAR = TAX_YEARS.lastYear;
+const OTHER_LINES_540: Array<keyof OtherLines540> = [
+  ...(["line72", "line75", "line76", "line77", "line91", "line92"] as const),
+];
 
 /** What the return takes from the 2024 documents. */
 export const documents2024 = (family: Family) =>
   readDocuments(familyDocuments(family, "lastYear").flatMap(({ facts }) => facts));
+
+/* The payers of Schedule B: those of the documents, and the ones that sent none. */
+function listed2024(family: Family) {
+  const read = documents2024(family);
+  const { line2b, line3b } = family.lastYear.noDocument ?? {};
+  const row = (item: typeof line2b) =>
+    item?.payer ? [{ name: item.payer, amount: roundDollars(item.amount) }] : [];
+  return {
+    ...read,
+    interest: [...read.interest, ...row(line2b)],
+    dividends: [...read.dividends, ...row(line3b)],
+  };
+}
 
 /* The copies of W-2s and 1099-Rs in the packet. A preparer's summary masks their numbers. */
 function copiesIn({ packet, copiesInPacket }: Family["lastYear"]): "plain" | "masked" | undefined {
@@ -49,7 +66,7 @@ const formCodeOf = ([, key]: FactDraft): string[] =>
 function recurringSources(family: Family, documents: FamilyDocument[]) {
   const { lastYear } = family;
   const { hasHouseholdEmployee, foreignAccount } = lastYear;
-  const read = documents2024(family);
+  const read = listed2024(family);
   const lists = payers2024(read, { foreignAccount, copies: copiesIn(lastYear) });
   const hasK1 = documents.some(({ form }) => form.startsWith("k-1"));
   const forms: Record<string, unknown> = {
@@ -148,16 +165,21 @@ function form1040(family: Family): PriorYearForm1040FactValue {
 export function lastYearFacts(family: Family): FactDraft[] {
   const { lastYear } = family;
   const documents = familyDocuments(family, "lastYear");
+  /* The app's facts have no place for these lines. */
+  const without = (lines: object = {}, ...names: string[]) =>
+    Object.fromEntries(Object.entries(lines).filter(([line]) => !names.includes(line)));
+  const schedule1 = without(lastYear.schedule1, "line8a");
+  const lines540 = without(lastYear.form540, ...OTHER_LINES_540);
   const form540: PriorYearForm540FactValue | undefined = lastYear.form540 && {
     returnYear: RETURN_YEAR,
     returnForm: "540",
     filingStatus: inYear(family.filingStatus, "lastYear"),
-    lines: lastYear.form540,
+    lines: lines540,
   };
   const schedule = (lines: object | undefined) => lines && { returnYear: RETURN_YEAR, ...lines };
   const facts: Array<[key: string, value: unknown]> = [
     [PRIOR_YEAR_RETURN_KEYS.form1040, form1040(family)],
-    [PRIOR_YEAR_RETURN_KEYS.schedule1, schedule(lastYear.schedule1)],
+    [PRIOR_YEAR_RETURN_KEYS.schedule1, schedule(lastYear.schedule1 && schedule1)],
     [PRIOR_YEAR_RETURN_KEYS.schedule2, schedule(lastYear.schedule2)],
     [PRIOR_YEAR_RETURN_KEYS.schedule3, schedule(lastYear.schedule3)],
     [PRIOR_YEAR_RETURN_KEYS.scheduleA, schedule(lastYear.scheduleA)],
