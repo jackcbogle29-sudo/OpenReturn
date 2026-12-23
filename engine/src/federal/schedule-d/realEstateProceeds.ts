@@ -9,7 +9,10 @@
  * (irs-1099s-inst-2025::sec::multiple-transferors::b02).
  */
 
-import { readBusinessPropertySaleFacts } from "../../facts/kinds/businessPropertySale.js";
+import {
+  isBusinessPropertySaleFactKey,
+  readBusinessPropertySaleFacts,
+} from "../../facts/kinds/businessPropertySale.js";
 import type { Form1099SFactValue } from "../../facts/kinds/form1099S.js";
 import { readInstallmentSaleFacts } from "../../facts/kinds/installmentSale.js";
 import { readLikeKindExchangeFacts } from "../../facts/kinds/likeKindExchange.js";
@@ -87,10 +90,16 @@ function leftOf(box2: number, sales: readonly FactRow[]): number | undefined {
 /* Prices kept in cents can leave a part of a dollar. */
 const isPartOfPrice = (left: number | undefined): left is number => (left ?? 0) >= 1;
 
-/* The last of the sales that share a form, a real estate sale before the others: it takes, or asks for, what the prices leave of box 2. */
+/*
+ * The last of the sales that share a form: it takes, or asks for, what the
+ * prices leave of box 2. A real estate sale has a row for that, and Form 4797
+ * asks for its sales again, so those come before an installment sale or an exchange.
+ */
 function lastOf(sales: readonly FactRow[]): string | undefined {
+  const rank = (key: string) =>
+    isRealEstateSaleFactKey(key) ? 2 : Number(isBusinessPropertySaleFactKey(key));
   const order = ({ key, value }: FactRow) =>
-    `${isRealEstateSaleFactKey(key) ? 1 : 0} ${(value as { dateSold?: unknown }).dateSold} ${key}`;
+    `${rank(key)} ${(value as { dateSold?: unknown }).dateSold} ${key}`;
   return [...sales].sort((one, other) => order(one).localeCompare(order(other))).at(-1)?.key;
 }
 
