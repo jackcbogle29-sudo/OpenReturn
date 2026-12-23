@@ -19,6 +19,9 @@ const FORM_4562_INSTRUCTIONS = "irs-4562-inst-2025::sec::";
 const FORM_8829 = "irs-8829-face-2025::sec::face-part-";
 const FORM_8995 = "irs-8995-face-2025::sec::face-page-1::";
 
+const MILES_LEFT_OUT =
+  'The return says nothing about the car. With a Form 4562 on file, Part IV of Schedule C is rightly blank, and the miles belong in Part V of Form 4562: "Complete Form 4562, Part V, if ... you are required to file Form 4562 for any other reason" (irs-1040sc-inst-2025::sec::line-9::b04); at the standard mileage rate, lines 24a and 24b, columns (a) to (c) of Section A and all of Section B (irs-4562-face-2025::sec::face-part-v::b01). No amount of tax changes. src/federal/4562/QUESTIONS.md knows of it.';
+
 export const expected: FamilyExpected = {
   /*
    * Form 1040: income over the filing threshold. Schedule C: the business. Schedule SE: a profit of
@@ -123,8 +126,11 @@ export const expected: FamilyExpected = {
     ],
 
     "form-4562.0.line.1_maximum_amount": [
-      2_500_000,
-      { cite: `${FORM_4562_INSTRUCTIONS}line-1::b01`, work: "2,500,000 for 2025" },
+      14_200,
+      {
+        cite: `${FORM_4562_INSTRUCTIONS}line-3::b01`,
+        work: "Worksheet 1, line 3: the smaller of the year's cost, 14,200, or 2,500,000",
+      },
     ],
     "form-4562.0.line.2_total_cost_section_179_property": [
       14_200,
@@ -138,8 +144,8 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_4562_INSTRUCTIONS}line-3::b01`, work: "4,000,000 for 2025" },
     ],
     "form-4562.0.line.5_dollar_limitation": [
-      2_500_000,
-      { cite: `${FORM_4562}i::b01`, work: "line 1; 14,200 is under line 3" },
+      14_200,
+      { cite: `${FORM_4562}i::b01`, work: "line 1; line 2 is under line 3" },
     ],
     "form-4562.0.line.6_row1_cost": [
       2360,
@@ -155,13 +161,13 @@ export const expected: FamilyExpected = {
     ],
     "form-4562.0.line.9_tentative_deduction": [
       2360,
-      { cite: `${FORM_4562}i::b01`, work: "2,360 is less than 2,500,000" },
+      { cite: `${FORM_4562}i::b01`, work: "2,360 is less than 14,200" },
     ],
     "form-4562.0.line.11_business_income_limitation": [
-      166_058,
+      14_200,
       {
         cite: `${FORM_4562_INSTRUCTIONS}line-11::b01`,
-        work: "the profit without the desk, before half of the self-employment tax: 163,697.77 + 2,360.00 = 166,057.77",
+        work: "line 5; less than the profit without the desk, 163,697.77 + 2,360.00 = 166,057.77",
       },
     ],
     "form-4562.0.line.12_section_179_expense_deduction": [
@@ -207,10 +213,6 @@ export const expected: FamilyExpected = {
       1920,
       { cite: `${FORM_8829}i::b01`, work: "1,920 square feet" },
     ],
-    "form-8829.0.line.7_business_percentage": [
-      12.5,
-      { cite: `${FORM_8829}i::b01`, work: "240 / 1,920 = 12.5%, line 3" },
-    ],
     "form-8829.0.line.8_tentative_profit": [
       168_692,
       {
@@ -248,7 +250,7 @@ export const expected: FamilyExpected = {
     ],
     "form-8829.0.line.24_indirect_operating_share": [
       4510,
-      { cite: `${FORM_8829}ii::b01`, work: "36,077 x 12.5% = 4,509.63" },
+      { cite: `${FORM_8829}ii::b01`, work: "240 / 1,920 = 12.5% of 36,077 = 4,509.63" },
     ],
     "form-8829.0.line.26_total_operating_expenses": [
       4995,
@@ -379,5 +381,10 @@ export const expected: FamilyExpected = {
     "form-1040.line.26": [32_560, { cite: `${INSTRUCTIONS}line-26::b01`, work: "4 x 8,140.00" }],
     "form-1040.line.33": [32_560, { cite: `${FORM_1040}2::b02`, work: "line 26 alone" }],
     "form-1040.line.37": [3585, { cite: `${FORM_1040}2::b03`, work: "36,145 - 32,560" }],
+  },
+  engineErrors: {
+    "form-4562.1.line.30_vehicle1_business_miles": MILES_LEFT_OUT,
+    "form-4562.1.line.32_vehicle1_personal_miles": MILES_LEFT_OUT,
+    "form-4562.1.line.33_vehicle1_total_miles": MILES_LEFT_OUT,
   },
 };

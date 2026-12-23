@@ -11,8 +11,6 @@ import { expected } from "./expected.js";
 import { lastYearCheck } from "./lastYear.js";
 
 const BUSINESS = "dunmarrow-water-and-permits";
-const HEALTH_PLAN = "se_health_plan.silver-state-ppo";
-const SEP_FOR_2025 = 27_500;
 
 const MINE = ownIssuer(9, 1, {
   id: "greasewood",
@@ -56,6 +54,7 @@ const business: BusinessFactValue = {
   accountingMethod: "cash",
   materiallyParticipated: true,
   startedThisYear: false,
+  /* The laboratory is a corporation, the rent goes to an agent, and he pays his accountant by card. */
   paymentsRequire1099: false,
   sellsGoods: false,
   grossReceipts: 210_930,
@@ -130,14 +129,13 @@ const business: BusinessFactValue = {
   specifiedService: true,
 };
 
-const healthPlan = (retirementPlanDeduction?: number): SelfEmployedHealthPlanFactValue => ({
+const healthPlan: SelfEmployedHealthPlanFactValue = {
   description: "Silver State PPO, bought from the insurer",
   establishedUnder: { kind: "schedule_c", factKey: `business.${BUSINESS}` },
   /* $612.40 a month. */
   healthPremiums: 7348.8,
   throughMarketplace: false,
-  ...(retirementPlanDeduction !== undefined && { retirementPlanDeduction }),
-});
+};
 
 export const dunmarrow = defineFamily(
   {
@@ -199,7 +197,7 @@ export const dunmarrow = defineFamily(
     ],
     answers: [
       ["self_employment", `business.${BUSINESS}`, business],
-      ["health_coverage", HEALTH_PLAN, healthPlan()],
+      ["health_coverage", "se_health_plan.silver-state-ppo", healthPlan],
       /* A quarter of the 2024 tax each time: no penalty, whatever 2025 brings. */
       ...["2025-04-15", "2025-06-16", "2025-09-15", "2026-01-15"].map(
         (date): [string, string, unknown] => [
@@ -209,10 +207,7 @@ export const dunmarrow = defineFamily(
         ],
       ),
     ],
-    answersWhenAsked: [
-      ["adjustments", ADJUSTMENT_KEYS.selfEmployedPlanDeduction, SEP_FOR_2025],
-      ["health_coverage", HEALTH_PLAN, healthPlan(SEP_FOR_2025)],
-    ],
+    answersWhenAsked: [["adjustments", ADJUSTMENT_KEYS.selfEmployedPlanDeduction, 27_500]],
     lastYear: {
       form1040: {
         line2b: 1732,
