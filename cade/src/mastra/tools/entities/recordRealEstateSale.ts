@@ -11,6 +11,7 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, newestFacts } from "../../db/taxFacts";
+import { loadScenarioInputs } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { recordIngestRows, slugify } from "../ingest/ingestShared";
@@ -25,6 +26,7 @@ import {
   saleIdOfForm,
   salesOnReturn,
 } from "./realEstateSaleIdentity";
+import { saleOutcome } from "./realEstateSaleOutcome";
 import { realEstateSaleInput, type Cost, type RealEstateSaleInput } from "./realEstateSaleSchema";
 
 type Row = Pick<TaxFactRow, "category" | "key" | "value">;
@@ -302,6 +304,16 @@ export const recordRealEstateSale = createTool({
     factKeys: z.array(z.string()),
     adjustedBasis: z.number().optional(),
     totalSellingExpenses: z.number().optional(),
+    stillNeeded: z
+      .array(z.string())
+      .describe(
+        "What the return still waits for about its real estate sales: ask the user, then call again with every field",
+      ),
+    needsCpa: z
+      .array(z.string())
+      .describe(
+        "What this sale makes the return unable to figure: tell the user in one sentence, and that a CPA must finish it",
+      ),
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
@@ -309,6 +321,8 @@ export const recordRealEstateSale = createTool({
     const existing = await listFacts(scope, { taxYear: year, limit: 2000 });
     const { rows, sourceNote, ...result } = realEstateSaleRecord(input, existing);
     await recordIngestRows({ scope, userId, filingId, year, sourceNote }, rows);
-    return result;
+    const inputs = await loadScenarioInputs(scope, { id: filingId, taxYear: year });
+    const saleKeys = rows.map(({ key }) => key);
+    return { ...result, ...saleOutcome(inputs, saleKeys) };
   },
 });
