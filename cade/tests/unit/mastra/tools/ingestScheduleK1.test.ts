@@ -119,6 +119,7 @@ const fundK1: PartnershipK1FactValue = {
     ],
     relatedDeductions: 120,
     interestExpense: 300,
+    totalGrossIncome: 9000,
     otherParts: false,
   },
   boxes: [

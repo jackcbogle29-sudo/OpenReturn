@@ -114,6 +114,7 @@ describe("reading K-1 and holding facts", () => {
       ],
       relatedDeductions: 120,
       interestExpense: 300,
+      totalGrossIncome: 9000,
       otherParts: false,
     };
     expect(readBack({ ...fund, scheduleK3 })).toEqual({ ...fund, scheduleK3 });
@@ -127,6 +128,7 @@ describe("reading K-1 and holding facts", () => {
       { foreignIncome: [{ interest: 1000 }], otherParts: false },
       { foreignIncome: [{ country: "Japan", foreignTax: -700 }], otherParts: false },
       { ...nothing, interestExpense: "300" },
+      { ...nothing, totalGrossIncome: -1 },
     ]) {
       expect(readBack({ ...fund, scheduleK3: partial })).toBe("malformed");
     }
