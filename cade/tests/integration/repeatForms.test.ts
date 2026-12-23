@@ -693,6 +693,31 @@ describe("a form read again when its key holds other values", () => {
   });
 });
 
+describe("a correction with the same numbers as another form on file", () => {
+  it("one owner's amended K-1 that equals the other's first one: the message still names corrects", async () => {
+    const filing = await newFiling();
+    const boxes = (amount: number) => ({ ...k1, boxes: [{ box: "4", amount }] });
+    const river2 = { entityId: "river-bakery-2" };
+    await call(filing, "ingest-schedule-k1", boxes(30000));
+    await call(filing, "ingest-schedule-k1", { ...boxes(31000), ...river2 });
+    const amended = { ...boxes(30000), ...river2 };
+    await expect(call(filing, "ingest-schedule-k1", amended)).rejects.toThrow(/corrects: true/);
+    await call(filing, "ingest-schedule-k1", { ...amended, corrects: true });
+    expect((await keysOf(filing)).filter(isK1FactKey)).toHaveLength(2);
+  });
+
+  it("the spouse's corrected SSA-1099 that equals the taxpayer's: replaces the spouse's", async () => {
+    const filing = await jointFiling();
+    const ssa = (owner: string, box5: number) => ({ owner, box5 });
+    await call(filing, "ingest-ssa-1099", ssa("taxpayer", 20000));
+    await call(filing, "ingest-ssa-1099", ssa("spouse", 21000));
+    const corrected = ssa("spouse", 20000);
+    await expect(call(filing, "ingest-ssa-1099", corrected)).rejects.toThrow(/corrects: true/);
+    await call(filing, "ingest-ssa-1099", { ...corrected, corrects: true });
+    expect(line(await evaluate(filing), "6a")).toBe(40000);
+  });
+});
+
 describe("one form read for the other spouse the second time", () => {
   it.each<[string, Input]>([
     ["ingest-ssa-1099", { box5: 20000 }],
