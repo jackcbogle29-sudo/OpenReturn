@@ -134,21 +134,21 @@ interface OwnedForm {
   employee?: { ssn?: string };
 }
 
-const digitsOf = (text: string): string => text.replace(/\D/g, "");
+/* An employee's copy can print the last four digits alone. */
+const lastDigitsOf = (ssn: string): string => ssn.replace(/\D/g, "").slice(-4);
 
-/* A recorded form that names no owner is the spouse's by the W-2's SSN, or when every box is the same. */
-function isTheSpouses(recorded: OwnedForm, form: OwnedForm): boolean {
-  if (recorded.owner !== undefined) return recorded.owner === "spouse";
+/* By the SSN when both print one (a W-2), else by the owner. A form with no owner can be either spouse's. */
+function canBeOnePersons(recorded: OwnedForm, form: OwnedForm): boolean {
   const [recordedSsn, ssn] = [recorded.employee?.ssn, form.employee?.ssn];
-  if (recordedSsn && ssn) return digitsOf(recordedSsn) === digitsOf(ssn);
-  return sameValue({ ...recorded, owner: form.owner }, form);
+  if (recordedSsn && ssn) return lastDigitsOf(recordedSsn) === lastDigitsOf(ssn);
+  return !recorded.owner || !form.owner || recorded.owner === form.owner;
 }
 
 /*
  * The default id of a form with an owner. The spouse's starts with "spouse-",
- * so both spouses' forms from one company are kept. A spouse's form that is
- * already under the plain id (saved before the prefix, or read before Cade
- * knew whose it was) keeps it: a second copy under a new key would count twice.
+ * so both spouses' forms from one company are kept. But a form that can be the
+ * same person's keeps the id it was recorded under, whoever it was read as
+ * then: a second copy under the other id would count twice.
  */
 export async function defaultIdOf(
   ctx: IngestCtx,
@@ -156,8 +156,9 @@ export async function defaultIdOf(
   id: string,
   keyOf: (id: string) => string,
 ): Promise<string> {
-  if (form.owner !== "spouse") return id;
-  const [recorded] = await listFactsByKeys(ctx.scope, ctx.year, [keyOf(id)]);
-  if (recorded && isTheSpouses(recorded.value as OwnedForm, form)) return id;
-  return `spouse-${id}`;
+  const ids = form.owner === "spouse" ? [`spouse-${id}`, id] : [id, `spouse-${id}`];
+  const recorded = (await listFactsByKeys(ctx.scope, ctx.year, ids.map(keyOf)))
+    .filter((row) => canBeOnePersons(row.value as OwnedForm, form))
+    .map((row) => row.key);
+  return ids.find((each) => recorded.includes(keyOf(each))) ?? ids[0];
 }

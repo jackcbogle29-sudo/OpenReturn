@@ -577,15 +577,50 @@ describe("two spouses' Forms W-2 from one employer", () => {
     expect(line(await evaluate(filing), "1a")).toBe(151000);
   });
 
-  it.each([
-    ["with", kimW2],
-    ["without", { ...kimW2, employee: undefined }],
-  ])("a W-2 %s an SSN, read before Cade knew whose it was, counts once", async (_, form) => {
+  const noOwner = { owner: undefined };
+  const noEmployee = { employee: undefined };
+
+  it.each<[string, Input, Input]>([
+    ["with no owner, then as the spouse's", { ...kimW2, ...noOwner }, kimW2],
+    [
+      "with no owner and no SSN, then as the spouse's",
+      { ...kimW2, ...noOwner, ...noEmployee },
+      kimW2,
+    ],
+    ["as the taxpayer's by mistake, then as the spouse's", { ...kimW2, owner: "taxpayer" }, kimW2],
+    ["as the spouse's, then with no owner", kimW2, { ...kimW2, ...noOwner }],
+  ])("one W-2 read %s counts once", async (_, first, second) => {
     const filing = await jointFiling();
-    await call(filing, W2, { ...form, owner: undefined });
-    await expect(call(filing, W2, form)).rejects.toThrow(/Different: owner\..*corrects: true/s);
-    await call(filing, W2, { ...form, corrects: true });
+    await call(filing, W2, first);
+    await expect(call(filing, W2, second)).rejects.toThrow(/Different: owner.*corrects: true/s);
+    await call(filing, W2, { ...second, corrects: true });
     expect(line(await evaluate(filing), "1a")).toBe(70000);
+  });
+
+  it("the first with no owner, then the spouse's with another SSN: both count", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, { ...alexW2, ...noOwner });
+    const kim = await call(filing, W2, kimW2);
+    expect(kim.factKey).toBe(KIM_KEY);
+    expect(line(await evaluate(filing), "1a")).toBe(150000);
+  });
+
+  it("the first with no owner and no SSN: the spouse's is refused, then counts under its own id", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, { ...alexW2, ...noOwner, ...noEmployee });
+    const kim = { ...kimW2, ...noEmployee };
+    await expect(call(filing, W2, kim)).rejects.toThrow(/a new employerSlug/);
+    await call(filing, W2, { ...kim, employerSlug: "lone-star-kim" });
+    expect(line(await evaluate(filing), "1a")).toBe(150000);
+  });
+
+  it("a correction with no owner goes to the W-2 with its SSN", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, alexW2);
+    await call(filing, W2, kimW2);
+    const corrected = { ...kimW2, ...noOwner, box1: 71000, corrects: true };
+    expect((await call(filing, W2, corrected)).factKey).toBe(KIM_KEY);
+    expect(line(await evaluate(filing), "1a")).toBe(151000);
   });
 
   it("a refused or repeated W-2 leaves the identity facts as the user last stated them", async () => {
@@ -596,6 +631,18 @@ describe("two spouses' Forms W-2 from one employer", () => {
     await call(filing, W2, alexW2);
     await expect(call(filing, W2, { ...alexW2, box1: 1 })).rejects.toThrow(/Nothing was recorded/);
     expect((await factsOf(filing))["identity.name.first"]).toBe("Alexandra");
+  });
+});
+
+describe("one Form 1099-R read before Cade knew whose it was", () => {
+  it("counts once when it is read again as the spouse's with a box added", async () => {
+    const filing = await jointFiling();
+    const boxes = { box1: 5000, box2a: 5000, box7: "7", box7IraSepSimple: false };
+    await call(filing, "ingest-1099-r", { payer, boxes });
+    const again = { payer, owner: "spouse", boxes: { ...boxes, box4: 500 } };
+    await expect(call(filing, "ingest-1099-r", again)).rejects.toThrow(/Different: owner, box4/);
+    await call(filing, "ingest-1099-r", { ...again, corrects: true });
+    expect(line(await evaluate(filing), "5b")).toBe(5000);
   });
 });
 

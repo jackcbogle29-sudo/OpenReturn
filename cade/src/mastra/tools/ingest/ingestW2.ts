@@ -141,7 +141,7 @@ export const ingestW2 = createTool({
     const { note, factsWritten } = await recordDocument(ctx, {
       name: `W-2 from ${employer.name}`,
       facts: [{ category: "wages", key: factKey, value: w2 }],
-      ifAnother: "set owner when it is the spouse's, or call again with a new employerSlug",
+      ifAnother: "set owner if it was left out, or call again with a new employerSlug",
       corrects: input.corrects,
       alongside: () => identityFactsOf(w2),
     });

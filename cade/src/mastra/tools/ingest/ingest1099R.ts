@@ -75,7 +75,7 @@ export const ingest1099R = createTool({
     owner: z
       .enum(["taxpayer", "spouse"])
       .optional()
-      .describe("Whose 1099-R it is, from the recipient's name. Omit for the taxpayer."),
+      .describe("Whose 1099-R it is, from the recipient's name. Pass it on a joint return."),
     accountNumber: z.string().optional(),
     distributionId: z
       .string()
@@ -118,7 +118,7 @@ export const ingest1099R = createTool({
     const { note } = await recordDocument(ctx, {
       name: `Form 1099-R from ${input.payer.name}`,
       facts: [{ category: "retirement", key: factKey, value }],
-      ifAnother: "set owner when it is the spouse's, or call again with a new distributionId",
+      ifAnother: "set owner if it was left out, or call again with a new distributionId",
       corrects: input.corrects,
       givenId: Boolean(input.distributionId),
     });
