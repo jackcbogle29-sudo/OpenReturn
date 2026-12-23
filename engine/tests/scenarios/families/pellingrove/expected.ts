@@ -125,11 +125,7 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_1040}2::b02`, work: "line 25d; no estimated payments" },
     ],
-    "form-1040.line.34": [
-      114,
-      "tenforty",
-      { cite: `${FORM_1040}2::b02`, work: "3,983 - 3,869" },
-    ],
+    "form-1040.line.34": [114, "tenforty", { cite: `${FORM_1040}2::b02`, work: "3,983 - 3,869" }],
     "form-1040.line.35a": [114, { cite: `${FORM_1040}2::b02`, work: "all of line 34" }],
   },
 };

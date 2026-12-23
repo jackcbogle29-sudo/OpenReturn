@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pension and on Social Security that began in June 2024. New teeth and her gifts to the church made it worth itemizing for 2024, by $152; for 2025 the standard deduction is far more. She keeps everything and has it all in hand: nothing here is worth a question.
+A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pension and on Social Security that began in June 2024. New teeth and her gifts to the church made it worth itemizing for 2024, by $218; for 2025 the standard deduction is far more. She keeps everything and has it all in hand: nothing here is worth a question.
 
 ## 2025 documents
 
