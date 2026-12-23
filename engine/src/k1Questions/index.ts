@@ -135,7 +135,7 @@ export interface K1QuestionInputs {
 const CALIFORNIA_FORMS = ["form-540", "form-540nr"];
 
 export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
-  const { filingInfo: info, pendingFacts } = inputs;
+  const { filingInfo: info, facts, pendingFacts } = inputs;
   const entities = info.passThroughEntities ?? [];
   const pending = new Set(pendingFacts);
   const joint = info.filingStatus === "married_filing_jointly";
@@ -146,6 +146,7 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     joint,
     california,
     waits: (key) => pending.has(key),
+    valueOf: (key) => facts.find((fact) => fact.key === key)?.value,
     formWaits: (forms, key) =>
       forms.some((form) => info.missingInputs?.[form]?.includes(key) === true),
   });
@@ -153,8 +154,9 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
   const askedOnce = new Set<string>();
   const once = (question: K1Question) => {
     if (question.fields[0] !== "whole_fact") return true;
-    const isNew = !askedOnce.has(question.factKey);
-    askedOnce.add(question.factKey);
+    const text = `${question.factKey} ${question.question}`;
+    const isNew = !askedOnce.has(text);
+    askedOnce.add(text);
     return isNew;
   };
   const onReturn = routeEntities(entities, limitContextFrom(info)).map((routed) => ({
@@ -170,8 +172,8 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
 }
 
 /*
- * A K-1 that the return waits for and does not hold: a spouse's on a separate
- * return (items.ts spouseKeys), or one whose recorded fact has a field of the
+ * A recorded K-1 that the return does not hold: a spouse's on a separate return,
+ * which Schedule E waits for (items.ts spouseKeys), or one with a field of the
  * wrong type (malformedKeys).
  */
 function offReturn(
@@ -179,24 +181,23 @@ function offReturn(
   onReturn: ReadonlyArray<PassThroughEntity>,
 ): K1OpenQuestions[] {
   const held = new Set(onReturn.map((entity) => entity.key));
-  const { k1s } = readK1Facts(facts);
-  return pendingFacts
-    .filter((key) => isK1FactKey(key) && !held.has(key))
-    .map((key) => {
-      const k1 = k1s.find((each) => each.key === key)?.value;
-      const entityId = k1EntityIdOf(key) ?? key;
-      const question: K1Question =
-        k1 === undefined
-          ? { factKey: key, fields: ["whole_fact"], question: UNREADABLE }
-          : { factKey: makeK1HoldingFactKey(entityId), fields: ["owner"], question: SPOUSES };
-      return {
-        entityId,
-        entityName: k1?.entityName ?? entityId,
-        form: k1FormOfKey(key) as K1Form,
-        questions: [question],
-        notHandled: [],
-      };
-    });
+  const { k1s, malformedKeys } = readK1Facts(facts);
+  const spouses = pendingFacts.filter((key) => isK1FactKey(key) && !held.has(key));
+  return [...new Set([...spouses, ...malformedKeys])].map((key) => {
+    const k1 = k1s.find((each) => each.key === key)?.value;
+    const entityId = k1EntityIdOf(key) ?? key;
+    const question: K1Question =
+      k1 === undefined
+        ? { factKey: key, fields: ["whole_fact"], question: UNREADABLE }
+        : { factKey: makeK1HoldingFactKey(entityId), fields: ["owner"], question: SPOUSES };
+    return {
+      entityId,
+      entityName: k1?.entityName ?? entityId,
+      form: k1FormOfKey(key) as K1Form,
+      questions: [question],
+      notHandled: [],
+    };
+  });
 }
 
 const SPOUSES =

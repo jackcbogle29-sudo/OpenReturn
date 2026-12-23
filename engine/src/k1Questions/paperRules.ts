@@ -3,7 +3,12 @@
  * have yet. The answers go on the K-1 fact (facts/kinds/scheduleK1.ts).
  */
 
-import { scheduleK3Of, section199AStatementsOf, type K1Form } from "../facts/index.js";
+import {
+  scheduleK3Of,
+  section199AStatementsOf,
+  type K1Form,
+  type Section199AStatement,
+} from "../facts/index.js";
 import type { PassThroughItem } from "../federal/passThrough/items.js";
 import { RENTAL_TYPES, roleOf } from "../federal/passThrough/itemTypes.js";
 import { amountMissing } from "../federal/passThrough/openFacts.js";
@@ -54,19 +59,44 @@ const places = (items: ReadonlyArray<PassThroughItem>) => listed(items.map(place
 const statementTotal = (items: ReadonlyArray<PassThroughItem>) =>
   `The K-1 prints STMT, not an amount, in ${places(items)}. What total does the attached statement give for each?`;
 
-/* A gain on business property next to a business and a rental: each is an activity of its own. */
+/*
+ * A gain or loss on business property whose activity the K-1 does not show, and
+ * it decides something: with more than one of boxes 1, 2 and 3, or with none of
+ * them and an owner who works in the business.
+ */
 const unplacedPropertyGain = (k1: K1Case) => {
+  const { items } = k1.entity;
   const kinds = new Set(
-    k1.entity.items
+    items
       .filter(({ type }) => type === "ordinary_business_income" || RENTAL_TYPES.includes(type))
       .map(({ type }) => type),
   );
-  return kinds.size < 2
-    ? []
-    : k1.entity.items.filter(
-        (item) => item.type === "net_section_1231_gain" && item.kind === undefined,
-      );
+  const works =
+    k1.holding.materiallyParticipated === true || k1.holding.realEstateProfessional === true;
+  return kinds.size > 1 || (kinds.size === 0 && works)
+    ? items.filter((item) => item.type === "net_section_1231_gain" && item.kind === undefined)
+    : [];
 };
+
+/*
+ * What a recorded section 199A statement leaves out and Form 8995-A needs: the
+ * specified service answer, and above an income limit the W-2 wages and the
+ * property amount.
+ */
+const QBI_PARTS: ReadonlyArray<[keyof Section199AStatement, string]> = [
+  ["w2Wages", "what are the W-2 wages (0 if blank)?"],
+  ["qualifiedPropertyUbia", "what is the property amount, UBIA (0 if blank)?"],
+  [
+    "specifiedService",
+    "is the business marked as a specified service trade or business (SSTB), such as health, law, accounting, consulting or investing?",
+  ],
+];
+const trades = (k1: K1Case) =>
+  section199AStatementsOf(k1.entity.k1).filter(
+    (trade) => trade.qualifiedBusinessIncome !== undefined,
+  );
+const qbiPartsMissing = (k1: K1Case) =>
+  QBI_PARTS.filter(([field]) => trades(k1).some((trade) => trade[field] === undefined));
 
 const k3Attached = ({ entity }: K1Case) =>
   entity.k1.form !== "1041" && entity.k1.scheduleK3Attached === true;
@@ -104,6 +134,16 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     "The K-1 points to a section 199A (qualified business income) statement. Can you upload that page? If not, for each business on it: its name, the qualified business income, the W-2 wages, the property amount (UBIA), and whether it is marked as a specified service business.",
   ),
   ofPaper(
+    ["section199A"],
+    (k1) => qbiPartsMissing(k1).length > 0,
+    (k1) =>
+      `${trades(k1).length > 1 ? "For each business on the" : "On the"} K-1's section 199A statement: ${qbiPartsMissing(
+        k1,
+      )
+        .map(([, text]) => text)
+        .join(" And ")}`,
+  ),
+  ofPaper(
     ["scheduleK3"],
     (k1) => k3Attached(k1) && k3Unread(k1),
     (k1) =>
@@ -129,14 +169,6 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
       k1.form === "1065" &&
       (k1.liabilitiesAtStart === undefined) !== (k1.liabilitiesAtEnd === undefined),
     "Item K1 of the K-1 has two columns for your share of the partnership's debts, the beginning and the end of the year. What does each column say on each line? A blank is 0.",
-  ),
-  ofPaper(
-    ["partnerType"],
-    (k1) =>
-      k1.entity.k1.form === "1065" &&
-      k1.entity.k1.partnerType === undefined &&
-      has(k1, "self_employment_earnings"),
-    "Which box is checked in item G of the K-1: general partner or LLC member-manager, or limited partner or other LLC member?",
   ),
 ];
 

@@ -35,7 +35,6 @@ export type K1AnswerField =
   | "section199A"
   | "scheduleK3"
   | "liabilities"
-  | "partnerType"
   | "foreignIncome"
   | "whole_fact";
 
@@ -57,6 +56,8 @@ export interface K1Case {
   california: boolean;
   /* The return waits for this fact. */
   waits: (factKey: string) => boolean;
+  /* The recorded value of a fact outside the K-1 and its holding. */
+  valueOf: (factKey: string) => unknown;
   /* One of these forms waits for this fact. */
   formWaits: (formIds: ReadonlyArray<string>, factKey: string) => boolean;
 }

@@ -4,7 +4,7 @@
  * them; they go on the holding (facts/kinds/k1Holding.ts).
  */
 
-import { businessIsPassive } from "../facts/kinds/k1Holding.js";
+import { businessIsPassive, type K1CarriedPassiveLosses } from "../facts/kinds/k1Holding.js";
 import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
 import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { sum } from "../money.js";
@@ -27,16 +27,20 @@ const CAPITAL_GAINS: ReadonlyArray<ItemType> = [
 ];
 
 /*
- * Whether the K-1 may be a trading fund's: one of the signs, or business income
- * next to capital gains, as a trader without a section 475 election reports it.
- * An unanswered question is read as "not a trader", and a trader's business
- * income is then passive in error.
+ * Whether the K-1 may be a trading fund's: one of the signs, or a partnership's
+ * business loss next to capital gains, as a trader without a section 475 election
+ * reports its expenses and its trades. An unanswered question is read as "not a
+ * trader", and a trader's business income is then passive in error.
  */
 const mayBeTrader = (k1: K1Case) =>
   k1.entity.items.some((item) =>
     TRADER_SIGNS[k1.entity.form]?.includes(`${item.box} ${item.code ?? ""}`),
   ) ||
-  (has(k1, "ordinary_business_income") && has(k1, ...CAPITAL_GAINS));
+  (isPartner(k1) &&
+    has(k1, ...CAPITAL_GAINS) &&
+    k1.entity.items.some(
+      ({ type, amount }) => type === "ordinary_business_income" && (amount ?? 0) < 0,
+    ));
 
 /* Income, a loss or a deduction of the business itself (not a rental, not an investment). */
 const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
@@ -75,14 +79,34 @@ const rentalCredit = (k1: K1Case) => credits(k1).some((credit) => credit.realEst
 /* The line of the low-income housing credit on Form 3800 (3800/k1Credits.ts). */
 const LOW_INCOME_HOUSING_LINE = "4d";
 
-/* The amounts of one kind of item, added; a STMT counts as nothing yet. */
-const net = (k1: K1Case, types: ReadonlyArray<ItemType>) =>
-  sum(...k1.entity.items.filter(({ type }) => types.includes(type)).map(({ amount }) => amount));
+/* A publicly traded partnership's overall gain is not passive, whatever its source. */
+const isPubliclyTraded = ({ entity: { k1 } }: K1Case) =>
+  k1.form === "1065" && k1.publiclyTraded === true;
 
-const passiveRentalIncome = (k1: K1Case) => RENTAL_TYPES.some((type) => net(k1, [type]) > 0);
+/*
+ * One activity of the K-1 has net income, with the gain on the sale of the
+ * interest and after its passive loss from earlier years (recharacterization.ts);
+ * a STMT counts as nothing yet. An activity with no amount this year has none.
+ */
+function hasNetIncome(k1: K1Case, types: ReadonlyArray<ItemType>, carried: ActivityLoss): boolean {
+  const items = k1.entity.items.filter(({ type }) => types.includes(type));
+  if (items.length === 0) return false;
+  const { carriedLosses, disposedOfEntirely, gainOnDisposition } = k1.holding;
+  const loss = carriedLosses?.passiveByItem?.[carried] ?? carriedLosses?.passive ?? 0;
+  const gain = disposedOfEntirely === true ? (gainOnDisposition ?? 0) : 0;
+  return sum(gain, ...items.map(({ amount }) => amount)) > loss;
+}
+
+type ActivityLoss = keyof K1CarriedPassiveLosses;
+
+const passiveRentalIncome = (k1: K1Case) =>
+  hasNetIncome(k1, ["net_rental_real_estate_income"], "netRentalRealEstateLoss") ||
+  hasNetIncome(k1, ["other_net_rental_income"], "otherNetRentalLoss");
 const passiveBusinessIncome = (k1: K1Case) =>
-  businessIsPassive(k1.holding) === true && net(k1, BUSINESS_TYPES) > 0;
-const sourceMissing = (k1: K1Case) => !isTrust(k1) && k1.holding.netIncomeSource === undefined;
+  businessIsPassive(k1.holding) === true &&
+  hasNetIncome(k1, BUSINESS_TYPES, "ordinaryBusinessLoss");
+const sourceMissing = (k1: K1Case) =>
+  !isTrust(k1) && !isPubliclyTraded(k1) && k1.holding.netIncomeSource === undefined;
 
 export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(

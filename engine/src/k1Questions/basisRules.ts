@@ -34,7 +34,8 @@ function basisMatters(k1: K1Case): boolean {
   if (isTrust(k1)) return false;
   if (isShareholder(k1)) return needsForm7203(entity);
   return (
-    has(k1, "distribution") ||
+    /* Form 8990 runs the basis worksheet for the first of these (8990/basisLimit.ts). */
+    has(k1, "excess_business_interest_expense", "distribution") ||
     entity.items.some(isPartnerLossItem) ||
     hasCarriedBasisLoss(entity.holding) ||
     liabilitiesDecreased(entity) ||
@@ -122,7 +123,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
     (k1) =>
       !isTrust(k1) &&
       k1.holding.allInvestmentAtRisk === undefined &&
-      activityLosses(k1.entity.items).length > 0,
+      (activityLosses(k1.entity.items).length > 0 || hasCarriedBasisLoss(k1.holding)),
     "If this business failed, could you lose everything that you put into it and still owe for it? Say no if part of that is a loan nobody could make you pay back, is borrowed from another owner of the business, or is protected by a guarantee or an agreement that limits your loss. A bank loan on real estate counts as money you could lose.",
   ),
   {
@@ -256,6 +257,15 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
     "dispositionGainInAti",
     (k1) => isPartner(k1) && k1.holding.disposedOfEntirely === true,
     "You sold your interest, and Form 8990 needs the part of the gain that belongs to the partnership's business (adjusted taxable income). What amount does the partnership's statement give?",
+  ),
+  ofHolding(
+    ["section163j.negativeExpenseCarriedIn"],
+    (k1) =>
+      isPartner(k1) &&
+      has(k1, "excess_business_interest_expense") &&
+      k1.holding.section163j?.negativeExpenseCarriedIn === undefined,
+    "Did last year's Form 8990 come with a statement of this partnership's business interest that your basis held back (negative section 163(j) expense)? How much? 0 if there was none.",
+    { silent: true },
   ),
   interestLimit(
     "trustIncomeForInterest",
