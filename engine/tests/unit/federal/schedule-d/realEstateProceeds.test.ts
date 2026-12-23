@@ -18,6 +18,7 @@ import {
   type RealEstateSaleFactValue,
 } from "../../../../src/facts/index.js";
 import {
+  realEstateSaleWaits,
   saleDocumentHold,
   saleDocuments,
 } from "../../../../src/federal/schedule-d/saleDocuments.js";
@@ -250,6 +251,14 @@ describe("a sale taken back", () => {
     });
     expect(gone.files("schedule-d")).toBe(false);
     expect(gone.pendingFacts).not.toContain(SALE_KEY);
+  });
+
+  it("a Form 1099-S taken back asks for no sale", () => {
+    const gone = (replacedBy: string) => [factRow("other", FORM_KEY, { ...BASE_FORM, replacedBy })];
+    for (const by of [SECOND_FORM, "nothing"]) {
+      expect(saleDocuments(gone(by)).unreportedForms1099S).toEqual([]);
+      expect(realEstateSaleWaits(gone(by), true)).toEqual([]);
+    }
   });
 
   it("a business property sale is not read, and is not malformed", () => {

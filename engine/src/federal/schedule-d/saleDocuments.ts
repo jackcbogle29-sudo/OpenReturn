@@ -95,6 +95,33 @@ export function saleDocuments(facts: ReadonlyArray<FactRow>, joint = true): Sale
   };
 }
 
+/* A sale that waits: the key it is recorded under, and what is missing or cannot be right, in one plain sentence. */
+export interface RealEstateSaleWait {
+  key: string;
+  reason: string;
+}
+
+/*
+ * Why each real estate sale that waits does, for the person who answers: the
+ * sale facts that lack an answer and the Forms 1099-S that no sale names. `joint`:
+ * the return is married filing jointly, which decides what the spouse must answer.
+ */
+export function realEstateSaleWaits(
+  facts: ReadonlyArray<FactRow>,
+  joint: boolean,
+): RealEstateSaleWait[] {
+  return [
+    ...realEstateSales(facts, joint).waitingFor.map((key) => ({
+      key,
+      reason: "The sale lacks an answer, or two of its answers cannot both be right.",
+    })),
+    ...unnamedForms1099S(facts).map(([formKey, key]) => ({
+      key,
+      reason: `No sale on the return names the Form 1099-S ${formKey}.`,
+    })),
+  ];
+}
+
 /*
  * Section 45D(h) and Regulations section 1.45D-1(f)(1) require reducing basis
  * in a qualified equity investment by the new markets credits determined; the
@@ -124,6 +151,12 @@ const REAL_ESTATE_SALE_REASONS: Record<RealEstateSaleGap, string> = {
     "a gift worth less than the giver's basis has one basis for a gain and another for a loss, which the engine does not figure.",
   condemned:
     "a sale to a government, or under its threat to take the property, has its own rules (section 1033) that the engine does not figure.",
+  former_home_sold_at_loss:
+    "the owner lived in the property or used it personally before renting it out or holding it as an investment, so a loss starts from the smaller of its basis and its value on the day of the change (Pub. 551), which the engine does not figure.",
+  sold_to_related_party:
+    "a loss on a sale to a relative, or to a company or trust of the owner, is not deductible (section 267), and a gain on depreciable property sold to such a company or trust is ordinary income (section 1239); the engine does not figure either from a real estate sale.",
+  rental_losses_not_used:
+    "the property was once a rental or a business property and still has losses that were never allowed; the sale releases them (section 469(g)), which the engine does not figure from a real estate sale.",
 };
 
 /*

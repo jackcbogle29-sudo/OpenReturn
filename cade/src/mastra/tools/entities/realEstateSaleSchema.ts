@@ -34,7 +34,10 @@ const nonqualifiedUse: {
 };
 
 /* The tool writes depreciationAfterMay1997 from `depreciation`. */
-type MainHomeAnswers = Omit<MainHomeExclusion, "depreciationAfterMay1997">;
+type MainHomeAnswers = Omit<
+  MainHomeExclusion,
+  "depreciationAfterMay1997" | "depreciationBeforeMay1997" | "ownedFrom" | "gift"
+>;
 
 const mainHome: { [K in keyof MainHomeAnswers]-?: z.ZodType<MainHomeAnswers[K]> } = {
   ownershipTestMet: z

@@ -3,7 +3,13 @@
  * report of a real estate sale. One fact per form. Form 4797 line 1a adds box 2
  * for each sale it includes (irs-4797-inst-2025::sec::line-1a::b01); a sale fact
  * names its form (businessPropertySale.ts, form1099SKey).
+ *
+ * A form recorded by mistake (read twice, or not this return's) is taken back:
+ * its value becomes { replacedBy: "<the key of the right form>" }, or "nothing"
+ * when no other form takes its place (isReplacedSale). It is then no form.
  */
+
+import { isReplacedSale } from "./businessPropertySale.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -54,7 +60,7 @@ export function getForm1099SFacts(facts: ReadonlyArray<FactRow>): Map<string, Fo
   return new Map(
     facts
       .filter((row) => row.category === FORM_1099S_CATEGORY && isForm1099SFactKey(row.key))
-      .filter((row) => isForm(row.value))
+      .filter((row) => isForm(row.value) && !isReplacedSale(row.value))
       .map((row) => [row.key, row.value as Form1099SFactValue]),
   );
 }
