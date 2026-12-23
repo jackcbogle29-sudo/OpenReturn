@@ -1,4 +1,5 @@
-import { defineFamily, source } from "../family.js";
+import { defineFamily } from "../defineFamily.js";
+import { source } from "../family.js";
 import { pay } from "../pay.js";
 import { expected } from "./expected.js";
 import { lastYearCheck } from "./lastYear.js";

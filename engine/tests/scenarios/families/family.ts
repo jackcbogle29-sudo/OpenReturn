@@ -1,41 +1,30 @@
 /*
- * A family: two linked tax years of one made-up household, in one recipe file.
- * README.md says how to write one. defineFamily() turns the recipe into a normal
- * scenario, so every test and script runs on it.
+ * The format of a family: two linked tax years of one made-up household, in one
+ * recipe file. README.md says how to write one, and defineFamily.ts makes a
+ * scenario of it.
  */
 
-import {
-  FILER_ITIN_KEYS,
-  makeDependentFactKey,
-  SPOUSE_KEYS,
-  type DependentFactValue,
-  type PriorYearBusinessCarryover,
-  type PriorYearForm1040Lines,
-  type PriorYearForm540Lines,
-  type PriorYearK1Carryover,
-  type PriorYearRentalCarryover,
-  type PriorYearSchedule1FactValue,
-  type PriorYearSchedule2FactValue,
-  type PriorYearSchedule3FactValue,
-  type PriorYearScheduleAFactValue,
-  type PriorYearScheduleDFactValue,
+import type {
+  DependentFactValue,
+  PriorYearBusinessCarryover,
+  PriorYearForm1040Lines,
+  PriorYearForm540Lines,
+  PriorYearK1Carryover,
+  PriorYearRentalCarryover,
+  PriorYearSchedule1FactValue,
+  PriorYearSchedule2FactValue,
+  PriorYearSchedule3FactValue,
+  PriorYearScheduleAFactValue,
+  PriorYearScheduleDFactValue,
 } from "../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../src/facts/rows.js";
-import { FORMS } from "../../../src/registry.js";
 import type { FilingStatus } from "../../../src/values.js";
-import { decisionRow } from "../../helpers/fixtureBuilders.js";
-import type { Scenario, ScenarioForm } from "../../types.js";
-import { familyDocuments, inYear, ssnOf, TAX_YEARS } from "./familyDocuments.js";
+import type { Scenario } from "../../types.js";
 import type { LayoutName } from "./formTypes.js";
-import {
-  slugify,
-  type Authored,
-  type DocumentLine,
-  type FactDraft,
-  type FormType,
-} from "./formTypeSpec.js";
+import type { Authored, FactDraft, FormType } from "./formTypeSpec.js";
 import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
-import { claimedIn, lastYearFacts } from "./lastYearFacts.js";
+import type { Print2024 } from "./return2024.js";
+import type { DocumentLine } from "./return2024Documents.js";
 
 export type ByYear<Item> = { lastYear: Item; thisYear: Item };
 export type ImageQuality = "digital" | "scan" | "photo" | "hard-photo" | "fuzzy" | "fax";
@@ -80,6 +69,8 @@ export interface SourceOptions<Form extends FormType> {
   oldAddress?: boolean;
   /** A second document of one kind from one issuer needs its own id. */
   id?: string;
+  /** The app records nothing from it: `answers` hold what it says (the Form 1098 of a rental). */
+  noFacts?: boolean;
   /** The image made of it outside the repo. */
   quality?: ImageQuality;
 }
@@ -134,23 +125,25 @@ export interface LastYearReturn {
   scheduleA?: Lines<PriorYearScheduleAFactValue>;
   scheduleD?: Lines<PriorYearScheduleDFactValue>;
   form540?: PriorYearForm540Lines;
-  /** The packet holds copies of the W-2s and 1099-Rs. Without them the return names no employer. */
+  /** The user keeps copies of the W-2s and 1099-Rs with it. Without them it names no employer. */
   copiesInPacket?: boolean;
   hasHouseholdEmployee?: boolean;
-  hasForeignAccounts?: boolean;
   hasDigitalAssets?: boolean;
+  /** The country of a foreign account. */
+  foreignAccount?: string;
   /** What each K-1 carries to 2025, by source id. The K-1s themselves are listed anyway. */
   k1s?: Record<string, Omit<PriorYearK1Carryover, "entityName" | "ein" | "entityType">>;
   rentals?: PriorYearRentalCarryover[];
   businesses?: PriorYearBusinessCarryover[];
   /** The other `prior_year_return.*` facts: form_8606.*, nol, charitable_carryover, ... */
   other?: FactDraft[];
-  /** Draws this return as a PDF (render.ts --out). It holds what return2024.ts calls `print`; {} for a plain one. */
-  packet?: object;
+  /**
+   * Draws this return as a PDF (render.ts --out): {} for a plain one. `preparer` adds a cover letter
+   * and a page of W-2s and 1099-Rs, and masks the numbers. There is none for California.
+   */
+  packet?: Omit<Print2024, "digitalAssets" | "foreignAccount">;
   /** An amount on the return that no document in the recipe shows, and why. */
-  noDocument?: Partial<
-    Record<DocumentLine | "line1z" | "line2b" | "line3b", { amount: number; why: string }>
-  >;
+  noDocument?: Partial<Record<DocumentLine, { amount: number; why: string }>>;
 }
 
 export interface Family {
@@ -210,151 +203,4 @@ export interface FamilyScenario extends Scenario {
   lastYearCheck: ExpectedLastYearCheck;
   /** The facts before the late documents. `facts` holds every document. */
   early: TaxFactRow[];
-}
-
-const TAX_YEAR = TAX_YEARS.thisYear;
-const USE_TAX = "use_tax.owed_amount";
-
-function identityFacts(family: Family): FactDraft[] {
-  const { taxpayer, spouse, phone } = family;
-  const { street, apt, city, state, zip, county } = inYear(family.address, "thisYear");
-  const facts: Record<string, unknown> = {
-    "identity.name.first": taxpayer.first,
-    "identity.name.last": taxpayer.last,
-    "identity.ssn": ssnOf(family, "taxpayer"),
-    [FILER_ITIN_KEYS.taxpayer]: false,
-    "identity.dob": taxpayer.dob,
-    "identity.occupation": taxpayer.occupation,
-    "identity.phone": phone,
-    "identity.address.street": street,
-    "identity.address.apt": apt,
-    "identity.address.city": city,
-    "identity.address.state": state,
-    "identity.address.zip": zip,
-    "identity.address.county": county,
-    ...(spouse && {
-      [SPOUSE_KEYS.firstName]: spouse.first,
-      [SPOUSE_KEYS.lastName]: spouse.last,
-      [SPOUSE_KEYS.ssn]: ssnOf(family, "spouse"),
-      [FILER_ITIN_KEYS.spouse]: false,
-      [SPOUSE_KEYS.dob]: spouse.dob,
-      [SPOUSE_KEYS.occupation]: spouse.occupation,
-    }),
-  };
-  return Object.entries(facts)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => ["identity", key, value]);
-}
-
-const dependentFacts = (family: Family): FactDraft[] =>
-  (family.dependents ?? [])
-    .filter((person) => claimedIn("thisYear", person))
-    .map((person) => {
-      const { first, last, dob, relationship, answers } = person;
-      const value: DependentFactValue = {
-        firstName: first,
-        lastName: last,
-        ssn: ssnOf(family, first),
-        relationship,
-        dob,
-        monthsLivedWithYou: 12,
-        livedInUs: true,
-        usCitizenOrResident: true,
-        fullTimeStudent: false,
-        permanentlyDisabled: false,
-        ...answers,
-      };
-      return ["dependents", makeDependentFactKey(slugify(`${first} ${last}`)), value];
-    });
-
-/* What most families answer alike. A recipe's `decisions` go over these. */
-function usualDecisions(family: Family): Record<string, unknown> {
-  const inCalifornia = inYear(family.address, "thisYear").state === "CA";
-  const noUseTax = family.answers.some(([, key, value]) => key === USE_TAX && value === 0);
-  return {
-    "decisions.scope.must_file_federal": true,
-    "decisions.scope.filing_status": inYear(family.filingStatus, "thisYear"),
-    "decisions.scope.has_digital_assets": false,
-    "decisions.scope.has_reportable_sales": false,
-    "decisions.scope.has_foreign_financial_account": false,
-    "decisions.scope.has_foreign_trust": false,
-    "decisions.scope.must_file_8997": false,
-    "decisions.itemize_vs_standard": "standard",
-    "decisions.refund.refund_full_overpayment_federal": true,
-    "decisions.scope.must_file_ca_540": inCalifornia,
-    "decisions.scope.ca_residency": inCalifornia ? "full_year" : "non_resident",
-    ...(inCalifornia && {
-      "decisions.scope.mailing_same_as_principal_residence": true,
-      ...(noUseTax && { "decisions.scope.use_tax_zero_reason": "no_use_tax_owed" }),
-      "decisions.refund.refund_full_overpayment_ca": true,
-    }),
-  };
-}
-
-const formOrder = new Map(FORMS.map(({ formId }, index) => [formId, index]));
-
-/* The expected lines, by form, in the order of the registry. */
-const expectedForms = ({ files, lines }: FamilyExpected): ScenarioForm[] =>
-  [...files]
-    .sort((one, other) => (formOrder.get(one) ?? 0) - (formOrder.get(other) ?? 0))
-    .map((formId) => ({
-      formId,
-      expected: {
-        engineFields: Object.fromEntries(
-          Object.entries(lines)
-            .filter(([fieldId]) => fieldId.startsWith(`${formId}.`))
-            .map(([fieldId, [amount]]) => [fieldId, amount]),
-        ),
-        renderedText: {},
-        renderedBlank: [],
-        renderedChecked: [],
-      },
-    }));
-
-/** The recipe, its expected return and what the year-over-year check must ask, as one scenario. */
-export function defineFamily(
-  family: Family,
-  expected: FamilyExpected,
-  lastYearCheck: ExpectedLastYearCheck,
-): FamilyScenario {
-  const userId = `${family.name}-family`;
-  const row = ([category, key, value]: FactDraft, sourceNote: string): TaxFactRow => ({
-    ...{ id: `f-${key}`, userId, taxYear: TAX_YEAR, category, key, value, sourceNote },
-    createdAt: "2026-02-20T00:00:00Z",
-  });
-  const documents = familyDocuments(family, "thisYear");
-  const documentRows = documents.flatMap(({ source: { options }, facts, file, title }) =>
-    facts.map((fact) => ({ late: options.late, row: row(fact, `${title} (docs/${file}).`) })),
-  );
-  const early = [
-    ...[...identityFacts(family), ...dependentFacts(family), ...family.answers].map((fact) =>
-      row(fact, "The filer's answer."),
-    ),
-    ...lastYearFacts(family).map((fact) => row(fact, "Last year's return.")),
-    ...documentRows.filter(({ late }) => !late).map((entry) => entry.row),
-  ];
-  const facts = [...early, ...documentRows.filter(({ late }) => late).map((entry) => entry.row)];
-  const twice = facts.find(({ key }, index) => facts.findIndex((fact) => fact.key === key) < index);
-  if (twice) throw new Error(`${family.name}: two facts have the key ${twice.key}`);
-  const decisions = {
-    ...usualDecisions(family),
-    ...Object.assign({}, ...documents.map((document) => document.decisions)),
-    ...family.decisions,
-  };
-  return {
-    name: family.name,
-    description: /^.*?\.(?= |$)/.exec(family.story)?.[0] ?? family.story,
-    taxYear: TAX_YEAR,
-    verification: "independent",
-    userId,
-    facts,
-    decisions: Object.entries(decisions).map(([key, decision]) =>
-      decisionRow({ userId, taxYear: TAX_YEAR, key, decision, rationale: "The family's recipe." }),
-    ),
-    forms: expectedForms(expected),
-    family,
-    expected,
-    lastYearCheck,
-    early,
-  };
 }

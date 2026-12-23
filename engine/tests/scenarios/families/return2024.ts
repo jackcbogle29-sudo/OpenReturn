@@ -12,6 +12,7 @@
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
 import { SSN, ssn, type FilingStatus } from "../../../src/values.js";
 import type { DrawnValue } from "../documents/draw.js";
+import { maskTin } from "../documents/printing.js";
 import MAP from "./map2024.json" with { type: "json" };
 import {
   groupSales,
@@ -143,15 +144,16 @@ function readPacket(input: Return2024): Packet {
   const sales = groupSales(documents.trades, print.saleBoxes ?? {});
   const { taxpayer, spouse } = input;
   const masked = print.preparer !== undefined;
+  const { foreignAccount } = print;
   const joint = input.filingStatus === "married_filing_jointly" ? spouse : undefined;
   return {
     input,
     print,
     documents,
     sales,
-    lines: completeLines(typedLines(input), documents, sales),
-    payers: payers2024(documents, masked),
-    number: (tin) => (masked ? tin.replace(/\d(?=(\D*\d){4})/g, "X") : tin),
+    lines: completeLines(typedLines(input), documents, sales, foreignAccount),
+    payers: payers2024(documents, { foreignAccount, copies: masked ? "masked" : undefined }),
+    number: (tin) => (masked ? maskTin(tin) : tin),
     names: [taxpayer, joint].flatMap((who) => (who ? `${who.first} ${who.last}` : [])).join(" & "),
   };
 }

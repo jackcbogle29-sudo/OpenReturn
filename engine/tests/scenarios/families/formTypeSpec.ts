@@ -8,15 +8,12 @@ import type {
   Form8949Box,
   GovernmentPaymentsFactValue,
   HsaDistributionFactValue,
-  InterestFactValue,
   IsoExerciseFactValue,
-  K1Box,
   MarketplaceCoverageFactValue,
   MiscIncomeFactValue,
   NonemployeeCompensationFactValue,
   PartnershipK1FactValue,
   PaymentTransactionsFactValue,
-  RetirementDistributionFactValue,
   SCorporationK1FactValue,
   Section1256StatementFactValue,
   SocialSecurityFactValue,
@@ -25,7 +22,6 @@ import type {
   W2Address,
 } from "../../../src/facts/index.js";
 import { makeForm8949BoxDecisionKey, makeTradeFactKey } from "../../../src/facts/index.js";
-import { sum } from "../../../src/money.js";
 import type { BankAccountStatement } from "../documents/bankAccountStatement.js";
 import type { ConsolidatedValue } from "../documents/consolidated1099.js";
 import type { MortgageInterestValue } from "../documents/form1098.js";
@@ -104,16 +100,6 @@ export type Authored<Form extends FormType> = Omit<FormValues[Form], IssuedKey>;
 
 export type FactDraft = [category: string, key: string, value: unknown];
 
-/* The payers that last year's return lists, as `prior_year_return.recurring_sources` names them. */
-export type PayerList =
-  "w2Employers" | "interestPayers" | "dividendPayers" | "retirementPayers" | "childcareProviders";
-
-/* Form 1040 lines (and Form 540 line 71) that add up documents, less those the payers give. */
-export type DocumentLine =
-  "line2a" | "line3a" | "line4b" | "line5b" | "line6a" | "line25d" | "caLine71";
-
-export type OnReturn = Partial<Record<PayerList | DocumentLine, number>>;
-
 export interface FormTypeSpec<Value> {
   title: string;
   /** The first is the default. */
@@ -122,7 +108,6 @@ export interface FormTypeSpec<Value> {
   /** `slug` is the app's name for the payer in a fact key. */
   facts: (value: Value, slug: string, people: People) => FactDraft[];
   decisions?: (value: Value) => Record<string, unknown>;
-  onReturn?: (value: Value) => OnReturn;
 }
 
 /* The app's slug (ingestShared.ts). */
@@ -149,53 +134,6 @@ export const addressOf = ({ street, city, state, zip }: Issuer): W2Address => ({
   state,
   zip,
 });
-export const inCalifornia = (state: string | undefined, amount: number | undefined) =>
-  state?.startsWith("CA") ? amount : undefined;
-
-export const interestOnReturn = (value: Partial<InterestFactValue> = {}): OnReturn => ({
-  interestPayers: sum(value.box1, value.box3),
-  line2a: value.box8,
-  line25d: value.box4,
-  caLine71: inCalifornia(value.box15, value.box17),
-});
-
-export const dividendsOnReturn = (value: Partial<DividendFactValue> = {}): OnReturn => ({
-  dividendPayers: value.box1a,
-  line2a: value.box12,
-  line3a: value.box1b,
-  line25d: value.box4,
-  caLine71: inCalifornia(value.box14, value.box16),
-});
-
-export const distributionOnReturn = (
-  value: Omit<RetirementDistributionFactValue, "payerName" | "payerTin">,
-): OnReturn => ({
-  retirementPayers: value.box1,
-  [value.box7IraSepSimple ? "line4b" : "line5b"]: value.box2a ?? value.box1,
-  line25d: value.box4,
-  caLine71: inCalifornia(value.box15, value.box14),
-});
-
-/* Cents are kept: the return rounds a sum, not its parts. */
-export const added = (parts: OnReturn[]): OnReturn => {
-  const keys = [...new Set(parts.flatMap(Object.keys))] as Array<keyof OnReturn>;
-  return Object.fromEntries(keys.map((key) => [key, sum(...parts.map((part) => part[key]))]));
-};
-
-/* The interest and dividend boxes of a Schedule K-1. */
-export const k1OnReturn = (
-  boxes: K1Box[],
-  [interest, dividends, qualified]: string[],
-): OnReturn => {
-  const box = (label: string | undefined) =>
-    sum(...boxes.filter((entry) => entry.box === label).map((entry) => entry.amount));
-  return {
-    interestPayers: box(interest),
-    dividendPayers: box(dividends),
-    line3a: box(qualified),
-  };
-};
-
 export const entity = ({ printedName, issuer }: People) => ({
   entityName: printedName,
   entityEin: issuer.tin,

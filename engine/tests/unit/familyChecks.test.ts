@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 import { drawDocument } from "../scenarios/documents/layout.js";
-import { documentProblems } from "../scenarios/families/checkDocument.js";
 import { lastYearProblems } from "../scenarios/families/checkLastYear.js";
-import { recipeProblems } from "../scenarios/families/checkRecipe.js";
-import { defineFamily, source, type Family } from "../scenarios/families/family.js";
+import { documentProblems, recipeProblems } from "../scenarios/families/checkRecipe.js";
+import { defineFamily } from "../scenarios/families/defineFamily.js";
+import { source, type Family } from "../scenarios/families/family.js";
 import { familyDocuments } from "../scenarios/families/familyDocuments.js";
 import { ISSUERS, ownIssuer } from "../scenarios/families/issuers.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
@@ -118,10 +118,10 @@ describe("the checks of a page", () => {
     const { drawn } = await drawDocument(layout, value, parties, taxYear);
     expect(documentProblems(document, drawn)).toEqual([]);
     const without = drawn.filter(({ field }) => field !== "box17");
-    expect(documentProblems(document, without).join()).toMatch(/box17 is not drawn/);
+    expect(documentProblems(document, without).join()).toMatch(/not drawn: box17/);
     const wrong = drawn.map((entry) =>
       entry.field === "box1" ? { ...entry, text: "28,738.09" } : entry,
     );
-    expect(documentProblems(document, wrong).join()).toMatch(/box1 is drawn as "28,738.09"/);
+    expect(documentProblems(document, wrong).join()).toMatch(/not the value: box1 = .*28,738.09/);
   });
 });

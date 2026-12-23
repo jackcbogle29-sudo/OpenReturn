@@ -5,6 +5,7 @@
  * the ones left out, so a packet always adds up.
  */
 
+import { isEmployerPlanDistribution } from "../../../src/facts/index.js";
 import { roundDollars, sum } from "../../../src/money.js";
 import MAP from "./map2024.json" with { type: "json" };
 import {
@@ -198,17 +199,19 @@ function settleSales(filled: Filled, sales: Sales2024): void {
 /* Line 4a or 5a is written only when a part of the distribution is not taxed. */
 function settleGross(filled: Filled, documents: Documents2024): void {
   for (const line of ["4", "5"]) {
-    const rows = documents.retirement.filter((row) => row.box7IraSepSimple === (line === "4"));
+    const rows = documents.retirement.filter(
+      (row) => isEmployerPlanDistribution(row) === (line === "5"),
+    );
     const gross = roundDollars(sum(...rows.map((row) => row.box1)));
     if (gross === (read(filled, `form1040.line${line}b`) ?? 0)) continue;
     settle(filled, `form1040.line${line}a`, gross, "Form 1099-R box 1");
   }
 }
 
-function settleDocuments(filled: Filled, documents: Documents2024): void {
+function settleDocuments(filled: Filled, documents: Documents2024, foreignAccount?: string): void {
   const settleTotal = (id: string, amount: number) =>
     settle(filled, id, amount, "what the 2024 documents add up to");
-  if (filesScheduleB(documents)) {
+  if (filesScheduleB(documents, foreignAccount)) {
     filled.scheduleB ??= {};
     settleTotal("scheduleB.line2", sumOf(documents.interest));
     settleTotal("scheduleB.line6", sumOf(documents.dividends));
@@ -228,9 +231,11 @@ export function completeLines(
   typed: AllLines2024,
   documents: Documents2024,
   sales: Sales2024,
+  foreignAccount?: string,
 ): Filled {
   const filled: Filled = {};
   for (const [name, lines] of Object.entries(typed)) {
+    if (lines === undefined) continue;
     const form = name as Form2024;
     const negative: readonly string[] = MAP[form].negative;
     filled[form] = {};
@@ -245,7 +250,7 @@ export function completeLines(
     }
   }
   settleSales(filled, sales);
-  settleDocuments(filled, documents);
+  settleDocuments(filled, documents, foreignAccount);
   RULES.forEach((rule) => apply(filled, rule));
   return filled;
 }

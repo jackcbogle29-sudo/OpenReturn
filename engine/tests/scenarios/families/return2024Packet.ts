@@ -148,7 +148,7 @@ export function drawPayerStatement(
 
 /* The forms a preparer keeps with the return, on one page. */
 export function drawSummary(book: Book, packet: Packet): void {
-  const { documents, payers, number } = packet;
+  const { documents, payers } = packet;
   if (documents.w2s.length + documents.retirement.length === 0) return;
   const ctx = openTable(book, packet, "2024 Forms W-2 and 1099-R");
   let top = 100;
@@ -162,7 +162,7 @@ export function drawSummary(book: Book, packet: Packet): void {
     const path = `recurring_sources.${list}.${i}`;
     return [
       [name, `${path}.name`],
-      [ein && number(ein), `${path}.ein`],
+      [ein, `${path}.ein`],
       [amount, `${path}.amount`],
     ];
   };

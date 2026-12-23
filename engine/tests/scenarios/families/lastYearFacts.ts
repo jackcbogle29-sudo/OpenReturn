@@ -6,15 +6,17 @@
 
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
 import {
-  makeDividendFactKey,
-  makeInterestFactKey,
   PRIOR_YEAR_RETURN_CATEGORY,
   PRIOR_YEAR_RETURN_KEYS,
+  type PartnershipK1FactValue,
   type PriorYearEntityCarryoversFactValue,
   type PriorYearForm1040FactValue,
   type PriorYearForm540FactValue,
+  type SCorporationK1FactValue,
+  type TrustK1FactValue,
 } from "../../../src/facts/index.js";
-import { roundDollars, sum } from "../../../src/money.js";
+import type { ConsolidatedValue } from "../documents/consolidated1099.js";
+import { maskTin } from "../documents/printing.js";
 import type { Dependent, Family, Person } from "./family.js";
 import {
   familyDocuments,
@@ -24,36 +26,20 @@ import {
   type FamilyDocument,
   type Year,
 } from "./familyDocuments.js";
-import { one, type FactDraft, type PayerList } from "./formTypeSpec.js";
-
-/** A payer as last year's return prints it, one for each printed row. */
-export interface PriorYearPayer {
-  name: string;
-  amount?: number;
-  ein?: string;
-}
+import type { FactDraft } from "./formTypeSpec.js";
+import type { Return2024 } from "./return2024.js";
+import { filesScheduleB, payers2024, readDocuments, type SaleBox } from "./return2024Documents.js";
 
 const RETURN_YEAR = TAX_YEARS.lastYear;
-/* Schedule B is filed for more than this of taxable interest or of ordinary dividends. */
-const SCHEDULE_B_OVER = 1500;
 
-function payerRows(documents: FamilyDocument[], list: PayerList, copies = false): PriorYearPayer[] {
-  return documents.flatMap(({ form, printedName, onReturn, source }) => {
-    const amount = onReturn[list];
-    if (!amount) return [];
-    const name = form.startsWith("k-1") ? `From K-1: ${printedName}` : printedName;
-    return [{ name, amount: roundDollars(amount), ...(copies && { ein: source.issuer.tin }) }];
-  });
-}
+/** What the return takes from the 2024 documents. */
+export const documents2024 = (family: Family) =>
+  readDocuments(familyDocuments(family, "lastYear").flatMap(({ facts }) => facts));
 
-/** Whether the 2024 return has a Schedule B, which names each payer of interest and dividends. */
-export function filesScheduleB(family: Family, documents: FamilyDocument[]): boolean {
-  const total = (list: PayerList) => sum(...documents.map(({ onReturn }) => onReturn[list]));
-  return (
-    total("interestPayers") > SCHEDULE_B_OVER ||
-    total("dividendPayers") > SCHEDULE_B_OVER ||
-    family.lastYear.hasForeignAccounts === true
-  );
+/* The copies of W-2s and 1099-Rs in the packet. A preparer's summary masks their numbers. */
+function copiesIn({ packet, copiesInPacket }: Family["lastYear"]): "plain" | "masked" | undefined {
+  if (packet) return packet.preparer && "masked";
+  return copiesInPacket ? "plain" : undefined;
 }
 
 /* "prior_year_return.form_8606.taxpayer" is on Form 8606. The other names are not of forms. */
@@ -62,20 +48,9 @@ const formCodeOf = ([, key]: FactDraft): string[] =>
 
 function recurringSources(family: Family, documents: FamilyDocument[]) {
   const { lastYear } = family;
-  const { copiesInPacket, hasHouseholdEmployee, hasForeignAccounts } = lastYear;
-  const scheduleB = filesScheduleB(family, documents);
-  const lists: Partial<Record<PayerList, PriorYearPayer[]>> = {
-    ...(copiesInPacket && {
-      w2Employers: payerRows(documents, "w2Employers", true),
-      retirementPayers: payerRows(documents, "retirementPayers", true),
-    }),
-    ...(scheduleB && {
-      interestPayers: payerRows(documents, "interestPayers"),
-      dividendPayers: payerRows(documents, "dividendPayers"),
-    }),
-    childcareProviders: payerRows(documents, "childcareProviders"),
-  };
-  const printed = Object.entries(lists).filter(([, rows]) => rows.length > 0);
+  const { hasHouseholdEmployee, foreignAccount } = lastYear;
+  const read = documents2024(family);
+  const lists = payers2024(read, { foreignAccount, copies: copiesIn(lastYear) });
   const hasK1 = documents.some(({ form }) => form.startsWith("k-1"));
   const forms: Record<string, unknown> = {
     form_1040: true,
@@ -83,22 +58,22 @@ function recurringSources(family: Family, documents: FamilyDocument[]) {
     schedule_2: lastYear.schedule2,
     schedule_3: lastYear.schedule3,
     schedule_a: lastYear.scheduleA,
-    schedule_b: scheduleB,
+    schedule_b: filesScheduleB(read, foreignAccount),
     schedule_c: lastYear.businesses,
     schedule_d: lastYear.scheduleD,
     schedule_e: hasK1 || lastYear.rentals,
     schedule_h: hasHouseholdEmployee,
-    form_2441: lists.childcareProviders?.length,
-    form_w2: lists.w2Employers?.length,
-    form_1099r: lists.retirementPayers?.length,
+    form_2441: lists.childcareProviders.length,
+    form_w2: lists.w2Employers.length,
+    form_1099r: lists.retirementPayers.length,
     form_540: lastYear.form540,
   };
   const filed = Object.keys(forms).filter((code) => forms[code]);
   return {
     returnYear: RETURN_YEAR,
-    ...Object.fromEntries(printed),
+    ...Object.fromEntries(Object.entries(lists).filter(([, rows]) => rows.length > 0)),
     ...(hasHouseholdEmployee && { hasHouseholdEmployee }),
-    ...(hasForeignAccounts && { hasForeignAccounts }),
+    ...(foreignAccount && { hasForeignAccounts: true }),
     formsPresent: [...new Set([...filed, ...(lastYear.other ?? []).flatMap(formCodeOf)])],
   };
 }
@@ -108,19 +83,15 @@ function entityCarryovers(
   documents: FamilyDocument[],
 ): PriorYearEntityCarryoversFactValue | undefined {
   const { k1s: carried = {}, rentals, businesses } = lastYear;
-  const types = { "k-1-1065": "1065", "k-1-1120-s": "1120-S", "k-1-1041": "1041" } as const;
-  const k1s = documents.flatMap(({ form, printedName, source }) =>
-    form in types
-      ? [
-          {
-            entityName: printedName,
-            ein: source.issuer.tin,
-            entityType: types[form as keyof typeof types],
-            ...carried[source.id],
-          },
-        ]
-      : [],
-  );
+  const k1s = documents
+    .filter(({ form }) => form.startsWith("k-1"))
+    .map(({ printedName, source, value }) => ({
+      entityName: printedName,
+      ein: source.issuer.tin,
+      entityType: (value as SCorporationK1FactValue | PartnershipK1FactValue | TrustK1FactValue)
+        .form,
+      ...carried[source.id],
+    }));
   if (k1s.length === 0 && !rentals && !businesses) return undefined;
   return {
     returnYear: RETURN_YEAR,
@@ -132,22 +103,25 @@ function entityCarryovers(
 
 const birthYear = (dob: string): number => Number(dob.slice(-4));
 
-/** Whether the year's return claims a dependent: born by its end, and not left out by the recipe. */
-export const claimedIn = (year: Year, { dob, onReturn }: Dependent): boolean =>
-  onReturn?.[year] !== false && birthYear(dob) <= TAX_YEARS[year];
+/** The dependents whom the year's return claims: born by its end, and not left out by the recipe. */
+export const claimedIn = (year: Year, { dependents = [] }: Family): Dependent[] =>
+  dependents.filter(
+    ({ dob, onReturn }) => onReturn?.[year] !== false && birthYear(dob) <= TAX_YEARS[year],
+  );
 
 function form1040(family: Family): PriorYearForm1040FactValue {
-  const { taxpayer, spouse, dependents = [], lastYear } = family;
+  const { taxpayer, spouse, lastYear } = family;
   const { street, apt, city, state, zip } = inYear(family.address, "lastYear");
   const filingStatus = inYear(family.filingStatus, "lastYear");
+  const printed = (ssn: string) => (lastYear.packet?.preparer ? maskTin(ssn) : ssn);
   const person = (who: "taxpayer" | "spouse", { first, last, occupation, dob }: Person) => ({
     firstName: first,
     lastName: last,
-    ssn: ssnOf(family, who),
+    ssn: printed(ssnOf(family, who)),
     occupation,
     ...(bornBeforeJan2Of(dob, RETURN_YEAR - 64) && { bornBeforeThreshold: true }),
   });
-  const claimed = dependents.filter((person) => claimedIn("lastYear", person));
+  const claimed = claimedIn("lastYear", family);
   return {
     returnYear: RETURN_YEAR,
     filingStatus,
@@ -158,7 +132,7 @@ function form1040(family: Family): PriorYearForm1040FactValue {
       dependents: claimed.map(({ first, last, relationship, dob }) => ({
         firstName: first,
         lastName: last,
-        ssn: ssnOf(family, first),
+        ssn: printed(ssnOf(family, first)),
         relationship,
         /* Under 17 at the end of the year. */
         [birthYear(dob) >= RETURN_YEAR - 16 ? "childTaxCredit" : "creditForOtherDependents"]: true,
@@ -200,47 +174,39 @@ export function lastYearFacts(family: Family): FactDraft[] {
   ];
 }
 
-/* return2024.ts lists forms 1099 on Schedule B. A K-1's interest and dividends are rows there too. */
-function k1OnScheduleB({ form, printedName, onReturn, source }: FamilyDocument): FactDraft[] {
-  if (!form.startsWith("k-1")) return [];
-  const { interestPayers: box1, dividendPayers: box1a, line3a: box1b } = onReturn;
-  const payer = { payerName: `From K-1: ${printedName}`, payerTin: source.issuer.tin };
-  const category = "investment_income";
-  return [
-    ...(box1 ? one(category, makeInterestFactKey(`k-1-${source.id}`), { ...payer, box1 }) : []),
-    ...(box1a
-      ? one(category, makeDividendFactKey(`k-1-${source.id}`), { ...payer, box1a, box1b })
-      : []),
-  ];
-}
+/* A sale's box on Form 8949 for 2024, by trade id: "partII.boxD" → "D". */
+const saleBoxesOf = (documents: FamilyDocument[]): Record<string, SaleBox> =>
+  Object.fromEntries(
+    documents
+      .flatMap(({ value }) => (value as Partial<ConsolidatedValue>).sales ?? [])
+      .map(({ trade, box }) => [trade.tradeId, box.slice(-1) as SaleBox]),
+  );
 
-/** What return2024.ts takes to draw the 2024 return as a PDF (its type Return2024). */
-export function return2024Input(family: Family) {
-  const { taxpayer, spouse, dependents = [], lastYear } = family;
-  const {
-    form1040: lines,
-    schedule1,
-    schedule2,
-    schedule3,
-    scheduleA,
-    scheduleD,
-    other,
-  } = lastYear;
-  const forms = { form1040: lines, schedule1, schedule2, schedule3, scheduleA, scheduleD, other };
-  const { street, apt, city, state, zip } = inYear(family.address, "lastYear");
+/** What return2024Pdf() takes to draw the 2024 return, or nothing for a family with no packet. */
+export function return2024Input(family: Family): Return2024 | undefined {
+  const { taxpayer, spouse, lastYear } = family;
+  const { packet, hasDigitalAssets, foreignAccount } = lastYear;
+  if (!packet) return undefined;
+  const { form1040, schedule1, schedule2, schedule3, scheduleA, scheduleD, form540, other } =
+    lastYear;
+  const documents = familyDocuments(family, "lastYear");
+  const withSsn = <Item extends object>(person: Item, who: string) => ({
+    ...person,
+    ssn: ssnOf(family, who),
+  });
   return {
     filingStatus: inYear(family.filingStatus, "lastYear"),
-    taxpayer: { ...taxpayer, ssn: ssnOf(family, "taxpayer") },
-    ...(spouse && { spouse: { ...spouse, ssn: ssnOf(family, "spouse") } }),
-    dependents: dependents
-      .filter((person) => claimedIn("lastYear", person))
-      .map((person) => ({ ...person, ssn: ssnOf(family, person.first) })),
-    address: { street, apt, city, state, zip },
-    lastYear: Object.fromEntries(Object.entries(forms).filter(([, typed]) => typed !== undefined)),
-    documents: familyDocuments(family, "lastYear").flatMap((document) => [
-      ...document.facts,
-      ...k1OnScheduleB(document),
-    ]),
-    print: lastYear.packet,
+    taxpayer: withSsn(taxpayer, "taxpayer"),
+    ...(spouse && { spouse: withSsn(spouse, "spouse") }),
+    dependents: claimedIn("lastYear", family).map((person) => withSsn(person, person.first)),
+    address: inYear(family.address, "lastYear"),
+    lastYear: { form1040, schedule1, schedule2, schedule3, scheduleA, scheduleD, form540, other },
+    documents: documents.flatMap(({ facts }) => facts),
+    print: {
+      ...packet,
+      saleBoxes: { ...saleBoxesOf(documents), ...packet.saleBoxes },
+      digitalAssets: hasDigitalAssets,
+      foreignAccount,
+    },
   };
 }

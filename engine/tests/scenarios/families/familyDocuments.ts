@@ -1,13 +1,12 @@
 /* The documents of a family: from a source in the recipe to a value object, its facts and its page. */
 
 import type { DocumentParties, DrawLayout } from "../documents/layout.js";
-import type { ByYear, Family, Source } from "./family.js";
+import type { ByYear, Family, Person, Source } from "./family.js";
 import { formType } from "./formTypes.js";
 import {
   slugify,
   type FactDraft,
   type FormType,
-  type OnReturn,
   type People,
   type Recipient,
 } from "./formTypeSpec.js";
@@ -20,6 +19,10 @@ const byYear = (item: object): item is ByYear<unknown> => "lastYear" in item;
 /** The year's value of what may differ between the years. */
 export const inYear = <Item>(item: Item | ByYear<Item>, year: Year): Item =>
   typeof item === "object" && item !== null && byYear(item) ? item[year] : (item as Item);
+
+/** The spouse on the year's return: nobody before a marriage or after a divorce. */
+export const spouseIn = (family: Family, year: Year): Person | undefined =>
+  inYear(family.filingStatus, year).startsWith("married") ? family.spouse : undefined;
 
 /** The family's own SSNs: the taxpayer's, the spouse's, then one for each dependent. */
 export function ssnOf(family: Family, who: string): string {
@@ -87,7 +90,6 @@ export interface FamilyDocument {
   layout: DrawLayout<object>;
   facts: FactDraft[];
   decisions: Record<string, unknown>;
-  onReturn: OnReturn;
 }
 
 /** One source's document in one year, or nothing in a year it has none. */
@@ -104,7 +106,7 @@ export function familyDocument(
   const recipient = recipientOf(family, source, year);
   const accountNumber = accountNumberOf(family, source);
   const filer = (["taxpayer", "spouse"] as const).find((who) => who === (options.to ?? "taxpayer"));
-  const owner = family.spouse && filer;
+  const owner = spouseIn(family, year) && filer;
   const joint = options.to === "joint";
   const people: People = { issuer, printedName, recipient, accountNumber, owner, joint };
   const value = { ...typed, ...type.people(people, typed) };
@@ -136,9 +138,8 @@ export function familyDocument(
     },
     layoutName,
     layout,
-    facts: type.facts(value, slug, people),
+    facts: options.noFacts ? [] : type.facts(value, slug, people),
     decisions: type.decisions?.(value) ?? {},
-    onReturn: type.onReturn?.(value) ?? {},
   };
 }
 

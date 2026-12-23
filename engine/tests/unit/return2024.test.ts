@@ -217,14 +217,14 @@ describe("return2024Pdf", () => {
 describe("payers2024", () => {
   it("names payers only where the return does", () => {
     const small = readDocuments([interest("a", "Bank A", 900), interest("b", "Bank B", 600)]);
-    expect(payers2024(small, false).interestPayers).toEqual([]);
+    expect(payers2024(small).interestPayers).toEqual([]);
     const large = readDocuments([interest("a", "Bank A", 900), interest("b", "Bank B", 601)]);
-    expect(payers2024(large, false).interestPayers).toEqual([
+    expect(payers2024(large).interestPayers).toEqual([
       { name: "Bank A", amount: 900 },
       { name: "Bank B", amount: 601 },
     ]);
-    expect(payers2024(readDocuments(couple().documents), true).retirementPayers).toEqual([
-      { name: "Millers Guild Pension", ein: "00-0091902", amount: 32000 },
-    ]);
+    expect(
+      payers2024(readDocuments(couple().documents), { copies: "masked" }).retirementPayers,
+    ).toEqual([{ name: "Millers Guild Pension", ein: "XX-XXX1902", amount: 32000 }]);
   });
 });

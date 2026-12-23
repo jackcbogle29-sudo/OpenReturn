@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { drawDocument } from "../scenarios/documents/layout.js";
-import { documentProblems } from "../scenarios/families/checkDocument.js";
+import { documentProblems } from "../scenarios/families/checkRecipe.js";
 import { source, type Family, type Source } from "../scenarios/families/family.js";
 import { familyDocument } from "../scenarios/families/familyDocuments.js";
 import { FORM_TYPES, formType } from "../scenarios/families/formTypes.js";

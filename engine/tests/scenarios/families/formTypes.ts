@@ -1,6 +1,6 @@
 /*
- * One entry for each kind of document a family can hold: its layouts, the facts
- * the app records from it, and what last year's return takes from it.
+ * One entry for each kind of document a family can hold: its layouts, and the
+ * facts the app records from it.
  *
  * The facts are those of Cade's readers (cade/src/mastra/tools/ingest), so a
  * family starts where a real upload ends. Two kinds have no reader: Form 1099-S
@@ -12,6 +12,7 @@ import {
   K1_CATEGORY,
   makeDependentCareProviderFactKey,
   makeDividendFactKey,
+  makeForeignFinancialAssetFactKey,
   makeForm1098TFactKey,
   makeForm1099SFactKey,
   makeGamblingWinningsFactKey,
@@ -34,6 +35,7 @@ import {
   MORTGAGE_KEYS,
 } from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
+import { bankAccountFacts, bankAccountStatementLayout } from "../documents/bankAccountStatement.js";
 import { interestLetter } from "../documents/bankInterestLetter.js";
 import { careProviderStatementLayout } from "../documents/careProviderStatement.js";
 import { consolidatedColumns } from "../documents/consolidatedColumns.js";
@@ -66,18 +68,11 @@ import { scheduleK1Form1065Layout } from "../documents/scheduleK1Form1065.js";
 import { scheduleK1Form1120SLayout } from "../documents/scheduleK1Form1120S.js";
 import { scheduleK1SoftwareLayout } from "../documents/scheduleK1Software.js";
 import { ssa1099Layout } from "../documents/ssa1099.js";
-import { foreignAccount } from "./foreignAccount.js";
 import {
   account,
-  added,
   addressOf,
   cents,
-  distributionOnReturn,
-  dividendsOnReturn,
   entity,
-  inCalifornia,
-  interestOnReturn,
-  k1OnReturn,
   one,
   payer,
   saleDecisions,
@@ -112,13 +107,6 @@ export const FORM_TYPES = {
       { controlNumber, employerStateId, box18, moreStates, corrected, earnings, ...value },
       slug,
     ) => one("wages", makeW2FactKey(slug), value),
-    onReturn: ({ box1, box2, box15, box17, moreStates = [] }) => ({
-      w2Employers: box1,
-      line25d: box2,
-      caLine71: sum(
-        ...[{ box15, box17 }, ...moreStates].map((state) => inCalifornia(state.box15, state.box17)),
-      ),
-    }),
   },
   "1099-int": {
     title: "Form 1099-INT",
@@ -126,14 +114,12 @@ export const FORM_TYPES = {
     people: payer,
     facts: ({ corrected, accounts, ...value }, slug) =>
       one("investment_income", makeInterestFactKey(slug), value),
-    onReturn: interestOnReturn,
   },
   "1099-div": {
     title: "Form 1099-DIV",
     layouts: { irs: form1099DivLayout },
     people: payer,
     facts: (value, slug) => one("investment_income", makeDividendFactKey(slug), value),
-    onReturn: dividendsOnReturn,
   },
   consolidated: {
     title: "Consolidated Form 1099",
@@ -149,8 +135,6 @@ export const FORM_TYPES = {
       ...saleFacts(slug, sales),
     ],
     decisions: ({ sales }) => saleDecisions(sales),
-    onReturn: ({ dividends, interest }) =>
-      added([dividendsOnReturn(dividends), interestOnReturn(interest)]),
   },
   "1099-da": {
     title: "Form 1099-DA",
@@ -185,7 +169,6 @@ export const FORM_TYPES = {
         const id = `${owner === "spouse" ? "spouse-" : ""}code-${entry.box7}-${accountNumber}`;
         return one("retirement", makeRetirementDistributionFactKey(slug, slugify(id)), entry);
       }),
-    onReturn: ({ more = [], ...value }) => added([value, ...more].map(distributionOnReturn)),
   },
   "ssa-1099": {
     title: "Form SSA-1099",
@@ -197,7 +180,6 @@ export const FORM_TYPES = {
         makeSocialSecurityFactKey(owner === "spouse" ? "ssa-spouse" : "ssa"),
         value,
       ),
-    onReturn: ({ box5, box6 }) => ({ line6a: box5, line25d: box6 }),
   },
   "1099-nec": {
     title: "Form 1099-NEC",
@@ -210,17 +192,12 @@ export const FORM_TYPES = {
       );
       return one("self_employment", key, value);
     },
-    onReturn: ({ box4 }) => ({ line25d: box4 }),
   },
   "1099-misc": {
     title: "Form 1099-MISC",
     layouts: { irs: form1099MiscLayout },
     people: payer,
     facts: (value, slug) => one("other", makeMiscIncomeFactKey(slug), value),
-    onReturn: ({ box4, box16, box17 }) => ({
-      line25d: box4,
-      caLine71: inCalifornia(box17, box16),
-    }),
   },
   "1099-g": {
     title: "Form 1099-G",
@@ -230,10 +207,6 @@ export const FORM_TYPES = {
       const key = makeGovernmentPaymentsFactKey(tinSlug(people), slugify(people.accountNumber));
       return one("other", key, value);
     },
-    onReturn: ({ box4, box10a, box11 }) => ({
-      line25d: box4,
-      caLine71: inCalifornia(box10a, box11),
-    }),
   },
   "1099-k": {
     title: "Form 1099-K",
@@ -247,7 +220,6 @@ export const FORM_TYPES = {
       const key = makePaymentTransactionsFactKey(tinSlug(people), slugify(people.accountNumber));
       return one("self_employment", key, value);
     },
-    onReturn: ({ box4 }) => ({ line25d: box4 }),
   },
   "1099-q": {
     title: "Form 1099-Q",
@@ -289,7 +261,6 @@ export const FORM_TYPES = {
       const winId = slugify(`${value.box2 ?? "undated"}-${cents(value.box1)}`);
       return one("other", makeGamblingWinningsFactKey(tinSlug(people), winId), value);
     },
-    onReturn: ({ box4 }) => ({ line25d: box4 }),
   },
   /* The app holds one Form 1098, and asks the filer for the property tax that box 10 may show. */
   "1098": {
@@ -354,21 +325,18 @@ export const FORM_TYPES = {
     layouts: { irs: scheduleK1Form1065Layout, software: scheduleK1SoftwareLayout },
     people: (people) => ({ form: "1065", ...entity(people) }),
     facts: (value, slug) => one(K1_CATEGORY, makePartnershipK1FactKey(slug), value),
-    onReturn: ({ boxes }) => k1OnReturn(boxes, ["5", "6a", "6b"]),
   },
   "k-1-1120-s": {
     title: "Schedule K-1 (Form 1120-S)",
     layouts: { irs: scheduleK1Form1120SLayout },
     people: (people) => ({ form: "1120-S", ...entity(people) }),
     facts: (value, slug) => one(K1_CATEGORY, makeSCorporationK1FactKey(slug), value),
-    onReturn: ({ boxes }) => k1OnReturn(boxes, ["4", "5a", "5b"]),
   },
   "k-1-1041": {
     title: "Schedule K-1 (Form 1041)",
     layouts: { irs: scheduleK1Form1041Layout },
     people: (people) => ({ form: "1041", ...entity(people) }),
     facts: (value, slug) => one(K1_CATEGORY, makeTrustK1FactKey(slug), value),
-    onReturn: ({ boxes }) => k1OnReturn(boxes, ["1", "2a", "2b"]),
   },
   "care-statement": {
     title: "Child care statement",
@@ -383,9 +351,31 @@ export const FORM_TYPES = {
       const provider = { ...value, taxExempt: value.taxExempt ?? false };
       return one("dependents", makeDependentCareProviderFactKey(slug), provider);
     },
-    onReturn: ({ amountPaid }) => ({ childcareProviders: amountPaid }),
   },
-  "foreign-account": foreignAccount,
+  /* No reader takes one: the app records both facts from what the filer says and shows. */
+  "foreign-account": {
+    title: "Foreign bank statement",
+    layouts: { bank: bankAccountStatementLayout },
+    people: ({ printedName, issuer, accountNumber, owner = "taxpayer", joint }) => {
+      const { street, city, zip, state } = issuer;
+      const country = new Intl.DisplayNames("en", { type: "region" }).of(state) ?? state;
+      return {
+        institution: { name: printedName, address: { street, city, postalCode: zip, country } },
+        accountNumber,
+        owner: joint ? "joint_with_spouse" : owner,
+      };
+    },
+    facts: (value, slug) => {
+      const { asset, interest } = bankAccountFacts(value);
+      const box1 = value.interestInDollars;
+      const paid = box1 ? { payerName: interest.payerName, box1 } : interest;
+      return [
+        ...one("foreign", makeForeignFinancialAssetFactKey(slug), asset),
+        ...(paid.box1 ? one("investment_income", makeInterestFactKey(slug), paid) : []),
+      ];
+    },
+    decisions: () => ({ "decisions.scope.has_foreign_financial_account": true }),
+  },
 } satisfies { [Form in FormType]: FormTypeSpec<FormValues[Form]> };
 
 export type LayoutName<Form extends FormType> = keyof (typeof FORM_TYPES)[Form]["layouts"] & string;

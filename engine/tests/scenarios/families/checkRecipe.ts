@@ -1,12 +1,13 @@
-/* Whether a family's recipe keeps the rules that the types cannot hold. */
+/* Whether a family's recipe and its pages keep the rules that the types cannot hold. */
 
 import { sum } from "../../../src/money.js";
+import { drawnProblems, leavesOf } from "../../helpers/drawnValues.js";
+import type { DrawnValue } from "../documents/draw.js";
 import type { PrintedW2 } from "../documents/printedW2.js";
 import type { FamilyScenario } from "./family.js";
 import { familyDocuments, TAX_YEARS, type FamilyDocument, type Year } from "./familyDocuments.js";
 import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
 import { medicareTax, PAYROLL, socialSecurityTax } from "./pay.js";
-import { leavesOf } from "./values.js";
 
 const twoDigits = (number: number): string => String(number).padStart(2, "0");
 
@@ -18,8 +19,8 @@ function numberProblems(scenario: FamilyScenario): string[] {
   const issuers = new Set<string>(Object.values(ISSUERS).map(({ tin }) => tin));
   const ownBlock = `00-009${twoDigits(family.number)}`;
   const texts = leavesOf({ facts: scenario.facts, sources: family.sources })
-    .map(({ value }) => value)
-    .filter((value): value is string => typeof value === "string");
+    .map(([, value]) => value)
+    .filter((value) => typeof value === "string");
   const wrong = texts.filter(
     (text) =>
       (/^\d{3}-\d\d-\d{4}$/.test(text) &&
@@ -93,9 +94,8 @@ function amountProblems(document: FamilyDocument, year: Year): string[] {
     .filter(([part, whole]) => (boxes[part] ?? 0) > (boxes[whole] ?? 0))
     .map(([part, whole]) => `${part} is more than ${whole}`);
   const saleDates = leavesOf(value)
-    .filter(({ path, value: date }) => path.endsWith("dateSold") && typeof date === "string")
-    .filter(({ value: date }) => !String(date).endsWith(String(taxYear)))
-    .map(({ path }) => `${path} is not in ${taxYear}`);
+    .filter(([path, date]) => path.endsWith("dateSold") && !String(date).endsWith(String(taxYear)))
+    .map(([path]) => `${path} is not in ${taxYear}`);
   const w2 = form === "w-2" ? w2Problems(value as PrintedW2, year) : [];
   return [...parts, ...saleDates, ...w2].map((text) => `${taxYear} ${document.file}: ${text}`);
 }
@@ -116,6 +116,21 @@ function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): strin
       : ["a late document needs an answer document_arrives in lastYear.ts, and the reverse"]),
   ];
 }
+
+/* A form prints what it has a place for of the two parties. The tests of each layout look at the rest. */
+const PARTS_OF_PARTIES = [
+  ...["issuer", "accountNumber"],
+  ...["recipient.tin", "recipient.street", "recipient.cityStateZip"],
+];
+
+/** What is wrong with a drawn page: a value left out, changed or drawn over another. */
+export const documentProblems = (
+  { value, parties, taxYear, file }: FamilyDocument,
+  drawn: DrawnValue[],
+): string[] =>
+  drawnProblems(drawn, value, parties, PARTS_OF_PARTIES).map(
+    (problem) => `${taxYear} ${file}: ${problem}`,
+  );
 
 /** What is wrong with the recipe: a sentence for each problem, none when it is right. */
 export function recipeProblems(scenario: FamilyScenario): string[] {

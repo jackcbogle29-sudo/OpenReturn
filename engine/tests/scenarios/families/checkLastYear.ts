@@ -6,11 +6,11 @@
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
 import { roundDollars, sum } from "../../../src/money.js";
 import type { FilingStatus } from "../../../src/values.js";
-import type { PrintedW2 } from "../documents/printedW2.js";
-import type { Family, LastYearReturn } from "./family.js";
-import { familyDocuments, inYear, TAX_YEARS, type FamilyDocument } from "./familyDocuments.js";
-import type { DocumentLine, OnReturn, PayerList } from "./formTypeSpec.js";
+import type { Family } from "./family.js";
+import { inYear, TAX_YEARS } from "./familyDocuments.js";
+import { documents2024 } from "./lastYearFacts.js";
 import { medicareTax } from "./pay.js";
+import type { DocumentLine, Documents2024 } from "./return2024Documents.js";
 
 /* 2024: Form 1040 line 12, and its chart for people born before January 2, 1960; Form 540 line 18. */
 const JOINT = { federal: 29_200, over65: 1550, california: 11_080 };
@@ -21,24 +21,9 @@ const STANDARD: Record<FilingStatus, typeof JOINT> = {
   married_filing_jointly: JOINT,
   qualifying_surviving_spouse: JOINT,
 };
-const MOST_CAPITAL_LOSS = 3000;
+const MOST_CAPITAL_LOSS = { separate: 1500, other: 3000 };
 const MOST_BENEFITS_TAXED = 0.85;
 const MEDICARE = 0.0145;
-
-/* The lines that add up documents, and where each amount is on the documents. */
-const FROM_DOCUMENTS: Array<
-  [line: keyof LastYearReturn["form1040"], from: PayerList | DocumentLine]
-> = [
-  ["line1z", "w2Employers"],
-  ["line2a", "line2a"],
-  ["line2b", "interestPayers"],
-  ["line3a", "line3a"],
-  ["line3b", "dividendPayers"],
-  ["line4b", "line4b"],
-  ["line5b", "line5b"],
-  ["line6a", "line6a"],
-  ["line25d", "line25d"],
-];
 
 /* Lines and documents are rounded apart, so a sum may be a dollar off. */
 const CLOSE = 1.01;
@@ -74,7 +59,7 @@ type Forms = Record<
   ReturnType<typeof typedLines>
 >;
 
-function checkForm1040({ f1040, s1, s2, s3 }: Forms, documents: FamilyDocument[]) {
+function checkForm1040({ f1040, s1, s2, s3 }: Forms, { sources }: Family) {
   f1040.is("8", s1.add("10"), "Schedule 1 line 10");
   f1040.is("9", f1040.add("1z", "2b", "3b", "4b", "5b", "6b", "7", "8"), "the sum of the income");
   f1040.is("10", s1.add("26"), "Schedule 1 line 26");
@@ -83,7 +68,7 @@ function checkForm1040({ f1040, s1, s2, s3 }: Forms, documents: FamilyDocument[]
   f1040.is("15", Math.max(0, taxable), "line 11 less lines 12 and 13");
   f1040.is("20", s3.add("8"), "Schedule 3 line 8");
   /* A premium credit paid back is in the tax too, and the facts have no line for it. */
-  if (!documents.some(({ form }) => form === "1095-a")) {
+  if (!sources.some(({ form, lastYear }) => form === "1095-a" && lastYear)) {
     const tax = f1040.add("16") + s2.add("2") - f1040.add("19", "20");
     f1040.is("22", Math.max(0, tax), "the tax less lines 19 and 20");
   }
@@ -124,34 +109,36 @@ function checkDeduction({ f1040, sA }: Forms, family: Family) {
   f1040.is("12", amount, "the standard deduction");
 }
 
-function checkGains({ f1040, sD }: Forms, { lastYear }: Family, problems: string[]) {
-  if (!lastYear.scheduleD) return;
+function checkGains({ f1040, sD }: Forms, family: Family, problems: string[]) {
+  if (!family.lastYear.scheduleD) return;
   const gain = sD.add("7", "15");
   sD.is("16", gain, "line 7 plus line 15");
   f1040.is("7", gain < 0 ? sD.add("21") : gain, "the gain, or the loss allowed on line 21");
-  if (gain < 0 && sD.add("21") !== Math.max(gain, -MOST_CAPITAL_LOSS)) {
-    problems.push("2024 Schedule D line 21 is not the loss, up to $3,000");
+  const separate = inYear(family.filingStatus, "lastYear") === "married_filing_separately";
+  const most = MOST_CAPITAL_LOSS[separate ? "separate" : "other"];
+  if (gain < 0 && sD.add("21") !== Math.max(gain, -most)) {
+    problems.push(`2024 Schedule D line 21 is not the loss, up to $${most}`);
   }
 }
 
 /* Form 8959 line 24: what employers withheld of the extra Medicare tax. It is in line 25d. */
-function extraMedicareWithheld(documents: FamilyDocument[]): number {
-  const w2s = documents.filter(({ form }) => form === "w-2").map(({ value }) => value as PrintedW2);
+function extraMedicareWithheld({ w2s }: Documents2024): number {
   const isWithheld = w2s.some(({ box5 = 0 }) => medicareTax(box5) - box5 * MEDICARE > 1);
   if (!isWithheld) return 0;
   return sum(...w2s.map(({ box5 = 0, box6 = 0 }) => box6 - box5 * MEDICARE));
 }
 
-function checkSources({ f1040, f540 }: Forms, family: Family, documents: FamilyDocument[]) {
-  const noDocument: Partial<Record<string, { amount: number }>> = family.lastYear.noDocument ?? {};
-  const total = (line: string, from: keyof OnReturn) =>
-    sum(...documents.map(({ onReturn }) => onReturn[from]), noDocument[line]?.amount);
-  for (const [line, from] of FROM_DOCUMENTS) {
+function checkSources({ f1040, f540 }: Forms, family: Family, documents: Documents2024) {
+  const { noDocument = {}, form540 } = family.lastYear;
+  for (const [name, amount] of Object.entries(documents.sums)) {
+    const line = name as DocumentLine;
+    const wanted = sum(amount, noDocument[line]?.amount);
+    if (line === "caLine71") {
+      if (form540) f540.is("71", wanted, "the California tax on the documents");
+      continue;
+    }
     const extra = line === "line25d" ? extraMedicareWithheld(documents) : 0;
-    f1040.is(line.slice(4), total(line, from) + extra, "the sum of the documents");
-  }
-  if (family.lastYear.form540) {
-    f540.is("71", total("caLine71", "caLine71"), "the California tax on the documents");
+    f1040.is(line.slice(4), wanted + extra, "the sum of the documents");
   }
 }
 
@@ -185,8 +172,8 @@ export function lastYearProblems(family: Family): string[] {
     sD: typed("Schedule D", lastYear.scheduleD),
     f540: typed("Form 540", lastYear.form540),
   };
-  const documents = familyDocuments(family, "lastYear");
-  checkForm1040(forms, documents);
+  const documents = documents2024(family);
+  checkForm1040(forms, family);
   checkSchedules(forms);
   checkDeduction(forms, family);
   checkGains(forms, family, problems);

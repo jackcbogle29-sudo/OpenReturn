@@ -5,12 +5,14 @@
  *
  * Writes each family's docs/ (the 2025 documents) and README.md. The same recipe
  * gives the same bytes. With --out it also writes to <dir>/<family>/, which is
- * outside the repo: the documents of both years, each with a .drawn.json (where
- * every value stands, for the photo tool), last year's return as a PDF when the
- * recipe asks for one, and export.json (both years' facts, for the tax check).
+ * outside the repo:
+ *
+ *   2024/ and 2025/   that year's documents, and 2024/return-2024.pdf of a family with a packet
+ *   *.drawn.json      beside each PDF: where every value stands (DrawnValue), for the photo tool
+ *   export.json       both years as facts, for the tax check: see exportOf()
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { DrawnValue } from "../documents/draw.js";
@@ -20,12 +22,12 @@ import type { FamilyScenario } from "./family.js";
 import {
   familyDocuments,
   inYear,
-  ssnOf,
   TAX_YEARS,
   type FamilyDocument,
   type Year,
 } from "./familyDocuments.js";
 import { claimedIn, return2024Input } from "./lastYearFacts.js";
+import { return2024Pdf } from "./return2024.js";
 
 type Drawn = { pdf: Uint8Array; drawn: DrawnValue[] };
 
@@ -62,60 +64,56 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
   ].join("\n");
 }
 
-/* Both years as facts, with nothing the engine worked out. The tax check (taxcheck) reads it. */
+/*
+ * Both years as facts, with nothing the engine worked out. The tax check
+ * (taxcheck, outside the repo) describes the format in its README.md and reads
+ * only this file.
+ */
 function exportOf({ family, decisions }: FamilyScenario): object {
-  const { name, taxpayer, spouse, dependents = [], answers, lastYear } = family;
+  const { name, taxpayer, spouse, dependents = [], sources, answers, lastYear } = family;
   const byYear = <Item>(read: (year: Year) => Item) => ({
     lastYear: read("lastYear"),
     thisYear: read("thisYear"),
   });
-  const both = byYear((year) => familyDocuments(family, year));
+  const documents = byYear((year) => familyDocuments(family, year));
+  const decided = {
+    lastYear: Object.assign({}, ...documents.lastYear.map((document) => document.decisions)),
+    thisYear: Object.fromEntries(
+      decisions.map(({ decisionKey, decision }) => [decisionKey, decision]),
+    ),
+  };
   return {
     format: "openreturn-family-export/1",
     family: name,
     taxpayer,
     spouse,
-    dependents: dependents.map((person) => ({
+    dependents: dependents.map(({ answers: own, ...person }) => ({
       id: person.first,
       ...person,
-      ...person.answers,
-      onReturn: byYear((year) => claimedIn(year, person)),
-      ssn: ssnOf(family, person.first),
+      ...own,
+      onReturn: byYear((year) =>
+        claimedIn(year, family).some(({ first }) => first === person.first),
+      ),
     })),
     filingStatus: byYear((year) => inYear(family.filingStatus, year)),
     address: byYear((year) => inYear(family.address, year)),
-    sources: family.sources.map((source) => {
-      const { id, form, options } = source;
+    sources: sources.map((source) => {
       const of = <Item>(read: (document: FamilyDocument) => Item) =>
         byYear((year) => {
-          const document = both[year].find((each) => each.source === source);
+          const document = documents[year].find((each) => each.source === source);
           return document && read(document);
         });
       return {
-        ...{ id, form, options },
+        ...{ id: source.id, form: source.form, options: source.options },
         file: of((document) => `${document.taxYear}/${document.file}`),
-        layout: of((document) => document.layoutName).thisYear ?? options.layout,
+        layout: of((document) => document.layoutName),
         facts: of((document) => document.facts),
       };
     }),
     answers: { lastYear: [], thisYear: answers },
-    decisions: {
-      thisYear: Object.fromEntries(
-        decisions.map(({ decisionKey, decision }) => [decisionKey, decision]),
-      ),
-    },
+    decisions: decided,
     lastYearTyped: lastYear,
   };
-}
-
-/* TEMPORARY: return2024.ts is on another branch. Once it is merged, import return2024Pdf above. */
-async function draw2024Return(scenario: FamilyScenario): Promise<Drawn | undefined> {
-  const module = join(__dirname, "return2024.ts");
-  if (!scenario.family.lastYear.packet || !existsSync(module)) return undefined;
-  const { return2024Pdf } = (await import(module)) as {
-    return2024Pdf: (input: object) => Promise<Drawn>;
-  };
-  return return2024Pdf(return2024Input(scenario.family));
 }
 
 function write(path: string, content: string | Uint8Array) {
@@ -142,8 +140,8 @@ async function renderFamily(name: string, out?: string) {
       writeDrawn(path, await drawFamilyDocument(document));
     }
   }
-  const packet = await draw2024Return(scenario);
-  if (packet) writeDrawn(join(out, name, "2024", "return-2024.pdf"), packet);
+  const packet = return2024Input(scenario.family);
+  if (packet) writeDrawn(join(out, name, "2024", "return-2024.pdf"), await return2024Pdf(packet));
   write(join(out, name, "export.json"), `${JSON.stringify(exportOf(scenario), null, 1)}\n`);
 }
 
