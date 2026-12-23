@@ -152,6 +152,17 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     "Do you own at least 10% of this rental real estate, your spouse's part included, and do you help to decide on tenants, rents or repairs?",
   ),
   ofHolding(
+    ["activelyParticipatedWhenLossArose"],
+    (k1) =>
+      k1.holding.activelyParticipated === true &&
+      k1.holding.activelyParticipatedWhenLossArose === undefined &&
+      !isLimitedPartner(k1) &&
+      (k1.holding.carriedLosses?.passiveByItem?.netRentalRealEstateLoss ??
+        k1.holding.carriedLosses?.passive ??
+        0) > 0,
+    "Think of the year in which this rental's held back loss arose. Did you own at least 10% of it then too, and help to decide on tenants, rents or repairs?",
+  ),
+  ofHolding(
     ["netIncomeSource"],
     (k1) => sourceMissing(k1) && passiveRentalIncome(k1),
     "Is one of these true of what this K-1 rents out? (1) It is rented to a business that you work in. (2) It is mostly land, or other property of which less than 30% of the cost wears out. (3) You helped to build or improve it, and it was sold within 12 months after it was first rented. If none is true, say none.",

@@ -113,6 +113,7 @@ export const ADDED_FIELDS = [
   "capitalContributions",
   "californiaScheduleEAdjustment",
   "californiaCapitalGain",
+  "californiaSection1231Gain",
 ] as const satisfies ReadonlyArray<keyof K1HoldingFactValue>;
 type AddedField = (typeof ADDED_FIELDS)[number];
 
@@ -133,6 +134,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .boolean()
     .optional()
     .describe("The owner actively participated in the entity's rental real estate"),
+  activelyParticipatedWhenLossArose: z
+    .boolean()
+    .optional()
+    .describe(
+      "Rental real estate with active participation and a passive loss carried from an earlier year: the owner also actively participated in the year that loss arose",
+    ),
   realEstateProfessional: z
     .boolean()
     .optional()
@@ -153,7 +160,7 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .enum(K1_NET_INCOME_SOURCES)
     .optional()
     .describe(
-      "Partnership with passive net income: where the income comes from. rental_to_nonpassive_activity: it rents property to a business the owner materially participates in; nondepreciable_rental: less than 30% of the rented property's unadjusted basis is depreciable (mostly land); development_rental: property rented incidental to a development activity and sold at a gain within 12 months of the first rental; significant_participation: a business the owner worked in for more than 100 hours without materially participating; equity_financed_lending: a passive equity-financed lending activity; none: none of these",
+      "Partnership or S corporation with passive net income (not a publicly traded partnership): where the income comes from. rental_to_nonpassive_activity: it rents property to a business the owner materially participates in; nondepreciable_rental: less than 30% of the rented property's unadjusted basis is depreciable (mostly land); development_rental: property rented incidental to a development activity and sold at a gain within 12 months of the first rental; significant_participation: a business the owner worked in for more than 100 hours without materially participating; equity_financed_lending: a passive equity-financed lending activity; none: none of these",
     ),
   stockBasisAtStart: amount
     .optional()
@@ -261,6 +268,11 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .optional()
     .describe(
       "California return: column (d) of the capital gain lines of the entity's California Schedule K-1 (100S, 541, 565 or 568), one amount for each line, signed: a loss is negative. Only when the federal K-1 has a capital gain or loss",
+    ),
+  californiaSection1231Gain: amountsOf(z.number())
+    .optional()
+    .describe(
+      "California return: column (d) of the section 1231 lines of the entity's California Schedule K-1, lines 10a and 10b (565 or 568) or line 9 (100S), one amount for each line, signed: a loss is negative. Only when the federal K-1 has a section 1231 amount (Form 1065 box 10, Form 1120-S box 9)",
     ),
   californiaCapitalLossCarryover: amount
     .optional()

@@ -164,11 +164,20 @@ export interface K1HoldingFactValue {
    */
   activelyParticipated?: boolean;
   /*
+   * The owner also actively participated in the year the carried passive loss
+   * of that rental real estate arose: "Don't enter a prior-year unallowed loss
+   * in column (c) of Part IV unless you actively participated in the activity
+   * in both the year the loss arose and the current tax year"
+   * (irs-8582-inst-2025::sec::part-iv-2::b01); without it the carried loss is
+   * in Part V. Asked when activelyParticipated is true and such a loss is carried.
+   */
+  activelyParticipatedWhenLossArose?: boolean;
+  /*
    * The owner, or on a joint return the spouse, was a real estate professional
    * and materially participated in the entity's rental real estate (::b02):
-   * the rental is then nonpassive. Asked for a partnership K-1 with a rental
-   * item, and for a K-1 with a rental real estate credit (box 15 codes C to F,
-   * federal/3800/sources.ts).
+   * the rental is then nonpassive. Asked for a partnership or an S corporation
+   * K-1 with a rental item, and for a K-1 with a rental real estate credit (box
+   * 15 codes C to F, federal/3800/sources.ts).
    */
   realEstateProfessional?: boolean;
   /*
@@ -190,11 +199,12 @@ export interface K1HoldingFactValue {
    */
   tradesFinancialInstruments?: boolean;
   /*
-   * A partnership's passive activity whose net income is recharacterized as
-   * nonpassive (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
+   * A partnership's or an S corporation's passive activity whose net income is
+   * recharacterized as nonpassive
+   * (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
    * irs-pub-925-2025::sec::disclosure-requirement::b04, ::b05):
    * - none: none of the sources below;
-   * - rental_to_nonpassive_activity: the partnership rents property to a trade
+   * - rental_to_nonpassive_activity: the entity rents property to a trade
    *   or business in which the owner materially participates
    *   (irs-pub-925-2025::sec::rental-of-property-to::b01);
    * - nondepreciable_rental: less than 30% of the unadjusted basis of the
@@ -204,8 +214,9 @@ export interface K1HoldingFactValue {
    * - significant_participation: a trade or business the owner took part in
    *   for more than 100 hours without material participation (::significant-participation::b01);
    * - equity_financed_lending: a passive equity-financed lending activity (::totals-1-000::b01).
-   * Asked for a partnership K-1 whose passive activity has net income after
-   * its carried passive loss.
+   * Asked for a K-1 whose passive activity has net income after its carried
+   * passive loss, but not a publicly traded partnership's, whose overall gain is
+   * nonpassive whatever its source.
    */
   netIncomeSource?: K1NetIncomeSource;
   /*
@@ -331,6 +342,16 @@ export interface K1HoldingFactValue {
    */
   californiaCapitalGain?: number;
   /*
+   * California return: the net section 1231 gain or loss of the entity's California
+   * Schedule K-1, column (d) of lines 10a and 10b together (565 or 568) or of line 9
+   * (100S), signed, before any loss limit. Schedule D-1 line 2 takes it
+   * (ca-565-sched-k1-inst-2025::sec::line-10a-and-line-10b-total-gain-and-total-loss-under-irc-section-1231-other-than-due-to-casualty-or-theft::b01).
+   * Asked when the federal K-1 has a section 1231 amount (box 10 or box 9): an
+   * amount that is not the federal K-1's files Schedule D-1
+   * (state/ca/schedule-d-1/k1Rows.ts).
+   */
+  californiaSection1231Gain?: number;
+  /*
    * California return: the unused capital loss of an ended trust or estate that
    * its California Schedule K-1 (541) passes on, line 11b, column (d): short and
    * long term together, a positive amount. Schedule D (540 or 540NR) line 6
@@ -341,9 +362,9 @@ export interface K1HoldingFactValue {
   californiaCapitalLossCarryover?: number;
   /*
    * California return: the California adjustment, column (c) of the entity's
-   * California Schedule K-1, of the items the federal K-1 sends to Schedule E:
-   * positive when California's amount is more income, negative when less
-   * (Schedule CA (540) line 5 column C or B; ca-540-sched-ca-inst-2025::sec::line-5-rental-real-estate-royalties-partnerships-s-corporations-trusts-etc::b01,
+   * California Schedule K-1, of the items the federal K-1 sends to Schedule E,
+   * royalties too: positive when California's amount is more income, negative
+   * when less (Schedule CA (540) line 5 column C or B; ca-540-sched-ca-inst-2025::sec::line-5-rental-real-estate-royalties-partnerships-s-corporations-trusts-etc::b01,
    * ::b02). 0 when there is no difference. Asked when the K-1 has a Schedule E
    * item and FTB 3801 does not file.
    */
@@ -442,6 +463,7 @@ const AMOUNT_FIELDS = [
 const SIGNED_FIELDS = [
   "gainOnDisposition",
   "californiaCapitalGain",
+  "californiaSection1231Gain",
   "californiaScheduleEAdjustment",
   "californiaInterestAdjustment",
   "californiaDividendAdjustment",
@@ -509,6 +531,7 @@ const BOOLEAN_FIELDS = [
   "disposedToSpouse",
   "materiallyParticipated",
   "activelyParticipated",
+  "activelyParticipatedWhenLossArose",
   "realEstateProfessional",
   "interestAcquiredBefore1990",
   "tradesFinancialInstruments",

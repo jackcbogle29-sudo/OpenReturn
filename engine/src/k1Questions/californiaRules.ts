@@ -5,11 +5,10 @@
  * passThrough/README.md, "California takes its own amounts").
  */
 
-import type { K1Form } from "../facts/index.js";
+import type { K1Form, K1HoldingFactValue } from "../facts/index.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
-import type { CaliforniaK1Field } from "../state/ca/k1California.js";
 import { entityWord, holdingKeyOf, listed, type K1Case, type QuestionRule } from "./rule.js";
 
 const PAPER: Readonly<Record<K1Form, string>> = {
@@ -32,7 +31,7 @@ const GAINS: LineOf = {
 };
 
 interface CaliforniaAmount {
-  field: CaliforniaK1Field;
+  field: Extract<keyof K1HoldingFactValue, `california${string}`>;
   /* The federal routes whose K-1 amounts California can take differently. */
   routes: ReadonlyArray<string>;
   text: (k1: K1Case) => string;
@@ -52,7 +51,7 @@ const scheduleEItems = ({ entity }: K1Case) =>
     ),
   );
 
-/* `schedule_e_part_i` is the route of K-1 royalties. */
+/* `schedule_e_part_i` is the route of K-1 royalties, `form_4797_line_2` of section 1231 gains. */
 const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   {
     field: "californiaScheduleEAdjustment",
@@ -78,6 +77,12 @@ const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
     field: "californiaCapitalGain",
     routes: ["schedule_d_line_5", "schedule_d_line_12"],
     text: ({ entity }) => `column (d) of ${GAINS[entity.form]}, capital gains`,
+  },
+  {
+    field: "californiaSection1231Gain",
+    routes: ["form_4797_line_2"],
+    text: ({ entity }) =>
+      `column (d) of ${entity.form === "1120-S" ? "line 9" : "lines 10a and 10b"}, gains and losses on business property (section 1231)`,
   },
   {
     field: "californiaCapitalLossCarryover",

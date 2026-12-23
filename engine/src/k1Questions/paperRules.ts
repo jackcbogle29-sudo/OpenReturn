@@ -46,6 +46,10 @@ const unnamed = ({ entity }: K1Case) =>
 
 const isUnnamed = (k1: K1Case, item: PassThroughItem) => unnamed(k1).includes(item);
 
+/* Every box printed STMT that still has no amount. */
+export const amountsUnread = ({ entity }: K1Case) =>
+  entity.items.filter((item) => item.amount === undefined);
+
 /* The boxes printed STMT whose line needs an amount, apart from the ones above: their lines come with amounts. */
 const withoutAmount = (k1: K1Case) =>
   k1.entity.items.filter((item) => amountMissing(k1.entity.form, item) && !isUnnamed(k1, item));
@@ -56,7 +60,7 @@ const basisWithoutAmount = (k1: K1Case) =>
 
 const places = (items: ReadonlyArray<PassThroughItem>) => listed(items.map(placeOf));
 
-const statementTotal = (items: ReadonlyArray<PassThroughItem>) =>
+export const statementTotal = (items: ReadonlyArray<PassThroughItem>) =>
   `The K-1 prints STMT, not an amount, in ${places(items)}. What total does the attached statement give for each?`;
 
 /*

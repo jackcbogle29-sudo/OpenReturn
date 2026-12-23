@@ -28,7 +28,7 @@ import type { FilingInfo } from "../filingInfo.js";
 import { BASIS_RULES } from "./basisRules.js";
 import { californiaRule } from "./californiaRules.js";
 import { OWNER_RULES } from "./ownerRules.js";
-import { PAPER_RULES } from "./paperRules.js";
+import { amountsUnread, PAPER_RULES, statementTotal } from "./paperRules.js";
 import { RETURN_RULES } from "./returnRules.js";
 import {
   atRiskKeyOf,
@@ -36,6 +36,7 @@ import {
   isTrust,
   k1KeyOf,
   ofHolding,
+  ofPaper,
   stockBasisKeyOf,
   type K1Case,
   type K1Question,
@@ -75,9 +76,14 @@ const textOf = (rule: QuestionRule | undefined, k1: K1Case) =>
 /*
  * A wait that no rule above explains: a form reads an answer for a reason the
  * rules do not know (a K-1 whose only amount is a distribution waits for the
- * participation answer). The answers a form can still lack are asked in turn.
+ * participation answer; Form 4952 waits for a STMT in box 20 code A). The answers a form can still lack are asked in turn.
  */
 const LAST_RESORT: ReadonlyArray<QuestionRule> = [
+  ofPaper(
+    ["boxes.amount"],
+    (k1) => amountsUnread(k1).length > 0,
+    (k1) => statementTotal(amountsUnread(k1)),
+  ),
   ofHolding(
     ["materiallyParticipated"],
     (k1) => !isTrust(k1) && k1.holding.materiallyParticipated === undefined,
