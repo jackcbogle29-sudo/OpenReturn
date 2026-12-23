@@ -27,7 +27,7 @@ const STATEMENT: Section199AStatement = {
 };
 
 /* A K-1 holding one box of the row, its owner a material participant. */
-function entityFor(form: K1Form, row: BoxRow, amount: number): PassThroughEntity {
+function entityFor(form: K1Form, row: BoxRow, amount: number | undefined): PassThroughEntity {
   const k1 = {
     form,
     entityName: `Row ${row.box} ${row.code ?? ""} Co.`,
@@ -107,6 +107,19 @@ describe("every row of the three K-1 box tables is routed or reported", () => {
   });
 });
 
+describe("no row printed STMT with no amount is read as 0", () => {
+  /* The routes with no line that reads the amount, or whose form asks or reports the gap itself. */
+  const NOT_READ = ["qbi", "no_line", "form_7203", "form_3800", "form_8990"];
+
+  it.each(cases)("$name", ({ form, row }) => {
+    const [routed] = routeEntities([entityFor(form, row, undefined)], CONTEXT);
+    if (routed.kind !== "routed") return;
+    const route = routeOf(form, row.type);
+    const statementGap = route === "form_8960_line_7" && form !== "1041";
+    expect(statementGap || NOT_READ.includes(route ?? "")).toBe(true);
+  });
+});
+
 describe("the box tables", () => {
   it.each(FORMS)("%s lists each box and code once, with a caption", (form) => {
     const seen = new Set<string>();
@@ -166,7 +179,7 @@ describe("the box tables", () => {
     const as1065 = (name: string) => name.replace("1065 ", "8865 ");
     const foreignRows = routed.filter(({ form }) => form === "8865").map(({ name }) => name);
     const partnershipRows = routed.filter(({ form }) => form === "1065").map(({ name }) => name);
-    const left = ["box 19 code D", "box 19 code F", "box 19 code G"];
+    const left = ["box 19 code D", "box 19 code F", "box 19 code G", "box 20 code X"];
     const listed = partnershipRows.filter((name) => !left.some((code) => name.includes(code)));
     expect(foreignRows).toEqual(listed.map(as1065));
     const routedRows = routed.filter(({ form }) => form !== "8865");
@@ -195,10 +208,12 @@ describe("the box tables", () => {
       "1120-S box 16 code F (foreign_tax_paid)",
       "1120-S box 17 code E (low_income_housing_recapture_42j5)",
       "1120-S box 17 code F (low_income_housing_recapture)",
+      "1120-S box 17 code U (net_investment_income)",
       "1120-S box 17 code V (section_199a_information)",
       "1120-S box 17 code AA (excess_taxable_income)",
       "1120-S box 17 code AB (excess_business_interest_income)",
       "1120-S box 17 code AC (gross_receipts_448c)",
+      "1120-S box 17 code AJ (information_only)",
       "1065 box 1 (ordinary_business_income)",
       "1065 box 2 (net_rental_real_estate_income)",
       "1065 box 3 (other_net_rental_income)",
@@ -208,6 +223,7 @@ describe("the box tables", () => {
       "1065 box 5 (interest)",
       "1065 box 6a (ordinary_dividends)",
       "1065 box 6b (qualified_dividends)",
+      "1065 box 6c (information_only)",
       "1065 box 8 (net_short_term_capital_gain)",
       "1065 box 9a (net_long_term_capital_gain)",
       "1065 box 9b (collectibles_gain)",
@@ -235,10 +251,20 @@ describe("the box tables", () => {
       "1065 box 19 code G (distribution)",
       "1065 box 20 code F (low_income_housing_recapture_42j5)",
       "1065 box 20 code G (low_income_housing_recapture)",
+      "1065 box 20 code N (information_only)",
+      "1065 box 20 code U (information_only)",
+      "1065 box 20 code V (information_only)",
+      "1065 box 20 code X (information_only)",
+      "1065 box 20 code Y (net_investment_income)",
       "1065 box 20 code Z (section_199a_information)",
+      "1065 box 20 code AA (information_only)",
       "1065 box 20 code AE (excess_taxable_income)",
       "1065 box 20 code AF (excess_business_interest_income)",
       "1065 box 20 code AG (gross_receipts_448c)",
+      "1065 box 20 code AJ (information_only)",
+      "1065 box 20 code AO (information_only)",
+      "1065 box 20 code AX (information_only)",
+      "1065 box 20 code AY (information_only)",
       "1065 box 21 (foreign_tax_paid)",
       "1041 box 1 (interest)",
       "1041 box 2a (ordinary_dividends)",

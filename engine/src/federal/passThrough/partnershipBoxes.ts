@@ -33,7 +33,7 @@ const INCOME: BoxTable = [
   // box-6b-qualified-dividends::b01
   plain("6b", "qualified_dividends", "Qualified dividends"),
   // box-6c-dividend-equivalents::b01: not reported on Form 1040.
-  plain("6c", "other_information", "Dividend equivalents", "dividend_equivalents"),
+  plain("6c", "information_only", "Dividend equivalents", "dividend_equivalents"),
   // box-7-royalties::b01
   plain("7", "royalties", "Royalties"),
   // box-8-net-short-term-capital-gain-loss::b01
@@ -389,6 +389,9 @@ const BOXES_17_TO_19: BoxTable = [
 /* Box 20: other information; the detail names it. */
 const info = (code: string, label: string, detail: string) =>
   coded("20", code, "other_information", label, detail);
+/* A box 20 code an individual partner enters nowhere: the row's comment says why. */
+const noEntry = (code: string, label: string, detail: string) =>
+  coded("20", code, "information_only", label, detail);
 const recapture = (code: string, label: string, detail: string) =>
   coded("20", code, "credit_recapture", label, detail);
 
@@ -429,8 +432,9 @@ const BOXES_20_AND_21: BoxTable = [
   info("L", "Dispositions of property with section 179 deductions", "section_179_dispositions"),
   // box-20-other-information::b06
   info("M", "Recapture of section 179 deduction", "section_179_recapture"),
-  // box-20-other-information::b07
-  info("N", "Business interest expense (BIE)", "business_interest_expense"),
+  // box-20-other-information::b07, ::b08: "for information only and was already included as a deduction"
+  // (its own loss class when the basis is short, partnerBasis.ts)
+  noEntry("N", "Business interest expense (BIE)", "business_interest_expense"),
   // box-20-other-information::b08
   info("O", "Section 453(l)(3) information", "section_453l3"),
   // box-20-other-information::b08
@@ -443,20 +447,21 @@ const BOXES_20_AND_21: BoxTable = [
   info("S", "Capital construction fund (CCF) nonqualified withdrawals", "ccf_withdrawals"),
   // box-20-other-information::b12
   info("T", "Depletion information—oil and gas", "oil_gas_depletion"),
-  // box-20-other-information::b12
-  info("U", "Section 743(b) basis adjustment", "section_743b_basis_adjustment"),
-  // box-20-other-information::b12
-  info("V", "Unrelated business taxable income", "unrelated_business_taxable_income"),
+  // box-20-other-information::b12: what is left of the adjustment; its effect on income is box 11 code F or
+  // box 13 code V (box-11-other-income-loss::b03, box-13-other-deductions::b15)
+  noEntry("U", "Section 743(b) basis adjustment", "section_743b_basis_adjustment"),
+  // box-20-other-information::b12, ::b13: for a partner that is a tax-exempt organization
+  noEntry("V", "Unrelated business taxable income", "unrelated_business_taxable_income"),
   // box-20-other-information::b13
   info("W", "Precontribution gain (loss)", "precontribution_gain"),
-  // box-20-other-information::b14
-  info("X", "Payment obligations including guarantees and deficit restoration", "guarantees"),
+  // box-20-other-information::b14: the partner's payment obligations inside item K1's liabilities
+  noEntry("X", "Payment obligations including guarantees and deficit restoration", "guarantees"),
   // box-20-other-information::b14
   coded("20", "Y", "net_investment_income", "Net investment income (NII)"),
   // box-20-other-information::b15
   coded("20", "Z", "section_199a_information", "Section 199A information"),
-  // box-20-other-information::b19
-  info("AA", "Section 704(c) information", "section_704c"),
+  // box-20-other-information::b19, ::b20: "included elsewhere in other income or deduction items"
+  noEntry("AA", "Section 704(c) information", "section_704c"),
   // box-20-other-information::b20
   info("AB", "Section 751 gain (loss)", "section_751_gain"),
   // part-xiii::b01
@@ -473,8 +478,8 @@ const BOXES_20_AND_21: BoxTable = [
   info("AH", "Noncash charitable contributions", "noncash_charitable_contributions"),
   // part-xiii::b04
   info("AI", "Interest and tax on deferred compensation to partners", "deferred_compensation"),
-  // part-xiii::b05
-  info("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
+  // part-xiii::b05: gross amounts behind the K-1's own boxes, which Form 461 reads through the return's lines
+  noEntry("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
   // part-xiii::b05
   info("AK", "Gain from mark-to-market election", "mark_to_market_gain"),
   // part-xiii::b05
@@ -483,13 +488,13 @@ const BOXES_20_AND_21: BoxTable = [
   info("AM", "Section 1061 information", "section_1061"),
   // part-xiii::b07
   info("AN", "Farming and fishing business", "farming_fishing_business"),
-  // part-xiii::b07
-  info("AO", "PTP information", "ptp_information"),
+  // part-xiii::b07: for a partner that is itself a publicly traded partnership
+  noEntry("AO", "PTP information", "ptp_information"),
   // part-xiii::b07
   info("AP", "Inversion gain", "inversion_gain"),
   // part-xiii::b08
   info("AQ", "Conservation reserve program payments", "conservation_reserve_payments"),
-  // part-xiii::b09
+  // part-xiii::b09: the partner is an IRA, so the K-1 is not its owner's (routing.ts, iraPartnerReason)
   info("AR", "IRA disclosure", "ira_disclosure"),
   // part-xiii::b09
   info("AS", "Qualifying advanced coal and gasification project property", "coal_property"),
@@ -501,10 +506,10 @@ const BOXES_20_AND_21: BoxTable = [
   info("AV", "Clean electricity investment property", "clean_electricity_property"),
   // part-xiii::b09
   info("AW", "Reportable transactions", "reportable_transactions"),
-  // part-xiii::b10
-  info("AX", "Corporate alternative minimum tax (CAMT)", "corporate_amt"),
-  // part-xiii::b10
-  info("AY", "Foreign partners, Form 8990, Schedule A", "foreign_partners_8990"),
+  // part-xiii::b10: for a corporation
+  noEntry("AX", "Corporate alternative minimum tax (CAMT)", "corporate_amt"),
+  // part-xiii::b10, ::b11: for a foreign corporation or a nonresident alien
+  noEntry("AY", "Foreign partners, Form 8990, Schedule A", "foreign_partners_8990"),
   // part-xiii::b11
   info("AZ", "Reimbursement of preformation expenditures", "preformation_reimbursement"),
   // part-xiii::b11

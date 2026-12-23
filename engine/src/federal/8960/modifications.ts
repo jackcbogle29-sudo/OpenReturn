@@ -60,11 +60,27 @@ export const line5c = (_: unknown, info: Form8960FilingInfo): number | undefined
 export const line9c = (_: unknown, info: Form8960FilingInfo): number | undefined =>
   statedAmount(info.allowedMiscInvestmentExpenses);
 
-/* Schedule K-1 (Form 1041) box 14 code H: each K-1's amount in whole dollars, or why there is none yet. */
+/*
+ * Schedule K-1 (Form 1041) box 14 code H: each K-1's amount in whole dollars,
+ * or why there is none yet. A partnership's box 20 code Y and an S
+ * corporation's box 17 code U tell about controlled foreign corporations and
+ * PFICs, and what counts "will depend on whether you, the partnership, or a
+ * lower-tier entity has made an election"
+ * (irs-1065k1-inst-2025::sec::box-20-other-information::b14, ::b15;
+ * irs-1120sk1-inst-2025::sec::box-17-other-information::b10): a gap on lines 7
+ * and 13, whatever the amount.
+ */
 function codeHAmounts(receipt: Receipt | undefined): number[] | Unsupported | undefined {
   if (receipt === undefined) return [];
   if (receipt.kind === "unsupported") return unsupported(receipt.reason);
   if (receipt.kind === "waiting") return undefined;
+  const statements = receipt.items.filter(({ entity }) => entity.form !== "1041");
+  if (statements.length > 0) {
+    const names = [...new Set(statements.map(({ entity }) => entity.name))].join(", ");
+    return unsupported(
+      `${names}: the K-1's net investment income statement (Form 1065 box 20 code Y, Form 1120-S box 17 code U) is not modeled, so the net investment income tax cannot be figured.`,
+    );
+  }
   return receipt.items
     .map(({ item }) => roundDollars(item.amount ?? 0))
     .filter((each) => each !== 0);

@@ -155,17 +155,33 @@ const PROPERTY_DISTRIBUTION = "other_property";
 const distributionsOf = (entity: PassThroughEntity) => entity.propertyDistributions ?? [];
 
 /*
+ * Business interest expense already deducted in another box (box 20 code N),
+ * which the worksheet adds on line 4n and takes off again on line 15q, "a
+ * separate loss class" (::line-14::b02, ::b03).
+ *
+ * DECISION (2026-12-23, by the author, passThrough-3): box 20 calls the amount
+ * "for information only and was already included as a deduction on another line
+ * of your Schedule K-1" (irs-1065k1-inst-2025::sec::box-20-other-information::b08);
+ * the worksheet makes it a loss class with its own share of a short basis. The
+ * engine leaves both lines out while the basis covers every loss, since they
+ * cancel, and the K-1 is a gap when it does not (partnerBasisGaps), or when
+ * Form 7217 prints line 7.
+ */
+const isBusinessInterest = (item: PassThroughItem) => item.detail === "business_interest_expense";
+
+/*
  * Items whose effect on basis the worksheet here does not figure: business
- * interest expense (line 4n and line 15q, a loss class of its own,
- * ::line-14::b02), excess business interest expense (line 15n), a distribution
- * of property with no Form 7217 fact or a deemed one, and a box the table does not know.
+ * interest expense next to a Form 7217 (its line 4 is the worksheet's line 7,
+ * with line 4n in it), excess business interest expense (line 15n), a
+ * distribution of property with no Form 7217 fact or a deemed one, and a box
+ * the table does not know.
  */
 function unknownEffect(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (item.type === "distribution" && item.detail === PROPERTY_DISTRIBUTION) {
     return distributionsOf(entity).length === 0;
   }
   if (item.type === "distribution") return item.detail !== CASH_DISTRIBUTION;
-  if (item.type === "other_information") return item.detail === "business_interest_expense";
+  if (isBusinessInterest(item)) return distributionsOf(entity).length > 0;
   if (item.type === "excess_business_interest_expense") return true;
   return roleOf(item.type) === "unknown";
 }
@@ -228,10 +244,7 @@ function liabilitiesOf(entity: PassThroughEntity): { start: number; end: number 
 function increaseLines(items: PassThroughItem[]): Partial<Record<PartnerIncreaseLine, number>> {
   const byLine = new Map<PartnerIncreaseLine, number[]>();
   for (const item of items) {
-    const line =
-      item.type === "other_information" && item.detail === "dividend_equivalents"
-        ? "4f"
-        : INCREASE_LINES[item.type];
+    const line = item.detail === "dividend_equivalents" ? "4f" : INCREASE_LINES[item.type];
     if (line === undefined || (item.amount ?? 0) <= 0) continue;
     byLine.set(line, [...(byLine.get(line) ?? []), item.amount ?? 0]);
   }
@@ -447,6 +460,11 @@ export function partnerBasisGaps(
     );
   }
   const heldBack = rows.some((row) => row.carriedOut > 0);
+  if (heldBack && entity.items.some(isBusinessInterest)) {
+    gaps.push(
+      `${title}: the partner's basis does not cover every loss, and business interest expense (box 20 code N) is then a loss class of its own (the Partner's Basis Worksheet line 15q), which is not modeled.`,
+    );
+  }
   const liquidated = endsInLiquidation(entity);
   if (heldBack && (entity.holding?.disposedOfEntirely === true || liquidated)) {
     gaps.push(

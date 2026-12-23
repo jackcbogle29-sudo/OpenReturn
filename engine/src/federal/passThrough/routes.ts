@@ -31,7 +31,8 @@ import type { ItemType } from "./itemTypes.js";
  * - schedule_3_line_13a: the tax a RIC or REIT paid on undistributed capital
  *   gains (schedule-3/resolvePartTwo.ts);
  * - form_8960_line_7: the beneficiary's net investment income adjustment, on
- *   Form 8960 lines 7 and 13 (8960/modifications.ts);
+ *   Form 8960 lines 7 and 13; a partnership's or an S corporation's net
+ *   investment income statement is a gap there (8960/modifications.ts);
  * - form_8611_line_8: a recapture of the low-income housing credit, one Form
  *   8611 for each K-1 code (federal/8611/resolveInfo.ts);
  * - form_3800: a general business credit, on its Form 3800 Part III line by the
@@ -52,7 +53,8 @@ import type { ItemType } from "./itemTypes.js";
  * - schedule_e_line_42: gross farming or fishing income, an item of information
  *   on Schedule E line 42 (schedule-e/farmRental.ts); Schedule SE's farm
  *   optional method reads it too;
- * - no_line: an item the instructions say needs no entry on the return.
+ * - no_line: an item the instructions say needs no entry on the return, with
+ *   an amount or a statement.
  */
 export type Route =
   | "interest_list"
@@ -118,6 +120,10 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     section_199a_information: "qbi",
     // irs-1120sk1-inst-2025::sec::box-17-other-information::b16: used to figure Form 8990, no line of its own.
     gross_receipts_448c: "no_line",
+    // irs-1120sk1-inst-2025::sec::box-17-other-information::b16: code AJ, for Form 461; no line of its own.
+    information_only: "no_line",
+    // irs-1120sk1-inst-2025::sec::box-17-other-information::b09, ::b10: code U, "to determine your net investment income tax"
+    net_investment_income: "form_8960_line_7",
     // irs-1120sk1-inst-2025::sec::box-17-other-information::b15: codes AA and AB, Form 8990 Schedule B
     excess_taxable_income: "form_8990",
     excess_business_interest_income: "form_8990",
@@ -171,6 +177,11 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     foreign_tax_paid: "schedule_3_line_1",
     // irs-1065k1-inst-2025::sec::part-xiii::b02, ::b03: the partner's share for the section 448(c) test.
     gross_receipts_448c: "no_line",
+    // irs-1065k1-inst-2025::sec::box-6c-dividend-equivalents::b01: "aren't reported on Form 1040"; box 20
+    // codes N, U, V, X, AA, AJ, AO, AX and AY, each with its block in partnershipBoxes.ts
+    information_only: "no_line",
+    // irs-1065k1-inst-2025::sec::box-20-other-information::b14, ::b15: code Y, "to determine your NIIT"
+    net_investment_income: "form_8960_line_7",
     // irs-1065k1-inst-2025::sec::box-13-other-deductions::b11 (code K), ::part-xiii::b02 (codes AE, AF): Form 8990 Schedule A
     excess_business_interest_expense: "form_8990",
     excess_taxable_income: "form_8990",
