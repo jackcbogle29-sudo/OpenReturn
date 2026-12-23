@@ -88,15 +88,33 @@ const valueOf = <T>(rows: ReadonlyArray<TaxFactRow>, key: string): T | undefined
 
 const notRecorded = (why: string) => new Error(`${why} Nothing was recorded.`);
 
+/* The recorded Form 1099-B sales that the owner's answers name. */
+const brokerSalesOf = (given: Pick<K1HoldingFactValue, "dispositionSaleKeys">) =>
+  given.dispositionSaleKeys ?? [];
+
+/*
+ * The sales the tool writes: this call's; none, when a Form 1099-B takes their
+ * place or the owner takes "I sold it" back; undefined leaves them as they are.
+ */
+function salesOf(
+  { entityId, year, interestSales }: RecordK1HoldingInput,
+  k1: K1FactValue,
+  given: K1HoldingFactValue,
+  before: K1HoldingFactValue | undefined,
+): SaleRow[] | undefined {
+  if (interestSales !== undefined) return saleRowsOf(entityId, k1, interestSales, year);
+  const notSold = before?.disposedOfEntirely === true && given.disposedOfEntirely === false;
+  return notSold || brokerSalesOf(given).length > 0 ? [] : undefined;
+}
+
 /* The gain of the entire interest's sale, from the sales this call records or names. */
-function saleOf(
+function gainFieldsOf(
   given: K1HoldingFactValue,
   holding: K1HoldingFactValue,
   sales: SaleRow[] | undefined,
   rows: ReadonlyArray<TaxFactRow>,
 ): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys"> {
-  if (sales?.length === 0) return { gainOnDisposition: undefined, dispositionSaleKeys: undefined };
-  if (sales !== undefined) {
+  if (sales !== undefined && sales.length > 0) {
     if (holding.disposedOfEntirely === true) {
       return { gainOnDisposition: gainOf(sales), dispositionSaleKeys: sales.map(({ key }) => key) };
     }
@@ -105,15 +123,17 @@ function saleOf(
       "interestSales needs disposedOfEntirely true (the whole interest) or partialDisposal (a part of the stock).",
     );
   }
-  const keys = given.dispositionSaleKeys;
-  if (keys === undefined || keys.length === 0) return {};
-  const gain = recordedSaleGain(rows, keys);
-  if (gain === undefined) {
+  const keys = brokerSalesOf(given);
+  if (keys.length > 0) {
+    const gain = recordedSaleGain(rows, keys);
+    if (gain !== undefined) return { gainOnDisposition: gain };
     throw notRecorded(
       `${keys.join(", ")}: a sale that is not recorded, or has no cost basis. Ingest the Form 1099-B first and copy its fact keys.`,
     );
   }
-  return { gainOnDisposition: gain };
+  return sales === undefined
+    ? {}
+    : { gainOnDisposition: given.gainOnDisposition, dispositionSaleKeys: undefined };
 }
 
 /* The facts one call writes, from what is recorded already. */
@@ -122,21 +142,19 @@ function factsOf(
   k1: { key: string; value: K1FactValue },
   rows: ReadonlyArray<TaxFactRow>,
 ) {
-  const { year, entityId, sourceNote: _note, interestSales, stockBasis, atRisk, ...rest } = input;
+  const { year: _year, entityId, sourceNote: _note, interestSales: _sales, ...parts } = input;
+  const { stockBasis, atRisk, ...rest } = parts;
   const given = withTotals(rest);
   const holdingKey = makeK1HoldingFactKey(entityId);
   const before = valueOf<K1HoldingFactValue>(rows, holdingKey);
   const answers = mergeHolding(before, given);
-  // An owner who takes "I sold it" back takes the recorded sale back too.
-  const notSold = before?.disposedOfEntirely === true && given.disposedOfEntirely === false;
-  const given8949 = interestSales ?? (notSold ? [] : undefined);
-  const sales = given8949 && saleRowsOf(entityId, k1.value, given8949, year);
-  const holding = { ...answers, ...saleOf(given, answers, sales, rows) };
+  const sales = salesOf(input, k1.value, given, before);
+  const holding = { ...answers, ...gainFieldsOf(given, answers, sales, rows) };
   const basisKey = makeStockBasisFactKey(k1.key);
   const atRiskKey = makeAtRiskFactKey(k1.key);
   const answersHolding = Object.keys(definedOnly(given)).length > 0 || sales !== undefined;
   const facts = [
-    ...(sales === undefined ? [] : saleFactsOf(sales, rows)),
+    ...(sales === undefined ? [] : saleFactsOf(sales, rows, brokerSalesOf(given))),
     ...(answersHolding ? [{ category: K1_CATEGORY, key: holdingKey, value: holding }] : []),
     ...(stockBasis === undefined
       ? []
@@ -180,13 +198,12 @@ export const recordK1Holding = createTool({
         `No K-1 is recorded under the entityId '${entityId}'. Use the entityId that ingest-schedule-k1 returned, or ingest the K-1 first.`,
       );
     }
-    const saleKeys = input.dispositionSaleKeys ?? [];
     const rows = await listFactsByKeys(scope, year, [
       makeK1HoldingFactKey(entityId),
       makeStockBasisFactKey(k1.key),
       makeAtRiskFactKey(k1.key),
       ...saleKeysOf(entityId),
-      ...saleKeys.flatMap((key) => [key, `${key}.reported_basis`]),
+      ...brokerSalesOf(input).flatMap((key) => [key, `${key}.reported_basis`]),
     ]);
     const { facts, sales, holding } = factsOf(input, k1, rows);
     const ctx = { scope, userId, filingId, year, sourceNote };

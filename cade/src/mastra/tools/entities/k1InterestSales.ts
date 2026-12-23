@@ -1,5 +1,6 @@
 import { sum, termOfDates } from "@openreturn/engine";
 import {
+  INHERITED,
   isPartnerK1,
   makeForm8949BoxDecisionKey,
   makeTradeFactKey,
@@ -38,6 +39,18 @@ const saleKeyOf = (entityId: string, index: number) =>
 export const saleKeysOf = (entityId: string): string[] =>
   Array.from({ length: MOST_SALES }, (_, index) => saleKeyOf(entityId, index));
 
+/* "2025-11-14" from "11/14/2025", so that two dates compare. */
+const isoOf = (date: string) => {
+  const [month, day, year] = date.split("/");
+  return [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-");
+};
+
+/* A purchase and a sale of it in the year. */
+const isSaleIn = (year: number, { dateAcquired, dateSold }: InterestSale) =>
+  termOfDates(dateAcquired, dateSold) !== undefined &&
+  dateSold.endsWith(`/${year}`) &&
+  (dateAcquired === INHERITED || isoOf(dateAcquired) <= isoOf(dateSold));
+
 export function saleRowsOf(
   entityId: string,
   k1: K1FactValue,
@@ -48,8 +61,7 @@ export function saleRowsOf(
     throw new Error(`interestSales takes ${MOST_SALES} entries at most. Nothing was recorded.`);
   }
   return sales.map((sale, index) => {
-    const term = termOfDates(sale.dateAcquired, sale.dateSold);
-    if (term === undefined || !sale.dateSold.endsWith(`/${year}`)) {
+    if (!isSaleIn(year, sale)) {
       throw new Error(
         `interestSales: ${sale.dateAcquired} to ${sale.dateSold} is not a purchase and a sale in ${year}. Nothing was recorded. Ask the user for the dates.`,
       );
@@ -58,7 +70,7 @@ export function saleRowsOf(
     return {
       key: saleKeyOf(entityId, index),
       tradeId,
-      box: term === "long" ? "partII.boxF" : "partI.boxC",
+      box: termOfDates(sale.dateAcquired, sale.dateSold) === "long" ? "partII.boxF" : "partI.boxC",
       value: {
         tradeId,
         description: `${isPartnerK1(k1) ? "Interest in" : "Stock of"} ${k1.entityName}`,
@@ -77,14 +89,15 @@ export const gainOf = (rows: ReadonlyArray<SaleRow>): number =>
 
 /*
  * The facts to write: the sales, and a null in another category over each
- * earlier entry that a correction no longer has. A fact has no delete, and an
+ * earlier entry that a correction no longer has or names. A fact has no delete, and an
  * entry left behind would stay on Form 8949.
  */
 export function saleFactsOf(
   rows: ReadonlyArray<SaleRow>,
   recorded: ReadonlyArray<TaxFactRow>,
+  named: ReadonlyArray<string>,
 ): Array<{ category: string; key: string; value: unknown }> {
-  const kept = new Set(rows.map(({ key }) => key));
+  const kept = new Set([...rows.map(({ key }) => key), ...named]);
   const dropped = recorded.filter(
     ({ key, category }) =>
       key.startsWith(makeTradeFactKey(ACCOUNT, "")) &&

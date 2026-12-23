@@ -235,10 +235,22 @@ describe("the sale of an interest with no Form 1099-B", () => {
     expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: -200, dispositionSaleKeys: [key] });
   });
 
+  it("gives way to a Form 1099-B that comes later for the same sale", async () => {
+    putFund(undefined, { finalK1: true });
+    await sell([long]);
+    const key = "account.apex.trades.amador-units";
+    const value = { proceeds: 9000, costBasis: 4100 };
+    store.facts.unshift({ key, category: "investment_income", value } as never);
+    await record("amador", { dispositionSaleKeys: [key] });
+    expect(valueOf(LOT_1)).toBeNull();
+    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: 4900, dispositionSaleKeys: [key] });
+  });
+
   it("refuses a sale with no word on how much was sold, and a date outside the year", async () => {
     putFund();
     await expect(record("amador", { interestSales: [long] })).rejects.toThrow(/disposedOfEntirely/);
     await expect(sell([{ ...long, dateSold: "11/14/2024" }])).rejects.toThrow(/sale in 2025/);
+    await expect(sell([{ ...long, dateAcquired: "12/01/2025" }])).rejects.toThrow(/sale in 2025/);
     expect(written()).toHaveLength(1);
   });
 });

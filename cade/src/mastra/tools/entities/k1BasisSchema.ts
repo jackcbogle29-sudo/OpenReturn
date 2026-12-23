@@ -1,7 +1,8 @@
-import type {
-  ShareholderLoan,
-  StockBasisAdjustments,
-  StockBasisAnswers,
+import {
+  INHERITED,
+  type ShareholderLoan,
+  type StockBasisAdjustments,
+  type StockBasisAnswers,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { amountsOf } from "../core/amounts";
@@ -77,7 +78,7 @@ const DATE_ERROR = "a date is MM/DD/YYYY";
 export const interestSale = z.object({
   dateAcquired: z
     .string()
-    .regex(new RegExp(`${MONTH_DAY_YEAR.source}|^INHERITED$`), DATE_ERROR)
+    .regex(new RegExp(`${MONTH_DAY_YEAR.source}|^${INHERITED}$`), DATE_ERROR)
     .describe("The day the owner got it, MM/DD/YYYY, or INHERITED"),
   dateSold: z.string().regex(MONTH_DAY_YEAR, DATE_ERROR).describe("MM/DD/YYYY"),
   proceeds: amount.describe(
