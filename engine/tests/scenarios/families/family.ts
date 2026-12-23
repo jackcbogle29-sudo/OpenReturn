@@ -189,6 +189,8 @@ export interface Family {
   answersWhenAsked?: FactDraft[];
   /** Over the usual ones. */
   decisions?: Record<string, unknown>;
+  /** What an answer to the check changes in them: called a full-year resident, he moved in June. */
+  decisionsWhenAsked?: Record<string, unknown>;
   lastYear: LastYearReturn;
 }
 
@@ -231,4 +233,6 @@ export interface FamilyScenario extends Scenario {
   lastYearCheck: ExpectedLastYearCheck;
   /** The facts before the late documents. `facts` holds every document. */
   early: TaxFactRow[];
+  /** The decisions before the filer is asked. `decisions` holds the right ones. */
+  earlyDecisions: Scenario["decisions"];
 }

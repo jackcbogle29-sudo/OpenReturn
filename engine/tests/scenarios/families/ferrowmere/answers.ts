@@ -3,18 +3,6 @@
 import type { FactDraft } from "../formTypeSpec.js";
 
 export const answers: FactDraft[] = [
-  [
-    "identity",
-    "ca_residency.taxpayer",
-    {
-      residency: "part_year_resident",
-      domicileState: "CA",
-      becameResident: { state: "TX", date: "06/14/2025" },
-      /* 201 from the move, and four in April to look for a place. */
-      daysInCalifornia: 205,
-      ownedCaliforniaProperty: false,
-    },
-  ],
   /*
    * Bought in August 2019 for $189,900 and $3,412.55 of closing costs, with new floors
    * and an air conditioner of $7,940 in 2022. His only home until the move. It sold for
@@ -55,6 +43,22 @@ export const answers: FactDraft[] = [
   ["charitable", "charitable.noncash", 0],
   ["charitable", "charitable.carryover", 0],
   ["charitable", "charitable.all_to_fifty_percent_organizations", true],
+];
+
+/* When he is asked about the home in Texas on the return of 2024. */
+export const answersWhenAsked: FactDraft[] = [
+  [
+    "identity",
+    "ca_residency.taxpayer",
+    {
+      residency: "part_year_resident",
+      domicileState: "CA",
+      becameResident: { state: "TX", date: "06/14/2025" },
+      /* 201 from the move, and four in April to look for a place. */
+      daysInCalifornia: 205,
+      ownedCaliforniaProperty: false,
+    },
+  ],
   /*
    * California's part: what he earned or received as a resident, from June 14.
    * - Wages: box 16 of the W-2.

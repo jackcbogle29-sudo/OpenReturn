@@ -85,8 +85,23 @@ const FAMILIES_OF_FORMS = [
   "rental",
   "business",
 ] as const;
-const HOUSEHOLD = ["state", "home", "joint_split", "employee", "foreign_accounts", "marketplace"];
-const NOTES = ["job_change", "small_source", "deduction_method", "result", "status"];
+const HOUSEHOLD = [
+  "state",
+  "home",
+  "joint_split",
+  "new_spouse",
+  "employee",
+  "foreign_accounts",
+  "marketplace",
+];
+const NOTES = [
+  "job_change",
+  "small_source",
+  "deduction_method",
+  "result",
+  "status",
+  "community_property",
+];
 
 /* The names that an id may end in: a payer's or a person's, as the check writes them. */
 function idProblem(family: Family, id: string): string | undefined {
@@ -132,7 +147,8 @@ function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): strin
   const outcomes = new Set(mustAsk.map(({ answer }) => answer.outcome));
   const late = family.sources.filter(({ options }) => options.late);
   const isLate = late.some(({ thisYear }) => thisYear);
-  const isToldLater = (family.answersWhenAsked ?? []).length > 0;
+  const isToldLater =
+    (family.answersWhenAsked ?? []).length > 0 || family.decisionsWhenAsked !== undefined;
   return [
     ...ids.flatMap((id) => idProblem(family, id) ?? []),
     ...ids.filter((id, index) => ids.indexOf(id) < index).map((id) => `${id} is listed twice`),

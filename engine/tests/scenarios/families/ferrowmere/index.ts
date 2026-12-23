@@ -1,7 +1,7 @@
 import { defineFamily } from "../defineFamily.js";
 import { source } from "../family.js";
 import { pay } from "../pay.js";
-import { answers } from "./answers.js";
+import { answers, answersWhenAsked } from "./answers.js";
 import { brokerage } from "./brokerage.js";
 import { expected } from "./expected.js";
 import { lastYearCheck } from "./lastYear.js";
@@ -102,8 +102,12 @@ export const ferrowmere = defineFamily(
       }),
     ],
     answers,
+    answersWhenAsked,
     decisions: {
       "decisions.itemize_vs_standard": "itemized",
+    },
+    /* The address is in California, so the app took him for a resident of all of 2025. */
+    decisionsWhenAsked: {
       "decisions.scope.ca_residency": "part_year",
       "decisions.scope.must_file_540nr": true,
       "decisions.scope.must_file_ca_540": false,

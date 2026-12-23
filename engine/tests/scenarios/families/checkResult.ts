@@ -19,7 +19,7 @@ const evaluate = ({ name, taxYear, decisions }: FamilyScenario, facts: Facts): E
 
 /** The return before the late documents, and with every document. */
 export const evaluateBoth = (scenario: FamilyScenario): { early: Evaluated; all: Evaluated } => ({
-  early: evaluate(scenario, scenario.early),
+  early: evaluate({ ...scenario, decisions: scenario.earlyDecisions }, scenario.early),
   all: evaluate(scenario, scenario.facts),
 });
 

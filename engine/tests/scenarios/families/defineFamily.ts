@@ -190,6 +190,10 @@ export function defineFamily(
     ...Object.assign({}, ...documents.map((document) => document.decisions)),
     ...family.decisions,
   };
+  const decided = (values: Record<string, unknown>) =>
+    Object.entries(values).map(([key, decision]) =>
+      decisionRow({ userId, taxYear: TAX_YEAR, key, decision, rationale: "The family's recipe." }),
+    );
   return {
     name: family.name,
     description: /^.*?\.(?= |$)/.exec(family.story)?.[0] ?? family.story,
@@ -197,14 +201,13 @@ export function defineFamily(
     verification: "independent",
     userId,
     facts,
-    decisions: Object.entries(decisions).map(([key, decision]) =>
-      decisionRow({ userId, taxYear: TAX_YEAR, key, decision, rationale: "The family's recipe." }),
-    ),
+    decisions: decided({ ...decisions, ...family.decisionsWhenAsked }),
     forms: expectedForms(expected),
     knownMismatches: expected.engineErrors,
     family,
     expected,
     lastYearCheck,
     early: [...told(family.answers), ...documentRows(family.name, inHand, row)],
+    earlyDecisions: decided(decisions),
   };
 }
