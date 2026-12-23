@@ -3,7 +3,7 @@
  * K-1 makes the return wait for, the answers that are missing, in plain words.
  * The key alone (`k1.holding.<id>`) names one fact that holds some thirty
  * answers. Also the answers the engine reads as "no" or "none" when nobody
- * gave them, where a yes changes the numbers (rule.ts `silent`), and the
+ * gave them, where a yes changes the numbers (rule.ts `always`), and the
  * reasons why the engine cannot take a K-1 at all.
  *
  * The rules are in one file for each subject. They only choose what to ask:
@@ -101,16 +101,17 @@ function questionOf(rule: QuestionRule, k1: K1Case): K1Question {
 
 /*
  * One K-1's questions. A rule counts while its answer is missing and either
- * the return waits for the fact or the rule is silent. A K-1 the engine cannot
+ * the return waits for the fact or the rule is asked always. A K-1 the engine cannot
  * take asks first what may be in the way or what another form needs of it; its
  * other answers change nothing, so they are asked only to end a wait.
  */
 function questionsOf(k1: K1Case, stopped: boolean): K1Question[] {
+  const waits = (rule: QuestionRule) => k1.waits(waitKeyOf(rule, k1));
   const open = rulesFor(k1).filter(
-    (rule) => rule.open(k1) && (rule.silent === true || k1.waits(waitKeyOf(rule, k1))),
+    (rule) => rule.open(k1) && (rule.always === true || waits(rule)),
   );
   const first = open.filter((rule) => rule.whenStopped === true);
-  const asked = !stopped ? open : first.length > 0 ? first : open.filter((rule) => !rule.silent);
+  const asked = !stopped ? open : first.length > 0 ? first : open.filter(waits);
   const explained = new Set(asked.map((rule) => waitKeyOf(rule, k1)));
   const unexplained = [k1KeyOf, holdingKeyOf, stockBasisKeyOf, atRiskKeyOf]
     .map((keyOf) => keyOf(k1))

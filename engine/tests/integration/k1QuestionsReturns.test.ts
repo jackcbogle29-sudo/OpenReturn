@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { evaluateScenario, pendingInputs, type EvaluatedScenario } from "../../src";
 import { isAtRiskFactKey, isK1HoldingFactKey, isStockBasisFactKey } from "../../src/facts";
@@ -99,7 +100,9 @@ describe("the K-1 questions on the scenarios' returns", () => {
   it.each(withK1s.map((scenario) => [scenario.name, scenario] as const))(
     "%s: the answers give the same return",
     { timeout: 120_000 },
-    (_name, scenario) => {
+    async (_name, scenario) => {
+      // Vitest's worker reports between turns of the event loop.
+      await setImmediate();
       const before = run(scenario, scenario.facts);
       const after = answered(scenario);
       expect(pendingInputs(after)).toEqual(pendingInputs(before));

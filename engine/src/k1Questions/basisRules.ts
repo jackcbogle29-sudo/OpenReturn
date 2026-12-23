@@ -124,7 +124,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
       !isTrust(k1) &&
       k1.holding.allInvestmentAtRisk === undefined &&
       (activityLosses(k1.entity.items).length > 0 || hasCarriedBasisLoss(k1.holding)),
-    "If this business failed, could you lose everything that you put into it and still owe for it? Say no if part of that is a loan nobody could make you pay back, is borrowed from another owner of the business, or is protected by a guarantee or an agreement that limits your loss. A bank loan on real estate counts as money you could lose.",
+    "Is all of the money that you have in this investment money that you could really lose? Say no if a part of it is a loan that nobody could make you pay back, is borrowed from another owner, or is covered by a guarantee or an agreement that limits your loss. A bank loan on real estate counts as money that you could lose.",
   ),
   {
     fields: ["atRisk.simplified"],
@@ -149,14 +149,14 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
     (k1) =>
       isPartner(k1)
         ? "How much did you put into this partnership in 2025, or pay someone for an interest in it? Item L of the K-1 shows what you put in. 0 if nothing."
-        : "How much money did you put into this corporation in 2025, or pay for more of its stock? A loan to the corporation does not count. 0 if nothing.",
-    { silent: true },
+        : "How much money did you put into this corporation in 2025, or pay for its stock? A loan to the corporation does not count. 0 if nothing.",
+    { always: true },
   ),
   ofHolding(
     ["stockAcquiredAs"],
     (k1) => isShareholder(k1) && k1.holding.stockAcquiredAs === undefined && basisMatters(k1),
     "How did you get the stock: as one of the first shareholders, by buying it, as an inheritance, as a gift, or in another way?",
-    { silent: true },
+    { always: true },
   ),
   {
     fields: ["stockBasis.stockAcquiredDescription"],
@@ -175,7 +175,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
       k1.entity.stockBasis?.loans === undefined &&
       (k1.holding.loanBalanceAtStart === undefined || k1.holding.newLoans === undefined),
     "Have you lent your own money to this corporation? How much did it owe you on January 1, 2025, and how much more did you lend it during 2025? 0 and 0 if you made no loan.",
-    { silent: true },
+    { always: true },
   ),
   ofHolding(
     ["debtBasisAtStart"],
@@ -208,8 +208,9 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
       !isTrust(k1) &&
       k1.holding.carriedLosses === undefined &&
       (businessKinds(k1) > 0 || hasLoss(k1)),
-    "Did last year's return hold back a loss from this K-1? Look for its name on last year's Form 8582 and Form 6198, and on Form 7203 or the partner's basis worksheet. How much was held back, on which form, and for which kind of loss? If you had no K-1 from it before 2025, or nothing was held back, say none.",
-    { silent: true },
+    (k1) =>
+      `Did last year's return hold back a loss from this K-1? Look for its name on last year's Form 8582, Form 6198 and ${isShareholder(k1) ? "Form 7203" : "the partner's basis worksheet"}. How much was held back, on which form, and for which kind of loss? If you had no K-1 from it before 2025, or nothing was held back, say none.`,
+    { always: true },
   ),
   ofHolding(
     ["carriedLosses.passiveByItem"],
@@ -241,7 +242,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
       heldBack(k1) > 0 &&
       hasQbiStatement(k1),
     "Of the loss that last year's Form 8582 or Form 6198 held back, how much is qualified business income (QBI)? The loss tracking worksheet of last year's Form 8995 shows it. A loss from before 2018 counts as 0.",
-    { silent: true },
+    { always: true },
   ),
   interestLimit(
     "section743bPositiveDepreciation",
@@ -265,7 +266,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
       has(k1, "excess_business_interest_expense") &&
       k1.holding.section163j?.negativeExpenseCarriedIn === undefined,
     "Did last year's Form 8990 come with a statement of this partnership's business interest that your basis held back (negative section 163(j) expense)? How much? 0 if there was none.",
-    { silent: true },
+    { always: true },
   ),
   interestLimit(
     "trustIncomeForInterest",

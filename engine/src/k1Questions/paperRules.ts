@@ -108,6 +108,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     ["boxes.amount"],
     (k1) => withoutAmount(k1).length > 0,
     (k1) => statementTotal(withoutAmount(k1)),
+    { always: true },
   ),
   ofPaper(
     ["boxes.amount"],
@@ -120,6 +121,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => unnamed(k1).length > 0,
     (k1) =>
       `The attached statement explains ${places(unnamed(k1))}. What does it call each line, and how much is each?`,
+    { always: true },
   ),
   ofPaper(
     ["boxes.kind"],
@@ -132,6 +134,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) =>
       has(k1, "section_199a_information") && section199AStatementsOf(k1.entity.k1).length === 0,
     "The K-1 points to a section 199A (qualified business income) statement. Can you upload that page? If not, for each business on it: its name, the qualified business income, the W-2 wages, the property amount (UBIA), and whether it is marked as a specified service business.",
+    { always: true },
   ),
   ofPaper(
     ["section199A"],
@@ -148,6 +151,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => k3Attached(k1) && k3Unread(k1),
     (k1) =>
       `The K-1 says that a Schedule K-3 is attached. Can you upload it? ${capital(entityWord(k1))} may have put it on the website where you got the K-1. If you would rather read it out: does it show foreign income or foreign tax, and for which countries? Does it show an amount for a foreign corporation, such as a distribution, a controlled foreign corporation or a PFIC?`,
+    { always: true },
   ),
   ofPaper(
     ["scheduleK3"],

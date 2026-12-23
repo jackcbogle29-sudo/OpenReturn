@@ -69,10 +69,10 @@ const participationMatters = (k1: K1Case) =>
     credits(k1).some((credit) => credit.rental !== true) ||
     (k1.holding.tradesFinancialInstruments === true && has(k1, "investment_interest_expense")));
 
+/* irs-1065k1-inst-2025::sec::passive-activity-limitations::b05 and b06; a limited partner has tests 1, 5 and 6 (b07). */
 const PARTICIPATION =
-  "Did you do real work in this business in 2025? A yes needs one of these: more than 500 hours; more than 100 hours and as many as anyone else; nearly all of the work that was done; or enough for a yes in any 5 of the 10 years before. Your spouse's hours count too. Time spent as an investor, such as reading reports, does not.";
-const LIMITED_PARTICIPATION =
-  "Did you do real work in this business in 2025? The K-1 lists you as a limited partner or LLC member, so a yes needs more than 500 hours, or enough for a yes in any 5 of the 10 years before. Your spouse's hours count too. Time spent as an investor, such as reading reports, does not.";
+  "Did you do real work in this business in 2025? Any one of these is a yes: (1) more than 500 hours; (2) nearly all of the work that anybody did; (3) more than 100 hours, and nobody did more; (4) more than 100 hours, and more than 500 over all of your businesses like that; (5) a yes in any 5 of the 10 years before; (6) for a service business such as health, law or consulting, a yes in any 3 earlier years. If you are married, your spouse's hours count too. Time as an investor, such as reading reports, does not count.";
+const LIMITED_PARTNER = " If you are a limited partner, only (1), (5) and (6) count.";
 
 const rentalCredit = (k1: K1Case) => credits(k1).some((credit) => credit.realEstate === true);
 
@@ -125,12 +125,12 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     ["tradesFinancialInstruments"],
     (k1) => !isTrust(k1) && k1.holding.tradesFinancialInstruments === undefined && mayBeTrader(k1),
     'Does the K-1\'s statement, a footnote or the fund\'s letter say that the fund is a trader in securities or commodities? It may say "trading activities" or "section 475". If it says nothing like that, the answer is no.',
-    { silent: true },
+    { always: true },
   ),
   ofHolding(
     ["materiallyParticipated"],
     (k1) => k1.holding.materiallyParticipated === undefined && participationMatters(k1),
-    (k1) => (isLimitedPartner(k1) ? LIMITED_PARTICIPATION : PARTICIPATION),
+    (k1) => (isLimitedPartner(k1) ? PARTICIPATION + LIMITED_PARTNER : PARTICIPATION),
   ),
   ofHolding(
     ["realEstateProfessional"],

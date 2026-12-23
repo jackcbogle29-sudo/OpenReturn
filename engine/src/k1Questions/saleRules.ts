@@ -46,7 +46,7 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
       isShareholder(k1)
         ? "The K-1 says that it is the final one, or that you had no shares at the end of 2025. Did you give up all of your stock in 2025: sold it, gave it away, had it bought back, or got paid out when the corporation closed?"
         : "The K-1 says that it is the final one, or that your share went down by a sale or an exchange. Did you sell your whole interest in 2025, to someone who is not a relative or a business of yours? If you sold only a part, or the partnership closed and paid you out, the answer is no.",
-    { silent: true, whenStopped: true },
+    { always: true, whenStopped: true },
   ),
   ofHolding(
     ["disposedToSpouse"],

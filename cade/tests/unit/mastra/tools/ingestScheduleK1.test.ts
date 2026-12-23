@@ -162,7 +162,7 @@ describe("ingest-schedule-k1", () => {
       "record-k1-holding: materiallyParticipated",
       "record-k1-holding: carriedLosses; an empty object when there is none",
     ]);
-    expect(questions[1].question).toMatch(/limited partner.*more than 500 hours/);
+    expect(questions[1].question).toMatch(/more than 500 hours.*limited partner/);
   });
 
   it("adds the lines of Schedule K-3 that a field takes together", async () => {

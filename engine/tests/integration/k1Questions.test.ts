@@ -88,6 +88,9 @@ function read({ facts, decisions }: Answers) {
 const NOT_ABOUT_A_K1 =
   /^(attachment|eic|ca_eitc|dependent_care|elderly_or_disabled|identity|foreign_tax_credit|prior_year)\./;
 
+/* A name from the code, or a part of a question that is missing. */
+const NOT_PLAIN = /_|undefined|NaN|\[object|\.\.|: ;| {2}/;
+
 /* Asks and answers until no K-1 waits; what still waits after a round that changed nothing. */
 async function settle(k1s: FactRow[], owner: Owner, situation: Return) {
   const answers: Answers = { facts: [...own, ...k1s], decisions: decisionsOf(situation) };
@@ -117,6 +120,8 @@ async function settle(k1s: FactRow[], owner: Owner, situation: Return) {
         fields: `${question.factKey} ${question.fields.join()}`,
         question: question.question,
       };
+      if (NOT_PLAIN.test(line.question))
+        return { waits: [`not plain: ${line.question}`], asked, open, facts: answers.facts };
       const again = asked.some(({ id, question }) => id === line.id && question === line.question);
       if (again)
         return { waits: [`asked twice: ${line.fields}`], asked, open, facts: answers.facts };

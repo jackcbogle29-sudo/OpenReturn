@@ -71,10 +71,12 @@ export interface QuestionRule {
   /* The answer is missing, and this K-1 needs it. */
   open: (k1: K1Case) => boolean;
   /*
-   * The engine reads a missing answer as "no" or "none", so the return does not
-   * wait for it. The question is asked all the same: a yes changes the numbers.
+   * Asked while the answer is missing, whether or not the return waits for it:
+   * - the engine reads a missing answer as "no" or "none", and a yes changes the
+   *   numbers;
+   * - the return waits for it only later, and the K-1 is in the user's hand now.
    */
-  silent?: true;
+  always?: true;
   /* Asked also while the engine cannot take the K-1: the answer may be what is in the way, or another form waits for it. */
   whenStopped?: true;
   text: string | ((k1: K1Case) => string);
@@ -90,7 +92,7 @@ export const ofHolding = (
   fields: K1AnswerField[],
   open: QuestionRule["open"],
   text: QuestionRule["text"],
-  more: Pick<QuestionRule, "silent" | "whenStopped"> = {},
+  more: Pick<QuestionRule, "always" | "whenStopped"> = {},
 ): QuestionRule => ({ fields, factKey: holdingKeyOf, open, text, ...more });
 
 /* A rule for what the K-1 or its statements print. */
@@ -98,7 +100,7 @@ export const ofPaper = (
   fields: K1AnswerField[],
   open: QuestionRule["open"],
   text: QuestionRule["text"],
-  more: Pick<QuestionRule, "waitsFor"> = {},
+  more: Pick<QuestionRule, "waitsFor" | "always"> = {},
 ): QuestionRule => ({ fields, factKey: k1KeyOf, open, text, ...more });
 
 /* An item of one of these types; an amount of 0 is no item (itemsOf), a STMT is one. */

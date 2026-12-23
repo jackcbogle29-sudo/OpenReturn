@@ -6,6 +6,7 @@
  */
 
 import type { K1Form } from "../facts/index.js";
+import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import type { CaliforniaK1Field } from "../state/ca/k1California.js";
@@ -23,27 +24,45 @@ type LineOf = Readonly<Record<K1Form, string>>;
 /* ca-565-sched-k1-inst-2025, ca-568-sched-k1-inst-2025, ca-100s-sched-k1-inst-2025 and ca-541-sched-k1-inst-2025, by line. */
 const INTEREST: LineOf = { "1065": "5", "8865": "5", "1120-S": "4", "1041": "1" };
 const DIVIDENDS: LineOf = { "1065": "6", "8865": "6", "1120-S": "5", "1041": "2" };
-const GAINS: LineOf = { "1065": "8 and 9", "8865": "8 and 9", "1120-S": "7 and 8", "1041": "3" };
+const GAINS: LineOf = {
+  "1065": "lines 8 and 9",
+  "8865": "lines 8 and 9",
+  "1120-S": "lines 7 and 8",
+  "1041": "line 3",
+};
 
 interface CaliforniaAmount {
   field: CaliforniaK1Field;
   /* The federal routes whose K-1 amounts California can take differently. */
   routes: ReadonlyArray<string>;
-  text: (form: K1Form) => string;
+  text: (k1: K1Case) => string;
 }
+
+/* The K-1's own items on Schedule E, in plain words: "business income and section 179 deduction". */
+const SCHEDULE_E_ROUTES = ["schedule_e_part_i", "schedule_e_part_ii", "schedule_e_part_iii"];
+const PLAIN: Readonly<Partial<Record<ItemType, string>>> = {
+  ordinary_business_income: "business income",
+  net_rental_real_estate_income: "rental income",
+  other_net_rental_income: "rental income",
+};
+const scheduleEItems = ({ entity }: K1Case) =>
+  listed(
+    SCHEDULE_E_ROUTES.flatMap((route) => itemsWithRoute(entity, route as Route)).map(
+      ({ type }) => PLAIN[type] ?? type.replaceAll("_", " "),
+    ),
+  );
 
 /* `schedule_e_part_i` is the route of K-1 royalties. */
 const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   {
     field: "californiaScheduleEAdjustment",
-    routes: ["schedule_e_part_i", "schedule_e_part_ii", "schedule_e_part_iii"],
-    text: () =>
-      "column (c) of each line for business income, rental income, guaranteed payments and royalties",
+    routes: SCHEDULE_E_ROUTES,
+    text: (k1) => `column (c) of the line for ${scheduleEItems(k1)}`,
   },
   {
     field: "californiaInterestAdjustment",
     routes: ["interest_list"],
-    text: (form) => `column (c) of line ${INTEREST[form]}, interest`,
+    text: ({ entity }) => `column (c) of line ${INTEREST[entity.form]}, interest`,
   },
   {
     field: "californiaTaxExemptInterestAdjustment",
@@ -53,12 +72,12 @@ const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   {
     field: "californiaDividendAdjustment",
     routes: ["dividend_list"],
-    text: (form) => `column (c) of line ${DIVIDENDS[form]}, dividends`,
+    text: ({ entity }) => `column (c) of line ${DIVIDENDS[entity.form]}, dividends`,
   },
   {
     field: "californiaCapitalGain",
     routes: ["schedule_d_line_5", "schedule_d_line_12"],
-    text: (form) => `column (d) of line ${GAINS[form]}, capital gains`,
+    text: ({ entity }) => `column (d) of ${GAINS[entity.form]}, capital gains`,
   },
   {
     field: "californiaCapitalLossCarryover",
@@ -87,7 +106,7 @@ export const californiaRule = (k1: K1Case): QuestionRule[] => {
       factKey: holdingKeyOf,
       open: () => true,
       whenStopped: true,
-      text: `California has its own Schedule K-1 for this (${PAPER[form]}). Can you upload it, or read me ${listed(missing.map(({ text }) => text(form)))}? Read each amount as printed, with its minus sign; a blank is 0. If you got no such form, ask ${entityWord(k1)} what California counts differently, and say 0 only when it says that nothing is different.`,
+      text: `California has its own Schedule K-1 for this (${PAPER[form]}). Can you upload it, or read me these: ${missing.map(({ text }) => text(k1)).join("; ")}. Read each amount as printed, with its minus sign; a blank is 0. If you got no such form, ask ${entityWord(k1)} what California counts differently, and say 0 only when it says that nothing is different.`,
     },
   ];
 };
