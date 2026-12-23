@@ -49,15 +49,30 @@ function describeSale(trade: TradeFactValue): string {
 }
 
 /*
- * With code B alone, column (g) is the shown basis less the correct one
- * (federal/8949/correctBasis.ts), so the correct basis is known. Another code's
- * amount, and a column (g) that is a gap, stay an adjustment.
+ * The column (f) codes whose amount California has too, so column (c) is the
+ * federal basis less column (g). "Subchapter O ... relating to gain or loss on
+ * disposition of property, shall apply" (ca-rtc-2025::sec::s18031::text): B
+ * corrects the basis, and W is a wash sale loss (section 1091, in that
+ * subchapter). C, M and T have no amount of their own
+ * (irs-8949-inst-2025::sec::part-ii::b31, b35, b37), and "California taxes long
+ * and short term capital gains as regular income"
+ * (ca-540-sched-ca-inst-2025::sec::line-7a-capital-gain-or-loss::b01).
  */
-function correctedBasis({ trade, basis, adjustment }: BoxedTrade) {
-  const codeB = adjustment?.code === "B" && adjustment.amountGap === undefined;
-  const adjusted = (trade.adjustmentAmount ?? 0) !== 0 || adjustment?.amountGap !== undefined;
-  return codeB && basis !== undefined
-    ? { basis: sum(basis, -(adjustment.amount ?? 0)), adjusted: false }
+const CALIFORNIA_CODES = /^[BCMTW]+$/;
+
+/*
+ * Another code's amount, and a column (g) that is a gap, stay an adjustment. So
+ * does a wash sale with a stated California basis: its loss is not the federal one.
+ */
+function correctedBasis({ trade, basis, adjustment }: BoxedTrade, statesCaliforniaBasis: boolean) {
+  const { code = "", amount = 0, amountGap } = adjustment ?? {};
+  const adjusted = (trade.adjustmentAmount ?? 0) !== 0 || amountGap !== undefined;
+  const follows =
+    CALIFORNIA_CODES.test(code) &&
+    amountGap === undefined &&
+    !(statesCaliforniaBasis && code.includes("W"));
+  return follows && basis !== undefined
+    ? { basis: sum(basis, -amount), adjusted: false }
     : { basis, adjusted };
 }
 
@@ -72,7 +87,7 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
     const californiaBasisKey = californiaBasisKeyOf(inputs.trades.factKeys[index]);
     const californiaBasis = num(inputs, californiaBasisKey);
-    const federal = correctedBasis(boxed);
+    const federal = correctedBasis(boxed, californiaBasis !== undefined);
     return {
       californiaBasisKey,
       federalBasis: federal.basis,
