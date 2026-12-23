@@ -247,6 +247,11 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .describe(
       "California return: the net capital gain on the entity's California Schedule K-1 (100S, 541, 565 or 568), signed: a loss is negative. Only when the federal K-1 has a capital gain or loss",
     ),
+  californiaCapitalLossCarryover: amount
+    .optional()
+    .describe(
+      "California return, an ended trust or estate: column (d) of line 11b, the capital loss carryover, of its California Schedule K-1 (541), short and long term together, a positive amount; 0 when none. Only when the federal K-1 has box 11 code C or D",
+    ),
   californiaScheduleEAdjustment: z
     .number()
     .optional()
