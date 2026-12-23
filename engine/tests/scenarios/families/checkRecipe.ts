@@ -80,7 +80,8 @@ export function recipeProblems(scenario: FamilyScenario): string[] {
   const people = peopleProblems(family);
   if (people.length > 0) return people;
   const files = familyDocuments(family, "thisYear").map(({ file }) => file);
-  const issuerPhones = Object.values(ISSUERS).map(({ phone }) => phone);
+  const issuers = [...Object.values(ISSUERS), ...family.sources.map(({ issuer }) => issuer)];
+  const issuerPhones = issuers.map(({ phone }) => phone);
   const isOwnPhone =
     /^\d{3}-555-01\d\d$/.test(family.phone) && !issuerPhones.includes(family.phone);
   return [

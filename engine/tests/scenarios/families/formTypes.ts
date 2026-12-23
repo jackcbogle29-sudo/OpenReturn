@@ -299,11 +299,12 @@ export const FORM_TYPES = {
     title: "Form 1095-A",
     layouts: { irs: form1095ALayout },
     people: ({ printedName, recipient }) => {
-      const { line1, city, state, zip } = recipient.address;
+      const { line1, line2, city, state, zip } = recipient.address;
+      const street = [line1, line2].filter(Boolean).join(" ");
       return {
         issuerName: printedName,
         recipient: { name: recipient.name, ssn: recipient.tin },
-        address: { street: line1, city, state, zip },
+        address: { street, city, state, zip },
       };
     },
     facts: (value) => {

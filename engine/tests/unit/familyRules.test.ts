@@ -6,7 +6,14 @@
 import { describe, expect, it } from "vitest";
 import { recipeProblems } from "../scenarios/families/checkRecipe.js";
 import { defineFamily } from "../scenarios/families/defineFamily.js";
-import { source, type Family, type FamilyScenario } from "../scenarios/families/family.js";
+import {
+  source,
+  type Family,
+  type FamilyScenario,
+  type Source,
+} from "../scenarios/families/family.js";
+import { familyDocuments } from "../scenarios/families/familyDocuments.js";
+import type { Authored } from "../scenarios/families/formTypeSpec.js";
 import { ownIssuer } from "../scenarios/families/issuers.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
@@ -40,6 +47,16 @@ const sale = (box: "partI.boxA" | "partII.boxD", dates: [bought: string, sold: s
   ],
 });
 const LOAN = { box1: 9000, box2: 300_000, box3: "08/12/2021", box7SameAddress: true };
+type PolicyYear = Authored<"1095-a">;
+const POLICY: PolicyYear = {
+  ...{ marketplaceId: "CA-90-0001", policyNumber: "MF-2025-1" },
+  ...{ policyStartDate: "01/01/2025", policyEndDate: "12/31/2025" },
+  coveredIndividuals: [{ name: "Devon Tillbrook", startDate: "01/01/2025", endDate: "12/31/2025" }],
+  months: Array.from({ length: 12 }, () => ({
+    ...{ enrollmentPremium: 500, slcspPremium: 480, advancePayment: 200 },
+  })),
+  annualTotals: { enrollmentPremium: 6000, slcspPremium: 5760, advancePayment: 2400 },
+};
 const ana = { first: "Ana", last: "Tillbrook", relationship: "Daughter", dob: "03/02/2017" };
 const wren = { first: "Wren", last: "Tillbrook", dob: "05/06/1990", occupation: "Baker" };
 const TEXAS = { street: "9 Test Lane", city: "Waco", state: "TX", zip: "76701" };
@@ -210,6 +227,83 @@ describe("the rules find", () => {
     expect(recipe((it) => it.sources.push(make())).join("\n")).toMatch(problem);
   });
 
+  const futures = ([box8, box9, box10, box11]: number[], [open9, open10]: number[] = [0, 230.75]) =>
+    source("1099-b-futures", "vellacott", {
+      lastYear: { box8: 0, box9: open9, box10: open10, box11: open10! - open9! },
+      thisYear: { box8, box9, box10, box11 },
+    });
+  const policy = (change: (year: PolicyYear) => void) => {
+    const year: PolicyYear = structuredClone(POLICY);
+    change(year);
+    return source("1095-a", "meadowfern", { thisYear: year });
+  };
+  it.each<[string, () => Source, RegExp]>([
+    [
+      "futures whose total is not that of their boxes",
+      () => futures([900, 230.75, 0, 1130.75]),
+      /box 11 is not box 8 less box 9 plus box 10/,
+    ],
+    [
+      "futures that begin with other contracts than last year's",
+      () => futures([900, 100, 0, 800]),
+      /box 9 of 2025 is 100, and box 10 of 2024 is 230.75/,
+    ],
+    [
+      "a yearly premium that is not the sum of the months",
+      () => policy((year) => (year.annualTotals.enrollmentPremium = 5000)),
+      /annualTotals.enrollmentPremium is not the sum/,
+    ],
+    [
+      "an advance payment of more than the premium",
+      () =>
+        policy((year) => {
+          for (const month of year.months) month.advancePayment = 600;
+          year.annualTotals.advancePayment = 7200;
+        }),
+      /more than the month's premium/,
+    ],
+    [
+      "premiums after the policy ended",
+      () => policy((year) => (year.policyEndDate = "06/30/2025")),
+      /a month outside 01\/01\/2025 to 06\/30\/2025/,
+    ],
+    [
+      "a policy of a stranger",
+      () => policy((year) => (year.coveredIndividuals[0]!.name = "Devin Tillbrook")),
+      /covers Devin Tillbrook, who is nobody of the family: Devon Tillbrook/,
+    ],
+  ])("%s", (_what, make, problem) => {
+    expect(recipe((it) => it.sources.push(make())).join("\n")).toMatch(problem);
+  });
+
+  it("no apartment left off a policy, which goes to the whole address", () => {
+    const year = structuredClone(POLICY);
+    const it = { ...family, sources: [source("1095-a", "meadowfern", { thisYear: year })] };
+    const [document] = familyDocuments(it, "thisYear");
+    expect(document!.value).toMatchObject({
+      address: { street: "3318 Magpie Orchard Street Apt 5" },
+    });
+  });
+
+  it("more child care than the providers got", () => {
+    const problems = recipe((it) => {
+      it.dependents = [ana];
+      const value = { dependentSlug: "ana-tillbrook", expensesPaid: 5000 };
+      it.answers.push(["dependents", "dependent_care.qualifying_person.ana-tillbrook", value]);
+      const got = { amountPaid: 4180, householdEmployee: false };
+      it.sources.push(source("care-statement", "pebblewick", { thisYear: got }));
+    });
+    expect(problems.join()).toMatch(/claim 5000 of child care, and the providers got 4180/);
+  });
+
+  it("the phone of an issuer of its own", () => {
+    const own = { ...TEXAS, id: "own", name: "Quarrel Pines LLC", phone: family.phone };
+    const problems = recipe((it) =>
+      it.sources.push(source("1099-int", ownIssuer(3, 1, own), { thisYear: { box1: 20 } })),
+    );
+    expect(problems.join()).toMatch(/or it is an issuer's/);
+  });
+
   it("one issuer in two versions", () => {
     const own = ownIssuer(3, 1, {
       ...TEXAS,
@@ -306,6 +400,29 @@ describe("the rules pass", () => {
             { label: "S CORP HEALTH", amount: 1000 },
           ],
         }),
+    ],
+    [
+      "Social Security tax over the year's most, from two employers",
+      (it) => {
+        for (const id of ["marrowfield", "delverton"]) {
+          boxes(it, id, {
+            ...{ box1: 120_000, box3: 120_000, box4: 7440, box5: 120_000, box6: 1740 },
+            ...{ box12: [], box14: [{ label: "CASDI", amount: 1440 }], box16: 120_000 },
+          });
+        }
+      },
+    ],
+    [
+      "a church employee, with no Social Security and no Medicare",
+      (it) =>
+        boxes(it, "delverton", {
+          ...{ box3: undefined, box4: undefined, box5: undefined, box6: undefined },
+          ...{ box12: [], box14: undefined },
+        }),
+    ],
+    [
+      "an employer's own disability plan in place of the state's",
+      (it) => boxes(it, "delverton", { box14: [{ label: "CA VPDI", amount: 445.7 }] }),
     ],
     [
       "a job with no Social Security",

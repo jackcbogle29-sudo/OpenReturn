@@ -1,6 +1,7 @@
 /* Whether what the author typed beside the documents has names that something reads. */
 
 import { yearOverYearSlug } from "../../../src/index.js";
+import { sum } from "../../../src/money.js";
 import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
 import type { Family, FamilyScenario } from "./family.js";
 import { familyDocuments } from "./familyDocuments.js";
@@ -56,6 +57,24 @@ const carriedProblems = ({ sources, lastYear }: Family): string[] =>
         !sources.some((each) => each.id === id && each.form.startsWith("k-1") && each.lastYear),
     )
     .map((id) => `lastYear.k1s has ${id}: no source of that id has a 2024 K-1`);
+
+/* Form 2441 line 2 asks what was paid for each person: a part of what the providers got. */
+function careProblems({ sources, answers }: Family): string[] {
+  const amountIn = (part: string, field: string) =>
+    sum(
+      ...answers
+        .filter(([, key]) => key.startsWith(`dependent_care.${part}.`))
+        .map(([, , value]) => (value as Record<string, number>)[field]),
+    );
+  const statements = sources.filter(({ form }) => form === "care-statement");
+  const received = sum(
+    amountIn("provider", "amountPaid"),
+    ...statements.map(({ thisYear }) => (thisYear as { amountPaid?: number })?.amountPaid),
+  );
+  const claimed = amountIn("qualifying_person", "expensesPaid");
+  if (claimed <= received) return [];
+  return [`answers claim ${claimed} of child care, and the providers got ${received}`];
+}
 
 const FAMILIES_OF_FORMS = [
   "investment",
@@ -139,5 +158,6 @@ function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): strin
 export const typedProblems = (scenario: FamilyScenario): string[] => [
   ...answerProblems(scenario.family),
   ...carriedProblems(scenario.family),
+  ...careProblems(scenario.family),
   ...lastYearCheckProblems(scenario),
 ];

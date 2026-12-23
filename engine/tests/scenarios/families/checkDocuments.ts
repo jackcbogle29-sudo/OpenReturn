@@ -3,7 +3,7 @@
  * says what is usual: a source that breaks it on purpose says why (`unusual`).
  */
 
-import type { TradeFactValue } from "../../../src/facts/index.js";
+import type { MarketplaceCoverageFactValue, TradeFactValue } from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
 import { leavesOf } from "../../helpers/drawnValues.js";
 import type { PrintedW2 } from "../documents/printedW2.js";
@@ -49,7 +49,8 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
   const { socialSecurityCap, sdi } = PAYROLL[year];
   const ofCodes = (codes: string[]) =>
     sum(...box12.filter(({ code }) => codes.includes(code)).map(({ amount }) => amount));
-  const isSdi = ({ label }: { label: string }) => /SDI/i.test(label);
+  /* "VPDI" is an employer's own plan in place of the state's. */
+  const isSdi = ({ label }: { label: string }) => /SDI|VPDI/i.test(label);
   const californiaSdi = sum(...box14.filter(isSdi).map(({ amount }) => amount));
   const fullSdi = box5 * sdi;
   /* Someone who moved during the year pays California's tax on a part of the pay. */
@@ -196,6 +197,41 @@ function retirementProblems(value: object, year: Year, family: Family, source: S
   );
 }
 
+/* A policy of the Marketplace: its months lie in its dates, and line 33 adds them up. */
+function policyProblems(policy: MarketplaceCoverageFactValue, family: Family): string[] {
+  const { months, annualTotals, coveredIndividuals } = policy;
+  const { policyStartDate = "01/01", policyEndDate = "12/31" } = policy;
+  const { taxpayer, spouse, dependents = [] } = family;
+  const people = [taxpayer, ...(spouse ? [spouse] : []), ...dependents].map(
+    ({ first, last }) => `${first} ${last}`,
+  );
+  const [firstMonth, lastMonth] = [policyStartDate, policyEndDate].map((date) =>
+    Number(date.slice(0, 2)),
+  );
+  const isCovered = (index: number) => index + 1 >= firstMonth! && index + 1 <= lastMonth!;
+  const columns = ["enrollmentPremium", "slcspPremium", "advancePayment"] as const;
+  return broken([
+    ...columns.map((column): [boolean, string] => [
+      isNear(annualTotals[column] ?? 0, sum(...months.map((month) => month[column]))),
+      `annualTotals.${column} is not the sum of the months`,
+    ]),
+    [
+      months.every(
+        ({ enrollmentPremium = 0, advancePayment = 0 }) => advancePayment <= enrollmentPremium,
+      ),
+      "an advance payment is more than the month's premium",
+    ],
+    [
+      months.every((month, index) => isCovered(index) || !columns.some((column) => month[column])),
+      `a month outside ${policyStartDate} to ${policyEndDate} has a premium: give it {}`,
+    ],
+    ...coveredIndividuals.map(({ name }): [boolean, string] => [
+      people.includes(name),
+      `it covers ${name}, who is nobody of the family: ${people.join(", ")}`,
+    ]),
+  ]);
+}
+
 function ofItsForm(document: FamilyDocument, year: Year, family: Family): string[] {
   const { form, value, taxYear, source } = document;
   const boxes = value as Boxes;
@@ -223,6 +259,14 @@ function ofItsForm(document: FamilyDocument, year: Year, family: Family): string
         ],
       ]);
     }
+    case "1099-b-futures": {
+      const { box8 = 0, box9 = 0, box10 = 0, box11 = 0 } = boxes;
+      return broken([
+        [isNear(box11, box8 - box9 + box10), "box 11 is not box 8 less box 9 plus box 10"],
+      ]);
+    }
+    case "1095-a":
+      return policyProblems(value as MarketplaceCoverageFactValue, family);
     case "1099-da":
       return broken([
         [year === "thisYear", "there was no Form 1099-DA for 2024: leave the year out"],
@@ -249,6 +293,15 @@ function mortgageProblems({ form, id, lastYear, thisYear }: Source): string[] {
   ]);
 }
 
+/* A year of futures begins with the open contracts that the last one ended with. */
+function futuresProblems({ form, id, lastYear, thisYear }: Source): string[] {
+  if (form !== "1099-b-futures" || !lastYear || !thisYear) return [];
+  const [ended, begins] = [(lastYear as Boxes).box10 ?? 0, (thisYear as Boxes).box9 ?? 0];
+  return broken([
+    [ended === begins, `${id}-${form}: box 9 of 2025 is ${begins}, and box 10 of 2024 is ${ended}`],
+  ]);
+}
+
 /** What is wrong with the boxes of the documents: a sentence for each problem. */
 export function boxProblems(family: Family): string[] {
   const usual = family.sources.filter(({ options }) => !options.unusual);
@@ -263,5 +316,5 @@ export function boxProblems(family: Family): string[] {
       ].map((text) => `${document.taxYear} ${document.file}: ${text}`),
     ),
   );
-  return [...pages, ...usual.flatMap(mortgageProblems)];
+  return [...pages, ...usual.flatMap(mortgageProblems), ...usual.flatMap(futuresProblems)];
 }
