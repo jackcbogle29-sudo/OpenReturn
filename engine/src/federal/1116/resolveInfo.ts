@@ -32,7 +32,7 @@ import {
 import { routedOnReturn } from "../passThrough/receipts.js";
 import { creditableSources, excludedIncomeTax, excludesPuertoRicoIncome } from "./creditable.js";
 import type { ForeignTaxInfo, Form1116CategoryInfo, Form1116FilingInfo } from "./filingInfo.js";
-import { k1ForeignTax, k1GrossIncome, k3InterestGap } from "./k3Sources.js";
+import { k1ForeignTax, k1GrossIncome, k3InterestGap, k3InvestmentInterest } from "./k3Sources.js";
 import { electionLimit, isGap, type Value } from "./lines.js";
 import { cfcInclusionOnReturn } from "./otherForeignIncome.js";
 import { foreignTaxSources, type ForeignTaxSource, type K1ForeignTax } from "./sources.js";
@@ -361,6 +361,7 @@ export function resolve1116Info(inputs: ResolverInputs): Form1116FilingInfo {
     k1WaitsOn: k1.waitsOn,
     ...grossIncome,
     k3InterestGap: k3InterestGap(routed),
+    k3InvestmentInterest: k3InvestmentInterest(routed),
     taxesWaiting: k1.waiting || foreignIncomeWaits(inputs) || missing.length > 0,
     currencyGap: foreignIncomeGap(inputs),
     ...formGaps(inputs, sources, filesForm),

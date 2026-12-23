@@ -205,6 +205,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     // irs-1120sk1-inst-2025::sec::box-17-other-information::b01: codes A and B, "Form 4952, line 4a" and "line 5"
     investment_income: "form_4952_line_4a",
     investment_expenses: "form_4952_line_5",
+    // irs-1120sk1-inst-2025::sec::box-15-alternative-minimum-tax-amt-items::b02: "to prepare your Form 6251"
+    amt_item: "form_6251",
     /*
      * The kinds of a statement (statementItems.ts): decision passThrough-5;
      * irs-1040-inst-2025::sec::line-8z::b01; irs-1120sk1-inst-2025::sec::box-12-other-deductions::b11;
@@ -301,6 +303,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     // irs-1065k1-inst-2025::sec::box-20-other-information::b01: codes A and B, "Form 4952, Part II, line 4a" and "line 5"
     investment_income: "form_4952_line_4a",
     investment_expenses: "form_4952_line_5",
+    // irs-1065k1-inst-2025::sec::box-17-alternative-minimum-tax::b01: "to prepare your Form 6251"
+    amt_item: "form_6251",
     /*
      * The kinds of a statement (statementItems.ts): decision passThrough-5;
      * irs-1040-inst-2025::sec::line-8z::b01; irs-1065k1-inst-2025::sec::box-13-other-deductions::b11.

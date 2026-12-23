@@ -203,6 +203,21 @@ describe("Form 6251 Part I gaps reach line 4 and Schedule 2", () => {
     expect(line(partI("4_alternative_minimum_taxable_income"))).toBe("gap");
   });
 
+  it("an ended trust's alternative tax NOL (box 11 code F) is on line 2f, and on no other form", () => {
+    const interest = { box: "1", amount: 2500 };
+    const without = evaluate(facts({ [TRUST_KEY]: trustWith([interest]) }, isAmtAdjustment));
+    for (const amount of [5000, -5000]) {
+      const trust = trustWith([interest, { box: "11", code: "F", amount }]);
+      const { line } = evaluate(facts({ [TRUST_KEY]: trust }, isAmtAdjustment));
+      expect(line(partI("2f_alternative_tax_nol_deduction"))).toBe(-5000);
+      expect(line("form-1040.line.11a")).toBe(without.line("form-1040.line.11a"));
+      expect(line("form-1040.line.16")).toBe(without.line("form-1040.line.16"));
+    }
+    const trust = trustWith([interest, { box: "11", code: "F", amount: 5000 }]);
+    const own = { [TRUST_KEY]: trust, [AMT_ADJUSTMENT_KEYS.atnolCarryover]: 1000 };
+    expect(evaluate(facts(own)).line(partI("2f_alternative_tax_nol_deduction"))).toBe(-6000);
+  });
+
   it("code J is for the 2026 Form 8801 and changes no 2025 line", () => {
     const trust = trustWith([
       { box: "1", amount: 2500 },

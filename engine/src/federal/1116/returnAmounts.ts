@@ -30,6 +30,12 @@ export interface ReturnAmounts {
   homeMortgageInterest: number;
   /* Interest apportioned by the asset method: investment, business, passive activity, student loan and car loan interest. */
   otherInterestExpense: number;
+  /*
+   * The part of the K-1s' investment interest that Schedule A line 9 deducts, from 0 to
+   * 1: line 4b then takes it by each partnership's gross income (k3Sources.ts), and it
+   * is not in otherInterestExpense.
+   */
+  investmentInterestDeducted: number;
   /* Line 18 before the worksheet: 1040 line 11b − line 14 + Schedule 1-A line 37 (may be below 0). */
   limitTaxableIncome: number;
   qdcg: QdcgBreakdown;
@@ -295,6 +301,17 @@ function otherInterestExpense(form: Accessor, info: Form1116FilingInfo, itemizes
   );
 }
 
+/*
+ * Schedule A line 9 as a part of the K-1s' investment interest, when it holds nothing
+ * else: no other interest is apportioned, and Form 4952 line 3 is all theirs. 0 otherwise.
+ */
+function investmentInterestDeducted(form: Accessor, info: Form1116FilingInfo, other: number) {
+  const ofK1s = info.foreignTax?.k3InvestmentInterest ?? 0;
+  const line9 = sum(form["schedule-a.0.line.9_investment_interest"]);
+  const line3 = form["form-4952.0.line.3_total_investment_interest"];
+  return ofK1s > 0 && line3 === ofK1s && other === line9 ? line9 / ofK1s : 0;
+}
+
 export function returnAmounts(
   form: Accessor,
   info: Form1116FilingInfo,
@@ -314,6 +331,8 @@ export function returnAmounts(
   const line14 = numberOrBlank(form["form-1040.line.14"]);
   if (line11b === undefined || line14 === undefined) return undefined;
   const itemizes = info.useItemizedDeductions === true;
+  const otherInterest = otherInterestExpense(form, info, itemizes);
+  const deducted = investmentInterestDeducted(form, info, otherInterest);
   return {
     filingStatus,
     line3a: deductions as number,
@@ -322,7 +341,8 @@ export function returnAmounts(
     homeMortgageInterest: itemizes
       ? sum(form["schedule-a.0.line.8e_total_mortgage_interest_points"])
       : 0,
-    otherInterestExpense: otherInterestExpense(form, info, itemizes),
+    otherInterestExpense: deducted > 0 ? 0 : otherInterest,
+    investmentInterestDeducted: deducted,
     limitTaxableIncome:
       line11b - line14 + sum(form["schedule-1-a.1.line.37_enhanced_senior_deduction"]),
     qdcg: qdcg as QdcgBreakdown,

@@ -35,6 +35,8 @@ export interface Form4952FilingInfo
   investmentExpenses?: number;
   /** Line 5: the K-1s' investment expenses that the return may deduct (k1Items.ts). */
   k1InvestmentExpenses?: Figured;
+  /** Line 4d: the gains of the funds that trade, on Schedule E (k1Items.ts). */
+  k1TradingGains?: Figured;
   /** Line 4a: portfolio royalties and the K-1s' other investment income (otherIncome.ts). */
   form4952OtherIncome?: Figured;
   /** Line 5: the Schedule E expenses of the portfolio royalties (otherIncome.ts). */

@@ -13,7 +13,11 @@ import { adjustmentsUnstated, k1ReportsLoans } from "../federal/passThrough/basi
 import { loanAnswersOf } from "../federal/passThrough/debtBasis.js";
 import { hasCarriedBasisLoss } from "../federal/passThrough/items.js";
 import { isLossOrDeduction, RENTAL_TYPES } from "../federal/passThrough/itemTypes.js";
-import { isPartnerLossItem, liabilitiesDecreased } from "../federal/passThrough/partnerBasis.js";
+import {
+  basisFromZero,
+  isPartnerLossItem,
+  liabilitiesDecreased,
+} from "../federal/passThrough/partnerBasis.js";
 import { roundDollars, sum } from "../money.js";
 import {
   atRiskKeyOf,
@@ -43,6 +47,10 @@ function basisMatters(k1: K1Case): boolean {
     holding.disposedOfEntirely === true
   );
 }
+
+/* The basis at the start, or what was put in, can change a line: a partner's income alone may cover everything. */
+const startMatters = (k1: K1Case) =>
+  basisMatters(k1) && !(isPartner(k1) && basisFromZero(k1.entity) !== undefined);
 
 const hasLoss = ({ entity }: K1Case) =>
   entity.items.some((item) => isLossOrDeduction(item.type, item.amount));
@@ -146,7 +154,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
   },
   ofHolding(
     ["partnershipBasisAtStart"],
-    (k1) => isPartner(k1) && k1.holding.partnershipBasisAtStart === undefined && basisMatters(k1),
+    (k1) => isPartner(k1) && k1.holding.partnershipBasisAtStart === undefined && startMatters(k1),
     "What was your tax basis in this partnership on January 1, 2025? It is the last line (18) of the basis worksheet with last year's return. It is not the capital account in item L of the K-1. If you bought in during 2025, it is 0.",
   ),
   ofHolding(
@@ -156,7 +164,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofHolding(
     ["capitalContributions"],
-    (k1) => k1.holding.capitalContributions === undefined && basisMatters(k1),
+    (k1) => k1.holding.capitalContributions === undefined && startMatters(k1),
     (k1) =>
       isPartner(k1)
         ? "How much did you put into this partnership in 2025, or pay someone for an interest in it? Item L of the K-1 shows what you put in. 0 if nothing."

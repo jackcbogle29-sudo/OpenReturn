@@ -26,7 +26,6 @@
  */
 
 import {
-  BUSINESS_LOSS_LIMIT_KEYS,
   CA_BUSINESS_LOSS_LIMIT_KEYS,
   businessCreditAddBack,
   caPassiveCarryoverOf,
@@ -34,6 +33,7 @@ import {
   rentalsOnReturn,
   researchCreditDeductionReduction,
 } from "../../../facts/index.js";
+import { businessCapitalGain } from "../../../federal/461/businessGain.js";
 import { form461OtherLosses } from "../../../federal/461/otherLosses.js";
 import { businessLossesWithoutIncome } from "../../../federal/461/resolveInfo.js";
 import { totalBusinessLosses } from "../../../federal/passThrough/excessBusinessLoss.js";
@@ -57,7 +57,7 @@ const lossOf = (amount: number | undefined) => atLeast(0, 0 - (amount ?? 0));
 /* Line 3: the business capital loss, California's answer when stated, else the federal one. */
 function capitalLoss(inputs: ResolverInputs): number {
   const california = num(inputs, CA_BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain);
-  const federal = num(inputs, BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain);
+  const federal = businessCapitalGain(inputs).amount;
   return Math.min(CAPITAL_LOSS_LIMIT, lossOf(california ?? federal));
 }
 

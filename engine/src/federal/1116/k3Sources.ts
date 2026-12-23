@@ -75,8 +75,8 @@ const TRADING_INTEREST_GAP =
  * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b09;
  * 26 CFR 1.861-9(e)(4)(i)), so with no foreign income there is none. Every other
  * owner uses the asset method. An investor's investment interest (box 13 code H)
- * is deducted on Schedule A line 9 or not at all, so it is not part of this:
- * line 9 has its own gap (copies.ts).
+ * is deducted on Schedule A line 9 or not at all, so it is not part of this
+ * (investmentPerDollar).
  */
 function interestPerDollar(entity: PassThroughEntity): number | string | undefined {
   const schedule = scheduleK3Of(entity.k1);
@@ -85,14 +85,46 @@ function interestPerDollar(entity: PassThroughEntity): number | string | undefin
   if (!isSmallLimitedPartner(entity)) return ASSET_METHOD_GAP;
   const foreign = sum(...schedule.foreignIncome.map(grossOf));
   if (foreign === 0) return 0;
-  const investment = entity.items.filter((item) => item.type === "investment_interest_expense");
-  const onScheduleA = sum(...investment.map((item) => item.amount));
+  const onScheduleA = investmentInterestOf(entity);
   if (onScheduleA > 0 && entity.holding?.tradesFinancialInstruments === true) {
     return TRADING_INTEREST_GAP;
   }
   if (schedule.totalGrossIncome === undefined) return undefined;
   // At most the whole interest, were the total below its own foreign part.
   return atLeast(0, interest - onScheduleA) / Math.max(foreign, schedule.totalGrossIncome);
+}
+
+const investmentInterestOf = ({ items }: PassThroughEntity): number =>
+  sum(
+    ...items
+      .filter(({ type }) => type === "investment_interest_expense")
+      .map(({ amount }) => amount),
+  );
+
+/*
+ * The same for the investment interest, by the same text: "your distributive share of
+ * interest expense from that partnership" (::b09). It counts as far as Schedule A line
+ * 9 deducts it (returnAmounts.ts). "asset_method" for every other owner; undefined
+ * while the total gross income is missing.
+ */
+function investmentPerDollar(entity: PassThroughEntity): number | "asset_method" | undefined {
+  const interest = investmentInterestOf(entity);
+  if (interest === 0) return 0;
+  if (!isSmallLimitedPartner(entity)) return "asset_method";
+  const schedule = scheduleK3Of(entity.k1);
+  const foreign = sum(...(schedule?.foreignIncome ?? []).map(grossOf));
+  if (foreign === 0) return 0;
+  const total = schedule?.totalGrossIncome;
+  return total === undefined ? undefined : interest / Math.max(foreign, total);
+}
+
+/* The investment interest of every K-1 when each is shared by gross income; undefined when one is not. */
+export function k3InvestmentInterest(routed: ReadonlyArray<RoutedEntity>): number | undefined {
+  const entities = routed.map(({ entity }) => entity);
+  const known = entities.every((entity) => typeof investmentPerDollar(entity) === "number");
+  return known
+    ? sum(...entities.map((entity) => roundDollars(investmentInterestOf(entity))))
+    : undefined;
 }
 
 /*
@@ -121,6 +153,7 @@ function interestPerDollar(entity: PassThroughEntity): number | string | undefin
  */
 function k3Sources(entity: PassThroughEntity, schedule: K1ScheduleK3): ForeignTaxSource[] {
   const interestRate = interestPerDollar(entity);
+  const investmentRate = investmentPerDollar(entity);
   const deductions = sum(schedule.relatedDeductions);
   const stated = schedule.foreignIncome.filter((row) => grossOf(row) + sum(row.foreignTax) > 0);
   const rows: Array<Partial<K3CountryIncome>> =
@@ -145,6 +178,7 @@ function k3Sources(entity: PassThroughEntity, schedule: K1ScheduleK3): ForeignTa
       onPayeeStatement: true,
       definitelyRelatedExpenses: expenses[index],
       interestExpense: gross[index] * (typeof interestRate === "number" ? interestRate : 0),
+      investmentInterest: gross[index] * (typeof investmentRate === "number" ? investmentRate : 0),
     };
   });
 }
@@ -229,16 +263,26 @@ export function k3InterestGap(routed: ReadonlyArray<RoutedEntity>): string | und
  * One K-1's gross income that no other line 3e amount counts: its share of the
  * entity's "Total gross income" less the interest, dividends and gains that
  * reach their own lines. Undefined when the total is needed and not stated: for
- * income that Schedule E reports only net, or for line 4b (interestPerDollar).
+ * income that Schedule E reports only net, or for line 4b (interestPerDollar,
+ * investmentPerDollar).
+ * A trust sends no such schedule, and boxes 5 to 8 are gross income as they stand:
+ * what a trust distributes "shall be included in the gross income" of the beneficiary,
+ * up to its distributable net income (usc-26-2025::sec::s662::a, ::s652::a).
  */
 function grossIncomeOf(entity: PassThroughEntity): number | undefined {
   const { k1, form, items } = entity;
   const income = items.filter((item) => roleOf(item.type) === "income");
   const onScheduleE = (item: PassThroughItem) =>
     SCHEDULE_E_ROUTES.includes(routeOf(form, item.type));
+  if (form === "1041") {
+    return sum(...income.filter(onScheduleE).map((item) => atLeast(0, item.amount)));
+  }
   const total = scheduleK3Of(k1)?.totalGrossIncome;
   if (total === undefined) {
-    const needed = income.some(onScheduleE) || interestPerDollar(entity) === undefined;
+    const needed =
+      income.some(onScheduleE) ||
+      interestPerDollar(entity) === undefined ||
+      investmentPerDollar(entity) === undefined;
     return needed ? undefined : 0;
   }
   const elsewhere = income.filter((item) => !onScheduleE(item));
@@ -255,8 +299,8 @@ export interface K1GrossIncome {
  * Line 3e: "Combine your distributive share of 'Total gross income' from
  * Schedule K-3 with all of your other gross income"
  * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b06).
- * A K-1 whose schedule was read without that total is asked for it; one with no
- * schedule (a trust's, or a domestic entity's) is a gap.
+ * A K-1 whose schedule was read without that total is asked for it; a partnership's
+ * or an S corporation's with no schedule is a gap.
  */
 export function k1GrossIncome(routed: ReadonlyArray<RoutedEntity>): K1GrossIncome {
   const amounts = routed.map(({ entity }) => grossIncomeOf(entity));

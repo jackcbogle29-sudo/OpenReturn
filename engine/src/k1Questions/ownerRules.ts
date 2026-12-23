@@ -75,7 +75,8 @@ const participationMatters = (k1: K1Case) =>
   (hasActivity(k1, "ordinary_business_income") ||
     carriedPassive(k1) ||
     credits(k1).some((credit) => credit.rental !== true) ||
-    (k1.holding.tradesFinancialInstruments === true && has(k1, "investment_interest_expense")));
+    (k1.holding.tradesFinancialInstruments === true &&
+      has(k1, "investment_interest_expense", "trading_income")));
 
 /*
  * Tests 1 to 6 (irs-1065k1-inst-2025::sec::passive-activity-limitations::b05, ::b06);

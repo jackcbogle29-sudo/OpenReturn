@@ -6,6 +6,7 @@ import type { InterestSplitInfo } from "../4952/onScheduleE.js";
 import type { Form4972FilingInfo } from "../4972/filingInfo.js";
 import type { Form8814FilingInfo } from "../8814/filingInfo.js";
 import type { ScheduleAFilingInfo } from "../schedule-a/filingInfo.js";
+import type { K1AmtItems } from "./k1AmtItems.js";
 
 /*
  * The stated adjustments (facts/kinds/alternativeMinimumTax.ts,
@@ -38,12 +39,19 @@ export interface AmtStatedAdjustments {
  * (passThrough route form_6251):
  * - received: code A summed (line 2j); whether a code B to F amount is not 0
  *   (Part III's AMT worksheets differ); the codes G to I with an amount, whose
- *   line only the trust's statement names;
+ *   line only the trust's statement names; box 11 code F (line 2f);
  * - waiting: a K-1 waits on an answer;
  * - unsupported: a K-1 stopped at a loss limit or holds an item with no route.
  */
 export type TrustAmtItems =
-  | { kind: "received"; codeA?: number; partIIIAmounts: boolean; statementCodes: string[] }
+  | {
+      kind: "received";
+      codeA?: number;
+      partIIIAmounts: boolean;
+      statementCodes: string[];
+      /* Box 11 code F, positive: line 2f's carryover from an ended trust. */
+      atnolCarryover: number;
+    }
   | { kind: "waiting"; factKeys: string[] }
   | { kind: "unsupported"; reason: string };
 
@@ -72,8 +80,10 @@ export interface Form6251FilingInfo
   isoExerciseSpread?: number;
   /** Forms 3921 are on file and the shares were sold in the year of exercise: line 2i is not handled. */
   isoSharesSoldInYear?: boolean;
-  /** Lines 2b, 2d, 2f, 2k to 2t and 3: the stated adjustments. */
+  /** Lines 2b, 2d, 2f, 2k to 2t and 3: the stated adjustments, with the K-1s' (k1AmtItems.ts, statedInputs.ts). */
   amtAdjustments?: AmtStatedAdjustments;
+  /** The AMT items of the partnerships' and S corporations' K-1s; undefined with none. */
+  k1AmtItems?: K1AmtItems;
   /** Line 2j and Part III: the trust and estate K-1 box 12 items; undefined with none. */
   trustAmtItems?: TrustAmtItems;
   /** Line 8: each category's AMT foreign tax credit carryover (amtForeignTaxCredit.ts); undefined while unstated. */

@@ -111,11 +111,11 @@ a wait with no rule there fails.
 | 1065 | boxes 4a, 4b, 4c guaranteed payments | `schedule_e_part_ii` | column (k); box 4c only for the part above 4a and 4b. Rentals and guaranteed payments next to box 1 go on separate line 28 rows that follow it, described in column (a) (irs-1040se-inst-2025::sec::line-28::b01) |
 | 1065 | box 5, box 6a, box 6b | `interest_list`, `dividend_list`, `qualified_dividends` | Schedule B payer rows; Form 1040 lines 2b, 3b, 3a |
 | 1065, 1120-S | box 7 (box 6) royalties; box 13 (box 12) code I, the deductions from them, allowed | `schedule_e_part_i` | one Schedule E Part I column for each K-1, code 6, after the return's own properties: lines 4 and 19 (`royalties.ts`). Forms 8960, 461, 8582 line 6 and the EIC worksheet read the columns; Form 4952 and FTB 3526 take the royalties gross on line 4a and code I on line 5 |
-| 1065 | box 8, box 9a; boxes 9b, 9c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5 (lines 18 and 19) |
+| 1065 | box 8, box 9a; boxes 9b, 9c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5, or line 11 when the K-1 has no box 10 (lines 18 and 19; decision schedule-d-4) |
 | 1065, 1120-S | box 10 (box 9) net section 1231 gain or nonpassive loss | `form_4797_line_2` | a Form 4797 line 2 row for each allowed amount (`4797/k1Section1231.ts`), so Schedule D line 11 or Schedule 1 line 4; a nonpassive business's comes out of net investment income on Form 8960 line 5b. The passive rules ask which activity it is from: the K-1's only one of boxes 1 to 3, or the one its statement names (`activityType.ts`) |
 | 1065 | box 13 codes A to G | `schedule_a_line_11` | code A on line 11; the others are unsupported there |
 | 1065, 1120-S | box 13 (box 12) code H, or a statement line of that kind: investment interest | `form_4952_line_1` | Form 4952 line 1 (`4952/k1Items.ts`); its allowed part goes on Schedule A line 9, or for a fund that trades on a line 28 row of its own, column (i) (`4952/onScheduleE.ts`) |
-| 1065, 1120-S | box 20 (box 17) codes A and B | `form_4952_line_4a`, `form_4952_line_5` | line 4a, only the part above the K-1's interest, dividend and royalty boxes (`investmentIncome.ts`, decision passThrough-6); line 5, less the K-1's expenses that nobody can deduct. They count only when Form 4952 files, so a K-1 with these codes and no interest is complete |
+| 1065, 1120-S | box 20 (box 17) codes A and B | `form_4952_line_4a`, `form_4952_line_5` | line 4a, only the part above the K-1's interest, dividend and royalty boxes and the gains of box 11 (`investmentIncome.ts`, decision passThrough-6); line 5, less the K-1's expenses that nobody can deduct, or a trading fund's losses when they are more (`tradingResults.ts`, decision 4952-1). They count only when Form 4952 files, so a K-1 with these codes and no interest is complete |
 | 1065, 1120-S | box 11 (box 10) code C, or a statement line of that kind: section 1256 contracts | `form_6781_line_1` | one Form 6781 line 1 row for each K-1; never passive (decision passThrough-4) |
 | 1065, 1120-S | a statement line of kind `trading` (box 11 ZZ, box 13 L and ZZ, box 20 AK and ZZ) | `schedule_e_part_ii` | a line 28 row of its own, column (k) or (i), for every owner (decision passThrough-5) |
 | 1065, 1120-S | a statement line of kind `ordinary_portfolio` | `schedule_1_line_8z` | Schedule 1 line 8z (`schedule-1/k1Income.ts`) and Form 8960 line 7; a loss has no line |
@@ -143,11 +143,12 @@ a wait with no rule there fails.
 | 1041 | box 13 code A estimated tax | `form_1040_line_26` | Form 1040 line 26, and Forms 2210 and 2210-F as a payment of January 15, 2026 (`2210/payments.ts`) |
 | 1041, 1065, 1120-S | box 13 code B, box 15 code O, box 13 code O: backup withholding | `form_1040_line_25c` | Form 1040 line 25c, with a copy of the K-1 attached (`1040/requiredAttachments.ts`) |
 | 1041 | box 14 code A tax-exempt interest | `form_1040_line_2a` | Form 1040 line 2a |
-| 1041 | box 14 code E net investment income | `form_4952_line_4a` | Form 4952 line 4a and FTB 3526 line 4a, only the part above boxes 1, 2a and 5 (`investmentIncome.ts`) |
+| 1041 | box 14 code E net investment income | `form_4952_line_4a` | Form 4952 line 4a and FTB 3526 line 4a, only the part above boxes 1, 2a and 5, the gains, and the income of boxes 6 to 8 (`investmentIncome.ts`) |
 | 1041 | box 14 code I statement | `qbi` | its section 199A dividends on Form 8995 line 6 or 8995-A line 28; QBI from a trust's business is a gap there |
 | 1041 | box 14 code B foreign taxes | `schedule_3_line_1` | one Form 1116 source, passive category (`1116/sources.ts`): the election on Schedule 3 line 1, or Form 1116 with the trustee's statement (the K-1 fact's `foreignIncome`) |
 | 1041 | box 14 code H | `form_8960_line_7` | Form 8960 line 7; a positive amount also raises line 13, a negative one moves it by the trust's MAGI change the taxpayer states (`8960/modifications.ts`) |
-| 1041 | box 12 codes A to J (AMT items) | `form_6251` | code A on Form 6251 line 2j; an amount in codes B to F makes Part III lines 13 to 15 a gap (the AMT worksheets are not modeled); codes G to I make line 3 a gap (the trust's statement names the line); code J informs the 2026 Form 8801 only (`6251/resolveInfo.ts`) |
+| 1065, 1120-S | box 17 (box 15) codes A to F (AMT items) | `form_6251` | codes A, B and C on Form 6251 lines 2l, 2k and 2d, or A and C on line 2m for a passive activity (`6251/k1AmtItems.ts`, decision 6251-3); a gap on line 2m or 2n for an activity with a held-back loss, and on line 2t or 3 for codes D, E and F. The form does not file when the most that these items can add is no tax |
+| 1041 | box 12 codes A to J (AMT items), box 11 code F | `form_6251` | code A on Form 6251 line 2j; an ended trust's alternative tax NOL (box 11 code F) on line 2f; an amount in codes B to F makes Part III lines 13 to 15 a gap (the AMT worksheets are not modeled); codes G to I make line 3 a gap (the trust's statement names the line); code J informs the 2026 Form 8801 only (`6251/resolveInfo.ts`) |
 | 1120-S, 1065 | box 17 codes E and F, box 20 codes F and G: recapture of the low-income housing credit | `form_8611_line_8` | one Form 8611 for each code, line 8; it asks for the building fact (`federal/8611/resolveInfo.ts`) |
 
 A route whose destination the engine does not fill is still a route: the
@@ -216,8 +217,8 @@ item 15).
 - A beneficiary's K-1 (Form 1041) with interest, dividends, capital gains,
   boxes 5 to 8 income and section 199A dividends, joined with the return's
   own 1099 amounts (scenario `mat`). What stays unsupported on a trust K-1:
-  a loss in boxes 5 to 8, box 9, the net operating loss carryovers (box 11
-  codes E and F) and the credits of box 13.
+  a loss in boxes 5 to 8, box 9, the net operating loss carryover (box 11
+  code E) and the credits of box 13.
 - An S corporation shareholder with fewer shares at the end of the year than
   at the start: the sale needs Form 7203 (see the third step).
 - Guaranteed payments printed only as the box 4c total count in the income
@@ -387,7 +388,7 @@ item 15).
   partnership's (its pool allows it): Form 4797 takes it only as Form
   8582 allows it, which needs the K-1's loss on two forms (Part IX). It is a gap.
 - **The other partnership items** (QUESTIONS.md item 39): the rest of box 11, box
-  12 (Form 4562), box 15 codes AP to AU and ZZ, box 17 (Form 6251), and a partial
+  12 (Form 4562), box 15 codes AP to AU and ZZ, and a partial
   sale.
 
 ## What the fund step handles
@@ -398,7 +399,8 @@ item 15).
 - **A fund that trades** (the holding's `tradesFinancialInstruments`): its
   investment interest passes Form 4952's limit and then goes on Schedule E for an
   owner who does not work in the fund, not on Schedule A; Form 6251 line 2c, Form
-  8960 and FTB 3526 follow it there. An owner who works in it, and line 3 with
+  8960 and FTB 3526 follow it there. The fund's own losses are on Form 4952 line 5
+  and its gains on line 4d (`tradingResults.ts`). An owner who works in it, and line 3 with
   other interest that line 8 allows only in part, are gaps (`4952/QUESTIONS.md`).
 - **Amounts of a business that another form reports** (`ON_ANOTHER_FORM` in
   `itemTypes.ts`: canceled debt and Form 4797 ordinary gain): the K-1 is a gap, or

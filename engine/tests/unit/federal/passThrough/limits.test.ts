@@ -394,7 +394,7 @@ describe("routing", () => {
       [
         sCorp([
           { box: "1", amount: 15000 },
-          { box: "15", code: "A", amount: 120 },
+          { box: "13", code: "ZZ", amount: 120 },
           { box: "17", code: "C", amount: 900 },
         ]),
       ],
@@ -404,7 +404,7 @@ describe("routing", () => {
     if (routed.kind === "unsupported") {
       const text = routed.reasons.join(" ");
       expect(text).toContain("Harbor Tile, Inc. (S corporation K-1)");
-      expect(text).toContain("alternative minimum tax item (box 15 code A)");
+      expect(text).toContain("credit (box 13 code ZZ)");
       expect(text).toContain("other information (box 17 code C)");
       expect(text).not.toContain("box 1)");
       // The limits let box 1 through, so it still reaches its line.

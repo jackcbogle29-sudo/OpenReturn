@@ -12,9 +12,11 @@ import {
   makeW2FactKey,
   type K1Box,
   type K1HoldingFactValue,
+  type PartnershipK1FactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
-import { evaluateScenario } from "../../../../src/index.js";
+import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
+import { k1OpenQuestions } from "../../../../src/k1Questions/index.js";
 import { decisionRow } from "../../../helpers/fixtureBuilders.js";
 import { fundK1, rymaW2 } from "../../../scenarios/synthetic/ryma/facts.js";
 import { rymaScenario as base } from "../../../scenarios/synthetic/ryma/index.js";
@@ -44,6 +46,8 @@ const OWNER: K1HoldingFactValue = {
 export interface FundCase {
   boxes: K1Box[];
   holding?: Partial<K1HoldingFactValue>;
+  /* Other fields of the partnership's K-1 fact, such as its Schedule K-3. */
+  k1?: Partial<PartnershipK1FactValue>;
   /* An S corporation's K-1 in place of the partnership's. */
   sCorporation?: boolean;
   wages?: number;
@@ -53,11 +57,11 @@ export interface FundCase {
   decisions?: Record<string, unknown>;
 }
 
-function k1Facts({ boxes, holding, sCorporation }: FundCase): TaxFactRow[] {
+function k1Facts({ boxes, holding, sCorporation, k1: more }: FundCase): TaxFactRow[] {
   const { form: _, partnerType: __, ...entity } = fundK1;
   const k1 = sCorporation
     ? { form: "1120-S", ...entity, allocationPercent: 1.5, boxes }
-    : { ...fundK1, boxes };
+    : { ...fundK1, ...more, boxes };
   const basis = sCorporation ? { stockBasisAtStart: 200000 } : {};
   return [
     fundFact(K1_CATEGORY, sCorporation ? S_CORPORATION_KEY : FUND_KEY, k1),
@@ -89,12 +93,13 @@ export function fundReturn(given: FundCase) {
       }),
     ),
   ];
-  const { forms } = evaluateScenario({
+  const result = evaluateScenario({
     filing: { id: "fund-return", taxYear: base.taxYear },
     facts: [...kept, ...changed],
     decisions,
     authEmail: null,
   });
+  const { forms } = result;
   const cell = (id: string) =>
     forms.get(id.slice(0, id.indexOf(".")))?.fields.find((field) => field.fieldId === id)?.result;
   return {
@@ -111,5 +116,13 @@ export function fundReturn(given: FundCase) {
       return mustFile?.ok === true && mustFile.value === true;
     },
     missing: (formId: string) => forms.get(formId)?.missingInputs ?? [],
+    /* The K-1 answers that Cade asks for, by field. */
+    asked: () => {
+      const { filingInfo, facts } = result;
+      const { pendingFacts } = pendingInputs(result);
+      return k1OpenQuestions({ filingInfo, facts, pendingFacts }).flatMap(({ questions }) =>
+        questions.flatMap(({ fields }) => fields as string[]),
+      );
+    },
   };
 }

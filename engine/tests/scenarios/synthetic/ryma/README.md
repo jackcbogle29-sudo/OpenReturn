@@ -5,7 +5,7 @@ Ryma Galfrey is single and lives in Lubbock, Texas. Every name and amount here i
 She earns $450,000 as a surgeon and is a limited partner in the Tule Canyon Trend Fund LP. The fund trades commodities for its partners' account, and she does no work in it. That one fact decides three things:
 
 - the fund's business loss (box 1) is not passive (irs-1065k1-inst-2025::sec::passive-activity-limitations::b03, item 5), so it counts in full;
-- its investment interest (box 13 code H) goes through Form 4952 to Schedule E, not Schedule A (irs-4952-form-2025::sec::part-iii-investment-interest-expense::b01), so she deducts it with the standard deduction;
+- its investment interest (box 13 code H) goes through Form 4952 to Schedule E, not Schedule A (irs-4952-form-2025::sec::part-iii-investment-interest-expense::b01), so she deducts it with the standard deduction; the fund's trading loss (box 1) comes off that form's investment income first (usc-26-2025::sec::s163::d-5);
 - its income and expenses are net investment income (usc-26-2025::sec::s1411::c-2).
 
 Forms that file: Form 1040, Schedules B, D, E, 1 and 2, Forms 4952, 6781, 8959 and 8960.
@@ -16,7 +16,7 @@ Documents (made by `generate-docs.ts`): `docs/01-w2-yellow-house-surgical.pdf` a
 
 | Box | Amount | Where it goes |
 | --- | --- | --- |
-| 1 | (4,000) | Schedule E line 28, column (i) |
+| 1 | (4,000) | Schedule E line 28, column (i); Form 4952 line 5, because she does no work in the fund |
 | 5 | 6,000 | Form 1040 line 2b |
 | 6a, 6b | 3,000; 2,000 | Form 1040 lines 3b and 3a |
 | 8 | (1,500) | Schedule D line 5 |
@@ -25,7 +25,7 @@ Documents (made by `generate-docs.ts`): `docs/01-w2-yellow-house-surgical.pdf` a
 | 13 code H | 2,500 | Form 4952 line 1 |
 | 13 code AE | 1,200 | nothing: a deduction "formerly deductible by individuals" that lowers only her basis |
 | 20 code A | 9,000 | Form 4952 line 4a: all of it is boxes 5 and 6a, already there |
-| 20 code B | 1,200 | Form 4952 line 5: all of it is box 13 code AE, so 0 |
+| 20 code B | 1,200 | Form 4952 line 5: all of it is box 13 code AE, so it adds nothing |
 | 20 codes V, AA | STMT | no entry on her return |
 
 ## Hand check
@@ -42,8 +42,8 @@ Documents (made by `generate-docs.ts`): `docs/01-w2-yellow-house-surgical.pdf` a
 | Form 4952 line 4c | 9,000 − 2,000 of qualified dividends | 7,000 |
 | Form 4952 lines 4d, 4e, 4f | the net gain; the net capital gain; the rest | 13,500; 11,000; 2,500 |
 | Form 4952 line 4h | 7,000 + 2,500 + 0 elected | 9,500 |
-| Form 4952 lines 5, 6 | 1,200 − 1,200; 9,500 − 0 | 0; 9,500 |
-| Form 4952 lines 7, 8 | 2,500 is less than 9,500 | 0; 2,500 |
+| Form 4952 lines 5, 6 | the larger of 1,200 − 1,200 and the fund's trading loss in box 1, 4,000 (decision 4952-1); 9,500 − 4,000 | 4,000; 5,500 |
+| Form 4952 lines 7, 8 | 2,500 is less than 5,500 | 0; 2,500 |
 | Schedule E line 28, rows A and B, column (i) | box 1; Form 4952 line 8 | 4,000; 2,500 |
 | Schedule E lines 32, 41 | 0 − 6,500 | (6,500) |
 | Form 1040 line 9 (and 11) | 450,000 + 6,000 + 3,000 + 13,500 − 6,500 | 466,000 |

@@ -8,6 +8,7 @@ import { line1, line4a, line4b, line5 } from "./incomeLines.js";
 import {
   netCapitalGainFromDispositions,
   netGainFromDispositions,
+  netGainWithTrading,
   notHeldForInvestment,
 } from "./lines.js";
 import type { Form4952 } from "./types.js";
@@ -53,8 +54,7 @@ export function register(): void {
       "0.line.4d_net_gain_investment_property": (form, info) => {
         const excluded = notHeldForInvestment(info);
         if (excluded === undefined || "unsupported" in excluded) return excluded;
-        const net = netGainFromDispositions(form, excluded);
-        return net === undefined ? undefined : atLeast(0, net);
+        return netGainWithTrading(netGainFromDispositions(form, excluded), info.k1TradingGains);
       },
       "0.line.4e_smaller_net_gain_or_capital_gain": (form, info) => {
         const line4d = form["0.line.4d_net_gain_investment_property"];

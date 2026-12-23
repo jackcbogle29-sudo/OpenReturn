@@ -7,7 +7,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { INVESTMENT_INTEREST_KEYS as KEYS } from "../../../../src/facts/index.js";
+import {
+  INVESTMENT_INTEREST_KEYS as KEYS,
+  makeInterestFactKey,
+} from "../../../../src/facts/index.js";
 import {
   FUND_HOLDING_KEY,
   FUND_KEY,
@@ -23,6 +26,7 @@ const LINE = {
   interest: "form-4952.0.line.1_investment_interest_paid",
   income: "form-4952.0.line.4a_gross_investment_income",
   netOfDividends: "form-4952.0.line.4c_income_less_qualified_dividends",
+  gains: "form-4952.0.line.4d_net_gain_investment_property",
   expenses: "form-4952.0.line.5_investment_expenses",
   carried: "form-4952.0.line.7_disallowed_interest_carryforward",
   allowed: "form-4952.0.line.8_investment_interest_deduction",
@@ -34,10 +38,10 @@ const LINE = {
 
 const stated = (key: string, amount: number) => fundFact("deductions", key, amount);
 
-/* A $4,000 trading loss, $6,000 of interest and $2,500 of investment interest. */
+/* A $4,000 trading loss, $8,000 of interest and $2,500 of investment interest: line 6 is 4,000. */
 const TRADING = [
   { box: "1", amount: -4000 },
-  { box: "5", amount: 6000 },
+  { box: "5", amount: 8000 },
   { box: "13", code: "H", amount: 2500 },
 ];
 
@@ -86,9 +90,9 @@ describe("a fund that trades, in which the filer does not work", () => {
   it("allows it only up to net investment income", () => {
     const boxes = [...TRADING.slice(0, 2), { box: "13", code: "H", amount: 7000 }];
     const result = fundReturn({ boxes, holding: TRADES });
-    expect(result.value(LINE.rowB)).toBe(6000);
-    expect(result.value(LINE.scheduleE)).toBe(-10000);
-    expect(result.value(LINE.carried)).toBe(1000);
+    expect(result.value(LINE.rowB)).toBe(4000);
+    expect(result.value(LINE.scheduleE)).toBe(-8000);
+    expect(result.value(LINE.carried)).toBe(3000);
   });
 
   it("is a gap when only part of both kinds is allowed: no text says which comes first", () => {
@@ -97,7 +101,7 @@ describe("a fund that trades, in which the filer does not work", () => {
       holding: TRADES,
       facts: [stated(KEYS.expensePaid, 9000)],
     });
-    expect(result.value(LINE.allowed)).toBe(6000);
+    expect(result.value(LINE.allowed)).toBe(4000);
     expect(result.gap(LINE.rowB)).toContain("No instruction says which is allowed first");
     expect(result.gap("schedule-e.1.line.32_total_partnership_s_corp_income")).toContain(
       "No instruction says which is allowed first",
@@ -147,6 +151,116 @@ describe("a fund that trades, in which the filer does not work", () => {
   });
 });
 
+/*
+ * The fund's trade is property held for investment for an owner who does no work in
+ * it (usc-26-2025::sec::s163::d-5, (A)(ii)): its losses are on line 5, its gains on
+ * line 4d (decision 4952-1).
+ */
+describe("a trading fund's own losses and gains, for an owner who does not work in it", () => {
+  const BAD_YEAR = [
+    { box: "1", amount: -38000 },
+    { box: "5", amount: 22000 },
+    { box: "6a", amount: 9000 },
+    { box: "6b", amount: 3500 },
+    { box: "8", amount: -6000 },
+    { box: "9a", amount: -2000 },
+    { box: "11", code: "C", amount: -4000 },
+    { box: "13", code: "H", amount: 31000 },
+    { box: "20", code: "A", amount: 31000 },
+  ];
+
+  it("takes box 1's loss off: no interest is allowed in a bad year", () => {
+    const result = fundReturn({ boxes: BAD_YEAR, holding: TRADES });
+    // Line 4h: 31,000 less 3,500 of qualified dividends; the capital gains net to a loss.
+    expect(result.value(LINE.netOfDividends)).toBe(27500);
+    expect(result.value(LINE.gains)).toBe(0);
+    expect(result.value(LINE.expenses)).toBe(38000);
+    expect(result.value(LINE.allowed)).toBe(0);
+    expect(result.value(LINE.carried)).toBe(31000);
+    // 450,000 + 22,000 + 9,000 - 3,000 - 38,000
+    expect(result.value("form-1040.line.11a")).toBe(440000);
+  });
+
+  it("counts a loss that code B repeats once, and a trading expense of box 13", () => {
+    const repeated = [...BAD_YEAR, { box: "20", code: "B", amount: 38000 }];
+    expect(fundReturn({ boxes: repeated, holding: TRADES }).value(LINE.expenses)).toBe(38000);
+
+    const boxes = [
+      { box: "5", amount: 22000 },
+      { box: "13", code: "ZZ", amount: 15000, kind: "trading" as const },
+      { box: "13", code: "H", amount: 9000 },
+    ];
+    const result = fundReturn({ boxes, holding: TRADES });
+    expect(result.value(LINE.expenses)).toBe(15000);
+    expect(result.value(LINE.allowed)).toBe(7000);
+  });
+
+  it("puts a trading gain on line 4d, once when code A has it too", () => {
+    const boxes = (investmentIncome: number) => [
+      { box: "1", amount: -20000 },
+      { box: "5", amount: 10000 },
+      { box: "11", code: "ZZ", amount: 120000, kind: "trading" as const },
+      { box: "13", code: "H", amount: 31000 },
+      { box: "20", code: "A", amount: investmentIncome },
+    ];
+    for (const investmentIncome of [10000, 130000]) {
+      const result = fundReturn({ boxes: boxes(investmentIncome), holding: TRADES });
+      expect(result.value(LINE.income)).toBe(10000);
+      expect(result.value(LINE.gains)).toBe(120000);
+      expect(result.value(LINE.expenses)).toBe(20000);
+      expect(result.value(LINE.allowed)).toBe(31000);
+      // 450,000 + 10,000 + 120,000 - 20,000 - 31,000
+      expect(result.value("form-1040.line.11a")).toBe(529000);
+    }
+  });
+
+  it("nets a trading gain with a capital loss: line 4d is total gains over total losses", () => {
+    const boxes = [
+      { box: "8", amount: -45000 },
+      { box: "11", code: "ZZ", amount: 50000, kind: "trading" as const },
+      { box: "13", code: "H", amount: 31000 },
+    ];
+    const result = fundReturn({ boxes, holding: TRADES });
+    expect(result.value(LINE.gains)).toBe(5000);
+    expect(result.value(LINE.allowed)).toBe(5000);
+  });
+
+  it("files Form 4952 for the filer's own interest: the loss is an investment expense", () => {
+    const own = [
+      fundFact("investment_income", makeInterestFactKey("lamesa-savings"), {
+        payerName: "Lamesa Savings Bank",
+        box1: 20000,
+      }),
+      stated(KEYS.expensePaid, 5000),
+      stated(KEYS.disallowedCarryover, 0),
+      stated(KEYS.investmentExpenses, 0),
+    ];
+    const loss = [{ box: "1", amount: -38000 }];
+    const facts = [...itemizedFacts(9000), ...own];
+    const result = fundReturn({ boxes: loss, holding: TRADES, facts, decisions: ITEMIZED });
+    expect(result.files("form-4952")).toBe(true);
+    expect(result.value(LINE.allowed)).toBe(0);
+    expect(result.value(LINE.scheduleA)).toBe(0);
+    // An owner who works in the fund, or a passive business: not an investment expense.
+    const working = { tradesFinancialInstruments: true, materiallyParticipated: true };
+    for (const holding of [working, INVESTS]) {
+      const other = fundReturn({ boxes: loss, holding, facts, decisions: ITEMIZED });
+      expect(other.files("form-4952")).toBe(false);
+      expect(other.value(LINE.scheduleA)).toBe(5000);
+    }
+  });
+
+  it("asks whether the filer works in a fund with a trading gain only", () => {
+    const result = fundReturn({
+      boxes: [{ box: "11", code: "ZZ", amount: 50000, kind: "trading" }],
+      holding: { tradesFinancialInstruments: true, materiallyParticipated: undefined },
+      facts: [stated(KEYS.expensePaid, 5000)],
+    });
+    expect(result.missing("form-4952")).toContain(FUND_HOLDING_KEY);
+    expect(result.value(LINE.gains)).toBeUndefined();
+  });
+});
+
 describe("codes A and B: the investment income and expenses the K-1 states", () => {
   const interest = { box: "13", code: "H", amount: 100 };
 
@@ -164,6 +278,41 @@ describe("codes A and B: the investment income and expenses the K-1 states", () 
     });
     expect(result.value(LINE.income)).toBe(9700);
     expect(result.value(LINE.expenses)).toBe(300);
+  });
+
+  it("counts a box 11 gain that code A has too once: on line 4d", () => {
+    const boxes = (investmentIncome: number) => [
+      { box: "1", amount: -4000 },
+      { box: "5", amount: 6000 },
+      { box: "6a", amount: 3000 },
+      { box: "6b", amount: 2000 },
+      { box: "8", amount: -1500 },
+      { box: "9a", amount: 5000 },
+      { box: "11", code: "C", amount: 40000 },
+      { box: "13", code: "H", amount: 60000 },
+      { box: "20", code: "A", amount: investmentIncome },
+    ];
+    for (const investmentIncome of [9000, 49000]) {
+      const result = fundReturn({ boxes: boxes(investmentIncome), holding: TRADES });
+      expect(result.value(LINE.income)).toBe(9000);
+      // 40% of 40,000 less 1,500 is short term; 24,000 and 5,000 are net capital gain, not elected.
+      expect(result.value(LINE.gains)).toBe(43500);
+      // 7,000 + 14,500 less the 4,000 trading loss
+      expect(result.value(LINE.allowed)).toBe(17500);
+      expect(result.value(LINE.carried)).toBe(42500);
+    }
+  });
+
+  it("does the same for a gain that the statement of box 11 code ZZ names", () => {
+    const boxes = [
+      { box: "5", amount: 6000 },
+      { box: "11", code: "ZZ", amount: 8000, kind: "short_term_gain" as const },
+      interest,
+      { box: "20", code: "A", amount: 14500 },
+    ];
+    const result = fundReturn({ boxes, holding: INVESTS });
+    expect(result.value(LINE.income)).toBe(6500);
+    expect(result.value(LINE.gains)).toBe(8000);
   });
 
   it("asks for a statement's amounts only while Form 4952 files", () => {

@@ -61,10 +61,10 @@ export interface WorksheetReturnAmounts {
   installmentNotInPartI?: number;
   /* A Form 6252 amount for the worksheet waits for an answer: the line is blank. */
   installmentWaits?: boolean;
-  /* Worksheet line 5: a K-1 from a partnership or an S corporation. */
+  /* Worksheet line 5: the business assets of a partnership or an S corporation (schedule-d/partIII.ts). */
   partnershipOrSCorporation?: number;
-  /* Worksheet line 11, besides Form 1099-DIV box 2b: a K-1 from an estate or a trust. */
-  estateOrTrust?: number;
+  /* Worksheet line 11, besides Form 1099-DIV box 2b: every other K-1's. */
+  otherK1s?: number;
   /* Worksheet line 14: lines 1 through 4 of the 28% Rate Gain Worksheet, or 0. */
   rate28Gain?: number;
 }
@@ -97,9 +97,7 @@ export function scheduleDLine19FromForm4797(
     installmentSales: amounts.installmentSales ?? 0,
     partnershipOrSCorporation: amounts.partnershipOrSCorporation ?? 0,
     partnershipInterestSale: 0,
-    reportedOnStatements: roundDollars(
-      sum(amounts.dividendUnrecaptured1250, amounts.estateOrTrust),
-    ),
+    reportedOnStatements: roundDollars(sum(amounts.dividendUnrecaptured1250, amounts.otherK1s)),
     notInPartI: amounts.installmentNotInPartI ?? 0,
     rate28Gain: amounts.rate28Gain ?? 0,
     scheduleDLine7Loss: atLeast(0, -line7),

@@ -32,7 +32,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "Depletion from a K-1 needs a CPA.",
   },
   {
-    item: "A distribution of more than the owner's basis, a distribution of property, or the sale of a part of a partnership interest",
+    item: "A distribution of more than the owner's basis, a distribution of property, the sale of a part of a partnership interest, or a gain or loss that is left when a partnership closed",
     say: "You may have a taxable gain on the distribution or the sale. A CPA must figure it.",
   },
   {
@@ -40,7 +40,11 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "Part of the gain on this sale is taxed in another way. The partnership's sale schedule goes to a CPA.",
   },
   {
-    item: "More than one activity: 1065 box 22 or 23, or 1120-S box 18 or 19, is checked",
+    item: "A sold interest with a part of the price paid after 2025",
+    say: "The gain on this sale is taxed as the payments come. A CPA must figure this year's part.",
+  },
+  {
+    item: "More than one activity: 1065 box 23 (but not a publicly traded partnership's) or 1120-S box 19 is checked, or, when a part of the money is not at risk, 1065 box 22 or 1120-S box 18",
     say: "The K-1 covers several businesses. Each needs its own loss limit.",
   },
   {
@@ -48,7 +52,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "Your work in real estate can change how this rental is taxed. A CPA must decide that.",
   },
   {
-    item: "A section 1231 loss (1065 box 10, 1120-S box 9) of a rental, or of a business the owner does not work in",
+    item: "A section 1231 loss (1065 box 10, 1120-S box 9) of a rental, or of a business the owner does not work in, unless the partnership is publicly traded",
   },
   {
     item: "In a business the owner does not work in, on a return with a loss from a rental or another such business: a casualty gain (1065 box 11 code B, 1120-S box 10 code B), canceled debt or an ordinary gain (1065 box 11 codes E, L and R)",
@@ -65,10 +69,6 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "Other deductions in 1065 box 13 codes J, N to P, R, S and V to AD, or 1120-S box 12 codes J, M, O and W to AC",
   },
   {
-    item: "Alternative minimum tax items (1065 box 17, 1120-S box 15)",
-    say: "These items change a second tax calculation, the alternative minimum tax. A CPA must do it.",
-  },
-  {
     item: "Royalties below 0 (1065 box 7, 1120-S box 6)",
   },
   {
@@ -82,7 +82,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "A credit taken back, a bond credit or a transferred credit",
   },
   {
-    item: "A trust or estate: a loss in boxes 5 to 8, an amount in box 9, box 11 code E or F, or box 13 codes C to ZZ, or business income on the section 199A statement",
+    item: "A trust or estate: an amount below 0 in boxes 3 to 8, an amount in box 9, box 11 code E, or box 13 codes C to ZZ",
     say: "This part of a trust's K-1 needs a CPA.",
   },
 ];
@@ -90,7 +90,11 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
 /* The K-1 is on the return, and partsNotHandled has the reason of a line that is not. */
 export const K1_PARTS: ReadonlyArray<K1Part> = [
   {
-    item: "The net investment income statement (1065 box 20 code Y, 1120-S box 17 code U), or a guaranteed payment in 1065 box 4 on Form 8960",
+    item: "An alternative minimum tax item that comes with a statement (1065 box 17 and 1120-S box 15 codes D to F, 1041 box 12 codes G to I), or a large one (codes A to C) of a business whose loss was held back",
+    say: "Your income is complete. This item changes a second tax calculation, the alternative minimum tax. A CPA must do it.",
+  },
+  {
+    item: "The 3.8% tax on investment income (Form 8960): the net investment income statement (1065 box 20 code Y, 1120-S box 17 code U), or a payment for your services in 1065 box 4a with nothing in box 14 code A, or one that only box 4c shows",
     say: "Your income is complete. The 3.8% tax needs a CPA.",
   },
   {
@@ -104,10 +108,6 @@ export const K1_PARTS: ReadonlyArray<K1Part> = [
   {
     item: "Business income on a trust's or an estate's section 199A statement",
     say: "The deduction for this business income needs a CPA.",
-  },
-  {
-    item: "Alternative minimum tax items (1041 box 12 codes G to I)",
-    say: "These items change a second tax calculation, the alternative minimum tax. A CPA must do it.",
   },
   {
     item: "A credit in 1065 box 15 or 1120-S box 13 that has a form of its own (codes E to G, AY and BC)",
@@ -129,6 +129,10 @@ export const K1_PARTS: ReadonlyArray<K1Part> = [
 
 /* Nothing on file tells the tools: Cade looks for it on the paper. */
 export const K1_UNNAMED: ReadonlyArray<K1Part> = [
+  {
+    item: "Rental or business income of a trust or an estate (1041 boxes 6 to 8), on a return with a loss from a rental or a limited partnership that is held back",
+    say: "The trust's income does not use up your held-back losses this year, because the IRS has not said how it would. The losses carry to 2026.",
+  },
   {
     item: "Income the K-1 reports for another state",
     say: "This K-1 reports income in other states. They may want their own return.",

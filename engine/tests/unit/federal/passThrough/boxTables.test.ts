@@ -131,7 +131,10 @@ describe("no row printed STMT with no amount is read as 0", () => {
     // Forms 8960 and 4952 name or ask for a partnership's or an S corporation's own.
     const statementOnly = ["form_8960_line_7", "form_4952_line_4a", "form_4952_line_5"];
     const onItsForm = form !== "1041" && statementOnly.includes(route ?? "");
-    expect(onItsForm || NOT_READ.includes(route ?? "")).toBe(true);
+    // AMT codes D, E and F are a gap on Form 6251 whatever the amount (6251/k1AmtItems.ts).
+    const amtStatement =
+      form !== "1041" && route === "form_6251" && "DEF".includes(row.code ?? "none");
+    expect(onItsForm || amtStatement || NOT_READ.includes(route ?? "")).toBe(true);
   });
 });
 
@@ -225,6 +228,7 @@ describe("the box tables", () => {
       "1120-S box 12 code I (royalty_deduction)",
       "1120-S box 13 code H (undistributed_capital_gains_credit)",
       "1120-S box 13 code O (backup_withholding)",
+      ..."ABCDEF".split("").map((code) => `1120-S box 15 code ${code} (amt_item)`),
       "1120-S box 16 code A (tax_exempt_interest)",
       "1120-S box 16 code B (other_tax_exempt_income)",
       "1120-S box 16 code C (nondeductible_expenses)",
@@ -281,6 +285,7 @@ describe("the box tables", () => {
       "1065 box 14 code C (gross_nonfarm_income)",
       "1065 box 15 code H (undistributed_capital_gains_credit)",
       "1065 box 15 code O (backup_withholding)",
+      ..."ABCDEF".split("").map((code) => `1065 box 17 code ${code} (amt_item)`),
       "1065 box 18 code A (tax_exempt_interest)",
       "1065 box 18 code B (other_tax_exempt_income)",
       "1065 box 18 code C (nondeductible_expenses)",
@@ -325,6 +330,7 @@ describe("the box tables", () => {
       "1041 box 11 code B (termination_deduction)",
       "1041 box 11 code C (short_term_loss_carryover)",
       "1041 box 11 code D (long_term_loss_carryover)",
+      "1041 box 11 code F (amt_item)",
       ..."ABCDEFGHIJ".split("").map((code) => `1041 box 12 code ${code} (amt_item)`),
       "1041 box 13 code A (estimated_tax_payment)",
       "1041 box 13 code B (backup_withholding)",

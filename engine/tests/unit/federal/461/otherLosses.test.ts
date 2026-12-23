@@ -135,19 +135,41 @@ describe("a rental's prior-year unallowed loss", () => {
 });
 
 describe("the investment interest of a fund that trades", () => {
-  /* A $200,000 trading loss, and interest that $150,000 of interest income covers: $37,000 over the threshold. */
-  const boxes = (interest: number) => [
-    { box: "5", amount: 150000 },
-    { box: "11", code: "ZZ", amount: -200000, kind: "trading" as const },
+  /*
+   * $400,000 of interest income and a trading loss, which Form 4952 line 5 takes off
+   * it first (decision 4952-1): with a $200,000 loss, line 6 is 200,000, so all
+   * $150,000 of the interest is allowed.
+   */
+  const boxes = (loss: number, interest: number) => [
+    { box: "5", amount: 400000 },
+    { box: "11", code: "ZZ", amount: -loss, kind: "trading" as const },
     { box: "13", code: "H", amount: interest },
   ];
   const holding = { ...TRADES, partnershipBasisAtStart: 400000 };
 
   it("counts with the trading loss toward the threshold", () => {
-    const run = fundReturn({ boxes: boxes(150000), holding });
+    const run = fundReturn({ boxes: boxes(200000, 150000), holding });
+    expect(run.value("form-4952.0.line.6_net_investment_income")).toBe(200000);
     expect(run.value("schedule-1.0.line.5")).toBe(-350000);
+    // 350,000 less the 313,000 threshold
     expect(run.value("form-461.0.line.16_excess_business_loss")).toBe(-37000);
     expect(run.value("schedule-1.0.line.8p")).toBe(37000);
+  });
+
+  it("does not count interest that the trading loss leaves no income for", () => {
+    const [, loss, interest] = boxes(200000, 150000);
+    const run = fundReturn({ boxes: [{ box: "5", amount: 150000 }, loss!, interest!], holding });
+    // 150,000 of interest income less the 200,000 loss: line 6 is 0, so the interest carries.
+    expect(run.value("form-4952.0.line.8_investment_interest_deduction")).toBe(0);
+    expect(run.value("form-4952.0.line.7_disallowed_interest_carryforward")).toBe(150000);
+    expect(run.value("schedule-1.0.line.5")).toBe(-200000);
+    expect(run.value("schedule-1.0.line.8p")).toBeUndefined();
+  });
+
+  /* 100,000 of trading loss alone stays under $156,500 on line 5; the $120,000 of interest passes it. */
+  it("files the form when only the interest takes line 5 over its limit", () => {
+    expect(fundReturn({ boxes: boxes(100000, 120000), holding }).files("form-461")).toBe(true);
+    expect(fundReturn({ boxes: boxes(100000, 50000), holding }).files("form-461")).toBe(false);
   });
 
   it("files nothing more when the losses stay small", () => {

@@ -18,7 +18,7 @@ export interface Form3526FilingInfo
     InterestSplitInfo,
     Pick<
       Form4952FilingInfo,
-      "investmentInterestPaid" | "investmentExpenses" | "k1InvestmentExpenses"
+      "investmentInterestPaid" | "investmentExpenses" | "k1InvestmentExpenses" | "k1TradingGains"
     > {
   /** Line 1 when California's amount is not the federal one (investment_interest.ca_expense_paid). */
   caInvestmentInterestPaid?: number;

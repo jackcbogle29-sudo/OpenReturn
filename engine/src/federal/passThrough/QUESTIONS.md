@@ -398,9 +398,9 @@ Each question has its source and the default the code uses now.
     A trust's Part III income counts, both columns, and the gain on an interest
     sold at an overall gain does not (item 43).
 39. **K-1 items with no route.** A partnership's box 12 goes on Form 4562. Box 11
-    codes D, F, I to K, M to Q and S, box 13 codes J and M to AD, box 17 and the
+    codes D, F, I to K, M to Q and S, box 13 codes J and M to AD and the
     rest of box 20 stay unrouted: each is a named gap on Schedule E line 41, as
-    the business-tax depth rule asks. An S corporation's boxes 11 and 15 and the
+    the business-tax depth rule asks. An S corporation's box 11 and the
     rest of 10, 12 and 17 are the same.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
     loss goes on one line; "each related item ... (including items of income
@@ -534,9 +534,12 @@ Each question has its source and the default the code uses now.
     line 4a on their own ("Include investment income reported to you on
     Schedule K-1", same block). Default: code E is read as the total, so only
     the part above those boxes is added, and a smaller code E takes nothing
-    off. A trustee who prints only the income that is in no other box makes
-    line 4a too low by that income; the investment interest left over carries
-    to 2026. FTB 3526 line 4a follows the same rule with the federal amount:
+    off. A trustee may also put the trust's gains in code E, or its income from
+    boxes 6 to 8, and line 4a takes neither ("Don't include on line 4a any net
+    gain", ::b02): each of them above 0 comes off code E too (decision
+    passThrough-6). A trustee who prints only the income that is in no other box
+    makes line 4a too low by that income; the investment interest left over
+    carries to 2026. FTB 3526 line 4a follows the same rule with the federal amount:
     the instructions for Schedule K-1 (541) name no line for it.
 50. **"ES payment claimed" (box 13 code A).** Schedule E's instructions: "enter
     'ES payment claimed' and the amount on the dotted line next to line 37"

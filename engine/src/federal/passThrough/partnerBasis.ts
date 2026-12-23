@@ -404,8 +404,34 @@ function propertyBasisTaken(entity: PassThroughEntity, forms: Form7217Figures[])
   return sum(...bases);
 }
 
+/*
+ * The worksheet from a basis of 0 at the start, when the owner has not stated theirs
+ * and this year's income alone covers every loss, deduction and distribution: "Basis
+ * can't be less than zero" (irs-1065k1-inst-2025::sec::line-1::b01), so the true
+ * number changes no line. Undefined when it could: also for an interest sold this
+ * year, or property distributed, whose gain or basis reads the number itself.
+ */
+export function basisFromZero(entity: PassThroughEntity): PartnerBasisOutcome | undefined {
+  const { holding } = entity;
+  if (holding?.partnershipBasisAtStart !== undefined || holding?.disposedOfEntirely === true) {
+    return undefined;
+  }
+  if (distributionsOf(entity).length > 0) return undefined;
+  const atZero = { ...entity, holding: { ...holding, partnershipBasisAtStart: 0 } };
+  const outcome = worksheet(atZero);
+  if (outcome.kind !== "figured") return undefined;
+  const { figures } = outcome;
+  const covers =
+    figures.rows.every((row) => row.carriedOut === 0) &&
+    partnerBasisGaps(atZero, figures).length === 0;
+  return covers ? outcome : undefined;
+}
+
 /* The worksheet for one partnership K-1: every line, or why it waits or cannot be figured. */
-export function figurePartnerBasis(entity: PassThroughEntity): PartnerBasisOutcome {
+export const figurePartnerBasis = (entity: PassThroughEntity): PartnerBasisOutcome =>
+  basisFromZero(entity) ?? worksheet(entity);
+
+function worksheet(entity: PassThroughEntity): PartnerBasisOutcome {
   const inputs = worksheetInputs(entity);
   if (inputs.kind !== "inputs") return inputs;
   const distributions = partnerDistributions(entity);

@@ -44,6 +44,15 @@ const TRUST_ONLY: ReadonlyArray<Route> = [
 const readsAmount = (form: K1Form, route: Route) =>
   TRUST_ONLY.includes(route) ? form === "1041" : !NO_AMOUNT_READ.includes(route);
 
+/* AMT items that are a gap on Form 6251 whatever their amount: codes D, E and F (6251/k1AmtItems.ts). */
+const AMT_STATEMENT_ITEMS = [
+  "oil_gas_geothermal_gross_income",
+  "oil_gas_geothermal_deductions",
+  "other",
+];
+const isAmtStatementItem = ({ type, detail }: PassThroughItem) =>
+  type === "amt_item" && AMT_STATEMENT_ITEMS.includes(detail ?? "");
+
 /*
  * An item with no amount whose line needs one: "enter 'STMT' in the dollar
  * amount entry space to indicate the information is provided on an attached
@@ -55,7 +64,12 @@ const readsAmount = (form: K1Form, route: Route) =>
  */
 export function amountMissing(form: K1Form, item: PassThroughItem): boolean {
   const route = routeOf(form, item.type);
-  return item.amount === undefined && route !== undefined && readsAmount(form, route);
+  return (
+    item.amount === undefined &&
+    route !== undefined &&
+    readsAmount(form, route) &&
+    !isAmtStatementItem(item)
+  );
 }
 
 /*

@@ -78,7 +78,7 @@ export function register(): void {
        * net gain with California's differences (dispositions.ts), a net loss as 0.
        */
       "0.line.4b_net_gain_investment_property": (form, info) =>
-        californiaNetGain(form, info.caCapitalDifference),
+        californiaNetGain(form, info.caCapitalDifference, info.k1TradingGains),
       /*
        * ca-3526-inst-2025::sec::line-4c::b01: "the excess of your net long-term
        * capital gain over net short-term capital loss", capped at line 4b as
