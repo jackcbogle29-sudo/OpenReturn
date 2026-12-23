@@ -134,7 +134,7 @@ describe("changes from last year", () => {
 
     const stopped = await generate();
     expect(stopped).toMatchObject({ status: "last_year_questions", documents: [], url: "" });
-    expect(stopped.lastYearQuestions.map(({ ids }) => ids)).toEqual([[ESTIMATED], [K1]]);
+    expect(stopped.lastYearQuestions.map(({ ids }) => ids)).toEqual([[K1], [ESTIMATED]]);
     const summary = await call<{ yearOverYear: { questions: unknown } }>(getPriorYearSummary, {
       year: YEAR,
     });
