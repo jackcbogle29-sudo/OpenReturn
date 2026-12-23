@@ -8,6 +8,7 @@ import {
   ADJUSTMENT_KEYS,
   AMT_ADJUSTMENT_KEYS,
   AMT_KEYS,
+  BOND_PREMIUM_ELECTION_KEY,
   CAPITAL_LOSS_CARRYOVER_KEYS,
   CARRYOVER_FILING_STATUS_CHANGED_KEY,
   CA_EITC_KEYS,
@@ -33,12 +34,14 @@ import {
   ITEMIZED_OTHER_KEYS,
   MORTGAGE_KEYS,
   NET_INVESTMENT_INCOME_KEYS,
+  OID_AS_PRINTED_KEY,
   OTHER_INCOME_KEYS,
   PREMIUM_TAX_CREDIT_KEYS,
   PRIOR_YEAR_KEYS,
   RENTAL_KEYS,
   SPOUSE_KEYS,
   STUDENT_LOAN_KEYS,
+  caScheduleCaAdditionKey,
   isBusinessFactKey,
   isCasualtyEventFactKey,
   isDependentCareProviderFactKey,
@@ -63,6 +66,7 @@ import {
   isMiscIncomeFact,
   isNondividendDistributionFactKey,
   isNonemployeeCompensationFactKey,
+  isOidFactKey,
   isPaymentTransactionsFactKey,
   isPlanDistributionAnswerKey,
   isRealEstateSaleFactKey,
@@ -103,6 +107,8 @@ const DOCUMENT_FACTS = [
   isHouseholdEmployeeFact,
   isEnergyInvoiceFact,
   isDependentFact,
+  // A Form 1099-OID, and the OID to report for its bond (makeTaxableOidKey).
+  (fact: TaxFactRow) => isOidFactKey(fact.key.replace(/\.taxable_oid$/, "")),
   (fact: TaxFactRow) => isGamblingWinningsFactKey(fact.key),
   (fact: TaxFactRow) => isPaymentTransactionsFactKey(fact.key),
   (fact: TaxFactRow) => isNonemployeeCompensationFactKey(fact.key),
@@ -138,6 +144,9 @@ const DOCUMENT_FACTS = [
 /* support.test.ts fails when a resolver reads a key that is missing here. */
 export const SIMPLE_FACT_KEYS = new Set<string>([
   CARRYOVER_FILING_STATUS_CHANGED_KEY,
+  OID_AS_PRINTED_KEY,
+  BOND_PREMIUM_ELECTION_KEY,
+  caScheduleCaAdditionKey("2b"),
   ...Object.values(HSA_COVERAGE_KEYS),
   ...Object.values(CA_HSA_EARNINGS_KEYS),
   ...Object.values(PRIOR_YEAR_KEYS),
@@ -252,7 +261,7 @@ const OUT_OF_SCOPE: { key: string; supported: (v: unknown) => boolean; detail: s
 export function maskKey(key: string): string {
   return key
     .replace(/^(account|employer|payer)\.[^.]+/, "$1.<name>")
-    .replace(/\.trades\.[^.]+/, ".trades.<id>")
+    .replace(/\.(trades|oid)\.[^.]+/, ".$1.<id>")
     .replace(/^decisions\.trade\.[^.]+/, "decisions.trade.<id>");
 }
 
