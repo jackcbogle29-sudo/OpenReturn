@@ -58,7 +58,8 @@ layers, and each layer reads only the one before it.
    puts each passive activity of a partnership or an S corporation K-1 on
    Form 8582 Part IV or V with the return's rentals and allows what Part VIII
    allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes
-   their rows, `passive.ts` allows the losses. The stages read a
+   their rows, `passive.ts` allows the losses. A publicly traded partnership is
+   never on the form and is limited alone (`publiclyTraded.ts`). The stages read a
    `LimitContext` besides the items: the filing status, the return's other
    business losses, Form 8582's rows for the return's rentals and the least
    that Form 8582 line 6 can be (`8582/magiFloor.ts`), all from the facts
@@ -316,6 +317,27 @@ waits while one is missing (`state/ca/k1California.ts`).
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
 
+## What the publicly traded partnership step handles
+
+- Each partnership whose K-1 has item D checked is one pool: this year's passive
+  items, the gain on a sale of all its units and its carried passive losses
+  (`publiclyTraded.ts`, `passive.ts`). It is not on Form 8582 and no other
+  activity's income frees its loss. No answer about active participation or the
+  source of its net income is asked.
+- Overall gain: every loss is allowed, column (g); the net gain portion of the
+  Schedule E income is nonpassive, column (k), and the rest column (h). Overall
+  loss: allowed up to the same partnership's income, the rest carried, shared
+  among its activities as Form 8582 Parts VII and VIII do. All units sold at an
+  overall loss: every loss is released.
+- Readers: Form 8582 line 6 counts the net gain wherever it is reported; Form
+  4952 and FTB 3526 line 4a take the column (k) part (`ptpInvestmentIncome.ts`);
+  Form 8960 keeps it in net investment income. Form 8995 line 6 takes no
+  qualified PTP loss while all of the loss is held back, and line 7 (Form 8995-A
+  line 29) the qualified part of a carried one allowed now
+  (`carriedPassiveQualifiedBusinessLoss`).
+- Gaps: a qualified PTP amount next to a loss held back in part; a California
+  return with a PTP that has a loss or a carried loss (FTB 3801).
+
 ## What the next steps add
 
 - **The rest of Schedule K-3** (`otherParts`), foreign capital gains first.
@@ -324,7 +346,7 @@ waits while one is missing (`state/ca/k1California.ts`).
   (QUESTIONS.md item 33).
 - **The other partnership items**: box 7 royalties (Schedule E Part I), boxes 10 to 12 (Form 4797 and
   Form 4562), box 15 codes H, AP to AU and ZZ, box 17 (Form 6251), box 20 codes A and B (Form
-  4952), a publicly traded partnership, and a partial sale.
+  4952), and a partial sale.
 
 ## What the at-risk step handles
 

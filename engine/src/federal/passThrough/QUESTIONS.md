@@ -367,7 +367,7 @@ Each question has its source and the default the code uses now.
     with net income is a gap, and so is a gain or loss on the sale of an
     interest with two, which belongs in part to each
     (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). A publicly traded partnership is figured
-    apart from Form 8582 (::b10): unsupported. Only box 1, 2 and 3 items can be
+    apart from Form 8582 (::b10, item 48). Only box 1, 2 and 3 items can be
     in the activity; another passive item (box 10, 11, 12 or 13) is
     unsupported. A carried passive loss of a business the owner now works in (a
     former passive activity) is unsupported.
@@ -554,3 +554,19 @@ Each question has its source and the default the code uses now.
     itemized deductions, which are not in code B
     (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01); the
     taxpayer states California's with the other Part II amounts.
+48. **A publicly traded partnership (PTP).** Its items are limited alone
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b10 to ::b14).
+    Own readings:
+    - The net gain portion is "nonpassive income" on "the form or schedule you
+      normally use" (::b11), and the text does not say which form's income it
+      comes from when Schedule E and Schedule D both have some. Default: from
+      Schedule E first, up to its income. Dollars: none in AGI or in Form 8582
+      line 6; Form 4952 line 4a or line 4d can differ.
+    - "To the left of the entry space, enter 'From PTP'" (::b11): Schedule E has
+      no field for it, so nothing prints. Dollars: no.
+    - No worksheet prints the loss carried to next year: Form 8582 is not filed
+      for a PTP, and "To allocate and keep a record of the unallowed losses, use
+      Form 8582, Parts VII, VIII, and IX" (::b13) is for the owner's records.
+      The passive stage has the amount. To do: show it to the owner.
+    - The owner is asked whether they materially participated, as for any
+      partnership: a holder of units does not, but no box says so.

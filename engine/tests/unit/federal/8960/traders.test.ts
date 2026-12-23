@@ -186,10 +186,11 @@ function receipt(
     holdingKey: "k1_holding.p1",
     form: "1065",
     name: "Partners LP",
+    k1: { form: "1065", entityName: "Partners LP", entityEin: "00-0008960", boxes: [] },
     holding,
     items: entityItems,
     priorYearItems: [],
-  } as unknown as PassThroughEntity;
+  } as PassThroughEntity;
   return { kind: "received", items: entityItems.map((item) => ({ entity, item })) };
 }
 

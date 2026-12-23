@@ -10,6 +10,7 @@ None. No two official texts disagree on the name line, line 29, line 30 or line 
 
 - Source: the 2025 Form 8995-A instructions have no section for line 29. The form face prints "Qualified REIT dividends and PTP (loss) carryforward from prior years" (`irs-8995a-face-2025::sec::face-part-iv::b01`).
 - Default: the line takes the stated fact `qbi.reit_ptp_loss_carryforward`. Its meaning comes from the matching Form 8995 line 7: "Include here the qualified portion of PTP (loss) carryforward allowed in calculating taxable income in the current year" (`irs-8995-inst-2025::sec::line-7::b01`), and last year's Form 8995-A line 40 or Form 8995 line 17.
+- A PTP with a K-1 on the return adds its own part from the K-1's holding (`federal/8995/QUESTIONS.md`).
 - Dollars: none. The fact is one amount that the taxpayer states.
 
 ### Line 29 is optional (done)
