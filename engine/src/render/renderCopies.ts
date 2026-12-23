@@ -48,6 +48,7 @@ export async function renderFormCopies(opts: {
 
   const merged = await PDFDocument.create();
   const warnings = [...first.warnings];
+  let copies = 1;
   await appendPages(merged, first.pdfBytes);
   for (let i = 1; i < count; i++) {
     const copyCtx = { ...ctx, filingInfo: spec.copies.select(ctx.filingInfo, i) };
@@ -57,18 +58,37 @@ export async function renderFormCopies(opts: {
       catalog,
       sharedFrom(spec.formId, opts.forms),
     );
-    const filled = await fillFromCatalog({ blankPdfBytes, form: copyForm, catalog });
+    const { printed, pages } = laterCopyOf(copyForm, spec.copies, catalog);
+    if (pages?.length === 0) continue;
+    const filled = await fillFromCatalog({ blankPdfBytes, form: printed, catalog });
     warnings.push(...filled.warnings.map((warning) => `copy ${i + 1}: ${warning}`));
-    const { laterCopyPages } = spec.copies;
-    const pages =
-      typeof laterCopyPages === "function" ? laterCopyPages(ctx.filingInfo, i) : laterCopyPages;
     await appendPages(merged, filled.pdfBytes, pages);
+    copies += 1;
   }
   return {
     pdfBytes: Buffer.from(await merged.save()),
     rendered: first.rendered,
     warnings,
-    copies: count,
+    copies,
+  };
+}
+
+/* What a later copy prints, and the pages it appends: every page when undefined (formSpec.ts). */
+function laterCopyOf(
+  copyForm: EvaluatedForm<AnyFormField>,
+  { laterCopyLines, laterCopyPages }: NonNullable<FormSpec["copies"]>,
+  catalog: Catalog,
+): { printed: EvaluatedForm<AnyFormField>; pages?: readonly number[] } {
+  if (!laterCopyLines) return { printed: copyForm, pages: laterCopyPages };
+  const isHeader = (fieldId: string) => fieldId.includes(".header.");
+  const headers = copyForm.fields.filter(({ fieldId }) => isHeader(fieldId));
+  const lines = copyForm.fields.filter(
+    ({ fieldId }) => !isHeader(fieldId) && laterCopyLines(fieldId),
+  );
+  const printing = lines.filter(({ result }) => result.ok && (result.value ?? false) !== false);
+  return {
+    printed: { ...copyForm, fields: [...headers, ...lines] },
+    pages: printing.flatMap(({ fieldId }) => catalog.getField(fieldId)?.position?.page ?? []),
   };
 }
 
