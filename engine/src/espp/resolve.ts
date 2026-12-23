@@ -18,7 +18,7 @@ import {
 } from "../facts/index.js";
 import { printedDateIso } from "../federal/8949/term.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../incomeInDollars.js";
-import { sum } from "../money.js";
+import { formatDollars, sum } from "../money.js";
 import { ordinaryIncome, paidFor, type EsppLot } from "./lot.js";
 import {
   fitsDates,
@@ -166,6 +166,12 @@ function figuresOf(links: readonly Link[]): SaleFigures {
   return { key: sale.key, correctBasis, income };
 }
 
+/* An employer can figure the income from prices with other decimals than the form prints. */
+const W2_EXCESS_TOLERANCE = 0.01;
+
+const w2ExcessGap = (inW2: number, total: number): string =>
+  `The W-2 is said to hold $${formatDollars(inW2)} of income from employee stock purchase plan shares, and the recorded sales make $${formatDollars(total)}. A sale or a Form 3922 is missing, the amount is something else (what was paid into the plan), or the W-2 needs a correction (Form W-2c) that a CPA should see.`;
+
 /*
  * What no W-2 holds of the year's plan income. "Your employer or former employer
  * should report the ordinary income to you as wages in box 1 of Form W-2"
@@ -182,16 +188,19 @@ function figuresOf(links: readonly Link[]): SaleFigures {
  *
  * DECISION (2026-12-23, by the author, espp-5): one stated amount for each
  * employer, not for each sale: a W-2 and a pay stub show one total. More than the
- * recorded sales make is an answer that does not fit: a sale is missing, or the
- * amount is something else (what the employee paid into the plan).
+ * recorded sales make is asked again, and the line says why: a sale is missing, or
+ * the amount is something else (what the employee paid into the plan). When it is
+ * right, the employer figured more than the sales make (it may not know the price
+ * of a sale), and only a corrected W-2 lowers line 1a.
  */
 function incomeOutsideW2s(
   purchases: readonly EsppPurchase[],
   sales: readonly SaleFigures[],
   valueOf: ValueOf,
-): { unreportedIncome: number; missing: string[] } {
+): { unreportedIncome: number; missing: string[]; incomeGap?: string } {
   const missing: string[] = [];
   const unreported: number[] = [];
+  const gaps: string[] = [];
   const lots = sales.flatMap((sale) => sale.income);
   for (const slug of new Set(purchases.map((purchase) => purchase.employerSlug))) {
     const own = lots.filter((lot) => lot.employerSlug === slug);
@@ -200,10 +209,17 @@ function incomeOutsideW2s(
     const key = makeEsppIncomeInW2FactKey(slug);
     const value = valueOf(key);
     const inW2 = typeof value === "number" && value >= 0 ? value : undefined;
-    if (inW2 === undefined ? total > 0 : inW2 > total + tolerance) missing.push(key);
-    else if (inW2 !== undefined && !near(inW2, total, tolerance)) unreported.push(total - inW2);
+    if (inW2 === undefined) {
+      if (total > 0) missing.push(key);
+    } else if (inW2 > total + Math.max(tolerance, total * W2_EXCESS_TOLERANCE)) {
+      missing.push(key);
+      gaps.push(w2ExcessGap(inW2, total));
+    } else if (inW2 === 0 || total - inW2 > tolerance) {
+      /* A 0 says that the W-2 holds none of it, so all of it is left, however small. */
+      unreported.push(total - inW2);
+    }
   }
-  return { unreportedIncome: sum(...unreported), missing };
+  return { unreportedIncome: sum(...unreported), missing, incomeGap: gaps[0] };
 }
 
 export function resolveEspp(facts: readonly FactRow[]): EsppResult {
@@ -228,5 +244,6 @@ export function resolveEspp(facts: readonly FactRow[]): EsppResult {
     return { ...none, correctBases, incomeGap, incomeWaits: waitsForRate, missing: [] };
   }
   const outside = incomeOutsideW2s(purchases, sales, valueOf);
-  return { correctBases, ...outside, incomeWaits: outside.missing.length > 0 };
+  const incomeWaits = outside.incomeGap === undefined && outside.missing.length > 0;
+  return { correctBases, ...outside, incomeWaits };
 }

@@ -194,10 +194,35 @@ describe("income in no W-2 (espp-2, espp-5)", () => {
     expect(both(inW2(8046.5)).unreportedIncome).toBe(0);
   });
 
-  it("more in the W-2 than the sales make is asked again", () => {
-    expect(both(inW2(9000))).toMatchObject({ missing: [IN_W2], incomeWaits: true });
-    const unsold = [purchase(JUNE_KEY, JUNE), answer(JUNE_KEY, {}), inW2(500)];
-    expect(resolveEspp(unsold).missing).toEqual([IN_W2]);
+  it("more in the W-2 than the sales make is asked again, and the gap names both amounts", () => {
+    const more = both(inW2(9000));
+    expect(more).toMatchObject({ missing: [IN_W2], incomeWaits: false, unreportedIncome: 0 });
+    expect(more.incomeGap).toContain("$9,000 of income");
+    expect(more.incomeGap).toContain("the recorded sales make $8,050");
+    /* The basis does not wait for the W-2. */
+    expect(more.correctBases.get(tradeKey("september"))).toBe(13470);
+
+    const unsold = resolveEspp([purchase(JUNE_KEY, JUNE), answer(JUNE_KEY, {}), inW2(500)]);
+    expect(unsold.missing).toEqual([IN_W2]);
+    expect(unsold.incomeGap).toContain("the recorded sales make $0");
+  });
+
+  it("takes a W-2 amount up to 1% over the forms as the same income", () => {
+    /* 1% of $8,050 is $80.50. */
+    expect(both(inW2(8130))).toMatchObject({ missing: [], unreportedIncome: 0 });
+    expect(both(inW2(8131)).missing).toEqual([IN_W2]);
+    /* Under the forms, only rounded prices are the same: the rest is income. */
+    expect(both(inW2(8000)).unreportedIncome).toBe(50);
+  });
+
+  it("an answer of 0 leaves the whole income, however small", () => {
+    const smallGain = june({
+      form: { box6: 3000 },
+      sale: { quantity: 3000, costBasis: 112200, proceeds: 112225 },
+      answer: sold("september", 3000),
+    });
+    expect(smallGain).toMatchObject({ missing: [], unreportedIncome: 25 });
+    expect(smallGain.correctBases.get(tradeKey("september"))).toBe(112225);
   });
 
   it("two employers, each with its own W-2", () => {

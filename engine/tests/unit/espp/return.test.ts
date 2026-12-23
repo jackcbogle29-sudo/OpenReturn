@@ -85,6 +85,13 @@ describe("Schedule 1 line 8k", () => {
     );
   });
 
+  it("is a gap that names both amounts when the W-2 holds more, and the W-2 is asked again", () => {
+    const run = evaluate({ [IN_W2]: 9000 });
+    expect(run.pending).toEqual([IN_W2]);
+    expect(String(run.line(LINE_8K))).toMatch(/^gap: .*\$9,000 .*\$8,050/);
+    expect([LINE_10, AGI].map(run.line)).toEqual([undefined, undefined]);
+  });
+
   it("is a gap for shares given away, and no line after it prints an amount", () => {
     const run = evaluate({ [JUNE_2023]: { sales: [], otherDisposition: true } });
     /* The September sale has no form then: the answer does not fit. */
