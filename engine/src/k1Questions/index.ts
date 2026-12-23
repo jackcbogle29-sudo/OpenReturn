@@ -76,7 +76,8 @@ const textOf = (rule: QuestionRule | undefined, k1: K1Case) =>
 /*
  * A wait that no rule above explains: a form reads an answer for a reason the
  * rules do not know (a K-1 whose only amount is a distribution waits for the
- * participation answer; Form 4952 waits for a STMT in box 20 code A). The answers a form can still lack are asked in turn.
+ * participation answer; Form 4952 waits for a STMT in box 20 code A). The
+ * answers a form can still lack are asked in turn.
  */
 const LAST_RESORT: ReadonlyArray<QuestionRule> = [
   ofPaper(

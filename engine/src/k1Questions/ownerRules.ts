@@ -69,7 +69,11 @@ const participationMatters = (k1: K1Case) =>
     credits(k1).some((credit) => credit.rental !== true) ||
     (k1.holding.tradesFinancialInstruments === true && has(k1, "investment_interest_expense")));
 
-/* irs-1065k1-inst-2025::sec::passive-activity-limitations::b05 and b06; a limited partner has tests 1, 5 and 6 (b07). */
+/*
+ * Tests 1 to 6 (irs-1065k1-inst-2025::sec::passive-activity-limitations::b05, ::b06);
+ * a limited partner has tests 1, 5 and 6 (::b06), and a spouse's work counts (::b07).
+ * Test 7, all the facts and circumstances, is a judgment for a CPA.
+ */
 const PARTICIPATION =
   "Did you do real work in this business in 2025? Any one of these is a yes: (1) more than 500 hours; (2) nearly all of the work that anybody did; (3) more than 100 hours, and nobody did more; (4) more than 100 hours, and more than 500 over all of your businesses like that; (5) a yes in any 5 of the 10 years before; (6) for a service business such as health, law or consulting, a yes in any 3 earlier years. If you are married, your spouse's hours count too. Time as an investor, such as reading reports, does not count.";
 const LIMITED_PARTNER = " If you are a limited partner, only (1), (5) and (6) count.";
