@@ -153,11 +153,6 @@ describe("what last year's return carries over", () => {
       "The 2024 return was joint and one of the two is not on this one, so the lines are not compared.",
     );
     expect(asked(years("Alex"))).toEqual([]);
-    /* An answer about one amount holds when another is asked for later. */
-    const notSure = { outcome: "not_sure", prior: null, current: null };
-    expect(
-      asked(years("Dana", [["other", "year_over_year.household.joint_split", notSure]])),
-    ).toEqual([]);
   });
 
   it("does not trust a list of payers that adds up to more than its line, and skips a row with no name", () => {

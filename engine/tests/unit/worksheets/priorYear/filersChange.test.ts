@@ -289,7 +289,10 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
   });
 
   it("uses the 2024 tax whole after an answer that gives no share", () => {
-    const answer = stated("year_over_year.household.joint_split", { outcome: "not_sure" });
+    const answer = stated("year_over_year.household.joint_split", {
+      outcome: "not_sure",
+      keys: waiting,
+    });
     const scenario = evaluate("single", { facts: [answer] });
     expect(pendingFacts(scenario)).toEqual([]);
     expect(scenario.jointAmountsToDivide).toEqual([]);

@@ -8,10 +8,11 @@ export {
   filersChange,
   filersOf,
   formerSpouse,
+  hasNewSpouse,
   isAnotherPersons,
+  isSamePerson,
   isSplit,
   marksOf,
-  isSamePerson,
 } from "./filers.js";
 export { computePriorYearFederalTax, type PriorYearFederalTaxResult } from "./form2210PriorTax.js";
 export { computePriorYearCaTax, type PriorYearCaTaxResult } from "./ftb5805PriorTax.js";

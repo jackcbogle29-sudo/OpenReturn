@@ -7,6 +7,7 @@ import {
   FOREIGN_TAX_CARRYOVER_CATEGORY,
   FOREIGN_TAX_CARRYOVER_KEYS,
   INVESTMENT_INTEREST_KEYS,
+  isNewSpouseUnknown,
   NOL_CATEGORY,
   NOL_KEYS,
   PRIOR_YEAR_KEYS,
@@ -67,8 +68,16 @@ export function resolveFederalCore(
      * and the 110% rule of line 8 then tests both adjusted gross incomes, added
      * (2210/QUESTIONS.md, item 12). One spouse's alone would make the penalty too low.
      */
+    const isUnknown = isNewSpouseUnknown(
+      (key) => byKey.get(key)?.value,
+      PRIOR_YEAR_KEYS.federalTax,
+      PRIOR_YEAR_KEYS.federalAgi,
+    );
     ctx.warnings.push(
-      `The ${year} return is not from both of this year's spouses. Form 2210 line 8 takes the ${year} tax of both, and their adjusted gross incomes, so neither is taken from it. They are asked if Form 2210 needs them.`,
+      `The ${year} return is not from both of this year's spouses. Form 2210 line 8 takes the ${year} tax of both, and their adjusted gross incomes, so neither is taken from it. ` +
+        (isUnknown
+          ? `The taxpayer does not know the other spouse's, so Form 2210 (Form 2210-F for a farmer) is left to the CPA: page 1 goes with this return only when box E applies, which needs line 8. The penalty line is blank. If a penalty is owed, the IRS figures it and sends a bill.`
+          : "They are asked if Form 2210 needs them."),
     );
   } else {
     if (taxResult.warning) ctx.warnings.push(taxResult.warning);

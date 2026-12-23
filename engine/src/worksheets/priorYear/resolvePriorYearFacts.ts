@@ -10,8 +10,8 @@
  */
 
 import {
+  isLeftToCpa,
   JOINT_SPLIT_ITEM_ID,
-  makeYearOverYearAnswerKey,
   PRIOR_YEAR_KEYS,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
@@ -39,7 +39,7 @@ export interface ResolvedPriorYearFacts {
   derived: DerivedPriorYearFact[];
   /** A joint return's amounts with no stated share for this filer. */
   unstated: DerivedPriorYearFact[];
-  /** Those of them that this return waits for: each is a pending fact. */
+  /** Those of them that this return waits for: each is a pending fact, unless the taxpayer was asked and gave no share. */
   toDivide: DerivedPriorYearFact[];
   warnings: string[];
 }
@@ -47,20 +47,25 @@ export interface ResolvedPriorYearFacts {
 /* Why this filer's share of each amount is missing, for the workpaper. */
 function divisionWarnings(
   unstated: readonly DerivedPriorYearFact[],
+  read: readonly DerivedPriorYearFact[],
   toDivide: readonly DerivedPriorYearFact[],
-  noShareGiven: boolean,
 ): string[] {
   const named = (amounts: readonly DerivedPriorYearFact[]) => amounts.map(amountInWords).join(", ");
   /* The 2024 tax is no carryover: once this return does not read it, nothing does. */
   const forLater = unstated.filter(
-    (amount) => !toDivide.includes(amount) && amount.key !== PRIOR_YEAR_KEYS.federalTax,
+    (amount) => !read.includes(amount) && amount.key !== PRIOR_YEAR_KEYS.federalTax,
   );
+  const leftToCpa = read.filter((amount) => !toDivide.includes(amount));
   const lead = "Last year's return was joint, and one of the two is not on this one. ";
-  const open = noShareGiven
-    ? "The taxpayer gave no share of these amounts, so a CPA must divide them"
-    : "This return waits for this filer's share of each amount";
   return [
-    ...(toDivide.length > 0 ? [`${lead}${open}: ${named(toDivide)}.`] : []),
+    ...(toDivide.length > 0
+      ? [`${lead}This return waits for this filer's share of each amount: ${named(toDivide)}.`]
+      : []),
+    ...(leftToCpa.length > 0
+      ? [
+          `${lead}The taxpayer gave no share of these amounts, so a CPA must divide them: ${named(leftToCpa)}.`,
+        ]
+      : []),
     ...(forLater.length > 0
       ? [
           `${lead}No form of this return uses these amounts, so this filer's share is not asked; divide them before a later return does: ${named(forLater)}.`,
@@ -112,9 +117,10 @@ const asRead = (facts: readonly TaxFactRow[], restated: ReadonlyMap<string, unkn
  * (irs-pub-550-2025::sec::capital-losses::b07; 26 CFR 1.170A-10(d)(4)(iii)).
  *
  * The year-over-year check asks for the shares. A taxpayer who answers with none ("not
- * sure", "none is mine") does not lock the return: it goes on without the amounts, and
- * the workpaper names them for the CPA. Only the 2024 tax is then used whole, because
- * Form 2210 needs one: the penalty can come out too high, never too low.
+ * sure", "none is mine") does not lock the return: it goes on without the amounts that
+ * the question named, and the workpaper names them for the CPA. An amount that a later
+ * document brings is asked then. Only the 2024 tax is used whole after such an answer,
+ * because Form 2210 needs one: the penalty can come out too high, never too low.
  */
 export function resolvePriorYearFacts(
   facts: TaxFactRow[],
@@ -131,7 +137,8 @@ export function resolvePriorYearFacts(
   const schedA = byKey.get(PRIOR_YEAR_RETURN_KEYS.scheduleA)?.value as
     PriorYearScheduleAFactValue | undefined;
 
-  const isOthers = isAnotherPersons(form1040, now, (key) => byKey.get(key)?.value);
+  const fact = (key: string) => byKey.get(key)?.value;
+  const isOthers = isAnotherPersons(form1040, now, fact);
   const whyNot = whyNotUsed(anchor.taxYear - 1, form1040 ?? form540, isOthers);
   if (whyNot) return { facts, derived: [], unstated: [], toDivide: [], warnings: [whyNot] };
 
@@ -160,15 +167,16 @@ export function resolvePriorYearFacts(
   resolveCalifornia({ ...ctx, filers }, byKey);
 
   const { rows, derived, unstated } = ctx;
-  const noShareGiven = byKey.has(makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID));
+  const isLeft = ({ key }: DerivedPriorYearFact) => isLeftToCpa(fact, JOINT_SPLIT_ITEM_ID, key);
   const tax = unstated.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
-  if (noShareGiven && tax) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
+  if (tax && isLeft(tax)) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
   const read = unstated.filter(({ key }) => !now.jointAmountsNotRead?.includes(key));
+  const toDivide = read.filter((amount) => !isLeft(amount));
   return {
     facts: rows.length + ctx.restated.size > 0 ? [...asRead(facts, ctx.restated), ...rows] : facts,
     derived,
     unstated,
-    toDivide: noShareGiven ? [] : read,
-    warnings: [...ctx.warnings, ...divisionWarnings(unstated, read, noShareGiven)],
+    toDivide,
+    warnings: [...ctx.warnings, ...divisionWarnings(unstated, read, toDivide)],
   };
 }
