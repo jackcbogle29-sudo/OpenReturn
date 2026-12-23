@@ -114,7 +114,7 @@ const RENTAL = [
   harness.row("rental", RENTAL_KEYS.paymentsRequire1099, false),
 ];
 
-/* The sale of all of the pipeline units, held more than a year. */
+/* The sale of all of the pipeline units, held more than a year: 20,000 of basis, this year's box 1 in it. */
 const SALE_KEY = makeTradeFactKey("private", "pipeline-units");
 const sale = (gain: number) =>
   harness.row("investment_income", SALE_KEY, {
@@ -126,7 +126,8 @@ const sale = (gain: number) =>
     costBasis: 20000,
     noShareCount: true,
   });
-const sold = (gain: number): K1HoldingFactValue => ({
+const sold = (gain: number, box1 = 0): K1HoldingFactValue => ({
+  partnershipBasisAtStart: 20000 - box1,
   disposedOfEntirely: true,
   gainOnDisposition: gain,
   dispositionSaleKeys: [SALE_KEY],
@@ -213,7 +214,7 @@ describe("a publicly traded partnership with an overall gain", () => {
     const run = evaluate(
       500000,
       units("pipeline", [{ box: "1", amount: 1000 }], {
-        ...sold(5000),
+        ...sold(5000, 1000),
         carriedLosses: { passive: 3000 },
       }),
       [sale(5000)],
@@ -285,7 +286,7 @@ describe("Form 8582 line 6 next to a publicly traded partnership", () => {
 
   // The net gain is 1,000 + 5,000 − 3,000, wherever it is reported: line 6 = 113,000.
   it("counts the net gain of units sold at a gain", () => {
-    const answers = { ...sold(5000), carriedLosses: { passive: 3000 } };
+    const answers = { ...sold(5000, 1000), carriedLosses: { passive: 3000 } };
     const run = evaluate(110000, RENTAL, units("pipeline", [{ box: "1", amount: 1000 }], answers), [
       sale(5000),
     ]);

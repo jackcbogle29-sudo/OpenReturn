@@ -228,7 +228,12 @@ describe("Form 8582 line 6 with a K-1", () => {
       145000,
       partnership(
         [{ box: "1", amount: -1000 }],
-        { disposedOfEntirely: true, gainOnDisposition: 9000, dispositionSaleKeys: [SALE_KEY] },
+        {
+          disposedOfEntirely: true,
+          gainOnDisposition: 9000,
+          dispositionSaleKeys: [SALE_KEY],
+          partnershipBasisAtStart: 32000,
+        },
         { finalK1: true },
       ),
       [SALE],

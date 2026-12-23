@@ -33,6 +33,7 @@ import {
   partnerBasisItems,
 } from "./partnerBasis.js";
 import { passiveLimit } from "./passive.js";
+import { saleBasisDifference } from "./saleBasis.js";
 import { passAll, perEntity, unsupportedFor } from "./stageHelpers.js";
 
 /* What a stage may read besides the items. */
@@ -159,10 +160,17 @@ function partnershipEnded(entity: PassThroughEntity): string | undefined {
  * stock included (disposal.ts): the losses the basis does not cover carry,
  * or are lost when all of the stock is gone. The gain or loss on the sale is
  * a Form 8949 row from a trade fact, as for a partnership. A partner's basis
- * is the worksheet's (partnerBasis.ts). A beneficiary has no basis limit on a
- * K-1 (Form 1041).
+ * is the worksheet's (partnerBasis.ts). After a sale the K-1 waits while the
+ * basis of the recorded sale is not the worksheet's (saleBasis.ts). A
+ * beneficiary has no basis limit on a K-1 (Form 1041).
  */
-export const basisLimit: LimitStage = perEntity(({ entity, items }) => {
+export const basisLimit: LimitStage = perEntity((entry) => {
+  const outcome = basisOf(entry);
+  const differs = outcome.kind === "applied" && saleBasisDifference(entry.entity) !== undefined;
+  return differs ? { kind: "waiting", factKeys: [entry.entity.holdingKey] } : outcome;
+});
+
+function basisOf({ entity, items }: EntityItems): StageOutcome {
   if (entity.form === "1041") return passAll(items);
   if (isPartnershipK1Form(entity.form)) {
     const ended = partnershipEnded(entity);
@@ -179,7 +187,7 @@ export const basisLimit: LimitStage = perEntity(({ entity, items }) => {
   const limited = basisItems(items);
   if (limited.length === 0 && !hasCarriedBasisLoss(entity.holding)) return passAll(items);
   return sCorporationBasis(entity, items);
-});
+}
 
 export { atRiskLimit, passiveLimit };
 
