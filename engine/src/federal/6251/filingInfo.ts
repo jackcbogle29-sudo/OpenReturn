@@ -6,6 +6,7 @@ import type { InterestSplitInfo } from "../4952/onScheduleE.js";
 import type { Form4972FilingInfo } from "../4972/filingInfo.js";
 import type { Form8814FilingInfo } from "../8814/filingInfo.js";
 import type { ScheduleAFilingInfo } from "../schedule-a/filingInfo.js";
+import type { K1AmtItems } from "./k1AmtItems.js";
 
 /*
  * The stated adjustments (facts/kinds/alternativeMinimumTax.ts,
@@ -72,8 +73,10 @@ export interface Form6251FilingInfo
   isoExerciseSpread?: number;
   /** Forms 3921 are on file and the shares were sold in the year of exercise: line 2i is not handled. */
   isoSharesSoldInYear?: boolean;
-  /** Lines 2b, 2d, 2f, 2k to 2t and 3: the stated adjustments. */
+  /** Lines 2b, 2d, 2f, 2k to 2t and 3: the stated adjustments, with the K-1s' (k1AmtItems.ts, statedInputs.ts). */
   amtAdjustments?: AmtStatedAdjustments;
+  /** The AMT items of the partnerships' and S corporations' K-1s; undefined with none. */
+  k1AmtItems?: K1AmtItems;
   /** Line 2j and Part III: the trust and estate K-1 box 12 items; undefined with none. */
   trustAmtItems?: TrustAmtItems;
   /** Line 8: each category's AMT foreign tax credit carryover (amtForeignTaxCredit.ts); undefined while unstated. */

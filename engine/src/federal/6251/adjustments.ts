@@ -15,6 +15,7 @@ import { withForm8814 } from "../8814/totals.js";
 import { amtSubtraction } from "../8864/receivers.js";
 import { line8aHold, type Info as NolDeductionInfo } from "../schedule-1/nolDeduction.js";
 import type { AmtStatedAdjustments, Form6251FilingInfo } from "./filingInfo.js";
+import type { K1AmtItems } from "./k1AmtItems.js";
 import { atnoldAllowed, line2tPreference } from "./lines.js";
 import type { Form6251 } from "./types.js";
 
@@ -55,14 +56,20 @@ function line2gGap(info: AmtInfo): Unsupported | undefined {
 const line2jGap = (info: AmtInfo): Unsupported | undefined =>
   info.trustAmtItems?.kind === "unsupported" ? unsupported(info.trustAmtItems.reason) : undefined;
 
-/* Line 3's gaps: Form 8864's income, and a trust code G to I. */
+/* A line's gap from the AMT items of a partnership's or an S corporation's K-1 (k1AmtItems.ts). */
+function k1Gap(info: AmtInfo, line: keyof K1AmtItems["gaps"]): Unsupported | undefined {
+  const reason = info.k1AmtItems?.gaps[line];
+  return reason === undefined ? undefined : unsupported(reason);
+}
+
+/* Line 3's gaps: Form 8864's income, a trust code G to I, and a K-1's other AMT items. */
 function line3Gap(info: AmtInfo): Unsupported | undefined {
   const biodiesel = amtSubtraction(info);
   if (typeof biodiesel === "object") return biodiesel;
   const trust = info.trustAmtItems;
   return trust?.kind === "received" && trust.statementCodes.length > 0
     ? unsupported(TRUST_STATEMENT_GAP)
-    : undefined;
+    : k1Gap(info, "line3");
 }
 
 /*
@@ -75,6 +82,9 @@ export function partIGap(info: AmtInfo): Unsupported | undefined {
     line2gGap(info) ??
     (info.isoSharesSoldInYear ? unsupported(ISO_SOLD_IN_YEAR_UNSUPPORTED) : undefined) ??
     line2jGap(info) ??
+    k1Gap(info, "line2m") ??
+    k1Gap(info, "line2n") ??
+    k1Gap(info, "line2t") ??
     line3Gap(info)
   );
 }
@@ -84,7 +94,8 @@ export function partIWaits(info: AmtInfo): boolean {
   const adjustments = adjustmentsOf(info);
   const wellsWait =
     adjustments.oilGasWells !== undefined && adjustments.independentProducer === undefined;
-  return wellsWait || info.trustAmtItems?.kind === "waiting";
+  const k1Waits = (info.k1AmtItems?.waitsOn ?? []).length > 0;
+  return wellsWait || k1Waits || info.trustAmtItems?.kind === "waiting";
 }
 
 /*
@@ -193,8 +204,10 @@ export function line2j(info: AmtInfo): Value {
 /* Lines 2k to 2r: the stated differences, each as its instructions sign it. */
 export const line2k = (info: AmtInfo): Value => asStated(adjustmentsOf(info).dispositionOfProperty);
 export const line2l = (info: AmtInfo): Value => asStated(adjustmentsOf(info).postDepreciation1986);
-export const line2m = (info: AmtInfo): Value => asStated(adjustmentsOf(info).passiveActivities);
-export const line2n = (info: AmtInfo): Value => asStated(adjustmentsOf(info).lossLimitations);
+export const line2m = (info: AmtInfo): Value =>
+  k1Gap(info, "line2m") ?? asStated(adjustmentsOf(info).passiveActivities);
+export const line2n = (info: AmtInfo): Value =>
+  k1Gap(info, "line2n") ?? asStated(adjustmentsOf(info).lossLimitations);
 export const line2o = (info: AmtInfo): Value => asStated(adjustmentsOf(info).circulationCosts);
 export const line2p = (info: AmtInfo): Value => asStated(adjustmentsOf(info).longTermContracts);
 export const line2q = (info: AmtInfo): Value => asStated(adjustmentsOf(info).miningCosts);
@@ -210,6 +223,8 @@ export const line2s = (info: AmtInfo): Value =>
  * Blank with no wells stated, and while the producer answer waits.
  */
 export function line2t(form: Form, info: AmtInfo): Value {
+  const gap = k1Gap(info, "line2t");
+  if (gap) return gap;
   const { oilGasWells, geothermalWells, independentProducer } = adjustmentsOf(info);
   if (oilGasWells === undefined && geothermalWells === undefined) return undefined;
   if (oilGasWells !== undefined && independentProducer === undefined) return undefined;

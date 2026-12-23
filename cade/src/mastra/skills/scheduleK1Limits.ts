@@ -63,10 +63,6 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "Other deductions in 1065 box 13 codes J, N to P, R, S and V to AD, or 1120-S box 12 codes J, M, O and W to AC",
   },
   {
-    item: "Alternative minimum tax items (1065 box 17, 1120-S box 15)",
-    say: "These items change a second tax calculation, the alternative minimum tax. A CPA must do it.",
-  },
-  {
     item: "Royalties below 0 (1065 box 7, 1120-S box 6)",
   },
   {
@@ -86,6 +82,10 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
 ];
 
 export const K1_UNNAMED: ReadonlyArray<K1Unnamed> = [
+  {
+    item: "An alternative minimum tax item from oil, gas or a statement (1065 box 17 codes D to F, 1120-S box 15 codes D to F), or a large one (codes A to C) of a business whose loss was held back",
+    say: "Your income is complete. These items change a second tax calculation, the alternative minimum tax. A CPA must do it.",
+  },
   {
     item: "The net investment income statement (1065 box 20 code Y, 1120-S box 17 code U)",
     say: "Your income is complete. The 3.8% tax needs a CPA.",

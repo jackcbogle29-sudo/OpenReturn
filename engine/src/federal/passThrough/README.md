@@ -143,6 +143,7 @@ a wait with no rule there fails.
 | 1041 | box 14 code I statement | `qbi` | its section 199A dividends on Form 8995 line 6 or 8995-A line 28; QBI from a trust's business is a gap there |
 | 1041 | box 14 code B foreign taxes | `schedule_3_line_1` | one Form 1116 source, passive category (`1116/sources.ts`): the election on Schedule 3 line 1, or Form 1116 with the trustee's statement (the K-1 fact's `foreignIncome`) |
 | 1041 | box 14 code H | `form_8960_line_7` | Form 8960 line 7; a positive amount also raises line 13, a negative one moves it by the trust's MAGI change the taxpayer states (`8960/modifications.ts`) |
+| 1065, 1120-S | box 17 (box 15) codes A to F (AMT items) | `form_6251` | codes A, B and C on Form 6251 lines 2l, 2k and 2d, or A and C on line 2m for a passive activity (`6251/k1AmtItems.ts`, decision 6251-3); a gap on line 2m or 2n for an activity with a held-back loss, and on line 2t or 3 for codes D, E and F. The form does not file when the most that these items can add is no tax |
 | 1041 | box 12 codes A to J (AMT items) | `form_6251` | code A on Form 6251 line 2j; an amount in codes B to F makes Part III lines 13 to 15 a gap (the AMT worksheets are not modeled); codes G to I make line 3 a gap (the trust's statement names the line); code J informs the 2026 Form 8801 only (`6251/resolveInfo.ts`) |
 | 1120-S, 1065 | box 17 codes E and F, box 20 codes F and G: recapture of the low-income housing credit | `form_8611_line_8` | one Form 8611 for each code, line 8; it asks for the building fact (`federal/8611/resolveInfo.ts`) |
 
@@ -378,7 +379,7 @@ item 15).
 - **A passive section 1231 loss** (box 10 or 9): Form 4797 takes it only as Form
   8582 allows it, which needs the K-1's loss on two forms (Part IX). It is a gap.
 - **The other partnership items** (QUESTIONS.md item 39): the rest of box 11, box
-  12 (Form 4562), box 15 codes AP to AU and ZZ, box 17 (Form 6251), and a partial
+  12 (Form 4562), box 15 codes AP to AU and ZZ, and a partial
   sale.
 
 ## What the fund step handles

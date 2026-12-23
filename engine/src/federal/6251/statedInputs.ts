@@ -7,7 +7,8 @@ import { AMT_ADJUSTMENT_KEYS, PRIOR_YEAR_KEYS, readAmtWellGroup } from "../../fa
 import { roundDollars, sum } from "../../money.js";
 import { num, type ResolverInputs } from "../../resolverInputs.js";
 import { resolve1116Info } from "../1116/resolveInfo.js";
-import { k1ItemsWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
+import { receivedAt, routedOnReturn } from "../passThrough/receipts.js";
+import { itemsWithRoute } from "../passThrough/routing.js";
 import type { AmtStatedAdjustments, TrustAmtItems } from "./filingInfo.js";
 
 /* Where a trust's box 12 items go (passThrough/routes.ts). */
@@ -72,8 +73,11 @@ export function missingAdjustmentAnswers(adjustments: AmtStatedAdjustments): str
  * with no such item.
  */
 export function trustAmtItems(inputs: ResolverInputs): TrustAmtItems | undefined {
-  if (k1ItemsWithRoute(inputs, ROUTE).length === 0) return undefined;
-  const receipt = receivedOnReturn(inputs, ROUTE);
+  const trusts = routedOnReturn(inputs).filter(
+    ({ entity }) => entity.form === "1041" && itemsWithRoute(entity, ROUTE).length > 0,
+  );
+  if (trusts.length === 0) return undefined;
+  const receipt = receivedAt(trusts, ROUTE);
   if (receipt.kind !== "received") return receipt;
   const withAmount = receipt.items.filter(({ item }) => (item.amount ?? 0) !== 0);
   const ofDetail = (detail: string) => withAmount.filter(({ item }) => item.detail === detail);

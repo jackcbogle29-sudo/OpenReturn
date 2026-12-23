@@ -397,9 +397,9 @@ Each question has its source and the default the code uses now.
     A trust's Part III column (f) income counts, and the gain on an interest
     sold at an overall gain does not (item 43).
 39. **K-1 items with no route.** A partnership's box 12 goes on Form 4562. Box 11
-    codes D, F, I to K, M to Q and S, box 13 codes J and M to AD, box 17 and the
+    codes D, F, I to K, M to Q and S, box 13 codes J and M to AD and the
     rest of box 20 stay unrouted: each is a named gap on Schedule E line 41, as
-    the business-tax depth rule asks. An S corporation's boxes 11 and 15 and the
+    the business-tax depth rule asks. An S corporation's box 11 and the
     rest of 10, 12 and 17 are the same.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
     loss goes on one line; "each related item ... (including items of income

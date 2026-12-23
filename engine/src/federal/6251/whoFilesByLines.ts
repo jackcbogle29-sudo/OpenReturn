@@ -19,7 +19,7 @@ import type { FormAccessor } from "../../defineForm.js";
 import type { LineLookup, LinesVerdict } from "../../filesWhenItsLines.js";
 import { numberOrBlank, sum } from "../../money.js";
 import type { DerivationResult } from "../../types.js";
-import { partILines, type AmtInfo } from "./adjustments.js";
+import { line2d, line2k, line2l, line2m, line2n, partILines, type AmtInfo } from "./adjustments.js";
 import { line4, line6, line7 } from "./bindings.js";
 import type { Form6251 } from "./types.js";
 
@@ -83,27 +83,51 @@ function isMore(left: Amount, right: Amount): LinesVerdict {
   return left > right ? "files" : "does_not_file";
 }
 
-/* Line 7 figured by the bindings with lines 2c through 3 as 0. */
-function line7WithoutLines2cTo3(lines: LineLookup, info: AmtInfo): Amount {
-  const zeroed = Object.fromEntries(LINES_2C_TO_3.map((fieldId) => [fieldId, 0]));
-  const line4Without = bindingAmount(line4(viewOf(lines, zeroed), info));
-  if (typeof line4Without !== "number") return line4Without;
-  const withLine4 = { ...zeroed, [LINE_4]: line4Without };
-  const line6Without = bindingAmount(line6(viewOf(lines, withLine4), info));
-  if (typeof line6Without !== "number") return line6Without;
-  return bindingAmount(line7(viewOf(lines, { ...withLine4, [LINE_6]: line6Without }), info));
+/* Line 7 figured by the bindings with some of lines 2c through 3 replaced. */
+function line7With(lines: LineLookup, info: AmtInfo, replaced: Record<string, number>): Amount {
+  const newLine4 = bindingAmount(line4(viewOf(lines, replaced), info));
+  if (typeof newLine4 !== "number") return newLine4;
+  const withLine4 = { ...replaced, [LINE_4]: newLine4 };
+  const newLine6 = bindingAmount(line6(viewOf(lines, withLine4), info));
+  if (typeof newLine6 !== "number") return newLine6;
+  return bindingAmount(line7(viewOf(lines, { ...withLine4, [LINE_6]: newLine6 }), info));
 }
+
+const NO_LINES_2C_TO_3 = Object.fromEntries(LINES_2C_TO_3.map((fieldId) => [fieldId, 0]));
 
 /* Statement 4, read once statement 1 is known not to hold: every line 2c to 3 is settled. */
 function statement4(lines: LineLookup, info: AmtInfo): LinesVerdict {
   const adjustments = LINES_2C_TO_3.map((fieldId) => amountOf(lines(fieldId)));
   if (adjustments.includes("gap")) return "gap";
   if (sum(...adjustments) >= 0) return "does_not_file";
-  return isMore(line7WithoutLines2cTo3(lines, info), amountOf(lines(LINE_10)));
+  return isMore(line7With(lines, info, NO_LINES_2C_TO_3), amountOf(lines(LINE_10)));
+}
+
+/*
+ * No minimum tax, whatever a K-1's AMT items that the engine cannot figure turn out
+ * to be: with the most they can add to line 4 (k1AmtItems.ts, `atMost`), and with no
+ * line 2c to 3 at all (statement 4), line 7 is still not more than line 10.
+ */
+function noTaxWithK1Items(lines: LineLookup, info: AmtInfo): boolean {
+  const { atMost, stated } = info.k1AmtItems ?? {};
+  if (atMost === undefined) return false;
+  const without: AmtInfo = { ...info, amtAdjustments: stated, k1AmtItems: undefined };
+  const withMost = {
+    [fullId("0.line.2d_depletion")]: sum(line2d(without)),
+    [fullId("0.line.2k_disposition_of_property")]: sum(line2k(without)),
+    [fullId("0.line.2l_post_1986_depreciation")]: sum(line2l(without)),
+    [fullId("0.line.2m_passive_activities")]: sum(line2m(without), atMost),
+    [fullId("0.line.2n_loss_limitations")]: sum(line2n(without)),
+  };
+  const line10 = amountOf(lines(LINE_10));
+  return [withMost, NO_LINES_2C_TO_3].every(
+    (replaced) => isMore(line7With(lines, without, replaced), line10) === "does_not_file",
+  );
 }
 
 /* Statements 1 and 4 read from the form's lines. */
 export function form6251LinesVerdict(lines: LineLookup, info: AmtInfo): LinesVerdict {
   const statement1 = isMore(amountOf(lines(LINE_7)), amountOf(lines(LINE_10)));
-  return statement1 === "does_not_file" ? statement4(lines, info) : statement1;
+  const verdict = statement1 === "does_not_file" ? statement4(lines, info) : statement1;
+  return verdict === "gap" && noTaxWithK1Items(lines, info) ? "does_not_file" : verdict;
 }
