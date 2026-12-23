@@ -79,8 +79,8 @@ const DEDUCTIONS: BoxTable = [
   coded("11", "D", "long_term_loss_carryover", "Long-term capital loss carryover"),
   // box-11-codes-e-and-f-nol-carryover::b01
   coded("11", "E", "net_operating_loss_carryover", "Net operating loss carryover", "regular"),
-  // box-11-codes-e-and-f-nol-carryover::b01
-  coded("11", "F", "net_operating_loss_carryover", "Alternative tax NOL carryover", "amt"),
+  // box-11-codes-e-and-f-nol-carryover::b01: "reported on Form 6251, line 2f", and on no other line
+  coded("11", "F", "amt_item", "Alternative tax NOL carryover", "atnol_carryover"),
 ];
 
 /*

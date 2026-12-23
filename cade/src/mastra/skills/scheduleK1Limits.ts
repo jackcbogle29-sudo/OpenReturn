@@ -76,7 +76,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "A credit taken back, a bond credit or a transferred credit",
   },
   {
-    item: "A trust or estate: a loss in boxes 5 to 8, an amount in box 9, box 11 code E or F, or box 13 codes C to ZZ, or business income on the section 199A statement",
+    item: "A trust or estate: a loss in boxes 5 to 8, an amount in box 9, box 11 code E, or box 13 codes C to ZZ, or business income on the section 199A statement",
     say: "This part of a trust's K-1 needs a CPA.",
   },
 ];

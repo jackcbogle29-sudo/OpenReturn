@@ -39,12 +39,19 @@ export interface AmtStatedAdjustments {
  * (passThrough route form_6251):
  * - received: code A summed (line 2j); whether a code B to F amount is not 0
  *   (Part III's AMT worksheets differ); the codes G to I with an amount, whose
- *   line only the trust's statement names;
+ *   line only the trust's statement names; box 11 code F (line 2f);
  * - waiting: a K-1 waits on an answer;
  * - unsupported: a K-1 stopped at a loss limit or holds an item with no route.
  */
 export type TrustAmtItems =
-  | { kind: "received"; codeA?: number; partIIIAmounts: boolean; statementCodes: string[] }
+  | {
+      kind: "received";
+      codeA?: number;
+      partIIIAmounts: boolean;
+      statementCodes: string[];
+      /* Box 11 code F, positive: line 2f's carryover from an ended trust. */
+      atnolCarryover: number;
+    }
   | { kind: "waiting"; factKeys: string[] }
   | { kind: "unsupported"; reason: string };
 

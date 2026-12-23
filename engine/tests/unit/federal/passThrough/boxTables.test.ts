@@ -329,6 +329,7 @@ describe("the box tables", () => {
       "1041 box 11 code B (termination_deduction)",
       "1041 box 11 code C (short_term_loss_carryover)",
       "1041 box 11 code D (long_term_loss_carryover)",
+      "1041 box 11 code F (amt_item)",
       ..."ABCDEFGHIJ".split("").map((code) => `1041 box 12 code ${code} (amt_item)`),
       "1041 box 13 code A (estimated_tax_payment)",
       "1041 box 13 code B (backup_withholding)",

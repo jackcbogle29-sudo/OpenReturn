@@ -144,7 +144,7 @@ a wait with no rule there fails.
 | 1041 | box 14 code B foreign taxes | `schedule_3_line_1` | one Form 1116 source, passive category (`1116/sources.ts`): the election on Schedule 3 line 1, or Form 1116 with the trustee's statement (the K-1 fact's `foreignIncome`) |
 | 1041 | box 14 code H | `form_8960_line_7` | Form 8960 line 7; a positive amount also raises line 13, a negative one moves it by the trust's MAGI change the taxpayer states (`8960/modifications.ts`) |
 | 1065, 1120-S | box 17 (box 15) codes A to F (AMT items) | `form_6251` | codes A, B and C on Form 6251 lines 2l, 2k and 2d, or A and C on line 2m for a passive activity (`6251/k1AmtItems.ts`, decision 6251-3); a gap on line 2m or 2n for an activity with a held-back loss, and on line 2t or 3 for codes D, E and F. The form does not file when the most that these items can add is no tax |
-| 1041 | box 12 codes A to J (AMT items) | `form_6251` | code A on Form 6251 line 2j; an amount in codes B to F makes Part III lines 13 to 15 a gap (the AMT worksheets are not modeled); codes G to I make line 3 a gap (the trust's statement names the line); code J informs the 2026 Form 8801 only (`6251/resolveInfo.ts`) |
+| 1041 | box 12 codes A to J (AMT items), box 11 code F | `form_6251` | code A on Form 6251 line 2j; an ended trust's alternative tax NOL (box 11 code F) on line 2f; an amount in codes B to F makes Part III lines 13 to 15 a gap (the AMT worksheets are not modeled); codes G to I make line 3 a gap (the trust's statement names the line); code J informs the 2026 Form 8801 only (`6251/resolveInfo.ts`) |
 | 1120-S, 1065 | box 17 codes E and F, box 20 codes F and G: recapture of the low-income housing credit | `form_8611_line_8` | one Form 8611 for each code, line 8; it asks for the building fact (`federal/8611/resolveInfo.ts`) |
 
 A route whose destination the engine does not fill is still a route: the
@@ -213,8 +213,8 @@ item 15).
 - A beneficiary's K-1 (Form 1041) with interest, dividends, capital gains,
   boxes 5 to 8 income and section 199A dividends, joined with the return's
   own 1099 amounts (scenario `mat`). What stays unsupported on a trust K-1:
-  a loss in boxes 5 to 8, box 9, the net operating loss carryovers (box 11
-  codes E and F) and the credits of box 13.
+  a loss in boxes 5 to 8, box 9, the net operating loss carryover (box 11
+  code E) and the credits of box 13.
 - An S corporation shareholder with fewer shares at the end of the year than
   at the start: the sale needs Form 7203 (see the third step).
 - Guaranteed payments printed only as the box 4c total count in the income

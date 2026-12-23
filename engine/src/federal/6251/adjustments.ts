@@ -171,13 +171,16 @@ function linesOneToThreeWithout(form: Form, leftOut: ReadonlyArray<PartILine>): 
 
 /*
  * Line 2f (::line-2f-alternative-tax-net-operating-loss::b01–b03): the ATNOLD,
+ * an ended trust's included (irs-1041k1-inst-2025::sec::box-11-codes-e-and-f-nol-carryover::b01),
  * limited to 90% of lines 1b through 3 figured with line 2f as zero (lines.ts),
  * entered as a negative amount. Line 2d is stated after this limit, so its
  * tentative amount is the line itself.
  */
 export function line2f(form: Form, info: AmtInfo): Value {
   const adjustments = adjustmentsOf(info);
-  const carryover = asStated(adjustments.atnolCarryover);
+  const trust = info.trustAmtItems;
+  const fromTrusts = trust?.kind === "received" ? trust.atnolCarryover : 0;
+  const carryover = asStated(sum(adjustments.atnolCarryover, fromTrusts));
   if (carryover === undefined) return undefined;
   const base = linesOneToThreeWithout(form, ["0.line.2f_alternative_tax_nol_deduction"]);
   if (base === undefined) return undefined;
