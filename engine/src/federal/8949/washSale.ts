@@ -8,6 +8,7 @@ import { printedShareCount, type Form8949Box, type TradeFactValue } from "../../
 import { roundDollars, sum } from "../../money.js";
 import { daysBetween } from "../8824/lines.js";
 import { isDigitalAssetBox } from "./boxes.js";
+import { columnH } from "./lines.js";
 import { saleDates } from "./term.js";
 
 /*
@@ -21,10 +22,21 @@ import { saleDates } from "./term.js";
  * wash sale the broker does not report to the taxpayer; here the engine's own
  * correction makes the loss.
  */
-export function isUntestedLoss(trade: TradeFactValue, box: Form8949Box, correct: number): boolean {
-  const loss = (basis: number) => roundDollars(basis) > roundDollars(trade.proceeds);
-  const brokerSawLoss = trade.costBasis !== undefined && loss(trade.costBasis);
-  return !isDigitalAssetBox(box) && loss(correct) && !brokerSawLoss;
+export function isUntestedLoss(
+  printed: TradeFactValue,
+  corrected: TradeFactValue,
+  box: Form8949Box,
+): boolean {
+  const { proceeds, costBasis, adjustmentAmount = 0 } = corrected;
+  const brokerSawLoss =
+    printed.costBasis !== undefined &&
+    roundDollars(printed.costBasis) > roundDollars(printed.proceeds);
+  const printedGain = columnH(
+    roundDollars(proceeds),
+    roundDollars(costBasis ?? 0),
+    roundDollars(adjustmentAmount),
+  );
+  return !isDigitalAssetBox(box) && printedGain < 0 && !brokerSawLoss;
 }
 
 /* "Within a period beginning 30 days before the date of such sale ... and ending 30 days after" (usc-26-2025::sec::s1091::a). */
@@ -84,13 +96,13 @@ function replacesAll(
 /*
  * The sale with its wash sale loss: "Enter "W" in column (f). Enter as a positive
  * number in column (g) the amount of the loss not allowed"
- * (irs-1040sd-inst-2025::sec::wash-sales::b02), net with code B's amount
+ * (irs-1040sd-inst-2025::sec::wash-sales::b02), net with the other codes' amounts
  * (irs-8949-inst-2025::sec::part-ii::b29). With as many other shares as were
- * sold the whole loss is not allowed (cfr-26-2025::sec::s1.1091-1::d).
+ * sold the whole loss is not allowed (cfr-26-2025::sec::s1.1091-1::d), so column
+ * (g) is what makes column (h) 0.
  */
 export function withWashSale(
   sale: TradeFactValue,
-  correct: number,
   otherShares: number,
   otherSales: readonly TradeFactValue[],
 ): TradeFactValue {
@@ -99,6 +111,6 @@ export function withWashSale(
   return {
     ...sale,
     adjustmentCode: `${sale.adjustmentCode ?? ""}W`,
-    adjustmentAmount: sum(sale.adjustmentAmount, correct, -sale.proceeds),
+    adjustmentAmount: sum(sale.costBasis, -sale.proceeds),
   };
 }

@@ -82,6 +82,23 @@ describe("withCorrectBasis", () => {
     expect(withCorrectBasis(washSale, "partI.boxA", 950).adjustmentGap).toContain("code B");
     const expenseWithNoAmount = { ...sale, adjustmentCode: "E" };
     expect(withCorrectBasis(expenseWithNoAmount, "partI.boxA", 950).adjustmentGap).toBeDefined();
+    /* The $57 is code B's $50 and code E's $7 already; code H's gain changes with the basis. */
+    for (const [adjustmentCode, adjustmentAmount] of [
+      ["BE", -57],
+      ["H", -100],
+      ["EW", 93],
+    ] as const) {
+      const other = { ...sale, adjustmentCode, adjustmentAmount };
+      expect(withCorrectBasis(other, "partI.boxA", 950).adjustmentGap).toBeDefined();
+    }
+  });
+
+  it("adds a selling expense the form leaves out (code E)", () => {
+    const expense = { ...sale, adjustmentCode: "E", adjustmentAmount: -7 };
+    expect(columns(withCorrectBasis(expense, "partI.boxA", 950))).toEqual([900, "EB", -57]);
+    expect(columns(withCorrectBasis(expense, "partI.boxB", 950))).toEqual([950, "EB", -7]);
+    const blank = { ...expense, costBasis: undefined };
+    expect(columns(withCorrectBasis(blank, "partI.boxB", 950))).toEqual([950, "E", -7]);
   });
 });
 
@@ -142,6 +159,17 @@ describe("partitionTrades with a stated correct basis", () => {
     const none = boxed({ correct: 1100, otherShares: 0 });
     expect(none.asked).toEqual([]);
     expect(none.row.adjustment).toEqual({ code: "B", amount: -200 });
+  });
+
+  it("a selling expense can make the loss, and a wash sale leaves out all of it", () => {
+    const trade = { adjustmentCode: "E", adjustmentAmount: -7 };
+    expect(boxed({ trade, correct: 990 }).asked).toEqual([]);
+    expect(boxed({ trade, correct: 995 }).asked).toEqual([OTHER_SHARES]);
+    /* $1,000 − $900 − $95 of basis − $7 + $2 of loss = 0. */
+    expect(boxed({ trade, correct: 995, otherShares: 10 }).row.adjustment).toEqual({
+      code: "BEW",
+      amount: -100,
+    });
   });
 
   it("asks how many: a yes, a no and a negative number are no answer", () => {

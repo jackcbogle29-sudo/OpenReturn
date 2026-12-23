@@ -195,7 +195,7 @@ function corrected(
       : { trade };
   }
   const sale = withCorrectBasis(trade, box, correct);
-  if (sale.adjustmentGap !== undefined || !isUntestedLoss(trade, box, correct)) {
+  if (sale.adjustmentGap !== undefined || !isUntestedLoss(trade, sale, box)) {
     return { trade: sale };
   }
   const otherSharesKey = makeOtherSharesFactKey(key);
@@ -205,7 +205,7 @@ function corrected(
     return { trade: sale, waitsFor: otherSharesKey };
   }
   const otherSales = [...stated.sales].filter(([each]) => each !== key).map(([, each]) => each);
-  return { trade: withWashSale(sale, correct, otherShares, otherSales) };
+  return { trade: withWashSale(sale, otherShares, otherSales) };
 }
 
 /*

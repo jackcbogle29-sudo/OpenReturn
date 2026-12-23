@@ -20,8 +20,22 @@ const NO_STATEMENT_BOXES: ReadonlySet<Form8949Box> = new Set<Form8949Box>([
 /* Codes C, M and T take -0- in column (g) (sec::part-ii::b31, b35, b37), so code B's amount is the net. */
 const CODES_WITH_NO_AMOUNT = new Set(["C", "M", "T"]);
 
+/*
+ * The amount to add to code B's. Code E is a cost that "isn't reflected on the
+ * form or statement", in the basis or elsewhere (sec::part-ii::b33), so the two
+ * add up: "enter the net adjustment in column (g)" (b29). Any other code's amount
+ * (a wash sale loss, excluded gain) can change with the basis. An amount stated
+ * for code B too holds a correction already.
+ */
+const CODES_THAT_ADD = new Set([...CODES_WITH_NO_AMOUNT, "E"]);
+
+function amountBeside(codes: readonly string[], amount: number | undefined): number | undefined {
+  if (codes.every((letter) => CODES_WITH_NO_AMOUNT.has(letter) || letter === "B")) return 0;
+  return codes.every((letter) => CODES_THAT_ADD.has(letter)) ? amount : undefined;
+}
+
 const NET_OF_CODES_GAP =
-  "The basis of this sale needs a correction (code B), and the sale has another column (f) code with an amount of its own. A wash sale loss changes with the basis, and the engine does not figure the net of the two.";
+  "The basis of this sale needs a correction (code B), and the sale has another column (f) code whose amount can change with the basis (a wash sale loss, code W) or is not given. The engine does not figure the net of the two.";
 
 /*
  * With the basis reported to the IRS (box A, D, G or J): "enter the basis shown
@@ -43,19 +57,18 @@ export function withCorrectBasis(
   const others = stated.filter((letter) => letter !== "B");
   const shown = trade.costBasis;
   if (shown === correct && others.length === stated.length) return trade;
-  if (!others.every((letter) => CODES_WITH_NO_AMOUNT.has(letter))) {
-    return { ...trade, adjustmentGap: NET_OF_CODES_GAP };
-  }
+  const beside = amountBeside(stated, trade.adjustmentAmount);
+  if (beside === undefined) return { ...trade, adjustmentGap: NET_OF_CODES_GAP };
   const withoutB: TradeFactValue = {
     ...trade,
     adjustmentCode: others.length === 0 ? undefined : others.join(""),
-    adjustmentAmount: undefined,
+    adjustmentAmount: beside === 0 ? undefined : beside,
   };
   if (shown === undefined || shown === correct || NO_STATEMENT_BOXES.has(box)) {
     return { ...withoutB, costBasis: correct };
   }
   const code = { adjustmentCode: [...others, "B"].join("") };
   return BASIS_NOT_REPORTED_BOXES.has(box)
-    ? { ...withoutB, ...code, costBasis: correct, adjustmentAmount: 0 }
-    : { ...withoutB, ...code, adjustmentAmount: sum(shown, -correct) };
+    ? { ...withoutB, ...code, costBasis: correct, adjustmentAmount: beside }
+    : { ...withoutB, ...code, adjustmentAmount: sum(shown, -correct, beside) };
 }
