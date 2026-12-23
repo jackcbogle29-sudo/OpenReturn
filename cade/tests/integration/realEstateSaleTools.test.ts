@@ -75,7 +75,10 @@ const RENTAL_SALE = {
   rentalOrBusiness: { landCost: 80_000, landValue: 1, buildingValue: 2 },
 };
 
-describe("theodrin's rental", () => {
+/* Each sale evaluates the return twice. */
+const SLOW = { timeout: 60_000 };
+
+describe("theodrin's rental", SLOW, () => {
   it("gives the scenario's facts and its tax", async () => {
     const { filing, expected } = await untold("theodrin", "rental");
     const form = await ingest(filing, RENTAL_FORM);
@@ -185,7 +188,7 @@ const LOT_SALE = {
   formAlsoCovers: "another_owner",
 };
 
-describe("alivia's home and lot", () => {
+describe("alivia's home and lot", SLOW, () => {
   it("give the scenario's facts, and the return is ready", async () => {
     const { filing, expected } = await untold("alivia", "home-and-lot");
     const home = await ingest(filing, HOME_FORM);

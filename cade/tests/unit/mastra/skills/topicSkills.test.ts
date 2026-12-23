@@ -1,11 +1,11 @@
 import {
+  CA_RETURN_AMOUNT_KEYS,
   type DisasterRetirementFactValue,
   type EarlierForm8915F,
   EIC_KEYS,
   FORM_8862_KEYS,
   type HomePurchaseDistribution,
   isDisasterRetirementFactKey,
-  type MainHomeExclusion,
   makeDisasterRetirementFactKey,
   type PlanAndIraAmounts,
   type QualifiedDisaster,
@@ -15,6 +15,7 @@ import { topicSkills } from "../../../../src/mastra/skills";
 import { creditQuestionsSkill } from "../../../../src/mastra/skills/creditQuestions";
 import { form1099RSkill } from "../../../../src/mastra/skills/form1099R";
 import { realEstateSaleSkill } from "../../../../src/mastra/skills/realEstateSale";
+import type { MainHomeAnswers } from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
 import { ingestTools, ingestToolSet } from "../../../../src/mastra/tools/ingest/ingestTools";
 
 const toolIdsOf = (tools: Record<string, { id: string }>) =>
@@ -118,7 +119,7 @@ describe("topic skills", () => {
 
   /* The skill says when to ask each answer of the home sale exclusion; the tool's schema says what it means. */
   it("names every answer of the home sale exclusion in the real estate sale skill", () => {
-    const answers: Record<keyof Omit<MainHomeExclusion, "depreciationAfterMay1997">, true> = {
+    const answers: Record<keyof MainHomeAnswers, true> = {
       ownershipTestMet: true,
       useTestMet: true,
       excludedGainOnAnotherHomeWithinTwoYears: true,
@@ -126,6 +127,8 @@ describe("topic skills", () => {
       spouseExcludedGainOnAnotherHomeWithinTwoYears: true,
       nonqualifiedUseAfter2008: true,
       nonqualifiedUse: true,
+      ownedFrom: true,
+      depreciationBeforeMay1997: true,
       claimsPartialExclusion: true,
       partialExclusion: true,
       businessOrRentalPartOutsideLivingArea: true,
@@ -141,6 +144,7 @@ describe("topic skills", () => {
     const { instructions } = realEstateSaleSkill.skill;
     const unnamed = Object.keys(answers).filter((name) => !instructions.includes(`\`${name}\``));
     expect(unnamed).toEqual([]);
+    expect(instructions).toContain(`\`${CA_RETURN_AMOUNT_KEYS.withholding593}\``);
   });
 
   it("gives each skill its own name", () => {

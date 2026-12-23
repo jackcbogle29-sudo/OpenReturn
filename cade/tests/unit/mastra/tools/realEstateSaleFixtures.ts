@@ -40,7 +40,11 @@ export const form = (key = FORM_KEY, value: Partial<Form1099SFactValue> = {}) =>
 /* The rental that RENTAL sells. */
 export const RENTAL_ID = "88-alder-ct";
 export const rentalFact = (value: Partial<RentalFactValue> = {}) =>
-  row("rental", makeRentalFactKey(RENTAL_ID), { propertyType: "single_family", ...value });
+  row("rental", makeRentalFactKey(RENTAL_ID), {
+    propertyType: "single_family",
+    priorYearUnallowedLoss: 0,
+    ...value,
+  });
 
 export const LAND: RealEstateSaleInput = {
   year: 2025,

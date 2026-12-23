@@ -102,7 +102,7 @@ const keysOf = (facts: readonly TaxFactRow[], isKey: (key: string) => boolean) =
 
 /* The rental or the business the sale names is on the return. */
 export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFactRow[]): void {
-  const { rentalId, businessId, buyer } = input;
+  const { rentalId, businessId, buyer, notSupported } = input;
   const refuseUnknown = (name: string, id: string, keys: string[]) =>
     refuse(
       `Nothing is recorded with the ${name} ${id} (recorded: ${keys.map((key) => key.split(".").at(-1)).join(", ") || "none"}): pass the id that record-rental or record-business returned, or record the property first.`,
@@ -119,7 +119,13 @@ export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFac
   ) {
     refuseUnknown("businessId", businessId, businesses);
   }
-  const { disposedOfEntirely } = (rental?.value ?? {}) as Partial<RentalFactValue>;
+  if (rental === undefined || notSupported !== undefined) return;
+  const { disposedOfEntirely, priorYearUnallowedLoss } = rental.value as Partial<RentalFactValue>;
+  if (priorYearUnallowedLoss === undefined) {
+    refuse(
+      `The rental ${rentalId} does not say what losses were not allowed last year (last year's Form 8582), and the sale can free them: ask, and record the rental again with priorYearUnallowedLoss, 0 if none.`,
+    );
+  }
   if (buyer !== undefined && buyer !== "unrelated" && disposedOfEntirely === true) {
     refuse(
       `The rental ${rentalId} says that it was sold to someone unrelated: record it again with disposedOfEntirely false first, because its losses not allowed stay with the user.`,

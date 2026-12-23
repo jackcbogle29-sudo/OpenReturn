@@ -127,6 +127,11 @@ describe("the property and the dates", () => {
     expect(() => realEstateSaleRecord(input, facts)).toThrow(reason);
   });
 
+  it("asks for the losses that a rental's sale can free", () => {
+    const rental = rentalFact({ priorYearUnallowedLoss: undefined });
+    expect(() => realEstateSaleRecord(RENTAL, [form(), rental])).toThrow(/priorYearUnallowedLoss/);
+  });
+
   it("takes a property bought the day it was sold", () => {
     expect(() =>
       realEstateSaleRecord({ ...LAND, dateAcquired: "2025-05-14" }, facts),

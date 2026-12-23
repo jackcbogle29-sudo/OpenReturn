@@ -1,4 +1,8 @@
-import { getRealEstateSaleFacts, readBusinessPropertySaleFacts } from "@openreturn/engine/facts";
+import {
+  NO_BUSINESS,
+  getRealEstateSaleFacts,
+  readBusinessPropertySaleFacts,
+} from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import { saleIdOfForm } from "../../../../src/mastra/tools/entities/realEstateSaleIdentity";
@@ -58,6 +62,26 @@ describe("a home, a second home or land", () => {
       mainHome: { depreciationAfterMay1997: 18_000 },
     });
     expect(valueOf(record, SALE_KEY)).not.toHaveProperty("depreciation");
+  });
+
+  it("takes the depreciation from before May 7, 1997 off a home's basis too", () => {
+    const mainHome = {
+      ...HOME.mainHome!,
+      depreciationBeforeMay1997: 5000,
+      ownedFrom: "2019-06-01",
+    };
+    const gift = { ...HOME, howAcquired: "gift" as const, mainHome };
+    const record = realEstateSaleRecord(gift, [form()]);
+    expect(record.adjustedBasis).toBe(253_295.3);
+    expect(valueOf(record, SALE_KEY)).toMatchObject({
+      basis: 253_295.3,
+      mainHome: {
+        depreciationAfterMay1997: 0,
+        depreciationBeforeMay1997: 5000,
+        gift: true,
+        ownedFrom: "2019-06-01",
+      },
+    });
   });
 
   it("writes no holding date for an inherited property", () => {
@@ -143,6 +167,25 @@ describe("a rental or a business property", () => {
     const record = realEstateSaleRecord({ ...RENTAL, rentalOrBusiness }, [form(), rentalFact()]);
     expect(record.factKeys).toEqual([BUILDING_KEY]);
     expect(valueOf(record, BUILDING_KEY)).toMatchObject({ grossSalesPrice: 600_000.5 });
+  });
+
+  it("keeps California's depreciation, and whether a business's property was part of the home", () => {
+    const { rentalId: _id, ...property } = RENTAL;
+    const parts = RENTAL.rentalOrBusiness!;
+    const input: RealEstateSaleInput = {
+      ...property,
+      use: "business",
+      businessId: NO_BUSINESS,
+      rentalOrBusiness: { ...parts, californiaDepreciation: 55_000, partOfHome: true },
+    };
+    const record = realEstateSaleRecord(input, [form()]);
+    const itsBusiness = { businessId: NO_BUSINESS, partOfHome: true };
+    expect(valueOf(record, BUILDING_KEY)).toMatchObject({
+      ...itsBusiness,
+      depreciationAllowed: 60_000,
+      californiaDepreciationAllowed: 55_000,
+    });
+    expect(valueOf(record, LAND_KEY)).toMatchObject(itsBusiness);
   });
 
   it("adds the two forms of a couple", () => {
