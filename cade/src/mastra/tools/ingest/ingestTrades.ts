@@ -44,7 +44,12 @@ export const TradeInputSchema = z.object({
     .describe(
       "True when Form 1099-B box 2 (or 1099-DA box 6) Ordinary is checked for a taxable contingent payment debt instrument subject to the noncontingent bond method (code O moves to interest income or ordinary loss). Omit otherwise.",
     ),
-  washSaleLossDisallowed: z.number().optional(),
+  washSaleLossDisallowed: z
+    .number()
+    .optional()
+    .describe(
+      "Form 1099-B box 1g (1099-DA box 1i), a positive number. Form 8949 then takes it as code W; do not also work it into adjustmentAmount.",
+    ),
   federalIncomeTaxWithheld: z.number().optional(),
   term: z
     .enum(["short_term", "long_term", "unknown"])
@@ -58,6 +63,33 @@ export const TradeInputSchema = z.object({
     ),
 });
 export type TradeInput = z.infer<typeof TradeInputSchema>;
+
+/* Codes whose own column (g) amount is 0, so a wash sale loss is the row's whole amount. */
+const ONLY_WASH_SALE_AMOUNT = /^[CMTW]*$/;
+
+/*
+ * Columns (f) and (g) of a sale. A wash sale loss the broker disallowed is code
+ * W with its amount: "Enter "W" in column (f). Enter as a positive number in
+ * column (g) the amount of the loss not allowed"
+ * (irs-1040sd-inst-2025::sec::wash-sales::b02). With another code that has an
+ * amount, column (g) is the net (irs-8949-inst-2025::sec::part-ii::b29). A
+ * stated code W beside such a code keeps its stated amount: it is that net.
+ */
+export function columnsFG(
+  trade: Pick<TradeInput, "adjustmentCode" | "adjustmentAmount" | "washSaleLossDisallowed">,
+): Pick<TradeFactValue, "adjustmentCode" | "adjustmentAmount"> {
+  const { adjustmentCode, adjustmentAmount, washSaleLossDisallowed } = trade;
+  if (!washSaleLossDisallowed) return { adjustmentCode, adjustmentAmount };
+  const code = (adjustmentCode ?? "").toUpperCase().replace(/[^A-Z]/g, "");
+  const withW = code.includes("W") ? code : `${code}W`;
+  if (ONLY_WASH_SALE_AMOUNT.test(code)) {
+    return { adjustmentCode: withW, adjustmentAmount: washSaleLossDisallowed };
+  }
+  if (withW === code || adjustmentAmount === undefined) {
+    return { adjustmentCode: withW, adjustmentAmount };
+  }
+  return { adjustmentCode: withW, adjustmentAmount: adjustmentAmount + washSaleLossDisallowed };
+}
 
 const tradeIdFor = (trade: TradeInput): string => {
   const ticker = trade.symbol ?? trade.cusip ?? slugify(trade.description);
@@ -119,8 +151,7 @@ async function ingestOneTrade(
     dateSold: input.dateSold,
     proceeds: input.proceeds,
     costBasis: input.costBasis,
-    adjustmentCode: input.adjustmentCode,
-    adjustmentAmount: input.adjustmentAmount,
+    ...columnsFG(input),
     ...(input.notStock === true && { noShareCount: true }),
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
   };
