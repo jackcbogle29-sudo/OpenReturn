@@ -83,22 +83,33 @@ const TRADE_CATEGORY = "investment_income";
 const TRADE_KEY_RE = /^account\.(.+)\.trades\.([^.]+(?:\.\d[^.]*)?)$/;
 
 /* Part I is short-term, Part II long-term. Boxes G–L are the 2025 1099-DA boxes. */
-export type Form8949Box =
-  | "partI.boxA"
-  | "partI.boxB"
-  | "partI.boxC"
-  | "partI.boxG"
-  | "partI.boxH"
-  | "partI.boxI"
-  | "partII.boxD"
-  | "partII.boxE"
-  | "partII.boxF"
-  | "partII.boxJ"
-  | "partII.boxK"
-  | "partII.boxL";
+export const FORM_8949_BOXES = [
+  "partI.boxA",
+  "partI.boxB",
+  "partI.boxC",
+  "partI.boxG",
+  "partI.boxH",
+  "partI.boxI",
+  "partII.boxD",
+  "partII.boxE",
+  "partII.boxF",
+  "partII.boxJ",
+  "partII.boxK",
+  "partII.boxL",
+] as const;
+export type Form8949Box = (typeof FORM_8949_BOXES)[number];
+
+/* A decision's value is whatever was recorded: a sale in no box of the form would be on no line. */
+export function isForm8949Box(value: unknown): value is Form8949Box {
+  return FORM_8949_BOXES.some((box) => box === value);
+}
 
 export function makeForm8949BoxDecisionKey(tradeId: string): string {
   return `decisions.trade.${tradeId}.form_8949_box`;
+}
+
+export function isForm8949BoxDecisionKey(key: string): boolean {
+  return key.startsWith("decisions.trade.") && key.endsWith(".form_8949_box");
 }
 
 export function isLongTermBox(box: string): boolean {

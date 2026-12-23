@@ -167,6 +167,15 @@ describe("partitionTrades: a term the dates cannot settle waits for the box", ()
     expect(boxed[0]?.box).toBe("partII.boxD");
     expect(boxed[0]?.waitsForAnswer).toBeUndefined();
   });
+
+  it("a box decision that is no box settles nothing: the dates do, else the box is asked for", () => {
+    for (const notABox of ["D", "long_term", "partII.boxA"]) {
+      const dated = partitionTrades([sale()], boxDecision(notABox));
+      expect(dated.boxed.map(({ box }) => box)).toEqual(["partII.boxD"]);
+      const various = partitionTrades([sale({ dateAcquired: "VARIOUS" })], boxDecision(notABox));
+      expect(various.missingTermKeys).toEqual([makeForm8949BoxDecisionKey("etr-d-01")]);
+    }
+  });
 });
 
 describe("partitionTrades: a sale with no basis (Form 8949 column (e))", () => {

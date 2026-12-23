@@ -1,4 +1,5 @@
 import {
+  isForm8949Box,
   isLongTermBox,
   isTradeFact,
   makeForm8949BoxDecisionKey,
@@ -57,8 +58,8 @@ function boxOf(
   trade: TradeFactValue,
   decided: unknown,
 ): { box: Form8949Box; longTerm: boolean; termKnown: boolean } {
-  if (typeof decided === "string") {
-    return { box: decided as Form8949Box, longTerm: isLongTermBox(decided), termKnown: true };
+  if (isForm8949Box(decided)) {
+    return { box: decided, longTerm: isLongTermBox(decided), termKnown: true };
   }
   const term = termOfDates(trade.dateAcquired, trade.dateSold);
   const longTerm = term === "long";
