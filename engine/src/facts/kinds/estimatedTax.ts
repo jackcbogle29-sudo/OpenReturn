@@ -2,8 +2,8 @@
  * Federal estimated tax for 2025: the payments (Form 1040 line 26), the
  * payment with an extension (Schedule 3 line 10) and the answers Form 2210
  * needs to figure the underpayment penalty. Each is an
- * answer the taxpayer states, category estimated_payments. Cade records a
- * payment only when the taxpayer made it.
+ * answer the taxpayer states, category estimated_payments. Cade asks every
+ * filer for the payments; 0 is an answer: no such payment.
  *
  * A date is "YYYY-MM-DD": the U.S. postmark for a mailed payment, else the day
  * it was paid (irs-2210-inst-2025::sec::table-1-estimated-tax-payments::b02).
@@ -36,8 +36,7 @@ export const ESTIMATED_TAX_KEYS = {
    * Schedule 3 line 10: the total paid with Form 4868, by an electronic
    * payment made to get the automatic extension, or with Form 2350, a number
    * in dollars. The fee of a card or electronic payment is not part of it
-   * (irs-1040-inst-2025::sec::line-10-4::b01). Recorded only when the taxpayer
-   * made such a payment.
+   * (irs-1040-inst-2025::sec::line-10-4::b01).
    */
   extensionPayment: "estimated_tax.extension_payment",
   /*

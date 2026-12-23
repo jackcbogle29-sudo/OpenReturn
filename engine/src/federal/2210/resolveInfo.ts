@@ -213,8 +213,8 @@ export function resolve2210Info(inputs: ResolverInputs): Form2210FilingInfo {
   const paymentFacts = getEstimatedTaxPaymentFacts(inputs.facts);
   const overpayment = num(inputs, ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied);
   const paid = sum(overpayment, ...paymentFacts.map((fact) => fact.value.amount));
-  const estimatedTaxPaid =
-    paymentFacts.length > 0 || overpayment !== undefined ? roundDollars(paid) : undefined;
+  /* Form 1040 line 26: asked of every filer, and a 0 answer leaves it blank. */
+  const estimatedTaxPaid = paid > 0 ? roundDollars(paid) : undefined;
   const farmer = farmerTest(inputs);
   const mustFile = farmer.isFarmer
     ? farmerFilesForm2210F(farmer)

@@ -2,9 +2,9 @@
  * Form 540 line 72 answers: California payments toward the 2025 tax, each a total
  * in dollars, category estimated_payments
  * (ca-540-inst-2025::sec::line-72-2025-california-estimated-tax-and-other-payments::b01).
- * Cade records each one only when the taxpayer made that payment; the K-1
- * payments are asked of a taxpayer with a K-1 from an estate, a trust or an S
- * corporation (state/ca/540/answers.ts), and 0 is an answer.
+ * Cade asks every California filer for the first three; the K-1 payments are
+ * asked of a taxpayer with a K-1 from an estate, a trust or an S corporation
+ * (state/ca/540/answers.ts). 0 is an answer: no such payment.
  */
 
 export const CA_PAYMENT_KEYS = {

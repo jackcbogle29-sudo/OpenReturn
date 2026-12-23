@@ -134,10 +134,8 @@ function payments(inputs: ResolverInputs) {
   }
   return {
     estimatedPayments: list,
-    estimatedPaymentsTotal:
-      total === undefined && overpayment === undefined
-        ? undefined
-        : roundDollars(sum(total, overpayment)),
+    /* Line 8, blank with none: 0 is an answer. */
+    estimatedPaymentsTotal: roundDollars(sum(total, overpayment)) || undefined,
     datedPaymentsWait: datedSum !== roundDollars(total ?? 0),
     readable,
   };

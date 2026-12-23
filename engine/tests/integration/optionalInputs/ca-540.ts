@@ -3,7 +3,7 @@
 export const OPTIONAL: Array<[RegExp, string]> = [
   [
     /^ca_payments\.(estimated_tax|prior_year_overpayment_applied|extension_payment)$/,
-    "an answer Cade records only when the user made that California payment (Form 540 line 72)",
+    "a California payment (Form 540 line 72): Cade asks every filer, and no answer reads as none",
   ],
   [
     /^identity\.(name\.suffix|spouse\.name\.suffix|prior_last_name|spouse\.prior_last_name|address\.additional_information|address\.private_mailbox|address\.foreign)$/,
