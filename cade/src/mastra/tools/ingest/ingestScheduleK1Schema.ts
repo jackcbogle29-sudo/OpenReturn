@@ -15,6 +15,7 @@ import {
   type TrustK1FactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
+import { amountsOf, type Amounts } from "../core/amounts";
 
 /*
  * The input schema of ingest-schedule-k1: the parts of a Schedule K-1 as
@@ -30,7 +31,9 @@ const percent = z.number().nonnegative();
 
 /* The fields of one form's fact that the other two forms do not have. */
 type OwnFields<T> = Exclude<keyof T, keyof K1FactValue>;
-type PartShape<T> = { [K in OwnFields<T>]-?: z.ZodType<T[K]> };
+type PartShape<T> = {
+  [K in OwnFields<T>]-?: z.ZodType<K extends "scheduleK3" ? ScheduleK3Input | undefined : T[K]>;
+};
 
 const kindDescription = `Only for a box that its statement explains, and copied from that statement, never worked out: Form 1065 box 11 codes A and ZZ, box 13 codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ, box 12 codes L and ZZ, box 17 code ZZ; Form 1041 box 11 code B; and the section 1231 gain (1065 box 10, 1120-S box 9) of a K-1 that also has two of business, rental real estate and other rental income. Leave it out while the statement is missing, and ask for the statement. The kinds:
 - trading: gain, loss, income or expense of the entity's own business of trading securities or commodities, a mark-to-market (section 475) gain included
@@ -54,7 +57,7 @@ const box: { [K in keyof K1Box]-?: z.ZodType<K1Box[K]> } = {
   amount: signed
     .optional()
     .describe(
-      "The amount, signed: a loss (printed in parentheses or with a minus) is negative. Leave it out when the box prints only STMT",
+      "The amount, signed: a loss (printed in parentheses or with a minus) is negative. When the box prints STMT, the total that the attached statement gives. Leave it out only when no statement came",
     ),
   kind: z.enum(K1_BOX_KINDS).optional().describe(kindDescription),
   description: z
@@ -96,21 +99,27 @@ const countryIncome: { [K in keyof K3CountryIncome]-?: z.ZodType<K3CountryIncome
     ),
 };
 
-const scheduleK3: { [K in keyof K1ScheduleK3]-?: z.ZodType<K1ScheduleK3[K]> } = {
+/* The deductions and the interest of Schedule K-3 are several lines each: the tool adds them (k3Of). */
+export type ScheduleK3Input = Omit<K1ScheduleK3, "relatedDeductions" | "interestExpense"> & {
+  relatedDeductions?: Amounts;
+  interestExpense?: Amounts;
+};
+
+const scheduleK3: { [K in keyof ScheduleK3Input]-?: z.ZodType<ScheduleK3Input[K]> } = {
   foreignIncome: z
     .array(z.object(countryIncome))
     .describe(
       "One row for each country with an amount in column (c), passive category income. For a limited partner with less than 10%, also one row for each country with an amount in column (b), (d) or (e). An empty list when there is no foreign income and no foreign tax",
     ),
-  relatedDeductions: amount
+  relatedDeductions: amountsOf(amount)
     .optional()
     .describe(
-      "Part II Section 2, the same columns: the total of lines 25 to 38 and 44 to 50. Leave it out when there are none",
+      "Part II Section 2, the same columns: every amount on lines 25 to 38 and 44 to 50, as a list. Leave it out when there are none",
     ),
-  interestExpense: amount
+  interestExpense: amountsOf(amount)
     .optional()
     .describe(
-      "Part II Section 2 lines 39 to 43, every column: the total interest expense. Leave it out when there is none",
+      "Part II Section 2 lines 39 to 43, columns (a) to (f): every amount, as a list. Leave it out when there is none",
     ),
   totalGrossIncome: amount
     .optional()
@@ -302,6 +311,12 @@ export const ingestScheduleK1Input = z.object({
     .optional()
     .describe(
       "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the same id to correct this K-1 and to record-k1-holding.",
+    ),
+  onlyChanges: z
+    .boolean()
+    .optional()
+    .describe(
+      "True to add to or correct a K-1 recorded before, with the same form and entityId. Pass only what changes, and boxes [] when no box does. An entry in boxes replaces every recorded entry of the same box and code, so pass all the lines of that box. Any other part replaces the recorded one. The rest stays",
     ),
   entityName: z.string().describe("Part I: the entity's name as printed"),
   entityEin: z.string().describe("Part I item A: the entity's EIN"),

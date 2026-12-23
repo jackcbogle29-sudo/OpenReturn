@@ -1,51 +1,35 @@
-import { RequestContext } from "@mastra/core/request-context";
 import {
   isK1HoldingFactKey,
   makePartnershipK1FactKey,
   readK1Facts,
-  readK1HoldingFacts,
   type K1FactValue,
   type PartnershipK1FactValue,
 } from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CadeRequestContext } from "../../../../src/mastra/server/requestContext";
+import { call, clearStore, store, valueOf, written } from "./k1ToolStore";
 
-type StoredFact = { key: string; value: unknown; category: string };
-
-/* The facts the tools wrote, newest last; the filing lookup and the DB are stubs. */
-const written = vi.hoisted(() => [] as StoredFact[]);
-
-vi.mock("../../../../src/mastra/db/filings", () => ({
-  resolveOwnerFilingForYear: async () => ({ id: "filing-test" }),
-}));
-
-vi.mock("../../../../src/mastra/db/taxFacts", () => ({
-  recordFact: async (_scope: unknown, fact: StoredFact) => {
-    written.push({ key: fact.key, value: fact.value, category: fact.category });
-  },
-  listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
-    keys.flatMap((key) => written.filter((fact) => fact.key === key).slice(-1)),
-}));
+vi.mock(
+  "../../../../src/mastra/db/filings",
+  async () => (await import("./k1ToolStore")).filingsStub,
+);
+vi.mock(
+  "../../../../src/mastra/db/taxFacts",
+  async () => (await import("./k1ToolStore")).taxFactsStub,
+);
+vi.mock(
+  "../../../../src/mastra/db/aiDecisions",
+  async () => (await import("./k1ToolStore")).decisionsStub,
+);
+vi.mock(
+  "../../../../src/mastra/db/assumptions",
+  async () => (await import("./k1ToolStore")).assumptionsStub,
+);
 
 const { boxCodeOf, boxLabelOf, ingestScheduleK1 } =
   await import("../../../../src/mastra/tools/ingest/ingestScheduleK1");
-const { ingestScheduleK1Input } =
-  await import("../../../../src/mastra/tools/ingest/ingestScheduleK1Schema");
-const { recordK1Holding } = await import("../../../../src/mastra/tools/entities/recordK1Holding");
 
-const context = {
-  requestContext: new RequestContext<CadeRequestContext>([
-    ["userId", "owner-test"],
-    ["userEmail", "owner@example.test"],
-  ]),
-};
-
-type Execute = (input: unknown, context: unknown) => Promise<Record<string, unknown>>;
-type Parser = { parse: (input: unknown) => unknown };
-const ingest = (input: unknown) => (ingestScheduleK1.execute as unknown as Execute)(input, context);
-const recordHolding = (input: unknown) =>
-  (recordK1Holding.execute as unknown as Execute)(input, context);
+const ingest = (input: unknown) => call(ingestScheduleK1, input);
 
 const PART = {
   "1120-S": "sCorporation",
@@ -73,14 +57,13 @@ function inputFor(entityId: string, value: K1FactValue) {
   };
 }
 
-/* The scenario's K-1 fact, and its holding, by the scenario's name. */
+/* The scenario's K-1 fact, by the scenario's name. */
 async function scenarioK1(name: string) {
   const { facts } = await loadScenario(name);
   const [k1] = readK1Facts(facts).k1s;
   const holdingKey = facts.find((fact) => isK1HoldingFactKey(fact.key))!.key;
-  const holding = readK1HoldingFacts(facts).holdings.get(holdingKey)!;
   const entityId = k1.key.slice(k1.key.lastIndexOf(".") + 1);
-  return { k1, entityId, holdingKey, holding };
+  return { k1, entityId, holdingKey };
 }
 
 /* A partnership K-1 as the engine's fact holds it; no scenario has one yet. */
@@ -131,9 +114,7 @@ const fundK1: PartnershipK1FactValue = {
   moreSection199A: [{ businessName: "Trade B", qualifiedBusinessIncome: -200, w2Wages: 900 }],
 };
 
-beforeEach(() => {
-  written.length = 0;
-});
+beforeEach(clearStore);
 
 describe("ingest-schedule-k1", () => {
   it.each(["gareth", "elaida", "lan", "min", "mat"])(
@@ -141,30 +122,29 @@ describe("ingest-schedule-k1", () => {
     async (name) => {
       const { k1, entityId, holdingKey } = await scenarioK1(name);
       const result = await ingest(inputFor(entityId, k1.value));
-      expect(result).toEqual({ factKey: k1.key, entityId, holdingKey });
-      expect(written).toEqual([{ key: k1.key, value: k1.value, category: "k1" }]);
+      expect(result).toMatchObject({ factKey: k1.key, entityId, holdingKey, notHandled: [] });
+      expect(written()).toEqual([{ key: k1.key, value: k1.value, category: "k1" }]);
     },
   );
 
   it("records a partnership K-1 fact", async () => {
     const key = makePartnershipK1FactKey("cairhien-builders");
     await ingest(inputFor("cairhien-builders", partnershipK1));
-    expect(written).toEqual([{ key, value: partnershipK1, category: "k1" }]);
-    expect(readK1Facts(written).malformedKeys).toEqual([]);
+    expect(written()).toEqual([{ key, value: partnershipK1, category: "k1" }]);
+    expect(readK1Facts(store.facts).malformedKeys).toEqual([]);
   });
 
   it("records what a fund's statements and Schedule K-3 say", async () => {
-    // The parsed input: a field the schema does not know would be gone here.
-    await ingest(ingestScheduleK1Input.parse(inputFor("amador", fundK1)));
+    await ingest(inputFor("amador", fundK1));
     const key = makePartnershipK1FactKey("amador");
-    expect(written).toEqual([{ key, value: fundK1, category: "k1" }]);
-    expect(readK1Facts(written).malformedKeys).toEqual([]);
+    expect(written()).toEqual([{ key, value: fundK1, category: "k1" }]);
+    expect(readK1Facts(store.facts).malformedKeys).toEqual([]);
   });
 
   it("refuses a call that fills another form's part, and records nothing", async () => {
     const input = { ...inputFor("cairhien-builders", partnershipK1), trust: { isEstate: false } };
     await expect(ingest(input)).rejects.toThrow(/Nothing was recorded/);
-    expect(written).toEqual([]);
+    expect(written()).toEqual([]);
   });
 
   it("spells a box and a code the way the box tables do", () => {
@@ -173,39 +153,77 @@ describe("ingest-schedule-k1", () => {
     expect(boxCodeOf(" zz")).toBe("ZZ");
     expect(boxCodeOf(" ")).toBeUndefined();
   });
+
+  it("returns what the K-1 still needs, and where each answer goes", async () => {
+    const { openQuestions } = await ingest(inputFor("cairhien-builders", partnershipK1));
+    const questions = openQuestions as Array<{ question: string; record: string }>;
+    expect(questions.map(({ record }) => record)).toEqual([
+      "record-k1-holding: owner",
+      "record-k1-holding: materiallyParticipated",
+      "record-k1-holding: carriedLosses; an empty object when there is none",
+    ]);
+    expect(questions[1].question).toMatch(/limited partner.*more than 500 hours/);
+  });
+
+  it("adds the lines of Schedule K-3 that a field takes together", async () => {
+    const k3 = { ...fundK1.scheduleK3!, relatedDeductions: [100, 20.5], interestExpense: [] };
+    await ingest(inputFor("amador", { ...fundK1, scheduleK3: k3 as never }));
+    expect(valueOf(makePartnershipK1FactKey("amador"))).toMatchObject({
+      scheduleK3: { relatedDeductions: 120.5, interestExpense: 0, totalGrossIncome: 9000 },
+    });
+  });
+
+  it("keeps a failure to read the questions apart from the recording", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    store.broken = true;
+    const result = await ingest(inputFor("cairhien-builders", partnershipK1));
+    expect(result).toMatchObject({ openQuestions: [], note: expect.stringMatching(/^Recorded\./) });
+    expect(written()).toHaveLength(1);
+  });
 });
 
-describe("record-k1-holding", () => {
-  it("records the holding fact of scenario gareth", async () => {
-    const { entityId, holdingKey, holding } = await scenarioK1("gareth");
-    await recordHolding({ year: 2025, entityId, ...holding });
-    expect(written).toEqual([{ key: holdingKey, value: holding, category: "k1" }]);
-  });
+describe("ingest-schedule-k1 with onlyChanges", () => {
+  const key = makePartnershipK1FactKey("amador");
+  const again = { year: 2025, form: "1065", entityId: "amador", onlyChanges: true };
+  const names = { entityName: fundK1.entityName, entityEin: fundK1.entityEin };
 
-  it("records the sale, the split passive loss and the California amounts", async () => {
-    const holding = {
-      disposedOfEntirely: true,
-      gainOnDisposition: 50000,
-      dispositionSaleKeys: ["account.private.trades.amador-interest"],
-      carriedLosses: {
-        passive: 900,
-        passiveByItem: { ordinaryBusinessLoss: 200, netRentalRealEstateLoss: 700 },
-      },
-      californiaInterestAdjustment: -400,
-      californiaTaxExemptInterestAdjustment: 1200,
-      californiaDividendAdjustment: 0,
+  it("replaces the entries of a box and code in their place, and keeps the rest", async () => {
+    const stmt = {
+      ...fundK1,
+      boxes: [
+        { box: "5", amount: 60 },
+        { box: "11", code: "ZZ" },
+        { box: "20", code: "Z" },
+      ],
     };
-    const input = { year: 2025, entityId: "amador", sourceNote: "stated", ...holding };
-    await recordHolding((recordK1Holding.inputSchema as unknown as Parser).parse(input));
-    expect(written).toEqual([{ key: "k1.holding.amador", value: holding, category: "k1" }]);
-    expect(readK1HoldingFacts(written).malformedKeys).toEqual([]);
+    await ingest(inputFor("amador", stmt));
+    const lines = [
+      { box: "11", code: "ZZ", amount: 900, kind: "trading" },
+      { box: "11", code: "ZZ", amount: -300, kind: "short_term_gain" },
+    ];
+    await ingest({ ...again, ...names, boxes: lines });
+    expect(valueOf(key)).toEqual({
+      ...fundK1,
+      boxes: [{ box: "5", amount: 60 }, ...lines, { box: "20", code: "Z" }],
+    });
   });
 
-  it("keeps the earlier answers when a later call gives others", async () => {
-    const { entityId, holdingKey, holding } = await scenarioK1("elaida");
-    const { owner, materiallyParticipated, ...basis } = holding;
-    await recordHolding({ year: 2025, entityId, owner, materiallyParticipated });
-    await recordHolding({ year: 2025, entityId, ...basis });
-    expect(readK1HoldingFacts(written).holdings.get(holdingKey)).toEqual(holding);
+  it("adds a box that was not there, and changes one item of Part II", async () => {
+    await ingest(inputFor("amador", fundK1));
+    const partnership = { liabilitiesAtStart: { recourse: 10 } };
+    await ingest({ ...again, ...names, boxes: [{ box: "5", amount: 60 }], partnership });
+    expect(valueOf(key)).toEqual({
+      ...fundK1,
+      liabilitiesAtStart: { recourse: 10 },
+      boxes: [...fundK1.boxes, { box: "5", amount: 60 }],
+    });
+  });
+
+  it("refuses a K-1 that is not recorded, or is recorded for another form", async () => {
+    await expect(ingest({ ...again, ...names, boxes: [] })).rejects.toThrow(/Nothing was recorded/);
+    await ingest(inputFor("amador", fundK1));
+    const asTrust = { ...again, ...names, form: "1041", boxes: [] };
+    await expect(ingest(asTrust)).rejects.toThrow(/no Form 1041 K-1/);
+    expect(written()).toHaveLength(1);
   });
 });
