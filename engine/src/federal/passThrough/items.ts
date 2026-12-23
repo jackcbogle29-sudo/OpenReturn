@@ -21,6 +21,7 @@ import {
   type K1ReportedDifferently,
 } from "../../facts/kinds/inconsistentTreatment.js";
 import {
+  businessIsPassive,
   makeK1HoldingFactKey,
   readK1HoldingFacts,
   type K1CarriedBasisLosses,
@@ -43,6 +44,7 @@ import {
   readStockBasisFacts,
   type StockBasisAnswers,
 } from "../../facts/kinds/stockBasisAnswers.js";
+import { recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
 import { FOREIGN_PARTNERSHIP_BOXES } from "./foreignPartnershipBoxes.js";
@@ -155,6 +157,8 @@ export interface PassThroughEntity {
   propertyDistributions?: PropertyDistributionFact[];
   /* An S corporation shareholder's Form 7203 answers (the fact stock_basis.<key>); absent means none. */
   stockBasis?: StockBasisAnswers;
+  /* The gain or loss of the recorded sales the holding names (dispositionSaleKeys); absent while one is missing. */
+  dispositionSaleGain?: number;
 }
 
 type CarriedBasisItem = {
@@ -413,6 +417,7 @@ export function passThroughEntitiesOnReturn(
       reportedDifferently: reported.others > 0 ? reported.others : undefined,
       propertyDistributions: distributions.filter((fact) => fact.value.k1Key === key),
       stockBasis: stockBasis.get(makeStockBasisFactKey(key)),
+      dispositionSaleGain: recordedSaleGain(facts, holding?.dispositionSaleKeys),
     };
   });
   const offReturn = (entity: PassThroughEntity) => !joint && entity.holding?.owner === "spouse";
@@ -489,15 +494,25 @@ function isPassiveActivityIncome(
 ): boolean {
   if (RENTAL_TYPES.includes(item.type)) return true;
   if (item.type !== "ordinary_business_income") return false;
-  return form === "1041" || holding?.materiallyParticipated === false;
+  return form === "1041" || businessIsPassive(holding) === true;
 }
+
+/*
+ * The business income of an entity that trades financial instruments or
+ * commodities: net investment income whoever participates
+ * (usc-26-2025::sec::s1411::c-2, (B)).
+ */
+const isTradingIncome = (holding: K1HoldingFactValue | undefined, item: PassThroughItem) =>
+  holding?.tradesFinancialInstruments === true && item.type === "ordinary_business_income";
 
 /*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio
  * item (interest, dividends, gains, other portfolio income), income from a
- * passive activity, or a beneficiary's net investment income adjustment
- * (irs-1041k1-inst-2025::sec::box-14-other-information::b03). Every K-1
- * counts, whoever's.
+ * passive activity or a trading business, or net investment income the K-1
+ * names itself: a beneficiary's adjustment
+ * (irs-1041k1-inst-2025::sec::box-14-other-information::b03), or a partnership's
+ * or an S corporation's statement, printed "STMT" too, whose gap is on that
+ * form. Every K-1 counts, whoever's.
  */
 export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): boolean {
   const { holdings } = readK1HoldingFacts(facts);
@@ -505,10 +520,11 @@ export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): b
     const holding = holdings.get(makeK1HoldingFactKey(k1EntityIdOf(key) ?? key));
     return items.some(
       (item) =>
-        (item.amount ?? 0) !== 0 &&
-        (isPortfolio(item.type) ||
-          item.type === "net_investment_income" ||
-          isPassiveActivityIncome(value.form, holding, item)),
+        item.type === "net_investment_income" ||
+        ((item.amount ?? 0) !== 0 &&
+          (isPortfolio(item.type) ||
+            isTradingIncome(holding, item) ||
+            isPassiveActivityIncome(value.form, holding, item))),
     );
   });
 }

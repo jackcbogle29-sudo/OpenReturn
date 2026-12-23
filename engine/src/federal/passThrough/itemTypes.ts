@@ -123,6 +123,11 @@ export const ITEM_TYPES = {
   excess_taxable_income: kind("excess taxable income", "information"),
   excess_business_interest_income: kind("excess business interest income", "information"),
   other_information: kind("other information", "information"),
+  /*
+   * What the partnership or S corporation tells an owner who needs nothing from
+   * it: it is for another kind of partner, or is already in another box.
+   */
+  information_only: kind("information with no entry on an individual's return", "information"),
   not_modeled: kind("a box or code the engine does not know", "unknown"),
 } as const satisfies Record<string, TypeInfo>;
 

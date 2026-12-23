@@ -1,13 +1,15 @@
 /*
  * Which of a partnership K-1's items are one passive activity, and its Form
  * 8582 Part V row (irs-8582-inst-2025::sec::part-v::b01). Passive: a trade or
- * business the partner did not materially participate in, and every rental
- * unless a real estate professional materially participated in it
+ * business the partner did not materially participate in, unless it trades
+ * securities or commodities for its partners' account (businessIsPassive), and
+ * every rental unless a real estate professional materially participated in it
  * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b01, ::b08).
  * The stage that allows the losses is passive.ts; Form 8582 reads the same
  * rows (form8582Rows.ts).
  */
 
+import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars, sum } from "../../money.js";
 import type { PassiveActivity } from "../8582/activities.js";
@@ -49,9 +51,9 @@ export type SortedPartnership =
 
 const hasAmount = (item: PassThroughItem) => (item.amount ?? 0) !== 0;
 
-/* The candidates for the passive activity: the rentals, and the business items of a partner who did not materially participate. */
+/* The candidates for the passive activity: the rentals, and the business items of a passive business. */
 function candidatesOf(entity: PassThroughEntity, items: PassThroughItem[]): PassThroughItem[] {
-  const passiveBusiness = entity.holding?.materiallyParticipated === false;
+  const passiveBusiness = businessIsPassive(entity.holding) === true;
   return items.filter(
     (item) =>
       hasAmount(item) &&
@@ -110,7 +112,7 @@ function missingAnswer(entity: PassThroughEntity, items: PassThroughItem[]): boo
   const rental = items.some((item) => hasAmount(item) && RENTAL_TYPES.includes(item.type));
   const carried = carriedPassiveLoss(entity) > 0;
   if (holding === undefined) return true;
-  if ((business || carried) && holding.materiallyParticipated === undefined) return true;
+  if ((business || carried) && businessIsPassive(holding) === undefined) return true;
   return rental && holding.realEstateProfessional === undefined;
 }
 

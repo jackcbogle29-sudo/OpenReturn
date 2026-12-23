@@ -42,6 +42,7 @@ function partnership(
   boxes: K1Box[],
   holding: K1HoldingFactValue | undefined = INVESTOR,
   extra: Partial<PartnershipK1FactValue> = {},
+  dispositionSaleGain?: number,
 ): PassThroughEntity {
   const k1: PartnershipK1FactValue = {
     form: "1065",
@@ -62,6 +63,7 @@ function partnership(
     holding,
     items: itemsOf(key, k1),
     priorYearItems: priorYearItemsOf(key, holding, "1065"),
+    dispositionSaleGain,
   };
 }
 
@@ -280,13 +282,14 @@ describe("the passive stage and Form 8582", () => {
   });
 
   it("releases every loss of an entire disposition with an overall loss, off Form 8582", () => {
-    const sold = partnership("sold", [{ box: "1", amount: -6000 }], {
+    const holding: K1HoldingFactValue = {
       ...INVESTOR,
       partnershipBasisAtStart: 20000,
       carriedLosses: { passive: 9000 },
       disposedOfEntirely: true,
       gainOnDisposition: 4000,
-    });
+    };
+    const sold = partnership("sold", [{ box: "1", amount: -6000 }], holding, {}, 4000);
     expect(allowedOf(limited([sold]).get(sold.key)).map((item) => item.amount)).toEqual([
       -6000, -9000,
     ]);
@@ -299,13 +302,14 @@ describe("the passive stage and Form 8582", () => {
   });
 
   it("puts an entire disposition with an overall gain on Form 8582, its gain in column (a)", () => {
-    const sold = partnership("sold", [{ box: "1", amount: -6000 }], {
+    const holding: K1HoldingFactValue = {
       ...INVESTOR,
       partnershipBasisAtStart: 20000,
       carriedLosses: { passive: 1000 },
       disposedOfEntirely: true,
       gainOnDisposition: 9000,
-    });
+    };
+    const sold = partnership("sold", [{ box: "1", amount: -6000 }], holding, {}, 9000);
     const other = partnership("other", [{ box: "1", amount: -2000 }]);
     const rows = form8582K1Activities([sold, other], CONTEXT)?.rows;
     expect(rows?.[0]).toMatchObject({ netIncome: 9000, netLoss: 6000, priorUnallowedLoss: 1000 });

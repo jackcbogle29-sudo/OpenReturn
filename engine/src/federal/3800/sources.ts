@@ -7,6 +7,7 @@
 
 import {
   GENERAL_BUSINESS_CREDIT_KEYS,
+  businessIsPassive,
   getCreditCarryoverFacts,
   getGeneralBusinessCreditFacts,
   isBusinessFactKey,
@@ -177,8 +178,8 @@ function carryoverOf({ key, value }: CreditCarryoverFact): Carryover {
 }
 
 /*
- * A K-1 credit is passive for a rental, or when the owner did not materially
- * participate (box-15-credits::b01). A rental real estate credit is not passive
+ * A K-1 credit is passive for a rental, or when the business is passive for the
+ * owner (box-15-credits::b01; businessIsPassive). A rental real estate credit is not passive
  * for a real estate professional who materially participated in the entity's
  * rental real estate (irs-8582cr-inst-2025::sec::activities-that-aren-t-passive::b01,
  * item 2; section 469(c)(7)); undefined while the holding does not say.
@@ -190,8 +191,7 @@ function k1Passive({ entity, item }: ReceivedItem): boolean | undefined {
     const professional = entity.holding?.realEstateProfessional;
     return professional === undefined ? undefined : !professional;
   }
-  const participated = entity.holding?.materiallyParticipated;
-  return participated === undefined ? undefined : !participated;
+  return businessIsPassive(entity.holding);
 }
 
 interface K1Found {

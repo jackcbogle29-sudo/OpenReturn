@@ -7,6 +7,7 @@
  * the stage allows what Part VIII allows (irs-8582-inst-2025::sec::how-to-report-allowed-losses::b02).
  */
 
+import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { prorateDollars, roundDollars, sum } from "../../money.js";
 import { overallOf, ROWS_PER_PART, type PassiveActivity } from "../8582/activities.js";
@@ -58,7 +59,8 @@ export function passiveForTrust(entry: EntityItems): StageOutcome {
 /*
  * Passive (irs-1120sk1-inst-2025::sec::passive-activity-limitations::b01 to
  * ::b09): a trade or business in which the shareholder materially participated
- * is nonpassive (::b08), so its items pass. A passive business, a rental
+ * is nonpassive (::b08), and so is one that trades securities for its
+ * shareholders' account (::b03 item 4), so its items pass. A passive business, a rental
  * activity, more than one activity, or a loss carried from an earlier passive
  * year needs Form 8582, which is not modeled for an S corporation K-1.
  */
@@ -66,11 +68,9 @@ export function passiveForSCorporation({ entity, items }: EntityItems): StageOut
   const sorted = items.filter(activityItem);
   const carried = (entity.holding?.carriedLosses?.passive ?? 0) > 0;
   if (sorted.length === 0 && !carried) return passAll(items);
-  if (entity.holding?.materiallyParticipated === undefined) {
-    return { kind: "waiting", factKeys: [entity.holdingKey] };
-  }
+  const passive = businessIsPassive(entity.holding);
+  if (passive === undefined) return { kind: "waiting", factKeys: [entity.holdingKey] };
   const rental = sorted.some((item) => RENTAL_TYPES.includes(item.type));
-  const passive = entity.holding.materiallyParticipated === false;
   const k1 = entity.k1;
   const severalActivities =
     (k1.form === "1065" || k1.form === "1120-S") && k1.moreThanOnePassiveActivity;

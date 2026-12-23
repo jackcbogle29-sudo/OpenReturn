@@ -432,8 +432,14 @@ const BOX_17: BoxTable = [
   coded("17", "AB", "excess_business_interest_income", "Excess business interest income"),
   // box-17-other-information::b15
   coded("17", "AC", "gross_receipts_448c", "Gross receipts for section 448(c)"),
-  // box-17-other-information::b16
-  info("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
+  // box-17-other-information::b16: gross amounts behind the K-1's own boxes, for Form 461
+  coded(
+    "17",
+    "AJ",
+    "information_only",
+    "Excess business loss limitation",
+    "excess_business_loss_statement",
+  ),
   // box-17-other-information::b16
   coded("17", "AN", "gross_farming_fishing_income", "Farming and fishing income"),
   // box-17-other-information::b17

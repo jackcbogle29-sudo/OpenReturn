@@ -1,0 +1,73 @@
+/*
+ * The facts a K-1 waits on before its first loss limit (limits.ts): an amount
+ * the K-1 prints only as "STMT", and the recorded sale of an interest the
+ * owner disposed of. Each would otherwise be read as 0, or left out, with no
+ * question to the owner.
+ */
+
+import type { K1Form } from "../../facts/kinds/scheduleK1.js";
+import { roundDollars } from "../../money.js";
+import type { PassThroughEntity, PassThroughItem } from "./items.js";
+import { routeOf, type Route } from "./routes.js";
+
+/*
+ * The routes that do not read the K-1's amount, or that report a missing one
+ * themselves: a statement's own fields (qbi), nothing (no_line), the Form 7203
+ * answers (basisAnswers.ts), and the gaps of Forms 3800 and 8990.
+ */
+const NO_AMOUNT_READ: ReadonlyArray<Route> = [
+  "qbi",
+  "no_line",
+  "form_7203",
+  "form_3800",
+  "form_8990",
+];
+
+/*
+ * A partnership's or an S corporation's net investment income statement is a
+ * gap whatever its amount (8960/modifications.ts); a trust's code H is an amount.
+ */
+const readsAmount = (form: K1Form, route: Route) =>
+  route === "form_8960_line_7" ? form === "1041" : !NO_AMOUNT_READ.includes(route);
+
+/*
+ * An item with no amount whose line needs one: "enter 'STMT' in the dollar
+ * amount entry space to indicate the information is provided on an attached
+ * statement" (irs-1120sk1-inst-2025::sec::specific-instructions::b03,
+ * irs-1065k1-inst-2025::sec::part-iii::b04,
+ * irs-1041k1-inst-2025::sec::part-iii-beneficiary-s-share-of-current-year::b02).
+ * The K-1 fact is asked again for the statement's amount. An item with no
+ * route is a gap that names it (routing.ts).
+ */
+function amountMissing(form: K1Form, item: PassThroughItem): boolean {
+  const route = routeOf(form, item.type);
+  return item.amount === undefined && route !== undefined && readsAmount(form, route);
+}
+
+/*
+ * The owner disposed of the interest, and the gain or loss is not on the
+ * return: "All the net income and losses are reported on the forms and
+ * schedules normally used"
+ * (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01),
+ * the sale on Form 8949. The holding's gain decides only what the limits
+ * release, so it must be the gain of the recorded sales the holding names; 0
+ * needs none. After an entire disposition a partner and a shareholder are
+ * asked for the gain, but not a shareholder whose stock went to a spouse (no
+ * gain, usc-26-2025::sec::s1041::a); a beneficiary's holding of a trust that
+ * ended has none.
+ */
+function saleMissing(entity: PassThroughEntity): boolean {
+  const holding = entity.holding;
+  const gain = roundDollars(holding?.gainOnDisposition);
+  if (gain !== undefined) return gain !== 0 && roundDollars(entity.dispositionSaleGain) !== gain;
+  if (holding?.disposedOfEntirely !== true) return false;
+  return entity.form !== "1041" && holding.disposedToSpouse !== true;
+}
+
+/* The K-1's open facts, each once: the K-1 for a missing amount, the holding for the sale. */
+export function openFactsOf(entity: PassThroughEntity): string[] {
+  return [
+    ...(entity.items.some((item) => amountMissing(entity.form, item)) ? [entity.key] : []),
+    ...(saleMissing(entity) ? [entity.holdingKey] : []),
+  ];
+}

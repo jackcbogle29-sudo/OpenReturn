@@ -38,10 +38,24 @@ export type RoutedEntity =
 /* This year's items and the losses carried from earlier years. */
 const everyItem = (entity: PassThroughEntity) => [...entity.items, ...entity.priorYearItems];
 
+/*
+ * Box 20 code AR gives "an IRA partner's unique EIN"
+ * (irs-1065k1-inst-2025::sec::part-xiii::b09): the partner is an IRA, and the
+ * K-1's income is not its owner's.
+ */
+const namesAnIra = (item: PassThroughItem) => item.detail === "ira_disclosure";
+
+function iraPartnerReason(entity: PassThroughEntity): string | undefined {
+  const named = entity.items.find(namesAnIra);
+  return named === undefined
+    ? undefined
+    : `${entityTitle(entity)}: ${describeItem(named)} says that the partner is an IRA. An IRA's K-1 does not go on its owner's return: take this K-1 off the return.`;
+}
+
 /* The entity's items with no route, each named by its type and box; whatever the limits did. */
 function unroutedReason(entity: PassThroughEntity): string | undefined {
   const unrouted = everyItem(entity).filter(
-    (item) => routeOf(entity.form, item.type) === undefined,
+    (item) => routeOf(entity.form, item.type) === undefined && !namesAnIra(item),
   );
   if (unrouted.length === 0) return undefined;
   return `${entityTitle(entity)}: ${unrouted.map(describeItem).join(", ")} has no route in the engine yet.`;
@@ -102,6 +116,7 @@ export function routeEntities(
     const allowed = limited.kind === "allowed" ? limited.allowed : [];
     const reasons = defined([
       limited.kind === "unsupported" ? limited.reason : undefined,
+      iraPartnerReason(entity),
       unroutedReason(entity),
       headerReason(entity),
       partIIILossReason(entity),

@@ -19,7 +19,7 @@ import {
 } from "../../resolverInputs.js";
 import { rowTaxable } from "../1040/rowTaxable.js";
 import { form8621Totals } from "../8621/totals.js";
-import { k1ItemsWithRoute } from "../passThrough/receipts.js";
+import { k1EntitiesWithRoute } from "../passThrough/receipts.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
 import { NIIT_THRESHOLDS } from "./lines.js";
 import { qefDistributesEarlierEarnings } from "./pficMagi.js";
@@ -90,8 +90,8 @@ export function form8960StatedAnswers(inputs: ResolverInputs): StatedAnswers {
  * Form 1099-R shows NUA (line5b.ts).
  */
 export function statedAnswersMissing(inputs: ResolverInputs, stated: StatedAnswers): string[] {
-  const negativeCodeH = k1ItemsWithRoute(inputs, "form_8960_line_7").some(
-    (item) => (item.amount ?? 0) < 0,
+  const negativeCodeH = k1EntitiesWithRoute(inputs, "form_8960_line_7").some(
+    ({ entity, item }) => entity.form === "1041" && (item.amount ?? 0) < 0,
   );
   return [
     ...(stated.nonresidentSpouseElection !== undefined

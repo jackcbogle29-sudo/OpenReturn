@@ -199,6 +199,19 @@ export function magiUpperBound(inputs: ResolverInputs, joint: boolean): number {
 }
 
 /*
+ * The bound for Who Must File. A K-1's net investment income statement
+ * (printed "STMT") may raise Form 8960 line 13 by an amount the K-1 does not
+ * give, so there is no bound with one. It is not in AGI: the other readers of
+ * magiUpperBound keep theirs.
+ */
+export function niitMagiUpperBound(inputs: ResolverInputs, joint: boolean): number {
+  const unstated = k1ItemsWithRoute(inputs, "form_8960_line_7").some(
+    (item) => item.amount === undefined,
+  );
+  return unstated ? Infinity : magiUpperBound(inputs, joint);
+}
+
+/*
  * Line 4b: a Schedule C business with line G "Yes" is nonpassive, so its income comes out.
  * Who Must File asks for investment income: an interest, dividend or sale fact
  * (category investment_income) or any Form 8949 row (a home sale's taxable

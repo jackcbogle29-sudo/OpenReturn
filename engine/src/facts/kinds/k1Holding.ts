@@ -181,10 +181,12 @@ export interface K1HoldingFactValue {
   interestAcquiredBefore1990?: boolean;
   /*
    * The entity's trade or business is trading in financial instruments or
-   * commodities (section 475(e)(2)): its business income stays in net
-   * investment income though the owner materially participates
-   * (usc-26-2025::sec::s1411::c-2; the test is made at the entity's level,
-   * cfr-26-2025::sec::s1.1411-4::b-2). Absent: not a trading business.
+   * commodities (section 475(e)(2)) for its owners' account, not a dealer's
+   * sales to customers. Its business income stays in net investment income
+   * though the owner materially participates (usc-26-2025::sec::s1411::c-2; the
+   * test is made at the entity's level, cfr-26-2025::sec::s1.1411-4::b-2), and
+   * it is not a passive activity though the owner does not (businessIsPassive).
+   * Absent: not a trading business.
    */
   tradesFinancialInstruments?: boolean;
   /*
@@ -304,16 +306,20 @@ export interface K1HoldingFactValue {
    * The gain (a loss negative) on that disposition, as the owner reports it on
    * Form 8949: it decides whether the activity has an overall gain or loss
    * (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
-   * Asked for a partnership K-1 when disposedOfEntirely is true.
+   * Asked when disposedOfEntirely is true: of a partner always, of an S
+   * corporation shareholder unless the stock went to a spouse. 0 when there is none.
    */
   gainOnDisposition?: number;
   /*
-   * The fact key of the recorded sale behind that gain, the Form 8949 row that
-   * puts it on the return (account.<account>.trades.<trade>, trade.ts):
-   * gainOnDisposition decides only what the loss limits release. Asked when
-   * gainOnDisposition is a gain or a loss; with 0 there is no row to name.
+   * The fact keys of the recorded sales behind that gain, the Form 8949 rows
+   * that put it on the return (account.<account>.trades.<trade>, trade.ts):
+   * gainOnDisposition decides only what the loss limits release, and the K-1
+   * waits until these rows add up to it. More than one when the owner bought
+   * the interest at different times (a divided holding period,
+   * cfr-26-2025::sec::s1.1223-3::a). Asked when gainOnDisposition is a gain or
+   * a loss; with 0 there is no row to name.
    */
-  dispositionSaleKey?: string;
+  dispositionSaleKeys?: string[];
   /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
@@ -364,6 +370,21 @@ export interface K1HoldingFactValue {
   section163j?: K1Section163jAnswers;
 }
 
+/*
+ * Whether the entity's trade or business (not a rental) is a passive activity
+ * of this owner: one "in which you didn't materially participate"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b01), but never
+ * "trading personal property for the account of owners of interests in the
+ * activities" (::b03 item 5; irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03
+ * item 4; cfr-26-2025::sec::s1.469-1t::e-6-i, ::e-6-iii). Undefined while the
+ * participation answer is missing.
+ */
+export function businessIsPassive(holding: K1HoldingFactValue | undefined): boolean | undefined {
+  if (holding?.tradesFinancialInstruments === true) return false;
+  const participated = holding?.materiallyParticipated;
+  return participated === undefined ? undefined : !participated;
+}
+
 const HOLDING_PREFIX = "k1.holding.";
 
 /* The same id as the entity's K-1 fact (makeSCorporationK1FactKey and the others). */
@@ -391,8 +412,9 @@ const isOptionalSigned = (value: unknown): boolean =>
 const isOptionalBoolean = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
-const isOptionalFactKey = (value: unknown): boolean =>
-  value === undefined || (typeof value === "string" && value.length > 0);
+const isOptionalFactKeys = (value: unknown): boolean =>
+  value === undefined ||
+  (Array.isArray(value) && value.every((key) => typeof key === "string" && key.length > 0));
 
 const AMOUNT_FIELDS = [
   "stockBasisAtStart",
@@ -498,7 +520,7 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     (value.owner === undefined || value.owner === "taxpayer" || value.owner === "spouse") &&
     AMOUNT_FIELDS.every((field) => isOptionalAmount(value[field])) &&
     SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
-    isOptionalFactKey(value.dispositionSaleKey) &&
+    isOptionalFactKeys(value.dispositionSaleKeys) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.netIncomeSource === undefined ||

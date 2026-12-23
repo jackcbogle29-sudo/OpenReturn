@@ -11,6 +11,7 @@
  * that names the K-1, or Part V waits while its answer is missing.
  */
 
+import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import { roundDollars } from "../../money.js";
 import type { PassiveActivity, PassiveK1Activities } from "../8582/activities.js";
@@ -45,16 +46,15 @@ const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
   "other_deduction",
 ];
 
-const hasAmount = (item: PassThroughItem) => (item.amount ?? 0) !== 0;
 const carriedPassive = (entity: PassThroughEntity) =>
   (entity.holding?.carriedLosses?.passive ?? 0) > 0;
 
-/* A business or rental item that is or may be passive for this owner. */
+/* A business or rental item that is or may be passive for this owner; one with no amount yet (STMT) counts. */
 function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
-  if (!hasAmount(item)) return false;
+  if (item.amount === 0) return false;
   if (RENTAL_TYPES.includes(item.type)) return true;
   if (!BUSINESS_TYPES.includes(item.type)) return false;
-  return entity.form === "1041" || entity.holding?.materiallyParticipated !== true;
+  return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
 }
 
 /* A K-1 that may add a passive activity: such an item, or a carried passive loss. */
