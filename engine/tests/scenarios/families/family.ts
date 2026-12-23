@@ -71,6 +71,8 @@ export interface SourceOptions<Form extends FormType> {
   id?: string;
   /** The app records nothing from it: `answers` hold what it says (the Form 1098 of a rental). */
   noFacts?: boolean;
+  /** Why boxes that look wrong together are right. It turns off the rules of checkDocuments.ts for this source. */
+  unusual?: string;
   /** The image made of it outside the repo. */
   quality?: ImageQuality;
 }

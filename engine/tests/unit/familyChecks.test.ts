@@ -77,7 +77,7 @@ describe("the checks of a recipe", () => {
 
   it("refuse two sources with one fact", () => {
     const twice = broken(({ sources }) => sources.push(sources[2]!));
-    expect(() => recipe(twice)).toThrow(/two facts have the key/);
+    expect(() => recipe(twice)).toThrow(/gives the same fact, .*: give the second source an id/);
   });
 });
 

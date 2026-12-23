@@ -42,19 +42,33 @@ function accountNumberOf(family: Family, source: Source): string {
   return `${digits.slice(0, 4)}-${digits.slice(4)}`;
 }
 
-function recipientOf(family: Family, { options }: Source, year: Year): Recipient {
-  const { to = "taxpayer", oldAddress } = options;
-  const { taxpayer, spouse } = family;
-  const joint = to === "joint";
-  const who = joint ? "taxpayer" : to;
-  const tin = ssnOf(family, who);
+/** The filer or the dependent whom a document is made out to. A joint one has the taxpayer's number. */
+export function personOf(family: Family, { options }: Source): Omit<Person, "occupation"> {
+  const { to = "taxpayer" } = options;
   const person =
-    who === "taxpayer"
-      ? taxpayer
-      : who === "spouse"
-        ? spouse
-        : family.dependents?.find(({ first }) => first === who);
-  if (!person || (joint && !spouse)) throw new Error(`${family.name}: no recipient ${to}`);
+    to === "taxpayer" || to === "joint"
+      ? family.taxpayer
+      : to === "spouse"
+        ? family.spouse
+        : family.dependents?.find(({ first }) => first === to);
+  if (!person || (to === "joint" && !family.spouse)) {
+    const names = [
+      "taxpayer",
+      "spouse",
+      "joint",
+      ...(family.dependents ?? []).map(({ first }) => first),
+    ];
+    throw new Error(`${family.name}: no recipient "${to}": to is one of ${names.join(", ")}`);
+  }
+  return person;
+}
+
+function recipientOf(family: Family, source: Source, year: Year): Recipient {
+  const { to = "taxpayer", oldAddress } = source.options;
+  const { spouse } = family;
+  const joint = to === "joint";
+  const person = personOf(family, source);
+  const tin = ssnOf(family, joint ? "taxpayer" : to);
   const { first, last } = person;
   const home = inYear(family.address, oldAddress ? "lastYear" : year);
   return {

@@ -45,6 +45,9 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
     `[${file}](docs/${file})`,
     source.options.late ? "after the first check" : "from the start",
   ]);
+  const unusual = family.sources.flatMap(({ id, form, options }) =>
+    options.unusual ? [`- ${id}-${form}: ${options.unusual}`] : [],
+  );
   const notConfirmed = (expected.notConfirmed ?? []).map((fieldId) => `- \`${fieldId}\``);
   return [
     `# ${family.name}`,
@@ -57,6 +60,7 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
     "",
     ...table(["Document", "File", "In hand"], documents),
     "",
+    ...(unusual.length > 0 ? ["## Unusual, and meant", "", ...unusual, ""] : []),
     "## Lines not confirmed outside the engine",
     "",
     ...(notConfirmed.length > 0 ? notConfirmed : ["None listed."]),

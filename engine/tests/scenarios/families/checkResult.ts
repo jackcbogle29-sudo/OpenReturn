@@ -1,0 +1,153 @@
+/*
+ * Whether the return that the engine makes of a family is the one that
+ * expected.ts and lastYear.ts describe: its forms, what is still missing, and
+ * what the year-over-year check asks. The amounts are compared by the golden run.
+ */
+
+import { evaluateScenario, pendingInputs, yearOverYear } from "../../../src/index.js";
+import { catalog, FORMS } from "../../../src/registry.js";
+import type { Confirmed, FamilyScenario } from "./family.js";
+
+const CALCULATORS = ["taxcalc", "tenforty", "policyengine"];
+
+type Facts = FamilyScenario["facts"];
+export type Evaluated = ReturnType<typeof evaluateScenario>;
+
+/** The return before the late documents, and with every document. */
+export function evaluateBoth(scenario: FamilyScenario): { early: Evaluated; all: Evaluated } {
+  const { name, taxYear, decisions } = scenario;
+  const evaluate = (facts: Facts) =>
+    evaluateScenario({ filing: { id: name, taxYear }, facts, decisions });
+  return { early: evaluate(scenario.early), all: evaluate(scenario.facts) };
+}
+
+const filedForms = ({ forms }: Evaluated) =>
+  [...forms.values()].filter(({ mustFile }) => mustFile.ok && mustFile.value);
+
+/** The forms it files against the declared ones, and lines that are blank behind a gap of the engine. */
+export function filedProblems({ expected }: FamilyScenario, { all }: { all: Evaluated }): string[] {
+  const { files, notConfirmed = [], engineErrors = {} } = expected;
+  const filed = filedForms(all);
+  const ids: string[] = filed.map(({ formId }) => formId);
+  const gaps = filed.flatMap(({ fields }) =>
+    fields.flatMap(({ fieldId, result }) =>
+      !result.ok &&
+      result.behindGap &&
+      !notConfirmed.includes(fieldId) &&
+      !(fieldId in engineErrors)
+        ? [
+            `${fieldId} is blank: OpenReturn does not support ${result.behindGap.fieldId}. ${result.behindGap.reason}`,
+          ]
+        : [],
+    ),
+  );
+  return [
+    ...ids
+      .filter((formId) => !files.includes(formId))
+      .map((formId) => `the return files ${formId}, which expected.files leaves out`),
+    ...files
+      .filter((formId) => !ids.includes(formId))
+      .map((formId) => `expected.files has ${formId}, which the return does not file`),
+    ...gaps,
+  ];
+}
+
+/** What no answer, document or decision of the recipe gives. */
+export function pendingProblems(
+  { family }: FamilyScenario,
+  { early, all }: { early: Evaluated; all: Evaluated },
+): string[] {
+  /* A joint amount waits for this filer's share, which the check asks for. */
+  const askedLater = (family.answersWhenAsked ?? []).map(([, key]) => key);
+  const missing = (evaluated: Evaluated) => {
+    const { pendingFacts, pendingDecisions, pendingAssumptions } = pendingInputs(evaluated);
+    return [
+      ...pendingFacts.map((key) => `the fact ${key} is missing: add it to answers`),
+      ...pendingDecisions.map((key) => `the decision ${key} is missing: add it to decisions`),
+      ...pendingAssumptions.map((key) => `the engine assumes ${key}: add it to decisions`),
+    ];
+  };
+  const inTheEnd = missing(all);
+  const before = missing(early)
+    .filter((text) => !inTheEnd.includes(text))
+    .filter((text) => !askedLater.some((key) => text.startsWith(`the fact ${key} `)));
+  return [...inTheEnd, ...before.map((text) => `before the late documents ${text}`)];
+}
+
+const isNamed = (source: Confirmed): boolean =>
+  typeof source === "string"
+    ? CALCULATORS.includes(source)
+    : source.cite.trim() !== "" && source.work.trim() !== "";
+
+/** What is wrong with expected.ts itself. */
+export function expectedProblems({ expected }: FamilyScenario): string[] {
+  const { files, lines, notConfirmed = [], engineErrors = {} } = expected;
+  const known = new Set<string>(FORMS.map(({ formId }) => formId));
+  const ids = [...Object.keys(lines), ...notConfirmed];
+  return [
+    ...files
+      .filter((formId) => !known.has(formId))
+      .map((formId) => `expected.files has ${formId}, which is no form of the engine`),
+    ...files
+      .filter((formId, index) => files.indexOf(formId) < index)
+      .map((formId) => `expected.files has ${formId} twice`),
+    ...ids
+      .filter((id) => catalog.getField(id) === undefined)
+      .map((id) => `${id} is no line of the engine`),
+    ...ids
+      .filter((id) => !files.some((formId) => id.startsWith(`${formId}.`)))
+      .map((id) => `${id} is on a form that expected.files leaves out`),
+    ...notConfirmed
+      .filter((id) => id in lines)
+      .map((id) => `${id} is in lines and in notConfirmed`),
+    ...Object.entries(lines).flatMap(([id, [amount, ...sources]]) => [
+      ...(Number.isFinite(amount) ? [] : [`${id} is ${amount}, which is no amount`]),
+      ...(sources.length > 0 ? [] : [`${id} has no source: name what confirmed it`]),
+      ...(sources.every(isNamed)
+        ? []
+        : [`${id} has a source that is none of ${CALCULATORS.join(", ")} or { cite, work }`]),
+    ]),
+    ...Object.keys(engineErrors)
+      .filter((id) => !(id in lines))
+      .map((id) => `engineErrors has ${id}, and lines has no right amount for it`),
+  ];
+}
+
+/** What the year-over-year check asks against what lastYear.ts says a careful preparer asks. */
+export function askedProblems(
+  { lastYearCheck }: FamilyScenario,
+  { early, all }: { early: Evaluated; all: Evaluated },
+): string[] {
+  const { mustAsk, mustNotAsk, explained = [] } = lastYearCheck;
+  const asked = (evaluated: Evaluated) =>
+    yearOverYear(evaluated).questions.flatMap(({ ids }) => ids);
+  const [first, last] = [asked(early), asked(all)];
+  const { settled, notes: noted } = yearOverYear(early);
+  if (!settled) return ["the check asks nothing while a fact or a decision is missing"];
+  const notes = noted.map(({ id }) => id);
+  const reasons = new Map(mustNotAsk.map(({ id, why }) => [id, why]));
+  const wanted = mustAsk.map(({ id }) => id);
+  /* A late document or a new fact settles its question and raises no other. */
+  const open = mustAsk
+    .filter(({ answer }) => ["expected_change", "not_sure"].includes(answer.outcome))
+    .map(({ id }) => id);
+  const not = (list: string[], other: string[]) => list.filter((id) => !other.includes(id));
+  return [
+    ...not(first, wanted).map((id) =>
+      reasons.has(id)
+        ? `the check asks ${id}, and mustNotAsk says why it should not: ${reasons.get(id)}`
+        : `the check asks ${id}, which lastYear.ts does not list`,
+    ),
+    ...not(wanted, first).map((id) => `mustAsk has ${id}, which the check does not ask`),
+    ...not(
+      explained.map(({ id }) => id),
+      notes,
+    ).map((id) => `explained has ${id}, which the check does not note`),
+    ...not(last, open).map(
+      (id) => `with every document and answer the check still asks ${id}: nothing settled it`,
+    ),
+    ...not(open, last).map(
+      (id) => `${id} is settled in the end: its outcome is document_arrives or new_fact`,
+    ),
+  ];
+}
