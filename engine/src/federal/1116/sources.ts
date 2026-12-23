@@ -61,6 +61,8 @@ export interface ForeignTaxSource {
   incomeTypes?: string[];
   /* Line 2: a stated tax's expenses, or the deductions on Schedule K-3. */
   definitelyRelatedExpenses?: number;
+  /* Line 4b above $5,000 of foreign income: this income's part of a partnership's interest expense (k3Sources.ts). */
+  interestExpense?: number;
   /* A stated tax only: the income type, Part II (l) and (m)–(p), line 1b. */
   description?: string;
   datePaid?: string;

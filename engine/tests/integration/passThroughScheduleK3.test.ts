@@ -53,6 +53,7 @@ const fundFacts = (k1: Fund, holding: K1HoldingFactValue = {}): TaxFactRow[] => 
     entityEin: "00-0001066",
     partnerType: "limited",
     profitPercent: 1,
+    capitalPercent: 1,
     scheduleK3Attached: true,
     boxes: [
       { box: "5", amount: 10000 },
@@ -168,15 +169,23 @@ describe("one country: $8,000 of the fund's $10,000 interest is Canadian", () =>
     expect(set.copies[0].partI).toMatchObject([{ line3a: 10000, line3g: 157, line4a: 471 }]);
   });
 
-  it("the schedule's interest expense is all U.S. at $4,000 of foreign income, and a gap at $8,000", () => {
-    const small = withFund({ scheduleK3: canada(4000, 800, { interestExpense: 300 }) });
-    // 4,000 / 510,000 = 0.0078; 15,750 × 0.0078 = 123.
-    expect(small.line("0.line.6_total_deductions_and_losses_total")).toBe(123);
+  it("the schedule's interest expense is all U.S. at $4,000 of foreign income, and shared at $8,000", () => {
+    const expense = { interestExpense: 300, totalGrossIncome: 40000 };
+    const small = withFund({ scheduleK3: canada(4000, 800, expense) });
+    // The fund's 40,000 is 30,000 above its box 5: 4,000 / 540,000 = 0.0074; 15,750 × 0.0074 = 117.
+    expect(small.line("0.line.6_total_deductions_and_losses_total")).toBe(117);
     expect(small.line("0.line.4b_other_interest_expense_col_a")).toBeUndefined();
     expect(small.values[CREDIT]).toBe(800);
-    const large = withFund({ scheduleK3: canada(8000, 800, { interestExpense: 300 }) });
-    expect(large.gap(CREDIT)).toContain("the interest expense on the Schedule K-3 of Amador Fund");
-    expect(large.values["form-1040.line.11a"]).toBe(510000);
+    // A small limited partner's share follows the fund's gross income: 300 × 8,000 / 40,000 = 60.
+    const large = withFund({ scheduleK3: canada(8000, 800, expense) });
+    expect(large.line("0.line.4b_other_interest_expense_col_a")).toBe(60);
+    // 8,000 / 540,000 = 0.0148; 15,750 × 0.0148 = 233; and the 60.
+    expect(large.line("0.line.6_total_deductions_and_losses_total")).toBe(293);
+    expect(large.values[CREDIT]).toBe(800);
+    // At 10% the owner's assets decide, and no fact holds them.
+    const tenth = withFund({ profitPercent: 10, scheduleK3: canada(8000, 800, expense) });
+    expect(tenth.gap(CREDIT)).toContain("Amador Fund LP (partnership K-1): the interest expense");
+    expect(tenth.values["form-1040.line.11a"]).toBe(510000);
   });
 
   it("the AMT credit has its own limit: 2,158 of a 2,200 tax", () => {

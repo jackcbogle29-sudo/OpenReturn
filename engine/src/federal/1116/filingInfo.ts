@@ -51,9 +51,9 @@ export interface ForeignTaxInfo {
   k1WaitsOn?: string[];
   /* Line 3e: the K-1s' gross income that Schedule E reports only net, or its gap (k3Sources.ts k1GrossIncome). */
   k1GrossIncome?: number | Unsupported;
-  /* The K-1s whose Schedule K-3 was read without its total gross income: line 3e waits on them. */
+  /* The K-1s whose Schedule K-3 was read without the total gross income lines 3e and 4b need: line 3e waits on them. */
   k1GrossIncomeWaitsOn?: string[];
-  /* Why line 4b cannot take the interest expense on a Schedule K-3, once gross foreign income is above $5,000. */
+  /* Why line 4b cannot take a part of the interest expense on a Schedule K-3, once gross foreign income is above $5,000. */
   k3InterestGap?: string;
   /* Why a foreign-currency 1099-INT or 1099-DIV fact cannot be converted (incomeInDollars.ts): the same lines are gaps. */
   currencyGap?: string;

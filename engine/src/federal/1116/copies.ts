@@ -125,6 +125,7 @@ function partIOf(
     line3b: roundDollars(limitation.amounts.line3b),
     line3e: roundDollars(limitation.amounts.line3e),
     homeMortgageInterest: apportions ? limitation.amounts.homeMortgageInterest : 0,
+    apportionsInterest: apportions,
   };
   // Worksheet A's share of the category's foreign gain, on each of its sources.
   const share = limitation.capitalGainShares?.[each.category];

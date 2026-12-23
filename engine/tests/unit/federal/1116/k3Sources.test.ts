@@ -30,6 +30,11 @@ const KEYS = {
 
 interface Entry {
   form?: keyof typeof KEYS;
+  partner?: {
+    partnerType?: "general" | "limited";
+    profitPercent?: number;
+    capitalPercent?: number;
+  };
   boxes?: K1Box[];
   schedule?: K1ScheduleK3;
   attached?: boolean;
@@ -38,8 +43,13 @@ interface Entry {
 
 /* The K-1s after the limits and the routes, named K-1 0, K-1 1, ...: owners with basis who do not work in them. */
 function routed(...entries: Entry[]) {
-  const facts = entries.flatMap(({ form = "1065", boxes, schedule, attached, holding }, index) => {
+  const facts = entries.flatMap((entry, index) => {
+    const { form = "1065", partner, boxes, schedule, attached, holding } = entry;
     const value = {
+      partnerType: "limited",
+      profitPercent: 2,
+      capitalPercent: 2,
+      ...partner,
       form,
       entityName: `K-1 ${index}`,
       entityEin: "00-0001066",
@@ -185,10 +195,48 @@ describe("line 3e and line 4b from the K-1s", () => {
     });
   });
 
-  it("names the K-1s whose schedule has interest expense", () => {
-    const read = routed({ schedule: k3([], { interestExpense: 0 }) }, { schedule: k3([ITALY]) });
-    expect(k3InterestGap(read)).toBeUndefined();
-    const some = routed({ schedule: k3([]) }, { schedule: k3([], { interestExpense: 5 }) });
-    expect(k3InterestGap(some)).toContain("the Schedule K-3 of K-1 1 (partnership K-1)");
+  /* Italy's 600 of the partnership's 2,000 of gross income, and 100 of interest expense. */
+  const lender = k3([ITALY], { interestExpense: 100, totalGrossIncome: 2000 });
+  const interestOf = (entry: Entry) => {
+    const entities = routed({ schedule: lender, ...entry });
+    const [source] = k1ForeignTax(entities).sources;
+    return k3InterestGap(entities) ?? source?.interestExpense ?? k1GrossIncome(entities);
+  };
+
+  it("a limited partner with less than 10% shares the interest by the partnership's gross income", () => {
+    expect(interestOf({})).toBe(30);
+    // No more than the whole: a total below its own foreign part is a mistake.
+    expect(interestOf({ schedule: { ...lender, totalGrossIncome: 0 } })).toBe(100);
+    // The investment interest of box 13 code H is on Schedule A line 9 or not deducted.
+    const boxes = [
+      { box: "5", amount: 2000 },
+      { box: "13", code: "H", amount: 90 },
+    ];
+    expect(interestOf({ boxes })).toBe(3);
+    const trades = { boxes, holding: { tradesFinancialInstruments: true } };
+    expect(interestOf(trades)).toContain("the investment interest of a fund that trades");
+  });
+
+  it("asks for the total gross income only when there is foreign income to share with", () => {
+    const untold = { ...lender, totalGrossIncome: undefined };
+    expect(k1GrossIncome(routed({ schedule: untold }))).toEqual({
+      k1GrossIncomeWaitsOn: [makePartnershipK1FactKey("0")],
+    });
+    const domestic = routed({ schedule: { ...untold, foreignIncome: [] } });
+    expect(k1GrossIncome(domestic)).toEqual({ k1GrossIncome: 0 });
+    expect(k3InterestGap(domestic)).toBeUndefined();
+  });
+
+  it.each<[string, Entry]>([
+    ["a general partner", { partner: { partnerType: "general" } }],
+    ["a share of 10%", { partner: { profitPercent: 10 } }],
+    ["10% of the capital", { partner: { capitalPercent: 10 } }],
+    ["a share the K-1 does not state", { partner: { capitalPercent: undefined } }],
+    ["an interest that ended", { partner: { profitPercent: 0, capitalPercent: 0 } }],
+    ["an S corporation", { form: "1120-S" }],
+  ])("%s: the asset method, a gap even with no foreign income", (_, entry) => {
+    const schedule = k3([], { interestExpense: 100 });
+    expect(k3InterestGap(routed({ schedule, ...entry }))).toContain("the owner's assets");
+    expect(k3InterestGap(routed({ schedule: k3([ITALY]), ...entry }))).toBeUndefined();
   });
 });

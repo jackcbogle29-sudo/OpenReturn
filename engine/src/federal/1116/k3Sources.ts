@@ -45,6 +45,56 @@ const incomeOf = (row: Partial<K3CountryIncome>) => ({
   dividends: sum(row.ordinaryDividends, row.qualifiedDividends),
 });
 
+const grossOf = (row: Partial<K3CountryIncome>) => sum(...Object.values(incomeOf(row)));
+
+/*
+ * A limited partner with less than 10% of the partnership's capital and profits
+ * (items G and J). Both at 0 is an interest that ended this year, whose share
+ * the K-1 does not show.
+ */
+function isSmallLimitedPartner({ k1 }: PassThroughEntity): boolean {
+  if (k1.form !== "1065" || k1.partnerType !== "limited") return false;
+  const { profitPercent, capitalPercent } = k1;
+  if (profitPercent === undefined || capitalPercent === undefined) return false;
+  const largest = Math.max(profitPercent, capitalPercent);
+  return largest > 0 && largest < 10;
+}
+
+const ASSET_METHOD_GAP =
+  "the interest expense on its Schedule K-3 is apportioned by the owner's assets, since the owner is not known to be a limited partner with less than 10% (irs-1116-inst-2025::sec::line-4b::b01), and no fact holds the assets' basis.";
+const TRADING_INTEREST_GAP =
+  "its Schedule K-3 has the investment interest of a fund that trades, and the engine does not know how much of it the return deducts.";
+
+/*
+ * Line 4b: the interest expense for each dollar of the partnership's foreign
+ * gross income, or why it is not known (undefined: line 24 column (g) is
+ * missing, and the K-1 is asked for it). A limited partner with less than 10%
+ * "may generally allocate your distributive share of interest expense from that
+ * partnership ... based on your distributive share of the gross foreign or
+ * U.S. source income of that partnership", all of it to passive income
+ * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b09;
+ * 26 CFR 1.861-9(e)(4)(i)), so with no foreign income there is none. Every other
+ * owner uses the asset method. An investor's investment interest (box 13 code H)
+ * is deducted on Schedule A line 9 or not at all, so it is not part of this:
+ * line 9 has its own gap (copies.ts).
+ */
+function interestPerDollar(entity: PassThroughEntity): number | string | undefined {
+  const schedule = scheduleK3Of(entity.k1);
+  const interest = sum(schedule?.interestExpense);
+  if (schedule === undefined || interest === 0) return 0;
+  if (!isSmallLimitedPartner(entity)) return ASSET_METHOD_GAP;
+  const foreign = sum(...schedule.foreignIncome.map(grossOf));
+  if (foreign === 0) return 0;
+  const investment = entity.items.filter((item) => item.type === "investment_interest_expense");
+  const onScheduleA = sum(...investment.map((item) => item.amount));
+  if (onScheduleA > 0 && entity.holding?.tradesFinancialInstruments === true) {
+    return TRADING_INTEREST_GAP;
+  }
+  if (schedule.totalGrossIncome === undefined) return undefined;
+  // At most the whole interest, were the total below its own foreign part.
+  return atLeast(0, interest - onScheduleA) / Math.max(foreign, schedule.totalGrossIncome);
+}
+
 /*
  * One source for each country row: "The partnership or S corporation has
  * reported this income to you by country and by category of income. Include
@@ -60,32 +110,41 @@ const incomeOf = (row: Partial<K3CountryIncome>) => ({
  * reasonable method" (irs-1116-inst-2025::sec::general-information-for-partners-and-s::b01),
  * here each country's gross income. With no income row they are a source with
  * no country, so the category still loses them.
+ *
+ * DECISION (2026-12-23, by the author, 1116-2): line 2 takes all of them. Text
+ * A: "Include these amounts on line 2" (::b07). Text B: without itemizing,
+ * "don't enter on lines 2 through 5 any deductions that would have been
+ * reported on Schedule A" (irs-1116-inst-2025::sec::lines-2-through-5-deductions-and-losses::b01),
+ * and an individual cannot deduct a fund's management fee at all. The engine
+ * follows Text A: it is the text for this schedule, and the schedule does not
+ * say which part an individual cannot deduct.
  */
 function k3Sources(entity: PassThroughEntity, schedule: K1ScheduleK3): ForeignTaxSource[] {
+  const interestRate = interestPerDollar(entity);
   const deductions = sum(schedule.relatedDeductions);
-  const stated = schedule.foreignIncome.filter(
-    (row) => sum(...Object.values(incomeOf(row)), row.foreignTax) > 0,
-  );
+  const stated = schedule.foreignIncome.filter((row) => grossOf(row) + sum(row.foreignTax) > 0);
   const rows: Array<Partial<K3CountryIncome>> =
     stated.length === 0 && deductions > 0 ? [{}] : stated;
-  const gross = rows.map((row) => sum(...Object.values(incomeOf(row))));
+  const gross = rows.map(grossOf);
   const weights = sum(...gross) > 0 ? gross : rows.map(() => 1);
   const expenses = prorateDollars(deductions, weights);
   return rows.map((row, index) => {
     const { interest, dividends } = incomeOf(row);
+    const types = [...(dividends > 0 ? ["Dividends"] : []), ...(interest > 0 ? ["Interest"] : [])];
     const oneKind = dividends > 0 ? "dividends" : "interest";
     return {
       factKey: entity.key,
       payer: entity.name,
       country: row.country,
       category: categoryOf(row.country),
-      incomeKind: dividends > 0 !== interest > 0 ? oneKind : "other",
-      incomeTypes: [...(dividends > 0 ? ["Dividends"] : []), ...(interest > 0 ? ["Interest"] : [])],
+      incomeKind: types.length === 1 ? oneKind : "other",
+      incomeTypes: types,
       grossIncome: gross[index],
       qualifiedDividends: row.qualifiedDividends,
       foreignTaxPaid: sum(row.foreignTax),
       onPayeeStatement: true,
       definitelyRelatedExpenses: expenses[index],
+      interestExpense: gross[index] * (typeof interestRate === "number" ? interestRate : 0),
     };
   });
 }
@@ -154,31 +213,33 @@ export function k1ForeignTax(routed: ReadonlyArray<RoutedEntity>): K1ForeignTax 
 }
 
 /*
- * Line 4b takes a part of the interest expense on Schedule K-3 (Part II lines
- * 39 to 43) once the return's gross foreign income is more than $5,000
- * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b08,
- * ::b09): why it cannot, when a schedule has some. copies.ts tests the $5,000.
+ * Why line 4b cannot take a part of the interest expense on a Schedule K-3, once
+ * the return's gross foreign income is more than $5,000 (copies.ts tests it).
  */
 export function k3InterestGap(routed: ReadonlyArray<RoutedEntity>): string | undefined {
-  const names = routed
-    .filter(({ entity }) => sum(scheduleK3Of(entity.k1)?.interestExpense) > 0)
-    .map(({ entity }) => entityTitle(entity));
-  if (names.length === 0) return undefined;
-  return `Gross foreign income is more than $5,000, so the interest expense on the Schedule K-3 of ${names.join(" and ")} is apportioned to foreign income by the assets, or by the partnership's gross income for a limited partner with less than 10% (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b09), and the engine does neither.`;
+  const reasons = routed.flatMap(({ entity }) => {
+    const rate = interestPerDollar(entity);
+    return typeof rate === "string" ? `${entityTitle(entity)}: ${rate}` : [];
+  });
+  return reasons.length > 0 ? reasons.join(" ") : undefined;
 }
 
 /*
  * One K-1's gross income that no other line 3e amount counts: its share of the
  * entity's "Total gross income" less the interest, dividends and gains that
- * reach their own lines. Undefined when the K-1 has income that Schedule E
- * reports only net and no schedule states the total.
+ * reach their own lines. Undefined when the total is needed and not stated: for
+ * income that Schedule E reports only net, or for line 4b (interestPerDollar).
  */
-function grossIncomeOf({ k1, form, items }: PassThroughEntity): number | undefined {
+function grossIncomeOf(entity: PassThroughEntity): number | undefined {
+  const { k1, form, items } = entity;
   const income = items.filter((item) => roleOf(item.type) === "income");
   const onScheduleE = (item: PassThroughItem) =>
     SCHEDULE_E_ROUTES.includes(routeOf(form, item.type));
   const total = scheduleK3Of(k1)?.totalGrossIncome;
-  if (total === undefined) return income.some(onScheduleE) ? undefined : 0;
+  if (total === undefined) {
+    const needed = income.some(onScheduleE) || interestPerDollar(entity) === undefined;
+    return needed ? undefined : 0;
+  }
   const elsewhere = income.filter((item) => !onScheduleE(item));
   return atLeast(0, total - sum(...elsewhere.map((item) => atLeast(0, item.amount))));
 }

@@ -103,8 +103,8 @@ const PART_I_COLUMN_FIELDS: Record<string, (column: PartIColumn) => Printed> = {
   "0.line.3f_divide_3d_by_3e": (column) => String(column.line3f),
   "0.line.3g_multiply_3c_by_3f": (column) => column.line3g,
   "0.line.4a_home_mortgage_interest": (column) => column.line4a,
-  // MANUAL EDIT: line 4b is blank unless the asset method applies, and that case is a Part I gap (copies.ts).
-  "0.line.4b_other_interest_expense": () => undefined,
+  // MANUAL EDIT: line 4b: a small limited partner's interest (k3Sources.ts); the asset method is a Part I gap (copies.ts).
+  "0.line.4b_other_interest_expense": (column) => column.line4b,
   // MANUAL EDIT: line 5: no foreign tax source carries a loss.
   "0.line.5_losses_from_foreign_sources": () => undefined,
   "0.line.6_total_deductions_and_losses": (column) => column.line6,
