@@ -107,6 +107,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
   ["investment_income.", "investment_income", 0],
   ["business_property_sale.", "other", 0],
   ["ca_payments.", "estimated_payments", 0],
+  ["ca_amt.adjustment.", "other", 0],
   [
     BUSINESS_INTEREST_LIMIT_KEY,
     "other",

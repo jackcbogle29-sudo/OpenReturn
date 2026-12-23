@@ -282,10 +282,10 @@ const partI: Bindings = {
       : positiveOrBlank(numberOrBlank(info.isoExerciseSpread)),
   /*
    * "Enter the total on line 13" (ca-540-sched-p-inst-2025::sec::line-13-other-adjustments-and-preferences::b01).
-   * The total waits while line 13c waits for its stated amount (installmentSales.ts).
+   * The total waits while an adjustment waits for its stated amount (statedInputs.ts).
    */
   "0.line.13_other_adjustments_total": (form, info) =>
-    info.installmentSalesWaits === true
+    info.adjustmentsWait === true
       ? undefined
       : sumOrBlank(
           form["0.line.13a_circulation_expenditures"],
@@ -314,7 +314,7 @@ const partI: Bindings = {
       itemizesForCalifornia(form, info) === true &&
       numberOrBlank(form["form-3526.0.line.8_investment_interest_deduction"]) !== undefined &&
       form["0.line.7_investment_interest_adjustment"] === undefined;
-    if (line7Waits || info.installmentSalesWaits === true) return undefined;
+    if (line7Waits || info.adjustmentsWait === true) return undefined;
     const refund = numberOrBlank(form["0.line.6_property_tax_refund"]);
     return sumOrBlank(
       form["0.line.1_standard_deduction"],
@@ -389,10 +389,9 @@ const partI: Bindings = {
       "1.line.18_itemized_deductions_limitation",
     );
     if (gap !== undefined) return gap;
-    // Line 14 waits (an unknown adjustment, or line 13c's amount): so does AMTI.
+    // Line 14 waits (an unknown adjustment): so does AMTI.
     const line14 = form["0.line.14_total_adjustments_preferences"];
-    const line14Waits =
-      itemizesForCalifornia(form, info) === true || info.installmentSalesWaits === true;
+    const line14Waits = itemizesForCalifornia(form, info) === true || info.adjustmentsWait === true;
     if (line14 === undefined && line14Waits) return undefined;
     const exclusion = numberOrBlank(form["0.line.17_amti_exclusion"]);
     const limitation = numberOrBlank(form["1.line.18_itemized_deductions_limitation"]);

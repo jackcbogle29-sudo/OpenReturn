@@ -43,7 +43,3 @@ export function installmentSalesAnswer(inputs: ResolverInputs): Record<string, u
   const key = CA_AMT_ADJUSTMENT_KEYS.installmentSales;
   return hasLine13cSale(inputs) ? { [key]: num(inputs, key) } : {};
 }
-
-/* Line 13c waits: such a sale and no stated amount. */
-export const installmentSalesWaits = (inputs: ResolverInputs): boolean =>
-  hasLine13cSale(inputs) && num(inputs, CA_AMT_ADJUSTMENT_KEYS.installmentSales) === undefined;

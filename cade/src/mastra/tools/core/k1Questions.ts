@@ -14,6 +14,7 @@ import {
 } from "@openreturn/engine";
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  CA_AMT_ADJUSTMENT_CATEGORY,
   CA_PAYMENT_KEYS,
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
   GENERAL_BUSINESS_CREDIT_KEYS,
@@ -87,6 +88,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [NET_INVESTMENT_INCOME_KEYS.trustMagiAdjustment, "investment_income", "the amount"],
   [NET_INVESTMENT_INCOME_KEYS.additionalModifications, "investment_income", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
+  ["ca_amt.adjustment.", CA_AMT_ADJUSTMENT_CATEGORY, "the amount, 0 for none"],
   [
     BUSINESS_INTEREST_LIMIT_KEY,
     "other",

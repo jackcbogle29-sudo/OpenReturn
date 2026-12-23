@@ -26,7 +26,7 @@ import { limitContextFrom } from "../federal/passThrough/limits.js";
 import { routeEntities, type RoutedEntity } from "../federal/passThrough/routing.js";
 import type { FilingInfo } from "../filingInfo.js";
 import { BASIS_RULES } from "./basisRules.js";
-import { californiaRule } from "./californiaRules.js";
+import { CALIFORNIA_AMT_RULES, californiaRule } from "./californiaRules.js";
 import { OWNER_RULES } from "./ownerRules.js";
 import { amountsUnread, PAPER_RULES, statementTotal } from "./paperRules.js";
 import { RETURN_RULES } from "./returnRules.js";
@@ -64,6 +64,7 @@ const rulesFor = (k1: K1Case): QuestionRule[] => [
   ...SALE_RULES,
   ...BASIS_RULES,
   ...californiaRule(k1),
+  ...CALIFORNIA_AMT_RULES,
   ...RETURN_RULES,
 ];
 

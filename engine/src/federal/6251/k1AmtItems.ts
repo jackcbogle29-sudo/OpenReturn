@@ -50,14 +50,14 @@ const ADJUSTMENTS = [
   "postDepreciation1986",
   "passiveActivities",
 ] as const satisfies ReadonlyArray<keyof AmtStatedAdjustments>;
-type Adjustment = (typeof ADJUSTMENTS)[number];
+export type K1Adjustment = (typeof ADJUSTMENTS)[number];
 type GapLine = "line2m" | "line2n" | "line2t" | "line3";
 
 export interface K1AmtItems {
   /* The taxpayer's own adjustments, without the K-1s'. */
   stated: AmtStatedAdjustments;
   /* What the K-1s add to the stated adjustments. */
-  adjustments: Partial<Record<Adjustment, number>>;
+  adjustments: Partial<Record<K1Adjustment, number>>;
   /* Why a line is not known. */
   gaps: Partial<Record<GapLine, string>>;
   /* The K-1s whose answers the lines wait for. */
@@ -67,7 +67,7 @@ export interface K1AmtItems {
 }
 
 /* partnershipBoxes.ts and sCorporationBoxes.ts: the detail of codes A, B and C. */
-const ADJUSTMENT_OF: Readonly<Record<string, Adjustment>> = {
+const ADJUSTMENT_OF: Readonly<Record<string, K1Adjustment>> = {
   post_1986_depreciation: "postDepreciation1986",
   adjusted_gain_or_loss: "dispositionOfProperty",
   depletion: "depletion",
@@ -111,6 +111,16 @@ const OTHER = "only the K-1's statement says on which line of Form 6251 each amo
 
 const isAmtItem = ({ type, amount }: PassThroughItem) => type === "amt_item" && amount !== 0;
 const adjustmentOf = ({ detail }: PassThroughItem) => ADJUSTMENT_OF[detail ?? ""];
+
+/* The adjustment that code A, B or C of a partnership's or an S corporation's K-1 is; undefined for every other item. */
+export function k1AdjustmentLine(
+  entity: PassThroughEntity,
+  item: PassThroughItem,
+): K1Adjustment | undefined {
+  const own = adjustmentOf(item);
+  const passive = own !== undefined && own !== "dispositionOfProperty" && isPassive(entity);
+  return passive ? "passiveActivities" : own;
+}
 const isWell = ({ detail }: PassThroughItem) => WELL_DETAILS.includes(detail ?? "");
 
 /* Codes D, E and F of one K-1: the lines that its statement alone can fill, while the taxpayer has not. */
@@ -154,8 +164,7 @@ function adjustmentsOfK1(
   }
   const adjustments: K1AmtItems["adjustments"] = {};
   for (const item of items) {
-    const own = adjustmentOf(item)!;
-    const line = passive && own !== "dispositionOfProperty" ? "passiveActivities" : own;
+    const line = k1AdjustmentLine(entity, item)!;
     adjustments[line] = sum(adjustments[line], roundDollars(item.amount));
   }
   return { adjustments, gaps: {}, atMost };
@@ -201,7 +210,7 @@ export function withK1Amounts(
   stated: AmtStatedAdjustments,
   k1: K1AmtItems | undefined,
 ): AmtStatedAdjustments {
-  const added = Object.entries(k1?.adjustments ?? {}) as Array<[Adjustment, number]>;
+  const added = Object.entries(k1?.adjustments ?? {}) as Array<[K1Adjustment, number]>;
   return {
     ...stated,
     ...Object.fromEntries(added.map(([line, amount]) => [line, sum(stated[line], amount)])),
