@@ -88,6 +88,7 @@ Pick one by its id: two families can share a payer. `issuers.ts` has their towns
 
 - **`pay(year, { gross, pretax, deferred, healthPlanCost, state })`** gives boxes 1, 3 to 6, 12, 13, 15 and 16 of a W-2, and box 14 in California. Add box 2, and box 17 in a state with an income tax.
 - **`answers`** are the 2025 facts that no document prints: `["use_tax", "use_tax.owed_amount", 0]`. Keys and types are in `src/facts/kinds/`. The test names each answer that is still missing.
+- **`answersWhenAsked`** are facts that the filer gives only when the year-over-year check asks: this filer's share of a joint amount, or the right amount after a wrong 0. They go over `answers`.
 - **`decisions`** go over the usual ones in `defineFamily.ts`: the standard deduction, no digital assets, no foreign account, a full-year resident of California when the address is there. A document sets its own (a sale's Form 8949 box).
 - **What may differ between the years** (`address`, `filingStatus`) takes `{ lastYear, thisYear }`. A dependent has `onReturn: { thisYear: false }` in a year that does not claim them, and `answers` over the usual ones.
 - **`lastYear`** holds the 2024 lines, typed in whole dollars from a checked calculation. A blank line is left out. The test checks that they add up and equal the 2024 documents; `noDocument` explains an amount that none shows. The payers it names come from the 2024 sources. Set `copiesInPacket`, `hasHouseholdEmployee`, `foreignAccount`, `k1s`, `rentals`, `businesses` and `other` (carryovers) as the story needs.

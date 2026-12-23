@@ -161,6 +161,8 @@ export interface Family {
   sources: Source[];
   /** What the filer tells for 2025 and no document prints. */
   answers: FactDraft[];
+  /** What the filer tells only when the year-over-year check asks. It goes over `answers`. */
+  answersWhenAsked?: FactDraft[];
   /** Over the usual ones. */
   decisions?: Record<string, unknown>;
   lastYear: LastYearReturn;
@@ -176,6 +178,8 @@ export interface FamilyExpected {
   lines: Record<string, [amount: number, ...Confirmed[]]>;
   /** Field ids that nothing outside the engine confirms. */
   notConfirmed?: string[];
+  /** Field id → what the engine gets wrong, and the text that proves it. The amount above stays. */
+  engineErrors?: Record<string, string>;
 }
 
 /** What the year-over-year check must do with this family, before the late documents arrive. */

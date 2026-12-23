@@ -6,8 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import * as engine from "../../src/index.js";
-import { evaluateScenario, pendingInputs } from "../../src/index.js";
+import { evaluateScenario, pendingInputs, yearOverYear } from "../../src/index.js";
 import { catalog, FORMS } from "../../src/registry.js";
 import { lastYearProblems } from "../scenarios/families/checkLastYear.js";
 import { documentProblems, recipeProblems } from "../scenarios/families/checkRecipe.js";
@@ -107,11 +106,12 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
       ["with every document", scenario.facts],
       ["before the late documents", scenario.early],
     ])("has nothing pending %s", (_when, facts) => {
-      expect(pendingInputs(evaluate(scenario, facts))).toEqual({
-        pendingDecisions: [],
-        pendingFacts: [],
-        pendingAssumptions: [],
-      });
+      const { pendingFacts, ...pending } = pendingInputs(evaluate(scenario, facts));
+      expect(pending).toEqual({ pendingDecisions: [], pendingAssumptions: [] });
+      /* A joint amount waits for this filer's share, which the check asks for. */
+      const askedLater = family.answersWhenAsked?.map(([, key]) => key) ?? [];
+      const known = facts === scenario.early ? askedLater : [];
+      expect(pendingFacts.filter((key) => !known.includes(key))).toEqual([]);
     });
 
     it("expects lines of the declared forms, each confirmed outside the engine", () => {
@@ -129,34 +129,27 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
   },
 );
 
-/*
- * The year-over-year check is written on another branch. This runs by itself
- * once engine/src/index.ts exports it.
- */
-type YearOverYear = (scenario: ReturnType<typeof evaluateScenario>) => {
-  questions: Array<{ ids: string[] }>;
-  notes: Array<{ id: string }>;
-};
-const { yearOverYear } = engine as { yearOverYear?: YearOverYear };
-
-describe.skipIf(!yearOverYear)("the year-over-year check", () => {
+describe("the year-over-year check", () => {
   it.each(families.map((scenario) => [scenario.name, scenario] as const))(
     "asks what a careful preparer asks: %s",
     (_name, scenario) => {
       const { mustAsk, mustNotAsk, explained = [] } = scenario.lastYearCheck;
-      const run = (facts: FamilyScenario["facts"]) => yearOverYear!(evaluate(scenario, facts));
-      const asked = (facts: FamilyScenario["facts"]) =>
-        run(facts)
-          .questions.flatMap(({ ids }) => ids)
-          .sort();
-      const early = asked(scenario.early);
-      expect(early.filter((id) => mustNotAsk.some((change) => change.id === id))).toEqual([]);
-      expect(early).toEqual(mustAsk.map(({ id }) => id).sort());
-      const notes = run(scenario.early).notes.map(({ id }) => id);
-      expect(explained.filter(({ id }) => !notes.includes(id))).toEqual([]);
-      /* The late documents answer their questions and raise no other. */
-      const open = mustAsk.filter(({ answer }) => answer.outcome !== "document_arrives");
-      expect(asked(scenario.facts)).toEqual(open.map(({ id }) => id).sort());
+      const check = (facts: FamilyScenario["facts"]) => {
+        const { questions, notes } = yearOverYear(evaluate(scenario, facts));
+        return {
+          asked: questions.flatMap(({ ids }) => ids).sort(),
+          notes: notes.map(({ id }) => id),
+        };
+      };
+      const early = check(scenario.early);
+      expect(early.asked.filter((id) => mustNotAsk.some((change) => change.id === id))).toEqual([]);
+      expect(early.asked).toEqual(mustAsk.map(({ id }) => id).sort());
+      expect(explained.filter(({ id }) => !early.notes.includes(id))).toEqual([]);
+      /* A late document or a new fact settles its question and raises no other. */
+      const open = mustAsk.filter(({ answer }) =>
+        ["expected_change", "not_sure"].includes(answer.outcome),
+      );
+      expect(check(scenario.facts).asked).toEqual(open.map(({ id }) => id).sort());
     },
   );
 });

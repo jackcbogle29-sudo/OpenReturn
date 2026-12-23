@@ -164,13 +164,19 @@ export function defineFamily(
   });
   const documents = familyDocuments(family, "thisYear");
   const inHand = documents.filter(({ source: { options } }) => !options.late);
-  const told = [
-    ...[...identityFacts(family), ...dependentFacts(family), ...family.answers].map((fact) =>
+  const { answersWhenAsked = [] } = family;
+  const told = (answers: FactDraft[]): TaxFactRow[] => [
+    ...[...identityFacts(family), ...dependentFacts(family), ...answers].map((fact) =>
       row(fact, "The filer's answer."),
     ),
     ...lastYearFacts(family).map((fact) => row(fact, "Last year's return.")),
   ];
-  const facts = [...told, ...documentRows(family.name, documents, row)];
+  const corrected = new Set(answersWhenAsked.map(([, key]) => key));
+  const inTheEnd = family.answers.filter(([, key]) => !corrected.has(key));
+  const facts = [
+    ...told([...inTheEnd, ...answersWhenAsked]),
+    ...documentRows(family.name, documents, row),
+  ];
   const twice = facts.find(({ key }, index) => facts.findIndex((fact) => fact.key === key) < index);
   if (twice) throw new Error(`${family.name}: two facts have the key ${twice.key}`);
   const decisions = {
@@ -189,9 +195,10 @@ export function defineFamily(
       decisionRow({ userId, taxYear: TAX_YEAR, key, decision, rationale: "The family's recipe." }),
     ),
     forms: expectedForms(expected),
+    knownMismatches: expected.engineErrors,
     family,
     expected,
     lastYearCheck,
-    early: [...told, ...documentRows(family.name, inHand, row)],
+    early: [...told(family.answers), ...documentRows(family.name, inHand, row)],
   };
 }

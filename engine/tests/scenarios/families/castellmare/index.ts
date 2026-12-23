@@ -401,6 +401,7 @@ export const castellmare = defineFamily(
       /* "Nothing was carried over." The 2024 return says otherwise: lastYear.ts. */
       ["capital_gains", "capital_gains.long_term_loss_carryover", 0],
     ],
+    answersWhenAsked: [["capital_gains", "capital_gains.long_term_loss_carryover", 18_030]],
     decisions: { "decisions.itemize_vs_standard": "itemized" },
     lastYear: {
       form1040: {

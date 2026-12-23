@@ -243,12 +243,12 @@ export const abernall = defineFamily(
       ["use_tax", "use_tax.owed_amount", 0],
       ["filing_status", "filing_status.ca_hoh_marital_status", "divorced_or_separated"],
       ["federal_return", "federal_return.former_spouse_ssn", "400-00-9201"],
-      ...SHARES,
       /* A renter now, and no gifts this year. */
       ["mortgage", "mortgage.interest_form_1098", 0],
       ["state_local_tax", "state_local_tax.real_estate", 0],
       ["charitable", "charitable.cash", 0],
     ],
+    answersWhenAsked: SHARES,
     /* No California difference: see tillbrook. */
     decisions: { "decisions.scope.must_file_schedule_ca": false },
     lastYear: {

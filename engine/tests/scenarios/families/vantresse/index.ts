@@ -1,4 +1,4 @@
-import { MORTGAGE_KEYS } from "../../../../src/facts/index.js";
+import { makeEstimatedTaxPaymentFactKey, MORTGAGE_KEYS } from "../../../../src/facts/index.js";
 import { defineFamily } from "../defineFamily.js";
 import { source } from "../family.js";
 import { pay } from "../pay.js";
@@ -114,6 +114,11 @@ export const vantresse = defineFamily(
       ["mortgage", MORTGAGE_KEYS.averageBalanceAcquisitionAfter2017, 1_129_454.4],
       ["mortgage", MORTGAGE_KEYS.averageBalanceAllMortgages, 1_129_454.4],
     ],
+    answersWhenAsked: ["2025-04-14", "2025-06-13", "2025-09-15", "2026-01-15"].map((date) => [
+      "estimated_payments",
+      makeEstimatedTaxPaymentFactKey(date),
+      { date, amount: 15_500 },
+    ]),
     decisions: { "decisions.itemize_vs_standard": "itemized" },
     lastYear: {
       form1040: {

@@ -179,7 +179,13 @@ export function drawnProblems(
   const missing = [...expected].filter(
     ([path, leaf]) => leaf !== 0 && !texts.has(path) && !mayBeAbsent(path),
   );
+  /* A "No" that is printed or marked is the value false, which leavesOf() leaves out. */
+  const isFalse = (path: string) =>
+    path.split(".").reduce<unknown>((at, key) => (isObject(at) ? at[key] : at), value) === false;
+  const saysNo = (field: string, found: string[]) =>
+    isFalse(field) && found.every((text) => /^(NO|X)$/i.test(text));
   const wrong = [...texts].flatMap(([field, found]) => {
+    if (saysNo(field, found)) return [];
     const leaf = expected.get(field);
     const texts = leaf === undefined ? found : wrongTexts(found, leaf, withoutPositions(field));
     return texts.length > 0
