@@ -144,7 +144,9 @@ function documentRows(
         const sourceNote = `${held.sourceNote} ${next.sourceNote}`;
         rows.set(next.key, { ...held, value: sum(held.value, next.value), sourceNote });
       } else if (!next.key.startsWith("mortgage.")) {
-        throw new Error(`${name}: two facts have the key ${next.key}`);
+        throw new Error(
+          `${name}: ${held.sourceNote} And ${title} (docs/${file}) gives the same fact, ${next.key}: give the second source an id`,
+        );
       }
     }
   }
@@ -178,7 +180,11 @@ export function defineFamily(
     ...documentRows(family.name, documents, row),
   ];
   const twice = facts.find(({ key }, index) => facts.findIndex((fact) => fact.key === key) < index);
-  if (twice) throw new Error(`${family.name}: two facts have the key ${twice.key}`);
+  if (twice) {
+    throw new Error(
+      `${family.name}: ${twice.key} is in the recipe twice: in answers, in the people of the family or on a document`,
+    );
+  }
   const decisions = {
     ...usualDecisions(family),
     ...Object.assign({}, ...documents.map((document) => document.decisions)),

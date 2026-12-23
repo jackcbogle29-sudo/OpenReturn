@@ -27,8 +27,9 @@ import {
   capitalRows,
   drawK1Form1065Face,
   partnershipParties,
+  type PrintedPartnershipK1,
 } from "./scheduleK1Form1065.js";
-import { section199ARows } from "./scheduleK1Statement.js";
+import { section199ARows, type PrintedK1 } from "./scheduleK1Statement.js";
 
 /* The rows the official face has. The other layout has more, so that it never needs a statement. */
 const OFFICIAL_ROWS: Record<string, number> = { "11": 2, "13": 3, "20": 5, "21": 1 };
@@ -63,6 +64,8 @@ interface Line {
   heading?: string;
   onNewPage?: boolean;
   text?: string;
+  /* Of the heading or the text, when it is a value of the K-1. */
+  field?: string;
   /* A note stands apart from the items above it. */
   note?: boolean;
   code?: [text: string, field: string];
@@ -146,6 +149,19 @@ const k3Lines = (value: PartnershipK1FactValue): Line[] => [
   },
 ];
 
+const supplementLines = ({ supplement = [] }: PrintedK1<object>): Line[] =>
+  supplement.flatMap(({ heading, lines }, at) => [
+    { heading, field: `supplement.${at}.heading` },
+    ...lines.map(({ text, amount }, index): Line => {
+      const line = `supplement.${at}.lines.${index}`;
+      return {
+        text,
+        field: `${line}.text`,
+        ...(amount !== undefined && { amount: [k1Amount(amount), `${line}.amount`] }),
+      };
+    }),
+  ]);
+
 const TOP = 98;
 const BOTTOM = 740;
 const SIZE = 8.5;
@@ -180,14 +196,20 @@ function drawStatementLine(ctx: Ctx, line: Line, yStart: number): number {
   const gap = line.note ? 4 : 0;
   const yPos = yStart + gap;
   if (line.heading) {
-    drawText(ctx, line.heading.toUpperCase(), X0, yPos + 8, { size: SIZE, bold: true });
+    drawText(ctx, line.heading.toUpperCase(), X0, yPos + 8, {
+      ...{ size: SIZE, bold: true },
+      field: line.field,
+    });
     drawLine(ctx, X0, yPos + 20, X_END, yPos + 20, { thickness: 0.3 });
     return yPos + 26;
   }
   if (line.code) drawText(ctx, line.code[0], X0 + 6, yPos, { size: SIZE, field: line.code[1] });
   const texts = wrapText(ctx.reg, line.text ?? "", 400, SIZE);
   texts.forEach((text, i) =>
-    drawText(ctx, text.toUpperCase(), X0 + (line.code ? 36 : 6), yPos + i * STEP, { size: SIZE }),
+    drawText(ctx, text.toUpperCase(), X0 + (line.code ? 36 : 6), yPos + i * STEP, {
+      size: SIZE,
+      field: line.field,
+    }),
   );
   const yLast = yPos + (texts.length - 1) * STEP;
   const [amount = "", field] = line.amount ?? [];
@@ -195,7 +217,7 @@ function drawStatementLine(ctx: Ctx, line: Line, yStart: number): number {
   return yLast + STEP + gap;
 }
 
-export const scheduleK1SoftwareLayout: DrawLayout<PartnershipK1FactValue> = (
+export const scheduleK1SoftwareLayout: DrawLayout<PrintedPartnershipK1> = (
   page,
   value,
   parties,
@@ -218,6 +240,7 @@ export const scheduleK1SoftwareLayout: DrawLayout<PartnershipK1FactValue> = (
     ...boxLines(value),
     ...section199ALines(value),
     ...capitalLines(value),
+    ...supplementLines(value),
     ...k3Lines(value),
   ];
   for (const line of lines) {

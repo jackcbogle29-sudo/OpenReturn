@@ -33,6 +33,19 @@ const k1Boxes = [
 ];
 
 /* One of each kind, with the keys of its facts. */
+/* What an entity adds in its own words: a state's amounts and a footnote longer than a line. */
+const supplement = [
+  {
+    heading: "California Schedule K-1 (565) equivalent",
+    lines: [
+      { text: "Ordinary income from California sources", amount: 1204 },
+      {
+        text: "The partnership paid no elective tax for 2025. A partner who lives outside California may still have to file there for the income above, and the partnership does not withhold for it.",
+      },
+    ],
+  },
+];
+
 const SAMPLES: Array<[Source, keys: string[]]> = [
   [
     source("w-2", "marrowfield", {
@@ -209,15 +222,19 @@ const SAMPLES: Array<[Source, keys: string[]]> = [
     ["employer.tarnbrook-software-inc.iso_exercise.2025-05-15"],
   ],
   [
-    source("k-1-1065", "thornlake-i", { thisYear: { boxes: k1Boxes } }),
+    source("k-1-1065", "thornlake-i", {
+      thisYear: { boxes: k1Boxes, percentsAtStart: { profitPercent: 2.5 }, supplement },
+    }),
     ["k1.partnership.thornlake-partners-fund-i-lp"],
   ],
   [
-    source("k-1-1120-s", "brackenhall", { thisYear: { boxes: k1Boxes.slice(0, 1) } }),
+    source("k-1-1120-s", "brackenhall", { thisYear: { boxes: k1Boxes.slice(0, 1), supplement } }),
     ["k1.s_corporation.brackenhall-energy-llc"],
   ],
   [
-    source("k-1-1041", "harrowick-equity", { thisYear: { boxes: k1Boxes.slice(0, 2) } }),
+    source("k-1-1041", "harrowick-equity", {
+      thisYear: { boxes: k1Boxes.slice(0, 2), supplement },
+    }),
     ["k1.trust.harrowick-private-equity-partners-lp"],
   ],
   [
@@ -266,6 +283,16 @@ const family: Family = {
 };
 
 describe("the kinds of documents of a family", () => {
+  it("keep out of the facts what only the paper says", () => {
+    const k1s = SAMPLES.map(([from]) => from).filter(({ form }) => form.startsWith("k-1"));
+    expect(k1s).toHaveLength(3);
+    for (const from of k1s) {
+      const [[, , value] = []] = familyDocument(family, from, "thisYear")!.facts;
+      expect(value).not.toHaveProperty("supplement");
+      expect(value).not.toHaveProperty("percentsAtStart");
+    }
+  });
+
   it("each have a sample here", () => {
     expect(SAMPLES.map(([{ form }]) => form).sort()).toEqual(Object.keys(FORM_TYPES).sort());
   });

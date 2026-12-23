@@ -71,6 +71,8 @@ export interface SourceOptions<Form extends FormType> {
   id?: string;
   /** The app records nothing from it: `answers` hold what it says (the Form 1098 of a rental). */
   noFacts?: boolean;
+  /** Why boxes that look wrong together are right. It turns off the rules of checkDocuments.ts for this source. */
+  unusual?: string;
   /** The image made of it outside the repo. */
   quality?: ImageQuality;
 }
@@ -142,6 +144,8 @@ export interface LastYearReturn {
    * and a page of W-2s and 1099-Rs, and masks the numbers. There is none for California.
    */
   packet?: Omit<Print2024, "digitalAssets" | "foreignAccount">;
+  /** Why the tax is not that of the tables: Form 8615, the Schedule D Tax Worksheet, Schedule J. */
+  otherTaxMethod?: string;
   /** An amount on the return that no document in the recipe shows, and why. */
   noDocument?: Partial<Record<DocumentLine, { amount: number; why: string }>>;
 }

@@ -324,19 +324,22 @@ export const FORM_TYPES = {
     title: "Schedule K-1 (Form 1065)",
     layouts: { irs: scheduleK1Form1065Layout, software: scheduleK1SoftwareLayout },
     people: (people) => ({ form: "1065", ...entity(people) }),
-    facts: (value, slug) => one(K1_CATEGORY, makePartnershipK1FactKey(slug), value),
+    /* The reader has no field for what the entity adds, or for item J at the start of the year. */
+    facts: ({ supplement, percentsAtStart, ...value }, slug) =>
+      one(K1_CATEGORY, makePartnershipK1FactKey(slug), value),
   },
   "k-1-1120-s": {
     title: "Schedule K-1 (Form 1120-S)",
     layouts: { irs: scheduleK1Form1120SLayout },
     people: (people) => ({ form: "1120-S", ...entity(people) }),
-    facts: (value, slug) => one(K1_CATEGORY, makeSCorporationK1FactKey(slug), value),
+    facts: ({ supplement, ...value }, slug) =>
+      one(K1_CATEGORY, makeSCorporationK1FactKey(slug), value),
   },
   "k-1-1041": {
     title: "Schedule K-1 (Form 1041)",
     layouts: { irs: scheduleK1Form1041Layout },
     people: (people) => ({ form: "1041", ...entity(people) }),
-    facts: (value, slug) => one(K1_CATEGORY, makeTrustK1FactKey(slug), value),
+    facts: ({ supplement, ...value }, slug) => one(K1_CATEGORY, makeTrustK1FactKey(slug), value),
   },
   "care-statement": {
     title: "Child care statement",

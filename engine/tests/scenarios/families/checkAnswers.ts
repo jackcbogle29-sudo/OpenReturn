@@ -1,0 +1,143 @@
+/* Whether what the author typed beside the documents has names that something reads. */
+
+import { yearOverYearSlug } from "../../../src/index.js";
+import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
+import type { Family, FamilyScenario } from "./family.js";
+import { familyDocuments } from "./familyDocuments.js";
+import { categoryOf, isKnownKey } from "./knownKeys.js";
+
+const isWordOrNumber = (value: unknown): boolean =>
+  typeof value === "string" && /^(yes|no|true|false|[\d,]*\.?\d+)$/i.test(value);
+
+function answerProblems(family: Family): string[] {
+  const { answers, answersWhenAsked = [], decisions = {}, lastYear, sources } = family;
+  const typed = [...answers, ...answersWhenAsked, ...(lastYear.other ?? [])];
+  const keys = typed.map(([, key]) => key);
+  /* Only the usual name of a payer is compared: a bank can also hold a private note. */
+  const payers = new Set(
+    sources.filter(({ options }) => !options.noFacts).flatMap(({ issuer }) => [issuer.name]),
+  );
+  const payerOf = (value: unknown): string =>
+    Object.entries((value ?? {}) as object).find(([part]) =>
+      /^(payer|employer|entity|lender|filer|broker)Name$/.test(part),
+    )?.[1] as string;
+  return [
+    ...keys
+      .filter((key) => !isKnownKey(key))
+      .map((key) => `no fact has the key ${key} (src/facts/kinds/)`),
+    ...typed
+      .filter(([category, key]) => (categoryOf(key) ?? category) !== category)
+      .map(
+        ([category, key]) =>
+          `${key} is read in the category "${categoryOf(key)}", not "${category}"`,
+      ),
+    ...typed
+      .filter(([, , value]) => isWordOrNumber(value))
+      .map(([, key, value]) => `${key} is the text "${value}": type a number, true or false`),
+    ...[...answers, ...answersWhenAsked]
+      .filter(([, , value]) => payers.has(payerOf(value)))
+      .map(([, key]) => `${key} repeats a document of the recipe: its source gives the fact`),
+    ...Object.keys(decisions)
+      .filter((key) => !isKnownKey(key))
+      .map((key) => `no form reads the decision ${key}`),
+    ...answersWhenAsked
+      .filter(([, key, value]) =>
+        answers.some(([, other, same]) => other === key && same === value),
+      )
+      .map(([, key]) => `${key} has the same value in answers and in answersWhenAsked`),
+  ];
+}
+
+/* lastYear.k1s goes by source id, and last year's carryover of a K-1 needs last year's K-1. */
+const carriedProblems = ({ sources, lastYear }: Family): string[] =>
+  Object.keys(lastYear.k1s ?? {})
+    .filter(
+      (id) =>
+        !sources.some((each) => each.id === id && each.form.startsWith("k-1") && each.lastYear),
+    )
+    .map((id) => `lastYear.k1s has ${id}: no source of that id has a 2024 K-1`);
+
+const FAMILIES_OF_FORMS = [
+  "investment",
+  "k1",
+  "wages",
+  "retirement",
+  "childcare",
+  "rental",
+  "business",
+] as const;
+const HOUSEHOLD = ["state", "home", "joint_split"];
+const NOTES = ["job_change", "small_source", "deduction_method", "result", "status"];
+
+/* The names that an id may end in: a payer's or a person's, as the check writes them. */
+function idProblem(family: Family, id: string): string | undefined {
+  const [kind = "", part = "", ...rest] = id.split(".");
+  const isOf = (group: Parameters<typeof yearOverYearSlug>[0], names: string[], text: string) => {
+    const known = names.map((name) => yearOverYearSlug(group, name));
+    const found = known.some((name) => text === name || text.startsWith(`${name}.`));
+    return found ? undefined : `${id} names nobody: ${[...new Set(known)].sort().join(", ")}`;
+  };
+  const people = (family.dependents ?? []).map(({ first, last }) => `${first} ${last}`);
+  switch (kind) {
+    case "line":
+      return id in LINE_RULES ? undefined : `${id} is no line of the check (yearOverYear/lines.ts)`;
+    case "household":
+      if (part === "dependent") return isOf("person", people, rest.join("."));
+      return HOUSEHOLD.includes(part) ? undefined : `${id} is no id of the check`;
+    case "note":
+      if (part === "child_turned_17") return isOf("person", people, rest.join("."));
+      return NOTES.includes(part) || part === "not_asked" ? undefined : `${id} is no note`;
+    case "carry":
+      return undefined;
+    case "form": {
+      const group = FAMILIES_OF_FORMS.find((name) => name === part);
+      if (!group) return `${id} is no id of the check`;
+      const { rentals = [], businesses = [] } = family.lastYear;
+      const others = [...rentals, ...businesses].flatMap((item) =>
+        Object.values(item).filter((text): text is string => typeof text === "string"),
+      );
+      const names = [
+        ...familyDocuments(family, "lastYear"),
+        ...familyDocuments(family, "thisYear"),
+      ].map(({ printedName }) => printedName);
+      return isOf(group, [...names, ...others], rest.join("."));
+    }
+    default:
+      return `${id} is no id of the check`;
+  }
+}
+
+function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): string[] {
+  const { mustAsk, mustNotAsk, explained = [] } = lastYearCheck;
+  const ids = [...mustAsk, ...mustNotAsk, ...explained].map(({ id }) => id);
+  const outcomes = new Set(mustAsk.map(({ answer }) => answer.outcome));
+  const late = family.sources.filter(({ options }) => options.late);
+  const isLate = late.some(({ thisYear }) => thisYear);
+  const isToldLater = (family.answersWhenAsked ?? []).length > 0;
+  return [
+    ...ids.flatMap((id) => idProblem(family, id) ?? []),
+    ...ids.filter((id, index) => ids.indexOf(id) < index).map((id) => `${id} is listed twice`),
+    ...late
+      .filter(({ thisYear }) => !thisYear)
+      .map(({ id, form }) => `${id}-${form} is late, and has no 2025 document to arrive`),
+    ...(isLate && !outcomes.has("document_arrives")
+      ? ["a document is late: lastYear.ts needs its question, with the outcome document_arrives"]
+      : []),
+    ...(!isLate && outcomes.has("document_arrives")
+      ? ["lastYear.ts has the outcome document_arrives, and no 2025 document is late"]
+      : []),
+    ...(isToldLater && !outcomes.has("new_fact")
+      ? ["answersWhenAsked needs a question in lastYear.ts with the outcome new_fact"]
+      : []),
+    ...(!isToldLater && outcomes.has("new_fact")
+      ? ["lastYear.ts has the outcome new_fact: its fact belongs in answersWhenAsked"]
+      : []),
+  ];
+}
+
+/** What is wrong with the answers, the decisions and lastYear.ts: a sentence for each problem. */
+export const typedProblems = (scenario: FamilyScenario): string[] => [
+  ...answerProblems(scenario.family),
+  ...carriedProblems(scenario.family),
+  ...lastYearCheckProblems(scenario),
+];

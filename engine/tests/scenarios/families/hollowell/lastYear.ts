@@ -25,7 +25,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       why: "Only $169 of the $2,281 is in, and the missing bank is the whole reason. It has its own question. With its letter the interest is 19% lower, as rates were.",
     },
     {
-      id: "form.investment.harrowick-brokerage",
+      id: "form.investment.harrowick-brokerage-services",
       why: "Its form is in. The dividends rose, and the $212 of interest on cash fell by 20%.",
     },
     { id: "line.dividends", why: "They rose from $4,612 to $5,968, all from one broker." },

@@ -57,8 +57,8 @@ const FAMILY: Family = {
   lastYear: {
     form1040: {
       ...{ line1z: 91_200, line2b: 1469, line3a: 1100, line3b: 1205, line7: 1800, line9: 95_674 },
-      ...{ line11: 95_674, line12: 14_600, line15: 81_074, line16: 12_500, line22: 12_500 },
-      ...{ line24: 12_500, line25d: 10_214, line37: 2286 },
+      ...{ line11: 95_674, line12: 14_600, line15: 81_074, line16: 12_687, line22: 12_687 },
+      ...{ line24: 12_687, line25d: 10_214, line37: 2473 },
     },
     scheduleD: { line15: 1800, line16: 1800 },
     foreignAccount: "Norway",

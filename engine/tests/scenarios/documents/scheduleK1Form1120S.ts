@@ -27,7 +27,7 @@ import {
   type K1Owner,
   type K1Party,
 } from "./scheduleK1Draw.js";
-import { drawSection199APage } from "./scheduleK1Statement.js";
+import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
 
 /* What the K-1 prints that the fact does not hold. */
 export interface SCorporationK1Parties {
@@ -200,10 +200,10 @@ function drawForm(
   const gridBottom = drawPartIIIGrid(ctx, GRID, value.boxes, { "14": k3 });
   drawActivityChecks(ctx, gridBottom + 2, ["18", "19"], value);
   drawK1Footer(ctx, "1120-S", year, "11520D");
-  drawSection199APage(ctx, value, parties.shareholder, year, STATEMENT);
+  drawStatementPages(ctx, value, parties.shareholder, year, STATEMENT);
 }
 
-export const scheduleK1Form1120SLayout: DrawLayout<SCorporationK1FactValue> = (
+export const scheduleK1Form1120SLayout: DrawLayout<PrintedK1<SCorporationK1FactValue>> = (
   ctx,
   value,
   parties,

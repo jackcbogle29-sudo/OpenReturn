@@ -8,6 +8,7 @@ import { defineFamily } from "../scenarios/families/defineFamily.js";
 import { source, type Family } from "../scenarios/families/family.js";
 import { familyDocuments } from "../scenarios/families/familyDocuments.js";
 import { ISSUERS, ownIssuer } from "../scenarios/families/issuers.js";
+import { federalTax2024 } from "../scenarios/families/tax2024.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
 /* tillbrook with one change. Its first source is the W-2 of Marrowfield, its third a 1099-INT. */
@@ -77,7 +78,7 @@ describe("the checks of a recipe", () => {
 
   it("refuse two sources with one fact", () => {
     const twice = broken(({ sources }) => sources.push(sources[2]!));
-    expect(() => recipe(twice)).toThrow(/two facts have the key/);
+    expect(() => recipe(twice)).toThrow(/gives the same fact, .*: give the second source an id/);
   });
 });
 
@@ -93,12 +94,42 @@ describe("the checks of last year's return", () => {
     ["a zero in place of a blank", (family) => (lines(family).line8 = 0), /line8 is 0/],
     ["cents", (family) => (lines(family).line16 = 5651.5), /whole dollars/],
     [
+      "a tax that is not the table's, carried to the end",
+      (family) => {
+        for (const line of ["line16", "line22", "line24", "line37"] as const)
+          lines(family)[line]! += 500;
+      },
+      /line 16 is 6152, but the tax on that income is 5652/,
+    ],
+    [
+      "a California tax that is not the schedule's",
+      (family) => (family.lastYear.form540!.line31 = 2336),
+      /Form 540 line 31 is 2336/,
+    ],
+    [
       "a California refund that is off",
       (family) => (family.lastYear.form540!.line97 = 274),
       /line 97 is 274/,
     ],
   ])("find %s", (_what, change, problem) => {
     expect(lastYearProblems(broken(change)).join("\n")).toMatch(problem);
+  });
+
+  it("know the tax of each status, with gains taxed at 0%, 15% and 20%", () => {
+    expect(federalTax2024(25_300, 0, "married_filing_jointly")).toBe(2575);
+    expect(federalTax2024(25_300, 0, "head_of_household")).toBe(2708); // 1,655 + 12% of 8,775
+    expect(federalTax2024(400_000, 0, "married_filing_separately")).toBe(111_063); // 98,334.75 + 37% of 34,400
+    expect(federalTax2024(60_000, 20_000, "single")).toBe(4571 + 1946); // 4,571 + 15% of 12,975
+    expect(federalTax2024(600_000, 100_000, "single")).toBe(145_375 + 19_055); // 20% over 518,900
+  });
+
+  it("take another way to figure the tax, with its name", () => {
+    const family = broken(({ lastYear }) => {
+      Object.assign(lastYear.form1040, { line16: 5000, line22: 5000, line24: 5000, line34: 512 });
+      delete lastYear.form1040.line37;
+      lastYear.otherTaxMethod = "Schedule J";
+    });
+    expect(lastYearProblems(family)).toEqual([]);
   });
 
   it("take an amount that no document shows, with its reason", () => {
