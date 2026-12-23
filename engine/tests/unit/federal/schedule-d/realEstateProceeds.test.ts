@@ -15,11 +15,12 @@ import {
   makeInstallmentSaleFactKey,
   makeRealEstateSaleFactKey,
   readBusinessPropertySaleFacts,
+  type Form1099SFactValue,
   type RealEstateSaleFactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
+import { realEstateSaleWaits } from "../../../../src/federal/schedule-d/realEstateWaits.js";
 import {
-  realEstateSaleWaits,
   saleDocumentHold,
   saleDocuments,
 } from "../../../../src/federal/schedule-d/saleDocuments.js";
@@ -103,6 +104,21 @@ describe("a form for each spouse", () => {
     expect(home.value("schedule-d", "0.line.10_proceeds")).toBe(1200000);
   });
 
+  it("a sale that shares both forms leaves the rest to one code N row", () => {
+    const shed = factRow("capital_gains", makeRealEstateSaleFactKey("shed"), {
+      ...LOT,
+      secondForm1099SKey: SECOND_FORM,
+      grossProceeds: 100000,
+      basis: 90000,
+      sellingExpenses: 0,
+    });
+    const sale = homeSale({}, { ...bothForms, grossProceeds: 500000 });
+    const home = run({ form, sale, more: [secondForm(600000), shed] });
+    expect(home.pendingFacts).not.toContain(SALE_KEY);
+    expect(home.value("schedule-d", "0.line.10_proceeds")).toBe(1200000);
+    expect(home.value("schedule-d", LINE_16)).toBe(10000);
+  });
+
   it("the same form named twice is not a sale the engine can read", () => {
     expect(isRealEstateSale({ ...BASE_SALE, secondForm1099SKey: FORM_KEY })).toBe(false);
   });
@@ -133,7 +149,7 @@ describe("one form that two facts name counts once", () => {
     "with a %s sale, the real estate sale waits for its own price",
     (_, more) => {
       expect(run({ sale: investment, more: [more] }).pendingFacts).toContain(SALE_KEY);
-      const priced = run({ sale: { ...investment, grossProceeds: 700000 }, more: [more] });
+      const priced = run({ sale: { ...investment, grossProceeds: 1520000 }, more: [more] });
       expect(priced.pendingFacts).not.toContain(SALE_KEY);
     },
   );
@@ -146,6 +162,67 @@ describe("one form that two facts name counts once", () => {
     expect(both.value("schedule-d", "0.line.10_proceeds")).toBe(1520000);
     expect(both.value("schedule-d", LINE_16)).toBe(320000);
     expect(both.value("form-8949", partIIRow(3).proceeds)).toBeUndefined();
+  });
+
+  describe("prices that add to less than box 2", () => {
+    const short = { ...investment, grossProceeds: 920000 };
+    const LAST = SALE_KEY > other["real estate"].key ? SALE_KEY : other["real estate"].key;
+
+    it("the later sale waits, and says how much is missing", () => {
+      const both = run({ sale: short, more: [other["real estate"]] });
+      expect(both.pendingFacts).toContain(LAST);
+      expect(both.value("schedule-d", LINE_16)).toBeUndefined();
+      const facts = [
+        factRow("other", FORM_KEY, BASE_FORM),
+        factRow("capital_gains", SALE_KEY, short),
+        other["real estate"],
+      ];
+      expect(realEstateSaleWaits(facts, true)).toEqual([
+        { key: LAST, reason: expect.stringContaining("$100,000 less than its box 2") },
+      ]);
+    });
+
+    it("another owner has the rest: a code N row", () => {
+      const both = run({ sale: { ...short, otherOwner: true }, more: [other["real estate"]] });
+      expect(both.pendingFacts).not.toContain(LAST);
+      expect(both.value("form-8949", partIIRow(3).code)).toBe("N");
+      expect(both.value("schedule-d", "0.line.10_proceeds")).toBe(1520000);
+      expect(both.value("schedule-d", LINE_16)).toBe(220000);
+    });
+  });
+});
+
+describe("a form that does not fit its sale", () => {
+  const reasonOf = (form: Partial<Form1099SFactValue>, sale: Partial<RealEstateSaleFactValue>) =>
+    realEstateSaleWaits(
+      [
+        factRow("other", FORM_KEY, { ...BASE_FORM, box2: 900000, ...form }),
+        factRow("capital_gains", SALE_KEY, { ...LOT, ...sale }),
+      ],
+      false,
+    ).map(({ reason }) => reason);
+
+  /* irs-8949-inst-2025::sec::part-ii::b18: box 4 means that the proceeds are more than box 2. */
+  it("box 4 with a price below box 2 waits, unless another owner has a part", () => {
+    expect(reasonOf({ box4: true }, {})).toEqual([expect.stringContaining("must state it")]);
+    expect(reasonOf({ box4: true }, { grossProceeds: 800000 })).toEqual([
+      expect.stringContaining("less than box 2"),
+    ]);
+    expect(reasonOf({ box4: true }, { grossProceeds: 950000 })).toEqual([]);
+    expect(reasonOf({ box4: true }, { grossProceeds: 500000, otherOwner: true })).toEqual([]);
+  });
+
+  it("a closing in another year waits", () => {
+    expect(reasonOf({ box1: "2024-07-18" }, {})).toEqual([
+      "The Form 1099-S shows a closing on 2024-07-18, which is not in 2025.",
+    ]);
+  });
+
+  it("a form that is not on the return waits, with a price too", () => {
+    const absent = { form1099SKey: SECOND_FORM, grossProceeds: 900000 };
+    expect(reasonOf({}, absent)).toContain(
+      `The sale names the Form 1099-S ${SECOND_FORM}, which is not on the return.`,
+    );
   });
 });
 
@@ -163,6 +240,19 @@ describe("a fact that no form reads names no Form 1099-S", () => {
     const asks = run({ sale: undefined, more: [stray] });
     expect(asks.pendingFacts).toContain(SALE_KEY);
     expect(asks.value("schedule-d", LINE_16)).toBeUndefined();
+  });
+
+  it("the wait names the stray fact", () => {
+    const form = factRow("other", FORM_KEY, BASE_FORM);
+    const reasons = strays.map(([, stray]) => realEstateSaleWaits([form, stray], true)[0]?.reason);
+    expect(reasons).toEqual([
+      expect.stringContaining(`${SALE_KEY}.lot names`),
+      expect.stringContaining("in the category other"),
+      expect.stringContaining("in the category capital_gains"),
+    ]);
+    expect(realEstateSaleWaits([form], true)).toEqual([
+      { key: SALE_KEY, reason: `No sale on the return names the Form 1099-S ${FORM_KEY}.` },
+    ]);
   });
 
   it("a stray fact takes no part of a real sale's form", () => {
@@ -228,6 +318,20 @@ describe("the dates of a sale", () => {
     const waits = run({ sale: { ...LOT, ...dates } });
     expect(waits.pendingFacts).toContain(SALE_KEY);
     expect(waits.value("schedule-d", LINE_16)).toBeUndefined();
+  });
+
+  it.each([
+    ["The property was sold on 07/18/2024, which is not in 2025.", { dateSold: "07/18/2024" }],
+    [
+      "The date acquired, 08/01/2025, is after the date of the sale, 07/18/2025.",
+      { dateAcquired: "08/01/2025" },
+    ],
+  ])("%s", (reason, dates) => {
+    const facts = [
+      factRow("other", FORM_KEY, BASE_FORM),
+      factRow("capital_gains", SALE_KEY, { ...LOT, ...dates }),
+    ];
+    expect(realEstateSaleWaits(facts, false)).toEqual([{ key: SALE_KEY, reason }]);
   });
 
   it("an inherited property is long-term", () => {

@@ -42,9 +42,17 @@ export interface RealEstateSaleFactValue {
   /*
    * The sellers' own part of Form 1099-S box 6, the buyer's part of real estate
    * tax. Needed when the form also holds another owner's or another sale's
-   * part. Absent: box 6. Schedule A line 5b takes it off (schedule-a/resolveInfo.ts).
+   * part. 0 when the buyer paid back tax that the sellers paid before this year:
+   * "don't reduce your deduction by this amount" (irs-1040sa-inst-2025::sec::line-5b::b03).
+   * Absent: box 6. Schedule A line 5b takes it off (schedule-a/resolveInfo.ts).
    */
   buyersTax?: number;
+  /*
+   * Someone who is not on this return owned a part, so the form shows more than
+   * the prices stated. Needed when two or more sales share the form, or box 4 is
+   * checked; a price below box 2 of the sale's own form says it alone.
+   */
+  otherOwner?: boolean;
   /* The adjusted basis: cost plus improvements, less depreciation (Pub. 523 Worksheet 2). */
   basis: number;
   /* Selling expenses (commissions, transfer taxes) not taken off the proceeds or basis shown. Absent: none. */
@@ -136,28 +144,58 @@ const namesFormsOnce = (fields: Record<string, unknown>): boolean =>
   fields.secondForm1099SKey === undefined ||
   (fields.form1099SKey !== undefined && fields.secondForm1099SKey !== fields.form1099SKey);
 
-/* Every field the rows need, a main home's answers included. */
-export function isRealEstateSale(value: unknown): value is RealEstateSaleFactValue {
-  if (typeof value !== "object" || value === null) return false;
-  const fields = value as Record<string, unknown>;
-  const use = fields.use as RealEstateUse;
-  return (
-    isText(fields.description) &&
-    (fields.dateAcquired === INHERITED || isoOfSaleDate(fields.dateAcquired) !== undefined) &&
-    isoOfSaleDate(fields.dateSold) !== undefined &&
-    namesFormsOnce(fields) &&
-    (fields.form1099SKey !== undefined || isAmount(fields.grossProceeds)) &&
-    isOptionalAmount(fields.grossProceeds) &&
-    isOptionalAmount(fields.buyersTax) &&
-    isAmount(fields.basis) &&
-    isOptionalAmount(fields.sellingExpenses) &&
-    fields.notSupported === undefined &&
-    REAL_ESTATE_USES.includes(use) &&
-    (use === "main_home"
-      ? isMainHomeExclusion(fields.mainHome) && fields.depreciation === undefined
-      : isOptionalAmount(fields.depreciation))
-  );
+type Fields = Record<string, unknown>;
+
+const AMOUNT_FIELDS = ["grossProceeds", "buyersTax", "sellingExpenses", "depreciation"] as const;
+
+/* What the rows need of a sale, a main home's answers included, each with the sentence for a sale that lacks it. */
+const NEEDS: ReadonlyArray<[(sale: Fields) => boolean, string]> = [
+  [(sale) => isText(sale.description), "The property's address is missing."],
+  [
+    (sale) => sale.dateAcquired === INHERITED || isoOfSaleDate(sale.dateAcquired) !== undefined,
+    "The date the property was acquired is missing, or is not a calendar date.",
+  ],
+  [
+    (sale) => isoOfSaleDate(sale.dateSold) !== undefined,
+    "The date of the sale is missing, or is not a calendar date.",
+  ],
+  [namesFormsOnce, "The second Form 1099-S must be another form than the first."],
+  [
+    (sale) => sale.form1099SKey !== undefined || isAmount(sale.grossProceeds),
+    "The sale has no Form 1099-S, so it must state its price.",
+  ],
+  [(sale) => isAmount(sale.basis), "The adjusted basis is missing."],
+  [
+    (sale) => AMOUNT_FIELDS.every((field) => isOptionalAmount(sale[field])),
+    "An amount of the sale is not a number of 0 or more.",
+  ],
+  [
+    (sale) => sale.otherOwner === undefined || typeof sale.otherOwner === "boolean",
+    "Whether someone else owned a part must be yes or no.",
+  ],
+  [(sale) => sale.notSupported === undefined, "The sale states a reason the return does not know."],
+  [
+    (sale) => REAL_ESTATE_USES.includes(sale.use as RealEstateUse),
+    "What the property was when it was sold is missing: a main home, a second home or an investment.",
+  ],
+  [
+    (sale) => sale.use !== "main_home" || isMainHomeExclusion(sale.mainHome),
+    "An answer for the exclusion of gain on a main home is missing or is not complete.",
+  ],
+  [
+    (sale) => sale.use !== "main_home" || sale.depreciation === undefined,
+    "A main home's depreciation goes with its exclusion answers, not on the sale.",
+  ],
+];
+
+/* Why a sale is not one the rows can hold; undefined when it is. */
+export function whyNotRealEstateSale(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return "The sale has no answers.";
+  return NEEDS.find(([holds]) => !holds(value as Fields))?.[1];
 }
+
+export const isRealEstateSale = (value: unknown): value is RealEstateSaleFactValue =>
+  whyNotRealEstateSale(value) === undefined;
 
 export function isUnsupportedRealEstateSale(value: unknown): value is UnsupportedRealEstateSale {
   if (typeof value !== "object" || value === null) return false;

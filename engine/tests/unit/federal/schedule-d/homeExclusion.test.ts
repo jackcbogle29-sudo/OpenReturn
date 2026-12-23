@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MainHomeExclusion, RealEstateSaleFactValue } from "../../../../src/facts/index.js";
-import { homeExclusion } from "../../../../src/federal/schedule-d/homeExclusion.js";
+import { homeExclusion, type HomeHeld } from "../../../../src/federal/schedule-d/homeExclusion.js";
 import { saleDocuments } from "../../../../src/federal/schedule-d/saleDocuments.js";
 import { BASE_FORM, LINE_16, ROW, SALE_KEY, factRow, homeSale, run } from "./homeSaleHelpers.js";
 
@@ -25,7 +25,7 @@ const single = (answers: Partial<MainHomeExclusion>, gain: number, held = HELD) 
 const joint = (answers: Partial<MainHomeExclusion>, gain: number) =>
   homeExclusion({ ...TESTS_MET, ...answers }, gain, true, HELD);
 const excluded = (amount: number) => ({ kind: "excluded", amount });
-const WAITS = { kind: "waits" };
+const waits = (words: string) => ({ kind: "waits", reason: expect.stringContaining(words) });
 
 /* cfr-26-2025::sec::s1.121-3::g-2-ex1, ::g-2-ex2 */
 describe("a partial exclusion", () => {
@@ -73,15 +73,17 @@ describe("a partial exclusion", () => {
   });
 
   it("waits for a period that is missing, or for periods that would meet every test", () => {
-    expect(single(move, 200000)).toEqual(WAITS);
+    expect(single(move, 200000)).toEqual(waits("months the taxpayer owned the home"));
     const lookBack = {
       excludedGainOnAnotherHomeWithinTwoYears: true,
       claimsPartialExclusion: true,
       partialExclusion: { taxpayer: { monthsOwned: 40, monthsLived: 30 } },
     };
-    expect(single(lookBack, 200000)).toEqual(WAITS);
+    expect(single(lookBack, 200000)).toEqual(waits("months since that sale"));
     const whole = { taxpayer: { monthsOwned: 24, monthsLived: 24 } };
-    expect(single({ ...move, partialExclusion: whole }, 200000)).toEqual(WAITS);
+    expect(single({ ...move, partialExclusion: whole }, 200000)).toEqual(
+      waits("24 months or more"),
+    );
   });
 });
 
@@ -95,7 +97,7 @@ describe("a surviving spouse who sold within 2 years", () => {
   });
 
   it("is asked only with more than $250,000 of gain", () => {
-    expect(single(survivor, 250001)).toEqual(WAITS);
+    expect(single(survivor, 250001)).toEqual(waits("just before the death"));
     expect(single(survivor, 250000)).toEqual(excluded(250000));
   });
 });
@@ -131,16 +133,50 @@ describe("nonqualified use", () => {
     expect(gain(once)).toEqual(excluded(200000 * (1 - 365 / 7305)));
   });
 
-  it("waits for the times; an inherited home is a gap; no exclusion needs neither", () => {
+  it("waits for the times; no exclusion needs none", () => {
     const open = { nonqualifiedUseAfter2008: true };
-    expect(single(open, 200000)).toEqual(WAITS);
-    const inherited = { acquired: undefined, sold: "2025-01-01" };
-    expect(homeExclusion({ ...TESTS_MET, ...open }, 200000, false, inherited)).toMatchObject({
-      kind: "gap",
-      reason: expect.stringContaining("inherited"),
-    });
+    expect(single(open, 200000)).toEqual(waits("dates of that time"));
     const none = { ...open, useTestMet: false, claimsPartialExclusion: false };
     expect(single(none, 200000)).toEqual(excluded(0));
+  });
+
+  /*
+   * usc-26-2025::sec::s121::b-5-B: over "the period such property was owned by
+   * the taxpayer". Bought by a parent in 1995, given on 2019-06-01, rented for
+   * 3 years, lived in for 3: 1,096 of 2,192 days, not of 10,958.
+   */
+  describe("a gift or an inherited home counts the days from the day they owned it", () => {
+    const given = {
+      nonqualifiedUseAfter2008: true,
+      nonqualifiedUse: [{ from: "2019-06-01", to: "2022-06-01" }],
+    };
+    const gift = { acquired: "1995-06-01", sold: "2025-06-01" };
+    const inherited = { acquired: undefined, sold: "2025-06-01" };
+    const exclude = (answers: Partial<MainHomeExclusion>, held: HomeHeld) =>
+      homeExclusion({ ...TESTS_MET, ...given, ...answers }, 500000, true, held);
+
+    it("half of the gain is not excluded", () => {
+      const ownedFrom = "2019-06-01";
+      expect(exclude({ gift: true, ownedFrom }, gift)).toEqual(excluded(250000));
+      expect(exclude({ ownedFrom }, inherited)).toEqual(excluded(250000));
+    });
+
+    it("waits for that day, and for one that fits the dates", () => {
+      expect(exclude({ gift: true }, gift)).toEqual(waits("became an owner is missing"));
+      expect(exclude({}, inherited)).toEqual(waits("became an owner is missing"));
+      for (const ownedFrom of ["1994-01-01", "2025-06-01"]) {
+        expect(exclude({ gift: true, ownedFrom }, gift)).toEqual(waits("is not between"));
+      }
+    });
+  });
+
+  /* usc-26-2025::sec::s121::b-5-C: a time after the last day it was the main home does not count. */
+  it("waits when the times cover every day it was owned", () => {
+    const always = {
+      nonqualifiedUseAfter2008: true,
+      nonqualifiedUse: [{ from: "2019-01-01", to: "2026-01-01" }],
+    };
+    expect(single(always, 200000)).toEqual(waits("every day it was owned"));
   });
 });
 

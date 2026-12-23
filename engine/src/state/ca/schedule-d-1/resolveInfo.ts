@@ -229,7 +229,7 @@ function figure(inputs: ResolverInputs, federal: Form4797FilingInfo): Figured {
     ...received.exchanges.differingKeys,
   ];
   const forms = getForm1099SFacts(inputs.facts);
-  const shared = sharedForms(sales);
+  const shared = sharedForms(inputs.facts);
   const prices = sales.map((sale) => priceOf(sale, forms, shared));
   const gap = wholeGap(federal, sales, prices);
   const recapture = recaptureFigures(inputs, recaptures);

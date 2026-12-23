@@ -140,6 +140,11 @@ export interface BusinessPropertySaleFactValue {
   /* A joint return: the other spouse's Form 1099-S for the same property; line 1a adds its box 2 too. */
   secondForm1099SKey?: string;
   /*
+   * Someone who is not on this return owned a part, so the form shows more than
+   * the prices of the sales that name it (realEstateSale.ts has the same field).
+   */
+  otherOwner?: boolean;
+  /*
    * The Schedule C business that used the property (business.ts businessId), as
    * the Part IV fact names one; NO_BUSINESS when no Schedule C business on the
    * return used it. A business's ordinary gain or loss is part of its QBI
@@ -287,6 +292,7 @@ function isSale(value: unknown): value is BusinessPropertySaleFactValue {
       fields.partialDisposition === "required") &&
     (fields.abandoned === undefined || typeof fields.abandoned === "boolean") &&
     (fields.partOfHome === undefined || typeof fields.partOfHome === "boolean") &&
+    (fields.otherOwner === undefined || typeof fields.otherOwner === "boolean") &&
     (fields.animal === undefined || LIVESTOCK_KINDS.includes(fields.animal as string)) &&
     (fields.form1099SKey === undefined || typeof fields.form1099SKey === "string") &&
     (fields.secondForm1099SKey === undefined ||

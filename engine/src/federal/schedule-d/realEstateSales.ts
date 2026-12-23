@@ -23,6 +23,7 @@ import {
   makeForm8949BoxDecisionKey,
   makeTradeFactKey,
   realEstateSaleKeyForForm,
+  whyNotRealEstateSale,
   type Form1099SFactValue,
   type RealEstateSaleFactValue,
   type RealEstateSaleGap,
@@ -42,6 +43,7 @@ import {
   namesForm,
   proceedsOf,
   salesAndExchanges,
+  salesShortOfBox2,
   type SaleProceeds,
 } from "./realEstateProceeds.js";
 
@@ -59,9 +61,17 @@ export interface PersonalUseGains {
   gap?: string;
 }
 
+/* A sale that waits: the key it is recorded under, and what is missing or cannot be right, in one plain sentence. */
+export interface RealEstateSaleWait {
+  key: string;
+  reason: string;
+}
+
 /* What the sales add: rows, the sales no row can hold, the worksheet amount of their depreciation, California's gaps. */
 export interface RealEstateSales extends DocumentSales {
   unsupported: Array<{ key: string; reason: RealEstateSaleGap }>;
+  /* Why each key of waitingFor does. */
+  waits: RealEstateSaleWait[];
   unrecaptured1250: number;
   /* The buyers' part of the real estate tax the sellers paid (Form 1099-S box 6). */
   buyersTax: number;
@@ -99,23 +109,38 @@ const homeOf = (sale: RealEstateSaleFactValue) =>
 const soldInTaxYear = (dateSold: string): boolean =>
   isoOfSaleDate(dateSold)?.startsWith(`${TAX_YEAR}-`) === true;
 
-/* A 2025 sale of a property acquired before it was sold. */
-function datesFit(sale: RealEstateSaleFactValue): boolean {
-  if (!soldInTaxYear(sale.dateSold)) return false;
-  if (sale.dateAcquired === INHERITED) return true;
-  return (isoOfSaleDate(sale.dateAcquired) ?? "") <= (isoOfSaleDate(sale.dateSold) ?? "");
+/* Why the dates cannot be right: a sale of another year, or a property acquired after it was sold. */
+function datesWait({ dateAcquired, dateSold }: RealEstateSaleFactValue): string | undefined {
+  if (!soldInTaxYear(dateSold)) {
+    return `The property was sold on ${dateSold}, which is not in ${TAX_YEAR}.`;
+  }
+  const acquired = isoOfSaleDate(dateAcquired) ?? "";
+  return acquired > (isoOfSaleDate(dateSold) ?? "")
+    ? `The date acquired, ${dateAcquired}, is after the date of the sale, ${dateSold}.`
+    : undefined;
 }
 
-/* Undefined while the sale lacks an answer, or holds one that cannot be right. */
+/* What each sale is figured with: the forms, every sale that can name one, and the sales short of a form's box 2. */
+interface SaleContext {
+  forms: ReadonlyMap<string, Form1099SFactValue>;
+  sales: readonly FactRow[];
+  short: ReadonlyMap<string, string>;
+  joint: boolean;
+}
+
+/* The sale, or what it lacks: an answer, or one that can be right. */
 function figure(
   { key, value: sale }: FactRow,
-  forms: ReadonlyMap<string, Form1099SFactValue>,
-  sales: readonly FactRow[],
-  joint: boolean,
-): FiguredSale | undefined {
-  if (!isRealEstateSale(sale) || !datesFit(sale)) return undefined;
+  { forms, sales, short, joint }: SaleContext,
+): FiguredSale | { waits: string } {
+  if (isUnsupportedRealEstateSale(sale)) {
+    return { waits: `The property was sold on ${sale.dateSold}, which is not in ${TAX_YEAR}.` };
+  }
+  if (!isRealEstateSale(sale)) return { waits: whyNotRealEstateSale(sale) ?? "" };
+  const waits = datesWait(sale) ?? short.get(key);
+  if (waits !== undefined) return { waits };
   const proceeds = proceedsOf(key, sale, forms, sales);
-  if (proceeds === undefined) return undefined;
+  if ("waits" in proceeds) return proceeds;
   const gain = sum(proceeds.gross, -(sale.sellingExpenses ?? 0), -sale.basis);
   const home = homeOf(sale);
   const exclusion: HomeExclusion =
@@ -125,8 +150,12 @@ function figure(
           acquired: isoOfSaleDate(sale.dateAcquired),
           sold: isoOfSaleDate(sale.dateSold) ?? "",
         });
-  return exclusion.kind === "waits" ? undefined : { key, sale, proceeds, gain, exclusion };
+  return exclusion.kind === "waits"
+    ? { waits: exclusion.reason }
+    : { key, sale, proceeds, gain, exclusion };
 }
+
+const REPEATED = `An earlier sale of ${TAX_YEAR} already excludes this person's gain, and this sale says that they excluded no gain on another home in the 2 years before: one of the two answers is wrong.`;
 
 /*
  * The sales whose exclusion an earlier 2025 sale already used: a person
@@ -253,7 +282,8 @@ function addRow(out: RealEstateSales, slug: string, row: Row, personal: boolean)
   if (personal) addPersonalUse(out, row, term === "long");
 }
 
-const waitFor = (out: RealEstateSales, key: string): void => {
+const waitFor = (out: RealEstateSales, key: string, reason: string): void => {
+  out.waits.push({ key, reason });
   out.waitingFor.push(key);
   out.waitingForms.push(key);
 };
@@ -297,6 +327,7 @@ export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): 
   const out: RealEstateSales = {
     ...noDocumentSales(),
     unsupported: [],
+    waits: [],
     unrecaptured1250: 0,
     buyersTax: 0,
     californiaGaps: [],
@@ -304,19 +335,20 @@ export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): 
   };
   const forms = getForm1099SFacts(facts);
   const sales = salesAndExchanges(facts);
+  const context = { forms, sales, short: salesShortOfBox2(forms, sales), joint };
   const figured: FiguredSale[] = [];
   for (const row of getRealEstateSaleFacts(facts)) {
     if (isUnsupportedRealEstateSale(row.value) && soldInTaxYear(row.value.dateSold)) {
       out.unsupported.push({ key: row.key, reason: row.value.notSupported });
       continue;
     }
-    const sale = figure(row, forms, sales, joint);
-    if (sale === undefined) waitFor(out, row.key);
+    const sale = figure(row, context);
+    if ("waits" in sale) waitFor(out, row.key, sale.waits);
     else figured.push(sale);
   }
   const repeated = repeatedExclusions(figured, joint);
   for (const sale of figured) {
-    if (repeated.has(sale.key)) waitFor(out, sale.key);
+    if (repeated.has(sale.key)) waitFor(out, sale.key, REPEATED);
     else addSale(out, sale, joint);
   }
   return out;
