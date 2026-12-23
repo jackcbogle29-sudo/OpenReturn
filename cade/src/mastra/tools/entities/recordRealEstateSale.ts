@@ -310,7 +310,7 @@ export const recordRealEstateSale = createTool({
     needsCpa: z
       .array(z.string())
       .describe(
-        "What this sale makes the return unable to figure: tell the user in one sentence, and that a CPA must finish it",
+        "What the real estate sales make the return unable to figure: tell the user in one sentence, and that a CPA must finish it",
       ),
   }),
   execute: async (input, context) => {
@@ -323,11 +323,10 @@ export const recordRealEstateSale = createTool({
     );
     await recordIngestRows({ scope, userId, filingId, year, sourceNote }, rows);
     const inputs = await loadScenarioInputs(scope, { id: filingId, taxYear: year });
-    const saleKeys = rows.map(({ key }) => key);
-    const { stillNeeded, needsCpa } = saleOutcome(inputs, saleKeys);
+    const { stillNeeded, needsCpa } = saleOutcome(inputs);
     const otherProperty = otherPropertyToRecord
       ? [
-          "The sale of the other property on the form is not recorded: record it with the same form1099SKey and no saleId, its own address and sellersPrice, formAlsoCovers another_property and differentProperty true.",
+          `The sale of the other property on the form is not recorded: record it with the same form1099SKey${input.secondForm1099SKey === undefined ? "" : " and secondForm1099SKey"}, no saleId, its own address and sellersPrice, formAlsoCovers another_property and differentProperty true.`,
         ]
       : [];
     return { ...result, stillNeeded: [...stillNeeded, ...otherProperty], needsCpa };

@@ -162,6 +162,16 @@ describe("theodrin's rental", SLOW, () => {
     expect(await isReady(filing)).toBe(true);
   });
 
+  it("names the CPA for a California loss, also when the rental was a gap before its sale", async () => {
+    const { filing } = await untold("theodrin", "overall-loss");
+    // 200,000 less 12,000 is under the basis of 220,000.
+    const sellingExpenses = [{ what: "commission and escrow", amount: 12_000 }];
+    const loss = { ...RENTAL_SALE, sellersPrice: 200_000, sellingExpenses };
+    const { needsCpa, stillNeeded } = await sell(filing, loss);
+    expect(stillNeeded).toEqual([]);
+    expect(needsCpa).toEqual([expect.stringContaining("FTB 3801 cannot place it")]);
+  });
+
   it("says what a sale recorded as a home leaves open on the rental", async () => {
     const { filing } = await untold("theodrin", "rental-then-land");
     const form = await ingest(filing, RENTAL_FORM);
@@ -221,7 +231,7 @@ describe("two properties", SLOW, () => {
     const first = await sell(filing, { ...lot9, startingBasis: 200_000 });
     expect(first.saleId).toBe(saleId);
     expect(first.stillNeeded.at(-1)).toBe(
-      "The sale of the other property on the form is not recorded: record it with the same form1099SKey and no saleId, its own address and sellersPrice, formAlsoCovers another_property and differentProperty true.",
+      "The sale of the other property on the form is not recorded: record it with the same form1099SKey, no saleId, its own address and sellersPrice, formAlsoCovers another_property and differentProperty true.",
     );
     const lot10 = { ...lot, description: "Lot 10 Pine Road", sellersPrice: 300_000 };
     const other = { ...lot10, startingBasis: 100_000, differentProperty: true };
@@ -355,6 +365,10 @@ describe("alivia's home and lot", SLOW, () => {
       const { needsCpa } = await sell(filing, { ...sale, ...again });
       expect(needsCpa).toEqual([expect.stringContaining("outside the living area")]);
     }
+    // Told with the next sale too: this one can have waited when it was recorded.
+    const lot = await ingest(filing, LOT_FORM);
+    const next = await sell(filing, { ...LOT_SALE, form1099SKey: lot.factKey });
+    expect(next.needsCpa).toEqual([expect.stringContaining("outside the living area")]);
   });
 
   it("ask for the property tax only when the return can deduct it", async () => {

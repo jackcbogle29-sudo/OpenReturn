@@ -6,6 +6,7 @@ import {
   type ScenarioInputs,
 } from "@openreturn/engine";
 import { makeBusinessPropertySaleFactKey, makeRentalFactKey } from "@openreturn/engine/facts";
+import { salesOnReturn } from "./realEstateSaleIdentity";
 
 /* What the return says about its real estate sales once a sale is recorded. */
 
@@ -41,27 +42,31 @@ function canItemize({ filingInfo }: EvaluatedScenario): boolean {
 }
 
 /*
- * What the sales still wait for, and what a CPA must finish because of this
- * sale: the gaps that the return does not have without the facts of the sale.
- * Form 4797 is a gap while a sale waits, so a reason that names a wait is no gap.
+ * What the sales still wait for, and what a CPA must finish because of them: the
+ * gaps that the return does not have without the sales and the rentals they
+ * sold. A sale that waits makes gaps of its own on Form 4797 and FTB 3801, so
+ * while a recorded sale waits no gap is told: the call that ends the wait does.
  */
-export function saleOutcome(inputs: ScenarioInputs, saleKeys: readonly string[]): SaleOutcome {
-  const withSale = evaluateScenario(inputs);
-  const facts = inputs.facts.filter(({ key }) => !saleKeys.includes(key));
-  const otherGaps = new Set(gapReasons(evaluateScenario({ ...inputs, facts })));
-  const isJoint = withSale.filingInfo.filingStatus === "married_filing_jointly";
-  const waits = realEstateSaleWaits(withSale.facts, isJoint, canItemize(withSale));
-  const isWait = (gap: string) => waits.some(({ reason }) => gap.includes(reason));
+export function saleOutcome(inputs: ScenarioInputs): SaleOutcome {
+  const withSales = evaluateScenario(inputs);
+  const saleKeys = new Set(salesOnReturn(inputs.facts).map(({ key }) => key));
+  const rentalKeys = inputs.facts
+    .filter(({ key }) => saleKeys.has(key))
+    .map(({ value }) => makeRentalFactKey((value as { rentalId?: string }).rentalId ?? ""));
+  const facts = inputs.facts.filter(({ key }) => !saleKeys.has(key) && !rentalKeys.includes(key));
+  const isJoint = withSales.filingInfo.filingStatus === "married_filing_jointly";
+  const waits = realEstateSaleWaits(withSales.facts, isJoint, canItemize(withSales));
+  const isFigured = !waits.some(({ key }) => saleKeys.has(key));
+  const otherGaps = new Set(isFigured ? gapReasons(evaluateScenario({ ...inputs, facts })) : []);
+  const gaps = isFigured ? [...new Set(gapReasons(withSales))] : [];
   return {
     stillNeeded: [
       ...waits.map(({ key, reason }) => `${key}: ${reason}`),
-      ...rentalsWithNoSale(withSale).map(
+      ...rentalsWithNoSale(withSales).map(
         (propertyId) =>
           `The rental ${propertyId} says that it was sold, and no sale names it: record its sale with rentalId ${propertyId}, or, when it was no rental when sold, record the rental again with disposedOfEntirely false.`,
       ),
     ],
-    needsCpa: [...new Set(gapReasons(withSale))].filter(
-      (reason) => !otherGaps.has(reason) && !isWait(reason),
-    ),
+    needsCpa: gaps.filter((reason) => !otherGaps.has(reason)),
   };
 }
