@@ -371,6 +371,11 @@ describe("the rules find", () => {
       ({ lastYearCheck: it }) => it.mustNotAsk.push({ id: "form.investment.marshgate", why: "-" }),
       /names nobody/,
     ],
+    [
+      "a part of the household that the check has not",
+      ({ lastYearCheck: it }) => it.mustNotAsk.push({ id: "household.nanny", why: "-" }),
+      /household.nanny is no id/,
+    ],
   ])("%s", (_what, change, problem) => {
     expect(recipeProblems(changed(change)).join("\n")).toMatch(problem);
   });
@@ -468,5 +473,37 @@ describe("the rules pass", () => {
     ],
   ])("%s", (_what, change) => {
     expect(recipe(change)).toEqual([]);
+  });
+
+  /* Not the payer.<id> of a file that has a name for the third part of its keys: "ltc_benefits". */
+  it("what a fund earned abroad, in its own category", () => {
+    const told = changed(({ family }) =>
+      family.answers.push([
+        "investment_income",
+        "account.harrowick.dividends.foreign_income",
+        { grossIncome: 400 },
+      ]),
+    );
+    expect(recipeProblems(told)).toEqual([]);
+  });
+
+  it.each(["employee", "foreign_accounts", "marketplace"])("a question about %s", (part) => {
+    const asked = changed(({ lastYearCheck: it }) =>
+      it.mustNotAsk.push({ id: `household.${part}`, why: "-" }),
+    );
+    expect(recipeProblems(asked)).toEqual([]);
+  });
+
+  it("an answer that brings a late document", () => {
+    const told = changed(({ family, lastYearCheck: it }) => {
+      family.sources.find(({ form }) => form === "1099-int")!.options.late = true;
+      family.answersWhenAsked = [["use_tax", "use_tax.owed_amount", 5]];
+      it.mustAsk.push({
+        ...{ id: "line.interest", why: "-" },
+        answer: { says: "-", outcome: "new_fact" },
+      });
+      it.mustNotAsk = [];
+    });
+    expect(recipeProblems(told)).toEqual([]);
   });
 });
