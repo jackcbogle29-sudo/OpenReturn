@@ -7,7 +7,7 @@ export const OPTIONAL: Array<[RegExp, string]> = [
   ],
   [
     /^investment_income\.niit_partnership_disposition_adjustment$/,
-    "Form 8960 line 5c, recorded only when the user states the worksheet line 3(d) for a sale of a partnership interest or S corporation stock; no fact marks such a sale",
+    "Form 8960 line 5c, recorded only when the user states the worksheet line 3(d) for a sale of a partnership interest or S corporation stock; Form 8960 asks for it when a K-1's holding shows a sale of a business the owner worked in",
   ],
   [
     /^investment_income\.niit_other_modifications$/,

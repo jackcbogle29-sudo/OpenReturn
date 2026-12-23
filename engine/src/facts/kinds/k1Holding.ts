@@ -322,6 +322,14 @@ export interface K1HoldingFactValue {
    */
   gainOnDisposition?: number;
   /*
+   * Part of the price of the interest sold this year is paid after the year
+   * ends. The gain is then reported as the payments come, "under the installment
+   * method" (usc-26-2025::sec::s453::a), and the held-back passive losses are
+   * released in the same ratio (usc-26-2025::sec::s469::g-3). Asked with the
+   * sale; absent or false: all of the price was paid this year.
+   */
+  paidOverTime?: boolean;
+  /*
    * The fact keys of the recorded sales behind that gain, the Form 8949 rows
    * that put it on the return (account.<account>.trades.<trade>, trade.ts):
    * gainOnDisposition decides only what the loss limits release, and the K-1
@@ -537,6 +545,7 @@ const BOOLEAN_FIELDS = [
   "tradesFinancialInstruments",
   "allInvestmentAtRisk",
   "disposedOfEntirely",
+  "paidOverTime",
 ] as const;
 
 const isPartialDisposal = (value: unknown): boolean =>

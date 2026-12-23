@@ -54,7 +54,10 @@ export function line3(info: Form8960FilingInfo): Line {
   return annuities.length === 0 ? undefined : roundDollars(sum(...annuities));
 }
 
-/* Line 5c: the Lines 5a–5d Worksheet line 3(d) the taxpayer states (line-5c-adjustment-from-disposition-of::b01). */
+/*
+ * Line 5c: the Lines 5a–5d Worksheet line 3(d) the taxpayer states
+ * (line-5c-adjustment-from-disposition-of::b01), or blank while it is asked for (statedAnswers.ts).
+ */
 export const line5c = (_: unknown, info: Form8960FilingInfo): number | undefined =>
   statedAmount(info.partnershipDispositionAdjustment);
 
@@ -191,12 +194,13 @@ export function line13(form: FormAccessor<Form8960>, info: Form8960FilingInfo): 
 
 /*
  * Line 8, the sum of lines 1, 2, 3, 4c, 5d, 6 and 7; the separate-spouse gap first
- * (elections.ts). It waits while a K-1's income on another form does.
+ * (elections.ts). It waits while a K-1's income on another form or line 5c does.
  */
 export function line8(form: FormAccessor<Form8960>, info: Form8960FilingInfo): Line {
   const separate = separateSpouseGap(info);
   if (separate) return separate;
   if (k1OtherFormIncomeWaits(info.k1OtherFormIncome)) return undefined;
+  if (info.partnershipDispositionAdjustmentWaits === true) return undefined;
   return sum(
     form["0.line.1"],
     form["0.line.2"],

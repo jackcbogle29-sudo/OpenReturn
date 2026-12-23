@@ -19,7 +19,7 @@ import {
 } from "../../resolverInputs.js";
 import { rowTaxable } from "../1040/rowTaxable.js";
 import { form8621Totals } from "../8621/totals.js";
-import { k1EntitiesWithRoute } from "../passThrough/receipts.js";
+import { entitiesOnReturn, k1EntitiesWithRoute } from "../passThrough/receipts.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
 import { NIIT_THRESHOLDS } from "./lines.js";
 import { qefDistributesEarlierEarnings } from "./pficMagi.js";
@@ -82,12 +82,36 @@ export function form8960StatedAnswers(inputs: ResolverInputs): StatedAnswers {
 }
 
 /*
+ * Line 5c: "If you materially participated ... in a trade or business activity
+ * of the partnership or S corporation ... and that trade or business activity
+ * isn’t the trade or business of trading in financial instruments or
+ * commodities, then you must calculate the adjustment to report on line 5c"
+ * (irs-8960-inst-2025::sec::disposition-of-partnership-interest-or::b01). A
+ * holding shows such a sale: all of the interest with a gain or a loss, or part
+ * of an S corporation's stock. The adjustment needs what the entity's own
+ * property would sell for (usc-26-2025::sec::s1411::c-4), which no K-1 prints.
+ */
+const soldBusinessWorkedIn = (inputs: ResolverInputs): boolean =>
+  entitiesOnReturn(inputs).some(({ holding }) => {
+    if (holding?.materiallyParticipated !== true) return false;
+    if (holding.tradesFinancialInstruments === true) return false;
+    const soldAll = holding.disposedOfEntirely === true && (holding.gainOnDisposition ?? 0) !== 0;
+    return soldAll || holding.partialDisposal !== undefined;
+  });
+
+export const dispositionAdjustmentWaits = (
+  inputs: ResolverInputs,
+  stated: StatedAnswers,
+): boolean => stated.partnershipDispositionAdjustment === undefined && soldBusinessWorkedIn(inputs);
+
+/*
  * The answers Form 8960 asks for while it files: whether a couple's section
  * 6013(g) or (h) election applies for the NIIT, the MAGI change a trust
  * indicated for a negative box 14 code H amount, and the part of a QEF's
  * distributions out of earlier inclusions when they are larger than the
- * year's inclusions (pficMagi.ts), and the gain attributable to NUA while a
- * Form 1099-R shows NUA (line5b.ts).
+ * year's inclusions (pficMagi.ts), the gain attributable to NUA while a
+ * Form 1099-R shows NUA (line5b.ts), and the adjustment for the sale of a
+ * partnership or an S corporation the owner worked in (line 5c).
  */
 export function statedAnswersMissing(inputs: ResolverInputs, stated: StatedAnswers): string[] {
   const negativeCodeH = k1EntitiesWithRoute(inputs, "form_8960_line_7").some(
@@ -108,6 +132,7 @@ export function statedAnswersMissing(inputs: ResolverInputs, stated: StatedAnswe
           [KEYS.qefEarlierInclusionDistributions]: stated.qefEarlierInclusionDistributions,
         })
       : []),
+    ...(dispositionAdjustmentWaits(inputs, stated) ? [KEYS.partnershipDispositionAdjustment] : []),
   ];
 }
 

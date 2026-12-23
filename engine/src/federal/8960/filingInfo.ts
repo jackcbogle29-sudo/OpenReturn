@@ -54,6 +54,8 @@ export interface Form8960FilingInfo
   nonqualifiedAnnuities?: number[] | "undetermined";
   /** Line 5c: the Lines 5a–5d Worksheet line 3(d) the taxpayer states. */
   partnershipDispositionAdjustment?: number;
+  /** Line 5c: an interest in a business the owner worked in was sold, and that amount is not stated (statedAnswers.ts). */
+  partnershipDispositionAdjustmentWaits?: boolean;
   /** Line 5b: the gain on employer securities attributable to NUA (worksheet line 2(e)), as stated. */
   nuaGain?: number;
   /** Line 7: the other modifications the taxpayer states. */
