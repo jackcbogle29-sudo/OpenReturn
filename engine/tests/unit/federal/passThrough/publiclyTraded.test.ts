@@ -187,6 +187,12 @@ describe("a publicly traded partnership with an overall gain", () => {
       units("pipeline", [{ box: "1", amount: 8000 }], { carriedLosses: { passive: 3500 } }),
     );
     expect(run.line29).toEqual([3500, 3500, 4500]);
+    // Not reported on Form 8582, so it is on a line of its own, and line 27 is Yes.
+    expect(run.value("schedule-e", "1.line.28_row_b_col_a_name")).toBe(
+      "PYA Saltgrass Pipelines LP",
+    );
+    expect(run.value("schedule-e", "1.line.28_row_b_col_g_passive_loss_allowed")).toBe(3500);
+    expect(run.value("schedule-e", "1.line.27_yes")).toBe(true);
     expect(run.agi).toBe(504500);
     expect(run.files("form-8582")).toBe(false);
     expect(run.value("form-8960", "0.line.17")).toBe(171);

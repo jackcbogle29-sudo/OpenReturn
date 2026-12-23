@@ -19,6 +19,7 @@ import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js
 import { RENTAL_DESCRIPTION, type ItemType } from "../passThrough/itemTypes.js";
 import { k1sOnForm6198, limitContextFrom } from "../passThrough/limits.js";
 import { activityTypeOf, carriedPassiveLoss, isPassiveItem } from "../passThrough/passiveGroups.js";
+import { isPubliclyTraded } from "../passThrough/publiclyTraded.js";
 import {
   allowedWithRoute,
   itemsWithRoute,
@@ -135,12 +136,15 @@ interface PartIIRow {
   first: boolean;
 }
 
+/* A carried passive loss that Form 8582 does not report: an entire disposition releases it, or it is a publicly traded partnership's. */
+const notOnForm8582 = (entity: PassThroughEntity, item: PassThroughItem) =>
+  item.releasedByDisposition === true || isPubliclyTraded(entity);
+
 /*
  * An allowed item on the "PYA" row: a basis loss carried from an earlier year,
  * nonpassive, in column (i)
  * (irs-1040se-inst-2025::sec::losses-not-allowed-in-prior-years-due-to-the-basis::b01);
- * and a carried passive loss not reported on Form 8582, which an entire
- * disposition releases, in column (g)
+ * and a carried passive loss not reported on Form 8582, in column (g)
  * (irs-1040se-inst-2025::sec::prior-year-unallowed-losses-from-a-passive::b01).
  * A passive basis loss, and a carried passive loss on Form 8582, are in the
  * activity's own row (irs-8582-inst-2025::sec::how-to-report-allowed-losses::b04).
@@ -157,7 +161,7 @@ interface PartIIRow {
  */
 function onPriorYearRow(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (item.fromPriorYear !== true) return false;
-  if (item.passiveCarryover === true) return item.releasedByDisposition === true;
+  if (item.passiveCarryover === true) return notOnForm8582(entity, item);
   return !isPassiveItem(entity, item);
 }
 
@@ -407,16 +411,17 @@ function columnTotal(read: Column): Fn {
  * limits, or a prior-year unallowed passive loss, or unreimbursed partnership
  * expenses. The form asks about a passive loss only "if that loss wasn't
  * reported on Form 8582": an allowed basis loss from an earlier year makes it
- * Yes, and so does a carried passive loss an entire disposition releases
+ * Yes, and so does a carried passive loss that is not on it
  * (irs-1040se-inst-2025::sec::prior-year-unallowed-losses-from-a-passive::b01).
  */
 function priorYearLossAllowed(info: Info): boolean {
-  const reported = (item: PassThroughItem) =>
-    item.fromPriorYear === true &&
-    (item.passiveCarryover !== true || item.releasedByDisposition === true);
+  const reported = (entity: PassThroughEntity, item: PassThroughItem) =>
+    item.fromPriorYear === true && (item.passiveCarryover !== true || notOnForm8582(entity, item));
   return routedEntities(info).some(
     (routed) =>
-      routed.entity.form !== "1041" && routed.kind === "routed" && routed.allowed.some(reported),
+      routed.entity.form !== "1041" &&
+      routed.kind === "routed" &&
+      routed.allowed.some((item) => reported(routed.entity, item)),
   );
 }
 

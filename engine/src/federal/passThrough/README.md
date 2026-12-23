@@ -324,7 +324,8 @@ waits while one is missing (`state/ca/k1California.ts`).
   (`publiclyTraded.ts`, `passive.ts`). It is not on Form 8582 and no other
   activity's income frees its loss. No answer about active participation or the
   source of its net income is asked.
-- Overall gain: every loss is allowed, column (g); the net gain portion of the
+- Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row
+  with line 27 Yes; the net gain portion of the
   Schedule E income is nonpassive, column (k), and the rest column (h). Overall
   loss: allowed up to the same partnership's income, the rest carried, shared
   among its activities as Form 8582 Parts VII and VIII do. All units sold at an
