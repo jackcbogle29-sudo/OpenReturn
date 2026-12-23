@@ -61,8 +61,9 @@ export const slugify = (text: string): string =>
 
 /*
  * The id a fact key takes: the one Cade passed, else the first default with
- * something in it. The engine reads no key with a dot inside an id, so an id
- * with one is cleaned. Any other id stays as passed: a saved fact can hold it.
+ * something in it. The engine finds no form under an id with a dot, so an id
+ * with one is cleaned (recordedIdFor has the exception). Any other id stays as
+ * passed: a saved fact can hold it.
  */
 export function idFor(given: string | undefined, ...defaults: string[]): string {
   const id = given?.includes(".") ? slugify(given) : given;

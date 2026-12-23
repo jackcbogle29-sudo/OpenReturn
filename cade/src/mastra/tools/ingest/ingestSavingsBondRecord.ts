@@ -104,12 +104,12 @@ export function savingsBondFactsOf(
   rows: SavingsBondRow[],
   formId?: string,
 ): { key: string; value: SavingsBondCashedFactValue }[] {
-  const start = formId === undefined ? "" : `${slugify(formId)}-`;
   const slugs: string[] = [];
   return rows.map((row) => {
     const value = bondValueOf(row);
     const issueYear = value.issueDate.split("-")[0];
-    const slug = uniqueSlug(`${start}${kindSlugOf(row)}-${issueYear}`, new Set(slugs));
+    const base = slugify([formId, kindSlugOf(row), issueYear].join("-"));
+    const slug = uniqueSlug(base, new Set(slugs));
     slugs.push(slug);
     return { key: makeSavingsBondCashedFactKey(slug), value };
   });

@@ -456,6 +456,13 @@ describe("a second form with the first one's key", () => {
       expect(await factsOf(filing)).toEqual(both);
     },
   );
+
+  it("an empty id is no id", async () => {
+    const filing = await newFiling();
+    await call(filing, "ingest-savings-bond-record", { bonds: [bond] });
+    const again = await call(filing, "ingest-savings-bond-record", { bonds: [bond], formId: "" });
+    expect(again.note).toMatch(/^Already recorded/);
+  });
 });
 
 describe("the id in a document's key", () => {
@@ -469,6 +476,27 @@ describe("the id in a document's key", () => {
     });
     expect(await Promise.all(slugs)).toEqual(["Joint_Savings", "river-bank-2", "first-river-bank"]);
     expect((await keysOf(filing)).filter((key) => !isInterestFactKey(key))).toEqual([]);
+  });
+
+  it("keeps the dots a saved fact has: the engine can count it, and a copy would count twice", async () => {
+    const filing = await jointFiling();
+    const saved = { payerName: payer.name, payerTin: payer.tin, box1a: 1000 };
+    await record(filing, "investment_income", { "account.river.2.dividends": saved });
+    const form = { payer, accountSlug: "river.2", box1a: 1000 };
+    const { note, ...ids } = await call(filing, "ingest-1099-div", form);
+    expect(ids).toEqual({ accountSlug: "river.2", factKey: "account.river.2.dividends" });
+    expect(note).toMatch(/^Already recorded/);
+    await call(filing, "ingest-1099-div", { ...form, box1a: 1100, corrects: true });
+    expect(line(await evaluate(filing), "3b")).toBe(1100);
+  });
+
+  it("keeps the dots of a saved W-2: a copy would count its withholding twice", async () => {
+    const filing = await newFiling();
+    const { employer: company, ...boxes } = alexW2;
+    const saved = { ...boxes, employerName: company.name, employerEin: company.ein };
+    await record(filing, "wages", { "employer.lone.star": saved });
+    await call(filing, W2, { ...alexW2, employerSlug: "lone.star" });
+    expect(await keysOf(filing)).toEqual(["employer.lone.star"]);
   });
 
   it("is spelled the same for a K-1 and its owner's answers", async () => {

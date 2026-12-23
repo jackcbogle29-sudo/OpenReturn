@@ -3,8 +3,14 @@ import { SPOUSE_KEYS, makeW2FactKey, type W2FactValue } from "@openreturn/engine
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { AddressSchema, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
-import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
+import { AddressSchema, slugify, type FactInput, type IngestCtx } from "./ingestShared";
+import {
+  correctsField,
+  defaultIdOf,
+  noteField,
+  recordDocument,
+  recordedIdFor,
+} from "./recordDocument";
 
 function toW2FactValue(input: {
   owner?: W2FactValue["owner"];
@@ -136,7 +142,7 @@ export const ingestW2 = createTool({
     const w2 = toW2FactValue(input);
     const employerId = slugify(employer.name) || `ein-${employer.ein.replace(/-/g, "")}`;
     const defaultSlug = await defaultIdOf(ctx, w2, employerId, makeW2FactKey);
-    const employerSlug = idFor(input.employerSlug, defaultSlug);
+    const employerSlug = await recordedIdFor(ctx, makeW2FactKey, input.employerSlug, defaultSlug);
     const factKey = makeW2FactKey(employerSlug);
     const { note, factsWritten } = await recordDocument(ctx, {
       name: `W-2 from ${employer.name}`,

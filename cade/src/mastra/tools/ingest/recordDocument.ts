@@ -2,7 +2,7 @@ import type { TaxFactRow } from "@openreturn/engine/facts";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
-import { factRow, slugify, type FactInput, type IngestCtx } from "./ingestShared";
+import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
 
 /*
  * The one place an ingest tool writes a document. A document's fact key comes
@@ -159,4 +159,22 @@ export async function defaultIdOf(
     .filter((row) => canBeOnePersons(row.value as OwnedForm, form))
     .map((row) => row.key);
   return ids.find((each) => recorded.includes(keyOf(each))) ?? ids[0];
+}
+
+/*
+ * As idFor, but an id with a dot stays when a saved fact holds it. The engine
+ * sums some boxes over every fact of a category (dividends, the withholding on
+ * W-2s), so a copy under the cleaned id would count twice.
+ */
+export async function recordedIdFor(
+  ctx: IngestCtx,
+  keyOf: (id: string) => string,
+  given: string | undefined,
+  otherwise: string,
+): Promise<string> {
+  if (given?.includes(".")) {
+    const saved = await listFactsByKeys(ctx.scope, ctx.year, [keyOf(given)]);
+    if (saved.length > 0) return given;
+  }
+  return idFor(given, otherwise);
 }

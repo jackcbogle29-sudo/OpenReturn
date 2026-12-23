@@ -11,7 +11,13 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { dependentSlugField, recordChildForm, type ChildForm } from "../entities/ingestChild1099";
 import { statementContext, statementFields } from "./ingestShared";
-import { correctsField, NEW_ACCOUNT_SLUG, noteField, recordDocument } from "./recordDocument";
+import {
+  correctsField,
+  NEW_ACCOUNT_SLUG,
+  noteField,
+  recordDocument,
+  recordedIdFor,
+} from "./recordDocument";
 
 /*
  * One call per form, not per statement: after a long trade list, local models
@@ -89,14 +95,15 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
         } as const;
         return { accountSlug: slug, ...(await recordChildForm(ctx, child)) };
       }
-      const factKey = spec.factKey(slug);
+      const accountSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
+      const factKey = spec.factKey(accountSlug);
       const { note } = await recordDocument(ctx, {
         name: `Form ${spec.form} from ${input.payer.name}`,
         facts: [{ category: spec.category, key: factKey, value }],
         ifAnother: NEW_ACCOUNT_SLUG,
         corrects,
       });
-      return { accountSlug: slug, factKey, note };
+      return { accountSlug, factKey, note };
     },
   });
 }
