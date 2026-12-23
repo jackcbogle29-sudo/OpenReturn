@@ -119,13 +119,23 @@ describe("form1099SRows", () => {
     expect(() => form1099SRows({ ...asCopy, box2: 1 }, both)).toThrow(/already recorded/);
   });
 
-  it("takes back the sale recorded on the first copy: a rental's holds its price", () => {
-    const sale = { form1099SKey: KEY };
-    const saleKey = makeRealEstateSaleFactKey("lake-house");
-    const facts = [first, row("capital_gains", saleKey, sale)];
-    const copy = form1099SRows({ ...LAKESHORE, box2: 600_000, correctedCopyOf: KEY }, facts);
-    expect(copy.saleTakenBack).toBe("lake-house");
-    expect(copy.rows.at(-1)).toMatchObject({ key: saleKey, value: { replacedBy: "nothing" } });
+  it("takes back every sale recorded on the first copy: a rental's holds its price", () => {
+    const saleKeys = ["lake-house", "lot-10"].map(makeRealEstateSaleFactKey);
+    const sales = saleKeys.map((key) => row("capital_gains", key, { form1099SKey: KEY }));
+    const facts = [first, ...sales];
+    const corrected = { ...LAKESHORE, correctedCopyOf: KEY };
+    const copy = form1099SRows({ ...corrected, box2: 600_000 }, facts);
+    expect(copy.salesTakenBack).toEqual(["lake-house", "lot-10"]);
+    expect(copy.rows.slice(1)).toMatchObject(
+      saleKeys.map((key) => ({ key, value: { replacedBy: "nothing" } })),
+    );
+    // A closing in another year: the first copy and its sales come off this return by hand.
+    expect(() => form1099SRows({ ...corrected, box1: "2024-12-31" }, facts)).toThrow(
+      `take back lake-house, then lot-10, then ${KEY} with take-back-real-estate-sale. Nothing was recorded.`,
+    );
+    expect(() => form1099SRows({ ...LAKESHORE, box1: "2024-12-31" }, facts)).toThrow(
+      "goes on that year's return, not on the 2025 return. Nothing was recorded.",
+    );
   });
 });
 

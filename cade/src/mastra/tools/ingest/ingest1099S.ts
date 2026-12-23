@@ -114,6 +114,20 @@ export function form1099SRows(input: Form1099SInput, rows: readonly TaxFactRow[]
       `No Form 1099-S is recorded as ${correctedCopyOf}: pass the factKey that ingest-1099-s returned for the first copy. Nothing was recorded.`,
     );
   }
+  const salesOfFirstCopy =
+    correctedCopyOf === undefined
+      ? []
+      : salesOnReturn(facts).filter(({ forms }) => forms.includes(correctedCopyOf));
+  const salesTakenBack = [...new Set(salesOfFirstCopy.map(({ saleId }) => saleId))];
+  if (!input.box1.startsWith(`${input.year}-`)) {
+    const firstCopy =
+      correctedCopyOf === undefined
+        ? ""
+        : ` The first copy is still on this return: when the user confirms the date, take back ${[...salesTakenBack, correctedCopyOf].join(", then ")} with take-back-real-estate-sale.`;
+    throw new Error(
+      `The closing date is ${input.box1}, so this sale goes on that year's return, not on the ${input.year} return.${firstCopy} Nothing was recorded.`,
+    );
+  }
   const recorded = recordedForms.get(key);
   /* A copy that was first read as one more form can still be named as the correction of the first. */
   const isKnownCopy = correctedCopyOf !== undefined && recorded?.box2 === value.box2;
@@ -123,13 +137,9 @@ export function form1099SRows(input: Form1099SInput, rows: readonly TaxFactRow[]
     );
   }
   const category = "other";
-  const salesOfFirstCopy =
-    correctedCopyOf === undefined
-      ? []
-      : salesOnReturn(facts).filter(({ forms }) => forms.includes(correctedCopyOf));
   return {
     key,
-    saleTakenBack: salesOfFirstCopy[0]?.saleId,
+    salesTakenBack,
     rows: [
       { category, key, value },
       ...(correctedCopyOf !== undefined && correctedCopyOf !== key
@@ -149,24 +159,18 @@ export const ingest1099S = createTool({
   outputSchema: z.object({
     factKey: z.string(),
     saleId: z.string(),
-    saleTakenBack: z
-      .string()
-      .optional()
+    salesTakenBack: z
+      .array(z.string())
       .describe(
-        "A corrected copy: the sale that was recorded on the first copy, now off the return. Record it again with this factKey",
+        "A corrected copy: the sales that were recorded on the first copy, now off the return. Record each one again with this factKey",
       ),
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const { year, sourceNote } = input;
-    if (!input.box1.startsWith(`${year}-`)) {
-      throw new Error(
-        `The closing date is ${input.box1}, so this sale goes on that year's return, not on the ${year} return. Nothing was recorded.`,
-      );
-    }
     const facts = await listFacts(scope, { taxYear: year, limit: 2000 });
-    const { key, saleTakenBack, rows } = form1099SRows(input, facts);
+    const { key, salesTakenBack, rows } = form1099SRows(input, facts);
     await recordIngestRows({ scope, userId, filingId, year, sourceNote }, rows);
-    return { factKey: key, saleId: saleIdOfForm(key), saleTakenBack };
+    return { factKey: key, saleId: saleIdOfForm(key), salesTakenBack };
   },
 });

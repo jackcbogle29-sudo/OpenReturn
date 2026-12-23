@@ -35,7 +35,7 @@ async function untold(name: string, userId: string, decided: Record<string, unkn
 interface Form {
   factKey: string;
   saleId: string;
-  saleTakenBack?: string;
+  salesTakenBack: string[];
 }
 interface Sale {
   saleId: string;
@@ -117,7 +117,7 @@ describe("theodrin's rental", SLOW, () => {
     const copy = { ...RENTAL_FORM, box2: 630_000 };
     await expect(ingest(filing, copy)).rejects.toThrow(/correctedCopyOf/);
     const corrected = await ingest(filing, { ...copy, correctedCopyOf: first.factKey });
-    expect(corrected).toEqual({ ...first, saleTakenBack: first.saleId });
+    expect(corrected).toEqual({ ...first, salesTakenBack: [first.saleId] });
     expect(await isReady(filing)).toBe(false);
 
     const again = await sell(filing, {
