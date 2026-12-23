@@ -11,6 +11,9 @@
 
 import type { BaseFilingInfo } from "../../baseFilingInfo.js";
 import {
+  JOINT_SPLIT_ITEM_ID,
+  makeYearOverYearAnswerKey,
+  PRIOR_YEAR_KEYS,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
   type PriorYearForm540FactValue,
@@ -19,7 +22,7 @@ import {
 } from "../../facts/index.js";
 import { formatDollars } from "../../money.js";
 import type { FilingStatus } from "../../values.js";
-import type { DerivedPriorYearFact, EmitContext } from "./emitContext.js";
+import { emit, type DerivedPriorYearFact, type EmitContext } from "./emitContext.js";
 import { resolveCalifornia } from "./resolveCalifornia.js";
 import {
   resolveFederalAmt,
@@ -40,7 +43,11 @@ export interface ResolvedPriorYearFacts {
   warnings: string[];
 }
 
-const isSplit = (last: FilingStatus | undefined, now: FilingStatus | undefined): boolean =>
+/* Last year's return was joint and this year's is not. */
+export const isSplitYear = (
+  last: FilingStatus | undefined,
+  now: FilingStatus | undefined,
+): boolean =>
   last === "married_filing_jointly" && now !== undefined && now !== "married_filing_jointly";
 
 /* "$9,000 (2024 Form 1040 line 36)"; the source alone when the value is not one amount. */
@@ -61,6 +68,11 @@ export const amountInWords = ({ value, sourceNote }: DerivedPriorYearFact): stri
  * (irs-1040-inst-2025::sec::line-26::b01); the 2024 tax of Form 2210 line 8 is "your
  * share of the tax on the joint return" (irs-2210-inst-2025::sec::line-19::b03). Used
  * whole, the amount is wrong for one spouse; left out with nothing pending, it is lost.
+ *
+ * The year-over-year check asks for the shares. A taxpayer who answers with none ("not
+ * sure", "none is mine") does not lock the return: it goes on without the amounts, and
+ * the workpaper names them for the CPA. Only the 2024 tax is then used whole, because
+ * Form 2210 needs one: the penalty can come out too high, never too low.
  */
 export function resolvePriorYearFacts(
   facts: TaxFactRow[],
@@ -83,7 +95,7 @@ export function resolvePriorYearFacts(
     derived: [],
     rows: [],
     warnings: [],
-    splitYear: isSplit(form1040?.filingStatus, now.filingStatus),
+    splitYear: isSplitYear(form1040?.filingStatus, now.filingStatus),
     toDivide: [],
   };
 
@@ -93,15 +105,22 @@ export function resolvePriorYearFacts(
   resolveFederalAmt(ctx, byKey, form1040);
   /* The California return has its own status: registered domestic partners file it jointly. */
   const californiaLast = form540?.filingStatus ?? form1040?.filingStatus;
-  const californiaSplit = isSplit(californiaLast, now.californiaFilingStatus);
+  const californiaSplit = isSplitYear(californiaLast, now.californiaFilingStatus);
   resolveCalifornia({ ...ctx, splitYear: californiaSplit }, byKey);
 
-  const { rows, derived, toDivide, warnings } = ctx;
-  if (toDivide.length > 0) {
+  const { rows, derived, warnings } = ctx;
+  const noShareGiven = byKey.has(makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID));
+  if (ctx.toDivide.length > 0) {
+    const amounts = ctx.toDivide.map(amountInWords).join(", ");
     warnings.push(
-      "Last year's return was joint and this year's is not. This return waits for this filer's " +
-        `share of each amount: ${toDivide.map(amountInWords).join(", ")}.`,
+      "Last year's return was joint and this year's is not. " +
+        (noShareGiven
+          ? `The taxpayer gave no share of these amounts, so a CPA must divide them: ${amounts}.`
+          : `This return waits for this filer's share of each amount: ${amounts}.`),
     );
   }
+  const tax = ctx.toDivide.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
+  if (noShareGiven && tax) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
+  const toDivide = noShareGiven ? [] : ctx.toDivide;
   return { facts: rows.length > 0 ? [...facts, ...rows] : facts, derived, toDivide, warnings };
 }

@@ -5,6 +5,8 @@ export {
 export { computePriorYearFederalTax, type PriorYearFederalTaxResult } from "./form2210PriorTax.js";
 export { computePriorYearCaTax, type PriorYearCaTaxResult } from "./ftb5805PriorTax.js";
 export {
+  amountInWords,
+  isSplitYear,
   resolvePriorYearFacts,
   type DerivedPriorYearFact,
   type ResolvedPriorYearFacts,

@@ -5,6 +5,8 @@
  *   - cade/src/mastra/db/priorYearIngestRuns.ts
  */
 
+import type { YearOverYear } from "./yearOverYear";
+
 export type PriorYearRunStatus = "running" | "completed" | "failed";
 export type PriorYearRunStage = "inspecting" | "triaging" | "extracting" | "saving";
 
@@ -41,7 +43,6 @@ export interface DerivedPriorYearFact {
   key: string;
   value: unknown;
   sourceNote: string;
-  overriddenByCurrentYear: boolean;
 }
 
 export interface PriorYearIncomeRow {
@@ -109,6 +110,7 @@ export interface PriorYearWorkpaper {
 
 export interface PriorYearState {
   workpaper: PriorYearWorkpaper;
+  yearOverYear: YearOverYear;
   runs: PriorYearIngestRun[];
 }
 

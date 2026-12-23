@@ -1,16 +1,19 @@
 /*
- * Cade tools for reading the consolidated prior-year workpaper and confirming
- * mutable 2024 fields (filing status, address, occupation, dependents) into 2025.
+ * Cade tools for reading the consolidated prior-year workpaper, confirming mutable
+ * 2024 fields (filing status, address, occupation, dependents) into 2025, and
+ * recording the taxpayer's answers about changes from last year.
  * Raw prior-year PDF pages never enter Cade's chat context.
  */
 
 import { createTool } from "@mastra/core/tools";
-import { priorYearWorkpaper } from "@openreturn/engine";
+import { priorYearWorkpaper, yearOverYear, yearOverYearItems } from "@openreturn/engine";
 import {
   makeDependentFactKey,
+  makeYearOverYearAnswerKey,
   PRIOR_YEAR_RETURN_KEYS,
   type DependentFactValue,
   type PriorYearForm1040FactValue,
+  type YearOverYearAnswerFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listDecisions } from "../../db/aiDecisions";
@@ -177,12 +180,13 @@ export const getPriorYearSummary = createTool({
   id: "get-prior-year-summary",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Read the consolidated Prior-Year Workpaper built from the ingested prior-year tax return: headline 2024 lines, derived 2025 facts already feeding the engine, mutable 2024→2025 carryforward candidates (with diff status), entity carryovers, recurring 2024 payers, warnings, and latest ingest run status.",
+    "Read the consolidated Prior-Year Workpaper built from the ingested prior-year tax return: headline 2024 lines, derived 2025 facts already feeding the engine, mutable 2024→2025 carryforward candidates (with diff status), entity carryovers, recurring 2024 payers, warnings, and latest ingest run status. yearOverYear holds last year against this year: the checklist of 2024 payers whose 2025 form is in or missing, the questions to ask, and the changes that are already explained.",
   inputSchema: z.object({
     year: z.number().int().describe("Current filing tax year (e.g. 2025)"),
   }),
   outputSchema: z.object({
     workpaper: z.any(),
+    yearOverYear: z.any(),
     latestRun: z.any().nullable(),
   }),
   execute: async (_input, context) => {
@@ -193,6 +197,7 @@ export const getPriorYearSummary = createTool({
     ]);
     return {
       workpaper: priorYearWorkpaper(scenario),
+      yearOverYear: yearOverYear(scenario),
       latestRun: runs[0] ?? null,
     };
   },
@@ -255,5 +260,57 @@ export const confirmPriorYearCarryforward = createTool({
       await recordFacts(scope, state.factsToWrite);
     }
     return { recorded: state.recorded, skipped: state.skipped };
+  },
+});
+
+/* The questions the taxpayer still has to answer, as Cade reads them. */
+export const lastYearQuestionsSchema = z.array(
+  z.object({ ids: z.array(z.string()), ask: z.string() }),
+);
+
+export const answerLastYearQuestions = createTool({
+  id: "answer-last-year-questions",
+  requestContextSchema: cadeRequestContextSchema,
+  description:
+    "Record the taxpayer's answers about changes from last year's return: the ids in yearOverYear.questions, on its checklist, or in lastYearQuestions of generate-tax-documents. Only for a change that is real (expected) or that the taxpayer does not know about (not_sure: the CPA gets the question). When they give an amount, record that fact instead; when a form is still coming, drop an upload card instead: the question then clears by itself. The tool writes both years' amounts beside the answer, and asks again only when an amount moves.",
+  inputSchema: z.object({
+    answers: z
+      .array(
+        z.object({
+          id: z.string().describe("The id, exactly as given"),
+          outcome: z.enum(["expected", "not_sure"]),
+          words: z.string().min(1).describe("What the taxpayer said about it, in their words"),
+        }),
+      )
+      .min(1),
+  }),
+  outputSchema: z.object({
+    recorded: z.array(z.string()),
+    /** Not a change this return has: nothing was recorded for these. */
+    refused: z.array(z.string()),
+    questions: lastYearQuestionsSchema.describe("What is still to ask"),
+  }),
+  execute: async ({ answers }, context) => {
+    const { scope, userId, filingId, taxYear, authEmail } = await requireUserContext(context);
+    const evaluate = () => loadAndEvaluateScenario(scope, { id: filingId, taxYear }, authEmail);
+    const items = yearOverYearItems(await evaluate());
+    const facts = answers.flatMap(({ id, outcome, words }) => {
+      const item = items.get(id);
+      if (!item) return [];
+      const { ask, prior, current } = item;
+      const value: YearOverYearAnswerFactValue = { outcome, prior, current };
+      const key = makeYearOverYearAnswerKey(id);
+      const sourceNote = `${ask} The taxpayer said: ${words}`;
+      const row = { id: crypto.randomUUID(), userId, filingId, taxYear };
+      return [{ ...row, category: "other", key, value, sourceNote }];
+    });
+    if (facts.length > 0) await recordFacts(scope, facts);
+    const isKnown = (id: string) => items.has(id);
+    const ids = answers.map(({ id }) => id);
+    return {
+      recorded: ids.filter(isKnown),
+      refused: ids.filter((id) => !isKnown(id)),
+      questions: yearOverYear(await evaluate()).questions,
+    };
   },
 });

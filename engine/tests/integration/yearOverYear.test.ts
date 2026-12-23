@@ -1,0 +1,157 @@
+/*
+ * The year-over-year check on whole returns. Each scenario's 2025 return is
+ * written down as the 2024 return of the same people (helpers/mirrorLastYear.ts):
+ *
+ * - the same year twice, and an ordinary year: a question is a false alarm;
+ * - one document taken out of 2025: the check must find it;
+ * - "not sure" to every question: the draft is never locked.
+ *
+ * The everyday run takes a fixed sample of the scenarios. All of them:
+ * YEAR_OVER_YEAR_FULL=1 npx vitest run tests/integration/yearOverYear.test.ts
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  evaluateScenario,
+  pendingInputs,
+  priorYearWorkpaper,
+  readyToFile,
+  yearOverYear,
+  yearOverYearItems,
+  type EvaluatedScenario,
+} from "../../src";
+import {
+  JOINT_SPLIT_ITEM_ID,
+  makeYearOverYearAnswerKey,
+  PRIOR_YEAR_RETURN_KEYS,
+  type TaxFactRow,
+} from "../../src/facts";
+import { kindOfDocument, ordinaryYear } from "../helpers/lastYearVariants";
+import { besideLastYear, mirrorLastYear } from "../helpers/mirrorLastYear";
+import { loadScenario, scenarioNames } from "../scenarios";
+
+const FULL = process.env.YEAR_OVER_YEAR_FULL === "1";
+const SAMPLE = 40;
+
+const all = scenarioNames();
+const names = FULL ? all : all.filter((_, index) => index % Math.ceil(all.length / SAMPLE) === 0);
+
+/* The two overpayments of this scenario do differ: its own 2024 facts say so. */
+const TRUE_ALARMS: Record<string, string[]> = {};
+
+/* A document whose income is too small to ask about, or that another one stands in for. */
+const MISSED: Record<string, string[]> = {};
+
+const SINGLE = "tillery";
+/* $9,000 of last year's overpayment was applied to this year. */
+const jointReturn = (value: { lines: object }) => ({
+  ...value,
+  filingStatus: "married_filing_jointly",
+  lines: { ...value.lines, line36: 9_000 },
+});
+
+async function pairOf(name: string, seed?: number) {
+  const { facts, decisions } = await loadScenario(name);
+  const evaluated = (rows: TaxFactRow[]): EvaluatedScenario =>
+    evaluateScenario({ filing: { id: name, taxYear: 2025 }, facts: rows, decisions });
+  const mirrored = mirrorLastYear(evaluated(besideLastYear(facts, [])));
+  const last = seed === undefined ? mirrored : ordinaryYear(mirrored, seed);
+  return { own: besideLastYear(facts, last), last, evaluated };
+}
+
+const asked = (scenario: EvaluatedScenario): string[] =>
+  yearOverYear(scenario).questions.flatMap(({ ids }) => ids);
+
+/* The taxpayer is not sure of anything that is asked. */
+function notSure(scenario: EvaluatedScenario): TaxFactRow[] {
+  const items = yearOverYearItems(scenario);
+  return asked(scenario).map((id) => {
+    const { ask, prior, current } = items.get(id)!;
+    return {
+      id: `answer-${id}`,
+      userId: "u",
+      taxYear: 2025,
+      category: "other",
+      key: makeYearOverYearAnswerKey(id),
+      value: { outcome: "not_sure", prior, current },
+      sourceNote: ask,
+      createdAt: "2026-02-01T00:00:00Z",
+    };
+  });
+}
+
+describe("last year's return is this year's", () => {
+  it.each(names)("%s asks nothing", async (name) => {
+    const { own, last, evaluated } = await pairOf(name);
+    expect(asked(evaluated([...own, ...last]))).toEqual(TRUE_ALARMS[name] ?? []);
+  });
+});
+
+describe("an ordinary year", () => {
+  it("asks about few returns", async () => {
+    const noisy: string[] = [];
+    for (const [index, name] of names.entries()) {
+      const { own, last, evaluated } = await pairOf(name, index + 7);
+      if (asked(evaluated([...own, ...last])).length > 0) noisy.push(name);
+    }
+    /* Each amount moves by up to 30%: a second Form W-2 that is 20% lower is worth its question. */
+    expect(noisy.length).toBeLessThanOrEqual(names.length * 0.05);
+  }, 600_000);
+});
+
+describe("a document is missing", () => {
+  it.each(names)(
+    "%s: the check finds it, and an answer opens the draft",
+    async (name) => {
+      const { own, last, evaluated } = await pairOf(name);
+      const before = new Set(yearOverYearItems(evaluated([...own, ...last])).keys());
+      const missed: string[] = [];
+      for (const document of own.filter((fact) => kindOfDocument(fact))) {
+        const rows = [...own.filter((fact) => fact !== document), ...last];
+        const scenario = evaluated(rows);
+        const found = [...yearOverYearItems(scenario).keys()].filter((id) => !before.has(id));
+        if (found.length === 0) missed.push(document.key);
+
+        const { questions } = yearOverYear(scenario);
+        if (questions.length === 0) continue;
+        expect(questions.length).toBeLessThanOrEqual(6);
+        const answered = evaluated([...notSure(scenario), ...rows]);
+        expect(asked(answered)).toEqual([]);
+        /* An answer is not an input of the return: nothing else moves. */
+        expect(pendingInputs(answered)).toEqual(pendingInputs(scenario));
+      }
+      expect(missed).toEqual(MISSED[name] ?? []);
+    },
+    120_000,
+  );
+});
+
+describe("a joint return last year and a single one this year", () => {
+  it("waits for the shares, asks for them, and goes on when the taxpayer is not sure", async () => {
+    const { own, last, evaluated } = await pairOf(SINGLE);
+    const joint = last.map((fact) =>
+      fact.key === PRIOR_YEAR_RETURN_KEYS.form1040
+        ? { ...fact, value: jointReturn(fact.value as { lines: object }) }
+        : fact,
+    );
+    const rows = [...own, ...joint];
+    const waiting = evaluated(rows);
+    const shares = ["estimated_tax.prior_year_overpayment_applied", "prior_year.federal_tax"];
+    expect(pendingInputs(waiting).pendingFacts).toEqual(shares);
+    /* The shares are pending because of this check, so they do not hold it up. */
+    expect(yearOverYear(waiting)).toMatchObject({ settled: true, compared: "all" });
+    expect(asked(waiting)).toEqual([JOINT_SPLIT_ITEM_ID]);
+
+    const notDivided = evaluated([...notSure(waiting), ...rows]);
+    expect(readyToFile(pendingInputs(notDivided))).toBe(true);
+    expect(asked(notDivided)).toEqual([]);
+    expect(priorYearWorkpaper(notDivided).warnings.join()).toContain(
+      "a CPA must divide them: $9,000 (2024 Form 1040 line 36)",
+    );
+
+    const stated = shares.map((key) => ({ ...own[0]!, id: key, category: "other", key, value: 0 }));
+    const divided = evaluated([...stated, ...rows]);
+    expect(readyToFile(pendingInputs(divided))).toBe(true);
+    expect(asked(divided)).toEqual([]);
+  });
+});
