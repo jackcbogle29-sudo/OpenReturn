@@ -353,6 +353,8 @@ const ROUTES_BY_FORM: Readonly<Record<Exclude<K1Form, "8865">, RouteTable>> = {
     backup_withholding: "form_1040_line_25c",
     // Schedule K-1 (Form 1041) 2025, page 2: box 14 code A, "Form 1040 or 1040-SR, line 2a" (QUESTIONS.md item 1)
     tax_exempt_interest: "form_1040_line_2a",
+    // irs-1041k1-inst-2025::sec::box-14-other-information::b08: code ZZ, when its statement has no amount for the return
+    information_only: "no_line",
     // Schedule K-1 (Form 1041) 2025, page 2: box 14 code E, "Form 4952, line 4a" (QUESTIONS.md, "Box 14 code E")
     investment_income: "form_4952_line_4a",
   },

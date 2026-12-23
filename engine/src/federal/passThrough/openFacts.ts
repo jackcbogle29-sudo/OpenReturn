@@ -86,10 +86,20 @@ const statementUnread = (entity: PassThroughEntity): boolean =>
   entity.items.some((item) => amountMissing(entity.form, item) || kindMissing(entity.form, item)) ||
   section1231KindMissing(entity);
 
-/* The K-1's open facts, each once: the K-1 for its statement, the holding for the sale. */
+/*
+ * The statement calls a line trading, and the owner has not said that the
+ * entity is a trader, or has said that it is not: the line would then be
+ * nonpassive and the same business's box 1 passive (businessIsPassive).
+ */
+const traderUnsettled = ({ form, items, holding }: PassThroughEntity): boolean =>
+  form !== "1041" &&
+  holding?.tradesFinancialInstruments !== true &&
+  items.some((item) => item.kind === "trading");
+
+/* The K-1's open facts, each once: the K-1 for its statement, the holding for the sale and the trader answer. */
 export function openFactsOf(entity: PassThroughEntity): string[] {
   return [
     ...(statementUnread(entity) ? [entity.key] : []),
-    ...(saleMissing(entity) ? [entity.holdingKey] : []),
+    ...(saleMissing(entity) || traderUnsettled(entity) ? [entity.holdingKey] : []),
   ];
 }

@@ -11,6 +11,7 @@ import { SPOUSE_KEYS } from "../../facts/index.js";
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars, sum } from "../../money.js";
 import type { ActivityPart, PassiveActivity } from "../8582/activities.js";
+import { allowanceThreshold } from "../8582/specialAllowance.js";
 import { activityKey, isSection1231 } from "./activityType.js";
 import { disposedOfAllStock } from "./disposal.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
@@ -200,6 +201,42 @@ function dispositionStop(
     : undefined;
 }
 
+/*
+ * "When MAGI is $150,000 or more ($75,000 or more if married filing
+ * separately), there is no special allowance"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b17). The stage runs
+ * from the facts, so it reads the least that Form 8582 line 6 can be
+ * (8582/magiFloor.ts), not the line.
+ */
+export const noSpecialAllowance = (context: LimitContext) =>
+  (context.modifiedAgiFloor ?? -Infinity) >= allowanceThreshold(context);
+
+const isNotManager = ({ k1 }: PassThroughEntity) =>
+  k1.form === "1065" && k1.partnerType === "limited";
+
+/*
+ * Whether a partner who is not a general partner or a managing member is asked
+ * about active participation: "no interest as a limited partner in a limited
+ * partnership shall be treated as an interest with respect to which the taxpayer
+ * actively participates" (usc-26-2025::sec::s469::i-6 (C)), and the K-1's item G
+ * does not tell such a partner from an LLC member. Only a loss with a special
+ * allowance left makes the answer count.
+ */
+export function activeParticipationAsked(
+  entity: PassThroughEntity,
+  context: LimitContext,
+): boolean {
+  if (!isNotManager(entity) || isPubliclyTraded(entity) || noSpecialAllowance(context))
+    return false;
+  const groups = passiveGroupsOf(entity, entity.items);
+  return (
+    Array.isArray(groups) &&
+    groups.some(
+      (group) => group.type === "net_rental_real_estate_income" && netOf(group) - group.carried < 0,
+    )
+  );
+}
+
 /* Where this year's amounts (columns (a) and (b)) and the carried loss (column (c)) go. */
 interface Placement {
   current: ActivityPart;
@@ -211,7 +248,9 @@ const PART_V: Placement = { current: "part5", prior: "part5" };
 /*
  * Rental real estate goes in Part IV with active participation
  * (irs-8582-inst-2025::sec::part-iv-2::b01); a limited partner cannot actively
- * participate (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16).
+ * participate (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16),
+ * but item G has one box for a limited partner and an LLC member who is not a
+ * manager, so that owner is asked where the answer counts (activeParticipationAsked).
  * "Married individuals who file separate returns and lived with their spouses
  * at any time during the tax year ... must use Part V", and a carried loss is
  * in Part IV only with active participation in the year it arose too (the
@@ -223,11 +262,13 @@ function placementOf(
   group: PassiveGroup,
   context: LimitContext,
 ): Placement | string {
-  const { k1, holding } = entity;
-  const limitedPartner = k1.form === "1065" && k1.partnerType === "limited";
-  if (group.type !== "net_rental_real_estate_income" || limitedPartner) return PART_V;
-  if (isPubliclyTraded(entity)) return PART_V;
-  if (holding?.activelyParticipated === undefined) return entity.holdingKey;
+  const { holding } = entity;
+  if (group.type !== "net_rental_real_estate_income" || isPubliclyTraded(entity)) return PART_V;
+  if (holding?.activelyParticipated === undefined) {
+    return isNotManager(entity) && !activeParticipationAsked(entity, context)
+      ? PART_V
+      : entity.holdingKey;
+  }
   if (!holding.activelyParticipated) return PART_V;
   if (context.filingStatus === "married_filing_separately") {
     if (context.livedApartFromSpouseAllYear === undefined) return SPOUSE_KEYS.livedApartAllYear;

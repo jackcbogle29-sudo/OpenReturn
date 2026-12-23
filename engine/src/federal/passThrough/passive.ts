@@ -11,12 +11,16 @@
 import { prorateDollars, roundDollars, sum } from "../../money.js";
 import { overallOf, type PassiveActivity } from "../8582/activities.js";
 import { shareLosses } from "../8582/allocation.js";
-import { allowanceThreshold } from "../8582/specialAllowance.js";
 import { withAmount } from "./basis.js";
 import type { PassThroughItem } from "./items.js";
 import { isLossOrDeduction, isPortfolio, TRUST_OWN_DEDUCTIONS } from "./itemTypes.js";
 import type { EntityItems, LimitContext, LimitStage, StageOutcome } from "./limits.js";
-import { saleGainOf, sortPassiveK1, type PassiveK1Activity } from "./passiveActivity.js";
+import {
+  noSpecialAllowance,
+  saleGainOf,
+  sortPassiveK1,
+  type PassiveK1Activity,
+} from "./passiveActivity.js";
 import { isPubliclyTraded, withNetGainPortion } from "./publiclyTraded.js";
 import { passAll, unsupportedFor } from "./stageHelpers.js";
 
@@ -134,16 +138,6 @@ function limitedBy(
     return row ? allowedParts(activity, row.unallowed) : allowedInFull(activity);
   };
 }
-
-/*
- * "When MAGI is $150,000 or more ($75,000 or more if married filing
- * separately), there is no special allowance"
- * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b17). The stage runs
- * from the facts, so it reads the least that Form 8582 line 6 can be
- * (8582/magiFloor.ts), not the line.
- */
-const noSpecialAllowance = (context: LimitContext) =>
-  (context.modifiedAgiFloor ?? -Infinity) >= allowanceThreshold(context);
 
 const SPECIAL_ALLOWANCE =
   "rental real estate with active participation has a loss, so the special allowance (Form 8582 Part II) may share in the passive losses. It is 0 when modified adjusted gross income is at or above the limit; the amounts on file do not show that it is, and the allowance is not modeled next to a K-1's loss.";

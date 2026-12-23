@@ -35,7 +35,7 @@ const KIND_BOXES: Readonly<Record<K1Form, ReadonlyArray<string>>> = {
   "1065": PARTNERSHIP_KIND_BOXES,
   "8865": PARTNERSHIP_KIND_BOXES,
   "1120-S": ["10 A", "10 ZZ", "12 L", "12 ZZ", "17 ZZ"],
-  "1041": ["11 B"],
+  "1041": ["11 B", "14 ZZ"],
 };
 
 const unnamed = ({ entity }: K1Case) =>
@@ -44,6 +44,13 @@ const unnamed = ({ entity }: K1Case) =>
       item.kind === undefined &&
       KIND_BOXES[entity.form].includes(`${item.box} ${item.code ?? ""}`.trim()),
   );
+
+/*
+ * Box 20 has "other information": a partnership's section 475 gain (code AK) is
+ * reported there "separately from any other ordinary gain or loss"
+ * (irs-1065k1-inst-2025::sec::part-xiii::b05), and nothing says whether box 1 has it too.
+ */
+const mayRepeat = (k1: K1Case) => unnamed(k1).some(({ box }) => box === "20");
 
 const isUnnamed = (k1: K1Case, item: PassThroughItem) => unnamed(k1).includes(item);
 
@@ -112,7 +119,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     ["boxes.kind"],
     (k1) => unnamed(k1).length > 0,
     (k1) =>
-      `The attached statement explains ${places(unnamed(k1))}. What does it call each line, and how much is each?`,
+      `The attached statement explains ${places(unnamed(k1))}. What does it call each line, and how much is each?${mayRepeat(k1) ? " If it is in box 20: does the statement say that the amount is already in box 1 or box 11?" : ""}`,
     { always: true },
   ),
   ofPaper(

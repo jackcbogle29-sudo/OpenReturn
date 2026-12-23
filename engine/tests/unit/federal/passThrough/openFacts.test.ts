@@ -123,6 +123,30 @@ describe("a box printed STMT with no amount (irs-1120sk1-inst-2025::sec::specifi
     expect(routed(entity(form, [{ box, code }])).kind).toBe("routed");
   });
 
+  it("lets a trust's K-1 through once its box 14 code ZZ is no amount for the return", () => {
+    const boxes: K1Box[] = [
+      { box: "1", amount: 900 },
+      { box: "14", code: "ZZ" },
+    ];
+    expect(routed(entity("1041", boxes))).toMatchObject({ kind: "waiting" });
+    const read: K1Box[] = [boxes[0], { ...boxes[1], kind: "information" }];
+    expect(routed(entity("1041", read)).kind).toBe("routed");
+  });
+
+  /* The kind is one text about the business and the owner's answer another: the line and box 1 must agree. */
+  it("waits while a line is called trading and the owner has not said that the fund is a trader", () => {
+    const boxes: K1Box[] = [
+      { box: "1", amount: -20000 },
+      { box: "11", code: "ZZ", kind: "trading", amount: 30000 },
+    ];
+    for (const tradesFinancialInstruments of [undefined, false]) {
+      const fund = entity("1065", boxes, { ...OWNER, tradesFinancialInstruments });
+      expect(routed(fund)).toMatchObject({ kind: "waiting", factKeys: [HOLDING_KEY] });
+    }
+    const trader = entity("1065", boxes, { ...OWNER, tradesFinancialInstruments: true });
+    expect(routed(trader).kind).toBe("routed");
+  });
+
   it("asks an S corporation shareholder for a box 16 distribution through the Form 7203 answers", () => {
     expect(routed(entity("1120-S", [{ box: "16", code: "D" }]))).toMatchObject({
       kind: "waiting",

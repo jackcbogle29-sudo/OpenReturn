@@ -29,6 +29,7 @@ describe("the kind of a statement's amount", () => {
     ["1065", "20", "AK", "trading", 900, "trading_income", 900],
     ["1065", "20", "ZZ", "not_deductible", 25, "nondeductible_portfolio_deduction", 25],
     ["1120-S", "17", "ZZ", "information", 25, "information_only", 25],
+    ["1041", "14", "ZZ", "information", 25, "information_only", 25],
   ])("Form %s box %s code %s, %s", (form, box, code, kind, amount, type, signed) => {
     expect(statementItem(form, { box, code, kind, amount })).toEqual({ type, amount: signed });
   });
@@ -37,6 +38,9 @@ describe("the kind of a statement's amount", () => {
     ["1065", "11", "ZZ", "other", 500, "other_income", 500],
     ["1065", "13", "ZZ", "other", 500, "other_deduction", 500],
     ["1065", "20", "ZZ", "other", 500, "other_information", 500],
+    // A trust's box 14 has "any additional information": no kind but information is placed.
+    ["1041", "14", "ZZ", "other", 500, "other_information", 500],
+    ["1041", "14", "ZZ", "business", 500, "other_information", 500],
     // A deduction in an income box, a gain in a deduction box, and a loss with no line.
     ["1065", "11", "ZZ", "investment_interest", 500, "other_income", 500],
     ["1065", "13", "ZZ", "long_term_gain", 500, "other_deduction", 500],
@@ -54,6 +58,7 @@ describe("the kind of a statement's amount", () => {
     expect(kindMissing("1065", { box: "11", code: "ZZ", kind: "other", amount: 5 })).toBe(false);
     expect(kindMissing("1065", { box: "11", code: "ZZ", fromPriorYear: true })).toBe(false);
     expect(kindMissing("1120-S", { box: "20", code: "ZZ" })).toBe(false);
+    expect(kindMissing("1041", { box: "14", code: "ZZ" })).toBe(true);
   });
 });
 

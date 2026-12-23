@@ -100,9 +100,16 @@ describe("a K-1's rental real estate on Form 8582", () => {
     expect(rowsOf(entityOf("1120-S", RENTAL_LOSS, active))).toEqual([["part4", 0, 3000, 0]]);
   });
 
-  it("is in Part V for a limited partner, whatever the answer", () => {
-    const limited = entityOf("1065", RENTAL_LOSS, active, { partnerType: "limited" });
-    expect(rowsOf(limited)).toEqual([["part5", 0, 3000, 0]]);
+  /* Item G: "limited partner or other LLC member". Only the first is shut out (usc-26-2025::sec::s469::i-6 (C)). */
+  it("asks an owner who may be an LLC member only where a special allowance is left", () => {
+    const limited = (boxes: K1Box[], activelyParticipated?: boolean) =>
+      entityOf("1065", boxes, { activelyParticipated }, { partnerType: "limited" });
+    const low = { ...CONTEXT, modifiedAgiFloor: 110000 };
+    expect(rowsOf(limited(RENTAL_LOSS))).toEqual([["part5", 0, 3000, 0]]);
+    expect(result(stage(limited(RENTAL_LOSS), low))).toEqual(["k1.holding.sedge"]);
+    expect(rowsOf(limited([{ box: "2", amount: 3000 }]), low)).toEqual([["part5", 3000, 0, 0]]);
+    expect(rowsOf(limited(RENTAL_LOSS, false), low)).toEqual([["part5", 0, 3000, 0]]);
+    expect(rowsOf(limited(RENTAL_LOSS, true), low)).toEqual([["part4", 0, 3000, 0]]);
   });
 
   it("is in Part V on a separate return of spouses who lived together, and asks", () => {

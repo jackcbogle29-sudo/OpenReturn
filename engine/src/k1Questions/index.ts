@@ -148,12 +148,15 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
   const entities = info.passThroughEntities ?? [];
   const pending = new Set(pendingFacts);
   const joint = info.filingStatus === "married_filing_jointly";
-  const california = CALIFORNIA_FORMS.some((form) => info.mustFile?.[form]?.value === true);
+  const files = (formId: string) => info.mustFile?.[formId]?.value === true;
+  const limits = limitContextFrom(info);
   const caseOf = (entity: PassThroughEntity): K1Case => ({
     entity,
     holding: entity.holding ?? {},
     joint,
-    california,
+    california: CALIFORNIA_FORMS.some(files),
+    files,
+    limits,
     waits: (key) => pending.has(key),
     valueOf: (key) => facts.find((fact) => fact.key === key)?.value,
     formWaits: (forms, key) =>
@@ -168,7 +171,7 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     askedOnce.add(text);
     return isNew;
   };
-  const onReturn = routeEntities(entities, limitContextFrom(info)).map((routed) => ({
+  const onReturn = routeEntities(entities, limits).map((routed) => ({
     entityId: k1EntityIdOf(routed.entity.key) ?? routed.entity.key,
     entityName: routed.entity.name,
     form: routed.entity.form,

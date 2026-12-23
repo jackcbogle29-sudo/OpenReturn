@@ -13,6 +13,7 @@ import { makeAtRiskFactKey, makeStockBasisFactKey } from "../facts/index.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
 import type { PassThroughEntity } from "../federal/passThrough/items.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
+import type { LimitContext } from "../federal/passThrough/limits.js";
 
 /*
  * What an answer fills in its fact:
@@ -55,6 +56,10 @@ export interface K1Case {
   joint: boolean;
   /* A California return files. */
   california: boolean;
+  /* This form is on the return. */
+  files: (formId: string) => boolean;
+  /* What the loss limits read of the rest of the return (limits.ts). */
+  limits: LimitContext;
   /* The return waits for this fact. */
   waits: (factKey: string) => boolean;
   /* The recorded value of a fact outside the K-1 and its holding. */

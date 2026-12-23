@@ -47,6 +47,11 @@ const S_CORPORATION: Readonly<Record<string, Side>> = {
   "17 ZZ": "either",
 };
 
+const TRUST: Readonly<Record<string, Side>> = {
+  // irs-1041k1-inst-2025::sec::box-14-other-information::b08: "any additional information you may need"; only "information" is placed
+  "14 ZZ": "either",
+};
+
 /* The item type of each kind that is income or a gain, signed. */
 const INCOME_KINDS: Partial<Record<K1BoxKind, ItemType>> = {
   // irs-1065k1-inst-2025::sec::part-xiii::b05, ::passive-activity-limitations::b03 item 5; decision passThrough-5
@@ -76,7 +81,7 @@ const DEDUCTION_KINDS: Partial<Record<K1BoxKind, ItemType>> = {
 const EXPENSE_OF_INCOME: ReadonlyArray<K1BoxKind> = ["trading", "business"];
 
 function sideOf(form: K1Form, box: string, code: string | undefined): Side | undefined {
-  const table = isPartnershipK1Form(form) ? PARTNERSHIP : form === "1120-S" ? S_CORPORATION : {};
+  const table = isPartnershipK1Form(form) ? PARTNERSHIP : form === "1120-S" ? S_CORPORATION : TRUST;
   return table[`${box} ${code ?? ""}`];
 }
 
@@ -118,6 +123,7 @@ export function statementItem(
   const unplaced = { type: UNPLACED[side], amount };
   if (kind === undefined) return unplaced;
   if (kind === "information") return { type: "information_only", amount };
+  if (form === "1041") return unplaced;
   const deduction = DEDUCTION_KINDS[kind];
   if (deduction !== undefined) {
     const placed = side !== "income" && (amount ?? 0) >= 0;
