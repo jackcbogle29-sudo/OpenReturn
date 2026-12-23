@@ -22,7 +22,8 @@ const ira = {
   nondeductibleContributions: 7000,
   contributionsMadeIn2026: 7000,
   convertedToRoth: 25_000,
-  yearEndValue: 17_642.18,
+  /* 13,500 of 42,187 is 0.320, with three decimals or with more: Form 8606 line 10 allows both. */
+  yearEndValue: 17_187.46,
 };
 
 export const haverstock = defineFamily(
@@ -117,11 +118,12 @@ export const haverstock = defineFamily(
       /* She pays the property tax of the house from her own account, and he the mortgage. */
       ["state_local_tax", "state_local_tax.real_estate", 6102.44],
       /*
-       * Florida has no income tax, so she takes its sales tax from the table: $1,179 for an income
-       * of $200,000 to $225,000 and one person, and Hillsborough County's 1.5% on top of the 6%,
-       * a fourth more ($295).
+       * Florida has no income tax, so she takes its sales tax from the table: $1,179 for an income of
+       * $200,000 to $225,000 and one person. The county's part is prorated by days: Hillsborough
+       * stopped two of its three 0.5% taxes from January to May 2025 (Florida TIP 24A01-15 and
+       * 25A01-02), so 151 days at 0.5% and 214 at 1.5% make 1.086%, or 0.181 of the state's 6%: $213.
        */
-      ["state_local_tax", "state_local_tax.general_sales_tax", 1474],
+      ["state_local_tax", "state_local_tax.general_sales_tax", 1392],
       ["mortgage", "mortgage.interest_form_1098", 0],
       ["state_local_tax", "state_local_tax.personal_property", 0],
       ["state_local_tax", "state_local_tax.allocable_to_investment_income", 0],

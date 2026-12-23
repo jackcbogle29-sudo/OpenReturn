@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A college registrar in Gainesville lost his wife in September 2024 and is raising their daughter of 12: a joint return last year, a qualifying surviving spouse this year. Her disability benefits ended with her, and what Social Security pays now is the daughter's. Two estates closed, his mother's in 2024 and his wife's in 2025, and he draws on an IRA that he inherited from his mother.
+A college registrar in Gainesville lost his wife in September 2024 and is raising their daughter of 12: a joint return last year, a qualifying surviving spouse this year. Her disability benefits ended with her, and what Social Security pays now is the daughter's, and he saves it for her. Two estates closed, his mother's in 2024 and his wife's in 2025, and he draws on an IRA that he inherited from his mother.
 
 ## 2025 documents
 
