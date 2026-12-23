@@ -149,7 +149,7 @@ export const realEstateSaleInput = z.object({
     .enum(REAL_ESTATE_SALE_GAPS)
     .optional()
     .describe(
-      "Only when one applies; the return then says that this sale needs a CPA, and only description, dateSold, the forms and a rental's rentalId are needed. paid_over_time: the buyer pays in later years too (for a main home whose whole gain is excluded, record the sale with mainHome.sellerFinanced instead); exchange: a section 1031 exchange; foreclosure_or_short_sale: a foreclosure, or a sale for less than the loan; home_rented_when_sold: a rental when sold, in which they lived for 2 of the last 5 years; other_depreciation: bonus or accelerated depreciation, or appliances or furniture sold with it; held_for_resale: bought to fix and resell; price_not_final: part of the price depends on something later; gift_below_basis: a gift worth less than the giver had paid; condemned: sold to a government, or under its threat to take it; former_home_sold_at_loss: they once lived in it or used it themselves, then rented it out or held it as an investment, and sold it at a loss; sold_to_related_party: sold at a loss to a relative, or sold to a company or trust of their own; rental_losses_not_used: a former rental, not one when sold, whose losses of earlier years were never allowed",
+      "Only when one applies; the return then says that this sale needs a CPA, and only description, dateSold, the forms and a rental's rentalId are needed. paid_over_time: the buyer pays in later years too (for a main home whose whole gain is excluded, record the sale with mainHome.sellerFinanced instead); exchange: a section 1031 exchange; foreclosure_or_short_sale: a foreclosure, or a sale for less than the loan; home_rented_when_sold: a rental when sold, in which they lived for 2 of the last 5 years; other_depreciation: bonus or accelerated depreciation, or appliances or furniture sold with it; held_for_resale: bought to fix and resell; price_not_final: part of the price depends on something later; gift_below_basis: a gift worth less than the giver had paid; condemned: sold to a government, or under its threat to take it; former_home_sold_at_loss: once it was theirs they lived in it or used it themselves, then rented it out or held it as an investment, and sold it at a loss; sold_to_related_party: sold at a loss to a relative, or sold to a company or trust of their own; rental_losses_not_used: a former rental, not one when sold, whose losses of earlier years were never allowed",
     ),
   howAcquired: z
     .enum(["bought", "inherited", "gift"])
@@ -171,7 +171,7 @@ export const realEstateSaleInput = z.object({
       "Who bought it. spouse: also a former spouse because of a divorce. relative: a brother, sister, parent, grandparent, child or grandchild. own_company_or_trust: a company that they and those relatives own more than half of, or a trust that they set up, run or benefit from",
     ),
   personalUseBefore: flag.describe(
-    "use rental, business or investment: true when they lived in it or used it themselves at any time before",
+    "use rental, business or investment: true when they lived in it or used it themselves at any time after it became theirs; not when they only lived there before that, as with a parent's house",
   ),
   sellersPrice: amount
     .optional()

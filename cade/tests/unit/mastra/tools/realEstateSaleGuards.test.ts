@@ -8,7 +8,10 @@ import {
 } from "@openreturn/engine/facts";
 import { describe, expect, it } from "vitest";
 import { saleIdOfForm } from "../../../../src/mastra/tools/entities/realEstateSaleIdentity";
-import type { RealEstateSaleInput } from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
+import {
+  realEstateSaleInput,
+  type RealEstateSaleInput,
+} from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
 import { realEstateSaleRecord } from "../../../../src/mastra/tools/entities/recordRealEstateSale";
 import { takeBackRows } from "../../../../src/mastra/tools/entities/takeBackRealEstateSale";
 import {
@@ -153,7 +156,10 @@ describe("a sale the return cannot figure", () => {
   it("is a former home sold at a loss, not one sold at a gain", () => {
     const before = { personalUseBefore: true };
     expect(record({ ...RENTAL_AT_A_LOSS, ...before })).toThrow(/former_home_sold_at_loss/);
-    expect(record({ ...LAND, ...AT_A_LOSS, ...before })).toThrow(/former_home_sold_at_loss/);
+    for (const howAcquired of ["bought", "gift"] as const) {
+      const former = { ...LAND, ...AT_A_LOSS, ...before, howAcquired };
+      expect(record(former)).toThrow(/former_home_sold_at_loss/);
+    }
     // 600,000.50 less 31,500.75 of selling expenses is under this basis.
     const small = {
       startingBasis: 575_000,
@@ -164,6 +170,10 @@ describe("a sale the return cannot figure", () => {
     expect(record({ ...LAND, ...small, ...before })).toThrow(/former_home_sold_at_loss/);
     expect(record({ ...RENTAL, ...before })).not.toThrow();
     expect(record(RENTAL_AT_A_LOSS)).not.toThrow();
+    // The house they grew up in and inherited is no former home of theirs as its owner.
+    expect(realEstateSaleInput.shape.personalUseBefore.description).toContain(
+      "after it became theirs",
+    );
   });
 
   it("is a loss on a sale to a relative, and any sale to their own company", () => {
