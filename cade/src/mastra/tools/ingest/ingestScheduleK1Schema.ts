@@ -112,6 +112,11 @@ const scheduleK3: { [K in keyof K1ScheduleK3]-?: z.ZodType<K1ScheduleK3[K]> } = 
     .describe(
       "Part II Section 2 lines 39 to 43, every column: the total interest expense. Leave it out when there is none",
     ),
+  totalGrossIncome: amount
+    .optional()
+    .describe(
+      "Part II Section 1 line 24, column (g): the total gross income, U.S. and foreign. Copy it whenever the schedule has Part II; leave it out only when it does not",
+    ),
   otherParts: z
     .boolean()
     .describe(

@@ -149,13 +149,13 @@ describe("an S corporation's foreign taxes need Schedule K-3 (lan)", () => {
   );
   const withTax = run(lanScenario, facts);
 
-  it("names the S corporation on Schedule 3 line 1, and Schedule E still computes", () => {
+  it("asks for the schedule on Schedule 3, whose line 1 waits, and Schedule E still computes", () => {
     expect(withTax.files("schedule-3")).toBe(true);
     const line1 = withTax.field("schedule-3.0.line.1");
-    expect(line1?.ok === false && line1.unsupported).toBe(true);
-    expect(line1?.ok === false && line1.reason).toContain(
-      "Malkier Fencing Academy, Inc. (S corporation K-1): the foreign tax credit for these taxes comes from Schedule K-3",
-    );
+    expect(line1?.ok).toBe(false);
+    expect(line1?.ok === false && line1.unsupported).not.toBe(true);
+    const missing = withTax.result.forms.get("schedule-3")?.missingInputs ?? [];
+    expect(missing.filter(isK1FactKey)).toHaveLength(1);
     expect(withTax.value("schedule-e.1.line.41_total_income_or_loss")).toBe(15000);
   });
 });

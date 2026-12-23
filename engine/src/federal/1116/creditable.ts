@@ -108,7 +108,9 @@ function creditablePart(source: ForeignTaxSource, notCreditable: number): Foreig
  * the limit holds, and on a filed Form 1116. Not asked, and not stated, every
  * tax counts as creditable. A yes asks each taxed source's amount, whatever
  * shows the tax: a 1099, a trust K-1, a foreign account's own statement, a
- * stated tax or a PFIC's tax (Form 8621).
+ * stated tax or a PFIC's tax (Form 8621). The amount is for the fact: a
+ * Schedule K-3 has one source for each country, which share it in proportion
+ * to their taxes.
  */
 export function creditableSources(
   sources: ForeignTaxSource[],
@@ -124,8 +126,12 @@ export function creditableSources(
   const missing = sources
     .filter((source) => taxed(source) && notCreditableOf(inputs, source) === undefined)
     .map((source) => makeTaxNotCreditableKey(source.factKey));
-  const creditable = sources.map((source) =>
-    taxed(source) ? creditablePart(source, notCreditableOf(inputs, source) ?? 0) : source,
-  );
-  return { sources: creditable, missing };
+  const taxOfFact = (factKey: string) =>
+    sum(...sources.filter((each) => each.factKey === factKey).map((each) => each.foreignTaxPaid));
+  const creditable = sources.map((source) => {
+    if (!taxed(source)) return source;
+    const share = source.foreignTaxPaid / taxOfFact(source.factKey);
+    return creditablePart(source, (notCreditableOf(inputs, source) ?? 0) * share);
+  });
+  return { sources: creditable, missing: [...new Set(missing)] };
 }

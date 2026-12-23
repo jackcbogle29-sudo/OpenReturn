@@ -207,6 +207,16 @@ export interface K1ScheduleK3 {
    */
   interestExpense?: number;
   /*
+   * Part II Section 1 line 24 column (g): the owner's share of the entity's
+   * total gross income, U.S. and foreign, for Form 1116 line 3e: "Combine your
+   * distributive share of 'Total gross income' from Schedule K-3 with all of
+   * your other gross income"
+   * (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b06).
+   * Absent: not stated, so line 3e cannot count income that the K-1 reports
+   * only net (Schedule E).
+   */
+  totalGrossIncome?: number;
+  /*
    * True when the schedule has an amount for this owner that no field above
    * holds (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3,
    * the blocks named here):
@@ -402,6 +412,10 @@ export function isPartnerK1(k1: K1FactValue): k1 is PartnerK1FactValue {
   return isPartnershipK1Form(k1.form);
 }
 
+/* What the K-1's Schedule K-3 says; undefined on a trust's K-1, which has none, and while nobody has read it. */
+export const scheduleK3Of = (k1: K1FactValue): K1ScheduleK3 | undefined =>
+  k1.form === "1041" ? undefined : k1.scheduleK3;
+
 export const K1_CATEGORY = "k1";
 
 /*
@@ -529,6 +543,7 @@ const isScheduleK3 = (value: unknown): boolean =>
     value.foreignIncome.every(isCountryIncome) &&
     isOptionalAmount(value.relatedDeductions) &&
     isOptionalAmount(value.interestExpense) &&
+    isOptionalAmount(value.totalGrossIncome) &&
     typeof value.otherParts === "boolean");
 
 const isForeignIncome = (value: unknown): boolean =>

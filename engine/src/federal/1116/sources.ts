@@ -2,9 +2,10 @@
  * The foreign tax sources: one entry for each payer that reports foreign tax or
  * foreign-source income. Form 1116 and the election to claim the credit without
  * it read only this list. It holds Form 1099-DIV box 7, Form 1099-INT box 6,
- * the stated foreign taxes, and the foreign taxes a trust K-1 reports (read
- * through the K-1 routes by item type, passThrough/routes.ts), and a PFIC's
- * foreign tax under the general rules (Form 8621).
+ * the stated foreign taxes, the foreign taxes a trust K-1 reports (read
+ * through the K-1 routes by item type, passThrough/routes.ts), those on a
+ * partner's or an S corporation shareholder's Schedule K-3 (k3Sources.ts), and
+ * a PFIC's foreign tax under the general rules (Form 8621).
  */
 
 import {
@@ -21,7 +22,7 @@ import type { TaxFactRow } from "../../facts/rows.js";
 import { foreignAccountStatementOf } from "../../incomeInDollars.js";
 import { sum } from "../../money.js";
 import { form8621Fund } from "../8621/fund.js";
-import { entityTitle, type PassThroughEntity } from "../passThrough/items.js";
+import type { PassThroughEntity } from "../passThrough/items.js";
 import { receivedAmounts, type Receipt } from "../passThrough/receipts.js";
 import { isSection901jCountry } from "./countries.js";
 
@@ -56,9 +57,12 @@ export interface ForeignTaxSource {
   onPayeeStatement: boolean;
   /* The answer that states grossIncome, when it is missing (Cade asks for it). */
   grossIncomeKey?: string;
-  /* A stated tax only: the income type, line 2, Part II (l) and (m)–(p), line 1b. */
-  description?: string;
+  /* The types of income line 1a names, for a Schedule K-3 row: its tax has one incomeKind, its income may have two. */
+  incomeTypes?: string[];
+  /* Line 2: a stated tax's expenses, or the deductions on Schedule K-3. */
   definitelyRelatedExpenses?: number;
+  /* A stated tax only: the income type, Part II (l) and (m)–(p), line 1b. */
+  description?: string;
   datePaid?: string;
   foreignTaxInForeignCurrency?: number;
   alternativeBasisSourcing?: boolean;
@@ -83,7 +87,7 @@ export const RIC_COUNTRY = "RIC";
  * income ... check box e" (irs-pub-514-2025::sec::taxes-for-which-you-can-only-take-an::b03),
  * so the election, which needs all of it passive, does not apply.
  */
-const categoryOf = (country: string | undefined): ForeignIncomeCategory =>
+export const categoryOf = (country: string | undefined): ForeignIncomeCategory =>
   isSection901jCountry(country) ? "section_901j" : "passive";
 
 /* Column (l) for a foreign account's tax: its one date, else "Various", as partI.ts prints a row of several. */
@@ -207,16 +211,6 @@ function parsedRows<T>(facts: ReadonlyArray<FactRow>, parse: (row: TaxFactRow) =
 }
 
 /*
- * A K-1 whose foreign taxes Form 1116 cannot read from the K-1: an S
- * corporation's box 16 code F is not for Form 1116; the credit comes from
- * Schedule K-3 (irs-1120sk1-inst-2025::sec::box-16-items-affecting-shareholder-basis::b02,
- * irs-pub-514-2025::sec::you-must-have-paid-or-accrued-the::b02), which the
- * engine does not read.
- */
-const SCHEDULE_K3_GAP = (title: string) =>
-  `${title}: the foreign tax credit for these taxes comes from Schedule K-3, not the K-1, and the engine does not read Schedule K-3.`;
-
-/*
  * A trust K-1 (Form 1041) is a qualified payee statement
  * (irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b02):
  * the beneficiary's share of the trust's foreign taxes
@@ -243,18 +237,21 @@ function trustSource(entity: PassThroughEntity, foreignTaxPaid: number): Foreign
 }
 
 /*
- * What the K-1s add to the list (the schedule_3_line_1 route): one source for
- * each trust K-1 with foreign taxes; gap names a K-1 whose taxes the engine
- * cannot read (a limit stopped it, or it is not a trust's); waiting is true
- * while a K-1 waits on an answer, so its taxes are not known yet.
+ * What the K-1s add to the list (the schedule_3_line_1 route). gap names a K-1
+ * whose taxes the engine cannot read (a limit stopped it, or its Schedule K-3
+ * has more than the engine takes); waiting is true while a K-1 waits on an
+ * answer, so its taxes are not known yet; waitsOn lists the answers a Schedule
+ * K-3 waits on.
  */
 export interface K1ForeignTax {
   sources: ForeignTaxSource[];
   gap?: string;
   waiting: boolean;
+  waitsOn?: string[];
 }
 
-export function k1ForeignTax(receipt: Receipt): K1ForeignTax {
+/* One source for each trust K-1 with foreign taxes. */
+export function trustForeignTax(receipt: Receipt): K1ForeignTax {
   if (receipt.kind === "unsupported") return { sources: [], gap: receipt.reason, waiting: false };
   if (receipt.kind === "waiting") return { sources: [], waiting: true };
   const byEntity = new Map<string, { entity: PassThroughEntity; taxes: number[] }>();
@@ -263,14 +260,10 @@ export function k1ForeignTax(receipt: Receipt): K1ForeignTax {
     entry.taxes.push(item.amount ?? 0);
     byEntity.set(entity.key, entry);
   }
-  const entries = [...byEntity.values()];
-  const gaps = entries
-    .filter(({ entity }) => entity.form !== "1041")
-    .map(({ entity }) => SCHEDULE_K3_GAP(entityTitle(entity)));
-  const sources = entries
-    .filter(({ entity }) => entity.form === "1041")
-    .map(({ entity, taxes }) => trustSource(entity, sum(...taxes)));
-  return { sources, gap: gaps.length > 0 ? gaps.join(" ") : undefined, waiting: false };
+  const sources = [...byEntity.values()].map(({ entity, taxes }) =>
+    trustSource(entity, sum(...taxes)),
+  );
+  return { sources, waiting: false };
 }
 
 /*

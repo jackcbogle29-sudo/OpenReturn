@@ -146,9 +146,11 @@ function columnBindings(): Record<string, Fn> {
 function incomeTypes(copy: CopyLines): string {
   const names = copy.columns
     .flatMap((column) => column.sources)
-    .map(
+    .flatMap(
       (source) =>
-        source.description ?? (source.incomeKind === "interest" ? "Interest" : "Dividends"),
+        source.incomeTypes ??
+        source.description ??
+        (source.incomeKind === "interest" ? "Interest" : "Dividends"),
     );
   return [...new Set(names)].join(", ");
 }

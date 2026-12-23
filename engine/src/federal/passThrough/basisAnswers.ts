@@ -50,7 +50,8 @@ const isOilAndGasDepletion = (item: PassThroughItem) =>
  *   personal return up to your proportionate share of basis" (::line-8b::b01);
  * - Schedule K-3 attached (box 14): a subpart F or GILTI inclusion from a
  *   corporation-owned CFC raises stock basis under section 961(a), Notice
- *   2020-69 (::line-3i::b01, ::b02), and only the shareholder figures it.
+ *   2020-69 (::line-3i::b01, ::b02), and only the shareholder figures it. A
+ *   schedule read with no such amount (otherParts false) asks nothing.
  */
 const ASKED_BY: ReadonlyArray<
   readonly [keyof StockBasisAdjustments, (item: PassThroughItem) => boolean]
@@ -66,7 +67,10 @@ function adjustmentsMissing(entity: PassThroughEntity): boolean {
   const fromItems = ASKED_BY.some(
     ([field, asks]) => entity.items.some(asks) && stated?.[field] === undefined,
   );
-  const k3 = entity.k1.form === "1120-S" && entity.k1.scheduleK3Attached === true;
+  const k3 =
+    entity.k1.form === "1120-S" &&
+    entity.k1.scheduleK3Attached === true &&
+    entity.k1.scheduleK3?.otherParts !== false;
   return fromItems || (k3 && stated?.cfcInclusions === undefined);
 }
 
