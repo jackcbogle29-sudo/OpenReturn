@@ -36,11 +36,43 @@ const SAMPLE = 40;
 const all = scenarioNames();
 const names = FULL ? all : all.filter((_, index) => index % Math.ceil(all.length / SAMPLE) === 0);
 
-/* The two overpayments of this scenario do differ: its own 2024 facts say so. */
-const TRUE_ALARMS: Record<string, string[]> = {};
+/* Each deducted California tax last year and had a refund of it, with no Form 1099-G on file. */
+const TRUE_ALARMS: Record<string, string[]> = {
+  jisao: ["carry.state_refund"],
+  kari: ["carry.state_refund"],
+  morgase: ["carry.state_refund"],
+  narg: ["carry.state_refund"],
+};
 
-/* A document whose income is too small to ask about, or that another one stands in for. */
-const MISSED: Record<string, string[]> = {};
+/*
+ * What the check does not find, in every scenario. Under $300 of interest or
+ * dividends with no Schedule B, which names no payer; a fund that paid only
+ * capital gains; a tax-free rollover; and one Form 1099-R of a custodian whose
+ * other forms still show more than half of what it paid.
+ */
+const MISSED: Record<string, string[]> = {
+  aeron: [
+    "payer.lake-mead-trust.distributions.distributions",
+    "payer.black-mountain.distributions.roth",
+  ],
+  bera: ["account.saipan-savings.interest"],
+  carter: ["account.example-reit-fund.dividends"],
+  jordan: [
+    "account.example-broker.interest",
+    "payer.example-retirement-trust-company.distributions.code-h",
+  ],
+  mahan: ["account.schwab_int.interest"],
+  melaine: ["account.blackland-prairie.interest"],
+  porter: ["account.pacific-savings.interest"],
+  "tcb-ca-004": ["account.ally-bank.interest"],
+  "tcb-ca-007": [
+    "account.etrade.dividends",
+    "payer.charles-schwab.distributions.code-1",
+    "payer.charles-schwab.distributions.code-2",
+  ],
+  "tcb-us-007": ["account.ibm.dividends"],
+  wren: ["payer.plainsman-retirement.distributions.code-g"],
+};
 
 const SINGLE = "tillery";
 /* $9,000 of last year's overpayment was applied to this year. */

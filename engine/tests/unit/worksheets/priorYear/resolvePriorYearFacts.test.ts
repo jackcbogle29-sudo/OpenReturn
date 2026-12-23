@@ -357,7 +357,10 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
       line21: -3_000,
     }),
     last(PRIOR_YEAR_RETURN_KEYS.charitableCarryover, { totalCarryover: 12_000 }),
-    last(PRIOR_YEAR_RETURN_KEYS.form540, { returnForm: "540", lines: { line98: 4_200 } }),
+    last(PRIOR_YEAR_RETURN_KEYS.form540, {
+      returnForm: "540",
+      lines: { line48: 24_000, line71: 23_900, line98: 4_200 },
+    }),
   ];
   const evaluate = (status: string | undefined, facts: TaxFactRow[] = [], stored = lastYear) =>
     evaluateScenario({
@@ -428,7 +431,7 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
       "charitable.carryover",
     ]);
     expect(priorYearWorkpaper(scenario).derivedFacts.map(({ key }) => key)).toEqual(
-      expect.arrayContaining(["prior_year.federal_tax", waiting[0]]),
+      expect.arrayContaining(["prior_year.federal_tax", "prior_year.ca_tax", waiting[0]]),
     );
   });
 
@@ -443,7 +446,10 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
     expect(line26(scenario)).toBe(9_000);
     expect(scenario.jointAmountsToDivide).toEqual([]);
     expect(pendingInputs(scenario).pendingFacts).toContain("prior_year.federal_tax");
-    expect(priorYearWorkpaper(scenario).warnings.join()).toContain("one spouse's");
+    const { warnings, derivedFacts } = priorYearWorkpaper(scenario);
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join()).toContain("FTB 5805 needs both spouses' 2024 California tax");
+    expect(derivedFacts.map(({ key }) => key)).not.toContain("prior_year.ca_tax");
   });
 
   it("uses the amounts whole on a joint return, and while the status is undecided", () => {
