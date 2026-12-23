@@ -23,6 +23,9 @@ import {
   type Ctx,
 } from "./draw.js";
 
+import { drawFitted } from "./irsGrid.js";
+import type { DrawLayout } from "./layout.js";
+
 export interface Form1099SParties {
   filerStreet: string;
   filerCityStateZip: string;
@@ -41,6 +44,8 @@ const Y_TOP = 40;
 const ROW = 30;
 const LABEL = { size: 6.5, lineGap: 1 };
 const VALUE = { size: 9 };
+const PARTY_X: [number, number] = [X_LEFT + 6, X_MID - 6];
+const FILER_FIELDS = ["issuer.name", "issuer.street", "issuer.cityStateZip"];
 
 function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, height: number, label: string) {
   drawBox(ctx, xPos, yPos, xEnd - xPos, height);
@@ -81,9 +86,11 @@ function drawBoxes(ctx: Ctx, form: Form1099SFactValue) {
   let yPos = Y_TOP;
   for (const [label, text, height] of boxRows(form)) {
     cell(ctx, X_MID, yPos, X_END, height, label);
-    drawTextRight(ctx, text, X_END - 6, yPos + height - 11, VALUE);
-    if (label.startsWith("3 ")) {
-      drawWrapped(ctx, form.box3 ?? "", X_MID + 6, yPos + 20, X_END - X_MID - 12, VALUE);
+    const field = `box${label.split(" ")[0]}`;
+    drawTextRight(ctx, text, X_END - 6, yPos + height - 11, { ...VALUE, field });
+    if (field === "box3") {
+      const opts = { ...VALUE, field };
+      drawWrapped(ctx, form.box3 ?? "", X_MID + 6, yPos + 20, X_END - X_MID - 12, opts);
     }
     yPos += height;
   }
@@ -92,18 +99,19 @@ function drawBoxes(ctx: Ctx, form: Form1099SFactValue) {
 /* The transferor's box: three labels, each with its line, as on the official form. */
 function drawTransferor(ctx: Ctx, yPos: number, parties: Form1099SParties) {
   drawBox(ctx, X_LEFT, yPos, X_MID - X_LEFT, 90);
-  const parts: Array<[string, string]> = [
-    ["TRANSFEROR’S name", parties.transferorName],
-    ["Street address (including apt. no.)", parties.transferorStreet],
+  const parts: Array<[label: string, line: string, field: string]> = [
+    ["TRANSFEROR’S name", parties.transferorName, "recipient.name"],
+    ["Street address (including apt. no.)", parties.transferorStreet, "recipient.street"],
     [
       "City or town, state or province, country, and ZIP or foreign postal code",
       parties.transferorCityStateZip,
+      "recipient.cityStateZip",
     ],
   ];
-  parts.forEach(([label, line], index) => {
+  parts.forEach(([label, line, field], index) => {
     const yLabel = yPos + 3 + index * 29;
     drawWrapped(ctx, label, X_LEFT + 3, yLabel, X_MID - X_LEFT - 6, LABEL);
-    drawText(ctx, line, X_LEFT + 6, yLabel + 14, VALUE);
+    drawFitted(ctx, line, PARTY_X, yLabel + 14, field);
   });
 }
 
@@ -117,18 +125,21 @@ function drawParties(ctx: Ctx, form: Form1099SFactValue, parties: Form1099SParti
     "FILER’S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone number",
   );
   [form.filerName, parties.filerStreet, parties.filerCityStateZip].forEach((line, index) =>
-    drawText(ctx, line, X_LEFT + 6, Y_TOP + 28 + index * 12, VALUE),
+    drawFitted(ctx, line, PARTY_X, Y_TOP + 28 + index * 12, FILER_FIELDS[index]),
   );
   const yTin = Y_TOP + 90;
   cell(ctx, X_LEFT, yTin, 168, ROW, "FILER’S TIN");
-  drawText(ctx, form.filerTin ?? "", X_LEFT + 6, yTin + 15, VALUE);
+  drawText(ctx, form.filerTin ?? "", X_LEFT + 6, yTin + 15, { ...VALUE, field: "issuer.tin" });
   cell(ctx, 168, yTin, X_MID, ROW, "TRANSFEROR’S TIN");
-  drawText(ctx, parties.transferorTin, 174, yTin + 15, VALUE);
+  drawText(ctx, parties.transferorTin, 174, yTin + 15, { ...VALUE, field: "recipient.tin" });
   const yName = yTin + ROW;
   drawTransferor(ctx, yName, parties);
   const yAccount = yName + 90;
   cell(ctx, X_LEFT, yAccount, X_MID, ROW, "Account number (see instructions)");
-  drawText(ctx, parties.fileNumber ?? "", X_LEFT + 6, yAccount + 15, VALUE);
+  drawText(ctx, parties.fileNumber ?? "", X_LEFT + 6, yAccount + 15, {
+    ...VALUE,
+    field: "accountNumber",
+  });
 }
 
 function drawTitle(ctx: Ctx, taxYear: number) {
@@ -154,6 +165,26 @@ function drawTitle(ctx: Ctx, taxYear: number) {
   );
 }
 
+function drawForm(ctx: Ctx, form: Form1099SFactValue, parties: Form1099SParties, taxYear: number) {
+  drawParties(ctx, form, parties);
+  drawBoxes(ctx, form);
+  drawTitle(ctx, taxYear);
+}
+
+export const form1099SLayout: DrawLayout<Form1099SFactValue> = (ctx, form, parties, taxYear) => {
+  const { issuer, recipient, accountNumber } = parties;
+  const printed = {
+    filerStreet: issuer.street,
+    filerCityStateZip: issuer.cityStateZip,
+    transferorName: recipient.name,
+    transferorTin: recipient.tin,
+    transferorStreet: recipient.street,
+    transferorCityStateZip: recipient.cityStateZip,
+    fileNumber: accountNumber,
+  };
+  drawForm(ctx, form, printed, taxYear);
+};
+
 export async function form1099SPdf(
   form: Form1099SFactValue,
   parties: Form1099SParties,
@@ -167,8 +198,6 @@ export async function form1099SPdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawParties(ctx, form, parties);
-  drawBoxes(ctx, form);
-  drawTitle(ctx, taxYear);
+  drawForm(ctx, form, parties, taxYear);
   return doc.save();
 }
