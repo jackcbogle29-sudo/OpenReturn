@@ -1,16 +1,20 @@
 /* What a family's return must give is found wrong when expected.ts, lastYear.ts or an answer is. */
 
 import { describe, expect, it } from "vitest";
+import { makeW2FactKey } from "../../src/facts/index.js";
+import { recipeProblems } from "../scenarios/families/checkRecipe.js";
 import {
   askedProblems,
   evaluateBoth,
   expectedProblems,
   filedProblems,
+  misreadProblems,
   pendingProblems,
   unaskedProblems,
 } from "../scenarios/families/checkResult.js";
 import { defineFamily } from "../scenarios/families/defineFamily.js";
 import type { FamilyScenario } from "../scenarios/families/family.js";
+import { familyDocuments } from "../scenarios/families/familyDocuments.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
 type Parts = Pick<FamilyScenario, "family" | "expected" | "lastYearCheck">;
@@ -181,5 +185,50 @@ describe("the rules of a result find", () => {
       "the check asks line.dividends, which lastYear.ts does not list",
       "with every document and answer the check still asks line.dividends: nothing settled it",
     ]);
+  });
+});
+
+/* The page says 3,323.04 of tax withheld. */
+describe("a misread box", () => {
+  const read = (box2: number, unnoticed?: string) =>
+    changed(({ family, lastYearCheck: it }) => {
+      const w2 = family.sources.find(({ id }) => id === "delverton")!;
+      Object.assign(w2.options, { misread: { box2 }, ...(unnoticed && { unnoticed }) });
+      if (unnoticed) return;
+      it.mustNotAsk = it.mustNotAsk.filter(({ id }) => id !== "line.withholding");
+      const answer = { says: "Box 2 is $3,323.04.", outcome: "new_fact" } as const;
+      it.mustAsk.push({ id: "line.withholding", why: "It is tax already paid.", answer });
+    });
+  const problems = (scenario: FamilyScenario) => [
+    ...recipeProblems(scenario),
+    ...misreadProblems(scenario, evaluateBoth(scenario)),
+    ...askedProblems(scenario, evaluateBoth(scenario)),
+  ];
+
+  it("is in the facts until the check asks, and never on the page or in the return", () => {
+    const scenario = read(323.04);
+    const key = makeW2FactKey("delverton-foods-inc");
+    const box2 = (facts: FamilyScenario["facts"]) =>
+      facts.filter((fact) => fact.key === key).map(({ value }) => (value as { box2: number }).box2);
+    expect(box2(scenario.early)).toEqual([323.04]);
+    expect(box2(scenario.facts)).toEqual([3323.04]);
+    const [, page] = familyDocuments(scenario.family, "thisYear");
+    expect(page!.value).toMatchObject({ box2: 3323.04 });
+    expect(scenario.early.length).toBe(tillbrook.early.length);
+    expect(problems(scenario)).toEqual([]);
+  });
+
+  it("that the check does not notice must say why", () => {
+    const [problem, ...others] = misreadProblems(read(3223.04), evaluateBoth(read(3223.04)));
+    expect(problem).toMatch(/asks nothing about the misread delverton-w-2: .* unnoticed/);
+    expect(others).toEqual([]);
+    expect(problems(read(3223.04, "$100 of $6,018 is too little to see."))).toEqual([]);
+  });
+
+  it.each<[string, FamilyScenario, RegExp]>([
+    ["that is noticed after all", read(323.04, "-"), /the check notices the misread delverton-w-2/],
+    ["that is what the page says", read(3323.04), /misread of delverton-w-2 changes no fact/],
+  ])("%s", (_what, scenario, problem) => {
+    expect(misreadProblems(scenario, evaluateBoth(scenario)).join()).toMatch(problem);
   });
 });

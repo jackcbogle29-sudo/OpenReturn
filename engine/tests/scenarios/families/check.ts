@@ -13,6 +13,7 @@ import {
   evaluateBoth,
   expectedProblems,
   filedProblems,
+  misreadProblems,
   pendingProblems,
   unaskedProblems,
 } from "./checkResult.js";
@@ -26,6 +27,7 @@ async function problemsOf(name: string): Promise<string[]> {
     ...lastYearProblems(scenario.family),
     ...pendingProblems(scenario, results),
     ...unaskedProblems(scenario, results),
+    ...misreadProblems(scenario, results),
     ...expectedProblems(scenario),
     ...filedProblems(scenario, results),
     ...askedProblems(scenario, results),

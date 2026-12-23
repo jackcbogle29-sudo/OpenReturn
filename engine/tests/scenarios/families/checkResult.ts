@@ -4,8 +4,10 @@
  * what the year-over-year check asks. The amounts are compared by the golden run.
  */
 
+import { isDeepStrictEqual } from "node:util";
 import { evaluateScenario, pendingInputs, yearOverYear } from "../../../src/index.js";
 import { catalog, FORMS } from "../../../src/registry.js";
+import { defineFamily } from "./defineFamily.js";
 import type { Confirmed, FamilyScenario } from "./family.js";
 import { fileOfFact } from "./knownKeys.js";
 
@@ -126,6 +128,9 @@ const isNamed = (source: Confirmed): boolean =>
     ? CALCULATORS.includes(source)
     : source.cite.trim() !== "" && source.work.trim() !== "";
 
+const asked = (evaluated: Evaluated): string[] =>
+  yearOverYear(evaluated).questions.flatMap(({ ids }) => ids);
+
 /* All that a fact can change: the lines of the return, what is still missing, and the questions. */
 const outcomeOf = (evaluated: Evaluated): string =>
   JSON.stringify([
@@ -158,6 +163,37 @@ export function unaskedProblems(scenario: FamilyScenario, { all }: { all: Evalua
       (key) =>
         `${key} is in answersWhenAsked, and without it nothing is asked and no line changes: leave it out`,
     );
+}
+
+/**
+ * A misread document that the check does not notice, unless its source says so. It is noticed when
+ * the check asks something that it does not ask of the document read right.
+ */
+export function misreadProblems(
+  scenario: FamilyScenario,
+  { early }: { early: Evaluated },
+): string[] {
+  const { family, expected, lastYearCheck } = scenario;
+  return family.sources.flatMap((source) => {
+    const { misread, unnoticed, ...options } = source.options;
+    const name = `${source.id}-${source.form}`;
+    if (!misread) return unnoticed ? [`${name} says unnoticed, and nothing of it is misread`] : [];
+    const sources = family.sources.map((each) => (each === source ? { ...each, options } : each));
+    const right = defineFamily({ ...family, sources }, expected, lastYearCheck);
+    if (isDeepStrictEqual(right.early, scenario.early)) {
+      return [
+        `misread of ${name} changes no fact: it is what the page says, or the document is late`,
+      ];
+    }
+    const without = asked(evaluate({ ...right, decisions: right.earlyDecisions }, right.early));
+    const isNoticed = asked(early).some((id) => !without.includes(id));
+    if (isNoticed !== Boolean(unnoticed)) return [];
+    return [
+      isNoticed
+        ? `the check notices the misread ${name}: leave out unnoticed`
+        : `the check asks nothing about the misread ${name}: misread it so that it does, or say why not in unnoticed`,
+    ];
+  });
 }
 
 /** What is wrong with expected.ts itself. */
@@ -200,8 +236,6 @@ export function askedProblems(
   { early, all }: { early: Evaluated; all: Evaluated },
 ): string[] {
   const { mustAsk, mustNotAsk, explained = [] } = lastYearCheck;
-  const asked = (evaluated: Evaluated) =>
-    yearOverYear(evaluated).questions.flatMap(({ ids }) => ids);
   const [first, last] = [asked(early), asked(all)];
   const { settled, notes: noted } = yearOverYear(early);
   if (!settled) return ["the check asks nothing while a fact or a decision is missing"];

@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 import type { DrawnValue } from "../documents/draw.js";
 import { drawDocument } from "../documents/layout.js";
 import { familyScenarioNames, loadScenario } from "../index.js";
-import type { FamilyScenario } from "./family.js";
+import type { FamilyScenario, Source } from "./family.js";
 import {
   familyDocuments,
   inYear,
@@ -40,10 +40,16 @@ const table = (head: string[], rows: string[][]): string[] =>
 
 /** The family's README.md. */
 export function readmeOf({ family, expected }: FamilyScenario): string {
+  const inHand = ({ options: { late, misread, unnoticed } }: Source): string => {
+    if (late) return "after the first check";
+    if (!misread) return "from the start";
+    const boxes = Object.keys(misread).join(" and ");
+    return `from the start, ${boxes} misread${unnoticed ? ` and not noticed: ${unnoticed}` : ""}`;
+  };
   const documents = familyDocuments(family, "thisYear").map(({ title, file, source }) => [
     title,
     `[${file}](docs/${file})`,
-    source.options.late ? "after the first check" : "from the start",
+    inHand(source),
   ]);
   const unusual = family.sources.flatMap(({ id, form, options }) =>
     options.unusual ? [`- ${id}-${form}: ${options.unusual}`] : [],

@@ -153,6 +153,17 @@ function documentRows(
   return [...rows.values()];
 }
 
+/* The family's documents as the app first reads them: without the late ones, and with a misread box. */
+const firstRead = (family: Family): FamilyDocument[] => {
+  const sources = family.sources
+    .filter(({ options }) => !options.late)
+    .map((source) => ({
+      ...source,
+      thisYear: source.thisYear && { ...source.thisYear, ...source.options.misread },
+    }));
+  return familyDocuments({ ...family, sources }, "thisYear");
+};
+
 /** The recipe, its expected return and what the year-over-year check must ask, as one scenario. */
 export function defineFamily(
   family: Family,
@@ -165,7 +176,6 @@ export function defineFamily(
     createdAt: "2026-02-20T00:00:00Z",
   });
   const documents = familyDocuments(family, "thisYear");
-  const inHand = documents.filter(({ source: { options } }) => !options.late);
   const { answersWhenAsked = [] } = family;
   const told = (answers: FactDraft[]): TaxFactRow[] => [
     ...[...identityFacts(family), ...dependentFacts(family), ...answers].map((fact) =>
@@ -207,7 +217,7 @@ export function defineFamily(
     family,
     expected,
     lastYearCheck,
-    early: [...told(family.answers), ...documentRows(family.name, inHand, row)],
+    early: [...told(family.answers), ...documentRows(family.name, firstRead(family), row)],
     earlyDecisions: decided(decisions),
   };
 }
