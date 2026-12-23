@@ -102,6 +102,8 @@ describe("a couple that married, and one 2024 return on file", () => {
     /* No form and no penalty: the line is blank, so nothing says that none is owed. */
     for (const formId of ["form-2210", "form-2210-f"]) {
       expect(files(open, formId)).toMatchObject({ value: false });
+      /* A form with a gap stays on the return, and must not ask again either. */
+      expect(open.filingInfo.missingInputs?.[formId]).toEqual([]);
     }
     expect(line(open, "38")).toBeUndefined();
     expect(line(open, "37")).toBe(Number(line(open, "24")) - 5_000);
