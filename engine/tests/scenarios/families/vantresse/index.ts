@@ -32,7 +32,7 @@ export const vantresse = defineFamily(
       /*
        * 2024: salary 415,000, bonus 186,750, 1,950 shares vested at $58.42 and at $63.17, $810 of
        * life insurance. 2025: salary 430,000, bonus 201,240, 2,140 shares at $66.85 and at $71.26,
-       * $1,242 of life insurance. Before tax: 26 health premiums and the health account's limit.
+       * $1,242 of life insurance. Before tax: 26 health premiums and the limit of a health FSA.
        * She turned 50 in 2025, so $7,500 more went to the 401(k), and the insurance costs more.
        * Box 2: the 22% flat rate on bonus and shares, which is less than her tax. So she pays
        * estimated tax.

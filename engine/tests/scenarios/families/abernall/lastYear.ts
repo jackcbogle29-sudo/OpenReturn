@@ -5,9 +5,9 @@ export const lastYearCheck: ExpectedLastYearCheck = {
   mustAsk: [
     {
       id: "household.joint_split",
-      why: "The joint return carries $10,698 of long-term loss, $910 and $1,568 of overpayments, and a 2024 tax of $13,866. Used whole, each is wrong for one of the two.",
+      why: "The joint return carries $10,698 of long-term loss, and $910 and $1,568 of overpayments. Used whole, each is wrong for one of the two.",
       answer: {
-        says: "Mine: $3,675 of the loss, $455 of the federal and $784 of the California overpayment, $7,333 of the tax. Teodor's: $7,023, $455, $784 and $6,533.",
+        says: "Mine: $3,675 of the loss, $455 of the federal and $784 of the California overpayment. Teodor's: $7,023, $455 and $784.",
         outcome: "new_fact",
       },
     },
@@ -39,7 +39,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
   mustNotAsk: [
     {
       id: "form.investment.harrowick-brokerage-services",
-      why: "Its form is in, for the part of the joint account that this filer kept.",
+      why: "Its form is in, for the part of the community account that this filer kept.",
     },
     {
       id: "form.investment.harrowick-brokerage-services.dividends_fell",

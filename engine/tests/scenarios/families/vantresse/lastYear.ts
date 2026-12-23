@@ -8,7 +8,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
   mustAsk: [
     {
       id: "form.k1.thornlake-partners-fund-ii",
-      why: "The K-1 that is in is Fund I's, one letter away. Without Fund II's, all of Fund I's profit is taxed: $32,054 of it should be used up by the losses held back for Fund II. Its interest, dividends and new loss are missing too.",
+      why: "The K-1 that is in is Fund I's, one letter away. Without Fund II's, $32,054 of Fund I's profit is taxed that the losses held back for Fund II should use up. Its interest, dividends and new loss are missing too.",
       answer: {
         says: "That one always comes in March, on paper. I will scan it.",
         outcome: "document_arrives",
