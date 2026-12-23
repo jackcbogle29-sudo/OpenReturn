@@ -1,11 +1,11 @@
 /* Whether a family's recipe keeps the rules that the types cannot hold. */
 
 import { sum } from "../../../src/money.js";
+import type { PrintedW2 } from "../documents/printedW2.js";
 import type { FamilyScenario } from "./family.js";
 import { familyDocuments, TAX_YEARS, type FamilyDocument, type Year } from "./familyDocuments.js";
 import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
 import { medicareTax, PAYROLL, socialSecurityTax } from "./pay.js";
-import type { PrintedW2 } from "./temporaryLayouts.js";
 import { leavesOf } from "./values.js";
 
 const twoDigits = (number: number): string => String(number).padStart(2, "0");

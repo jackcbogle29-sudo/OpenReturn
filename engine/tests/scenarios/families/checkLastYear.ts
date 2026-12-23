@@ -6,11 +6,11 @@
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
 import { roundDollars, sum } from "../../../src/money.js";
 import type { FilingStatus } from "../../../src/values.js";
+import type { PrintedW2 } from "../documents/printedW2.js";
 import type { Family, LastYearReturn } from "./family.js";
 import { familyDocuments, inYear, TAX_YEARS, type FamilyDocument } from "./familyDocuments.js";
 import type { DocumentLine, OnReturn, PayerList } from "./formTypeSpec.js";
 import { medicareTax } from "./pay.js";
-import type { PrintedW2 } from "./temporaryLayouts.js";
 
 /* 2024: Form 1040 line 12, and its chart for people born before January 2, 1960; Form 540 line 18. */
 const JOINT = { federal: 29_200, over65: 1550, california: 11_080 };

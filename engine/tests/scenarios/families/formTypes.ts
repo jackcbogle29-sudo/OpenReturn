@@ -34,9 +34,38 @@ import {
   MORTGAGE_KEYS,
 } from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
+import { interestLetter } from "../documents/bankInterestLetter.js";
 import { careProviderStatementLayout } from "../documents/careProviderStatement.js";
+import { consolidatedColumns } from "../documents/consolidatedColumns.js";
+import { consolidatedLedger } from "../documents/consolidatedLedger.js";
+import { distributionCustodian } from "../documents/custodianStatement.js";
+import { form1095ALayout } from "../documents/form1095A.js";
+import { mortgageIrs } from "../documents/form1098.js";
+import { form1098ELayout } from "../documents/form1098E.js";
+import { form1098TLayout } from "../documents/form1098T.js";
 import { form1099BFuturesLayout } from "../documents/form1099BFutures.js";
+import { form1099DaExchange } from "../documents/form1099Da.js";
+import { form1099DivLayout } from "../documents/form1099Div.js";
+import { form1099GLayout, form1099GMailerLayout } from "../documents/form1099G.js";
+import { interestIrs } from "../documents/form1099Int.js";
+import { form1099KLayout } from "../documents/form1099K.js";
+import { form1099MiscLayout } from "../documents/form1099Misc.js";
+import { form1099NecLayout } from "../documents/form1099Nec.js";
+import { form1099QLayout } from "../documents/form1099Q.js";
+import { distributionIrs } from "../documents/form1099R.js";
+import { form1099SLayout } from "../documents/form1099S.js";
+import { form1099SALayout } from "../documents/form1099SA.js";
 import { form3921Layout } from "../documents/form3921.js";
+import { w2Irs } from "../documents/formW2.js";
+import { w2FourUp } from "../documents/formW2FourUp.js";
+import { formW2GLayout } from "../documents/formW2G.js";
+import { w2Stacked } from "../documents/formW2Stacked.js";
+import { mortgageServicer } from "../documents/mortgageServicerLetter.js";
+import { scheduleK1Form1041Layout } from "../documents/scheduleK1Form1041.js";
+import { scheduleK1Form1065Layout } from "../documents/scheduleK1Form1065.js";
+import { scheduleK1Form1120SLayout } from "../documents/scheduleK1Form1120S.js";
+import { scheduleK1SoftwareLayout } from "../documents/scheduleK1Software.js";
+import { ssa1099Layout } from "../documents/ssa1099.js";
 import { foreignAccount } from "./foreignAccount.js";
 import {
   account,
@@ -59,38 +88,6 @@ import {
   type FormTypeSpec,
   type FormValues,
 } from "./formTypeSpec.js";
-import {
-  consolidatedColumns,
-  consolidatedLedger,
-  distributionCustodian,
-  distributionIrs,
-  form1095ALayout,
-  form1098ELayout,
-  form1098TLayout,
-  form1099DaExchange,
-  form1099DivLayout,
-  form1099GLayout,
-  form1099GMailerLayout,
-  form1099KLayout,
-  form1099MiscLayout,
-  form1099NecLayout,
-  form1099QLayout,
-  form1099SALayout,
-  form1099SLayout,
-  formW2GLayout,
-  interestIrs,
-  interestLetter,
-  mortgageIrs,
-  mortgageServicer,
-  scheduleK1Form1041Layout,
-  scheduleK1Form1065Layout,
-  scheduleK1Form1120SLayout,
-  scheduleK1SoftwareLayout,
-  ssa1099Layout,
-  w2FourUp,
-  w2Irs,
-  w2Stacked,
-} from "./temporaryLayouts.js";
 
 export const FORM_TYPES = {
   "w-2": {

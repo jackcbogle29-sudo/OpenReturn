@@ -27,19 +27,17 @@ import type {
 import { makeForm8949BoxDecisionKey, makeTradeFactKey } from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
 import type { BankAccountStatement } from "../documents/bankAccountStatement.js";
+import type { ConsolidatedValue } from "../documents/consolidated1099.js";
+import type { MortgageInterestValue } from "../documents/form1098.js";
+import type { Form1098EValue } from "../documents/form1098E.js";
+import type { ExchangeValue } from "../documents/form1099Da.js";
+import type { PrintedInterest } from "../documents/form1099Int.js";
+import type { EducationDistributionValue } from "../documents/form1099Q.js";
+import type { PrintedDistribution } from "../documents/form1099R.js";
+import type { FormW2GValue } from "../documents/formW2G.js";
 import type { DrawLayout } from "../documents/layout.js";
+import type { PrintedW2 } from "../documents/printedW2.js";
 import type { Issuer } from "./issuers.js";
-import type {
-  ConsolidatedValue,
-  EducationDistributionValue,
-  ExchangeValue,
-  Form1098EValue,
-  FormW2GValue,
-  MortgageInterestValue,
-  PrintedDistribution,
-  PrintedInterest,
-  PrintedW2,
-} from "./temporaryLayouts.js";
 
 /* What the family and the issuer already say. The author never types these. */
 export type IssuedKey =
