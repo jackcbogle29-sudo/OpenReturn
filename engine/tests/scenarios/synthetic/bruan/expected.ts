@@ -264,28 +264,6 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-8865.1.sched_a2.row_1_col_related_transferor",
     ],
   },
-  /*
-   * His Schedule K-1 (Form 8865) with no amounts (facts.ts): the partnership's
-   * row prints, and no amount reaches Form 1040.
-   */
-  "schedule-e": {
-    engineFields: {
-      // Line 32 — Total partnership and S corporation income or (loss)
-      "schedule-e.1.line.32_total_partnership_s_corp_income": 0,
-      // Line 41 — Total income or (loss)
-      "schedule-e.1.line.41_total_income_or_loss": 0,
-    },
-    renderedText: {
-      "schedule-e.1.line.28_row_a_col_a_name": "Halvren Optics KG",
-      "schedule-e.1.line.28_row_a_col_b_entity_type": "P",
-      "schedule-e.1.line.28_row_a_col_d_ein": "00-0008875",
-    },
-    renderedChecked: [
-      "schedule-e.1.line.27_no",
-      // (c) the partnership is a foreign partnership
-      "schedule-e.1.line.28_row_a_col_c_foreign_partnership",
-    ],
-  },
   "form-4797": {
     engineFields: {
       // Line 10, row 1 — (d) Gross sales price: basis 780,000 + Schedule H Part I row 1 gain
@@ -348,8 +326,6 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
     engineFields: {
       // Line 4 — Other gains or (losses)
       "schedule-1.0.line.4": 685264,
-      // Line 5 — Schedule E, line 41
-      "schedule-1.0.line.5": 0,
       // Line 10 — Combine lines 1 through 7 and 9
       "schedule-1.0.line.10": 685264,
     },

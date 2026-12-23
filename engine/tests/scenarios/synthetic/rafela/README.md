@@ -17,7 +17,7 @@ The scenario fills Schedule 3 Part II:
 
 Lines 6e and 6z are blank by rule. Line 13c (Form 3800's elective payment), line 13d (a 2025 triggering event of Form 965-A) and the section 960(c) part of line 13z cannot appear on this return; unit tests cover them (`tests/unit/federal/schedule-3/lineThirteen.test.ts`).
 
-Forms that file: Form 1040, Schedules 1, 3, D and E. Schedule E lists the partnership; it has no Part II income.
+Forms that file: Form 1040, Schedules 3 and D. The K-1 has only a gain and a credit, so it takes no Schedule E row.
 
 ## Inputs
 
