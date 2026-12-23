@@ -219,6 +219,7 @@ describe("several trades and an excess business loss (Form 461)", () => {
     owner: "taxpayer",
     name: "Two Rivers",
     statementQbi,
+    selfEmploymentShare: 0, // as the resolver sets it for an S corporation
   });
   const hold = (rows: QbiBusiness[]) =>
     excessBusinessLossHold(
