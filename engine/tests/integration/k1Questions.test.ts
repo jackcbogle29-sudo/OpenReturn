@@ -207,7 +207,12 @@ const CASES: Case[] = [
     boxes: LOSS,
     header: { finalK1: true, sharesAtStart: 100, sharesAtEnd: 0 },
     owner: SELLER,
-    asks: ["disposedOfEntirely", "disposedToSpouse", "gainOnDisposition,dispositionSaleKeys"],
+    asks: [
+      "disposedOfEntirely",
+      "disposedToSpouse",
+      "paidOverTime",
+      "gainOnDisposition,dispositionSaleKeys",
+    ],
   },
   {
     name: "the stock given to a spouse",
@@ -231,7 +236,7 @@ const CASES: Case[] = [
     boxes: LOSS,
     header: { decreasedBySale: true, finalK1: true },
     owner: SELLER,
-    asks: ["disposedOfEntirely", "gainOnDisposition,dispositionSaleKeys"],
+    asks: ["disposedOfEntirely", "paidOverTime", "gainOnDisposition,dispositionSaleKeys"],
   },
   {
     name: "stock got in another way, and loans on item I",

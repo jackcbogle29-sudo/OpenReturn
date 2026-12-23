@@ -42,7 +42,7 @@ import {
   type K1Question,
   type QuestionRule,
 } from "./rule.js";
-import { SALE_RULES } from "./saleRules.js";
+import { ENDED_RULES, SALE_RULES } from "./saleRules.js";
 
 export type { K1AnswerField, K1Question } from "./rule.js";
 
@@ -60,6 +60,7 @@ export interface K1OpenQuestions {
 /* The paper first, while the user has it in hand; then the owner's part; then California's paper. */
 const rulesFor = (k1: K1Case): QuestionRule[] => [
   ...PAPER_RULES,
+  ...ENDED_RULES,
   ...OWNER_RULES,
   ...SALE_RULES,
   ...BASIS_RULES,

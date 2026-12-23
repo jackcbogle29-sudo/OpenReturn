@@ -36,6 +36,7 @@ export const QUIET: Owner = {
   interestAcquiredBefore1990: false,
   disposedOfEntirely: false,
   disposedToSpouse: false,
+  paidOverTime: false,
   allInvestmentAtRisk: true,
   partnershipBasisAtStart: 60000,
   stockBasisAtStart: 60000,

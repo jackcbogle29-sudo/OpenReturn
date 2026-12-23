@@ -171,6 +171,7 @@ describe("the sale of an interest with no Form 1099-B", () => {
       partnershipBasisAtStart: 5500,
       capitalContributions: 0,
       disposedOfEntirely: true,
+      paidOverTime: false,
       interestSales,
     });
 
@@ -223,30 +224,73 @@ describe("the sale of an interest with no Form 1099-B", () => {
     });
   });
 
-  it("figures the gain of a sale that a Form 1099-B reported", async () => {
+  /* A broker's row: units bought for 45,000 and sold for 34,000. */
+  const UNITS = "account.apex.trades.amador-units";
+  const putBrokerSale = (box: string, more: object = {}) => {
+    const value = { tradeId: "amador-units", proceeds: 34000, costBasis: 45000, ...more };
+    store.facts.unshift({ key: UNITS, category: "investment_income", value } as never);
+    decide({ "decisions.trade.amador-units.form_8949_box": box });
+  };
+  const brokerSales = [{ saleKey: UNITS, taxBasis: 20000 }];
+
+  it("puts the owner's tax basis on a sale that a Form 1099-B reported", async () => {
     putFund();
-    const key = "account.apex.trades.amador-units";
-    await expect(
-      record("amador", { disposedOfEntirely: true, dispositionSaleKeys: [key] }),
-    ).rejects.toThrow(/not recorded/);
-    store.facts.unshift({
-      key,
-      category: "investment_income",
-      value: { proceeds: 700, costBasis: 900 },
-    } as never);
-    await record("amador", { disposedOfEntirely: true, dispositionSaleKeys: [key] });
-    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: -200, dispositionSaleKeys: [key] });
+    await expect(record("amador", { disposedOfEntirely: true, brokerSales })).rejects.toThrow(
+      /no sale is recorded under this key/,
+    );
+    putBrokerSale("partII.boxD");
+    await record("amador", { disposedOfEntirely: true, brokerSales });
+    expect(valueOf(HOLDING)).toMatchObject({
+      gainOnDisposition: 14000,
+      dispositionSaleKeys: [UNITS],
+    });
+    /* Reported to the IRS: box 1e stays, and column (g) has the difference. */
+    expect(valueOf(UNITS)).toMatchObject({
+      costBasis: 45000,
+      adjustmentCode: "B",
+      adjustmentAmount: 25000,
+    });
+    /* The same basis corrected later starts from the form's own amount again. */
+    await record("amador", { brokerSales: [{ saleKey: UNITS, taxBasis: 45000 }] });
+    expect(valueOf(UNITS)).not.toHaveProperty("adjustmentCode");
+    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: -11000 });
+  });
+
+  it("puts the tax basis in column (e) when the broker does not report one to the IRS", async () => {
+    putFund();
+    putBrokerSale("partII.boxE");
+    await record("amador", { disposedOfEntirely: true, brokerSales });
+    expect(valueOf(UNITS)).toMatchObject({
+      costBasis: 20000,
+      adjustmentCode: "B",
+      adjustmentAmount: 0,
+    });
+    putBrokerSale("partII.boxE", { costBasis: undefined });
+    await record("amador", { brokerSales });
+    expect(valueOf(UNITS)).toMatchObject({ costBasis: 20000 });
+    expect(valueOf(UNITS)).not.toHaveProperty("adjustmentCode");
+    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: 14000 });
+  });
+
+  it("refuses to combine the tax basis with another adjustment of the broker's", async () => {
+    putFund();
+    putBrokerSale("partII.boxD", { adjustmentCode: "W", adjustmentAmount: 300 });
+    await expect(record("amador", { disposedOfEntirely: true, brokerSales })).rejects.toThrow(
+      /code W.*Nothing was recorded/,
+    );
+    expect(valueOf(HOLDING)).toBeUndefined();
   });
 
   it("gives way to a Form 1099-B that comes later for the same sale", async () => {
     putFund(undefined, { finalK1: true });
     await sell([long]);
-    const key = "account.apex.trades.amador-units";
-    const value = { proceeds: 9000, costBasis: 4100 };
-    store.facts.unshift({ key, category: "investment_income", value } as never);
-    await record("amador", { dispositionSaleKeys: [key] });
+    putBrokerSale("partII.boxD");
+    await record("amador", { brokerSales });
     expect(valueOf(LOT_1)).toBeNull();
-    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: 4900, dispositionSaleKeys: [key] });
+    expect(valueOf(HOLDING)).toMatchObject({
+      gainOnDisposition: 14000,
+      dispositionSaleKeys: [UNITS],
+    });
   });
 
   it("refuses a sale with no word on how much was sold, and a date outside the year", async () => {

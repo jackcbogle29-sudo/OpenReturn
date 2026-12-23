@@ -8,15 +8,16 @@ import {
   type K1FactValue,
   type TradeFactValue,
 } from "@openreturn/engine/facts";
-import { recordDecision } from "../../db/aiDecisions";
+import { listDecisions, recordDecision } from "../../db/aiDecisions";
 import type { TaxFactRow } from "../../db/taxFacts";
 import type { IngestCtx } from "../ingest/ingestShared";
-import type { InterestSale } from "./k1BasisSchema";
+import type { BrokerSale, InterestSale } from "./k1BasisSchema";
 
 /*
- * The sale of a K-1's interest that no Form 1099-B reported: one Form 8949 row
- * for each purchase, in box C (held for one year or less) or box F. The dates
- * settle the box, since no broker did.
+ * The sale of a K-1's interest. With no Form 1099-B: one Form 8949 row for each
+ * purchase, in box C (held for one year or less) or box F; the dates settle the
+ * box, since no broker did. With one (correctedSalesOf): the broker's rows, with
+ * the owner's tax basis.
  */
 
 const ACCOUNT = "k1-interests";
@@ -127,3 +128,61 @@ export async function recordSaleBoxes(ctx: IngestCtx, rows: ReadonlyArray<SaleRo
     });
   }
 }
+
+/* The boxes of a sale whose basis the broker reports to the IRS. */
+const BASIS_REPORTED: ReadonlyArray<unknown> = [
+  "partI.boxA",
+  "partI.boxG",
+  "partII.boxD",
+  "partII.boxJ",
+] satisfies Form8949Box[];
+
+/*
+ * The broker's sale with the owner's tax basis. A broker's basis is what the
+ * interest cost, and a partner's falls with distributions and losses and rises
+ * with income (usc-26-2025::sec::s705::a). Code B: with the basis reported to
+ * the IRS, the form's basis stays in column (e) and the difference goes in
+ * column (g); otherwise the correct basis goes in column (e), with -0- in (g)
+ * (irs-8949-inst-2025::sec::part-ii::b31).
+ */
+function withTaxBasis(sale: TradeFactValue, taxBasis: number, reported: boolean): TradeFactValue {
+  const { adjustmentCode: _code, adjustmentAmount: _amount, ...plain } = sale;
+  const shown = sale.costBasis;
+  if (shown === undefined) return { ...plain, costBasis: taxBasis };
+  if (reported) {
+    return shown === taxBasis
+      ? plain
+      : { ...plain, adjustmentCode: "B", adjustmentAmount: sum(shown, -taxBasis) };
+  }
+  return shown === taxBasis && sale.adjustmentCode === undefined
+    ? plain
+    : { ...plain, costBasis: taxBasis, adjustmentCode: "B", adjustmentAmount: 0 };
+}
+
+/* The recorded Form 1099-B sales the call names, each with the basis it gives. */
+export const correctedSalesOf = (
+  { scope, year }: Pick<IngestCtx, "scope" | "year">,
+  sales: ReadonlyArray<BrokerSale>,
+  rows: ReadonlyArray<TaxFactRow>,
+): Promise<TaxFactRow[]> =>
+  Promise.all(
+    sales.map(async ({ saleKey, taxBasis }) => {
+      const row = rows.find(({ key, category }) => key === saleKey && category === TRADE_CATEGORY);
+      if (row === undefined) {
+        throw new Error(
+          `${saleKey}: no sale is recorded under this key. Nothing was recorded. Ingest the Form 1099-B first and copy its fact keys.`,
+        );
+      }
+      const sale = row.value as TradeFactValue;
+      const others = sale.adjustmentCode?.replace(/[^A-Z]|B/gi, "") ?? "";
+      if (others !== "") {
+        throw new Error(
+          `${saleKey}: the sale has another adjustment (code ${others}), and the return cannot combine it with a corrected basis. Nothing was recorded. Say that a CPA must figure this sale.`,
+        );
+      }
+      const decisionKey = makeForm8949BoxDecisionKey(sale.tradeId);
+      const [box] = await listDecisions(scope, { taxYear: year, decisionKey });
+      const reported = BASIS_REPORTED.includes(box?.decision);
+      return { ...row, value: withTaxBasis(sale, taxBasis, reported) };
+    }),
+  );

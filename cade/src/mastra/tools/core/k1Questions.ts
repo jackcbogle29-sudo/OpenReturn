@@ -48,7 +48,7 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
   foreignIncome: `${PAPER}: trust.foreignIncome`,
   carriedLosses: `${OWNER}: carriedLosses; an empty object when there is none`,
   "carriedLosses.passiveByItem": `${OWNER}: carriedLosses, every carried amount again, with passiveByItem`,
-  gainOnDisposition: `${OWNER}: interestSales, one entry for each purchase. When a Form 1099-B reported the sale, ingest that form first and pass dispositionSaleKeys. When nothing was paid and there is no gain or loss, gainOnDisposition 0`,
+  gainOnDisposition: `${OWNER}: interestSales, one entry for each purchase. When a Form 1099-B reported the sale, ingest that form first and pass brokerSales instead: each sale's fact key with the owner's tax basis, not the form's basis. When nothing was paid and there is no gain or loss, gainOnDisposition 0`,
   partialDisposal: `${OWNER}: partialDisposal; for a sale also interestSales`,
   foreignLiabilitiesAtStart: `${OWNER}: foreignLiabilitiesAtStart and foreignLiabilitiesAtEnd; an empty object for no debts`,
   "stockBasis.loans": `${OWNER}: stockBasis.loans, one entry for each loan`,

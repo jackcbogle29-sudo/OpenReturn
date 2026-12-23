@@ -20,6 +20,7 @@ import { idFor } from "../ingest/ingestShared";
 import { recordedK1 } from "../ingest/recordedK1";
 import type { AtRiskInput, StockBasisInput } from "./k1BasisSchema";
 import {
+  correctedSalesOf,
   gainOf,
   recordSaleBoxes,
   saleFactsOf,
@@ -89,23 +90,23 @@ const valueOf = <T>(rows: ReadonlyArray<TaxFactRow>, key: string): T | undefined
 
 const notRecorded = (why: string) => new Error(`${why} Nothing was recorded.`);
 
-/* The recorded Form 1099-B sales that the owner's answers name. */
-const brokerSalesOf = (given: Pick<K1HoldingFactValue, "dispositionSaleKeys">) =>
-  given.dispositionSaleKeys ?? [];
+/* The recorded Form 1099-B sales that the call names. */
+const brokerKeysOf = ({ brokerSales = [] }: Pick<RecordK1HoldingInput, "brokerSales">) =>
+  brokerSales.map(({ saleKey }) => saleKey);
 
 /*
  * The sales the tool writes: this call's; none, when a Form 1099-B takes their
  * place or the owner takes "I sold it" back; undefined leaves them as they are.
  */
 function salesOf(
-  { entityId, year, interestSales }: RecordK1HoldingInput,
+  { entityId, year, interestSales, brokerSales = [] }: RecordK1HoldingInput,
   k1: K1FactValue,
   given: K1HoldingFactValue,
   before: K1HoldingFactValue | undefined,
 ): SaleRow[] | undefined {
   if (interestSales !== undefined) return saleRowsOf(entityId, k1, interestSales, year);
   const notSold = before?.disposedOfEntirely === true && given.disposedOfEntirely === false;
-  return notSold || brokerSalesOf(given).length > 0 ? [] : undefined;
+  return notSold || brokerSales.length > 0 ? [] : undefined;
 }
 
 /* The gain of the entire interest's sale, from the sales this call records or names. */
@@ -113,7 +114,7 @@ function gainFieldsOf(
   given: K1HoldingFactValue,
   holding: K1HoldingFactValue,
   sales: SaleRow[] | undefined,
-  rows: ReadonlyArray<TaxFactRow>,
+  corrected: ReadonlyArray<TaxFactRow>,
 ): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys"> {
   if (sales !== undefined && sales.length > 0) {
     if (holding.disposedOfEntirely === true) {
@@ -124,13 +125,11 @@ function gainFieldsOf(
       "interestSales needs disposedOfEntirely true (the whole interest) or partialDisposal (a part of the stock).",
     );
   }
-  const keys = brokerSalesOf(given);
-  if (keys.length > 0) {
-    const gain = recordedSaleGain(rows, keys);
-    if (gain !== undefined) return { gainOnDisposition: gain };
-    throw notRecorded(
-      `${keys.join(", ")}: a sale that is not recorded, or has no cost basis. Ingest the Form 1099-B first and copy its fact keys.`,
-    );
+  if (corrected.length > 0) {
+    const keys = corrected.map(({ key }) => key);
+    const gain = recordedSaleGain(corrected, keys);
+    if (gain !== undefined) return { gainOnDisposition: gain, dispositionSaleKeys: keys };
+    throw notRecorded(`${keys.join(", ")}: a sale in a foreign currency is not handled.`);
   }
   return sales === undefined
     ? {}
@@ -142,20 +141,23 @@ function factsOf(
   input: RecordK1HoldingInput,
   k1: { key: string; value: K1FactValue },
   rows: ReadonlyArray<TaxFactRow>,
+  corrected: ReadonlyArray<TaxFactRow>,
 ) {
-  const { year: _year, entityId, sourceNote: _note, interestSales: _sales, ...parts } = input;
+  const { year: _year, entityId, sourceNote: _note, ...answered } = input;
+  const { interestSales: _sales, brokerSales: _brokerSales, ...parts } = answered;
   const { stockBasis, atRisk, ...rest } = parts;
   const given = withTotals(rest);
   const holdingKey = makeK1HoldingFactKey(entityId);
   const before = valueOf<K1HoldingFactValue>(rows, holdingKey);
   const answers = mergeHolding(before, given);
   const sales = salesOf(input, k1.value, given, before);
-  const holding = { ...answers, ...gainFieldsOf(given, answers, sales, rows) };
+  const holding = { ...answers, ...gainFieldsOf(given, answers, sales, corrected) };
   const basisKey = makeStockBasisFactKey(k1.key);
   const atRiskKey = makeAtRiskFactKey(k1.key);
   const answersHolding = Object.keys(definedOnly(given)).length > 0 || sales !== undefined;
   const facts = [
-    ...(sales === undefined ? [] : saleFactsOf(sales, rows, brokerSalesOf(given))),
+    ...(sales === undefined ? [] : saleFactsOf(sales, rows, brokerKeysOf(input))),
+    ...corrected.map(({ key, category, value }) => ({ key, category, value })),
     ...(answersHolding ? [{ category: K1_CATEGORY, key: holdingKey, value: holding }] : []),
     ...(stockBasis === undefined
       ? []
@@ -206,10 +208,11 @@ export const recordK1Holding = createTool({
       makeStockBasisFactKey(k1.key),
       makeAtRiskFactKey(k1.key),
       ...saleKeysOf(entityId),
-      ...brokerSalesOf(input).flatMap((key) => [key, `${key}.reported_basis`]),
+      ...brokerKeysOf(input),
     ]);
-    const { facts, sales, holding } = factsOf(input, k1, rows);
     const ctx = { scope, userId, filingId, year, sourceNote };
+    const corrected = await correctedSalesOf(ctx, input.brokerSales ?? [], rows);
+    const { facts, sales, holding } = factsOf(input, k1, rows, corrected);
     if (facts.length > 0) {
       await recordFacts(
         scope,

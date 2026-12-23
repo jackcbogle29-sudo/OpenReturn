@@ -89,6 +89,19 @@ export const interestSale = z.object({
 });
 export type InterestSale = z.infer<typeof interestSale>;
 
+/* A sale of the interest that a Form 1099-B reported: the broker's row, and the basis it cannot know. */
+export const brokerSale = z.object({
+  saleKey: z
+    .string()
+    .describe(
+      "The fact key of the recorded sale (account.<account>.trades.<trade>). Ingest the Form 1099-B first and copy the key; never make one up",
+    ),
+  taxBasis: amount.describe(
+    "The owner's tax basis in what this sale sold, on the day of the sale: a partnership's sales schedule gives it, after the adjustments of all the years. Not the 1099-B's basis, which is what the interest cost, unless the user or the schedule says that they are the same",
+  ),
+});
+export type BrokerSale = z.infer<typeof brokerSale>;
+
 /* Form 6198 Part II, the simplified computation. */
 export const atRiskInput = z.object({
   adjustedBasisAtStart: amount.describe("The basis in the business at the start of the year"),

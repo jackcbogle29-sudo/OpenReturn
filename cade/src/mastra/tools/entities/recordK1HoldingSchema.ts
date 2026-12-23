@@ -9,7 +9,7 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { amountsOf, type Amounts } from "../core/amounts";
-import { atRiskInput, interestSale, stockBasisInput } from "./k1BasisSchema";
+import { atRiskInput, brokerSale, interestSale, stockBasisInput } from "./k1BasisSchema";
 
 /*
  * The input schema of record-k1-holding: the owner's answers about one K-1.
@@ -117,7 +117,8 @@ export const ADDED_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof K1HoldingFactValue>;
 type AddedField = (typeof ADDED_FIELDS)[number];
 
-export type HoldingAnswers = Omit<K1HoldingFactValue, AddedField> & {
+/* The tool writes the keys itself: brokerSales has them, each with its basis. */
+export type HoldingAnswers = Omit<K1HoldingFactValue, AddedField | "dispositionSaleKeys"> & {
   [K in AddedField]?: Amounts;
 };
 
@@ -256,13 +257,13 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .number()
     .optional()
     .describe(
-      "Pass 0 when the owner gave up the entire interest with no gain or loss. For a sale leave it out: the tool figures it from interestSales or dispositionSaleKeys",
+      "Pass 0 when the owner gave up the entire interest with no gain or loss. For a sale leave it out: the tool figures it from interestSales or brokerSales",
     ),
-  dispositionSaleKeys: z
-    .array(z.string())
+  paidOverTime: z
+    .boolean()
     .optional()
     .describe(
-      "Only when a Form 1099-B reported the sale of the entire interest: the fact keys of the recorded sales, one for each Form 8949 row (account.<account>.trades.<trade>). Ingest that form first and copy the keys; never make one up. With no Form 1099-B, use interestSales",
+      "The interest was sold, and part of the price is paid after 2025: a note, installments or an earn-out. False when all of it was paid in 2025",
     ),
   californiaCapitalGain: amountsOf(z.number())
     .optional()
@@ -313,6 +314,12 @@ export const recordK1HoldingInput = z.object({
     .optional()
     .describe(
       "The owner sold the interest, with disposedOfEntirely true, or a part of the stock, with partialDisposal, and no Form 1099-B reported it: one entry for each purchase, every entry again in a correction, an empty list to take them all back. The tool puts them on Form 8949 and figures the gain",
+    ),
+  brokerSales: z
+    .array(brokerSale)
+    .optional()
+    .describe(
+      "Only when a Form 1099-B reported the sale of the entire interest: every recorded sale of it, one for each Form 8949 row, with the owner's tax basis. The tool corrects the basis on Form 8949 and figures the gain. With no Form 1099-B, use interestSales",
     ),
   stockBasis: stockBasisInput
     .optional()

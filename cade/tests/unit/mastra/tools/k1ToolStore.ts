@@ -39,9 +39,11 @@ export const decisionsStub = {
   recordDecision: async (_scope: unknown, decision: AIDecisionRow) =>
     void store.decisions.unshift(decision),
   /* Only the engine's evaluation reads them: broken, the tools write and cannot read the questions. */
-  listDecisions: async () => {
+  listDecisions: async (_scope: unknown, { decisionKey }: { decisionKey?: string } = {}) => {
     if (store.broken) throw new Error("the database is away");
-    return store.decisions;
+    return store.decisions.filter(
+      (each) => decisionKey === undefined || each.decisionKey === decisionKey,
+    );
   },
 };
 export const filingsStub = {

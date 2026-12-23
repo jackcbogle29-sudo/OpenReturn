@@ -38,7 +38,27 @@ function saleUnknown(k1: K1Case): boolean {
   return gain !== 0 && roundDollars(k1.entity.dispositionSaleGain) !== gain;
 }
 
-export const SALE_RULES: ReadonlyArray<QuestionRule> = [
+/*
+ * The part of the price that is paid later. A missing answer is read as "no",
+ * and then all of the gain is this year's (k1Holding.ts paidOverTime). Stock and
+ * units of an established market have no installment method
+ * (usc-26-2025::sec::s453::k), and a loss is this year's in any case.
+ */
+function mayBePaidLater({ entity: { k1 }, holding }: K1Case): boolean {
+  const sold = holding.disposedOfEntirely === true || holding.partialDisposal !== undefined;
+  const isTraded = k1.form === "1065" && k1.publiclyTraded === true;
+  return (
+    sold &&
+    k1.form !== "1041" &&
+    !isTraded &&
+    holding.disposedToSpouse !== true &&
+    (holding.gainOnDisposition ?? 1) > 0 &&
+    holding.paidOverTime === undefined
+  );
+}
+
+/* Asked first: an interest that ended without a sale can be more than the return takes. */
+export const ENDED_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
     ["disposedOfEntirely"],
     (k1) => k1.holding.disposedOfEntirely === undefined && mayHaveEnded(k1),
@@ -48,6 +68,9 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
         : "The K-1 says that it is the final one, or that your share went down by a sale or an exchange. Did you sell your whole interest in 2025, to someone who is not a relative or a business of yours? If you sold only a part, or the partnership closed and paid you out, the answer is no.",
     { always: true, whenStopped: true },
   ),
+];
+
+export const SALE_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
     ["disposedToSpouse"],
     (k1) =>
@@ -57,10 +80,16 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
     "Did all of the stock go to your spouse, or to a former spouse because of a divorce?",
   ),
   ofHolding(
+    ["paidOverTime"],
+    mayBePaidLater,
+    "Were you paid the whole price in 2025, or does a part of it come later, such as a note, installments or an earn-out?",
+    { always: true },
+  ),
+  ofHolding(
     ["gainOnDisposition", "dispositionSaleKeys"],
     saleUnknown,
     (k1) =>
-      `About the sale: when did you buy the interest, when did you sell it, what were you paid${isPartner(k1) ? " (with your share of the partnership's debts that you no longer owe)" : ""}, and what was your tax basis in it on the day of the sale? If you bought it at different times, give each purchase apart. Did a broker send you a Form 1099-B for the sale?`,
+      `About the sale: when did you buy the interest, when did you sell it, what were you paid${isPartner(k1) ? " (with your share of the partnership's debts that you no longer owe)" : ""}, and what was your tax basis in it on the day of the sale? If you bought it at different times, give each purchase apart. Did a broker send you a Form 1099-B for the sale?${isPartner(k1) ? " Its basis is what you paid, and your tax basis changes each year: the sales schedule that comes with the K-1, or last year's basis worksheet with this year's K-1, gives it." : ""}`,
   ),
   ofHolding(
     ["partialDisposal"],
