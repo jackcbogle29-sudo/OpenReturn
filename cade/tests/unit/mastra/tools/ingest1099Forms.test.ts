@@ -1,5 +1,6 @@
 import { RequestContext } from "@mastra/core/request-context";
 import {
+  caScheduleCaAdditionKey,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeDividendFactKey,
@@ -33,7 +34,9 @@ vi.mock("../../../../src/mastra/db/taxFacts", () => ({
   listFacts: async (_scope: unknown, opts: { category?: string }) =>
     [...store].reverse().filter((row) => !opts.category || row.category === opts.category),
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
-    store.filter((row) => keys.includes(row.key)),
+    [...new Map(store.map((row) => [row.key, row])).values()].filter((row) =>
+      keys.includes(row.key),
+    ),
 }));
 
 vi.mock("../../../../src/mastra/tools/core/userContext", () => ({
@@ -90,6 +93,61 @@ describe("ingest-1099-div", () => {
     });
     const key = makeDividendFactKey("larchmont-international");
     expect(latest(key)).toEqual(await scenarioValue("galad", key));
+  });
+});
+
+/*
+ * California's answer is about all the tax-exempt interest (Schedule CA line 2
+ * column C), so a form with more of it, or less, makes the answer stale.
+ */
+describe("California's answer about tax-exempt interest, given before a form came in", () => {
+  const CALIFORNIA = caScheduleCaAdditionKey("2b");
+  const payer = { name: "Cobalt Direct", tin: "00-0000442" };
+  const answer = (value: unknown) =>
+    store.push(
+      toRow({
+        id: "ca",
+        userId: "u",
+        filingId: "f",
+        taxYear: 2025,
+        category: "state_local_tax",
+        key: CALIFORNIA,
+        value,
+      }),
+    );
+
+  it.each([
+    [ingest1099Int, { box1: 40, box8: 6000 }, { box8: 6100 }],
+    [ingest1099Int, { box8: 6000 }, { box8: 6000, box13: 200 }],
+    [ingest1099Div, { box1a: 100, box12: 9000 }, { box12: 0 }],
+  ])(
+    "is taken back and asked again, for a new form and a corrected one",
+    async (tool, ...forms) => {
+      for (const boxes of forms) {
+        answer(0);
+        expect((await run(tool, { payer, ...boxes })).askAgain).toEqual([CALIFORNIA]);
+        expect(latest(CALIFORNIA)).toBeNull();
+      }
+      expect(store.filter((row) => row.key === CALIFORNIA).at(-1)?.category).toBe(
+        "state_local_tax",
+      );
+    },
+  );
+
+  it("stands when the form has none, or is read again with the same amount", async () => {
+    await run(ingest1099Int, { payer, box8: 6000 });
+    answer(6000);
+    const unchanged = [
+      await run(ingest1099Int, { payer, box1: 12, box8: 6000 }),
+      await run(ingest1099Div, { payer, box1a: 100, box12: 0 }),
+    ];
+    expect(unchanged.map((result) => result.askAgain)).toEqual([undefined, undefined]);
+    expect(latest(CALIFORNIA)).toBe(6000);
+  });
+
+  it("is not recorded when no one gave it", async () => {
+    expect((await run(ingest1099Int, { payer, box8: 6000 })).askAgain).toBeUndefined();
+    expect(store.map((row) => row.key)).not.toContain(CALIFORNIA);
   });
 });
 

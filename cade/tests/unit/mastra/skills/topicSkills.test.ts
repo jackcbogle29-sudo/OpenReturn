@@ -85,6 +85,8 @@ describe("topic skills", () => {
     const lists = ["replaced", "otherBonds", "askAgain"];
     const { instructions } = form1099OidSkill.skill;
     expect(lists.filter((list) => !instructions.includes(`\`${list}\``))).toEqual([]);
+    // ingest-1099-int and ingest-1099-div return it too.
+    expect(brokerage1099Skill.skill.instructions).toContain("`askAgain`");
   });
 
   /*

@@ -11,7 +11,7 @@ import {
   type OidFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listFactsByKeys } from "../../db/taxFacts";
+import { listFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import {
   boxesNotOnChildFactField,
@@ -20,10 +20,12 @@ import {
   recordChildForms,
 } from "../entities/ingestChild1099";
 import {
+  askAgainField,
   recordIngestFact,
   slugify,
   statementContext,
   statementFields,
+  takeBackAnswers,
   type IngestCtx,
 } from "./ingestShared";
 import { uniqueTradeId } from "./ingestTrades";
@@ -98,7 +100,7 @@ async function bondsOnFile(ctx: IngestCtx, keyStart: string): Promise<Map<string
   );
 }
 
-/* The answers for the whole return that this bond is a part of. */
+/* The answers for the whole return that this bond is a part of (takeBackAnswers). */
 function answersAbout(form: OidFactValue): string[] {
   const oid = printedOid(form);
   if (oidKindOf(form) !== "exempt") return oid === 0 ? [] : [OID_AS_PRINTED_KEY];
@@ -106,21 +108,6 @@ function answersAbout(form: OidFactValue): string[] {
   // A bond with a box 2 is no private activity bond (AMT_KEYS.privateActivityBondOid).
   if (form.box2) return [california];
   return oid === 0 ? [] : [california, AMT_KEYS.privateActivityBondOid];
-}
-
-/*
- * Each of these answers is one for the whole return, so an answer given before a
- * bond came in, or changed, does not count it. The answer is taken back: its key
- * is pending again, and the return waits for it. A false "as printed" stands,
- * because each bond then has a question of its own.
- */
-async function takeBackAnswers(ctx: IngestCtx, keys: string[]): Promise<string[]> {
-  const given = (await listFactsByKeys(ctx.scope, ctx.year, [...new Set(keys)])).filter(
-    (row) => row.value !== null && row.value !== false,
-  );
-  const note = { ...ctx, sourceNote: "Taken back: a Form 1099-OID came in or changed after it" };
-  for (const row of given) await recordIngestFact(note, row.category, row.key, null);
-  return given.map((row) => row.key);
 }
 
 function refuseBadRows(bonds: Bond[], child: boolean): void {
@@ -177,12 +164,7 @@ export const ingest1099Oid = createTool({
       .describe(
         "The account's bonds from earlier calls that this call did not name: they still count. Take back one that is a bond of this call under another name, or is gone from a corrected form: pass it again with the same description and CUSIP and 0 in its OID box.",
       ),
-    askAgain: z
-      .array(z.string())
-      .optional()
-      .describe(
-        "Answers for the whole return that did not count these bonds. They are taken back, and `pendingFacts` lists them: ask each again, about all the bonds on file.",
-      ),
+    askAgain: askAgainField,
     boxesNotOnChildFact: boxesNotOnChildFactField,
   }),
   execute: async (input, context) => {
@@ -222,6 +204,7 @@ export const ingest1099Oid = createTool({
     }
     const askAgain = await takeBackAnswers(
       ctx,
+      "1099-OID",
       changed.flatMap(({ value, before }) => [
         ...answersAbout(value),
         // An amount answer also counted what a tax-exempt bond printed before.

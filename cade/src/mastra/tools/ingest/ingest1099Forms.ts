@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  caScheduleCaAdditionKey,
   makeDividendFactKey,
   makeInterestFactKey,
   makeMiscIncomeFactKey,
@@ -8,6 +9,7 @@ import {
   type MiscIncomeFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
+import { listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import {
   boxesNotOnChildFactField,
@@ -16,7 +18,14 @@ import {
   recordChildForms,
   type ChildForm,
 } from "../entities/ingestChild1099";
-import { recordIngestFact, statementContext, statementFields } from "./ingestShared";
+import {
+  askAgainField,
+  recordIngestFact,
+  statementContext,
+  statementFields,
+  takeBackAnswers,
+  type IngestCtx,
+} from "./ingestShared";
 
 /*
  * One call per form, not per statement: after a long trade list, local models
@@ -42,11 +51,14 @@ interface FormSpec<V> {
   description: string;
   /* Set for a form a child may receive: the tool then takes dependentSlug (ingestChild1099.ts). */
   child?: ChildForm;
+  /* The boxes of its tax-exempt interest, which California's answer about that interest counts. */
+  taxExemptBoxes?: Array<keyof V>;
 }
 
 const outputSchema = z.object({
   accountSlug: z.string(),
   factKey: z.string(),
+  askAgain: askAgainField,
   boxesNotOnChildFact: boxesNotOnChildFactField,
 });
 
@@ -62,6 +74,19 @@ export function formValueOf<V>(
     payerTin: input.payer.tin,
     ...Object.fromEntries(boxes),
   } as V;
+}
+
+/* California's answer (Schedule CA line 2 column C), taken back when the form changes the tax-exempt interest. */
+async function takeBackCaliforniaAnswer<V>(
+  ctx: IngestCtx,
+  { form, taxExemptBoxes = [] }: FormSpec<V>,
+  factKey: string,
+  value: V,
+): Promise<string[]> {
+  const [onFile] = await listFactsByKeys(ctx.scope, ctx.year, [factKey]);
+  const before = onFile?.value as V | undefined;
+  const changed = taxExemptBoxes.some((box) => (before?.[box] ?? 0) !== (value[box] ?? 0));
+  return changed ? takeBackAnswers(ctx, form, [caScheduleCaAdditionKey("2b")]) : [];
 }
 
 function formTool<V extends { payerName: string; payerTin?: string }>(spec: FormSpec<V>) {
@@ -85,8 +110,9 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
         return { accountSlug: slug, ...(await recordChildForms(ctx, dependentSlug, [form])) };
       }
       const factKey = spec.factKey(slug);
+      const askAgain = await takeBackCaliforniaAnswer(ctx, spec, factKey, value);
       await recordIngestFact(ctx, spec.category, factKey, value);
-      return { accountSlug: slug, factKey };
+      return { accountSlug: slug, factKey, ...(askAgain.length > 0 && { askAgain }) };
     },
   });
 }
@@ -97,6 +123,7 @@ export const ingest1099Int = formTool<InterestFactValue>({
   category: "investment_income",
   factKey: makeInterestFactKey,
   child: "1099-INT",
+  taxExemptBoxes: ["box8", "box13"],
   description:
     "Ingest one 1099-INT: a standalone form, or the 1099-INT section of a consolidated statement.",
   boxes: {
@@ -125,6 +152,7 @@ export const ingest1099Div = formTool<DividendFactValue>({
   category: "investment_income",
   factKey: makeDividendFactKey,
   child: "1099-DIV",
+  taxExemptBoxes: ["box12"],
   description:
     "Ingest one 1099-DIV: a standalone form, or the 1099-DIV section of a consolidated statement.",
   boxes: {

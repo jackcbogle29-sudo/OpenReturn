@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
-import { recordFact } from "../../db/taxFacts";
+import { listFactsByKeys, recordFact } from "../../db/taxFacts";
 import { requireUserContext } from "../core/userContext";
 
 export interface IngestCtx {
@@ -28,6 +28,33 @@ export async function recordIngestFact(
     sourceNote: ctx.sourceNote,
   });
 }
+
+/*
+ * An answer about all the documents of one kind, given before this one came in
+ * or changed, does not count it. The answer is taken back: it is recorded as
+ * null, so its key is pending again and the return waits for it. A false "as
+ * printed" (interest.oid_as_printed) stands, because each bond then has a
+ * question of its own. Returns the keys taken back.
+ */
+export async function takeBackAnswers(
+  ctx: IngestCtx,
+  form: string,
+  keys: string[],
+): Promise<string[]> {
+  const given = (await listFactsByKeys(ctx.scope, ctx.year, [...new Set(keys)])).filter(
+    (row) => row.value !== null && row.value !== false,
+  );
+  const note = { ...ctx, sourceNote: `Taken back: a Form ${form} came in or changed after it` };
+  for (const row of given) await recordIngestFact(note, row.category, row.key, null);
+  return given.map((row) => row.key);
+}
+
+export const askAgainField = z
+  .array(z.string())
+  .optional()
+  .describe(
+    "Answers that did not count this form. They are taken back, and `pendingFacts` lists them: ask each again, about all the forms on file.",
+  );
 
 export const AddressSchema = z.object({
   line1: z.string(),
