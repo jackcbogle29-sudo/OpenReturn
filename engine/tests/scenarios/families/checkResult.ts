@@ -7,6 +7,7 @@
 import { evaluateScenario, pendingInputs, yearOverYear } from "../../../src/index.js";
 import { catalog, FORMS } from "../../../src/registry.js";
 import type { Confirmed, FamilyScenario } from "./family.js";
+import { fileOfFact } from "./knownKeys.js";
 
 const CALCULATORS = ["taxcalc", "tenforty", "policyengine"];
 
@@ -24,6 +25,9 @@ export function evaluateBoth(scenario: FamilyScenario): { early: Evaluated; all:
 const filedForms = ({ forms }: Evaluated) =>
   [...forms.values()].filter(({ mustFile }) => mustFile.ok && mustFile.value);
 
+/* Without its total a return tests little, so no list excuses a blank one. */
+const TOTALS = ["form-1040.line.24", "form-540.line.64_total_tax"];
+
 /** The forms it files against the declared ones, and lines that are blank behind a gap of the engine. */
 export function filedProblems({ expected }: FamilyScenario, { all }: { all: Evaluated }): string[] {
   const { files, notConfirmed = [], engineErrors = {} } = expected;
@@ -33,7 +37,8 @@ export function filedProblems({ expected }: FamilyScenario, { all }: { all: Eval
   const gaps = new Map<string, { reason: string; lines: string[] }>();
   for (const { fieldId, result } of filed.flatMap(({ fields }) => fields)) {
     if (result.ok || !result.behindGap) continue;
-    if (notConfirmed.includes(fieldId) || fieldId in engineErrors) continue;
+    const isExcused = notConfirmed.includes(fieldId) || fieldId in engineErrors;
+    if (isExcused && !TOTALS.includes(fieldId)) continue;
     const { fieldId: root, reason } = result.behindGap;
     const { lines } = gaps.get(root) ?? { lines: [] };
     gaps.set(root, { reason, lines: [...lines, fieldId] });
@@ -45,24 +50,65 @@ export function filedProblems({ expected }: FamilyScenario, { all }: { all: Eval
     ...files
       .filter((formId) => !ids.includes(formId))
       .map((formId) => `expected.files has ${formId}, which the return does not file`),
-    ...[...gaps].map(
-      ([root, { reason, lines }]) =>
-        `blank for want of ${root}: ${lines.join(", ")}. ${reason} Give what it needs, or list the lines in notConfirmed`,
-    ),
+    ...[...gaps].map(([root, { reason, lines }]) => {
+      const total = lines.find((line) => TOTALS.includes(line));
+      const shown =
+        lines.length > 8
+          ? `${lines.slice(0, 8).join(", ")} and ${lines.length - 8} more`
+          : lines.join(", ");
+      const way = total
+        ? `The return has no ${total}: change what the story needs, and tell the lead`
+        : "Give what it needs, or list the lines in notConfirmed";
+      return `blank for want of ${root}: ${shown}. ${reason} ${way}`;
+    }),
   ];
+}
+
+/* How to give a fact that a line waits for. A fact that is there can still lack what the line reads. */
+function howToGive({ family, facts }: FamilyScenario, key: string): string {
+  const file = fileOfFact(key);
+  const where = file ? ` (src/facts/kinds/${file})` : "";
+  const isThere = facts.some((fact) => fact.key === key);
+  if (!isThere) return `is missing: add it to answers${where}`;
+  if (key.startsWith("dependent.")) {
+    return `has no answer for it: add it to \`answers\` of the person in \`dependents\`${where}`;
+  }
+  const isAnswer = [...family.answers, ...(family.answersWhenAsked ?? [])].some(
+    ([, other]) => other === key,
+  );
+  return isAnswer
+    ? `is in answers with a value that it cannot use, or without a part: see what it holds${where}`
+    : `is on a document without a part that it needs: give the part in the source${where}`;
+}
+
+/* The first line that waits for each fact, or its form: it says what the fact is for. */
+function waitingLines(evaluated: Evaluated): Map<string, string> {
+  const waiting = filedForms(evaluated).flatMap(({ formId, missingInputs, fields }) => [
+    ...fields.flatMap(({ fieldId, result }) =>
+      (result.ok ? [] : (result.missingFactKeys ?? [])).map((key) => [key, fieldId] as const),
+    ),
+    ...missingInputs.map((key) => [key, formId] as const),
+  ]);
+  return new Map(waiting.reverse());
 }
 
 /** What no answer, document or decision of the recipe gives. */
 export function pendingProblems(
-  { family }: FamilyScenario,
+  scenario: FamilyScenario,
   { early, all }: { early: Evaluated; all: Evaluated },
 ): string[] {
+  const { family } = scenario;
   /* A joint amount waits for this filer's share, which the check asks for. */
   const askedLater = (family.answersWhenAsked ?? []).map(([, key]) => key);
   const missing = (evaluated: Evaluated) => {
     const { pendingFacts, pendingDecisions, pendingAssumptions } = pendingInputs(evaluated);
+    const waiting = waitingLines(evaluated);
     return [
-      ...pendingFacts.map((key) => `the fact ${key} is missing: add it to answers`),
+      ...pendingFacts.map((key) => {
+        const line = waiting.get(key);
+        const reader = line ? `, which ${line} reads,` : "";
+        return `the fact ${key}${reader} ${howToGive(scenario, key)}`;
+      }),
       ...pendingDecisions.map((key) => `the decision ${key} is missing: add it to decisions`),
       ...pendingAssumptions.map((key) => `the engine assumes ${key}: add it to decisions`),
     ];
@@ -70,7 +116,7 @@ export function pendingProblems(
   const inTheEnd = missing(all);
   const before = missing(early)
     .filter((text) => !inTheEnd.includes(text))
-    .filter((text) => !askedLater.some((key) => text.startsWith(`the fact ${key} `)));
+    .filter((text) => !askedLater.some((key) => /^the fact ([^ ,]+)/.exec(text)?.[1] === key));
   return [...inTheEnd, ...before.map((text) => `before the late documents ${text}`)];
 }
 

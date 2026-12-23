@@ -32,10 +32,11 @@ const keysOf = (code: string): string[] =>
   );
 
 /* The engine's code, by its path from src. */
-const readCode = (folder: string): string[] =>
+const codeFiles = (folder: string): Array<[file: string, code: string]> =>
   (readdirSync(join(SRC, folder), { recursive: true }) as string[])
     .filter((file) => file.endsWith(".ts"))
-    .map((file) => readFileSync(join(SRC, folder, file), "utf8"));
+    .map((file) => [file, readFileSync(join(SRC, folder, file), "utf8")]);
+const readCode = (folder: string): string[] => codeFiles(folder).map(([, code]) => code);
 
 const matcher = (keys: string[]): RegExp =>
   new RegExp(
@@ -54,6 +55,14 @@ let known: RegExp | undefined;
 /** Whether a fact or a decision has the key: "use_tax.owed_amount", "decisions.scope.use_tax_zero_reason". */
 export const isKnownKey = (key: string): boolean =>
   (known ??= matcher([...factKeys(), ...readCode("").flatMap(keysOf)])).test(key);
+
+const COMMENTS = /\/\*[\s\S]*?\*\//g;
+
+/** The file of src/facts/kinds that says what a fact holds: "earnedIncomeCredit.ts". */
+export const fileOfFact = (key: string): string | undefined =>
+  codeFiles("facts/kinds").find(([, code]) =>
+    matcher(["no key", ...keysOf(code.replace(COMMENTS, ""))]).test(key),
+  )?.[0];
 
 const CATEGORY = /(?:_CATEGORY = |category === )"([a-z0-9_]+)"/g;
 let categories: Array<[keys: RegExp, category: string]> | undefined;

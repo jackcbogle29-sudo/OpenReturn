@@ -102,6 +102,44 @@ describe("the rules of a result find", () => {
     ]);
   });
 
+  it("a blank total, which no list excuses", () => {
+    const { all } = results;
+    const form = all.forms.get("form-1040")!;
+    const total = "form-1040.line.24";
+    const behindGap = { fieldId: "form-8962.0.line.3", reason: "Not asked for." };
+    const fields = form.fields.map((field) =>
+      field.fieldId === total
+        ? { ...field, result: { ok: false as const, reason: "-", behindGap } }
+        : field,
+    );
+    const forms = new Map(all.forms).set("form-1040", { ...form, fields });
+    const scenario = changed(({ expected: it }) => {
+      delete it.lines[total];
+      it.notConfirmed = [total];
+    });
+    expect(filedProblems(scenario, { all: { ...all, forms } }).join()).toMatch(
+      /The return has no form-1040.line.24: change what the story needs/,
+    );
+  });
+
+  it("an answer with a value that its line cannot use", () => {
+    const scenario = changed(({ family: it }) => {
+      it.filingStatus = "head_of_household";
+      it.dependents = [
+        { first: "Ana", last: "Tillbrook", relationship: "Daughter", dob: "03/02/2017" },
+      ];
+      const status = "filing_status.ca_hoh_marital_status";
+      it.answers.push(["filing_status", status, "never_married"]);
+    });
+    const problems = pendingProblems(scenario, evaluateBoth(scenario)).join("\n");
+    expect(problems).toMatch(
+      /ca_hoh_marital_status, which form-3532 reads, is in answers with a value that it cannot use, .*\(src\/facts\/kinds\/headOfHousehold.ts\)/,
+    );
+    expect(problems).toMatch(
+      /dependent.ana-tillbrook, .* has no answer for it: add it to `answers` of the person/,
+    );
+  });
+
   it("an answer that is missing, which keeps the check from asking", () => {
     const scenario = changed(({ family, lastYearCheck: it }) => {
       family.answers = family.answers.filter(([, key]) => key !== "use_tax.owed_amount");
@@ -109,7 +147,7 @@ describe("the rules of a result find", () => {
     });
     const without = evaluateBoth(scenario);
     expect(pendingProblems(scenario, without)).toEqual([
-      "the fact use_tax.owed_amount is missing: add it to answers",
+      "the fact use_tax.owed_amount, which form-540 reads, is missing: add it to answers",
       "the decision decisions.scope.use_tax_zero_reason is missing: add it to decisions",
     ]);
     expect(askedProblems(scenario, without)).toEqual([
