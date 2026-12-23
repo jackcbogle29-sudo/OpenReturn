@@ -57,6 +57,8 @@ export interface ForeignTaxInfo {
   k1GrossIncomeWaitsOn?: string[];
   /* Why line 4b cannot take a part of the interest expense on a Schedule K-3, once gross foreign income is above $5,000. */
   k3InterestGap?: string;
+  /* The K-1s' investment interest when line 4b takes all of it by the partnerships' gross income; undefined when it cannot. */
+  k3InvestmentInterest?: number;
   /* Why a foreign-currency 1099-INT or 1099-DIV fact cannot be converted (incomeInDollars.ts): the same lines are gaps. */
   currencyGap?: string;
   /*

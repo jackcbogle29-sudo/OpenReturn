@@ -156,8 +156,9 @@ describe("the taxes are not known", () => {
   });
 
   it("waits for the basis answer that a foreign tax needs", () => {
+    // The year's income does not cover the tax, so the basis at the start decides.
     const holding = { partnershipBasisAtStart: undefined };
-    const boxes = [interest, TAX];
+    const boxes = [{ box: "5", amount: 50 }, TAX];
     const { sources, waitsOn } = k1ForeignTax(routed({ boxes, holding, schedule: k3([ITALY]) }));
     expect([sources, waitsOn]).toEqual([[], [makeK1HoldingFactKey("0")]]);
   });
@@ -193,6 +194,15 @@ describe("line 3e and line 4b from the K-1s", () => {
     expect(k1GrossIncome(routed({ schedule: read }, { boxes: business }))).toMatchObject({
       k1GrossIncome: { unsupported: true, reason: expect.stringContaining("K-1 1 (partnership") },
     });
+  });
+
+  it("takes a trust's boxes 5 to 8 as they stand: a trust sends no schedule", () => {
+    const boxes = [
+      { box: "1", amount: 900 },
+      { box: "5", amount: 700 },
+      { box: "7", amount: 40 },
+    ];
+    expect(k1GrossIncome(routed({ form: "1041", boxes }))).toEqual({ k1GrossIncome: 740 });
   });
 
   /* Italy's 600 of the partnership's 2,000 of gross income, and 100 of interest expense. */

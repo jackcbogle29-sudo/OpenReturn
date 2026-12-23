@@ -63,6 +63,8 @@ export interface ForeignTaxSource {
   definitelyRelatedExpenses?: number;
   /* Line 4b above $5,000 of foreign income: this income's part of a partnership's interest expense (k3Sources.ts). */
   interestExpense?: number;
+  /* The same part of the partnership's investment interest, before Form 4952 limits it. */
+  investmentInterest?: number;
   /* A stated tax only: the income type, Part II (l) and (m)–(p), line 1b. */
   description?: string;
   datePaid?: string;

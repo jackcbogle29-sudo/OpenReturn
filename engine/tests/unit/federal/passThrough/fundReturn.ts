@@ -12,6 +12,7 @@ import {
   makeW2FactKey,
   type K1Box,
   type K1HoldingFactValue,
+  type PartnershipK1FactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
@@ -45,6 +46,8 @@ const OWNER: K1HoldingFactValue = {
 export interface FundCase {
   boxes: K1Box[];
   holding?: Partial<K1HoldingFactValue>;
+  /* Other fields of the partnership's K-1 fact, such as its Schedule K-3. */
+  k1?: Partial<PartnershipK1FactValue>;
   /* An S corporation's K-1 in place of the partnership's. */
   sCorporation?: boolean;
   wages?: number;
@@ -54,11 +57,11 @@ export interface FundCase {
   decisions?: Record<string, unknown>;
 }
 
-function k1Facts({ boxes, holding, sCorporation }: FundCase): TaxFactRow[] {
+function k1Facts({ boxes, holding, sCorporation, k1: more }: FundCase): TaxFactRow[] {
   const { form: _, partnerType: __, ...entity } = fundK1;
   const k1 = sCorporation
     ? { form: "1120-S", ...entity, allocationPercent: 1.5, boxes }
-    : { ...fundK1, boxes };
+    : { ...fundK1, ...more, boxes };
   const basis = sCorporation ? { stockBasisAtStart: 200000 } : {};
   return [
     fundFact(K1_CATEGORY, sCorporation ? S_CORPORATION_KEY : FUND_KEY, k1),
