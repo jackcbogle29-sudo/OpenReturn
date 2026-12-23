@@ -46,8 +46,8 @@ const READERS: Readonly<Record<string, readonly string[]>> = {
   [PRIOR_YEAR_KEYS.foreignTaxCarryoverGeneral]: FOREIGN_TAX_CREDIT,
   [QBI_LOSS_CARRYFORWARD_KEY]: QBI,
   [QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY]: QBI,
-  /* Schedule A line 5a deducts it as a state tax paid in 2025. */
-  [CA_PAYMENT_KEYS.priorYearOverpaymentApplied]: [...CALIFORNIA, "schedule-a"],
+  /* Form 540 2EZ has no line for it, so it rules that form out. Schedule A line 5a deducts it. */
+  [CA_PAYMENT_KEYS.priorYearOverpaymentApplied]: [...CALIFORNIA, "form-540-2ez", "schedule-a"],
   [CA_CAPITAL_LOSS_CARRYOVER_KEY]: CALIFORNIA,
   [INVESTMENT_INTEREST_KEYS.caDisallowedCarryover]: CALIFORNIA,
   [CA_NOL_KEYS.priorYearCarryovers]: CALIFORNIA,
