@@ -36,8 +36,8 @@ export interface SchedulePFilingInfo
    * Exemption Worksheet lines 7 to 10 apply.
    */
   childExemptionLimited?: boolean;
-  /** Part I line 13c waits: an installment sale in its spans of dates and no stated amount (installmentSales.ts). */
-  installmentSalesWaits?: boolean;
+  /** An adjustment of Part I waits for its stated amount: an installment sale's or a K-1's (statedInputs.ts). */
+  adjustmentsWait?: boolean;
   /** Part II line 22 waits: an answer the child's limit needs is missing. */
   childExemptionWaits?: boolean;
   /** Part III lines 12 to 14: the stated household credit answers (ca_household_credits.qualification). */

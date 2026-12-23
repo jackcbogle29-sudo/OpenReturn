@@ -27,7 +27,8 @@ import { ageGroup, answer, meetsAgeCondition } from "../../../federal/8615/resol
 import { filingStatusOf, num, text, type ResolverInputs } from "../../../resolverInputs.js";
 import { rentersRecordComplete } from "../540-2ez/rentersCredit.js";
 import type { SchedulePFilingInfo } from "./filingInfo.js";
-import { installmentSalesAnswer, installmentSalesWaits } from "./installmentSales.js";
+import { installmentSalesAnswer } from "./installmentSales.js";
+import { k1AdjustmentAnswers } from "./k1Adjustments.js";
 
 const ADJUSTMENT_NAMES = Object.keys(CA_AMT_ADJUSTMENT_KEYS) as CaAmtAdjustmentName[];
 
@@ -119,15 +120,22 @@ export function statedSchedulePInfo(inputs: ResolverInputs): Partial<SchedulePFi
     caHouseholdCredits: isCaHouseholdCredits(household) ? household : undefined,
     caRentersCreditRecord: rentersRecord(inputs),
     caRentersClaimable: rentersClaimable(inputs),
-    installmentSalesWaits: installmentSalesWaits(inputs),
+    adjustmentsWait: Object.values(adjustmentAnswers(inputs)).includes(undefined),
   };
 }
+
+/* The adjustments that something on the return makes necessary: an installment sale in its spans of dates, or a K-1. */
+const adjustmentAnswers = (inputs: ResolverInputs): Record<string, unknown> => ({
+  ...installmentSalesAnswer(inputs),
+  ...k1AdjustmentAnswers(inputs),
+});
 
 /*
  * The stated answers the lines that decide who files can wait on: the AMT NOL
  * carryover when the return carries a regular NOL (line 20, read against line
- * 16), the child's answers (line 22) and line 13c for an installment sale
- * in its spans of dates (installmentSales.ts).
+ * 16), the child's answers (line 22), line 13c for an installment sale in its
+ * spans of dates (installmentSales.ts) and the lines of a California Schedule K-1
+ * (k1Adjustments.ts).
  */
 export function amtAnswersRequired(inputs: ResolverInputs): Record<string, unknown> {
   return {
@@ -135,7 +143,7 @@ export function amtAnswersRequired(inputs: ResolverInputs): Record<string, unkno
       ? { [CA_AMT_KEYS.nolCarryover]: num(inputs, CA_AMT_KEYS.nolCarryover) }
       : {}),
     ...childExemptionAnswers(inputs),
-    ...installmentSalesAnswer(inputs),
+    ...adjustmentAnswers(inputs),
   };
 }
 

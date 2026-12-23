@@ -66,6 +66,10 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     item: "Other income in 1065 box 11 codes D, F, I to K, P, Q and S or 1120-S box 10 codes D to G, I to K and S, and a net casualty loss (code B)",
   },
   {
+    item: "A loss of ordinary income from investments that the statement names, such as a foreign currency (section 988) loss (1065 box 11 codes A and ZZ, 1120-S box 10 codes A and ZZ)",
+    say: "The IRS instructions give no line for this loss. A CPA must place it.",
+  },
+  {
     item: "Other deductions in 1065 box 13 codes J, N to P, R, S and V to AD, or 1120-S box 12 codes J, M, O and W to AC",
   },
   {

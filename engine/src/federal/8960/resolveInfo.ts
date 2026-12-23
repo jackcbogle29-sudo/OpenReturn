@@ -12,6 +12,7 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import { k1KeysWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
+import type { Route } from "../passThrough/routes.js";
 import { resolveScheduleAInfo } from "../schedule-a/resolveInfo.js";
 import { resolveScheduleEInfo } from "../schedule-e/resolveInfo.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
@@ -70,20 +71,23 @@ function form8960Resolution(inputs: ResolverInputs) {
 }
 
 /*
- * What an itemizer states: the taxes of line 9b, and for line 10 the part of a
- * K-1's deductions on Schedule A line 16 that belongs to net investment income:
- * an expense of a partnership or an S corporation that line 16 lists, and a
- * trust's estate tax deduction (box 10), "Deductions for estate and generation-skipping taxes
- * allowed by section 691(c) that are allocable to net investment income"
- * (cfr-26-2025::sec::s1.1411-4::f-3-v).
+ * The part of a K-1's deductions that belongs to net investment income, which the
+ * owner states for line 10:
+ * - on Schedule A line 16, for an itemizer: an expense of a partnership or an S
+ *   corporation that the line lists, and a trust's estate tax deduction (box 10),
+ *   "Deductions for estate and generation-skipping taxes allowed by section
+ *   691(c) that are allocable to net investment income"
+ *   (cfr-26-2025::sec::s1.1411-4::f-3-v);
+ * - on Schedule 1 line 24k, an ended trust's excess deductions (box 11 code A):
+ *   those over its investment income are the beneficiary's (::g-4-iii). Code B needs no
+ *   answer here: its taxes are line 9b's, and home mortgage interest is no
+ *   deduction of ::f-3.
  */
-function itemizerAnswers(inputs: ResolverInputs, allocableTax: number | undefined): string[] {
+function line10Answer(inputs: ResolverInputs, itemizes: boolean): string[] {
   const key = NET_INVESTMENT_INCOME_KEYS.additionalModifications;
-  const onLine16 = k1KeysWithRoute(inputs, "schedule_a_line_16").length > 0;
-  return missingInputs({
-    [ALLOCABLE_TAX_KEY]: allocableTax,
-    ...(onLine16 ? { [key]: num(inputs, key) } : {}),
-  });
+  const used = (route: Route) => k1KeysWithRoute(inputs, route).length > 0;
+  const asked = (itemizes && used("schedule_a_line_16")) || used("schedule_1_line_24k");
+  return asked ? missingInputs({ [key]: num(inputs, key) }) : [];
 }
 
 export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
@@ -102,7 +106,9 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     mustFile: { "form-8960": resolution },
     missingInputs: {
       "form-8960": [
-        ...(files && itemizes ? itemizerAnswers(inputs, allocableTax) : []),
+        // Line 9b: what an itemizer states of the taxes on Schedule A.
+        ...(files && itemizes ? missingInputs({ [ALLOCABLE_TAX_KEY]: allocableTax }) : []),
+        ...(files ? line10Answer(inputs, itemizes) : []),
         ...openAnswers,
         ...(files ? onOtherForms.waitsOn : []),
         ...(files ? statedAnswersMissing(inputs, stated) : []),
@@ -118,7 +124,7 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     ],
     rentalProperties,
     stateLocalTaxAllocableToInvestmentIncome: allocableTax,
-    // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by itemizerAnswers.
+    // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by line10Answer.
     additionalModifications: num(inputs, NET_INVESTMENT_INCOME_KEYS.additionalModifications),
     passThroughBusiness: receivedOnReturn(inputs, "schedule_e_part_ii"),
     k1OtherFormIncome: onOtherForms,

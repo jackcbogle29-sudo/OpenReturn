@@ -5,11 +5,17 @@
  * passThrough/README.md, "California takes its own amounts").
  */
 
-import type { K1Form, K1HoldingFactValue } from "../facts/index.js";
+import {
+  CA_AMT_ADJUSTMENT_KEYS,
+  type CaAmtAdjustmentName,
+  type K1Form,
+  type K1HoldingFactValue,
+} from "../facts/index.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
+import { californiaAmtLine } from "../state/ca/schedule-p/k1Adjustments.js";
 import { entityWord, holdingKeyOf, listed, type K1Case, type QuestionRule } from "./rule.js";
 
 const PAPER: Readonly<Record<K1Form, string>> = {
@@ -120,3 +126,51 @@ export const californiaRule = (k1: K1Case): QuestionRule[] => {
     },
   ];
 };
+
+/*
+ * California's own minimum tax (Schedule P (540) and (540NR) Part I; state/ca/schedule-p/k1Adjustments.ts):
+ * a line of the whole return, so each one is asked once with the total of every K-1.
+ */
+const ofAmtLine = (line: CaAmtAdjustmentName, text: string): QuestionRule => ({
+  fields: ["whole_fact"],
+  factKey: () => CA_AMT_ADJUSTMENT_KEYS[line],
+  open: (k1) =>
+    k1.entity.items.some((item) => californiaAmtLine(k1.entity, item) === line) &&
+    // Whether the owner works in the business decides the line: that comes first.
+    !(k1.holding.materiallyParticipated === undefined && k1.waits(holdingKeyOf(k1))),
+  text,
+});
+
+/* ca-540-sched-p-inst-2025::sec::g-alternative-minimum-taxable-income-amti-exclusion::b01 to ::b04. */
+const ofBusinesses = (line: CaAmtAdjustmentName, places: string, which: string) =>
+  ofAmtLine(
+    line,
+    `California has a minimum tax of its own, and an owner of small businesses leaves this part out. Is your share of the 2025 sales of all your businesses, with every partnership and S corporation, under $1 million in total? Then the answer is 0. If not, what does column (d) of the California Schedule K-1 say on ${places}? Give the total for ${which}, with any such amount of your own; a blank is 0.`,
+  );
+
+export const CALIFORNIA_AMT_RULES: ReadonlyArray<QuestionRule> = [
+  ofAmtLine(
+    "estateOrTrustBeneficiary",
+    "The K-1 has an amount for the minimum tax, and California counts its own. What does the California Schedule K-1 (Form 541) say on line 12a, column (d)? Give the total of every trust and estate; a blank is 0.",
+  ),
+  ofBusinesses(
+    "postDepreciation",
+    "line 17a (Form 565 or 568) or line 15a (Form 100S)",
+    "every business you work in",
+  ),
+  ofBusinesses(
+    "adjustedGainOrLoss",
+    "line 17b (Form 565 or 568) or line 15b (Form 100S)",
+    "every K-1",
+  ),
+  ofBusinesses(
+    "depletion",
+    "line 17c (Form 565 or 568) or line 15c (Form 100S)",
+    "every business you work in",
+  ),
+  ofBusinesses(
+    "passiveActivities",
+    "lines 17a and 17c (Form 565 or 568) or lines 15a and 15c (Form 100S)",
+    "every business you do not work in",
+  ),
+];

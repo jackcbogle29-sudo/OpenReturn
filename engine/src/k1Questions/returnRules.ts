@@ -6,7 +6,6 @@
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
   BUSINESS_LOSS_LIMIT_KEYS,
-  CA_AMT_ADJUSTMENT_KEYS,
   CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
@@ -169,8 +168,14 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofReturn(
     NET_INVESTMENT_INCOME_KEYS.additionalModifications,
-    (k1) => has(k1, "estate_tax_deduction", "listed_itemized_deduction"),
-    "Your itemized deductions have an amount from a K-1: the estate tax deduction in box 10 of a trust's or an estate's K-1, or an expense that a fund's statement lists, such as bond premium. Over all of your K-1s, how much of these amounts is for investment income, such as interest or dividends? The statements say. 0 if none.",
+    (k1) =>
+      has(
+        k1,
+        "estate_tax_deduction",
+        "section_67e_termination_deduction",
+        "listed_itemized_deduction",
+      ),
+    "Your deductions have an amount from a K-1: the estate tax deduction in box 10 or the excess deductions in box 11 code A of a trust's or an estate's K-1, or an expense that a fund's statement lists, such as bond premium. Over all of your K-1s, how much of these amounts is for investment income, such as interest or dividends? The statements or the trustee say. Leave out what box 14 code H of a trust's K-1 already counts; 0 if none.",
   ),
   ofReturn(
     NET_INVESTMENT_INCOME_KEYS.partnershipDispositionAdjustment,
@@ -191,16 +196,6 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
       has(k1, "net_short_term_capital_gain", "net_long_term_capital_gain") &&
       k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
     "Your business losses are above the yearly limit, and a gain that comes from a business makes room for more of them. Did any of your capital gains or losses of 2025 come from something that a business owned or used, such as goodwill, and not from investments? How much in total, a loss as a negative amount? 0 if none.",
-    { always: true },
-  ),
-  ofReturn(
-    CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary,
-    (k1) =>
-      k1.california &&
-      isTrust(k1) &&
-      has(k1, "amt_item") &&
-      k1.valueOf(CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary) === undefined,
-    "This K-1 has an alternative minimum tax item, and California has its own amount for it. What is on line 12a, column (d), of the California Schedule K-1 (Form 541)? Over all of your trusts and estates; 0 if the line is blank.",
     { always: true },
   ),
   ofReturn(

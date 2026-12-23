@@ -15,7 +15,7 @@ import {
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
   BUSINESS_LOSS_LIMIT_KEYS,
-  CA_AMT_ADJUSTMENT_KEYS,
+  CA_AMT_ADJUSTMENT_CATEGORY,
   CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
@@ -110,10 +110,10 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   ],
   [CA_RETURN_AMOUNT_KEYS.withholding592B, "estimated_payments", "the amount"],
   [CALIFORNIA_AMOUNTS, "state_local_tax", "the amount"],
-  [CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary, "other", "the amount"],
   [makeK1RentalTradeOrBusinessKey(""), "other", "true or false"],
   [BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, "other", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
+  ["ca_amt.adjustment.", CA_AMT_ADJUSTMENT_CATEGORY, "the amount, 0 for none"],
   [
     BUSINESS_INTEREST_LIMIT_KEY,
     "other",
