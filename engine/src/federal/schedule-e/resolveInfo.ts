@@ -21,6 +21,7 @@ import { passThroughEntitiesOnReturn } from "../passThrough/items.js";
 import type { LimitContext } from "../passThrough/limits.js";
 import { limitContextOf } from "../passThrough/receipts.js";
 import { itemsWithRoute, routeEntities } from "../passThrough/routing.js";
+import { salesOfRentalsToAsk } from "../rentals/entireSale.js";
 import {
   booleanFact,
   isPassiveActivity,
@@ -279,6 +280,9 @@ export function resolveScheduleEInfo(inputs: ResolverInputs): ScheduleEFilingInf
           ).map((key) => [key, undefined]),
         ),
         ...Object.fromEntries(miscOpen.map((key) => [key, undefined])),
+        ...Object.fromEntries(
+          salesOfRentalsToAsk(inputs.facts, properties).map((key) => [key, undefined]),
+        ),
         ...Object.fromEntries(passThroughOpenKeys(inputs).map((key) => [key, undefined])),
         ...Object.fromEntries(
           remics.filter((remic) => remic.missing.length > 0).map((remic) => [remic.key, undefined]),

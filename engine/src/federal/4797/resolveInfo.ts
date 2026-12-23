@@ -24,6 +24,7 @@ import { form4797Receipt, type Form4797Receipt } from "../8824/receivers.js";
 import { resolve8824Info } from "../8824/resolveInfo.js";
 import { qofSection1231GapOf } from "../8997/resolveInfo.js";
 import { describeItem, entityTitle, passThroughEntitiesOnReturn } from "../passThrough/items.js";
+import { rentalsWithOpenDisposal } from "../rentals/entireSale.js";
 import { booleanFact, isPassiveActivity, spousePropertiesOnReturn } from "../rentals/passive.js";
 import {
   NO_ACTIVITY,
@@ -212,9 +213,11 @@ export function reportedProceeds(
   sales: BusinessPropertySaleFact[],
   forms: Map<string, Form1099SFactValue>,
 ) {
-  const named = new Set(sales.flatMap((sale) => sale.value.form1099SKey ?? []));
+  const named = new Set(
+    sales.flatMap(({ value }) => [value.form1099SKey, value.secondForm1099SKey]),
+  );
   return [...named].flatMap((key) => {
-    const form = forms.get(key);
+    const form = forms.get(key ?? "");
     return form === undefined ? [] : [form.box2];
   });
 }
@@ -488,7 +491,11 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const { activities, unanswered: unansweredSales } = saleActivities(inputs, joint, sales.sales);
   const exchanges = exchangeActivities(inputs, joint, receipt);
   const unanswered = [...unansweredSales, ...exchanges.unanswered];
-  const asks = { "form-4797": unanswered };
+  const openDisposals = rentalsWithOpenDisposal(
+    inputs.facts,
+    rentalsOnReturn(inputs.facts, joint).properties,
+  );
+  const asks = { "form-4797": [...unanswered, ...openDisposals] };
   const waiting = unanswered.length > 0;
   const malformed = [...sales.malformedKeys, ...recaptures.malformedKeys];
   const forms = getForm1099SFacts(inputs.facts);
@@ -563,7 +570,7 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     form4797Section1250: section1250Properties(placed),
     missingInputs: {
       "form-4797": [
-        ...unanswered,
+        ...asks["form-4797"],
         ...atRisk.waitsOn,
         ...(asksLine8 ? [SECTION_1231_KEYS.nonrecapturedLosses] : []),
       ],
