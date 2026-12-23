@@ -233,13 +233,13 @@ const answers: { [K in keyof K1HoldingFactValue]-?: z.ZodType<K1HoldingFactValue
     .number()
     .optional()
     .describe(
-      "The gain on the sale of the entire interest, signed: a loss is negative. Only when the owner sold the whole interest in a partnership this year",
+      "The gain on the sale of the entire interest, signed: a loss is negative; 0 when there is none. Ask when the owner gave up the whole interest in a partnership, or all of the stock of an S corporation (not to a spouse), this year",
     ),
-  dispositionSaleKey: z
-    .string()
+  dispositionSaleKeys: z
+    .array(z.string())
     .optional()
     .describe(
-      "The fact key of the recorded sale behind gainOnDisposition, the Form 8949 row (account.<account>.trades.<trade>). Record the sale first and copy its key; never make one up. Not needed when the gain is 0",
+      "The fact keys of the recorded sales behind gainOnDisposition, one for each Form 8949 row (account.<account>.trades.<trade>); more than one when the interest was bought at different times. Together they must add up to gainOnDisposition. Record the sales first and copy their keys; never make one up. Not needed when the gain is 0",
     ),
   californiaCapitalGain: z
     .number()

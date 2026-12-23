@@ -306,16 +306,20 @@ export interface K1HoldingFactValue {
    * The gain (a loss negative) on that disposition, as the owner reports it on
    * Form 8949: it decides whether the activity has an overall gain or loss
    * (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
-   * Asked for a partnership K-1 when disposedOfEntirely is true.
+   * Asked when disposedOfEntirely is true: of a partner always, of an S
+   * corporation shareholder unless the stock went to a spouse. 0 when there is none.
    */
   gainOnDisposition?: number;
   /*
-   * The fact key of the recorded sale behind that gain, the Form 8949 row that
-   * puts it on the return (account.<account>.trades.<trade>, trade.ts):
-   * gainOnDisposition decides only what the loss limits release. Asked when
-   * gainOnDisposition is a gain or a loss; with 0 there is no row to name.
+   * The fact keys of the recorded sales behind that gain, the Form 8949 rows
+   * that put it on the return (account.<account>.trades.<trade>, trade.ts):
+   * gainOnDisposition decides only what the loss limits release, and the K-1
+   * waits until these rows add up to it. More than one when the owner bought
+   * the interest at different times (a divided holding period,
+   * cfr-26-2025::sec::s1.1223-3::a). Asked when gainOnDisposition is a gain or
+   * a loss; with 0 there is no row to name.
    */
-  dispositionSaleKey?: string;
+  dispositionSaleKeys?: string[];
   /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
@@ -408,8 +412,9 @@ const isOptionalSigned = (value: unknown): boolean =>
 const isOptionalBoolean = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
-const isOptionalFactKey = (value: unknown): boolean =>
-  value === undefined || (typeof value === "string" && value.length > 0);
+const isOptionalFactKeys = (value: unknown): boolean =>
+  value === undefined ||
+  (Array.isArray(value) && value.every((key) => typeof key === "string" && key.length > 0));
 
 const AMOUNT_FIELDS = [
   "stockBasisAtStart",
@@ -515,7 +520,7 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     (value.owner === undefined || value.owner === "taxpayer" || value.owner === "spouse") &&
     AMOUNT_FIELDS.every((field) => isOptionalAmount(value[field])) &&
     SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
-    isOptionalFactKey(value.dispositionSaleKey) &&
+    isOptionalFactKeys(value.dispositionSaleKeys) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.netIncomeSource === undefined ||

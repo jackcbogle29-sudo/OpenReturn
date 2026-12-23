@@ -44,6 +44,7 @@ import {
   readStockBasisFacts,
   type StockBasisAnswers,
 } from "../../facts/kinds/stockBasisAnswers.js";
+import { recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
 import { FOREIGN_PARTNERSHIP_BOXES } from "./foreignPartnershipBoxes.js";
@@ -156,6 +157,8 @@ export interface PassThroughEntity {
   propertyDistributions?: PropertyDistributionFact[];
   /* An S corporation shareholder's Form 7203 answers (the fact stock_basis.<key>); absent means none. */
   stockBasis?: StockBasisAnswers;
+  /* The gain or loss of the recorded sales the holding names (dispositionSaleKeys); absent while one is missing. */
+  dispositionSaleGain?: number;
 }
 
 type CarriedBasisItem = {
@@ -414,6 +417,7 @@ export function passThroughEntitiesOnReturn(
       reportedDifferently: reported.others > 0 ? reported.others : undefined,
       propertyDistributions: distributions.filter((fact) => fact.value.k1Key === key),
       stockBasis: stockBasis.get(makeStockBasisFactKey(key)),
+      dispositionSaleGain: recordedSaleGain(facts, holding?.dispositionSaleKeys),
     };
   });
   const offReturn = (entity: PassThroughEntity) => !joint && entity.holding?.owner === "spouse";

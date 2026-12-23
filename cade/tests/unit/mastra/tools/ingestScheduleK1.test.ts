@@ -185,7 +185,7 @@ describe("record-k1-holding", () => {
     const holding = {
       disposedOfEntirely: true,
       gainOnDisposition: 50000,
-      dispositionSaleKey: "account.private.trades.amador-interest",
+      dispositionSaleKeys: ["account.private.trades.amador-interest"],
       carriedLosses: {
         passive: 900,
         passiveByItem: { ordinaryBusinessLoss: 200, netRentalRealEstateLoss: 700 },

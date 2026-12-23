@@ -22,6 +22,7 @@ import { basisItems, figureBasis, isPartIIIItem, withAmount, type BasisFigures }
 import type { OtherBusinessLosses } from "./excessBusinessLoss.js";
 import type { OtherPassiveActivities } from "./form8582Rows.js";
 import { hasCarriedBasisLoss, type PassThroughEntity, type PassThroughItem } from "./items.js";
+import { openFactsOf } from "./openFacts.js";
 import {
   endsInLiquidation,
   figurePartnerBasis,
@@ -218,16 +219,24 @@ const NO_CARRY = (): Carried => ({ basis: [], atRisk: [], passive: [], excessBus
 
 /*
  * Runs the stages in order (all of them unless told otherwise); an entity that
- * waits or is unsupported leaves the pipeline there.
+ * waits or is unsupported leaves the pipeline there. A K-1 with an open fact
+ * (openFacts.ts) waits before the first stage: no limit reads a missing amount as 0.
  */
 export function applyLossLimits(
   entities: ReadonlyArray<PassThroughEntity>,
   context: LimitContext,
   stages: ReadonlyArray<readonly [LimitName, LimitStage]> = LIMIT_STAGES,
 ): LimitedEntity[] {
-  const stopped = new Map<string, LimitedEntity>();
+  const open = entities
+    .map((entity) => ({ entity, factKeys: openFactsOf(entity) }))
+    .filter(({ factKeys }) => factKeys.length > 0);
+  const stopped = new Map<string, LimitedEntity>(
+    open.map(({ entity, factKeys }) => [entity.key, { entity, kind: "waiting", factKeys }]),
+  );
   const carried = new Map(entities.map((entity) => [entity.key, NO_CARRY()]));
-  let current: EntityItems[] = entities.map((entity) => ({ entity, items: entity.items }));
+  let current: EntityItems[] = entities
+    .filter((entity) => !stopped.has(entity.key))
+    .map((entity) => ({ entity, items: entity.items }));
   for (const [name, stage] of stages) {
     const outcomes = stage(current, context);
     current = current.flatMap(({ entity }) => {

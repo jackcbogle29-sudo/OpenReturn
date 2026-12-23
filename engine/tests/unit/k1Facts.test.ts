@@ -135,7 +135,7 @@ describe("reading K-1 and holding facts", () => {
   it("reads the sale and the California amounts of a holding, and refuses a wrong type", () => {
     const value = {
       gainOnDisposition: -4000,
-      dispositionSaleKey: "account.private.trades.oak-interest",
+      dispositionSaleKeys: ["account.private.trades.oak-interest"],
       californiaInterestAdjustment: -400,
       californiaTaxExemptInterestAdjustment: 1200,
       californiaDividendAdjustment: 0,
@@ -144,8 +144,8 @@ describe("reading K-1 and holding facts", () => {
       readK1HoldingFacts([{ key: "k1.holding.oak", category: "k1", value: holding }]);
     expect(read(value).holdings.get("k1.holding.oak")).toEqual(value);
     for (const wrong of [
-      { dispositionSaleKey: "" },
-      { dispositionSaleKey: 7 },
+      { dispositionSaleKeys: [""] },
+      { dispositionSaleKeys: "account.private.trades.oak-interest" },
       { californiaInterestAdjustment: "-400" },
       { californiaTaxExemptInterestAdjustment: -1200 },
       { californiaDividendAdjustment: true },

@@ -46,13 +46,12 @@ const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
   "other_deduction",
 ];
 
-const hasAmount = (item: PassThroughItem) => (item.amount ?? 0) !== 0;
 const carriedPassive = (entity: PassThroughEntity) =>
   (entity.holding?.carriedLosses?.passive ?? 0) > 0;
 
-/* A business or rental item that is or may be passive for this owner. */
+/* A business or rental item that is or may be passive for this owner; one with no amount yet (STMT) counts. */
 function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
-  if (!hasAmount(item)) return false;
+  if (item.amount === 0) return false;
   if (RENTAL_TYPES.includes(item.type)) return true;
   if (!BUSINESS_TYPES.includes(item.type)) return false;
   return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
