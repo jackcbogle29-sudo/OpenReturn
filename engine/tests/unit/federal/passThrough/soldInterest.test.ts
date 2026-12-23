@@ -218,3 +218,40 @@ describe("a sale that is paid for over time", () => {
     expect(agi(paid)).toBe(950000);
   });
 });
+
+describe("a partnership that closed and paid out in money", () => {
+  /* Basis 27,900 at the start, 100 of interest and 2,000 of gain: 30,000 before the payout. */
+  const closed = (paid: number, holding: K1HoldingFactValue = {}, box1 = 0) =>
+    evaluateK1s(
+      limitedPartner(
+        [
+          { box: "1", amount: box1 },
+          { box: "5", amount: 100 },
+          { box: "9a", amount: 2000 },
+          { box: "19", code: "A", amount: paid },
+        ],
+        { disposedOfEntirely: false, partnershipBasisAtStart: 27900, ...holding },
+        { finalK1: true },
+      ),
+    );
+  const LINE_41 = "1.line.41_total_income_or_loss";
+
+  it("leaves nothing to report when the money is the basis", () => {
+    // 400,000 + 100 + 2,000.
+    expect(agi(closed(30000))).toBe(402100);
+  });
+
+  it("names the loss or the gain that is left, and still sends the interest", () => {
+    const loss = closed(25000);
+    expect(loss.gapOf("schedule-e", LINE_41)).toMatch(/\$5000 of your basis is left/);
+    expect(loss.value("form-1040", "line.2b")).toBe(100);
+    expect(closed(31000).gapOf("schedule-e", LINE_41)).toMatch(/\$1000 above basis is a gain/);
+  });
+
+  it("asks for the basis, and stops with a passive loss", () => {
+    const open = closed(30000, { partnershipBasisAtStart: undefined });
+    expect(open.pending.pendingFacts).toContain(LP_HOLDING_KEY);
+    expect(open.gapOf("schedule-e", LINE_41)).toBeUndefined();
+    expect(closed(29000, {}, -1000).gapOf("schedule-e", LINE_41)).toMatch(/a final K-1 with no/);
+  });
+});

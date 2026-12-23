@@ -18,6 +18,7 @@
 import { isPartnerK1, isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import type { FilingStatus } from "../../values.js";
 import type { PassiveRentals } from "../8582/rentalRows.js";
+import { activityTypeOf } from "./activityType.js";
 import { activityLosses, atRiskLimit, needsForm6198 } from "./atRisk.js";
 import { basisItems, figureBasis, isPartIIIItem, withAmount, type BasisFigures } from "./basis.js";
 import type { OtherBusinessLosses } from "./excessBusinessLoss.js";
@@ -33,7 +34,7 @@ import {
   partnerBasisItems,
 } from "./partnerBasis.js";
 import { passiveLimit } from "./passive.js";
-import { saleBasisDifference } from "./saleBasis.js";
+import { BASIS_ROUNDING, saleBasisDifference } from "./saleBasis.js";
 import { passAll, perEntity, unsupportedFor } from "./stageHelpers.js";
 
 /* What a stage may read besides the items. */
@@ -133,8 +134,9 @@ function partnershipBasis(entity: PassThroughEntity, items: PassThroughItem[]): 
  * A partnership interest that ended this year: a sale of the entire interest
  * (the holding's disposedOfEntirely, irs-8582-inst-2025::sec::former-passive-activities::b02)
  * goes through the worksheet like any year, and so does a liquidating
- * distribution of property, whose basis Form 7217 figures (federal/7217); a
- * partial sale (item J) or a final K-1 the holding does not explain is not modeled.
+ * distribution of property, whose basis Form 7217 figures (federal/7217), and a
+ * partnership that closed and paid out in money (endedInMoney); a partial sale (item J)
+ * or a final K-1 the holding does not explain is not modeled.
  */
 function partnershipEnded(entity: PassThroughEntity): string | undefined {
   const k1 = entity.k1;
@@ -143,10 +145,30 @@ function partnershipEnded(entity: PassThroughEntity): string | undefined {
   if (k1.decreasedBySale === true || k1.decreasedByExchange === true) {
     return "the interest decreased by a sale or exchange (item J): a partial sale needs the basis of the part sold and the gain on it, which are not modeled.";
   }
-  if (endsInLiquidation(entity)) return undefined;
-  return k1.finalK1 === true
-    ? "a final K-1 with no disposition of the entire interest recorded (a liquidation or the end of the partnership) needs the basis at that point, which is not modeled."
-    : undefined;
+  if (k1.finalK1 !== true || endsInLiquidation(entity)) return undefined;
+  if (endedInMoney(entity)) {
+    const basis = figurePartnerBasis(entity);
+    const left = basis.kind === "figured" ? basis.figures.lines.line18 : 0;
+    if (left <= BASIS_ROUNDING) return undefined;
+    return `the partnership ended, and $${left} of your basis is left after what it paid you: a loss on the interest (Form 8949), which the engine does not add from a K-1.`;
+  }
+  return "a final K-1 with no disposition of the entire interest recorded (a liquidation or the end of the partnership) needs the basis at that point, which is not modeled.";
+}
+
+/*
+ * The interest ended with no sale (the holding says so), and what the partnership
+ * paid is in box 19 code A: a gain is only what the money is above the basis, and a
+ * loss is what the basis is above the money (usc-26-2025::sec::s731::a). So money
+ * equal to the basis leaves nothing to report, and money above it is the
+ * worksheet's line 11b (partnerBasisGaps). A passive loss, this year's or carried,
+ * stops it: no text here says whether the end of the partnership releases it.
+ */
+function endedInMoney({ holding, items }: PassThroughEntity): boolean {
+  if (holding?.disposedOfEntirely !== false) return false;
+  const passiveLoss =
+    (holding.carriedLosses?.passive ?? 0) > 0 ||
+    items.some((item) => activityTypeOf(item) !== undefined && (item.amount ?? 0) < 0);
+  return !passiveLoss;
 }
 
 /*

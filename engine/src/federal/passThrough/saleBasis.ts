@@ -34,7 +34,7 @@ function worksheetBases(entity: PassThroughEntity): number[] {
 }
 
 /* The two sources round each box and each lot to a dollar: a few dollars are no difference. */
-const ROUNDING = 10;
+export const BASIS_ROUNDING = 10;
 
 /*
  * The two amounts when they differ; undefined when they agree, or when one is
@@ -48,6 +48,6 @@ export function saleBasisDifference(
   if (entity.holding?.disposedOfEntirely !== true || sale === undefined) return undefined;
   const bases = worksheetBases(entity);
   if (bases.length === 0) return undefined;
-  const agree = bases.some((basis) => Math.abs(sum(sale, -basis)) <= ROUNDING);
+  const agree = bases.some((basis) => Math.abs(sum(sale, -basis)) <= BASIS_ROUNDING);
   return agree ? undefined : { sale, worksheet: bases[0] };
 }
