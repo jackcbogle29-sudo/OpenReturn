@@ -96,6 +96,17 @@ describe("last year's return is this year's", () => {
   });
 });
 
+describe("an input of this return is still pending", () => {
+  /* A document that comes for the input can answer the question too. Nothing files before both are settled. */
+  it("asks about last year as soon as the last one is stated", async () => {
+    const { own, last, evaluated } = await pairOf("jisao");
+    const waiting = evaluated([...own.filter(({ key }) => key !== "charitable.cash"), ...last]);
+    expect(pendingInputs(waiting).pendingFacts).toEqual(["charitable.cash"]);
+    expect(yearOverYear(waiting)).toMatchObject({ settled: false, questions: [] });
+    expect(asked(evaluated([...own, ...last]))).toEqual(["carry.state_refund"]);
+  });
+});
+
 describe("an ordinary year", () => {
   it("asks about few returns", async () => {
     const noisy: string[] = [];
