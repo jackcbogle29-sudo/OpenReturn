@@ -50,25 +50,31 @@ function iraBasis({ scenario, fact }: ThisYear): Change[] {
   });
 }
 
-/* A rental's or a K-1's held-back loss and depreciation, once its activity is found again this year. */
+/*
+ * A rental's or a K-1's held-back loss and depreciation, once its activity is found
+ * again this year. A slug is one of its family only: a rental and a K-1 can share it.
+ */
 function activities({ slug, last, now }: SourcePair, year: number, isSplitYear: boolean): Change[] {
   if (!now) return [];
-  const { passiveLoss: held = 0, depreciation = 0, name } = last;
-  const lossId = `carry.passive_loss.${slug}`;
+  const { family, passiveLoss: held = 0, depreciation = 0, name } = last;
+  const lossId = `carry.passive_loss.${family}.${slug}`;
   const changes = isSplitYear
     ? []
     : conflict(lossId, `the loss held back on ${name}`, last.passiveLoss, now.passiveLoss);
   if (held >= WORTH_ASKING && now.passiveLoss === undefined) {
     const ask =
       `Your ${year} return held back a loss of ${dollars(held)} on ${name} for a later year, and ` +
-      `none is entered here. How much of it was carried to ${year + 1}?`;
+      "none is entered here. " +
+      (isSplitYear
+        ? `How much of it is yours to carry into ${year + 1}?`
+        : `Is ${dollars(held)} still the amount to carry into ${year + 1}?`);
     changes.push(changeOf(lossId, ask, { prior: held }));
   }
-  if (last.family === "rental" && depreciation >= 500 && now.depreciation === undefined) {
+  if (family === "rental" && depreciation >= 500 && now.depreciation === undefined) {
     const ask =
       `Your ${year} return took ${dollars(depreciation)} of depreciation on ${name}, and this one ` +
-      `takes none. What is the ${year + 1} amount?`;
-    changes.push(changeOf(`carry.depreciation.${slug}`, ask, { prior: depreciation }));
+      "takes none. Do you have the depreciation schedule for it?";
+    changes.push(changeOf(`carry.depreciation.${family}.${slug}`, ask, { prior: depreciation }));
   }
   return changes;
 }
@@ -77,10 +83,15 @@ function activities({ slug, last, now }: SourcePair, year: number, isSplitYear: 
  * California's refund of a tax that last year's Schedule A deducted is income
  * this year, the part put toward this year's tax included: "the amount applied is
  * treated as received in 2025" (irs-1040-inst-2025::sec::additional-income::b01).
- * None of it is income when the limit on state and local taxes cut the deduction
- * by at least the refund.
+ * It is income whether or not California sent a Form 1099-G, so the money is asked
+ * about, not the form. None of it is income when the limit on state and local taxes
+ * cut the deduction by at least the refund.
  */
-function stateRefund({ scheduleA, form540, form1040, year }: LastYear, now: ThisYear): Change[] {
+function stateRefund(
+  { scheduleA, form540, form1040, year }: LastYear,
+  now: ThisYear,
+  isSplitYear: boolean,
+): Change[] {
   const refund = sum(form540.line97);
   const isDeducted = (scheduleA.line5a ?? 0) > 0 && scheduleA.electedGeneralSalesTax !== true;
   if (refund < WORTH_ASKING || !isDeducted || form1040.itemized === false) return [];
@@ -88,8 +99,9 @@ function stateRefund({ scheduleA, form540, form1040, year }: LastYear, now: This
   const forms = getGovernmentPaymentsFacts(now.scenario.facts);
   if (forms.some(({ box2 }) => box2 !== undefined)) return [];
   const ask =
-    `Your ${year} California return shows a refund of ${dollars(refund)} of tax that you deducted, ` +
-    "and part of it may be income now. Did California send you a Form 1099-G?";
+    `Your ${year} California return shows a refund of ${dollars(refund)} of tax that you deducted. ` +
+    `${isSplitYear ? "How much of it did you get" : "Did you get it"} in ${year + 1}, or have put ` +
+    `toward your ${year + 1} tax? Part of it may be income, with or without a Form 1099-G.`;
   return [changeOf("carry.state_refund", ask, { prior: refund })];
 }
 
@@ -103,6 +115,7 @@ export function compareCarryovers(
   return [
     ...statedAgainstTheReturn(now),
     ...pairs.flatMap((pair) => activities(pair, last.year, isSplitYear)),
-    ...(isSplitYear ? [] : [...iraBasis(now), ...stateRefund(last, now)]),
+    ...stateRefund(last, now, isSplitYear),
+    ...(isSplitYear ? [] : iraBasis(now)),
   ];
 }

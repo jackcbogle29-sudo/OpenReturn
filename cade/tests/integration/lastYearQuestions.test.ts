@@ -134,7 +134,7 @@ describe("changes from last year", () => {
 
     const stopped = await generate();
     expect(stopped).toMatchObject({ status: "last_year_questions", documents: [], url: "" });
-    expect(stopped.lastYearQuestions.map(({ ids }) => ids)).toEqual([[ESTIMATED], [K1]]);
+    expect(stopped.lastYearQuestions.map(({ ids }) => ids)).toEqual([[K1], [ESTIMATED]]);
     const summary = await call<{ yearOverYear: { questions: unknown } }>(getPriorYearSummary, {
       year: YEAR,
     });
@@ -186,10 +186,8 @@ describe("changes from last year", () => {
     });
     const pending = await generate();
     expect(pending).toMatchObject({ status: "pending_inputs", documents: [] });
-    expect(pending.pendingFacts).toEqual([
-      "estimated_tax.prior_year_overpayment_applied",
-      "prior_year.federal_tax",
-    ]);
+    /* The filer has a refund, so Form 2210 does not ask for a share of the 2024 tax. */
+    expect(pending.pendingFacts).toEqual(["estimated_tax.prior_year_overpayment_applied"]);
     const [question] = pending.lastYearQuestions;
     expect(question!.ids).toEqual(["household.joint_split"]);
     expect(question!.ask).toContain("the federal refund put toward 2025 tax ($9,000)");

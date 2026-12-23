@@ -39,14 +39,14 @@ export interface Note {
 }
 
 export interface YearOverYear {
-  /* sources_only: last year's lines do not add up, so a line may be misread. */
+  /* sources_only: a line of last year's may be misread, so no amount is compared. */
   compared: "all" | "sources_only" | "nothing";
   /* What of last year's return is not compared, and why. */
   whyNot: string | null;
   /* Nothing else on the return is pending, so every rule ran and the notes are final. */
   settled: boolean;
   checklist: ExpectedSource[];
-  /* Ask these now: at most MAX_QUESTIONS, with every missing form in one of them. */
+  /* Ask these now: at most MAX_QUESTIONS, and every missing form in any case. */
   questions: Array<{ ids: string[]; ask: string }>;
   /* note: the question, then the taxpayer's words. */
   answered: Array<{ id: string; outcome: YearOverYearOutcome; note: string | null }>;
@@ -56,16 +56,24 @@ export interface YearOverYear {
   lines: Array<{ title: string; prior: number | null; current: number | null }>;
 }
 
+/*
+ * The order of the questions: the one that the return waits for, then what is
+ * missing, then an amount that moved. An amount is often a choice. A form, a
+ * person or a property that is missing makes the return wrong.
+ */
+export const RANK = { first: 0, form: 1, person: 2, activity: 3, abroad: 4, amount: 5 } as const;
+
 /* A change the taxpayer is asked about. */
 export interface Change {
   id: string;
   /* The question. In a group, its part of the sentence: "First Prairie Bank ($1,840 of interest)". */
   ask: string;
+  rank: (typeof RANK)[keyof typeof RANK];
   prior: number | null;
   current: number | null;
   /* now: both sides are stated, so no later document changes it. settled: once nothing else is pending. */
   when: "now" | "settled";
-  /* Rough dollars of tax at stake, for the order of the questions. Never shown. */
+  /* Rough dollars of tax at stake, for the order within a rank. Never shown. */
   stake: number;
   /* Changes of one group are one question. */
   group?: "forms" | "activities" | "dependents" | "carryovers";
@@ -79,22 +87,28 @@ export const TAX_ON_A_DOLLAR = 0.3;
 /* The stake of a change with no amount to weigh. */
 const UNKNOWN_STAKE = 1500;
 
+const RANK_OF_GROUP = {
+  forms: RANK.form,
+  dependents: RANK.person,
+  activities: RANK.activity,
+  carryovers: RANK.amount,
+};
+
 export function changeOf(id: string, ask: string, rest: Partial<Change> = {}): Change {
-  const { prior = null, current = null } = rest;
+  const { prior = null, current = null, group } = rest;
   const moved = Math.abs((prior ?? 0) - (current ?? 0));
   const stake = prior === null ? UNKNOWN_STAKE : moved * TAX_ON_A_DOLLAR;
-  return { id, ask, prior, current, when: "settled", stake, ...rest };
+  const rank = group ? RANK_OF_GROUP[group] : RANK.amount;
+  return { id, ask, rank, prior, current, when: "settled", stake, ...rest };
 }
 
 /* "$1,840", and "-$500" for a loss. */
 export const dollars = (amount: number | null | undefined): string =>
   `${(amount ?? 0) < 0 ? "-" : ""}$${formatDollars(Math.abs(amount ?? 0))}`;
 
-/* "A, B and C"; past `most`, "and 3 smaller ones". */
-export function listed(all: readonly string[], most = 8): string {
-  const rest = all.length - most;
-  const names = all.slice(0, most);
-  if (rest > 0) names.push(rest === 1 ? "1 smaller one" : `${rest} smaller ones`);
-  const last = names.pop() ?? "";
+/* "A, B and C". Every one is named: an answer is recorded for each. */
+export function listed(all: readonly string[]): string {
+  const names = all.slice(0, -1);
+  const last = all.at(-1) ?? "";
   return names.length > 0 ? `${names.join(", ")} and ${last}` : last;
 }

@@ -60,6 +60,8 @@ export interface LastYear {
   schedule3: Partial<PriorYearSchedule3FactValue>;
   scheduleA: Partial<PriorYearScheduleAFactValue>;
   form540: PriorYearForm540FactValue["lines"];
+  /* Where they lived: "NV". A copy can mask the address, and Form 540 is for residents of California. */
+  state: string;
   recurring: Partial<PriorYearRecurringSourcesFactValue>;
   sources: Source[];
 }
@@ -122,12 +124,13 @@ export function added(one: Source, other: Source): Source {
 export const einsDiffer = (one: Source, other: Source): boolean =>
   one.ein !== undefined && other.ein !== undefined && one.ein !== other.ein;
 
+export const sameName = (one: Source, other: Source): boolean => sameWords(one.words, other.words);
+
 function onePerPayer(sources: readonly Source[]): Source[] {
   const out: Source[] = [];
   for (const next of sources) {
     const at = out.findIndex(
-      (seen) =>
-        seen.family === next.family && !einsDiffer(seen, next) && sameWords(seen.words, next.words),
+      (seen) => seen.family === next.family && !einsDiffer(seen, next) && sameName(seen, next),
     );
     if (at === -1) out.push(next);
     else out[at] = added(out[at]!, next);
@@ -140,9 +143,11 @@ function lastYearsSources(
   { k1s = [], rentals = [], businesses = [] }: Partial<PriorYearEntityCarryoversFactValue>,
 ): Source[] {
   const of = (family: SourceFamily, kind: AmountKind, payers: PriorYearPayer[] = []) =>
-    payers.map(({ name, ein, amount }) =>
-      source(family, name, { ein, amounts: { [kind]: amount === undefined ? [] : [amount] } }),
-    );
+    payers
+      .filter(({ name }) => name)
+      .map(({ name, ein, amount }) =>
+        source(family, name, { ein, amounts: { [kind]: amount === undefined ? [] : [amount] } }),
+      );
   const partnerships = k1s.map(({ entityName, ein, finalInPriorYear, suspendedPassiveLoss }) =>
     source("k1", entityName, {
       ein,
@@ -240,6 +245,8 @@ export function readLastYear({ facts }: ComparedScenario): LastYear | undefined 
     form1040,
     lines,
     form540: form540.lines ?? {},
+    state:
+      form1040.address?.state?.trim().toUpperCase() || (form540.returnForm === "540" ? "CA" : ""),
     schedule1: stored(LAST.schedule1),
     schedule3: stored(LAST.schedule3),
     scheduleA: stored(LAST.scheduleA),
@@ -285,8 +292,13 @@ export interface Drop {
   floor: number;
 }
 
-/* The fall is at least both: a share of last year's amount, and a number of dollars. */
+/*
+ * The fall is at least both: a share of last year's amount, and a number of
+ * dollars. A loss after a profit is a fall of both, but it is not a line that is
+ * gone, which is a share of 1.
+ */
 export function dropped(prior: number, current: number, { share, floor }: Drop): boolean {
-  const fall = Math.abs(prior) - Math.abs(current);
+  const left = prior > 0 && share < 1 ? current : Math.abs(current);
+  const fall = Math.abs(prior) - left;
   return fall >= floor && fall >= share * Math.abs(prior);
 }

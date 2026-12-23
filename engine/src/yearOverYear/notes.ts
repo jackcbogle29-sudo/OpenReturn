@@ -75,8 +75,16 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
 }
 
 /* useLines: last year's amounts can be compared with this year's. */
-export const explainedChanges = (last: LastYear, now: ThisYear, useLines: boolean): Note[] => [
-  ...(useLines ? deductionMethod(last, now) : []),
-  ...turned17(last, now),
-  ...(useLines ? result(last, now) : []),
-];
+export function explainedChanges(
+  last: LastYear,
+  now: ThisYear,
+  { useLines, isSplitYear }: { useLines: boolean; isSplitYear: boolean },
+): Note[] {
+  const text = `The ${last.year} return was joint and one of the two is not on this one, so the lines are not compared.`;
+  return [
+    ...(isSplitYear ? [{ id: "note.status", text }] : []),
+    ...(useLines ? deductionMethod(last, now) : []),
+    ...turned17(last, now),
+    ...(useLines ? result(last, now) : []),
+  ];
+}

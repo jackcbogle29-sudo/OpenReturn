@@ -1,13 +1,22 @@
-import { PRIOR_YEAR_RETURN_KEYS } from "@openreturn/engine/facts";
+import {
+  PRIOR_YEAR_RETURN_KEYS,
+  type PriorYearPayer,
+  type PriorYearRecurringSourcesFactValue,
+} from "@openreturn/engine/facts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ExtractedGroupBundle } from "../../../../src/mastra/workflows/ingestPriorReturn/extractors";
 import {
   inspectPdf,
   slicePdfPages,
 } from "../../../../src/mastra/workflows/ingestPriorReturn/pdfPages";
 import type { TriagedPage } from "../../../../src/mastra/workflows/ingestPriorReturn/schemas";
-import { buildPriorYearTaxFacts } from "../../../../src/mastra/workflows/ingestPriorReturn/toFacts";
+import {
+  buildPriorYearTaxFacts,
+  type FactCollector,
+} from "../../../../src/mastra/workflows/ingestPriorReturn/toFacts";
+import { addRecurringSources } from "../../../../src/mastra/workflows/ingestPriorReturn/toFactsSecondary";
 import {
   MAX_GROUP_PAGES,
   planExtractionGroups,
@@ -248,5 +257,36 @@ describe("buildPriorYearTaxFacts", () => {
       retirementPayers: [{ name: "Delta Pension Plan", amount: 9_000 }],
       formsPresent: ["form_1040", "schedule_2", "schedule_b", "schedule_e"],
     });
+  });
+
+  it("takes the second copy of Schedule B or of a care provider once", () => {
+    const sourcesOf = (interest: number[], line2b: number, copies: number) => {
+      const part = {
+        interestPayers: interest.map((amount) => ({ name: "Elliott Bay Savings Bank", amount })),
+        dividendPayers: [],
+        childcareProviders: [{ name: "Little Oaks", amount: 9_600 }],
+        w2Employers: [],
+        retirementPayers: [],
+      };
+      const bundle = {
+        federalCore: { form1040Lines: [{ line: "line2b", amount: line2b }] },
+        federalEntities: Array.from({ length: copies }, () => part),
+      } as unknown as ExtractedGroupBundle;
+      const scope = { userId: "u1", filingId: "f1" };
+      const collector: FactCollector = {
+        scope,
+        filingTaxYear: 2025,
+        filename: "packet.pdf",
+        groups: [],
+        out: [],
+      };
+      addRecurringSources(collector, 2024, bundle, []);
+      const sources = collector.out[0]!.value as PriorYearRecurringSourcesFactValue;
+      const amountsOf = (payers: PriorYearPayer[] = []) => payers.map(({ amount }) => amount);
+      return [amountsOf(sources.interestPayers), amountsOf(sources.childcareProviders)];
+    };
+    expect(sourcesOf([12_000, 310], 12_310, 2)).toEqual([[12_000, 310], [9_600]]);
+    /* Two accounts at one bank can pay the same: the line says that both count. */
+    expect(sourcesOf([500, 500], 1_000, 1)[0]).toEqual([500, 500]);
   });
 });

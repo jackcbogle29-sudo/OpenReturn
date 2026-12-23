@@ -10,6 +10,7 @@ import {
   getEstimatedTaxPaymentFacts,
   hsaKeysFor,
   isForm1098TFactKey,
+  isRealEstateSaleFactKey,
   isStudentLoanInterestFactKey,
   makeTraditionalIraFactKey,
   MORTGAGE_KEYS,
@@ -19,9 +20,11 @@ import { sum, sumOrBlank } from "../money.js";
 import {
   changeOf,
   dollars,
+  RANK,
   TAX_ON_A_DOLLAR,
   type Change,
   type ExpectedSource,
+  type Note,
   type PayerList,
   type SourceFamily,
   type YearOverYear,
@@ -30,7 +33,11 @@ import { dropped, namedIncome, type Drop, type LastYear, type ThisYear } from ".
 
 interface LineRule {
   title: string;
-  /* The question, after both years' amounts. */
+  /*
+   * The question, after both years' amounts. {year} is the year of this return.
+   * It asks what was paid in that year: an account that was closed in March
+   * still paid for three months.
+   */
   asks: string;
   prior: (last: LastYear) => number | undefined;
   current: (now: ThisYear) => number | undefined;
@@ -40,18 +47,26 @@ interface LineRule {
   weight?: number;
   /* What this year should show, when that is not last year's amount. */
   expected?: (last: LastYear, now: ThisYear) => number | undefined;
-  /* The taxpayer settled it: a 0 is stated, or the document is on file. */
-  settledBy?: (now: ThisYear) => boolean;
+  /* The taxpayer settled it, and it is a note: a 0 is stated, or the document is on file. */
+  settledBy?: (now: ThisYear, last: LastYear) => boolean;
   /* A source that is gone, or another change, explains the fall and has its own question. */
   coveredBy?: readonly string[];
   /* Runs only when last year's return does not name who paid: with names, sources.ts asks. */
-  unnamed?: { list: PayerList; family: SourceFamily };
+  unnamed?: { list: PayerList; family: SourceFamily; evenNamed?: true };
+  /* What is missing is a form, so the question comes with the missing forms. */
+  isForm?: true;
 }
 
 /* The whole amount is gone, and it was worth asking about: $500 is $165 to $230 of tax. */
 const GONE: Drop = { share: 1, floor: 500 };
 /* Short-term interest rates fell about a fifth from 2024 to 2025: half is a missing account. */
 export const HALVED: Drop = { share: 0.5, floor: 300 };
+/* Pay with stock vests moves 10% to 20% a year. A second earner is more. */
+export const WAGES_FELL: Drop = { share: 0.2, floor: 5000 };
+/* Profits and rents move, and no form shows what a customer or a tenant paid in cash. */
+const PROFIT_HALVED: Drop = { share: 0.5, floor: 5000 };
+
+const GIFTS_FELL: Drop = { share: 0.5, floor: 500 };
 
 const REAL_ESTATE_TAX = "state_local_tax.real_estate";
 const WAGES_AND_PENSIONS = ["form-1040.line.1z", "form-1040.line.4b", "form-1040.line.5b"];
@@ -69,20 +84,34 @@ const statesIraContribution = (now: ThisYear): boolean =>
     return ira?.contributions !== undefined;
   });
 
+/* Interest and property tax belong to one home: a 0 for one contradicts a payment of the other. */
+const homeIsGone = ({ amount, scenario }: ThisYear): boolean => {
+  const paid = [amount(MORTGAGE_KEYS.interestForm1098), amount(REAL_ESTATE_TAX)];
+  return (
+    paid.every((dollarsPaid) => dollarsPaid === 0) ||
+    scenario.facts.some(({ key }) => isRealEstateSaleFactKey(key))
+  );
+};
+
+/* A K-1 shows its own income. The rent of a property is on no form. */
+const hasNoRental = ({ sources }: LastYear): boolean =>
+  sources.some(({ family }) => family === "k1") &&
+  !sources.some(({ family }) => family === "rental");
+
 export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   "line.wages": {
     title: "Wages",
-    asks: "Is a W-2 still missing, did a job end, or did the pay fall?",
-    /* Pay with stock vests moves 10% to 20% a year. A second earner is more. */
-    drop: { share: 0.2, floor: 5000 },
+    asks: "Did a job that is not here pay you in {year}, even for part of the year?",
+    drop: WAGES_FELL,
     prior: ({ lines }) => lines.line1z,
     current: (now) => now.line("form-1040.line.1z"),
-    coveredBy: ["wages"],
-    unnamed: { list: "w2Employers", family: "wages" },
+    coveredBy: ["wages", "wages.fell"],
+    /* A return with copies of its Forms W-2 is asked no less than one without. */
+    unnamed: { list: "w2Employers", family: "wages", evenNamed: true },
   },
   "line.interest": {
     title: "Taxable interest",
-    asks: "Is a Form 1099-INT still missing, or was an account closed?",
+    asks: "Did an account that is not here pay you interest in {year}, even one that you closed that year?",
     drop: HALVED,
     prior: ({ lines }) => lines.line2b,
     current: (now) => now.line("form-1040.line.2b"),
@@ -91,7 +120,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.dividends": {
     title: "Dividends",
-    asks: "Is a Form 1099-DIV still missing, or was an account closed or sold?",
+    asks: "Did an account or fund that is not here pay you dividends in {year}, even one that you closed or sold that year?",
     drop: HALVED,
     prior: ({ lines }) => lines.line3b,
     current: (now) => now.line("form-1040.line.3b"),
@@ -100,7 +129,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.tax_exempt_interest": {
     title: "Tax-exempt interest",
-    asks: "Do you still own the bonds or the fund that paid it?",
+    asks: "Did the bonds or the fund pay you any in {year}?",
     prior: ({ lines }) => lines.line2a,
     current: (now) => now.line("form-1040.line.2a"),
     /* One form reports both kinds. */
@@ -118,7 +147,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.pension": {
     title: "Pensions and annuities",
-    asks: "Is a Form 1099-R still missing, or did the payments end?",
+    asks: "Did a pension or annuity that is not here pay you in {year}, even for part of the year?",
     drop: { share: 0.25, floor: 1000 },
     prior: ({ lines }) => lines.line5b,
     current: (now) => now.line("form-1040.line.5a") ?? now.line("form-1040.line.5b"),
@@ -133,22 +162,40 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     /* A copy that shows only the taxable part still gives a floor. */
     prior: ({ lines }) => lines.line6a ?? lines.line6b,
     current: (now) => now.line("form-1040.line.6a"),
+    isForm: true,
+  },
+  "line.self_employment": {
+    title: "Profit from self-employment",
+    asks: "Is all that customers paid you in {year} here, what came with no form included?",
+    drop: PROFIT_HALVED,
+    prior: ({ schedule1 }) => schedule1.line3,
+    current: (now) => now.line("schedule-1.0.line.3"),
+    coveredBy: ["business"],
+  },
+  "line.rent": {
+    title: "Rentals, royalties, partnerships and trusts",
+    asks: "Is all the rent you received in {year} here?",
+    drop: PROFIT_HALVED,
+    prior: ({ schedule1 }) => schedule1.line5,
+    current: (now) => now.line("schedule-1.0.line.5"),
+    settledBy: (_now, last) => hasNoRental(last),
+    coveredBy: ["rental", "k1"],
   },
   "line.alimony_received": {
     title: "Alimony received",
-    asks: "Did it end?",
+    asks: "Did you receive any in {year}?",
     prior: ({ schedule1 }) => schedule1.line2a,
     current: (now) => now.line("schedule-1.0.line.2a"),
   },
   "line.other_income": {
     title: "Other income",
-    asks: "Did you have any income like it again?",
+    asks: "Did you have any income like it in {year}?",
     prior: ({ schedule1 }) => schedule1.line8z,
     current: (now) => now.line("schedule-1.0.line.9"),
   },
   "line.farm": {
     title: "Farm income or loss",
-    asks: "Did you still farm?",
+    asks: "Did you farm in {year}?",
     prior: ({ schedule1 }) => schedule1.line6,
     current: (now) => now.line("schedule-1.0.line.6"),
   },
@@ -192,7 +239,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.alimony_paid": {
     title: "Alimony paid",
-    asks: "Did it end?",
+    asks: "Did you pay any in {year}?",
     prior: ({ schedule1 }) => schedule1.line19a,
     current: (now) => now.line("schedule-1.1.line.19a"),
   },
@@ -204,7 +251,8 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     prior: ({ scheduleA }) => scheduleA.line8a,
     current: ({ amount }) =>
       sumOrBlank(amount(MORTGAGE_KEYS.interestForm1098), amount(MORTGAGE_KEYS.interestNotForm1098)),
-    settledBy: ({ amount }) => amount(MORTGAGE_KEYS.interestForm1098) === 0,
+    settledBy: homeIsGone,
+    coveredBy: ["household.home"],
   },
   "line.real_estate_tax": {
     title: "Property tax",
@@ -212,25 +260,28 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
     drop: { share: 0.25, floor: 1000 },
     prior: ({ scheduleA }) => scheduleA.line5b,
     current: ({ amount }) => amount(REAL_ESTATE_TAX),
-    settledBy: ({ amount }) => amount(REAL_ESTATE_TAX) === 0,
+    settledBy: homeIsGone,
+    coveredBy: ["household.home"],
   },
   "line.gifts_cash": {
     title: "Gifts to charity by cash, check or card",
-    asks: "Did you give any?",
+    asks: "Did you give any in {year}?",
+    drop: GIFTS_FELL,
     prior: ({ scheduleA }) => scheduleA.line11,
     current: ({ amount }) => amount("charitable.cash"),
     settledBy: ({ stated }) => stated("charitable.cash", "charitable.cash_to_other_organizations"),
   },
   "line.gifts_property": {
     title: "Gifts of property to charity",
-    asks: "Did you give any clothes, household goods or stock?",
+    asks: "Did you give any clothes, household goods or stock in {year}?",
+    drop: GIFTS_FELL,
     prior: ({ scheduleA }) => scheduleA.line12,
     current: ({ amount }) => amount("charitable.noncash"),
     settledBy: ({ stated }) => stated("charitable.noncash", "charitable.noncash_gift."),
   },
   "line.education_credit": {
     title: "Education credits",
-    asks: "Did anyone on the return go to college?",
+    asks: "Did anyone on the return go to college in {year}?",
     drop: { share: 1, floor: 100 },
     weight: 1,
     prior: ({ schedule3, lines }) => sumOrBlank(schedule3.line3, lines.line29),
@@ -241,23 +292,25 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.estimated_tax": {
     title: "Estimated tax payments",
-    asks: "Did you make any payments that are not here yet?",
+    asks: "Did you make any payments for {year} that are not here yet?",
     /* Line 26 also holds the refund applied from the year before: that part alone varies. */
     drop: { share: 0.5, floor: 500 },
     weight: 1,
     prior: ({ lines }) => lines.line26,
     current: (now) => now.line("form-1040.line.26"),
-    settledBy: ({ scenario }) => getEstimatedTaxPaymentFacts(scenario.facts).length > 0,
+    /* One for each quarter. */
+    settledBy: ({ scenario }) => getEstimatedTaxPaymentFacts(scenario.facts).length >= 4,
   },
   "line.withholding": {
     title: "Federal tax withheld",
-    asks: "Is box 2 of each W-2 right, or did you have less withheld?",
+    asks: "Is box 2 of your W-2 right, and box 4 of any Form 1099-R?",
     drop: { share: 1 / 3, floor: 2000 },
     weight: 1,
     prior: ({ lines }) => lines.line25d,
     expected: withheldAtLastYearsRate,
     current: (now) => now.line("form-1040.line.25d"),
-    coveredBy: ["wages", "retirement", "line.wages", "line.ira", "line.pension"],
+    /* A lower wage is taxed at a lower rate. */
+    coveredBy: ["wages", "wages.fell", "retirement", "line.wages", "line.ira", "line.pension"],
   },
 };
 
@@ -265,8 +318,16 @@ export interface ComparedLines {
   changes: Change[];
   /* Income whose payer last year's return does not name, for the checklist. */
   unnamed: ExpectedSource[];
-  table: YearOverYear["lines"];
+  notes: Note[];
 }
+
+/* The amounts of both years, line by line. */
+export const bothYears = (last: LastYear, now: ThisYear): YearOverYear["lines"] =>
+  Object.values(LINE_RULES)
+    .map(({ title, prior, current }) => {
+      return { title, prior: prior(last) ?? null, current: current(now) ?? null };
+    })
+    .filter(({ prior, current }) => prior || current);
 
 /* The payers named pay nearly all of the line. Form 1040 names no employer, and Schedule B only above $1,500. */
 function isNamed(last: LastYear, list: PayerList): boolean {
@@ -280,33 +341,41 @@ export function compareLines(
   now: ThisYear,
   covered: Iterable<string>,
 ): ComparedLines {
-  const out: ComparedLines = { changes: [], unnamed: [], table: [] };
+  const out: ComparedLines = { changes: [], unnamed: [], notes: [] };
   const found = new Set(covered);
   const paid = (amount: number | null | undefined) => (amount ? dollars(amount) : "nothing");
+  const [before, after] = [last.year, last.year + 1];
   for (const [id, rule] of Object.entries(LINE_RULES)) {
-    const { title, asks, drop = GONE, weight = TAX_ON_A_DOLLAR } = rule;
+    const { title, drop = GONE, weight = TAX_ON_A_DOLLAR, unnamed } = rule;
     const [prior, current] = [rule.prior(last) ?? null, rule.current(now) ?? null];
     const expected = rule.expected ? rule.expected(last, now) : prior;
-    if (prior || current) out.table.push({ title, prior, current });
-    const { unnamed } = rule;
-    if (!prior || !expected || (unnamed && isNamed(last, unnamed.list))) continue;
+    if (!prior || !expected) continue;
+    const isSomeonesList = unnamed && isNamed(last, unnamed.list);
+    if (isSomeonesList && !unnamed.evenNamed) continue;
 
+    const amounts = `${title}: ${paid(prior)} in ${before}, ${paid(current)} in ${after}`;
     const fell = dropped(expected, current ?? 0, drop);
-    const isExplained = rule.settledBy?.(now) || rule.coveredBy?.some((cause) => found.has(cause));
-    if (fell && isExplained) continue;
-    if (unnamed && Math.abs(prior) >= drop.floor) {
+    if (fell && rule.coveredBy?.some((cause) => found.has(cause))) continue;
+    if (fell && rule.settledBy?.(now, last)) {
+      out.notes.push({ id: `note.on_file.${id}`, text: `${amounts}. ${ON_FILE}` });
+      continue;
+    }
+    if (unnamed && !isSomeonesList && Math.abs(prior) >= drop.floor) {
       const nobody = { name: null, matchedTo: null, why: null };
       const status = fell ? "waiting" : "in";
       out.unnamed.push({ id, family: unnamed.family, amount: prior, status, ...nobody });
     }
     if (!fell) continue;
     found.add(id);
-    const [before, after] = [last.year, last.year + 1];
-    const amounts = rule.expected
-      ? `${paid(current)} in ${after}, where the ${before} rate gives ${paid(expected)}`
-      : `${paid(prior)} in ${before}, ${paid(current)} in ${after}`;
+    const states = rule.expected
+      ? `Your ${after} forms show ${dollars(current)} of federal tax withheld. At the ${before} rate it would be about ${dollars(expected)}`
+      : amounts;
     const stake = (Math.abs(expected) - Math.abs(current ?? 0)) * weight;
-    out.changes.push(changeOf(id, `${title}: ${amounts}. ${asks}`, { prior, current, stake }));
+    const rank = unnamed || rule.isForm ? RANK.form : RANK.amount;
+    const ask = `${states}. ${rule.asks.replaceAll("{year}", String(after))}`;
+    out.changes.push(changeOf(id, ask, { prior, current, stake, rank }));
   }
   return out;
 }
+
+const ON_FILE = "Not asked: an answer or a form for it is on file.";

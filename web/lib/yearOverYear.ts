@@ -60,15 +60,15 @@ export function comparisonStatus(comparison: YearOverYear): string {
 /* The sections of the card that have something to show, in reading order. */
 export function comparisonSections(comparison: YearOverYear): Array<[string, string[]]> {
   const { questions, answered, notes, whyNot } = comparison;
-  /* A question below the six that are asked: worth reading, not explained. */
-  const isSmaller = ({ id }: { id: string }) => id.startsWith("note.not_asked.");
+  /* Past the six that are asked: worth reading, not explained. */
+  const isNotAsked = ({ id }: { id: string }) => id.startsWith("note.not_asked.");
   const sections: Array<[string, string[]]> = [
     ["Not compared", whyNot === null ? [] : [whyNot]],
     ["Not in yet", missing(comparison).map(sourceLabel)],
     ["To answer", questions.map(({ ask }) => ask)],
     ["Answered", answered.flatMap(({ note }) => note ?? [])],
-    ["Explained", notes.filter((note) => !isSmaller(note)).map(({ text }) => text)],
-    ["Smaller changes", notes.filter(isSmaller).map(({ text }) => text)],
+    ["Explained", notes.filter((note) => !isNotAsked(note)).map(({ text }) => text)],
+    ["Not asked, for the CPA", notes.filter(isNotAsked).map(({ text }) => text)],
   ];
   return sections.filter(([, items]) => items.length > 0);
 }
