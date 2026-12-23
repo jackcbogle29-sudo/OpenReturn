@@ -49,7 +49,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     {
       id: "note.deduction_method",
       because:
-        "$16,702 of deductions was $152 over the standard deduction for 2024. It rose to $17,750 for 2025, and without the dentist's bill her own deductions are about $13,500.",
+        "$16,768 of deductions was $218 over the standard deduction for 2024. It rose to $17,750 for 2025, and without the dentist's bill her own deductions are about $13,500.",
     },
   ],
 };
