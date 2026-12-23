@@ -1,4 +1,5 @@
 import type { BaseFilingInfo } from "../../filingInfo.js";
+import type { Unsupported } from "../../types.js";
 import type { Form461FilingInfo } from "../461/filingInfo.js";
 import type { BoycottCreditReduction } from "../5713-schedule-c/family.js";
 import type { Form8949FilingInfo } from "../8949/filingInfo.js";
@@ -44,8 +45,16 @@ export interface ForeignTaxInfo {
   electAdjustmentException?: boolean;
   /* Why the engine cannot figure any Form 1116 (a category it does not do, no source). */
   formGap?: string;
-  /* Why a K-1's foreign taxes cannot be read (sources.ts k1ForeignTax): Schedule 3 line 1 and Form 1116 are gaps. */
+  /* Why a K-1's foreign taxes cannot be read (k3Sources.ts k1ForeignTax): Schedule 3 line 1 and Form 1116 are gaps. */
   k1Gap?: string;
+  /* The answers a K-1's Schedule K-3 waits on: Form 1116 lists them when it files, Schedule 3 otherwise. taxesWaiting is true. */
+  k1WaitsOn?: string[];
+  /* Line 3e: the K-1s' gross income that Schedule E reports only net, or its gap (k3Sources.ts k1GrossIncome). */
+  k1GrossIncome?: number | Unsupported;
+  /* The K-1s whose Schedule K-3 was read without the total gross income lines 3e and 4b need: line 3e waits on them. */
+  k1GrossIncomeWaitsOn?: string[];
+  /* Why line 4b cannot take a part of the interest expense on a Schedule K-3, once gross foreign income is above $5,000. */
+  k3InterestGap?: string;
   /* Why a foreign-currency 1099-INT or 1099-DIV fact cannot be converted (incomeInDollars.ts): the same lines are gaps. */
   currencyGap?: string;
   /*

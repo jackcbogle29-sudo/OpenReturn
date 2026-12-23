@@ -255,9 +255,12 @@ describe("partnership items the engine does not handle are named", () => {
     if (line4b && !line4b.ok) expect(line4b.reason).toContain("guaranteed payments");
   });
 
-  it("makes Schedule 3 line 1 a gap for box 21 foreign taxes: the credit needs Schedule K-3", () => {
-    const line1 = withBox({ box: "21", amount: 90 }).field("schedule-3.0.line.1");
-    expect(line1?.ok).toBe(false);
-    if (line1 && !line1.ok) expect(line1.reason).toContain("Schedule K-3");
+  it("asks for Schedule K-3 when box 21 has a foreign tax: Schedule 3 line 1 waits", () => {
+    const taxed = withBox({ box: "21", amount: 90 });
+    const line1 = taxed.field("schedule-3.0.line.1");
+    expect(line1?.ok === false && line1.unsupported !== true).toBe(true);
+    expect(taxed.result.forms.get("schedule-3")?.missingInputs).toContain(
+      makePartnershipK1FactKey("two-rivers-timber"),
+    );
   });
 });

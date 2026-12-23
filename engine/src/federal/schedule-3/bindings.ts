@@ -54,8 +54,8 @@ export function register(): void {
        * the smaller of the foreign tax and the regular tax
        * (irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b03).
        * Blank with no foreign tax; a Form 1116 gap stays a gap here. A trust K-1's
-       * foreign taxes are one of Form 1116's sources; an S corporation's need
-       * Schedule K-3, a gap (1116/sources.ts).
+       * foreign taxes are one of Form 1116's sources, and so are those on a
+       * partnership's or an S corporation's Schedule K-3 (1116/k3Sources.ts).
        */
       "0.line.1": (form, info) => foreignTaxCredit(form, info),
       // MANUAL EDIT: Form 2441 line 11 ("Also enter ... on Schedule 3 (Form 1040), line 2").

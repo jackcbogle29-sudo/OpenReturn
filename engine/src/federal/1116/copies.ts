@@ -119,11 +119,13 @@ function partIOf(
   const foreignGross = sum(...foreignTax.sources.map((source) => source.grossIncome));
   const apportions = foreignGross > INTEREST_ALLOCATION_LIMIT;
   if (apportions && limitation.amounts.otherInterestExpense > 0) return unsupported(INTEREST_GAP);
+  if (apportions && foreignTax.k3InterestGap) return unsupported(foreignTax.k3InterestGap);
   const shared = {
     line3a: roundDollars(limitation.amounts.line3a),
     line3b: roundDollars(limitation.amounts.line3b),
     line3e: roundDollars(limitation.amounts.line3e),
     homeMortgageInterest: apportions ? limitation.amounts.homeMortgageInterest : 0,
+    apportionsInterest: apportions,
   };
   // Worksheet A's share of the category's foreign gain, on each of its sources.
   const share = limitation.capitalGainShares?.[each.category];

@@ -86,9 +86,13 @@ Each question has its source and the default the code uses now.
 10. **Schedule K-3.** A checked box 14 (S corporation) or box 16 (partnership)
     means international items on another schedule
     (irs-1120sk1-inst-2025::sec::box-14-international-transactions::b01).
-    Default: the K-1 is unsupported. A partnership's box 21 foreign taxes go to
-    Schedule 3 line 1, which is the gap that names them, as an S corporation's
-    box 16 code F (item 22).
+    Default: the K-1 waits until somebody has read the schedule (item 45), its
+    income too, since the schedule can hold inclusions and previously taxed
+    distributions. With the box not checked nothing waits, unless the K-1 has a
+    foreign tax (box 21, or an S corporation's box 16 code F): then Schedule 3
+    line 1 waits, because the owner gets the schedule only by asking for it
+    (irs-1065k1-inst-2025::sec::box-16-international-transactions::b01). An
+    owner who wants no credit has no answer that says so.
 11. **A beneficiary's basis and at-risk.** The basis limits in the corpus are
     for shareholders and partners (irs-1120sk1-inst-2025::sec::basis-limitations::b01,
     irs-1065k1-inst-2025::sec::basis-limitations). Default: the basis stage
@@ -187,9 +191,9 @@ Each question has its source and the default the code uses now.
     trust are not modeled. Part II column (l) prints "1099 taxes": the K-1
     reports the tax in U.S. dollars, a "similar statement"
     (irs-1116-inst-2025::sec::part-ii-foreign-taxes-paid-or::b04). An S
-    corporation's box 16 code F makes Schedule 3 line 1 a gap that names it.
-    A taxpayer may also deduct foreign taxes on Schedule A instead; no
-    decision records that.
+    corporation's and a partnership's are the rows of Schedule K-3
+    (`1116/k3Sources.ts`; federal/1116/QUESTIONS.md item 19). A taxpayer may
+    also deduct foreign taxes on Schedule A instead; no decision records that.
 23. **Box 14 code H and MAGI.** A positive code H increases MAGI
     (irs-8960-inst-2025::sec::line-13-modified-adjusted-gross-income-magi::b03).
     Default: Form 8960's must-file bound adds a positive code H; lines 7 and 13
@@ -484,8 +488,15 @@ Each question has its source and the default the code uses now.
     and not by kind of income; the deductions once for the schedule, because it
     does not print them by country. Base erosion (section 59A), section 250,
     section 960 and the foreign partner parts are for corporations and foreign
-    partners, so an amount there is not one of `otherParts`. To do: add the two
-    documents to the corpus and cite them.
+    partners, so an amount there is not one of `otherParts`. Section 1 line 24
+    column (g) is `totalGrossIncome`. The engine cannot check that a row is
+    passive income: columns (b), (d) and (e) are, only for a limited partner
+    with less than 10% who does not hold the interest in the ordinary course of
+    an active business (26 CFR 1.904-4(n)(1)(ii)), and never for an S
+    corporation's shareholder, so what the rows hold is the reader's answer. To
+    do: add the two documents to the corpus and cite them; `otherParts` is one
+    answer, so a foreign capital gain, which changes only the credit, also holds
+    the K-1's income.
 46. **A carried passive loss with two activities on one K-1.** The business
     (box 1), the rental real estate (box 2) and the other rental (box 3) are
     separate passive activities (item 35), and `carriedLosses.passive` is one

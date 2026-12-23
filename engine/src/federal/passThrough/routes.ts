@@ -27,7 +27,8 @@ import type { ItemType } from "./itemTypes.js";
  * - partner_basis: an item that only moves the partner's basis (the Partner's
  *   Basis Worksheet, partnerBasis.ts);
  * - schedule_3_line_1: the foreign tax credit: a trust K-1 is one more Form 1116
- *   source (1116/sources.ts); an S corporation's needs Schedule K-3 (unsupported there);
+ *   source (1116/sources.ts); a partner's or a shareholder's sources are the rows
+ *   of Schedule K-3, not this item (1116/k3Sources.ts);
  * - schedule_3_line_13a: the tax a RIC or REIT paid on undistributed capital
  *   gains (schedule-3/resolvePartTwo.ts);
  * - form_8960_line_7: the beneficiary's net investment income adjustment, on

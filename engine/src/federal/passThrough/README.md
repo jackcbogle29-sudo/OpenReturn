@@ -83,7 +83,7 @@ layers, and each layer reads only the one before it.
 | 1120-S | box 12 charitable contributions, allowed | `schedule_a_line_11` | Schedule A line 11 for code A (cash, 60%); any other code is unsupported there |
 | 1120-S | box 16 code A tax-exempt interest | `form_1040_line_2a` | Form 1040 line 2a |
 | 1120-S | box 16 codes B, C, D, E | `form_7203` | the basis computation only (Form 7203 lines 3k, 8a, 6, and Part II line 19); a gain on the repayment stops the K-1 |
-| 1120-S | box 16 code F foreign taxes | `schedule_3_line_1` | unsupported there: the credit comes from Schedule K-3, which the engine does not read; Form 7203 line 46 still takes it |
+| 1120-S | box 16 code F foreign taxes | `schedule_3_line_1` | the item moves only the basis (Form 7203 line 46); the credit's Form 1116 sources are the rows of Schedule K-3 (`1116/k3Sources.ts`), and the line waits for the schedule |
 | 1120-S | box 17 code V statement | `qbi` | one more business on Form 8995 or 8995-A (`qbi/`), its QBI scaled to the allowed loss |
 | 1120-S, 1065 | box 17 code AC, box 20 code AG: gross receipts for section 448(c) | `no_line` | none: it informs Form 8990 only |
 | 1120-S, 1065 | box 17 code AJ; box 6c and box 20 codes N, U, V, X, AA, AJ, AO, AX, AY (`information_only`) | `no_line` | none: for another kind of partner, or already in another box (QUESTIONS.md item 24). Code N makes the K-1 a gap when the partner's basis does not cover every loss |
@@ -98,7 +98,7 @@ layers, and each layer reads only the one before it.
 | 1065 | box 14 code B | `schedule_e_line_42` | Schedule E line 42; Schedule SE reads it as a farm partnership's gross farm income |
 | 1065 | box 18 code A; codes B, C; box 19 | `form_1040_line_2a`; `partner_basis` | Form 1040 line 2a; the Partner's Basis Worksheet only (box 19 code C is line 8c, Form 7217 column (e) of each distribution fact, `federal/7217`; codes other than A and C are unsupported there) |
 | 1065 | box 20 code Z statement | `qbi` | one more business on Form 8995 or 8995-A, its QBI scaled to the allowed loss |
-| 1065 | box 21 foreign taxes | `schedule_3_line_1` | unsupported there: the credit comes from Schedule K-3 |
+| 1065 | box 21 foreign taxes | `schedule_3_line_1` | as an S corporation's box 16 code F: the basis worksheet takes the item, Form 1116 the rows of Schedule K-3 |
 | 1065, 1120-S | box 15 (box 13) general business credits (`business_credit`) | `form_3800` | Form 3800 Part III, the line by the item's detail (`3800/k1Credits.ts`); codes P to U also print on Form 3468's cooperative lines (`3468/copies.ts`); code E reaches line 4k through a Form 3468 property fact that names the K-1 (`k1Key`); code AC (biodiesel) goes through Form 8864's sources to lines 1l and 1ff, with the owner's answer (`8864/form3800.ts`); a credit that needs Form 3468 with no such fact, or the entity's statement, is unsupported on its line, and a passive one needs Form 8582-CR. Codes AP to AU and ZZ stay `credit`, with no route |
 | 1065, 1120-S | box 15 (box 13) code H, the undistributed capital gains credit | `schedule_3_line_13a` | Schedule 3 line 13a (`schedule-3/resolvePartTwo.ts`); an S corporation's also asks for the stock basis reduction (Form 7203 line 8c) |
 | 1041 | box 1 interest | `interest_list` | a Schedule B line 1 payer row (the trust's name); Form 1040 line 2b |
@@ -214,8 +214,14 @@ holds the owner's estimates and nothing changes.
   foreign taxes are at most $300 ($600 joint), else Form 1116 from the
   trustee's statement of the foreign-source income (scenario `thom`). Without
   the statement Form 1116 waits on the K-1 fact.
-- An S corporation's box 16 code F has a route: Schedule 3 line 1 is the gap
-  (the credit needs Schedule K-3), and the rest of the K-1 computes.
+- Schedule K-3 of a partnership or an S corporation (the K-1 fact's
+  `scheduleK3`, `1116/k3Sources.ts`): each country row is a Form 1116 source, on
+  a payee statement, so the election can take it; its deductions go on line 2,
+  its total gross income on line 3e, and a small limited partner's part of its
+  interest expense on line 4b. An attached schedule nobody has read holds the
+  whole K-1, since it can change income; a foreign tax with no schedule holds
+  Schedule 3 line 1 only. `otherParts` makes the K-1 unsupported; a schedule
+  with nothing for the owner changes nothing.
 - Form 8960 files for a K-1's passive activity income too: a trust's boxes 6
   to 8 reach line 4a through Schedule E line 41 and Schedule 1 line 5.
 - Form 8960 line 4b takes a materially participating owner's Part II income
@@ -269,8 +275,8 @@ holds the owner's estimates and nothing changes.
 
 ## What the next steps add
 
-- **Schedule K-3** for an S corporation's or a partnership's foreign taxes,
-  and the 28% rate gain and unrecaptured section 1250 gain worksheets.
+- **The rest of Schedule K-3** (`otherParts`), foreign capital gains first.
+- The 28% rate gain and unrecaptured section 1250 gain worksheets.
 - **A passive S corporation K-1**: the same Form 8582 rows as a partnership's;
   `passiveForSCorporation` still reports it unsupported. Until then such a
   K-1, a beneficiary's boxes 6 to 8, or a partnership K-1 the limits stop

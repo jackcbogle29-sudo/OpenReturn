@@ -7,6 +7,7 @@
  * (receipts.ts).
  */
 
+import { scheduleK3Of } from "../../facts/kinds/scheduleK1.js";
 import {
   describeItem,
   entityTitle,
@@ -61,12 +62,14 @@ function unroutedReason(entity: PassThroughEntity): string | undefined {
   return `${entityTitle(entity)}: ${unrouted.map(describeItem).join(", ")} has no route in the engine yet.`;
 }
 
-/* Header answers that bring items the boxes do not hold. */
-function headerReason(entity: PassThroughEntity): string | undefined {
-  const k3 = entity.k1.form !== "1041" && entity.k1.scheduleK3Attached === true;
-  return k3
-    ? `${entityTitle(entity)}: Schedule K-3 (international items) is not modeled.`
-    : undefined;
+/*
+ * Schedule K-3 has an amount that its fact does not hold (K1ScheduleK3
+ * otherParts): it can change income or the foreign tax credit, so the K-1 stops
+ * here. A schedule read without one only feeds Form 1116 (1116/k3Sources.ts).
+ */
+function scheduleK3Reason(entity: PassThroughEntity): string | undefined {
+  if (scheduleK3Of(entity.k1)?.otherParts !== true) return undefined;
+  return `${entityTitle(entity)}: its Schedule K-3 reports an item the engine does not take (foreign income other than interest and dividends, a loss or expense the owner must source, a reduction or redetermination of foreign taxes, a foreign corporation's distribution or inclusion, or a passive foreign investment company).`;
 }
 
 /*
@@ -106,6 +109,15 @@ function statementMissing(entity: PassThroughEntity, items: PassThroughItem[]): 
   );
 }
 
+/*
+ * Schedule K-3 is attached ("see the attached Schedule K-3 with respect to items
+ * of international tax relevance",
+ * irs-1065k1-inst-2025::sec::box-16-international-transactions::b01) and nobody
+ * has read it: the K-1 fact is asked again.
+ */
+const scheduleK3Unread = ({ k1 }: PassThroughEntity): boolean =>
+  k1.form !== "1041" && k1.scheduleK3Attached === true && k1.scheduleK3 === undefined;
+
 /* The limits, then the routes, for each entity in order. */
 export function routeEntities(
   entities: ReadonlyArray<PassThroughEntity>,
@@ -118,7 +130,7 @@ export function routeEntities(
       limited.kind === "unsupported" ? limited.reason : undefined,
       iraPartnerReason(entity),
       unroutedReason(entity),
-      headerReason(entity),
+      scheduleK3Reason(entity),
       partIIILossReason(entity),
       treatedAsPaidReason(entity),
       reportedDifferentlyReason(entity),
@@ -129,9 +141,10 @@ export function routeEntities(
       return { entity, kind: "unsupported", reasons, allowed: kept };
     }
     if (limited.kind === "waiting") {
-      return { entity, kind: "waiting", factKeys: limited.factKeys };
+      const k3Keys = scheduleK3Unread(entity) ? [entity.key] : [];
+      return { entity, kind: "waiting", factKeys: [...limited.factKeys, ...k3Keys] };
     }
-    if (statementMissing(entity, limited.allowed)) {
+    if (scheduleK3Unread(entity) || statementMissing(entity, limited.allowed)) {
       return { entity, kind: "waiting", factKeys: [entity.key] };
     }
     return { entity, kind: "routed", allowed: limited.allowed };
