@@ -85,9 +85,13 @@ function participationStop(
  * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b04,
  * irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03), and the
  * holding has one answer. A shareholder's stops even with a nonpassive business.
+ * A publicly traded partnership's activities are one pool however many they are
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11), so its box changes
+ * no amount of this year.
  */
-function severalActivitiesOf({ k1 }: PassThroughEntity, passive: boolean): string | undefined {
-  if (k1.form !== "1065" && k1.form !== "1120-S") return undefined;
+function severalActivitiesOf(entity: PassThroughEntity, passive: boolean): string | undefined {
+  const { k1 } = entity;
+  if ((k1.form !== "1065" && k1.form !== "1120-S") || isPubliclyTraded(entity)) return undefined;
   if (k1.moreThanOnePassiveActivity !== true) return undefined;
   if (!passive && k1.form === "1065") return undefined;
   return `more than one passive activity (box ${k1.form === "1065" ? 23 : 19}) needs the entity's statement of each activity, which is not modeled.`;
@@ -152,18 +156,16 @@ const netOf = (group: PassiveGroup) => totalOf(group.items);
  * An entire disposition with an overall loss (this year's items, the gain on
  * the sale and the carried loss together) is not entered on Form 8582: every
  * loss is allowed in full (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
- * A publicly traded partnership's activities are taken together
- * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b14; usc-26-2025::sec::s469::k-3).
+ * A publicly traded partnership's pool decides it for all of its activities (passive.ts).
  */
-function isReleased(
-  entity: PassThroughEntity,
-  group: PassiveGroup,
-  groups: ReadonlyArray<PassiveGroup>,
-): boolean {
-  if (entity.holding?.disposedOfEntirely !== true) return false;
-  const pool = isPubliclyTraded(entity) ? groups : [group];
-  return sum(...pool.map((each) => netOf(each) - each.carried)) + saleGainOf(entity) < 0;
+function isReleased(entity: PassThroughEntity, group: PassiveGroup): boolean {
+  if (entity.holding?.disposedOfEntirely !== true || isPubliclyTraded(entity)) return false;
+  return netOf(group) - group.carried + saleGainOf(entity) < 0;
 }
+
+/* The losses that an entire disposition allows in full. */
+export const released = (items: ReadonlyArray<PassThroughItem>): PassThroughItem[] =>
+  items.map((item) => ({ ...item, releasedByDisposition: true }));
 
 const SHARED_GAIN_GAP =
   "a gain or loss on the sale of the interest belongs in part to each of its activities (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and the K-1 does not say how much to each.";
@@ -195,7 +197,7 @@ function dispositionStop(
   if (gain !== 0 && activities.size > 1 && !isPubliclyTraded(entity)) {
     return unsupportedFor(entity, [], SHARED_GAIN_GAP);
   }
-  return sCorporation && gain === 0 && groups.some((group) => isReleased(entity, group, groups))
+  return sCorporation && gain === 0 && groups.some((group) => isReleased(entity, group))
     ? unsupportedFor(entity, [], NOT_TAXABLE_GAP)
     : undefined;
 }
@@ -313,9 +315,8 @@ export function sortPassiveK1(
   const activities: PassiveK1Activity[] = [];
   for (const group of passive) {
     const carried = carriedItem(entity, group);
-    if (isReleased(entity, group, passive)) {
-      const released = [...group.items, ...(carried ? [carried] : [])];
-      passed.push(...released.map((item) => ({ ...item, releasedByDisposition: true })));
+    if (isReleased(entity, group)) {
+      passed.push(...released([...group.items, ...(carried ? [carried] : [])]));
       continue;
     }
     // An earlier limit held back all of the activity's loss.

@@ -18,6 +18,7 @@ import {
   type PassThroughEntity,
   type PassThroughItem,
 } from "./items.js";
+import { isPortfolio, roleOf } from "./itemTypes.js";
 import { applyLossLimits, type LimitContext } from "./limits.js";
 import { form8582MayReadIt } from "./otherFormIncome.js";
 import { routeOf, type Route } from "./routes.js";
@@ -29,8 +30,9 @@ import { kindMissing } from "./statementItems.js";
  * - routed: every item has a line; allowed holds them;
  * - waiting: an answer is missing; the lines wait on factKeys;
  * - unsupported: a case the engine does not handle; reasons name each one.
- *   allowed holds the items the limits let through (none when a limit
- *   stopped the entity), so an item with a route still reaches its line.
+ *   allowed holds the items the limits let through, or, when a limit stopped
+ *   the entity, the ones that no limit can change (untouchedByLimits), so an item
+ *   with a route still reaches its line.
  */
 export type RoutedEntity =
   | { entity: PassThroughEntity; kind: "routed"; allowed: PassThroughItem[] }
@@ -176,6 +178,28 @@ function statementMissing(entity: PassThroughEntity, items: PassThroughItem[]): 
 const scheduleK3Unread = ({ k1 }: PassThroughEntity): boolean =>
   k1.form !== "1041" && k1.scheduleK3Attached === true && k1.scheduleK3 === undefined;
 
+/*
+ * What a K-1 stopped at a limit still sends to its lines: portfolio income, such as
+ * interest, dividends and a net capital gain. No limit holds income back, and no
+ * passive rule reads portfolio income. A line that would also take a loss or a
+ * deduction of the K-1 gets nothing, so it stays a gap.
+ */
+function untouchedByLimits(entity: PassThroughEntity): PassThroughItem[] {
+  const isPlainIncome = ({ type, amount }: PassThroughItem) =>
+    isPortfolio(type) &&
+    ["income", "subset"].includes(roleOf(type)) &&
+    amount !== undefined &&
+    amount >= 0;
+  const limitedRoutes = new Set(
+    [...everyItem(entity), ...carriedAtRiskItems(entity)]
+      .filter((item) => !isPlainIncome(item))
+      .map((item) => routeOf(entity.form, item.type)),
+  );
+  return entity.items.filter(
+    (item) => isPlainIncome(item) && !limitedRoutes.has(routeOf(entity.form, item.type)),
+  );
+}
+
 /* The limits, then the routes, for each entity in order. */
 export function routeEntities(
   entities: ReadonlyArray<PassThroughEntity>,
@@ -183,7 +207,7 @@ export function routeEntities(
 ): RoutedEntity[] {
   return applyLossLimits(entities, context).map((limited): RoutedEntity => {
     const { entity } = limited;
-    const allowed = limited.kind === "allowed" ? limited.allowed : [];
+    const allowed = limited.kind === "allowed" ? limited.allowed : untouchedByLimits(entity);
     const passiveIncome = form8582MayReadIt(entity, entities, context);
     const reasons = defined([
       limited.kind === "unsupported" ? limited.reason : undefined,

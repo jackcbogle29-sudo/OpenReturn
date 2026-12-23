@@ -78,7 +78,8 @@ layers, and each layer reads only the one before it.
    its destination (`interest_list`, `schedule_d_line_12`, ...). A form that
    adds K-1 items to its own amounts reads a receipt: `receivedAt(routed,
    route)` gives the items the limits allow, or says a K-1 waits, or gives
-   the gap of a K-1 the limits stopped. Part II and Part III of Schedule E
+   the gap of a K-1 the limits stopped (its portfolio income still reaches its
+   lines: no limit changes it, `routing.ts`). Part II and Part III of Schedule E
    read their rows from the routed entities directly, four and two on a sheet of
    page 2; more K-1s take more sheets (`schedule-e/spec.ts`), and more than five
    passive activities more copies of Form 8582 (`8582/copies.ts`).
@@ -357,15 +358,16 @@ item 15).
 
 - Each partnership whose K-1 has item D checked is one pool: this year's passive
   items, the gain on a sale of all its units and its carried passive losses
-  (`publiclyTraded.ts`, `passive.ts`). It is not on Form 8582 and no other
+  (`publiclyTraded.ts`, `passive.ts`). K-1s with one EIN (units in two accounts, or
+  each spouse's) are one pool, whatever box 23 says of its activities. It is not on Form 8582 and no other
   activity's income frees its loss. No answer about active participation or the
   source of its net income is asked.
 - Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row
   with line 27 Yes; the net gain portion of the
   Schedule E income is nonpassive, column (k), and the rest column (h). Overall
   loss: allowed up to the same partnership's income, the rest carried, shared
-  among its activities as Form 8582 Parts VII and VIII do. All units sold at an
-  overall loss: every loss is released.
+  among its activities as Form 8582 Parts VII and VIII do. All units sold, in
+  every account, at an overall loss: every loss is released.
 - Readers: Form 8582 line 6 counts the net gain wherever it is reported; Form
   4952 and FTB 3526 line 4a take the column (k) part (`ptpInvestmentIncome.ts`);
   Form 8960 keeps it in net investment income. Form 8995 line 6 takes no
