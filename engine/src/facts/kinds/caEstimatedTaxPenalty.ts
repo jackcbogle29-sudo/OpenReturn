@@ -10,8 +10,9 @@
 
 import { isCaFarmerWaiver, type CaFarmerWaiverFactValue } from "./caFarmerEstimatedTax.js";
 
-type FactRow = { key: string; value: unknown };
+type FactRow = { key: string; value: unknown; category: string };
 
+const CATEGORY = "estimated_payments";
 const PAYMENT_PREFIX = "ca_estimated_tax_penalty.payment_on.";
 const PERIOD_PREFIX = "ca_estimated_tax_penalty.annualized_period.";
 
@@ -139,6 +140,7 @@ export function getCaEstimatedTaxPaymentFacts(
   return facts
     .filter(
       (row) =>
+        row.category === CATEGORY &&
         row.key.startsWith(PAYMENT_PREFIX) &&
         row.key.length > PAYMENT_PREFIX.length &&
         isCaDatedAmount(row.value),

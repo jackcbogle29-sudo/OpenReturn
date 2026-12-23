@@ -1,3 +1,4 @@
+import { isUnreadablePayment } from "./facts/index.js";
 import type { FilingInfo } from "./filingInfo.js";
 import type { BaseFormField, EvaluatedForm } from "./types.js";
 
@@ -14,13 +15,12 @@ export function pendingInputs(scenario: {
   assumptionsInUse: ReadonlyArray<{ key: string }>;
   /* Foreign-currency income facts that lack a rate (incomeInDollars.ts). */
   factsWaitingForRate?: ReadonlyArray<string>;
-  /* Stated facts whose value no form can read (facts/kinds/estimatedTaxShapes.ts). */
-  unreadableFacts?: ReadonlyArray<string>;
+  facts?: ReadonlyArray<{ key: string; value: unknown }>;
 }): PendingInputs {
   const { pendingDecisions, pendingFacts } = collectPending(scenario.forms.values());
   addPendingIdentityFacts(scenario.filingInfo, pendingFacts);
   scenario.factsWaitingForRate?.forEach((key) => pendingFacts.add(key));
-  scenario.unreadableFacts?.forEach((key) => pendingFacts.add(key));
+  scenario.facts?.filter(isUnreadablePayment).forEach(({ key }) => pendingFacts.add(key));
   return {
     pendingDecisions: Array.from(pendingDecisions).sort(),
     pendingFacts: Array.from(pendingFacts).sort(),

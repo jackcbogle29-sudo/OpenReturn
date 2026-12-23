@@ -4,11 +4,11 @@ import {
   FARMER_ESTIMATED_TAX_KEYS,
   getDatedWithholdingFacts,
   getEstimatedTaxPaymentFacts,
-  isAnnualizedPeriod,
   isWaiverRequest,
   makeAnnualizedPeriodFactKey,
   PRIOR_YEAR_KEYS,
   undatedPaymentKeys,
+  type AnnualizedPeriodFactValue,
   type EstimatedTaxPaymentFact,
 } from "../../facts/index.js";
 import type { MustFileResolution } from "../../filingInfo.js";
@@ -42,13 +42,9 @@ function datedPayments(facts: readonly EstimatedTaxPaymentFact[]): DatedPayment[
 
 function annualizedPeriods(inputs: ResolverInputs) {
   const keys = ANNUALIZED_PERIODS.map(makeAnnualizedPeriodFactKey);
-  const raw = keys.map((key) => inputs.factByKey.get(key));
-  const values = raw.filter(isAnnualizedPeriod);
-  return {
-    stated: keys.filter((_, index) => raw[index] !== undefined),
-    values: values.length === keys.length ? values : undefined,
-    waiting: keys.filter((_, index) => !isAnnualizedPeriod(raw[index])),
-  };
+  const values = keys.map((key) => inputs.factByKey.get(key) as AnnualizedPeriodFactValue);
+  const stated = keys.filter((_, index) => values[index] !== undefined);
+  return { keys, values, stated, complete: stated.length === keys.length };
 }
 
 /*
@@ -117,8 +113,8 @@ function answers(
     returnFiledAndPaidOn,
     section1062NetTaxLiability: num(inputs, FARMER_ESTIMATED_TAX_KEYS.section1062NetTaxLiability),
     section1062IncomeDay,
-    annualizedPeriods: periods.values,
-    annualizedPeriodsIncomplete: periods.stated.length > 0 && periods.values === undefined,
+    annualizedPeriods: periods.complete ? periods.values : undefined,
+    annualizedPeriodsIncomplete: periods.stated.length > 0 && !periods.complete,
     farmerTestWaits: farmer.waitingKeys.length > 0,
   };
 }
@@ -204,7 +200,7 @@ function required(
   }
   if (form.waiver?.request === "part") asked[ESTIMATED_TAX_KEYS.waiverAmount] = form.waiver.amount;
   if (periods.stated.length > 0) {
-    for (const key of periods.waiting) asked[key] = undefined;
+    periods.keys.forEach((key, index) => (asked[key] = periods.values[index]));
     /* Schedule AI line 14 takes the section 1062 reduction from the periods that include the sale. */
     if (form.section1062NetTaxLiability !== undefined) {
       asked[FARMER_ESTIMATED_TAX_KEYS.section1062IncomeDate] = form.section1062IncomeDay;
@@ -228,7 +224,6 @@ export function resolve2210Info(inputs: ResolverInputs): Form2210FilingInfo {
         fallbacks: mustFileFallbacks(inputs),
       }));
   const files = mustFile.value === true;
-  /* The day of a payment is asked only here and by Form 2210-F (facts/kinds/estimatedTax.ts). */
   const undated = files ? undatedPaymentKeys(paymentFacts) : [];
   const dated = datedPayments(paymentFacts);
   const overpaidOn = statedDay(inputs, ESTIMATED_TAX_KEYS.priorYearOverpaymentPaidOn);

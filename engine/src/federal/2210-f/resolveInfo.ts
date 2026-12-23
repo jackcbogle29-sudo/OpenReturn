@@ -176,7 +176,6 @@ export function resolve2210FInfo(inputs: ResolverInputs): Form2210FFilingInfo {
   const mustFile = exceptionApplies(inputs) ?? resolveMustFile2210F(inputs);
   const files = mustFile.value === true;
   const answers = files ? answersOf(inputs) : undefined;
-  /* The day of a payment is asked only here and by Form 2210 (facts/kinds/estimatedTax.ts). */
   const undated = files ? undatedPaymentKeys(getEstimatedTaxPaymentFacts(inputs.facts)) : [];
   return {
     mustFile: { "form-2210-f": mustFile },

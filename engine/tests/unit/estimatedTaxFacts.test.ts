@@ -1,25 +1,18 @@
 /*
  * The estimated tax facts on a whole return: a payment counts with or without
- * its day, and a value that no form can read is asked again, never counted as
+ * its day, and one that no form can read is asked again, never counted as
  * nothing. Wren's return has none of these facts.
  */
 
 import { describe, expect, it } from "vitest";
 import {
-  CA_ESTIMATED_TAX_PENALTY_KEYS,
-  CA_FARMER_ESTIMATED_TAX_KEYS,
   CA_PAYMENT_KEYS,
   ESTIMATED_TAX_KEYS,
-  estimatedTaxFactShape,
-  FARMER_ESTIMATED_TAX_KEYS,
-  makeAnnualizedPeriodFactKey,
-  makeDatedWithholdingFactKey,
   makeEstimatedTaxPaymentFactKey,
 } from "../../src/facts/index.js";
 import type { TaxFactRow } from "../../src/facts/rows.js";
 import { readyToFile } from "../../src/index.js";
 import { scenarioHarness } from "../helpers/scenarioHarness.js";
-import { loadScenario, scenarioNames } from "../scenarios/index.js";
 import { wrenScenario as wren } from "../scenarios/synthetic/wren/index.js";
 
 const { evaluate } = scenarioHarness(wren, { formId: "form-1040" });
@@ -43,66 +36,48 @@ describe("a 2025 estimated tax payment", () => {
     const run = withFacts(row(Q1, 1000), row(Q2, { date: "2025-06-16", amount: 1000 }));
     expect(run.line("line.26")).toBe(2000);
     expect(refund(run)).toBe(refund(evaluate()) + 2000);
-    expect(run.pending.pendingFacts).toEqual([]);
+    expect(readyToFile(run.pending)).toBe(true);
   });
 
   it("counts under its key, whatever category it was recorded in", () => {
     const run = withFacts(row(Q1, { date: "2025-04-15", amount: 1000 }, "other"));
     expect(run.line("line.26")).toBe(1000);
   });
-
-  it("is taken back by a 0 under its key", () => {
-    const run = withFacts(row(Q1, 0), row(Q2, { date: "2025-06-16", amount: 0 }));
-    expect(run.line("line.26")).toBeUndefined();
-    expect(run.pending.pendingFacts).toEqual([]);
-  });
 });
 
-describe("a saved value that no form can read", () => {
+describe("a saved payment that no form can read", () => {
   it.each<[string, unknown]>([
-    [Q1, null],
     [Q1, "1,000"],
     [Q1, -1000],
     [Q1, [1000]],
     [Q1, { date: "2025-04-15" }],
     [Q1, { date: "2025-04-15", amount: "1000" }],
     [Q1, { date: 20250415, amount: 1000 }],
+    [Q1, { amount: 1000, taxYear: 2024 }],
     [ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied, "2,000"],
     [ESTIMATED_TAX_KEYS.extensionPayment, "2000"],
-    [ESTIMATED_TAX_KEYS.waiverRequest, "yes"],
-    [makeDatedWithholdingFactKey("2025-12"), 500],
-    [makeAnnualizedPeriodFactKey("a"), 40000],
-    [FARMER_ESTIMATED_TAX_KEYS.underpaymentDueToDisaster, "yes"],
-    [CA_PAYMENT_KEYS.estimatedTax, "3,000"],
+    [CA_PAYMENT_KEYS.estimatedTax, { date: "2025-04-15", amount: 3000 }],
   ])("%s = %j is a pending fact", (key, value) => {
-    const run = withFacts(row(key, value));
-    expect(run.pending.pendingFacts).toContain(key);
-    expect(readyToFile(run.pending)).toBe(false);
+    const { pending } = withFacts(row(key, value));
+    expect(pending.pendingFacts).toEqual([key]);
+    expect(readyToFile(pending)).toBe(false);
   });
 });
 
-describe("the shape of each estimated tax fact", () => {
-  it("is stated for every key a form reads", () => {
-    const keys = [
-      ESTIMATED_TAX_KEYS,
-      FARMER_ESTIMATED_TAX_KEYS,
-      CA_PAYMENT_KEYS,
-      CA_FARMER_ESTIMATED_TAX_KEYS,
-      CA_ESTIMATED_TAX_PENALTY_KEYS,
-    ].flatMap((group) => Object.values<string>(group));
-    /* paymentOn is the stem of one key for each payment, not a key. */
-    const shapeless = keys.filter((key) => estimatedTaxFactShape(key) === undefined);
-    expect(shapeless).toEqual([CA_ESTIMATED_TAX_PENALTY_KEYS.paymentOn]);
+/* An answer of none, and a penalty-form answer taken back: neither leaves an amount out. */
+describe("a saved value that states no payment", () => {
+  it.each<[string, unknown]>([
+    [Q1, 0],
+    [Q1, null],
+    [Q1, { date: "2025-06-16", amount: 0 }],
+    [ESTIMATED_TAX_KEYS.extensionPayment, null],
+    [CA_PAYMENT_KEYS.estimatedTax, false],
+    [ESTIMATED_TAX_KEYS.waiverRequest, "none"],
+    [ESTIMATED_TAX_KEYS.waiverRequest, null],
+    ["ca_estimated_tax_penalty.uneven_withholding", null],
+  ])("%s = %j leaves the return ready", (key, value) => {
+    const run = withFacts(row(key, value));
+    expect(run.line("line.26")).toBeUndefined();
+    expect(readyToFile(run.pending)).toBe(true);
   });
-
-  it("fits every such fact of every scenario", async () => {
-    const misfits: string[] = [];
-    for (const name of scenarioNames()) {
-      const { facts } = await loadScenario(name);
-      for (const { key, value } of facts) {
-        if (estimatedTaxFactShape(key)?.fits(value) === false) misfits.push(`${name}: ${key}`);
-      }
-    }
-    expect(misfits).toEqual([]);
-  }, 120_000);
 });

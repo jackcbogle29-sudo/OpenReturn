@@ -29,12 +29,13 @@ const wren = await loadScenario("wren");
 const YEAR = wren.taxYear;
 const Q1 = "estimated_tax.payment.q1";
 
-type Fact = { category: string; key: string; value: unknown };
+type Fact = { category: string; key: string; value: unknown; corrects?: boolean };
 
-const payment = (slug: string, value: unknown): Fact => ({
+const payment = (slug: string, value: unknown, corrects?: boolean): Fact => ({
   category: "estimated_payments",
   key: `estimated_tax.payment.${slug}`,
   value,
+  corrects,
 });
 
 /* Each test has its own filing. */
@@ -104,22 +105,40 @@ describe("recorded estimated tax payments", () => {
     expect(await refund()).toBe(without + 4500);
   });
 
-  it("a second payment under the same key is refused: it would replace the first", async () => {
-    await record(payment("q1", { date: "2025-04-15", amount: 1000 }));
-    const spouse = record(payment("q1", { date: "2025-04-15", amount: 700 }));
-    await expect(spouse).rejects.toThrow(/Nothing was recorded.*key of its own/);
-    await record(payment("q1-spouse", { date: "2025-04-15", amount: 700 }));
-    expect(await refund()).toBe(without + 1700);
-  });
+  it.each([700, 1000])(
+    "the spouse's %d on the same day under the same key is refused: one of the two would be lost",
+    async (amount) => {
+      await record(payment("q1", { date: "2025-04-15", amount: 1000 }));
+      const spouse = record(payment("q1", { date: "2025-04-15", amount }));
+      await expect(spouse).rejects.toThrow(/^Nothing was recorded.*key of its own/);
+      await record(payment("q1-spouse", { date: "2025-04-15", amount }));
+      expect(await refund()).toBe(without + 1000 + amount);
+    },
+  );
 
-  it("a payment takes its day later, and is corrected after a 0 takes it back", async () => {
+  it("a payment is corrected, or takes its day, in the one call the refusal names", async () => {
     await record(payment("q1", 1000));
-    await record(payment("q1", { date: "2025-04-14", amount: 1000 }));
-    expect(await refund()).toBe(without + 1000);
+    const corrected = { date: "2025-04-14", amount: 1100 };
+    await expect(record(payment("q1", corrected))).rejects.toThrow(/\$1000.*corrects: true/);
+    await record(payment("q1", corrected, true));
+    expect(await refund()).toBe(without + 1100);
     await record(payment("q1", 0));
     expect(await refund()).toBe(without);
-    await record(payment("q1", { date: "2025-04-14", amount: 1100 }));
-    expect(await refund()).toBe(without + 1100);
+  });
+
+  it("a correction under a key that holds nothing is refused: it would count beside the first", async () => {
+    await record(payment("april", 1000));
+    await expect(record(payment("q1", 1100, true))).rejects.toThrow(/holds nothing to correct/);
+    expect(await refund()).toBe(without + 1000);
+  });
+
+  it("the year's total and the payments in it never count together", async () => {
+    const quarters = ["q1", "q2", "q3", "q4"].map((slug) => payment(slug, 1000));
+    await record(payment("total", 4000));
+    await expect(record(...quarters)).rejects.toThrow(/count twice: .*total.*q1.*record 0/);
+    await record(payment("total", 0), ...quarters);
+    expect(await refund()).toBe(without + 4000);
+    await expect(record(payment("total", 4000))).rejects.toThrow(/count twice/);
   });
 });
 
@@ -129,7 +148,7 @@ describe("a payment saved before the tool checked it", () => {
     expect(await refund()).toBe(without + 1000);
   });
 
-  it.each(["1,000", null, { date: "2025-04-15" }])("%j is asked again", async (value) => {
+  it.each(["1,000", { date: "2025-04-15" }])("%j is asked again", async (value) => {
     await save([payment("q1", value)]);
     const state = await caseState();
     expect(state).toMatchObject({ readyToFile: false, pendingFacts: [Q1], money: null });

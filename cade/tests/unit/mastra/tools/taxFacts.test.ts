@@ -97,9 +97,10 @@ describe("record-tax-facts", () => {
     await expect(result).rejects.toThrow(/Nothing was recorded.*attach-document/);
   });
 
-  it("refuses two facts with one key: the second would replace the first", async () => {
-    const twice = record(fact(0), fact(1), fact(0));
-    await expect(twice).rejects.toThrow(/^identity\.test_0 is in this call twice/);
+  it("refuses two facts with one key: one of the two would be lost", async () => {
+    await expect(record(fact(0), fact(1), fact(0))).rejects.toThrow(
+      /same key. Nothing was recorded/,
+    );
   });
 
   it("refuses a call without the user identity before running", async () => {
@@ -113,19 +114,19 @@ describe("record-tax-facts", () => {
   });
 });
 
-const payment = (value: unknown, slug = "q1") => ({
+const payment = (value: unknown) => ({
   category: "estimated_payments",
-  key: `estimated_tax.payment.${slug}`,
+  key: "estimated_tax.payment.q1",
   value,
   sourceNote: "test",
 });
 
 /*
- * A form counts an estimated tax fact it cannot read as none, so the payment
- * would leave the return with no word. Past the checks, the next step is the
- * filing lookup (stubbed above).
+ * A form counts a payment it cannot read as none, so the amount would leave the
+ * return with no word. Past the checks, the next step is the filing lookup
+ * (stubbed above).
  */
-describe("record-tax-facts: estimated tax facts", () => {
+describe("record-tax-facts: tax payments", () => {
   it.each<[string, unknown]>([
     ["text", "1,000"],
     ["no amount", { date: "2025-04-15" }],
@@ -133,9 +134,11 @@ describe("record-tax-facts: estimated tax facts", () => {
     ["a negative amount", { date: "2025-04-15", amount: -1000 }],
     ["a date as printed", { date: "04/15/2025", amount: 1000 }],
     ["a day no month has", { date: "2025-06-31", amount: 1000 }],
+    ["another tax year", { date: "2025-02-01", amount: 1000, taxYear: 2024 }],
+    ["another tax year and no day", { amount: 1000, taxYear: 2024 }],
   ])("refuses a payment with %s and says what to record", async (_, value) => {
     await expect(record(payment(value))).rejects.toThrow(
-      /^Nothing was recorded\. "estimated_tax\.payment\.q1" holds \{ date: "YYYY-MM-DD", amount \}/,
+      /^Nothing was recorded\. "estimated_tax\.payment\.q1" holds a payment for 2025: \{ date/,
     );
   });
 
@@ -159,38 +162,30 @@ describe("record-tax-facts: estimated tax facts", () => {
     },
   );
 
-  it.each([
-    ["estimated_payments", "estimated_tax.q1", "estimated_tax.payment.<slug>"],
-    ["other", "estimated_tax.payment", "estimated_tax.payment.<slug>"],
-    ["estimated_payments", "federal_payments.estimated_tax", "estimated_tax.payment.<slug>"],
-    ["estimated_payments", "ca_payments.q1", "ca_payments.estimated_tax"],
-    [
-      "estimated_payments",
-      "ca_estimated_tax_penalty.payment_on",
-      "ca_estimated_tax_penalty.payment_on.<slug>",
-    ],
-  ])("refuses the %s key %s that no form reads, and names %s", async (category, key, right) => {
-    const result = record({ category, key, value: 1000, sourceNote: "test" });
-    await expect(result).rejects.toThrow(`No form reads "${key}"`);
-    await expect(result).rejects.toThrow(right);
-  });
+  it.each(["estimated_tax.q1", "estimated_payments.q1", "ca_payments.payment.q1"])(
+    "refuses the key %s that no form reads, and names the ones a form reads",
+    async (key) => {
+      const result = record({ ...payment(1000), key });
+      await expect(result).rejects.toThrow(`No form reads "${key}"`);
+      await expect(result).rejects.toThrow(
+        /estimated_tax\.payment\.<slug>.*ca_payments\.estimated/,
+      );
+    },
+  );
 
   it.each([
     ["estimated_tax.extension_payment", "2,000"],
-    ["estimated_tax_penalty.waiver_request", true],
-    ["estimated_tax_penalty.return_filed_and_paid_on", "March 2"],
-    ["farmer_estimated_tax.filed_and_paid_by_march_2", "yes"],
     ["ca_payments.estimated_tax", { date: "2025-04-15", amount: 1000 }],
   ])("refuses %s = %j", async (key, value) => {
     const result = record({ ...payment(value), key });
-    await expect(result).rejects.toThrow(`Nothing was recorded. "${key}" holds`);
+    await expect(result).rejects.toThrow(`Nothing was recorded. "${key}" holds one total`);
   });
 
   it.each([
-    ["prior_year.federal_tax", 12000],
-    ["ca_withholding.form_592b", 300],
-    ["state_local_tax.estimated_payments", 4000],
-  ])("takes %s in the category: another question's fact", async (key, value) => {
+    ["estimated_tax.prior_year_overpayment_paid_on", "2025-08-01"],
+    ["estimated_tax_penalty.waiver_request", "none"],
+    ["ca_estimated_tax_penalty.uneven_withholding", null],
+  ])("takes %s = %j: no payment", async (key, value) => {
     await expect(record({ ...payment(value), key })).rejects.toThrow(/filing lookup reached/);
   });
 });
