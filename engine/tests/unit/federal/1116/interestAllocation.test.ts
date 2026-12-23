@@ -53,4 +53,23 @@ describe("line 4b: every kind of other interest is apportioned by the asset meth
       expect((partI as { reason: string }).reason).toContain("line-4b");
     }
   });
+
+  it("a trading fund's investment interest on Schedule E line 28: Part I is the line 4b gap", () => {
+    const { values, info } = galadValues();
+    const fund = {
+      k1InvestmentInterest: {
+        amount: 2500,
+        waitsOn: [],
+        tradingFunds: [{ entityKey: "k1.partnership.fund", interest: 2500 }],
+      },
+    };
+    const lines = {
+      "form-4952.0.line.3_total_investment_interest": 2500,
+      "form-4952.0.line.8_investment_interest_deduction": 2500,
+    };
+    const set = form1116Set({ ...values, ...lines }, { ...info, ...fund }) as {
+      copies: CopyPartI[];
+    };
+    for (const { partI } of set.copies) expect(partI).toMatchObject({ unsupported: true });
+  });
 });

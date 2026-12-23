@@ -37,6 +37,7 @@ import { hasBenefits as hasDependentCareBenefits } from "../2441/lines.js";
 import { resolve2441Info } from "../2441/resolveInfo.js";
 import { resolve3903Info } from "../3903/resolveInfo.js";
 import { resolve4137Info } from "../4137/resolveInfo.js";
+import { fundCarryoverCeiling } from "../4952/k1Items.js";
 import { largestSavingsBondExclusion, savingsBondExclusionScope } from "../8815/resolveInfo.js";
 import { resolve8839Info } from "../8839/resolveInfo.js";
 import { resolve8889Info } from "../8889/resolveInfo.js";
@@ -302,7 +303,7 @@ export function agiFloor(inputs: ResolverInputs, joint: boolean): number | undef
   if (businesses === undefined || rentals === undefined || hsa === undefined) return undefined;
   const { line1a, line2b, line3b } = incomeLines(inputs);
   const adjustments = statedAdjustmentsCeiling(inputs);
-  // MANUAL EDIT: a K-1's losses, deductions and carried losses, as if all were allowed (passThrough/items.ts).
+  // MANUAL EDIT: a K-1's losses, deductions and carried losses, as if all were allowed (passThrough/items.ts), and a trading fund's carried interest.
   const k1s = passThroughLossFloor(inputs.facts);
   return sum(
     line1a,
@@ -313,6 +314,7 @@ export function agiFloor(inputs: ResolverInputs, joint: boolean): number | undef
     businesses,
     rentals,
     k1s,
+    -fundCarryoverCeiling(inputs),
     -hsa,
     -adjustments,
   );

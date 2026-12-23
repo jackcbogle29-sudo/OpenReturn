@@ -128,6 +128,20 @@ export function k1InvestmentInterest(inputs: ResolverInputs): K1InvestmentIntere
   return { tradingFunds, waitsOn: [], amount: sum(...amounts.map(([, amount]) => amount)) };
 }
 
+/*
+ * The most of last year's disallowed interest that may go on Schedule E: the
+ * part the taxpayer says a trading fund had, all of it until they say. For the
+ * bounds set before Form 4952 is figured (461/otherLosses.ts, schedule-eic/possible.ts).
+ */
+export function fundCarryoverCeiling(inputs: ResolverInputs): number {
+  if (k1InvestmentInterest(inputs).tradingFunds.length === 0) return 0;
+  return (
+    num(inputs, INVESTMENT_INTEREST_KEYS.tradingFundDisallowedCarryover) ??
+    num(inputs, INVESTMENT_INTEREST_KEYS.disallowedCarryover) ??
+    0
+  );
+}
+
 /* The K-1's own deductions that an individual cannot take, which its code B repeats. */
 const notDeductible = (entity: PassThroughEntity) =>
   sum(

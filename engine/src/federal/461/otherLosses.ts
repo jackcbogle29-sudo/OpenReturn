@@ -15,14 +15,14 @@
  * Each is a loss added without any income, positive, so it bounds the line.
  */
 
-import { INVESTMENT_INTEREST_KEYS, rentalsOnReturn } from "../../facts/index.js";
+import { rentalsOnReturn } from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
-import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
+import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { scheduleOneLine4FromForm4684 } from "../4684/receivers.js";
 import { resolve4684Info } from "../4684/resolveInfo.js";
 import { resolve4797Info } from "../4797/resolveInfo.js";
 import { resolve4835Info } from "../4835/resolveInfo.js";
-import { k1InvestmentInterest } from "../4952/k1Items.js";
+import { fundCarryoverCeiling, k1InvestmentInterest } from "../4952/k1Items.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
 import type { BusinessLoss } from "./filingInfo.js";
 
@@ -54,11 +54,8 @@ function line4Loss(inputs: ResolverInputs): { loss: number; unknownKeys: string[
 /* The funds that trade whose investment interest goes on Schedule E, and the most it can be this year. */
 function tradingFundInterest(inputs: ResolverInputs): { keys: string[]; most: number } {
   const { tradingFunds } = k1InvestmentInterest(inputs);
-  if (tradingFunds.length === 0) return { keys: [], most: 0 };
-  const carried =
-    num(inputs, INVESTMENT_INTEREST_KEYS.tradingFundDisallowedCarryover) ??
-    num(inputs, INVESTMENT_INTEREST_KEYS.disallowedCarryover);
-  const most = sum(...tradingFunds.map(({ interest }) => interest), carried);
+  const thisYear = tradingFunds.map(({ interest }) => interest);
+  const most = sum(...thisYear, fundCarryoverCeiling(inputs));
   return { keys: most > 0 ? tradingFunds.map(({ entityKey }) => entityKey) : [], most };
 }
 
