@@ -9,7 +9,13 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
-import { dependentSlugField, recordChildForm, type ChildForm } from "../entities/ingestChild1099";
+import {
+  boxesNotOnChildFactField,
+  childFormFactKey,
+  dependentSlugField,
+  recordChildForms,
+  type ChildForm,
+} from "../entities/ingestChild1099";
 import { recordIngestFact, statementContext, statementFields } from "./ingestShared";
 
 /*
@@ -41,10 +47,7 @@ interface FormSpec<V> {
 const outputSchema = z.object({
   accountSlug: z.string(),
   factKey: z.string(),
-  boxesNotOnChildFact: z
-    .array(z.string())
-    .optional()
-    .describe("A child's form only: boxes with an amount that Form 8814 does not take"),
+  boxesNotOnChildFact: boxesNotOnChildFactField,
 });
 
 /* The fact value: the payer and the boxes the input passed. */
@@ -77,8 +80,9 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
       const value = formValueOf(spec, input);
       const dependentSlug = (input as { dependentSlug?: string }).dependentSlug;
       if (spec.child && dependentSlug) {
-        const child = { dependentSlug, payerSlug: slug, form: spec.child, value } as const;
-        return { accountSlug: slug, ...(await recordChildForm(ctx, child)) };
+        const formKey = childFormFactKey(dependentSlug, spec.child, slug);
+        const form = { formKey, form: spec.child, value };
+        return { accountSlug: slug, ...(await recordChildForms(ctx, dependentSlug, [form])) };
       }
       const factKey = spec.factKey(slug);
       await recordIngestFact(ctx, spec.category, factKey, value);

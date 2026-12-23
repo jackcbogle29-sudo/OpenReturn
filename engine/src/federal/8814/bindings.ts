@@ -68,9 +68,9 @@ const headerBindings: Bindings = {
 
 const partIBindings: Bindings = {
   /*
-   * ::line-1a::b01: taxable interest. Nominee interest and the accrued-interest,
-   * ABP and OID adjustments on the dotted line are out of scope (no fact holds
-   * them), so line 1a is the 1099 amount.
+   * ::line-1a::b01: taxable interest, OID included less its acquisition
+   * premium. The dotted-line adjustments (ND, accrued interest, ABP, OID) are
+   * not printed.
    */
   "0.line.1a_child_taxable_interest": line((lines) => lines.line1a),
   // ::line-1b::b01–b02: tax-exempt interest, kept off line 1a.

@@ -1,10 +1,14 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  interestBoxesOf,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
+  oidKindOf,
+  printedOid,
   type ChildInvestmentIncomeFactValue,
   type DividendFactValue,
   type InterestFactValue,
+  type OidFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
@@ -14,20 +18,22 @@ import { requireUserContext } from "../core/userContext";
 import type { IngestCtx } from "../ingest/ingestShared";
 
 /*
- * A child's Form 1099-INT or 1099-DIV (Form 8814, FTB 3803). The engine reads
- * one fact per child that holds the sum of the child's forms and the parents'
- * answers. Each form is also kept as printed, under a key the engine does not
- * read, and the child's fact is added up again from those forms. So a second
- * form adds to the first, and the same form read twice replaces itself.
+ * A child's Form 1099-INT, 1099-DIV or 1099-OID (Form 8814, FTB 3803). The
+ * engine reads one fact per child that holds the sum of the child's forms and
+ * the parents' answers. Each form is also kept as printed, under a key the
+ * engine does not read, and the child's fact is added up again from those
+ * forms. So a second form adds to the first, and the same form read twice
+ * replaces itself.
  */
 
-export type ChildForm = "1099-INT" | "1099-DIV";
+export type ChildForm = "1099-INT" | "1099-DIV" | "1099-OID";
 
 const CATEGORY = "dependents";
 
 const FORM_KEY_PART: Record<ChildForm, string> = {
   "1099-INT": "form_1099_int",
   "1099-DIV": "form_1099_div",
+  "1099-OID": "form_1099_oid",
 };
 
 const childFormsKeyStart = (dependentSlug: string) => `dependent.${dependentSlug}.`;
@@ -86,6 +92,19 @@ export function interestAmounts(form: InterestFactValue): ChildAmounts {
   };
 }
 
+/* Box 11 does not say how much is private activity bond interest: ingest-1099-oid asks. */
+export interface ChildOidFormValue extends OidFactValue {
+  privateActivityOid?: number;
+}
+
+/* The OID as printed less box 6: no question asks whether it is right for a child. */
+export const oidAmounts = (form: ChildOidFormValue): ChildAmounts =>
+  interestAmounts({
+    payerName: form.payerName,
+    ...interestBoxesOf(form, printedOid(form) - (form.box6 ?? 0)),
+    box9: form.privateActivityOid,
+  });
+
 export function dividendAmounts(form: DividendFactValue): ChildAmounts {
   return {
     ordinaryDividends: form.box1a,
@@ -103,12 +122,16 @@ export function dividendAmounts(form: DividendFactValue): ChildAmounts {
 const NOT_CARRIED: Record<ChildForm, string[]> = {
   "1099-INT": ["box2", "box5", "box6", "box10", "box11", "box12", "box13"],
   "1099-DIV": ["box3", "box5", "box6", "box7", "box9", "box10"],
+  "1099-OID": ["box3", "box5", "box9", "box10"],
 };
 
-export const boxesNotOnChildFact = (form: ChildForm, value: object): string[] =>
-  Object.entries(value)
-    .filter(([box, amount]) => NOT_CARRIED[form].includes(box) && amount)
+export function boxesNotOnChildFact({ form, value }: ChildFormValue): string[] {
+  /* The premium of a tax-exempt bond is off its interest already (interestBoxesOf). */
+  const taken = form === "1099-OID" && oidKindOf(value as OidFactValue) === "exempt" ? "box10" : "";
+  return Object.entries(value)
+    .filter(([box, amount]) => NOT_CARRIED[form].includes(box) && box !== taken && amount)
     .map(([box]) => box);
+}
 
 /* A sum in cents, so 0.1 + 0.2 stays 0.3; undefined when no amount is a number. */
 function addCents(...amounts: Array<number | undefined>): number | undefined {
@@ -128,13 +151,14 @@ function addAmounts(left: ChildAmounts, right: ChildAmounts): ChildAmounts {
 
 export interface ChildFormValue {
   form: ChildForm;
-  value: InterestFactValue | DividendFactValue;
+  value: InterestFactValue | DividendFactValue | ChildOidFormValue;
 }
 
-const amountsOf = ({ form, value }: ChildFormValue): ChildAmounts =>
-  form === "1099-INT"
-    ? interestAmounts(value as InterestFactValue)
-    : dividendAmounts(value as DividendFactValue);
+function amountsOf({ form, value }: ChildFormValue): ChildAmounts {
+  if (form === "1099-INT") return interestAmounts(value as InterestFactValue);
+  if (form === "1099-OID") return oidAmounts(value as ChildOidFormValue);
+  return dividendAmounts(value as DividendFactValue);
+}
 
 const answersOf = (previous: ChildInvestmentIncomeFactValue | undefined) =>
   Object.fromEntries(
@@ -175,6 +199,10 @@ async function requireDependent(ctx: IngestCtx, dependentSlug: string): Promise<
   );
 }
 
+/* Form 1099-OID box 8 below zero: it offsets the bond's interest, and Form 8814 has no line for the rest. */
+const DEFLATION_OVER_INTEREST =
+  "Nothing was recorded: the negative box 8 (a deflation adjustment) is more than the child's U.S. Treasury interest. If a 1099-INT has that interest in box 3, record it first. If there is none, Form 8814 cannot take the rest: tell the user that the child must file a return, and that a CPA must figure the loss.";
+
 const factRow = (ctx: IngestCtx, key: string, value: unknown): TaxFact => ({
   id: crypto.randomUUID(),
   userId: ctx.userId,
@@ -186,24 +214,29 @@ const factRow = (ctx: IngestCtx, key: string, value: unknown): TaxFact => ({
   sourceNote: ctx.sourceNote,
 });
 
-/* Records the form as printed and the child's fact added up again, in one transaction. */
-export async function recordChildForm(
+/* Records the forms as printed and the child's fact added up again, in one transaction. */
+export async function recordChildForms(
   ctx: IngestCtx,
-  input: { dependentSlug: string; payerSlug: string } & ChildFormValue,
+  dependentSlug: string,
+  forms: Array<{ formKey: string } & ChildFormValue>,
 ): Promise<{ factKey: string; boxesNotOnChildFact: string[] }> {
-  await requireDependent(ctx, input.dependentSlug);
-  const { rows, previous } = await childRows(ctx, input.dependentSlug);
-  const formKey = childFormFactKey(input.dependentSlug, input.form, input.payerSlug);
-  const forms = rows
-    .filter((row) => row.key !== formKey)
+  await requireDependent(ctx, dependentSlug);
+  const { rows, previous } = await childRows(ctx, dependentSlug);
+  const newKeys = new Set(forms.map(({ formKey }) => formKey));
+  const earlier = rows
+    .filter((row) => !newKeys.has(row.key))
     .flatMap((row) => {
-      const form = childFormOf(input.dependentSlug, row.key);
+      const form = childFormOf(dependentSlug, row.key);
       return form ? [{ form, value: row.value as ChildFormValue["value"] }] : [];
     });
-  const factKey = makeChildInvestmentIncomeFactKey(input.dependentSlug);
-  const income = childIncomeOf(previous, [...forms, { form: input.form, value: input.value }]);
-  await recordFacts(ctx.scope, [factRow(ctx, formKey, input.value), factRow(ctx, factKey, income)]);
-  return { factKey, boxesNotOnChildFact: boxesNotOnChildFact(input.form, input.value) };
+  const factKey = makeChildInvestmentIncomeFactKey(dependentSlug);
+  const income = childIncomeOf(previous, [...earlier, ...forms]);
+  if ((income.usObligationInterest ?? 0) < 0) throw new Error(DEFLATION_OVER_INTEREST);
+  await recordFacts(ctx.scope, [
+    ...forms.map(({ formKey, value }) => factRow(ctx, formKey, value)),
+    factRow(ctx, factKey, income),
+  ]);
+  return { factKey, boxesNotOnChildFact: [...new Set(forms.flatMap(boxesNotOnChildFact))] };
 }
 
 export const dependentSlugField = z
@@ -212,6 +245,11 @@ export const dependentSlugField = z
   .describe(
     "Only for a form whose recipient is the user's dependent child (Form 8814): the dependentId record-dependent returned for the child. The form then goes on the child's investment income, not the user's. Leave it out for the user's or spouse's own form.",
   );
+
+export const boxesNotOnChildFactField = z
+  .array(z.string())
+  .optional()
+  .describe("A child's form only: boxes with an amount that Form 8814 does not take");
 
 export const recordChildInvestmentAnswers = createTool({
   id: "record-child-investment-answers",
