@@ -19,7 +19,7 @@ const spellings = (list: string): ReadonlyMap<string, string> =>
   new Map(list.split(", ").map((pair) => pair.split("=") as [string, string]));
 
 const ABBREVIATIONS = spellings(
-  "1st=first, assn=association, assoc=association, bk=bank, cu=credit union, dept=department, fcu=federal credit union, fd=fund, fds=funds, fed=federal, fin=financial, finl=financial, grp=group, hldgs=holdings, intl=international, inv=investments, investment=investments, invt=investments, invts=investments, mgmt=management, natl=national, ptrs=partners, sav=savings, sec=securities, secs=securities, service=services, svc=services, svcs=services, svgs=savings, tr=trust, treasurydirect=treasury direct, univ=university, us=united states, usa=united states",
+  "1st=first, assn=association, assoc=association, bk=bank, cu=credit union, dept=department, fcu=federal credit union, fd=fund, fds=funds, fed=federal, fin=financial, finl=financial, grp=group, hldgs=holdings, intl=international, isd=independent school district, inv=investments, investment=investments, invt=investments, invts=investments, mgmt=management, natl=national, ptrs=partners, sav=savings, sd=school district, sec=securities, secs=securities, service=services, svc=services, svcs=services, svgs=savings, tr=trust, treasurydirect=treasury direct, univ=university, us=united states, usa=united states",
 );
 
 const STREET_WORDS = spellings(

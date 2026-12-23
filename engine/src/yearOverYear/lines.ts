@@ -101,7 +101,7 @@ const hasNoRental = ({ sources }: LastYear): boolean =>
 export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   "line.wages": {
     title: "Wages",
-    asks: "Did any other job pay you in {year}, even for part of the year?",
+    asks: "Did a job that is not here pay you in {year}, even for part of the year?",
     drop: WAGES_FELL,
     prior: ({ lines }) => lines.line1z,
     current: (now) => now.line("form-1040.line.1z"),
@@ -111,7 +111,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.interest": {
     title: "Taxable interest",
-    asks: "Did any other account pay you interest in {year}, even one that you closed that year?",
+    asks: "Did an account that is not here pay you interest in {year}, even one that you closed that year?",
     drop: HALVED,
     prior: ({ lines }) => lines.line2b,
     current: (now) => now.line("form-1040.line.2b"),
@@ -120,7 +120,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.dividends": {
     title: "Dividends",
-    asks: "Did any other account or fund pay you dividends in {year}, even one that you closed or sold that year?",
+    asks: "Did an account or fund that is not here pay you dividends in {year}, even one that you closed or sold that year?",
     drop: HALVED,
     prior: ({ lines }) => lines.line3b,
     current: (now) => now.line("form-1040.line.3b"),
@@ -147,7 +147,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.pension": {
     title: "Pensions and annuities",
-    asks: "Did any other pension or annuity pay you in {year}, even for part of the year?",
+    asks: "Did a pension or annuity that is not here pay you in {year}, even for part of the year?",
     drop: { share: 0.25, floor: 1000 },
     prior: ({ lines }) => lines.line5b,
     current: (now) => now.line("form-1040.line.5a") ?? now.line("form-1040.line.5b"),
