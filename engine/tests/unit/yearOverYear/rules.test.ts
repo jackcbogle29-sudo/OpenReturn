@@ -27,6 +27,14 @@ describe("the household", () => {
       { info: { homeAddressState: "NV", caResidencyStatus: "part_year" } },
     ],
     [
+      "household.state",
+      {
+        last: { form1040: { address: undefined }, form540: { returnForm: "540", lines: {} } },
+        info: { homeAddressState: "NV" },
+      },
+      { info: { homeAddressState: "CA" } },
+    ],
+    [
       "household.home",
       {
         last: { form1040: { itemized: true }, scheduleA: { line8a: 9_000, line5b: 4_000 } },

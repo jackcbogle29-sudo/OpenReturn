@@ -60,6 +60,8 @@ export interface LastYear {
   schedule3: Partial<PriorYearSchedule3FactValue>;
   scheduleA: Partial<PriorYearScheduleAFactValue>;
   form540: PriorYearForm540FactValue["lines"];
+  /* Where they lived: "NV". A copy can mask the address, and Form 540 is for residents of California. */
+  state: string;
   recurring: Partial<PriorYearRecurringSourcesFactValue>;
   sources: Source[];
 }
@@ -241,6 +243,8 @@ export function readLastYear({ facts }: ComparedScenario): LastYear | undefined 
     form1040,
     lines,
     form540: form540.lines ?? {},
+    state:
+      form1040.address?.state?.trim().toUpperCase() || (form540.returnForm === "540" ? "CA" : ""),
     schedule1: stored(LAST.schedule1),
     schedule3: stored(LAST.schedule3),
     scheduleA: stored(LAST.scheduleA),

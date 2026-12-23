@@ -89,9 +89,7 @@ const isCalifornia = (state: string): boolean => /^CA(LIFORNIA)?$/.test(state);
  */
 function moved(last: LastYear, now: ThisYear): Change[] {
   const { homeAddressState, caResidencyStatus } = now.scenario.filingInfo;
-  const [from = "", to = ""] = [last.form1040.address?.state, homeAddressState].map((state) =>
-    state?.trim().toUpperCase(),
-  );
+  const [from, to] = [last.state, (homeAddressState ?? "").trim().toUpperCase()];
   const [year, id, rest] = [last.year + 1, "household.state", { when: "now" } as const];
   if (from && !isCalifornia(from) && caResidencyStatus === "full_year") {
     const ask =
