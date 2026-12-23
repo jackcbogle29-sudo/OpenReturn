@@ -29,13 +29,15 @@ const tidewren = ownIssuer(6, 2, {
  * This filer's part of the amounts that the joint 2024 return carries to 2025.
  * All 2024 pay is community income, half of it each: the spouses separated on
  * December 29, 2024, and what one earns after that day is that one's own
- * (California Family Code 771).
+ * (California Family Code 771). The 2024 tax is not divided: more was withheld than the
+ * 2025 tax, so Form 2210 never reads it and nothing asks for a share.
  */
 const SHARES: FactDraft[] = [
   /*
    * By their "individual net long-term and net short-term capital losses" of 2024
-   * (26 CFR 1.1212-1(c)(1)(iv)). The joint account lost 9,412, half of it each. The
-   * inherited shares that lost 4,286 were the spouse's alone (Family Code 770).
+   * (26 CFR 1.1212-1(c)(1)(iv)). The account in this filer's name is community property
+   * and lost 9,412, half of it each. The inherited shares that lost 4,286 were the spouse's
+   * alone (Family Code 770).
    * 10,698 x 4,706 / 13,698; the spouse has the other 7,023.
    */
   ["capital_gains", "capital_gains.long_term_loss_carryover", 3675],
@@ -43,12 +45,6 @@ const SHARES: FactDraft[] = [
   ["estimated_payments", "estimated_tax.prior_year_overpayment_applied", 455],
   /* The same for California (540 instructions, line 72): 1,568 / 2. */
   ["estimated_payments", "ca_payments.prior_year_overpayment_applied", 784],
-  /*
-   * "Your share of the tax on the joint return" (Form 2210, line 8), by the tax of
-   * two separate 2024 returns with the status of 2025 (Pub. 505): head of
-   * household with one child each, 4,290 and 3,822. 13,866 x 4,290 / 8,112.
-   */
-  ["other", "prior_year.federal_tax", 7333],
 ];
 
 export const abernall = defineFamily(
