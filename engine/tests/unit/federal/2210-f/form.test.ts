@@ -99,6 +99,11 @@ describe("Form 2210-F: who files", () => {
       expect.arrayContaining(Object.values(FARMER_OR_FISHERMAN_KEYS)),
     );
     expect(result.line1040("line.38")).toBeUndefined();
+    /* Withholding that leaves less than $1,000: neither form files, so the test is not asked. */
+    const wages = facts.find(({ category }) => category === "wages")!;
+    const withheld = { ...wages, value: { ...(wages.value as object), box2: 40_000 } };
+    const covered = evaluate(facts.map((each) => (each === wages ? withheld : each)));
+    expect(covered.files("form-2210")).toBe(false);
   });
 
   it("both years fail the test: Form 2210 figures the penalty with farm income", () => {

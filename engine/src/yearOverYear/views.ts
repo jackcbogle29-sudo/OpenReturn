@@ -295,10 +295,11 @@ export interface Drop {
 /*
  * The fall is at least both: a share of last year's amount, and a number of
  * dollars. A loss after a profit is a fall of both, but it is not a line that is
- * gone, which is a share of 1.
+ * gone, which is a share of 1. A loss that shrinks is no fall: it is more income.
  */
 export function dropped(prior: number, current: number, { share, floor }: Drop): boolean {
-  const left = prior > 0 && share < 1 ? current : Math.abs(current);
+  if (prior < 0 && share < 1) return false;
+  const left = share < 1 ? current : Math.abs(current);
   const fall = Math.abs(prior) - left;
   return fall >= floor && fall >= share * Math.abs(prior);
 }

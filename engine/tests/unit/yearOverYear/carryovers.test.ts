@@ -24,6 +24,20 @@ describe("what last year's return carries over", () => {
     expect(asked(years(11_901))).toEqual([]);
   });
 
+  it("asks about a share of a joint amount that is more than the whole", () => {
+    const years = (share: number): TwoYears => ({
+      last: {
+        form1040: { filingStatus: "married_filing_jointly", lines: { line15: 50_000 } },
+        scheduleD: { line7: 0, line15: -8_000, line16: -8_000, line21: -3_000 },
+      },
+      facts: [["capital_gains", "capital_gains.long_term_loss_carryover", share]],
+    });
+    const whole = 5_000;
+    expect(asked(years(whole))).toEqual([]);
+    expect(asked(years(0))).toEqual([]);
+    expect(asked(years(whole + 100))).toEqual(["carry.capital_gains.long_term_loss_carryover"]);
+  });
+
   it("asks about IRA basis only once this year's basis is stated", () => {
     const years = (ira: object): TwoYears => ({
       last: { form8606Taxpayer: { line14: 6_500 } },

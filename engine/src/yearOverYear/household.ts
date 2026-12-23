@@ -1,6 +1,7 @@
 /* Changes in the household: who is on the return, where they live, and what they own. */
 
 import {
+  ANOTHER_PERSON_ITEM_ID,
   getDependentFacts,
   getMarketplaceCoverageFacts,
   isRealEstateSaleFactKey,
@@ -9,12 +10,12 @@ import {
   MORTGAGE_KEYS,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
-  type YearOverYearAnswerFactValue,
 } from "../facts/index.js";
 import { sum } from "../money.js";
 import {
   amountInWords,
   formerSpouse,
+  isAnotherPersons,
   marksOf,
   resolvePriorYearFacts,
 } from "../worksheets/priorYear/index.js";
@@ -22,15 +23,12 @@ import { yearOverYearSlug } from "./payerNames.js";
 import { changeOf, dollars, listed, RANK, type Change } from "./types.js";
 import type { LastYear, ThisYear } from "./views.js";
 
-/* The change that a return of somebody else is one. */
-const ANOTHER_PERSON = "household.another_person";
-
 /*
  * A joint return's amounts with no share stated for this filer. The return waits for
  * them, so this comes first. An answer holds for whatever is asked later: with no share
  * given, the CPA divides it.
  */
-export function jointSplit({ scenario: { facts, filing, filingInfo }, fact }: ThisYear): Change[] {
+function jointSplit({ scenario: { facts, filing, filingInfo }, fact }: ThisYear): Change[] {
   const answerKey = makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID);
   const unanswered = facts.filter(({ key }) => key !== answerKey);
   const { toDivide } = resolvePriorYearFacts(unanswered, filingInfo);
@@ -52,33 +50,14 @@ export function jointSplit({ scenario: { facts, filing, filingInfo }, fact }: Th
   return [changeOf(JOINT_SPLIT_ITEM_ID, ask, { when: "now", rank: RANK.first })];
 }
 
-/*
- * Nobody on last year's return is on this one, by name or by number: the wrong
- * file, unless the taxpayer said that it is theirs. A joint return can list
- * either spouse first, and a page can mask a number: then nothing is decided.
- */
+/* Last year's return is somebody else's, so nothing of it is compared. */
 export function anotherPersons({ form1040, year }: LastYear, now: ThisYear): Change | undefined {
-  const answer = now.fact(makeYearOverYearAnswerKey(ANOTHER_PERSON)) as
-    YearOverYearAnswerFactValue | undefined;
-  const { filingInfo } = now.scenario;
-  const last = [form1040.taxpayer, form1040.spouse].filter((person) => person !== undefined);
-  const filers = [
-    { firstName: filingInfo.taxpayerFirstName, ssn: filingInfo.taxpayerSSN },
-    { firstName: filingInfo.spouseFirstName, ssn: filingInfo.spouseSSN },
-  ];
-  const marks = filers.filter(({ firstName }) => firstName).flatMap(marksOf);
-  const isOther = (person: { firstName?: string; ssn?: string }) => {
-    const [name, number] = marksOf(person);
-    return name && number && !marks.includes(name) && !marks.includes(number);
-  };
-  if (answer?.outcome === "expected" || marks.length < 2 || !last[0] || !last.every(isOther)) {
-    return undefined;
-  }
-  const name = [last[0].firstName, last[0].lastName].filter(Boolean).join(" ");
+  if (!isAnotherPersons(form1040, now.scenario.filingInfo, now.fact)) return undefined;
+  const { firstName, lastName } = form1040.taxpayer!;
   const ask =
-    `The ${year} return on file is for ${name}: neither the name nor the number is yours. ` +
-    "Is it the right file?";
-  return changeOf(ANOTHER_PERSON, ask, { when: "now", rank: RANK.first });
+    `The ${year} return on file is for ${[firstName, lastName].filter(Boolean).join(" ")}: neither ` +
+    "the name nor the number is yours. Is it the right file?";
+  return changeOf(ANOTHER_PERSON_ITEM_ID, ask, { when: "now", rank: RANK.first });
 }
 
 function dependentsGone(last: LastYear, now: ThisYear): Change[] {

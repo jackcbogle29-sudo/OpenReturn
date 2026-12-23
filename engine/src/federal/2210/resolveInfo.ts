@@ -59,7 +59,9 @@ function mustFileFallbacks(inputs: ResolverInputs): MustFileFallback[] {
   const withholding = getDatedWithholdingFacts(inputs.facts);
   const joint2024 = inputs.factByKey.get(PRIOR_YEAR_KEYS.filedJointReturn);
   const joint2025 = filingStatusOf(inputs) === "married_filing_jointly";
-  return [
+  /* It goes with Form 1040, so a California return alone has none, and asks for no 2024 federal tax. */
+  const files1040 = inputs.decisionByKey.get("decisions.scope.must_file_federal") !== false;
+  const fallbacks = [
     {
       rule: "fallback: a request to waive the penalty (box A or B)",
       value: isWaiverRequest(waiver),
@@ -81,6 +83,7 @@ function mustFileFallbacks(inputs: ResolverInputs): MustFileFallback[] {
       triggeredByFactKeys: [PRIOR_YEAR_KEYS.filedJointReturn],
     },
   ];
+  return fallbacks.map((fallback) => ({ ...fallback, value: fallback.value && files1040 }));
 }
 
 function answers(

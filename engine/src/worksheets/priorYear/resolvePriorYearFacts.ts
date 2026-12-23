@@ -21,7 +21,7 @@ import {
 } from "../../facts/index.js";
 import { amountInWords } from "./carriedAmounts.js";
 import { emit, type DerivedPriorYearFact, type EmitContext } from "./emitContext.js";
-import { filersChange, filersOf, type ThisYearsFilers } from "./filers.js";
+import { filersChange, filersOf, isAnotherPersons, type ThisYearsFilers } from "./filers.js";
 import { resolveCalifornia } from "./resolveCalifornia.js";
 import {
   resolveFederalAmt,
@@ -67,6 +67,17 @@ function divisionWarnings(
         ]
       : []),
   ];
+}
+
+/* Why nothing of the return on file is used: it is somebody else's, or another year's. */
+function whyNotUsed(
+  lastTaxYear: number,
+  last: { returnYear: number } | undefined,
+  isOthers: boolean,
+): string | undefined {
+  if (!isOthers && (last?.returnYear ?? lastTaxYear) === lastTaxYear) return undefined;
+  const whose = isOthers ? "another person" : `${last?.returnYear}, not for ${lastTaxYear}`;
+  return `The return on file is for ${whose}, so nothing of it is used.`;
 }
 
 /* The facts with each share as the forms read it, less one that they cannot read. */
@@ -119,6 +130,10 @@ export function resolvePriorYearFacts(
     PriorYearForm540FactValue | undefined;
   const schedA = byKey.get(PRIOR_YEAR_RETURN_KEYS.scheduleA)?.value as
     PriorYearScheduleAFactValue | undefined;
+
+  const isOthers = isAnotherPersons(form1040, now, (key) => byKey.get(key)?.value);
+  const whyNot = whyNotUsed(anchor.taxYear - 1, form1040 ?? form540, isOthers);
+  if (whyNot) return { facts, derived: [], unstated: [], toDivide: [], warnings: [whyNot] };
 
   const ctx: EmitContext = {
     existingKeys: new Set(facts.map((fact) => fact.key)),

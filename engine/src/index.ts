@@ -39,6 +39,7 @@ export {
   computeCapitalLossCarryoverFrom2024,
   computePriorYearCaTax,
   computePriorYearFederalTax,
+  marksOf,
   priorYearWorkpaper,
   resolvePriorYearFacts,
   type CapitalLossCarryoverResult,
@@ -157,8 +158,8 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
     factsWaitingForRate: waitingForRate,
   }).pendingFacts;
   const jointAmountsNotRead = priorYear.unstated
-    .map(({ key }) => key)
-    .filter((key) => !isAmountRead(key, forms, asked));
+    .filter((amount) => !isAmountRead(amount, { ...pass, deductions, asked }))
+    .map(({ key }) => key);
   const filingInfo = { ...pass.filingInfo, jointAmountsNotRead };
   return {
     filing,

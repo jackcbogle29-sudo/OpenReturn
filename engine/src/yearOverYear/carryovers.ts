@@ -28,11 +28,15 @@ function conflict(id: string, name: string, onReturn: unknown, stated: unknown):
  * A stated fact beats the one last year's return gives, so a mistaken "no" drops
  * a carryover without a word. Every amount the return derives is checked: the
  * derivation is run on last year's return alone, so there is no list to keep.
+ * This filer's share of a joint amount is checked only when it is more than the whole.
  */
 function statedAgainstTheReturn({ scenario, fact }: ThisYear): Change[] {
   const lastOnly = scenario.facts.filter(({ key }) => key.startsWith("prior_year_return."));
-  const { derived } = resolvePriorYearFacts(lastOnly, scenario.filingInfo);
-  return derived.flatMap((amount) =>
+  const { derived, unstated } = resolvePriorYearFacts(lastOnly, scenario.filingInfo);
+  const tooLarge = unstated.filter(
+    ({ key, value }) => (amountOf(fact(key)) ?? 0) > (amountOf(value) ?? 0),
+  );
+  return [...derived, ...tooLarge].flatMap((amount) =>
     conflict(`carry.${amount.key}`, nameOfAmount(amount), amount.value, fact(amount.key)),
   );
 }

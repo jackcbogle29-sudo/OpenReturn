@@ -10,7 +10,7 @@ import { sum } from "../money.js";
 import { pendingInputs, readyToFile } from "../pendingInputs.js";
 import { filersOf, isSplit } from "../worksheets/priorYear/index.js";
 import { compareCarryovers } from "./carryovers.js";
-import { anotherPersons, compareHousehold, jointSplit } from "./household.js";
+import { anotherPersons, compareHousehold } from "./household.js";
 import { bothYears, compareLines } from "./lines.js";
 import { explainedChanges } from "./notes.js";
 import { questionFor, type Asking } from "./questions.js";
@@ -68,12 +68,12 @@ function compare(scenario: ComparedScenario): Comparison {
   const now = readThisYear(scenario);
   const lastTaxYear = scenario.filing.taxYear - 1;
   const asking: Asking = { year: scenario.filing.taxYear, fresh: [], isSplitYear: false };
-  const nothing = (whyNot: string | null, changes: Change[]): Comparison => {
+  const nothing = (whyNot: string | null, changes: Change[] = []): Comparison => {
     return { compared: "nothing", whyNot, changes, notes: [], checklist: [], lines: [], asking };
   };
   if (last?.year !== lastTaxYear) {
     const whyNot = last ? `The return on file is for ${last.year}, not for ${lastTaxYear}.` : null;
-    return nothing(whyNot, jointSplit(now));
+    return nothing(whyNot);
   }
   const wrongFile = anotherPersons(last, now);
   if (wrongFile) {

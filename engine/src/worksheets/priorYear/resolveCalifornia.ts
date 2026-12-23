@@ -34,6 +34,12 @@ function resolveFtb5805Amounts(ctx: EmitContext, form540: PriorYearForm540FactVa
     );
     return;
   }
+  if (dividesPayments(ctx.filers)) {
+    /* No FTB text divides them. $500 is the limit of the form's own exception. */
+    ctx.warnings.push(
+      `FTB 5805 takes the tax, the withholding and the adjusted gross income of the joint ${tag} whole. With this filer's own part of them, its penalty can be smaller, or be owed where the couple's tax less withholding was under $500.`,
+    );
+  }
   emit(ctx, "other", PRIOR_YEAR_KEYS.caAgi, form540.lines.line17, `${tag} line 17`);
   const { line34, line71, line73 } = form540.lines;
   const caTax = computePriorYearCaTax(form540);
