@@ -3,8 +3,9 @@ import type { FamilyExpected } from "../family.js";
 /*
  * Worked out from the documents and the answers, without the engine.
  * "taxcalc", "tenforty" and "policyengine" are outside calculators that agree;
- * they were given Schedule D and the net operating loss. { cite, work } is a hand
- * calculation from the text it names. A line that adds other lines takes them in
+ * the first two were given the net operating loss and Schedule D by line. PolicyEngine
+ * takes no such loss: its income, 43,637, is ours before line 8a. { cite, work } is a
+ * hand calculation from the text it names. A line that adds other lines takes them in
  * whole dollars.
  */
 const FORM_1040 = "irs-1040-face-2025::sec::face-page-";
@@ -41,6 +42,8 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.7a": [
       -3000,
+      "taxcalc",
+      "tenforty",
       { cite: `${SCHEDULE_D}iii::b02`, work: "Schedule D line 21, a loss" },
     ],
     "form-1040.line.8": [
@@ -49,27 +52,26 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_1040}1::b04`, work: "Schedule 1 line 10" },
     ],
     "form-1040.line.9": [21_327, "taxcalc", "tenforty"], // 21,687 - 3,000 + 2,640
-    "form-1040.line.11a": [21_327, "taxcalc", "tenforty", "policyengine"],
-    "form-1040.line.11b": [21_327, "taxcalc", "tenforty", "policyengine"],
+    "form-1040.line.11a": [21_327, "taxcalc", "tenforty"],
+    "form-1040.line.11b": [21_327, "taxcalc", "tenforty"],
     "form-1040.line.12e": [15_750, "taxcalc", "tenforty", "policyengine"],
     "form-1040.line.14": [
       15_750,
       "tenforty",
       { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
     ],
-    "form-1040.line.15": [5577, "taxcalc", "tenforty", "policyengine"], // 21,327 - 15,750
+    "form-1040.line.15": [5577, "taxcalc", "tenforty"], // 21,327 - 15,750
     /* No worksheet for gains: Schedule D line 16 is a loss, and there are no dividends. */
     "form-1040.line.16": [
       558,
       "taxcalc",
       "tenforty",
-      "policyengine",
       {
         cite: "irs-1040-inst-2025::sec::assemble-your::b08",
         work: "Tax Table, 5,550 to 5,600, single: 558",
       },
     ],
-    "form-1040.line.18": [558, "taxcalc", "tenforty", "policyengine"],
+    "form-1040.line.18": [558, "taxcalc", "tenforty"],
     "form-1040.line.22": [558, "taxcalc", "tenforty"],
     /* No earned income, so no earned income credit. */
     "form-1040.line.24": [558, "taxcalc", "tenforty"],
@@ -222,6 +224,7 @@ export const expected: FamilyExpected = {
     /* 3,000 counts now, and 9,862 of short-term loss goes to 2026. */
     "schedule-d.1.line.16_combined_gain_loss": [
       -12_862,
+      "tenforty",
       { cite: `${SCHEDULE_D}iii::b01`, work: "-17,058 + 4,196 = -12,862" },
     ],
     "schedule-d.1.line.21_allowable_loss": [
