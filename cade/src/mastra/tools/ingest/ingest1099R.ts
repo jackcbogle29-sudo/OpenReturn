@@ -81,7 +81,7 @@ export const ingest1099R = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'. Pass the returned distributionId when you correct the form.",
+        "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'. Pass the returned distributionId, with corrects: true, to correct the form.",
       ),
     boxes: BoxesSchema,
     ...correctsField,
@@ -120,7 +120,6 @@ export const ingest1099R = createTool({
       facts: [{ category: "retirement", key: factKey, value }],
       ifAnother: "set owner if it was left out, or call again with a new distributionId",
       corrects: input.corrects,
-      givenId: Boolean(input.distributionId),
     });
     return { factKey, payerSlug, distributionId, note };
   },

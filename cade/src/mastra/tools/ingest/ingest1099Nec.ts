@@ -13,7 +13,7 @@ export const ingest1099Nec = createTool({
   id: "ingest-1099-nec",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-NEC (nonemployee compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned.",
+    "Ingest one Form 1099-NEC (nonemployee compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned and corrects: true.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema.describe("The PAYER block of the form"),
@@ -27,7 +27,7 @@ export const ingest1099Nec = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId when you correct the form.",
+        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId, with corrects: true, to correct the form.",
       ),
     accountNumber: z.string().optional(),
     box1: z.number().optional().describe("Nonemployee compensation"),
@@ -63,7 +63,6 @@ export const ingest1099Nec = createTool({
         facts: [{ category: "self_employment", key: factKey, value }],
         ifAnother: "call again with a new formId",
         corrects,
-        givenId: Boolean(givenFormId),
       },
     );
     return { factKey, formId, note };

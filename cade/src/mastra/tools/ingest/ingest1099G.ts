@@ -13,7 +13,7 @@ export const ingest1099G = createTool({
   id: "ingest-1099-g",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-G (certain government payments, such as unemployment compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'other'. To correct a form, call again with the formId this call returned.",
+    "Ingest one Form 1099-G (certain government payments, such as unemployment compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'other'. To correct a form, call again with the formId this call returned and corrects: true.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema.describe("The PAYER block of the form"),
@@ -21,7 +21,7 @@ export const ingest1099G = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId when you correct the form.",
+        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId, with corrects: true, to correct the form.",
       ),
     accountNumber: z.string().optional(),
     farmId: z
@@ -71,7 +71,6 @@ export const ingest1099G = createTool({
         facts: [{ category: "other", key: factKey, value }],
         ifAnother: "call again with a new formId",
         corrects,
-        givenId: Boolean(givenFormId),
       },
     );
     return { factKey, formId, note };

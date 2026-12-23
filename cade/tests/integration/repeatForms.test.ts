@@ -424,7 +424,8 @@ describe("a second form with the first one's key", () => {
     const filing = await newFiling();
     await call(filing, tool, form);
     const recorded = await factsOf(filing);
-    await call(filing, tool, { ...form, ...other, corrects: true });
+    const { note } = await call(filing, tool, { ...form, ...other, corrects: true });
+    expect(note).toMatch(/^Replaced the form recorded under .*Different: /);
     const corrected = await factsOf(filing);
     expect(Object.keys(corrected).sort()).toEqual(Object.keys(recorded).sort());
     expect(corrected).not.toEqual(recorded);
@@ -450,6 +451,9 @@ describe("a second form with the first one's key", () => {
       const added = Object.keys(both).filter((key) => !(key in recorded));
       expect(added).toHaveLength(1);
       expect(added.filter((key) => !isRead!(key))).toEqual([]);
+      /* The id of a recorded form is no leave to replace it. */
+      await expect(call(filing, tool, { ...form, ...ownId })).rejects.toThrow(/corrects: true/);
+      expect(await factsOf(filing)).toEqual(both);
     },
   );
 });

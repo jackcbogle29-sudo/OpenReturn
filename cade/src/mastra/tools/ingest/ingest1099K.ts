@@ -13,7 +13,7 @@ export const ingest1099K = createTool({
   id: "ingest-1099-k",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-K (payment card and third party network transactions). Call ONCE per form. Pass only the boxes that have values; leave out the monthly boxes 5a-5l. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned.",
+    "Ingest one Form 1099-K (payment card and third party network transactions). Call ONCE per form. Pass only the boxes that have values; leave out the monthly boxes 5a-5l. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned and corrects: true.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema.describe("The FILER block of the form"),
@@ -27,7 +27,7 @@ export const ingest1099K = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to the account number, or to the box 1a cents. Pass the returned formId when you correct the form.",
+        "Stable id for this form. Defaults to the account number, or to the box 1a cents. Pass the returned formId, with corrects: true, to correct the form.",
       ),
     filerType: z
       .enum(["payment_settlement_entity", "electronic_payment_facilitator"])
@@ -69,7 +69,6 @@ export const ingest1099K = createTool({
         facts: [{ category: "self_employment", key: factKey, value }],
         ifAnother: "call again with a new formId",
         corrects,
-        givenId: Boolean(givenFormId),
       },
     );
     return { factKey, formId, note };

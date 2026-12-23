@@ -53,8 +53,6 @@ export interface IngestedDocument {
   /* What to do when it is another form, after "If it is another form, ": "call again with a new formId". */
   ifAnother: string;
   corrects?: boolean;
-  /* The call gave the id that an earlier call returned, which is how this form is corrected. */
-  givenId?: boolean;
   /* Facts that go in only with the document, over what they held: the identity facts of a W-2. */
   alongside?: () => FactInput[] | Promise<FactInput[]>;
 }
@@ -62,7 +60,7 @@ export interface IngestedDocument {
 /* A value as the database gives it back: no undefined fields. */
 const asStored = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null));
 
-export const sameValue = (left: unknown, right: unknown): boolean =>
+const sameValue = (left: unknown, right: unknown): boolean =>
   isDeepStrictEqual(asStored(left), asStored(right));
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -90,8 +88,8 @@ const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =
 const sameAgain = (document: IngestedDocument): string =>
   `Already recorded under ${document.facts[0].key} with the same values, so nothing was written. If it is another form with the same numbers, ${document.ifAnother}.`;
 
-const replacedById = (document: IngestedDocument, recorded: TaxFactRow): string =>
-  `This replaced the form recorded under ${recorded.key}. Different: ${differencesOf(document, recorded)}. If they are two forms, ${document.ifAnother} for the one it replaced.`;
+const replacedForm = (document: IngestedDocument, recorded: TaxFactRow): string =>
+  `Replaced the form recorded under ${recorded.key}. Different: ${differencesOf(document, recorded)}. If that was another form, record that one again with corrects: true, then this one under its own id, if the tool takes one.`;
 
 /* The facts to write and what to tell Cade, or an error that says how to call again. */
 function planFor(
@@ -109,9 +107,9 @@ function planFor(
   const replaced = recorded.find((row) =>
     changed.some((fact) => fact.key === row.key && !sameValue(row.value, fact.value)),
   );
-  if (replaced === undefined || document.corrects) return { changed };
-  if (!document.givenId) throw wouldReplace(document, replaced);
-  return { changed, note: replacedById(document, replaced) };
+  if (replaced === undefined) return { changed };
+  if (!document.corrects) throw wouldReplace(document, replaced);
+  return { changed, note: replacedForm(document, replaced) };
 }
 
 /* Records the document with every fact of it, or throws with nothing written. */

@@ -135,7 +135,8 @@ describe("ingest-1099-r: the default distribution id", () => {
 
   it("keeps a given id as it is, so a correction under the returned id replaces the form", async () => {
     const first = (await execute(pension("spouse"), context)) as { distributionId: string };
-    await execute({ ...pension("spouse", 6000), distributionId: first.distributionId }, context);
+    const { distributionId } = first;
+    await execute({ ...pension("spouse", 6000), distributionId, corrects: true }, context);
     expect(written.map((row) => row.key)).toEqual([
       makeRetirementDistributionFactKey("example-plan", "spouse-code-7-500000"),
       makeRetirementDistributionFactKey("example-plan", "spouse-code-7-500000"),

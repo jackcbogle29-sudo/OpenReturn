@@ -13,7 +13,7 @@ export const ingestW2G = createTool({
   id: "ingest-w2g",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form W-2G (certain gambling winnings). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'other'. To correct a form, call again with the winId this call returned.",
+    "Ingest one Form W-2G (certain gambling winnings). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'other'. To correct a form, call again with the winId this call returned and corrects: true.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema,
@@ -21,7 +21,7 @@ export const ingestW2G = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to '{box2 date}-{box1 cents}'. Pass the returned winId when you correct the form.",
+        "Stable id for this form. Defaults to '{box2 date}-{box1 cents}'. Pass the returned winId, with corrects: true, to correct the form.",
       ),
     box1: z.number().describe("Reportable winnings"),
     box2: z.string().optional().describe("Date won, as printed"),
@@ -54,7 +54,6 @@ export const ingestW2G = createTool({
         facts: [{ category: "other", key: factKey, value }],
         ifAnother: "call again with a new winId",
         corrects,
-        givenId: Boolean(givenWinId),
       },
     );
     return { factKey, winId, note };
