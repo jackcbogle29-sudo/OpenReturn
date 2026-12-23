@@ -28,7 +28,7 @@ Best effort, from two directions:
 
 A later run of `write-binding-rules` or `catalog-form-fields` may find a line that names a document the scenario lacks. Come back to this skill then.
 
-**Not supported yet:** last year's return (Form 1040, CA 540). Report it as a missing input and cite #79. Do not make one.
+**Last year's return** is a document too: Cade reads it into `prior_year_return.*` facts. `return2024Pdf()` (`engine/tests/scenarios/families/return2024.ts`) draws a 2024 Form 1040 with Schedules 1, 2, 3, A, B, D and 8812 and Forms 8949, 8959 and 8960 on the official blanks, from those facts and last year's documents. It has no Schedule C or E and no California Form 540: report those as missing inputs.
 
 ## 3. Make each missing document
 
@@ -56,4 +56,4 @@ Not in this step: Cade's ingest eval cases (`cade/evals/ingest/`). They come whe
 
 ## 5. Report
 
-The inputs sorted as documents and answers, the documents made (reused or first of their type), the missing inputs not made (last year's return), and the check results.
+The inputs sorted as documents and answers, the documents made (reused or first of their type), the missing inputs not made, and the check results.
