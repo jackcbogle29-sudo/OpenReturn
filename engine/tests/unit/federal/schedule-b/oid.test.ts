@@ -133,7 +133,7 @@ describe("more payers than line 1 has rows (general-instructions::b01, b02)", ()
     expect(rows).toHaveLength(14);
     expect(rows.slice(10)).toEqual([
       ["Payer 11", 200],
-      ["Payer 12 200; Payer cobalt 500", 700],
+      ["Payer 12 $200; Payer cobalt $500", 700],
       ["Subtotal", 2905],
       ["OID Adjustment", 10],
     ]);
@@ -143,8 +143,8 @@ describe("more payers than line 1 has rows (general-instructions::b01, b02)", ()
   it("every row holds two or three when there are many", () => {
     const { rows, value } = run(...banks(30), ...adjusted);
     expect(rows).toHaveLength(14);
-    expect(rows[0]).toEqual(["Payer 1 200; Payer 2 200", 401]);
-    expect(rows[11]).toEqual(["Payer 29 200; Payer 30 200; Payer cobalt 500", 901]);
+    expect(rows[0]).toEqual(["Payer 1 $200; Payer 2 $200", 401]);
+    expect(rows[11]).toEqual(["Payer 29 $200; Payer 30 $200; Payer cobalt $500", 901]);
     expect(value("schedule-b", LINE_2)).toBe(6502);
   });
 
@@ -161,7 +161,7 @@ describe("more payers than line 1 has rows (general-instructions::b01, b02)", ()
     );
     const { value } = run(...funds);
     expect(value("schedule-b", "0.line.5_payer_name_14")).toBe("Fund 14");
-    expect(value("schedule-b", "0.line.5_payer_name_15")).toBe("Fund 15 100; Fund 16 100");
+    expect(value("schedule-b", "0.line.5_payer_name_15")).toBe("Fund 15 $100; Fund 16 $100");
     expect(value("schedule-b", "0.line.5_amount_15")).toBe(200);
   });
 });

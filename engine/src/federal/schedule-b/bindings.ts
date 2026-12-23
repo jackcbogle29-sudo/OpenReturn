@@ -39,7 +39,7 @@ const printed = (payer: PayerAmount): PrintedRow => ({
 /* "List more than one payer ... clearly show the amount paid next to each payer's name", and the total as the amount. */
 function sharedRow(payers: PayerAmount[]): PrintedRow {
   const names = payers.map(({ payerName, amount }) =>
-    amount === undefined ? payerName : `${payerName} ${formatDollars(amount)}`,
+    amount === undefined ? payerName : `${payerName} $${formatDollars(amount)}`,
   );
   const text = names.join("; ");
   return {
