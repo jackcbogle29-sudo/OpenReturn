@@ -42,7 +42,7 @@ export interface MagiGapInfo {
  * a rental's allowed loss from Parts VII to IX (4797/passiveLimit.ts), which read
  * line 9, so line 6 must not read Schedule 1 line 4 then.
  */
-function passiveForm4797Amount(info: MagiGapInfo): boolean {
+export function passiveForm4797Amount(info: MagiGapInfo): boolean {
   const passive = new Set(
     (info.rentalProperties ?? []).flatMap((property) =>
       property.passive === true ? [property.factKey] : [],

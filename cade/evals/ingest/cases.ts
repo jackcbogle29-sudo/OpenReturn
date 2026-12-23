@@ -190,6 +190,12 @@ const MANIFEST: [string, string, string, KeyMatch[]][] = [
     ],
   ],
   [
+    "theodrin",
+    "01-1099-s-san-joaquin-escrow.pdf",
+    "1099-S",
+    [makeForm1099SFactKey("san-joaquin-escrow-co", "2025-08-08-612-sycamore-avenue")],
+  ],
+  [
     "galad",
     "02-foreign-income-larchmont.pdf",
     "Foreign income statement",

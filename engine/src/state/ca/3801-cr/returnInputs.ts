@@ -8,6 +8,7 @@
 
 import { isGap, type Cell } from "../../../federal/3800/cells.js";
 import { magiOf, type Accessor, type Waiting } from "../../../federal/8582-cr/returnInputs.js";
+import { overallOf } from "../../../federal/8582/activities.js";
 import { atLeast, numberOrBlank, roundDollars, sum } from "../../../money.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { caTaxOnTaxableIncome } from "../540/tax.js";
@@ -58,9 +59,9 @@ export function caTaxAttributableOf(
  * net income or if you did not complete form FTB 3801 because you had net
  * passive income ... If you had a net passive activity loss, enter -0- on line
  * 6" (ca-3801cr-inst-2025::sec::line-6::b01). Without FTB 3801 it is the
- * California net income of the passive Schedule E activities (3801/formScope.ts),
- * which then have no loss. FTB 3801's gaps (a passive K-1, an entire
- * disposition, a passive business) pass through.
+ * California net income of the passive Schedule E activities (3801/formScope.ts)
+ * and the gain on a rental's sold property; they then have no loss. FTB 3801's
+ * gaps (a passive K-1, a passive business) pass through.
  */
 export function caNetPassiveIncomeOf(form: Accessor, info: Form3801CRInfo): Cell | Waiting {
   if (files(info, "form-3801")) {
@@ -72,8 +73,8 @@ export function caNetPassiveIncomeOf(form: Accessor, info: Form3801CRInfo): Cell
   const figures = info.form3801Figures;
   if (figures?.gap) return unsupported(figures.gap);
   if (figures === undefined || figures.activities === undefined) return "waiting";
-  const passive = figures.activities.filter((activity) => activity.passive);
-  return atLeast(0, roundDollars(sum(...passive.map((activity) => activity.californiaNet))));
+  const rows = figures.activities.flatMap((activity) => activity.rows);
+  return atLeast(0, roundDollars(sum(...rows.map(overallOf))));
 }
 
 /*

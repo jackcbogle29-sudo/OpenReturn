@@ -126,7 +126,7 @@ describe("schedule-d-1-F4: an asset of a passive activity while FTB 3801 files",
     expect(run.field("schedule-ca", LINE_4_B)).toMatchObject({ ok: false, unsupported: true });
   });
 
-  it("a passive rental's equipment sold at a $10,000 gain: FTB 3801 does not take it, so a gap", () => {
+  it("a passive rental's equipment sold at a $10,000 gain: FTB 3801 takes it (decision 3801-2)", () => {
     const facts = kirunaScenario.facts;
     const rentalId = (
       facts.find((fact) => fact.key.startsWith("rental.property."))!.key.split(".")[2] ?? ""
@@ -142,11 +142,11 @@ describe("schedule-d-1-F4: an asset of a passive activity while FTB 3801 files",
       rentalId,
     };
     const run = evaluate(kirunaScenario, [...facts, saleFact(facts, "washer", washer)]);
-    expect(run.files("form-3801")).toBe(true);
-    expect(run.files(D1)).toBe(true);
-    const line = run.field("schedule-ca", LINE_4_B);
-    expect(line).toMatchObject({ ok: false, unsupported: true });
-    expect((line as { reason: string }).reason).toContain("FTB 3801");
+    const line1a = "0.line.1a_rental_real_estate_net_income";
+    const before = evaluate(kirunaScenario, facts).value("form-3801", line1a) as number;
+    expect(run.value("form-3801", line1a)).toBe(before + 10000);
+    expect(run.files(D1)).toBe(false);
+    expect(run.field("schedule-ca", LINE_4_B)).not.toMatchObject({ unsupported: true });
   });
 });
 

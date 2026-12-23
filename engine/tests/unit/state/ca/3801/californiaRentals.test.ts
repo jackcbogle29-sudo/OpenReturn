@@ -188,9 +188,35 @@ describe("californiaProperty", () => {
     expect(outcome.kind === "ready" && outcome.producesLoss).toBe(true);
   });
 
-  it("an entire disposition is a gap", () => {
+  it("an entire disposition with no sale is a gap", () => {
     const outcome = californiaProperty(property(house({ disposedOfEntirely: true })), answers(0));
     expect(outcome).toMatchObject({ kind: "gap", reason: UNMODELED_GAP });
+  });
+
+  // Decision 3801-2: the house has a $3,000 loss and $1,000 carried.
+  it("a gain on sold property joins column (a), and is not Schedule E income after the limits", () => {
+    const gain = (total: number): PlacementAnswers => ({
+      ...answers(1000),
+      form4797Activities: {
+        amounts: [{ key: "rental.property.elm", ordinary: 0, total }],
+        waiting: false,
+      },
+    });
+    const value = house({ activeParticipationWhenLossArose: true });
+    const partSold = ready(californiaProperty(property(value), gain(9000)));
+    expect(partSold).toMatchObject({ californiaNet: -3000, passive: true });
+    expect(partSold.rows).toMatchObject([
+      { part: "part4", netIncome: 9000, netLoss: 3000, priorUnallowedLoss: 1000 },
+    ]);
+    expect(californiaAfterLimits(partSold, { part7: [], part8: [] })).toBe(-4000);
+
+    const sold = property({ ...value, disposedOfEntirely: true });
+    expect(ready(californiaProperty(sold, gain(4000))).rows).toMatchObject([{ netIncome: 4000 }]);
+    // Losses over the gain: an overall loss, allowed in full off the form.
+    expect(californiaProperty(sold, gain(3999))).toMatchObject({
+      kind: "gap",
+      reason: UNMODELED_GAP,
+    });
   });
 
   it("a nonpassive property with a California carryover (a former passive activity) is a gap", () => {

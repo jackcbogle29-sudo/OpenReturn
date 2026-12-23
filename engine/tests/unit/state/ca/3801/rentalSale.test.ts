@@ -1,0 +1,140 @@
+/*
+ * A rental's property sold, on FTB 3801 and Schedule D-1 (decision 3801-2):
+ * the theodrin return (tests/scenarios/synthetic/theodrin) with a second
+ * rental, a smaller gain or a loss.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  makeCaPassiveCarryoverKey,
+  makeRentalFactKey,
+  type BusinessPropertySaleFactValue,
+  type RentalFactValue,
+} from "../../../../../src/facts/index.js";
+import type { TaxFactRow } from "../../../../../src/facts/rows.js";
+import { MAGI_WITH_FORM_4797_GAP } from "../../../../../src/federal/8582/magiGap.js";
+import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
+import { UNMODELED_GAP } from "../../../../../src/state/ca/3801/californiaRentals.js";
+import { californiaRentalGains } from "../../../../../src/state/ca/3801/rentalSales.js";
+import { decisionsWithPreparerStyle } from "../../../../helpers/preparer.js";
+import { theodrinScenario as base } from "../../../../scenarios/synthetic/theodrin/index.js";
+
+const isBuilding = (fact: TaxFactRow) => fact.key.endsWith("-building");
+const isSale = (fact: TaxFactRow) => fact.key.startsWith("business_property_sale.san-joaquin");
+const RENTAL = base.facts.find((fact) => fact.key.startsWith("rental.property."))!;
+const CABIN = makeRentalFactKey("cabin");
+
+/*
+ * The facts with the building and the land sold at these gains: $240,000 of cost
+ * and $24,000 of expenses less $100,000 of depreciation, and $92,000 for the land.
+ */
+const soldAt = (
+  buildingGain: number,
+  landGain: number,
+  building: Partial<BusinessPropertySaleFactValue> = {},
+): TaxFactRow[] =>
+  base.facts.map((fact) => {
+    if (!isSale(fact)) return fact;
+    const changes = isBuilding(fact)
+      ? { grossSalesPrice: 164000 + buildingGain, ...building }
+      : { grossSalesPrice: 92000 + landGain };
+    return { ...fact, value: { ...(fact.value as object), ...changes } };
+  });
+
+/* A second rental with a $50,000 loss; a manager does everything unless he takes part. */
+const cabin = (activeParticipation: boolean): TaxFactRow[] => {
+  const value: RentalFactValue = {
+    ...(RENTAL.value as RentalFactValue),
+    address: { street: "7 Pine Ridge", city: "Oakhurst", state: "CA", zip: "93644" },
+    rentsReceived: 10000,
+    expenses: { taxes: 20000, repairs: 40000 },
+    californiaDepreciation: undefined,
+    activeParticipation,
+    priorYearUnallowedLoss: 0,
+    disposedOfEntirely: false,
+  };
+  return [
+    { ...RENTAL, id: "cabin", key: CABIN, value },
+    { ...RENTAL, id: "cabin-ca", key: makeCaPassiveCarryoverKey(CABIN), value: 0 },
+  ];
+};
+
+function run(facts: TaxFactRow[]) {
+  const result = evaluateScenario({
+    filing: { id: base.name, taxYear: base.taxYear },
+    facts,
+    decisions: decisionsWithPreparerStyle(base),
+  });
+  const field = (formId: string, id: string) =>
+    result.forms.get(formId)?.fields.find((each) => each.fieldId === `${formId}.${id}`)?.result as
+      { ok: boolean; value?: unknown; reason?: string } | undefined;
+  const files = (formId: string) => {
+    const form = result.forms.get(formId);
+    return form?.mustFile.ok === true && form.mustFile.value === true;
+  };
+  return {
+    files,
+    value: (formId: string, id: string) => field(formId, id)?.value,
+    reason: (formId: string, id: string) => field(formId, id)?.reason,
+    pending: pendingInputs(result).pendingFacts,
+  };
+}
+
+const LINE_5 = "0.line.b5_additions";
+
+describe("a rental sold at a gain", () => {
+  it("offsets another rental's loss on FTB 3801 as on Form 8582", () => {
+    // Line 2d: a $50,000 loss. Line 3: 40,000 - 25,000 - 50,000; no allowance without active participation.
+    const { value, files, pending } = run([...soldAt(30000, 10000), ...cabin(false)]);
+    expect(value("form-3801", "0.line.1d_rental_real_estate_combined")).toBe(15000);
+    expect(value("form-3801", "0.line.3_total_passive_income_or_loss")).toBe(-35000);
+    expect(value("form-3801", "2.part8.row1_col_b_unallowed_loss")).toBe(35000);
+    expect(value("form-3801", "2.part8.row1_col_c_allowed_loss")).toBe(15000);
+    // The house's $25,000 and $15,000 of the cabin's loss, for both returns: no adjustment.
+    const total = "1.adjustment_worksheet.2c_schedule_e_total_california_amount";
+    expect(value("form-3801", total)).toBe(-40000);
+    expect(value("schedule-e", "0.line.26_total_income_or_loss")).toBe(-40000);
+    expect(value("form-540", "line.17_ca_agi")).toBe(200000 + 40000 - 40000);
+    expect(files("schedule-d-1")).toBe(false);
+    expect(pending).toEqual([]);
+  });
+
+  it("takes the California gain: less depreciation, less gain, less of the other loss", () => {
+    const facts = soldAt(30000, 10000, { californiaDepreciationAllowed: 90000 });
+    const { value, files } = run([...facts, ...cabin(false)]);
+    expect(value("form-3801", "2.part4.row1_col_a_net_income")).toBe(30000);
+    expect(value("form-3801", "2.part8.row1_col_c_allowed_loss")).toBe(5000);
+    expect(value("schedule-ca", LINE_5)).toBe(10000);
+    expect(files("schedule-d-1")).toBe(true);
+    // Federal 200,000 + 40,000 - 40,000; California 200,000 + 30,000 - 30,000.
+    expect(value("form-540", "line.17_ca_agi")).toBe(200000);
+  });
+
+  it("is a gap where Part II needs line 6, as on Form 8582: modified AGI holds the gain", () => {
+    const { reason } = run([...soldAt(30000, 10000), ...cabin(true)]);
+    expect(reason("form-8582", "0.line.6_modified_agi")).toContain(MAGI_WITH_FORM_4797_GAP);
+    expect(reason("form-3801", "0.line.6_federal_modified_agi")).toContain(MAGI_WITH_FORM_4797_GAP);
+  });
+});
+
+describe("what FTB 3801 does not place", () => {
+  it("an overall loss on an entire disposition is a gap", () => {
+    // The gains are $20,000 and the losses $25,000.
+    const { reason } = run(soldAt(15000, 5000));
+    expect(reason("form-3801", "0.line.3_total_passive_income_or_loss")).toContain(UNMODELED_GAP);
+    expect(reason("form-540", "line.17_ca_agi")).toBeDefined();
+  });
+
+  it("a sale at a loss is a gap on Schedule D-1", () => {
+    const { reason, files } = run(soldAt(-10000, 60000));
+    expect(files("schedule-d-1")).toBe(true);
+    expect(reason("form-540", "line.17_ca_agi")).toBeDefined();
+  });
+
+  it("gives no gain for a rental with any sale at a loss", () => {
+    const gains = californiaRentalGains(base.facts);
+    expect(gains.amounts).toEqual([{ key: RENTAL.key, ordinary: 0, total: 344000 }]);
+    expect(californiaRentalGains(soldAt(-10000, 60000)).amounts).toEqual([]);
+    expect(californiaRentalGains(base.facts.filter((fact) => !isSale(fact))).amounts).toEqual([]);
+  });
+});

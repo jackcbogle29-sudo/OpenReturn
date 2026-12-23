@@ -83,8 +83,8 @@ interface Received {
  * FTB 3805E or Form 8824 gap (lines 4, 5, 10, 15 and 16), or a loss on line 2 or
  * 10 while FTB 3801 files: "get form FTB 3801 ... to see how much of the loss is
  * allowed before entering it on Schedule D-1"
- * (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07). FTB 3801 reads no
- * Schedule D-1 amount, so the loss is a gap.
+ * (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07). FTB 3801 takes no
+ * loss from this schedule, so the loss is a gap.
  */
 function summaryGapOf(
   inputs: ResolverInputs,
@@ -102,7 +102,7 @@ function summaryGapOf(
   );
   if (losses.length === 0) return undefined;
   if (!form3801Files(inputs)) return undefined;
-  return `${losses.join(", ")}: a loss on line 2 or 10 while FTB 3801 files. FTB 3801 decides how much of a passive activity's loss is allowed before it goes on Schedule D-1 (b-special-rules::b07), and FTB 3801 reads no Schedule D-1 amount.`;
+  return `${losses.join(", ")}: a loss on line 2 or 10 while FTB 3801 files. FTB 3801 decides how much of a passive activity's loss is allowed before it goes on Schedule D-1 (b-special-rules::b07), and the engine puts no such loss on it.`;
 }
 
 const form3801Files = (inputs: ResolverInputs): boolean =>

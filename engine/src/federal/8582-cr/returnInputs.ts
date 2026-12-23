@@ -15,7 +15,7 @@ import { qdcgInputsFromReturn, scheduleDWorksheetTax } from "../1040/qdcgInputs.
 import { isGap, type Cell } from "../3800/cells.js";
 import { isGap as isFarmGap } from "../4835/lines.js";
 import { modifiedAgiBeforeFloor } from "../8582/magi.js";
-import { magiWithK1Gap } from "../8582/magiGap.js";
+import { MAGI_WITH_FORM_4797_GAP, magiWithK1Gap, passiveForm4797Amount } from "../8582/magiGap.js";
 import { releasedOnDisposition } from "../passThrough/passiveActivity.js";
 import { filesScheduleJ, scheduleJLines } from "../schedule-j/form.js";
 import type { PassiveLimitInfo } from "./filingInfo.js";
@@ -196,6 +196,8 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
 export function magiOf(form: Accessor, info: PassiveLimitInfo): Cell | Waiting {
   if ((info.passThroughEntities ?? []).length > 0) return unsupported(MAGI_K1_GAP);
   if ((info.adoptionBenefits ?? 0) > 0) return unsupported(ADOPTION_GAP);
+  // Form 8582 line 3 and Form 1040 line 7a both hold the gain on a passive rental's sold property.
+  if (passiveForm4797Amount(info)) return unsupported(MAGI_WITH_FORM_4797_GAP);
   const withoutPassive = modifiedAgiBeforeFloor(form, info);
   if (withoutPassive === undefined) return "waiting";
   const netPassiveIncome = netPassiveIncomeOf(form, info);

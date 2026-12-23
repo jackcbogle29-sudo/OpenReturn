@@ -10,6 +10,7 @@
 import {
   readBusinessPropertySaleFacts,
   type BusinessPropertySaleFact,
+  type BusinessPropertySaleFactValue,
 } from "../../facts/kinds/businessPropertySale.js";
 import { getForm1099SFacts, type Form1099SFactValue } from "../../facts/kinds/form1099S.js";
 import { saleGap, saleRow } from "./properties.js";
@@ -42,19 +43,26 @@ export function priceOf(
 /* A sale's gain (above 0) or loss (below 0), or the reason Form 4797 cannot figure it. */
 export type SaleAmount = { gainOrLoss: number } | { gap: string };
 
-/* Each sale fact on the return with its amount, by key. */
-export function saleAmounts(facts: ReadonlyArray<FactRow>): Map<string, SaleAmount> {
+/*
+ * Each sale fact on the return with its amount, by key. A state form passes the
+ * sale with its own amounts (valueOf).
+ */
+export function saleAmounts(
+  facts: ReadonlyArray<FactRow>,
+  valueOf = (value: BusinessPropertySaleFactValue) => value,
+): Map<string, SaleAmount> {
   const { sales } = readBusinessPropertySaleFacts(facts);
   const forms = getForm1099SFacts(facts);
   const shared = sharedForms(sales);
   return new Map(
     sales.map((sale) => {
       const price = priceOf(sale, forms, shared);
-      const gap = saleGap(sale.value, price);
+      const value = valueOf(sale.value);
+      const gap = saleGap(value, price);
       const amount: SaleAmount =
         gap !== undefined || price === undefined
-          ? { gap: gap ?? `${sale.value.description}: no gross sales price.` }
-          : { gainOrLoss: saleRow(sale.value, sale.value.description, price).gainOrLoss };
+          ? { gap: gap ?? `${value.description}: no gross sales price.` }
+          : { gainOrLoss: saleRow(value, value.description, price).gainOrLoss };
       return [sale.key, amount];
     }),
   );

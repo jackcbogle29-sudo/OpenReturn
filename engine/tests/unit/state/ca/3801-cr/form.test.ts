@@ -10,10 +10,12 @@ import {
   CA_PTE_CREDIT_CARRYOVER_KEY,
   isCaPassiveCreditFactKey,
   isW2FactKey,
+  makeBusinessPropertySaleFactKey,
   makeCaPassiveCreditFactKey,
   makeCaPteElectiveCreditFactKey,
   makeOtherStateTaxFactKey,
   SPOUSE_KEYS,
+  type BusinessPropertySaleFactValue,
   type CaPassiveCreditFactValue,
   type W2FactValue,
 } from "../../../../../src/facts/index.js";
@@ -250,6 +252,30 @@ describe("FTB 3801-CR on the leonin return (no FTB 3801, no Schedule P)", () => 
     expect([run.form540("43_credit_code"), run.form540("43_credit_amount")]).toEqual(["183", 1200]);
     expect([run.form540("44_credit_code"), run.form540("44_credit_amount")]).toEqual(["172", 2400]);
     expect(run.form540("47_total_credits")).toBe(3600);
+  });
+
+  /* A sale's gain is passive income too (decision 3801-2); it is in Form 1040 line 7a, so line 10 would count it twice. */
+  it("line 6 counts a $10,000 gain on the rental's sold equipment; line 10 is a gap", () => {
+    const value: BusinessPropertySaleFactValue = {
+      description: "Laundry equipment",
+      kind: "section_1245",
+      dateAcquired: "2018-05-01",
+      dateSold: "2025-05-01",
+      grossSalesPrice: 10000,
+      costOrOtherBasis: 8000,
+      depreciationAllowed: 8000,
+      rentalId: "olive-house",
+    };
+    const key = makeBusinessPropertySaleFactKey("laundry");
+    const run = evaluate(leonin, [
+      ...leonin.facts,
+      { ...leonin.facts[0], category: "other", key, value },
+    ]);
+    expect(run.files("form-3801")).toBe(false);
+    // 9.3% of 14,000 + 10,000.
+    expect(run.line("0.line.6_tax_on_net_passive_income")).toBe(2232);
+    const line10 = run.field("form-3801-cr", "0.line.10_federal_modified_agi");
+    expect(line10).toMatchObject({ ok: false, unsupported: true });
   });
 
   it("with no Schedule P, a credit stops at the tax left", () => {
