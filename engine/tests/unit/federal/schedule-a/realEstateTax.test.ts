@@ -65,6 +65,8 @@ describe("line 5b: the buyer's part of real estate tax", () => {
     expect(realEstateSaleWaits(facts, false)).toEqual([
       { key: SALE, reason: expect.stringContaining("$1,150, is more than") },
     ]);
+    // The standard deduction reads no real estate tax.
+    expect(realEstateSaleWaits(facts, false, false)).toEqual([]);
     const earlier = [paid(900), form(400000, 1150), sale({ buyersTax: 0 })];
     expect(line5b(earlier)).toBe(900);
     expect(realEstateSaleWaits(earlier, false)).toEqual([]);

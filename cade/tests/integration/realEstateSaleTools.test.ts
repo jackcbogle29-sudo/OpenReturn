@@ -19,13 +19,17 @@ const { takeBackRealEstateSale } =
 
 const SALE_FACT = /\.1099s\.|^real_estate_sale\.|^business_property_sale\..*-(building|land)$/;
 
-/* A scenario before its forms and its sales, and the facts that the tools must write. */
-async function untold(name: string, userId: string) {
+/* A scenario before its forms and its sales, with some decisions changed, and the facts that the tools must write. */
+async function untold(name: string, userId: string, decided: Record<string, unknown> = {}) {
   const scenario = await loadScenario(name);
+  const decisions = scenario.decisions.map((row) => ({
+    ...row,
+    decision: decided[row.decisionKey] ?? row.decision,
+  }));
   const facts = scenario.facts.filter(({ key }) => !SALE_FACT.test(key));
   const written = scenario.facts.filter(({ key }) => SALE_FACT.test(key));
   const expected = new Map(written.map(({ key, value }) => [key, value as object]));
-  return { filing: await filingOf({ ...scenario, facts }, userId), expected };
+  return { filing: await filingOf({ ...scenario, facts, decisions }, userId), expected };
 }
 
 interface Form {
@@ -169,6 +173,29 @@ describe("two properties", SLOW, () => {
     expect(await isReady(filing)).toBe(true);
   });
 
+  it("one of them a rental: the wait for the other needs no CPA", async () => {
+    const { filing } = await untold("theodrin", "rental-and-home");
+    const { factKey } = await ingest(filing, { ...RENTAL_FORM, box2: 900_000 });
+    const onForm = { form1099SKey: factKey, formAlsoCovers: "another_property" };
+    const rental = await sell(filing, { ...RENTAL_SALE, ...onForm, sellersPrice: 600_000 });
+    expect(rental.stillNeeded).toEqual([
+      expect.stringContaining("$300,000 less than box 2"),
+      expect.stringContaining("the other property on the form is not recorded"),
+    ]);
+    expect(rental.needsCpa).toEqual([]);
+    const cabin = await sell(filing, {
+      ...LOT,
+      ...onForm,
+      description: "614 Sycamore Avenue",
+      dateSold: RENTAL_SALE.dateSold,
+      sellersPrice: 300_000,
+      startingBasis: 250_000,
+      differentProperty: true,
+    });
+    expect(cabin).toMatchObject({ stillNeeded: [], needsCpa: [] });
+    expect(await isReady(filing)).toBe(true);
+  });
+
   it("told before any form are two sales", async () => {
     const { filing } = await untold("alivia", "two-units");
     const unit = (number: number, sellersPrice: number) => ({
@@ -268,6 +295,21 @@ describe("alivia's home and lot", SLOW, () => {
       const { needsCpa } = await sell(filing, { ...sale, ...again });
       expect(needsCpa).toEqual([expect.stringContaining("outside the living area")]);
     }
+  });
+
+  it("ask for the property tax only when the return can deduct it", async () => {
+    const standard = {
+      "decisions.itemize_vs_standard": "standard",
+      "decisions.scope.must_file_schedule_a": false,
+    };
+    const stillNeeded = async (userId: string, decisions?: Record<string, unknown>) => {
+      const { filing } = await untold("alivia", userId, decisions);
+      const { factKey } = await ingest(filing, LOT_FORM);
+      const sale = { ...LOT_SALE, form1099SKey: factKey, buyersPartOfTax: 99_000 };
+      return (await sell(filing, sale)).stillNeeded;
+    };
+    expect(await stillNeeded("itemizes")).toEqual([expect.stringContaining("$99,000, is more")]);
+    expect(await stillNeeded("standard", standard)).toEqual([]);
   });
 
   it("take back a sale recorded twice, and then the form that no sale names", async () => {

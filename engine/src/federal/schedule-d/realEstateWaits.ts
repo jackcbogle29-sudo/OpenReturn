@@ -85,15 +85,17 @@ function buyersTaxWaits(
 /*
  * `facts`: the current facts, one row for each key. `joint`: the return is
  * married filing jointly, which decides what the spouse must answer.
+ * `itemizes`: the return can itemize, so it can deduct real estate tax.
  */
 export function realEstateSaleWaits(
   facts: ReadonlyArray<FactRow>,
   joint: boolean,
+  itemizes = true,
 ): RealEstateSaleWait[] {
   const sales = realEstateSales(facts, joint);
   return [
     ...sales.waits,
-    ...buyersTaxWaits(facts, sales.buyersTax),
+    ...(itemizes ? buyersTaxWaits(facts, sales.buyersTax) : []),
     ...businessPropertyWaits(facts, joint),
     ...unnamedForms1099S(facts).map(([formKey, key]) => ({
       key,
