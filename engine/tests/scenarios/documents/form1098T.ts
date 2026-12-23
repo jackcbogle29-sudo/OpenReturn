@@ -1,7 +1,7 @@
 /*
  * Form 1098-T, Tuition Statement, Copy B for Student. The layout, box numbers
- * and labels follow the official form (Rev. December 2024, for 2025):
- * https://www.irs.gov/pub/irs-pdf/f1098t.pdf
+ * and labels follow the official form for 2025, which prints its year:
+ * https://www.irs.gov/pub/irs-prior/f1098t--2025.pdf
  * It prints only the values the fact holds.
  */
 
@@ -108,7 +108,7 @@ const Y_BOX_4 = Y_ROW_3;
 const Y_BOX_6 = 166;
 const Y_BOX_8 = 210;
 
-function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue) {
+function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue, taxYear: number) {
   cell(
     ctx,
     X_MID,
@@ -118,8 +118,8 @@ function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue) {
     "1 Payments received for qualified tuition and related expenses",
   );
   value(ctx, money(form.box1), X_MID, Y_TOP + 24, "box1");
-  cell(ctx, X_MID, Y_ROW_2 - 36, X_BOX_SPLIT, Y_ROW_2, "2 Reserved");
-  cell(ctx, X_MID, Y_ROW_2, X_BOX_SPLIT, Y_ROW_3, "3 Reserved");
+  cell(ctx, X_MID, Y_ROW_2 - 36, X_BOX_SPLIT, Y_ROW_2, "2");
+  cell(ctx, X_MID, Y_ROW_2, X_BOX_SPLIT, Y_ROW_3, "3");
   cell(ctx, X_MID, Y_BOX_4, X_BOX_SPLIT, Y_BOX_6, "4 Adjustments made for a prior year");
   value(ctx, money(form.box4), X_MID, Y_BOX_4 + 18, "box4");
   cell(ctx, X_BOX_SPLIT, Y_BOX_4, X_RIGHT, Y_BOX_6, "5 Scholarships or grants");
@@ -139,13 +139,13 @@ function drawAmountBoxes(ctx: Ctx, form: Form1098TFactValue) {
     Y_BOX_6,
     X_RIGHT - 14,
     Y_BOX_8,
-    "7 Checked if the amount in box 1 includes amounts for an academic period beginning January–March 2026",
+    `7 Checked if the amount in box 1 includes amounts for an academic period beginning January–March ${taxYear + 1}`,
   );
   drawBox(ctx, X_RIGHT - 14, Y_BOX_6, 14, Y_BOX_8 - Y_BOX_6);
   checkbox(ctx, X_RIGHT - 11, Y_BOX_6 + 30, form.box7, "box7");
-  cell(ctx, X_MID, Y_BOX_8, X_BOX_SPLIT - 40, Y_END, "8 Check if at least half-time student");
+  cell(ctx, X_MID, Y_BOX_8, X_BOX_SPLIT - 40, Y_END, "8 Checked if at least half-time student");
   checkbox(ctx, X_BOX_SPLIT - 54, Y_BOX_8 + 26, form.box8, "box8");
-  cell(ctx, X_BOX_SPLIT - 40, Y_BOX_8, X_BOX_SPLIT + 30, Y_END, "9 Check if a graduate student");
+  cell(ctx, X_BOX_SPLIT - 40, Y_BOX_8, X_BOX_SPLIT + 30, Y_END, "9 Checked if a graduate student");
   checkbox(ctx, X_BOX_SPLIT + 16, Y_BOX_8 + 26, form.box9, "box9");
   cell(ctx, X_BOX_SPLIT + 30, Y_BOX_8, X_RIGHT, Y_END, "10 Ins. contract reimb./refund");
   value(ctx, money(form.box10), X_BOX_SPLIT + 26, Y_BOX_8 + 30, "box10");
@@ -179,7 +179,7 @@ function drawFormName(ctx: Ctx, taxYear: number) {
 
 function drawForm(ctx: Ctx, form: Form1098TFactValue, parties: Form1098TParties, taxYear: number) {
   drawParties(ctx, form, parties);
-  drawAmountBoxes(ctx, form);
+  drawAmountBoxes(ctx, form, taxYear);
   drawFormName(ctx, taxYear);
 }
 

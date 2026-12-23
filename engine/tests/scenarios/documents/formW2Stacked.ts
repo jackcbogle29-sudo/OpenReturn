@@ -8,6 +8,7 @@ import { PAGE_H, PAGE_W, SHADE, drawBox, drawLine, drawText, fmtMoney, type Ctx 
 import type { DrawLayout } from "./layout.js";
 import {
   BOX_13,
+  ombOfW2,
   w2People,
   w2Sheets,
   type Person,
@@ -191,7 +192,7 @@ function drawCopy(
   drawBox(ctx, X0, yPos, X_END - X0, 16, { fill: SHADE, borderWidth: 0.6 });
   drawText(ctx, `W-2  ${taxYear}`, X0 + 4, yPos + 2.5, { size: 11, bold: true });
   drawText(ctx, "Wage and Tax Statement", X0 + 64, yPos + 2.5, { size: 6, bold: true });
-  drawText(ctx, "OMB No. 1545-0008", X0 + 64, yPos + 9.5, { size: 5 });
+  drawText(ctx, ombOfW2(taxYear), X0 + 64, yPos + 9.5, { size: 5 });
   drawText(ctx, copy, X0 + 144, yPos + 5, { size: 6.5, bold: true });
   drawText(ctx, "Department of the Treasury - Internal Revenue Service", 440, yPos + 9, {
     size: 5,

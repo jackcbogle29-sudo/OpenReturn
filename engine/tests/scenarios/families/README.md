@@ -78,7 +78,7 @@ Pick one by its id: two families can share a payer. `issuers.ts` has their towns
 
 | Group | Ids |
 | --- | --- |
-| Employers, clients | TX `larkmoor` `pecan-bend` `thornwick` `brackenhall` `sorrel-fork` `dunmere`; CA `marrowfield` `delverton` `quillstone` `tarnbrook` `cinderbrook`; `halvergate` (FL) `norringham` (WA) `ellerbeck` `salt-hollow` (TN) `wexcombe` (a college, FL) |
+| Employers, clients | TX `larkmoor` `pecan-bend` `thornwick` `brackenhall` `sorrel-fork` `dunmere`; CA `marrowfield` `delverton` `quarrowby` `tarnbrook` `cinderbrook`; `halvergate` (FL) `norringham` (WA) `ellerbeck` `salt-hollow` (TN) `wexcombe` (a college, FL) |
 | Banks | `first-prairie` `tallowfield` `alderstone` `alderstone-prairie-city` (another bank) `marshgate`, renamed `kestrel-row` in 2025, `copperline` `mossgate` `juniper-flat` `fjellvik` (Norway) |
 | Brokers, funds | `harrowick` `stonequay` `vellacott` `coinhollow` (crypto) `thornlake-i` `thornlake-ii` `harrowick-equity` (another payer than `harrowick`) |
 | Lenders, plans | `cedar-gate` `winterbourne` (mortgages) `penwick` (student loans) `ashlarton` `caprock-educators` (retirement) `clearfern` (HSA) `beacon-acre` (529) `meadowfern` (health) |

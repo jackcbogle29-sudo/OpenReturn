@@ -125,11 +125,18 @@ function drawForm(
     "box5",
   );
 
+  /* "Paid by check or direct deposit" is what the person received: Publication 915 adds the tax withheld to it. */
+  const { box3, box6: tax } = value;
+  const received: Row[] =
+    box3 && tax
+      ? [
+          ["Paid by check or direct deposit", money(box3 - tax)],
+          ["Voluntary federal income tax withheld", money(tax), "box6"],
+          ["Total additions", paid, "box3"],
+        ]
+      : [["Paid by check or direct deposit", paid, field("box3")]];
   cell(ctx, X0, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 3");
-  drawDescription(ctx, X0, 170, [
-    ["Paid by check or direct deposit", paid, field("box3")],
-    [`Benefits for ${year}`, paid, field("box3")],
-  ]);
+  drawDescription(ctx, X0, 170, [...received, [`Benefits for ${year}`, paid, field("box3")]]);
   cell(ctx, X0 + HALF, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 4");
   drawDescription(ctx, X0 + HALF, 170, [
     ["Benefits repaid to SSA", moneyOrNone(value.box4), field("box4")],

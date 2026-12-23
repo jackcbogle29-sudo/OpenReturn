@@ -55,7 +55,7 @@ export const castellmare = defineFamily(
        */
       source(
         "w-2",
-        "quillstone",
+        "quarrowby",
         {
           lastYear: {
             ...pay("lastYear", {
@@ -244,7 +244,7 @@ export const castellmare = defineFamily(
                 stockPlan: "ESPP",
                 trade: {
                   tradeId: "espp-2025-02",
-                  description: "140 sh Quillstone Systems",
+                  description: "140 sh Quarrowby Systems",
                   quantity: 140,
                   dateAcquired: "02/14/2025",
                   dateSold: "06/11/2025",
@@ -259,7 +259,7 @@ export const castellmare = defineFamily(
                 stockPlan: "RSU",
                 trade: {
                   tradeId: "rsu-2025-05",
-                  description: "210 sh Quillstone Systems",
+                  description: "210 sh Quarrowby Systems",
                   quantity: 210,
                   dateAcquired: "05/20/2025",
                   dateSold: "06/11/2025",
@@ -272,7 +272,7 @@ export const castellmare = defineFamily(
                 stockPlan: "ESPP",
                 trade: {
                   tradeId: "espp-2022-08",
-                  description: "120 sh Quillstone Systems",
+                  description: "120 sh Quarrowby Systems",
                   quantity: 120,
                   dateAcquired: "08/15/2022",
                   dateSold: "06/11/2025",

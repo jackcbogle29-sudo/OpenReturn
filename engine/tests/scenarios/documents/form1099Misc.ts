@@ -8,10 +8,11 @@
 
 import type { MiscIncomeFactValue } from "../../../src/facts/index.js";
 import { COL, accountBox, check, gridLayout, money, numbered, partyBoxes } from "./irsGrid.js";
+import { revisedIn2025 } from "./layout.js";
 
-export const form1099MiscLayout = gridLayout<MiscIncomeFactValue>({
+export const form1099MiscLayout = gridLayout<MiscIncomeFactValue>((taxYear) => ({
   form: "1099-MISC",
-  revision: ["Rev. April 2025", "Rev. 4-2025"],
+  revision: revisedIn2025(taxYear, ["Rev. January 2024", "Rev. 1-2024"]),
   omb: "1545-0115",
   title: ["Miscellaneous", "Information"],
   reader: "Recipient",
@@ -38,10 +39,12 @@ export const form1099MiscLayout = gridLayout<MiscIncomeFactValue>({
     money([COL.name, COL.right, 15, 18], "10 Gross proceeds paid to an attorney"),
     money([COL.boxes, COL.name, 18, 21], "11 Fish purchased for resale"),
     money([COL.name, COL.right, 18, 21], "12 Section 409A deferrals"),
-    { at: [COL.boxes, COL.name, 21, 24], label: "14", kind: "grey" },
+    taxYear < 2025
+      ? money([COL.boxes, COL.name, 21, 24], "14 Excess golden parachute payments")
+      : { at: [COL.boxes, COL.name, 21, 24], label: "14", kind: "grey" },
     money([COL.name, COL.right, 21, 24], "15 Nonqualified deferred compensation"),
     money([COL.boxes, COL.name, 24, 27], "16 State tax withheld", { states: true }),
     numbered([COL.name, COL.right, 24, 27], "17 State/Payer’s state no.", { states: true }),
     money([COL.right, COL.end, 24, 27], "18 State income", { states: true }),
   ],
-});
+}));

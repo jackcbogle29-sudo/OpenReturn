@@ -21,6 +21,7 @@ import {
 } from "./draw.js";
 import type { DocumentParties, DrawLayout } from "./layout.js";
 import {
+  ombOfW2,
   w2People,
   w2Sheets,
   type Entry,
@@ -97,7 +98,12 @@ function drawBox12Slot(ctx: Ctx, yPos: number, label: string, entry: Entry | und
 }
 
 /* Boxes a to c and 1 to 10. */
-function drawWages(ctx: Ctx, { boxes }: W2Sheet, employer: Person, employee: Person) {
+function drawWages(
+  ctx: Ctx,
+  { boxes }: W2Sheet,
+  { employer, employee }: ReturnType<typeof w2People>,
+  taxYear: number,
+) {
   const width = X_LEFT_END - X0;
   labeledBox(
     ctx,
@@ -110,7 +116,7 @@ function drawWages(ctx: Ctx, { boxes }: W2Sheet, employer: Person, employee: Per
     SHADE,
   );
   drawBox(ctx, X_LEFT_END, Y_TOP, X_END - X_LEFT_END, 32, { fill: SHADE });
-  drawText(ctx, "OMB No. 1545-0008", X_LEFT_END + 4, 82, { size: 6, bold: true });
+  drawText(ctx, ombOfW2(taxYear), X_LEFT_END + 4, 82, { size: 6, bold: true });
   drawText(ctx, "Safe, accurate,", X_LEFT_END + 4, 92, { size: 7 });
   drawText(ctx, "FAST! Use", X_LEFT_END + 4, 102, { size: 7 });
   drawTextRight(ctx, "IRS e-file", X_END - 4, 92, { size: 9, bold: true });
@@ -288,12 +294,12 @@ function drawFooter(ctx: Ctx, taxYear: number, corrected: boolean | undefined) {
 }
 
 export const w2Irs: DrawLayout<PrintedW2> = (ctx, w2, parties, taxYear) => {
-  const { employer, employee } = w2People(w2, parties);
+  const people = w2People(w2, parties);
   w2Sheets(w2, ROOM).forEach((sheet, index) => {
     if (index > 0) ctx.page = ctx.page.doc.addPage([PAGE_W, PAGE_H]);
-    drawWages(ctx, sheet, employer, employee);
-    drawEmployee(ctx, w2, employee);
-    drawCodes(ctx, sheet, employee);
+    drawWages(ctx, sheet, people, taxYear);
+    drawEmployee(ctx, w2, people.employee);
+    drawCodes(ctx, sheet, people.employee);
     drawStates(ctx, sheet);
     drawFooter(ctx, taxYear, w2.corrected);
   });

@@ -1,7 +1,8 @@
 /*
  * Form 1098, Mortgage Interest Statement, Copy B for Payer/Borrower.
- * Box numbers and labels follow the official IRS Form 1098 (Rev. January 2022,
- * continuous-use for 2025): https://www.irs.gov/pub/irs-pdf/f1098.pdf
+ * Box numbers and labels follow the official form for 2025 (Rev. April 2025):
+ * https://www.irs.gov/pub/irs-prior/f1098--2025.pdf
+ * The form for 2024 (Rev. January 2022) has the same boxes.
  * A servicer's own statement is in mortgageServicerLetter.ts.
  */
 
@@ -16,7 +17,7 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
-import type { DocumentParties, DrawLayout } from "./layout.js";
+import { revisedIn2025, type DocumentParties, type DrawLayout } from "./layout.js";
 import { drawFitted } from "./printing.js";
 
 /* One payment the servicer made from the escrow account. */
@@ -195,7 +196,7 @@ function drawBoxes(ctx: Ctx, data: MortgageInterestValue, taxYear: number) {
   });
 }
 
-/* Boxes 8 to 11. Boxes 9 and 11 share a row that is drawn only when one holds a value. */
+/* Boxes 8 to 11. Boxes 9 and 11 share the last row. */
 function drawProperty(ctx: Ctx, data: MortgageInterestValue) {
   const wide = (label: string, row: number, yText: number, field: string, text?: string) => {
     cell(ctx, X_MID, Y_TOP + ROW * row, X_END, ROW * 1.5, label);
@@ -211,16 +212,12 @@ function drawProperty(ctx: Ctx, data: MortgageInterestValue) {
     data.box8PropertyAddress,
   );
   wide("10 Other", 6.5, 20, "box10Other", data.box10Other);
-  if (!hasLastRow(data)) return;
   const yRow = Y_TOP + ROW * 8;
   cell(ctx, X_MID, yRow, X_SPLIT, ROW, "9 Number of properties securing the mortgage");
   drawTextRight(ctx, String(data.box9 ?? ""), X_SPLIT - 6, yRow + 20, { size: 9, field: "box9" });
   cell(ctx, X_SPLIT, yRow, X_END, ROW, "11 Mortgage acquisition date");
   drawTextRight(ctx, data.box11 ?? "", X_END - 6, yRow + 20, { size: 9, field: "box11" });
 }
-
-const hasLastRow = ({ box9, box11 }: MortgageInterestValue): boolean =>
-  box9 !== undefined || box11 !== undefined;
 
 export const mortgageIrs: DrawLayout<MortgageInterestValue> = (ctx, data, parties, taxYear) => {
   drawParties(ctx, data, parties);
@@ -230,8 +227,9 @@ export const mortgageIrs: DrawLayout<MortgageInterestValue> = (ctx, data, partie
     drawText(ctx, "X", X_MID - 68, Y_TOP - 13, { size: 9, bold: true, field: "corrected" });
     drawText(ctx, "CORRECTED", X_MID - 56, Y_TOP - 12, { size: 8 });
   }
-  const yFoot = Y_TOP + ROW * (hasLastRow(data) ? 9 : 8) + 14;
-  drawText(ctx, "Form 1098 (Rev. 1-2022)  Copy B For Payer/Borrower", X_LEFT, yFoot, {
+  const yFoot = Y_TOP + ROW * 9 + 14;
+  const [, revision] = revisedIn2025(taxYear, ["Rev. January 2022", "Rev. 1-2022"]);
+  drawText(ctx, `Form 1098 (${revision})  Copy B For Payer/Borrower`, X_LEFT, yFoot, {
     size: 8.5,
     bold: true,
   });

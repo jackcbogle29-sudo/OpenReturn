@@ -80,7 +80,7 @@ const DIVIDEND_CAPTIONS: Array<BoxCaption<DividendBox>> = [
   ["5", "Section 199A dividends", "box5"],
   ["6", "Investment expenses", "box6"],
   ["7", "Foreign tax paid", "box7"],
-  ["8", "Foreign country or U.S. territory", undefined, "text"],
+  ["8", "Foreign country or U.S. possession", undefined, "text"],
   ["9", "Cash liquidation distributions", "box9"],
   ["10", "Noncash liquidation distributions", "box10"],
   ["12", "Exempt-interest dividends", "box12"],

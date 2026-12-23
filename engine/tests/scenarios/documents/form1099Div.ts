@@ -89,7 +89,7 @@ function amountRows(
     ],
     [
       ["7 Foreign tax paid", money(form.box7)],
-      ["8 Foreign country or U.S. territory", parties.box8 ?? ""],
+      ["8 Foreign country or U.S. possession", parties.box8 ?? ""],
     ],
     [
       ["9 Cash liquidation distributions", money(form.box9)],
@@ -163,7 +163,7 @@ function drawParties(ctx: Ctx, form: DividendFactValue, parties: Form1099DivPart
 function drawTitle(ctx: Ctx, taxYear: number, yBottom: number) {
   drawText(
     ctx,
-    `Form 1099-DIV (Rev. January 2024)   For calendar year ${taxYear}`,
+    `Form 1099-DIV (Rev. January 2024)   For calendar year ${taxYear}   OMB No. 1545-0110`,
     X_LEFT,
     yBottom,
     { size: 8, bold: true },
