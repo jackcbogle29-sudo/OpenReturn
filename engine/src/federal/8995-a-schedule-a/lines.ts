@@ -16,7 +16,7 @@ import {
   sstbApplicablePercentScaled,
 } from "../qbi/core.js";
 import type { QbiBusiness, QbiFilingInfo } from "../qbi/filingInfo.js";
-import { taxableIncomeBeforeQbi, type QbiLimits } from "../qbi/lines.js";
+import { isSameBusiness, taxableIncomeBeforeQbi, type QbiLimits } from "../qbi/lines.js";
 
 /* The columns A, B and C; Form 8995-A Part I has the same three. */
 export const SCHEDULE_A_COLUMNS = ["a", "b", "c"] as const;
@@ -128,8 +128,8 @@ export function scheduleAColumnOf(
   info: ColumnInfo,
   business: QbiBusiness,
 ): ScheduleAColumn | undefined {
-  const index = scheduleABusinesses(form, info)?.findIndex(
-    (each) => each.factKey === business.factKey,
+  const index = scheduleABusinesses(form, info)?.findIndex((each) =>
+    isSameBusiness(each, business),
   );
   return index === undefined || index < 0 || index >= SCHEDULE_A_COLUMNS.length
     ? undefined

@@ -33,6 +33,7 @@ import {
 import {
   k1EntityIdOf,
   readK1Facts,
+  section199AStatementsOf,
   type K1Box,
   type K1BoxKind,
   type K1FactValue,
@@ -315,7 +316,7 @@ export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
     });
   const statement = STATEMENT_BOXES[k1.form];
   const listed = items.some((item) => item.box === statement.box && item.code === statement.code);
-  if (k1.section199A === undefined || listed) return items;
+  if (section199AStatementsOf(k1).length === 0 || listed) return items;
   const row = rowFor(table, statement.box, statement.code);
   return [...items, { entityKey: key, type: row.type, label: row.label, ...statement }];
 }

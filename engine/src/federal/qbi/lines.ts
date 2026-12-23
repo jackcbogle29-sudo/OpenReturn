@@ -184,6 +184,10 @@ export function qbiGapOf(businesses: readonly QbiBusiness[] | undefined): string
   return businesses?.find((business) => business.qbiGap !== undefined)?.qbiGap;
 }
 
+/* The same row: one K-1 can have several, one for each trade or business on its statement. */
+export const isSameBusiness = (one: QbiBusiness, other: QbiBusiness) =>
+  one.factKey === other.factKey && one.statementRow === other.statementRow;
+
 // The business's TIN: the EIN, else the owner's SSN (Form 8995 line 1(b), Form 8995-A line 1(d)).
 export function businessTin(info: QbiInfo, business: QbiBusiness): string | undefined {
   return business.ein ?? (business.owner === "spouse" ? info.spouseSSN : info.taxpayerSSN);

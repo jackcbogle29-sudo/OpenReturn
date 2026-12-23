@@ -54,6 +54,22 @@ The box is a gap for a Schedule C or Schedule E business, because no fact says w
 
 Part I, Part II, and Part III have three columns per copy. Four or more businesses spill onto additional copies (`spec.ts` `copies`, three per copy); copy 0 sums line 15 across every business on line 16 and completes Part IV, while continuation copies leave line 16 and Part IV blank (`irs-8995a-inst-2025::sec::line-16::b01`). Schedule C (Form 8995-A) likewise repeats three rows per copy with lines 2–6 on copy 0 only.
 
+### One K-1 with several trades or businesses (done)
+
+- Source: the W-2 wages and UBIA are "of each qualified trade, business, or
+  aggregation" (`irs-1065k1-inst-2025::sec::box-20-other-information::b18`), and
+  "each trade or business is a separate trade or business for purposes of
+  applying the W-2 wage limitation"
+  (`irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b13`).
+- Default: one row for each (`qbi/resolveInfo.ts`), all with the entity's EIN.
+  Three cases are a gap, because the K-1 or the answer names no trade: a limit
+  that holds back part of the K-1's loss (0 for each trade when the whole loss
+  is held back and every trade lost), an excess business loss on Form 461, and
+  an aggregation that names the K-1. A carried qualified loss goes on one row,
+  the first trade that is not a specified service one.
+- Dollars: yes. Two trades of $100,000, with wages of $10,000 and $90,000,
+  give $25,000 above the range, not the $40,000 of one merged trade.
+
 ## Pattern change
 
 None for these fields.

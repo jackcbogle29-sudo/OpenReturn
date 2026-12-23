@@ -15,7 +15,7 @@ import {
 import { isPatronBusiness, scheduleDColumnOf } from "../8995-a-schedule-d/lines.js";
 import { qbiOf } from "../qbi/excessBusinessLoss.js";
 import type { QbiBusiness, QbiFilingInfo } from "../qbi/filingInfo.js";
-import { taxableIncomeBeforeQbi } from "../qbi/lines.js";
+import { isSameBusiness, taxableIncomeBeforeQbi } from "../qbi/lines.js";
 import { qbiLimits } from "./lines.js";
 
 type Read = Record<string, unknown>;
@@ -52,7 +52,7 @@ export function scheduleAAmount(
     return num(form[`form-8995-a-schedule-a.0.line.${SCHEDULE_A_LINES[amount]}_col_${column}`]);
   }
   const sstbList = scheduleABusinesses(form, info);
-  if (!sstbList?.some((each) => each.factKey === business.factKey)) return undefined;
+  if (!sstbList?.some((each) => isSameBusiness(each, business))) return undefined;
   const limits = qbiLimits(info);
   const income = taxableIncomeBeforeQbi(form, info);
   if (!limits || income === undefined) return undefined;

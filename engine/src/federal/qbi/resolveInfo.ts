@@ -5,11 +5,12 @@ import {
   isStatutoryEmployeeBusiness,
   k1FormOfKey,
   ownerOf,
+  section199AStatementsOf,
   type Section199AStatement,
 } from "../../facts/index.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
-import { atRiskCarriedItemsOf, entityTitle } from "../passThrough/items.js";
+import { atRiskCarriedItemsOf, entityTitle, type PassThroughEntity } from "../passThrough/items.js";
 import { receivedOnReturn, routedOnReturn } from "../passThrough/receipts.js";
 import type { RoutedEntity } from "../passThrough/routing.js";
 import { netProfit } from "../schedule-c/lines.js";
@@ -70,6 +71,15 @@ function qbiRentals(inputs: ResolverInputs): QbiBusiness[] {
 const TRUST_QBI_GAP = (name: string) =>
   `${name} (estate or trust K-1): QBI from an estate's or trust's trade or business on the section 199A statement is not modeled.`;
 
+const hasLimitAmounts = (statement: Section199AStatement) =>
+  (statement.w2Wages ?? 0) > 0 || (statement.qualifiedPropertyUbia ?? 0) > 0;
+
+/* The trades or businesses on a K-1's statement; an entry with section 199A dividends only is none. */
+const tradesOf = (entity: PassThroughEntity) =>
+  section199AStatementsOf(entity.k1).filter(
+    (statement) => statement.qualifiedBusinessIncome !== undefined || hasLimitAmounts(statement),
+  );
+
 /*
  * The K-1's QBI this year. Losses a limit suspends are not QBI; "only the
  * portion of the allowed loss or deduction attributable to QBI" counts: the
@@ -77,7 +87,9 @@ const TRUST_QBI_GAP = (name: string) =>
  * (irs-8995-inst-2025::sec::determining-your-qualified-business::b02, ::b03).
  * The statement's QBI is for the whole year's loss, so it is scaled by the part
  * of the business losses the limits allow. A statement with QBI of 0 or more
- * while a business loss is held back is not modeled.
+ * while a business loss is held back is not modeled, and neither is a statement
+ * with several trades: the K-1 does not say whose loss it was. With every trade
+ * at a loss and all of the loss held back, each one's QBI is 0.
  */
 function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   if (routed.kind !== "routed") return undefined;
@@ -85,6 +97,13 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   const whole = lossTotal(routed.entity.items);
   const allowed = lossTotal(current);
   if (allowed >= whole) return { qbi: statementQbi };
+  const trades = tradesOf(routed.entity);
+  if (trades.length > 1) {
+    const everyLoss = trades.every((trade) => (trade.qualifiedBusinessIncome ?? 0) <= 0);
+    return allowed === 0 && everyLoss
+      ? { qbi: 0 }
+      : { gap: SEVERAL_TRADES_GAP(entityTitle(routed.entity)) };
+  }
   if (statementQbi >= 0) {
     return {
       gap: `${entityTitle(routed.entity)}: the section 199A statement gives QBI of 0 or more while a limit holds back part of a business loss; scaling it is not modeled.`,
@@ -93,6 +112,9 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
   // A loss the limits hold back in full is no QBI at all (0, not a negative zero).
   return { qbi: allowed === 0 ? 0 : (statementQbi * allowed) / whole };
 }
+
+const SEVERAL_TRADES_GAP = (title: string) =>
+  `${title}: a limit holds back part of the K-1's business loss, and its section 199A statement has several trades or businesses: the K-1 does not say whose loss is held back.`;
 
 /*
  * A basis loss carried from an earlier year and allowed now goes on Form 8995
@@ -169,7 +191,7 @@ export function k1sWithoutCarriedQbiAnswer(inputs: ResolverInputs): string[] {
   return routedOnReturn(inputs)
     .filter(
       (routed) =>
-        routed.entity.k1.section199A?.qualifiedBusinessIncome !== undefined &&
+        tradesOf(routed.entity).some((trade) => trade.qualifiedBusinessIncome !== undefined) &&
         priorYearQbiLossOf(routed) === "waiting",
     )
     .map((routed) => routed.entity.holdingKey);
@@ -185,21 +207,24 @@ export function k1sWithoutCarriedQbiAnswer(inputs: ResolverInputs): string[] {
 const NO_QBI_GAP = (title: string) =>
   `${title}: the section 199A statement gives W-2 wages or UBIA of qualified property but no QBI amount, and Form 8995-A lines 4 and 7 count them only with the business's QBI.`;
 
-const hasLimitAmounts = (statement: Section199AStatement | undefined) =>
-  (statement?.w2Wages ?? 0) > 0 || (statement?.qualifiedPropertyUbia ?? 0) > 0;
-
-/* What a routed K-1 gives its QBI row: the statement's QBI, the carried qualified loss, or a gap. */
-function passThroughQbi(routed: RoutedEntity) {
-  const statement = routed.entity.k1.section199A;
-  const scaled = allowedStatementQbi(routed, statement?.qualifiedBusinessIncome ?? 0);
-  const priorYear = priorYearQbiLossOf(routed);
+/*
+ * What a routed K-1 gives one trade's QBI row: the statement's QBI, the carried
+ * qualified loss, or a gap. The carried loss is the K-1's, so one row carries it.
+ */
+function passThroughQbi(
+  routed: RoutedEntity,
+  statement: Section199AStatement,
+  carriesPriorYear: boolean,
+) {
+  const scaled = allowedStatementQbi(routed, statement.qualifiedBusinessIncome ?? 0);
+  const priorYear = carriesPriorYear ? priorYearQbiLossOf(routed) : undefined;
   const trustGap = routed.entity.form === "1041" ? TRUST_QBI_GAP(routed.entity.name) : undefined;
   const passiveGap = carriedPassiveLossNeedsAnswer(routed)
     ? CARRIED_PASSIVE_QBI_GAP(entityTitle(routed.entity))
     : undefined;
   const limitGap = routed.kind === "unsupported" ? routed.reasons.join(" ") : undefined;
   const noQbiGap =
-    statement?.qualifiedBusinessIncome === undefined
+    statement.qualifiedBusinessIncome === undefined
       ? NO_QBI_GAP(entityTitle(routed.entity))
       : undefined;
   return {
@@ -210,9 +235,13 @@ function passThroughQbi(routed: RoutedEntity) {
 }
 
 /*
- * MANUAL EDIT: a K-1 with a section 199A statement is one more trade or business
- * (irs-1120sk1-inst-2025::sec::box-17-other-information::b11, ::b12). Its QBI,
- * W-2 wages, UBIA and specified service answer are the statement's. A K-1 with
+ * MANUAL EDIT: each trade, business or aggregation on a K-1's section 199A
+ * statement is one row (irs-1120sk1-inst-2025::sec::box-17-other-information::b11, ::b12;
+ * irs-1065k1-inst-2025::sec::box-20-other-information::b18). Its QBI, W-2 wages,
+ * UBIA and specified service answer are the statement's: "each trade or business
+ * is a separate trade or business for purposes of applying the W-2 wage
+ * limitation" (irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b13), so
+ * two are never added together. A K-1 with
  * no statement, or a statement with no QBI (section 199A dividends only), adds
  * no business; a statement with W-2 wages or UBIA but no QBI adds a business
  * whose QBI is a gap (NO_QBI_GAP), so the amounts are never dropped without a
@@ -220,29 +249,31 @@ function passThroughQbi(routed: RoutedEntity) {
  * its items has no route: the amounts on the statement may include items not
  * allowed this year (::b12); passThroughQbi keeps only the allowed part. A
  * trust's QBI is a gap (TRUST_QBI_GAP). Every K-1 goes through the limits
- * together, since the excess business loss stage adds them all.
+ * together, since the excess business loss stage adds them all. A loss carried
+ * from an earlier year goes on the first trade that is not a specified service
+ * one: above the phase-in range Form 8995-A leaves such a trade off.
  */
 function qbiPassThroughs(inputs: ResolverInputs): QbiBusiness[] {
-  const withStatement = (routed: RoutedEntity) =>
-    routed.entity.k1.section199A?.qualifiedBusinessIncome !== undefined ||
-    hasLimitAmounts(routed.entity.k1.section199A);
-  return routedOnReturn(inputs)
-    .filter(withStatement)
-    .map((routed): QbiBusiness => {
-      const { entity } = routed;
-      const statement = entity.k1.section199A;
-      return {
-        factKey: entity.key,
-        kind: "passThrough",
-        owner: entity.holding?.owner ?? "taxpayer",
-        name: statement?.businessName ?? entity.name,
-        ein: entity.ein,
-        specifiedService: statement?.specifiedService,
-        ...passThroughQbi(routed),
-        w2WagesPaid: statement?.w2Wages,
-        qualifiedPropertyUbia: statement?.qualifiedPropertyUbia,
-      };
-    });
+  return routedOnReturn(inputs).flatMap((routed) => {
+    const { entity } = routed;
+    const trades = tradesOf(entity);
+    const carrier = Math.max(
+      0,
+      trades.findIndex((trade) => trade.specifiedService !== true),
+    );
+    return trades.map((statement, index): QbiBusiness => ({
+      factKey: entity.key,
+      ...(trades.length > 1 ? { statementRow: index } : {}),
+      kind: "passThrough",
+      owner: entity.holding?.owner ?? "taxpayer",
+      name: statement.businessName ?? entity.name,
+      ein: entity.ein,
+      specifiedService: statement.specifiedService,
+      ...passThroughQbi(routed, statement, index === carrier),
+      w2WagesPaid: statement.w2Wages,
+      qualifiedPropertyUbia: statement.qualifiedPropertyUbia,
+    }));
+  });
 }
 
 /* Rental properties and farm rentals whose QBI answer is missing: Cade asks for the property again. */

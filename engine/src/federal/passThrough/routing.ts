@@ -7,6 +7,7 @@
  * (receipts.ts).
  */
 
+import { section199AStatementsOf } from "../../facts/index.js";
 import {
   describeItem,
   entityTitle,
@@ -88,7 +89,7 @@ function reportedDifferentlyReason(entity: PassThroughEntity): string | undefine
 function statementMissing(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
   return (
     items.some((item) => item.type === "section_199a_information") &&
-    entity.k1.section199A === undefined
+    section199AStatementsOf(entity.k1).length === 0
   );
 }
 
