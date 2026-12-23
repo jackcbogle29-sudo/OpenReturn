@@ -4,6 +4,7 @@
  * within 30 days (facts/kinds/trade.ts).
  */
 
+import { namesCompany } from "../../espp/salesOnFile.js";
 import { printedShareCount, type Form8949Box, type TradeFactValue } from "../../facts/index.js";
 import { roundDollars, roundToPlaces, sum } from "../../money.js";
 import { daysBetween } from "../8824/lines.js";
@@ -48,10 +49,13 @@ export const isWithin30Days = (left: string, right: string): boolean =>
 const NOT_FIGURED_GAP =
   "With its correct basis this sale is a loss, and other shares of the same stock were acquired within 30 days before or after it. The engine does not figure that wash sale when some of the shares acquired in those days were sold this year, or when they replace only a part of several sales within 60 days, or of one sale of shares bought on several dates.";
 
+/* Two brokers can print one company in two ways, and leave the CUSIP or the symbol out. */
 const isSameStock = (left: TradeFactValue, right: TradeFactValue): boolean =>
-  (["cusip", "symbol", "description"] as const).some(
+  (["cusip", "symbol"] as const).some(
     (name) => left[name] !== undefined && left[name] === right[name],
-  );
+  ) ||
+  namesCompany(left.description, right.description) ||
+  namesCompany(right.description, left.description);
 
 /* Counts can have three decimals. */
 const SHARE_TOLERANCE = 0.001;

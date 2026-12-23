@@ -172,8 +172,10 @@ export function isStatedQuantityFact(fact: TaxFactRow): boolean {
 }
 
 /* Box 1a sometimes carries the count already: "91.207 sh SAMPLE INC", "100 shares XYZ". */
+export const PRINTED_SHARE_COUNT_RE = /^\d[\d,.]*\s*(sh|shs|shares)\b/i;
+
 export function printsShareCount(description: string): boolean {
-  return /^\d[\d,.]*\s*(sh|shs|shares)\b/i.test(description);
+  return PRINTED_SHARE_COUNT_RE.test(description);
 }
 
 /* The count box 1a prints, for a sale with no quantity of its own. */

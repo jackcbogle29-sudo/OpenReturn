@@ -258,6 +258,10 @@ describe("partitionTrades with a stated correct basis", () => {
     expect(amount(10, later)).toBeUndefined();
     expect(amount(10, { ...later, dateSold: "10/01/25" })).toBe(-100);
     expect(amount(10, { ...later, description: "OTHER INC" })).toBe(-100);
+    /* Another broker's way to print the company, with no symbol or CUSIP to compare. */
+    for (const description of ["Example, Inc. COM", "6 sh EXAMPLE INCORPORATED"]) {
+      expect(amount(10, { ...later, description }), description).toBeUndefined();
+    }
   });
 
   it("other shares sold in the year: a gap, since the loss goes on their basis", () => {

@@ -5,6 +5,7 @@
 
 import {
   isTradeFact,
+  PRINTED_SHARE_COUNT_RE,
   printedShareCount,
   type EsppPurchase,
   type TaxFactRow,
@@ -68,7 +69,7 @@ export function fitsDates(exercised: string, sold: string, acquired: string | un
   );
 }
 
-/* A company's name as brokers print it: capitals, no punctuation, the short form of its last word. */
+/* A company's name as brokers print it: no share count, capitals, no punctuation, the short form of its last word. */
 const SHORT_FORMS: Record<string, string> = {
   COMPANY: "CO",
   CORPORATION: "CORP",
@@ -77,6 +78,7 @@ const SHORT_FORMS: Record<string, string> = {
 };
 const nameWords = (name: string): string => {
   const words = name
+    .replace(PRINTED_SHARE_COUNT_RE, "")
     .toUpperCase()
     .replace(/[.,']/g, "")
     .split(/[^A-Z0-9&]+/)
@@ -85,9 +87,12 @@ const nameWords = (name: string): string => {
   return ` ${words.join(" ")} `;
 };
 
-/* Whether box 1a names the company of a Form 3922: "BRIGHTWATER INSTRUMENTS INC COM". */
+/* Whether a broker's description names the company: "BRIGHTWATER INSTRUMENTS INC COM". */
+export const namesCompany = (description: string, company: string): boolean =>
+  nameWords(description).includes(nameWords(company));
+
 export const isStockOf = (employerName: string, { trade }: SaleOnFile): boolean =>
-  nameWords(trade.description).includes(nameWords(employerName));
+  namesCompany(trade.description, employerName);
 
 /*
  * A sale that no answer names, bought at the purchase's price a share on its
