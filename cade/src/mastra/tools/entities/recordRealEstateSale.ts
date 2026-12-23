@@ -174,6 +174,32 @@ function realEstateRows(input: RealEstateSaleInput, saleId: string, answers: Fig
   return [{ category: REAL_ESTATE, key: makeRealEstateSaleFactKey(saleId), value }];
 }
 
+/* The property's id, on the return: a rental's rentalId or a business's businessId. */
+function propertyOnReturn({ use, rentalId, businessId }: RealEstateSaleInput) {
+  const [itsId, otherId] = use === "rental" ? [rentalId, businessId] : [businessId, rentalId];
+  if (itsId === undefined || otherId !== undefined) {
+    refuse("A rental needs its rentalId, and a business property its businessId, not both.");
+  }
+  return { rentalId, businessId };
+}
+
+/* The land's part of the cost, the price and the selling expenses; the building has the rest. */
+function landParts(answers: Figured, price: number) {
+  const { landCost, landValue, buildingValue } = answers.rentalOrBusiness;
+  if (landValue + buildingValue <= 0) refuse("landValue and buildingValue are both 0.");
+  if ((landValue === 0) !== (landCost === 0)) {
+    refuse("landCost and landValue go together: both are 0 when no land came with the property.");
+  }
+  const buildingCost = toCents(costOf(answers).cost - landCost);
+  if (buildingCost < answers.depreciation || (buildingValue === 0 && buildingCost > 0)) {
+    refuse("The building's part of the cost does not fit landCost, the depreciation or its value.");
+  }
+  const share = landValue / (landValue + buildingValue);
+  const landPrice = toCents(price * share);
+  const landExpenses = toCents(total(answers.sellingExpenses) * share);
+  return { buildingCost, landPrice, landExpenses };
+}
+
 /*
  * A rental or business property: a fact for the building and one for its land,
  * because only the building was depreciated (Form 4797). The price and the
@@ -185,32 +211,13 @@ function businessPropertyRows(
   answers: Figured,
   price: number,
 ): Row[] {
-  const { rentalId, businessId } = input;
   const { landCost, landValue, buildingValue, ...split } = answers.rentalOrBusiness;
-  const [itsId, otherId] =
-    answers.use === "rental" ? [rentalId, businessId] : [businessId, rentalId];
-  if (itsId === undefined || otherId !== undefined) {
-    refuse("A rental needs its rentalId, and a business property its businessId, not both.");
-  }
-  const { cost } = costOf(answers);
-  const expenses = total(answers.sellingExpenses);
-  if (landValue + buildingValue <= 0) refuse("landValue and buildingValue are both 0.");
-  if ((landValue === 0) !== (landCost === 0)) {
-    refuse("landCost and landValue go together: both are 0 when no land came with the property.");
-  }
-  const buildingCost = toCents(cost - landCost);
-  if (buildingCost < answers.depreciation || (buildingValue === 0 && buildingCost > 0)) {
-    refuse("The building's part of the cost does not fit landCost, the depreciation or its value.");
-  }
-  const landShare = landValue / (landValue + buildingValue);
-  const landPrice = toCents(price * landShare);
-  const landExpenses = toCents(expenses * landShare);
+  const { buildingCost, landPrice, landExpenses } = landParts(answers, price);
   const shared = {
     dateAcquired: answers.dateAcquired,
     dateSold: input.dateSold,
     ...namedForms(input),
-    rentalId,
-    businessId,
+    ...propertyOnReturn(input),
     partOfHome: split.partOfHome,
   };
   const building: BusinessPropertySaleFactValue = {
@@ -219,7 +226,7 @@ function businessPropertyRows(
     kind: "section_1250",
     grossSalesPrice: toCents(price - landPrice),
     costOrOtherBasis: buildingCost,
-    expenseOfSale: toCents(expenses - landExpenses),
+    expenseOfSale: toCents(total(answers.sellingExpenses) - landExpenses),
     depreciationAllowed: answers.depreciation,
     californiaDepreciationAllowed: split.californiaDepreciation,
   };
@@ -232,11 +239,10 @@ function businessPropertyRows(
     expenseOfSale: landExpenses,
   };
   const [buildingKey, landKey] = businessPropertyKeys(saleId);
+  const category = BUSINESS_PROPERTY;
   return [
-    ...(buildingValue > 0
-      ? [{ category: BUSINESS_PROPERTY, key: buildingKey, value: building }]
-      : []),
-    ...(landValue > 0 ? [{ category: BUSINESS_PROPERTY, key: landKey, value: land }] : []),
+    ...(buildingValue > 0 ? [{ category, key: buildingKey, value: building }] : []),
+    ...(landValue > 0 ? [{ category, key: landKey, value: land }] : []),
   ];
 }
 
