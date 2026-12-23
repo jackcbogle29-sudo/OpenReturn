@@ -13,6 +13,8 @@ import {
   PRIOR_YEAR_MINIMUM_TAX_KEYS,
   QBI_LOSS_CARRYFORWARD_KEY,
   QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY,
+  type CaNolCarryoverRow,
+  type NolCarryoverRow,
 } from "../../facts/index.js";
 import { formatDollars, numberOrBlank, sum } from "../../money.js";
 import type { DerivedPriorYearFact } from "./emitContext.js";
@@ -48,19 +50,40 @@ const NAMES: Readonly<Record<string, string>> = {
 export const nameOfAmount = ({ key, sourceNote }: DerivedPriorYearFact): string =>
   NAMES[key] ?? sourceNote;
 
+type LossRow = Partial<NolCarryoverRow & CaNolCarryoverRow>;
+
+const lossOf = (row: LossRow | undefined) => row?.carryoverTo2025 ?? row?.carryoverFrom2024;
+
 /* One amount: the rows of a net operating loss together, and the tax on last year's Form 6251. */
 export function amountOf(value: unknown): number | undefined {
-  if (Array.isArray(value)) {
-    return sum(...value.map((row) => row?.carryoverTo2025 ?? row?.carryoverFrom2024));
-  }
+  if (Array.isArray(value)) return sum(...value.map(lossOf));
   const form6251 = value as { line11?: unknown } | null | undefined;
   return numberOrBlank(typeof value === "object" ? form6251?.line11 : value);
 }
 
-/* "unused long-term capital losses ($40,000)" */
+/*
+ * "unused long-term capital losses ($40,000)". Losses of several years are named by
+ * year: a part of their total does not say which year's loss it is.
+ */
 export function amountInWords(fact: DerivedPriorYearFact): string {
   const amount = amountOf(fact.value);
-  return amount === undefined
-    ? nameOfAmount(fact)
-    : `${nameOfAmount(fact)} ($${formatDollars(amount)})`;
+  if (amount === undefined) return nameOfAmount(fact);
+  const rows: LossRow[] = Array.isArray(fact.value) ? fact.value : [];
+  const byYear = rows.map((row) => `$${formatDollars(lossOf(row) ?? 0)} from ${row.yearOfLoss}`);
+  const inDollars = byYear.length > 1 ? byYear.join(", ") : `$${formatDollars(amount)}`;
+  return `${nameOfAmount(fact)} (${inDollars})`;
+}
+
+/*
+ * A share stated as one number, where the form reads rows by year (a net operating
+ * loss) or the lines of a form (Form 6251): the whole, or a part of the only row.
+ * Undefined when the number does not say which rows or lines are this filer's.
+ */
+export function shareAsRead(whole: unknown, stated: unknown): unknown {
+  if (typeof stated !== "number" || typeof whole !== "object" || stated === 0) return stated;
+  if (stated === amountOf(whole)) return whole;
+  const [row, ...others] = Array.isArray(whole) ? (whole as LossRow[]) : [];
+  if (!row || others.length > 0 || row.excessBusinessLossQbi !== undefined) return undefined;
+  const field = row.carryoverTo2025 === undefined ? "carryoverFrom2024" : "carryoverTo2025";
+  return [{ ...row, [field]: stated }];
 }

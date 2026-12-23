@@ -9,7 +9,6 @@
  * `prior_year_return.form_1040` for Cade to confirm via the workpaper.
  */
 
-import type { BaseFilingInfo } from "../../baseFilingInfo.js";
 import {
   JOINT_SPLIT_ITEM_ID,
   makeYearOverYearAnswerKey,
@@ -20,14 +19,9 @@ import {
   type PriorYearScheduleAFactValue,
   type TaxFactRow,
 } from "../../facts/index.js";
-import type { FilingStatus } from "../../values.js";
 import { amountInWords } from "./carriedAmounts.js";
-import {
-  emit,
-  type DerivedPriorYearFact,
-  type EmitContext,
-  type FilersChange,
-} from "./emitContext.js";
+import { emit, type DerivedPriorYearFact, type EmitContext } from "./emitContext.js";
+import { filersChange, filersOf, type ThisYearsFilers } from "./filers.js";
 import { resolveCalifornia } from "./resolveCalifornia.js";
 import {
   resolveFederalAmt,
@@ -43,25 +37,38 @@ export interface ResolvedPriorYearFacts {
   facts: TaxFactRow[];
   /** Only the derived rows added by this pass, for auditability and the workpaper. */
   derived: DerivedPriorYearFact[];
-  /** A joint return's amounts with no stated share for this filer: each is a pending fact. */
+  /** A joint return's amounts with no stated share for this filer. */
+  unstated: DerivedPriorYearFact[];
+  /** Those of them that this return waits for: each is a pending fact. */
   toDivide: DerivedPriorYearFact[];
   warnings: string[];
 }
 
-const JOINT: FilingStatus = "married_filing_jointly";
-
-export function filersChange(
-  last: FilingStatus | undefined,
-  now: FilingStatus | undefined,
-): FilersChange {
-  if (!last || !now || (last === JOINT) === (now === JOINT)) return "none";
-  if (now === JOINT) return "joined";
-  return now === "qualifying_surviving_spouse" ? "widowed" : "separated";
+/* Why this filer's share of each amount is missing, for the workpaper. */
+function divisionWarnings(
+  unstated: readonly DerivedPriorYearFact[],
+  toDivide: readonly DerivedPriorYearFact[],
+  noShareGiven: boolean,
+): string[] {
+  const named = (amounts: readonly DerivedPriorYearFact[]) => amounts.map(amountInWords).join(", ");
+  const notRead = unstated.filter((amount) => !toDivide.includes(amount));
+  const lead = "Last year's return was joint, and one of the two is not on this one. ";
+  const open = noShareGiven
+    ? "The taxpayer gave no share of these amounts, so a CPA must divide them"
+    : "This return waits for this filer's share of each amount";
+  return [
+    ...(toDivide.length > 0 ? [`${lead}${open}: ${named(toDivide)}.`] : []),
+    ...(notRead.length > 0
+      ? [
+          `${lead}No form of this return uses these amounts, so this filer's share is not asked; divide them before a later return does: ${named(notRead)}.`,
+        ]
+      : []),
+  ];
 }
 
 /*
- * Input facts are already superseded (one row per key). `now` is this year's filing
- * status, federal and California; while it is undecided the amounts are used whole.
+ * Input facts are already superseded (one row per key). `now` is this year's filers;
+ * while the filing status is undecided the amounts are used whole.
  *
  * DECISION (2026-12-22, by the author, priorYear-1): last year's return was joint and
  * this year's is not. An amount that one of the spouses carries stays off this return
@@ -87,11 +94,11 @@ export function filersChange(
  */
 export function resolvePriorYearFacts(
   facts: TaxFactRow[],
-  now: Pick<BaseFilingInfo, "filingStatus" | "californiaFilingStatus"> = {},
+  now: ThisYearsFilers = {},
 ): ResolvedPriorYearFacts {
   const byKey = new Map<string, TaxFactRow>(facts.map((fact) => [fact.key, fact]));
   const anchor = facts.find((fact) => fact.key.startsWith("prior_year_return."));
-  if (!anchor) return { facts, derived: [], toDivide: [], warnings: [] };
+  if (!anchor) return { facts, derived: [], unstated: [], toDivide: [], warnings: [] };
 
   const form1040 = byKey.get(PRIOR_YEAR_RETURN_KEYS.form1040)?.value as
     PriorYearForm1040FactValue | undefined;
@@ -102,12 +109,14 @@ export function resolvePriorYearFacts(
 
   const ctx: EmitContext = {
     existingKeys: new Set(facts.map((fact) => fact.key)),
+    stated: byKey,
+    restated: new Map(),
     template: { userId: anchor.userId, taxYear: anchor.taxYear, createdAt: anchor.createdAt },
     derived: [],
     rows: [],
     warnings: [],
-    filers: filersChange(form1040?.filingStatus, now.filingStatus),
-    toDivide: [],
+    filers: filersOf(form1040, now),
+    unstated: [],
   };
 
   if (form1040) resolveFederalCore(ctx, byKey, form1040);
@@ -116,22 +125,27 @@ export function resolvePriorYearFacts(
   resolveFederalAmt(ctx, byKey, form1040);
   /* The California return has its own status: registered domestic partners file it jointly. */
   const californiaLast = form540?.filingStatus ?? form1040?.filingStatus;
-  const filers = filersChange(californiaLast, now.californiaFilingStatus);
+  const filers =
+    ctx.filers === "remarried"
+      ? ctx.filers
+      : filersChange(californiaLast, now.californiaFilingStatus);
   resolveCalifornia({ ...ctx, filers }, byKey);
 
-  const { rows, derived, warnings } = ctx;
+  const { rows, derived, unstated } = ctx;
   const noShareGiven = byKey.has(makeYearOverYearAnswerKey(JOINT_SPLIT_ITEM_ID));
-  if (ctx.toDivide.length > 0) {
-    const amounts = ctx.toDivide.map(amountInWords).join(", ");
-    warnings.push(
-      "Last year's return was joint and this year's is not. " +
-        (noShareGiven
-          ? `The taxpayer gave no share of these amounts, so a CPA must divide them: ${amounts}.`
-          : `This return waits for this filer's share of each amount: ${amounts}.`),
-    );
-  }
-  const tax = ctx.toDivide.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
+  const tax = unstated.find(({ key }) => key === PRIOR_YEAR_KEYS.federalTax);
   if (noShareGiven && tax) emit(ctx, tax.category, tax.key, tax.value, tax.sourceNote);
-  const toDivide = noShareGiven ? [] : ctx.toDivide;
-  return { facts: rows.length > 0 ? [...facts, ...rows] : facts, derived, toDivide, warnings };
+  const read = unstated.filter(({ key }) => !now.jointAmountsNotRead?.includes(key));
+  const asStated = facts.flatMap((fact) => {
+    if (!ctx.restated.has(fact.key)) return [fact];
+    const value = ctx.restated.get(fact.key);
+    return value === undefined ? [] : [{ ...fact, value }];
+  });
+  return {
+    facts: rows.length + ctx.restated.size > 0 ? [...asStated, ...rows] : facts,
+    derived,
+    unstated,
+    toDivide: noShareGiven ? [] : read,
+    warnings: [...ctx.warnings, ...divisionWarnings(unstated, read, noShareGiven)],
+  };
 }
