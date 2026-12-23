@@ -10,14 +10,17 @@
  */
 
 import {
+  isBusinessPropertySaleFactKey,
+  readBusinessPropertySaleFacts,
+} from "../../facts/kinds/businessPropertySale.js";
+import type { Form1099SFactValue } from "../../facts/kinds/form1099S.js";
+import { readInstallmentSaleFacts } from "../../facts/kinds/installmentSale.js";
+import { readLikeKindExchangeFacts } from "../../facts/kinds/likeKindExchange.js";
+import {
   getRealEstateSaleFacts,
   isRealEstateSaleFactKey,
-  readBusinessPropertySaleFacts,
-  readInstallmentSaleFacts,
-  readLikeKindExchangeFacts,
-  type Form1099SFactValue,
   type RealEstateSaleFactValue,
-} from "../../facts/index.js";
+} from "../../facts/kinds/realEstateSale.js";
 import { atLeast, formatDollars, sum } from "../../money.js";
 import { TAX_YEAR, yearOf } from "../8824/lines.js";
 
@@ -87,10 +90,16 @@ function leftOf(box2: number, sales: readonly FactRow[]): number | undefined {
 /* Prices kept in cents can leave a part of a dollar. */
 const isPartOfPrice = (left: number | undefined): left is number => (left ?? 0) >= 1;
 
-/* The last of the sales that share a form, a real estate sale before the others: it takes, or asks for, what the prices leave of box 2. */
+/*
+ * The last of the sales that share a form: it takes, or asks for, what the
+ * prices leave of box 2. A real estate sale has a row for that, and Form 4797
+ * asks for its sales again, so those come before an installment sale or an exchange.
+ */
 function lastOf(sales: readonly FactRow[]): string | undefined {
+  const rank = (key: string) =>
+    isRealEstateSaleFactKey(key) ? 2 : Number(isBusinessPropertySaleFactKey(key));
   const order = ({ key, value }: FactRow) =>
-    `${isRealEstateSaleFactKey(key) ? 1 : 0} ${(value as { dateSold?: unknown }).dateSold} ${key}`;
+    `${rank(key)} ${(value as { dateSold?: unknown }).dateSold} ${key}`;
   return [...sales].sort((one, other) => order(one).localeCompare(order(other))).at(-1)?.key;
 }
 

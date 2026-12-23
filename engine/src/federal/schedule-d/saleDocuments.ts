@@ -38,7 +38,7 @@ export interface SaleDocuments {
   /* The real estate sales' part of the Unrecaptured Section 1250 Gain Worksheet line 12 (realEstateSales.ts). */
   realEstateUnrecaptured1250: number;
   /* The buyers' part of the real estate tax (Form 1099-S box 6), which Schedule A line 5b takes off. */
-  buyersRealEstateTax: number;
+  buyersRealEstateTax: RealEstateSales["buyersTax"];
   /* Why a main home sale's California exclusion may differ (homeExclusion.ts); Schedule CA line 7a reads it. */
   californiaHomeSaleGaps: string[];
   /* Column (h) of the personal-use real estate rows, by holding period (Form 4952 line 4d). */

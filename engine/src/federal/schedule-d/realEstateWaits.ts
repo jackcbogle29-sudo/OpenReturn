@@ -12,9 +12,17 @@ import {
   readBusinessPropertySaleFacts,
   rentalsOnReturn,
 } from "../../facts/index.js";
+import { formatDollars } from "../../money.js";
 import { salesToCorrect } from "../4797/saleAmount.js";
+import { TAX_YEAR } from "../8824/lines.js";
+import { REAL_ESTATE_TAX } from "../schedule-a/resolveInfo.js";
 import { namesForm } from "./realEstateProceeds.js";
-import { realEstateSales, unnamedForms1099S, type RealEstateSaleWait } from "./realEstateSales.js";
+import {
+  realEstateSales,
+  unnamedForms1099S,
+  type RealEstateSales,
+  type RealEstateSaleWait,
+} from "./realEstateSales.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -63,6 +71,17 @@ function businessPropertyWaits(
   ];
 }
 
+/* Schedule A line 5b: the buyers' part of the tax is more than all the tax stated (schedule-a/resolveInfo.ts). */
+function buyersTaxWaits(
+  facts: ReadonlyArray<FactRow>,
+  { amount, saleKeys }: RealEstateSales["buyersTax"],
+): RealEstateSaleWait[] {
+  const paid = facts.find(({ key }) => key === REAL_ESTATE_TAX)?.value;
+  if (typeof paid !== "number" || amount <= paid) return [];
+  const reason = `The buyer's part of real estate tax, $${formatDollars(amount)}, is more than the real estate tax stated as paid in ${TAX_YEAR}, $${formatDollars(paid)}: state the tax before the buyer's part, or 0 as the sale's part of box 6 when the seller paid that tax before ${TAX_YEAR}.`;
+  return saleKeys.map((key) => ({ key, reason }));
+}
+
 /*
  * `facts`: the current facts, one row for each key. `joint`: the return is
  * married filing jointly, which decides what the spouse must answer.
@@ -71,8 +90,10 @@ export function realEstateSaleWaits(
   facts: ReadonlyArray<FactRow>,
   joint: boolean,
 ): RealEstateSaleWait[] {
+  const sales = realEstateSales(facts, joint);
   return [
-    ...realEstateSales(facts, joint).waits,
+    ...sales.waits,
+    ...buyersTaxWaits(facts, sales.buyersTax),
     ...businessPropertyWaits(facts, joint),
     ...unnamedForms1099S(facts).map(([formKey, key]) => ({
       key,

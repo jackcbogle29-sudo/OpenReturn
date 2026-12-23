@@ -11,6 +11,7 @@ import {
   type RealEstateSaleFactValue,
 } from "../../../../src/facts/index.js";
 import { resolveScheduleAInfo } from "../../../../src/federal/schedule-a/resolveInfo.js";
+import { realEstateSaleWaits } from "../../../../src/federal/schedule-d/realEstateWaits.js";
 import { saleDocuments } from "../../../../src/federal/schedule-d/saleDocuments.js";
 import { makeResolverInputs } from "../../../../src/resolverInputs.js";
 
@@ -41,8 +42,9 @@ const paid = (value: number) => ({
 });
 
 type Fact = { category: string; key: string; value: unknown };
-const line5b = (facts: Fact[]) =>
-  resolveScheduleAInfo(makeResolverInputs({ facts, decisions: [] })).realEstateTaxes;
+const scheduleA = (facts: Fact[]) =>
+  resolveScheduleAInfo(makeResolverInputs({ facts, decisions: [] }));
+const line5b = (facts: Fact[]) => scheduleA(facts).realEstateTaxes;
 
 describe("line 5b: the buyer's part of real estate tax", () => {
   it("takes box 6 of a real estate sale off the tax paid", () => {
@@ -50,9 +52,22 @@ describe("line 5b: the buyer's part of real estate tax", () => {
     expect(line5b([paid(8400), form(400000), sale()])).toBe(8400);
   });
 
-  it("is never below 0, and stays blank while the tax is not stated", () => {
-    expect(line5b([paid(900), form(400000, 1150), sale()])).toBe(0);
+  it("stays blank while the tax is not stated", () => {
     expect(line5b([form(400000, 1150), sale()])).toBeUndefined();
+    expect(line5b([paid(1150), form(400000, 1150), sale()])).toBe(0);
+  });
+
+  /* irs-1040sa-inst-2025::sec::line-5b::b03: a refund of an earlier year's tax does not reduce the deduction. */
+  it("waits for the sale when box 6 is more than the tax paid; 0 says the tax was an earlier year's", () => {
+    const facts = [paid(900), form(400000, 1150), sale()];
+    expect(line5b(facts)).toBeUndefined();
+    expect(scheduleA(facts).missingInputs?.["schedule-a"]).toContain(SALE);
+    expect(realEstateSaleWaits(facts, false)).toEqual([
+      { key: SALE, reason: expect.stringContaining("$1,150, is more than") },
+    ]);
+    const earlier = [paid(900), form(400000, 1150), sale({ buyersTax: 0 })];
+    expect(line5b(earlier)).toBe(900);
+    expect(realEstateSaleWaits(earlier, false)).toEqual([]);
   });
 
   it("leaves a rental's box 6 to Schedule E", () => {

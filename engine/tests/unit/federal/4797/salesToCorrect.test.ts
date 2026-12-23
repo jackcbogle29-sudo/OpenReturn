@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   makeBusinessPropertySaleFactKey,
   makeForm1099SFactKey,
+  makeInstallmentSaleFactKey,
   makeRealEstateSaleFactKey,
   makeRentalFactKey,
   type BusinessPropertySaleFactValue,
@@ -83,6 +84,15 @@ describe("a Form 1099-S that several sales share", () => {
     expect(gap).toContain("$200,000 less than its box 2");
     expect(asks).toEqual([LAND]);
     expect(form4797([rental, form(500000), ...parts]).gap).toBeUndefined();
+  });
+
+  it("the building is asked again when the rest of the form is an installment sale", () => {
+    const lot: Fact = {
+      category: "capital_gains",
+      key: makeInstallmentSaleFactKey("lot"),
+      value: { description: "Lot 2", sellingPrice: 175000, form1099SKey: FORM },
+    };
+    expect(form4797([rental, form(700000), parts[0], lot]).asks).toContain(BUILDING);
   });
 
   it("another owner has the rest", () => {
