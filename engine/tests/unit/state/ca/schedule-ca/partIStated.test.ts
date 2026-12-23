@@ -137,6 +137,12 @@ describe("line 2 column B: U.S. obligations", () => {
     ).toBeUndefined();
   });
 
+  it("is not more than column A when the cents round apart", () => {
+    const treasury = { treasuryInterest: 699.8, educationExclusion: 0, statedOther: undefined };
+    expect(treasuryInterestColumnB({ ...treasury, columnA: 699 })).toBe(699);
+    expect(treasuryInterestColumnB({ ...treasury, columnA: 5000 })).toBe(700);
+  });
+
   it("waits while a 1099-INT waits for its exchange rate", () => {
     expect(bind("0.line.2b_subtractions", {}, { caTreasuryInterest: "waits" })).toBeUndefined();
   });

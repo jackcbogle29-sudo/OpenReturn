@@ -33,6 +33,10 @@ export const ABP_ADJUSTMENT = "ABP Adjustment";
 export const PREMIUM_OVER_INTEREST_GAP =
   "A Form 1099-INT or 1099-OID reports more bond premium than interest: the excess is a deduction on Schedule A line 16, limited by the bond's interest and premium of earlier accrual periods (irs-pub-550-2025::sec::how-to-report-amortization-taxable::b01), which the engine does not have.";
 
+/* Box 12's own reason: its excess first reduces the bond's OID (decision schedule-b-1, below). */
+export const TREASURY_PREMIUM_GAP =
+  "A Form 1099-INT or 1099-OID reports more bond premium on Treasury obligations than all the Treasury interest of that account, OID included. The premium of an inflation-protected bond also reduces its OID (cfr-26-2025::sec::s1.171-3::b), so its Form 1099-OID may be missing, or on file under another account. An excess that is left is limited by the bond's interest of earlier years, which the engine does not have.";
+
 interface InterestForm {
   key: string;
   value: InterestBoxes & { oid?: OidOnReturn };
@@ -97,8 +101,10 @@ export function bondPremium(inputs: ResolverInputs): BondPremium {
     return { rows: [row({})], missingInputs: [BOND_PREMIUM_ELECTION_KEY], factKeys };
   }
   if (!election) return { rows: [], missingInputs: [], factKeys };
-  if (withPremium.some((form) => overInterest(form) || overTreasuryInterest(form, forms))) {
-    return { rows: [row({ gap: PREMIUM_OVER_INTEREST_GAP })], missingInputs: [], factKeys };
+  const over = withPremium.some(overInterest);
+  if (over || withPremium.some((form) => overTreasuryInterest(form, forms))) {
+    const gap = over ? PREMIUM_OVER_INTEREST_GAP : TREASURY_PREMIUM_GAP;
+    return { rows: [row({ gap })], missingInputs: [], factKeys };
   }
   const premium = roundDollars(sum(...withPremium.map(premiumOf)));
   return { rows: [row({ amount: -premium })], missingInputs: [], factKeys };

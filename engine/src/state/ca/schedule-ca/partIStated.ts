@@ -14,7 +14,7 @@
 
 import type { FormAccessor, FormSpec } from "../../../defineForm.js";
 import { hasBenefits } from "../../../federal/2441/lines.js";
-import { atLeast, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
+import { atLeast, atMost, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
 import { assumedNone } from "../../../types.js";
 import type { Form3805pFilingInfo } from "../3805p/filingInfo.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
@@ -117,13 +117,17 @@ function copiedSchedule1Lines(): Bindings {
  * the part Form 8815 excludes (Schedule B line 3) is not in column A, so it
  * comes off too. The taxpayer states the other U.S. obligations (a K-1's
  * Treasury interest). Blank while a 1099-INT or the premium's answer waits.
+ * Never more than column A: Schedule B rounds the interest and each adjustment
+ * apart, so its total can be a dollar less than this amount rounded once.
  */
 export function treasuryInterestColumnB(input: {
   treasuryInterest: number;
   educationExclusion: number;
   statedOther: number | undefined;
+  columnA?: number;
 }): number | undefined {
-  const taxedTreasury = roundDollars(atLeast(0, input.treasuryInterest - input.educationExclusion));
+  const interest = roundDollars(atLeast(0, input.treasuryInterest - input.educationExclusion));
+  const taxedTreasury = atMost(input.columnA ?? interest, interest);
   return sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther);
 }
 
@@ -134,6 +138,7 @@ function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
     treasuryInterest: treasury ?? 0,
     educationExclusion: sum(form["schedule-b.0.line.3_excludable_savings_bond_interest"]),
     statedOther: statedSubtraction(info, "2b"),
+    columnA: form["0.line.2b_federal"],
   });
 }
 

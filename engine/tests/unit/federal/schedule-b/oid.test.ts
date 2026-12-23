@@ -22,7 +22,10 @@ import {
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { MORE_PAYERS_GAP } from "../../../../src/federal/schedule-b/bindings.js";
-import { PREMIUM_OVER_INTEREST_GAP } from "../../../../src/federal/schedule-b/bondPremium.js";
+import {
+  PREMIUM_OVER_INTEREST_GAP,
+  TREASURY_PREMIUM_GAP,
+} from "../../../../src/federal/schedule-b/bondPremium.js";
 import { OID_LOSS_GAP } from "../../../../src/incomeForForms.js";
 import { isGap, scenarioHarness } from "../../../helpers/scenarioHarness.js";
 import { alexScenario as base } from "../../../scenarios/alex/index.js";
@@ -181,9 +184,7 @@ describe("Treasury bond premium above the stated interest (decision schedule-b-1
   it("is a gap with no OID, and with another account's", () => {
     const elsewhere = oid("cobalt", "tips", { box8: 2914.5 });
     for (const facts of [[coupon], [coupon, elsewhere, asPrinted(true)]]) {
-      expect(run(...facts, amortizes).reason("form-1040", "line.2b")).toBe(
-        PREMIUM_OVER_INTEREST_GAP,
-      );
+      expect(run(...facts, amortizes).reason("form-1040", "line.2b")).toBe(TREASURY_PREMIUM_GAP);
     }
   });
 
@@ -201,6 +202,22 @@ describe("Treasury bond premium above the stated interest (decision schedule-b-1
     );
     const keepsPremium = income(BOND_PREMIUM_ELECTION_KEY, false);
     expect(run(note, asPrinted(true), keepsPremium).value("form-1040", "line.2b")).toBe(1310);
+  });
+});
+
+describe("Schedule CA line 2 column B with cents", () => {
+  it("takes off all of column A when all the interest is Treasury interest", () => {
+    // Schedule B rounds each: 1,000 less 301, and 1,000 less 1.
+    const premium = [form1099Int("granite", { box3: 1000.4, box12: 300.6 }), amortizes];
+    const acquisition = [oid("granite", "note", { box8: 1000.4, box6: 0.6 }), asPrinted(true)];
+    for (const [facts, taxable] of [
+      [premium, 699],
+      [acquisition, 999],
+    ] as const) {
+      const { value } = run(...facts);
+      expect(value("form-1040", "line.2b")).toBe(taxable);
+      expect(value("schedule-ca", "0.line.2b_subtractions")).toBe(taxable);
+    }
   });
 });
 
