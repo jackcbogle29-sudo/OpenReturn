@@ -85,6 +85,8 @@ const ROWS = {
   "beacon-acre": [40, "Beacon Acre College Savings Plan", "1010 Mortarboard Lane", "Tallahassee, FL 32301", "850"],
   meadowfern: [41, "Meadowfern Health Plan", "4545 Splint Garden Way", "Oakland, CA 94612", "510"],
   /* Agencies and others. */
+  /* The one real name: Form SSA-1099 prints it, and no address or number of the office. */
+  ssa: [47, "Social Security Administration", "1 Benefit Lantern Plaza", "Fresno, CA 93721", "559"],
   "state-benefits": [42, "Statewide Unemployment Benefits Office", "12 Civic Thrush Plaza", "Sacramento, CA 95814", "916"],
   swiftlark: [43, "Swiftlark Payments Inc.", "2020 Tollbell Street", "Las Vegas, NV 89101", "702"],
   keystile: [44, "Keystile Title & Escrow Co.", "470 Deed Harbor Road", "Houston, TX 77002", "713"],

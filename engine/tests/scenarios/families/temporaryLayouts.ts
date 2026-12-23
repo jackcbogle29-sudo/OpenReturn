@@ -29,11 +29,10 @@ import type {
 } from "../../../src/facts/index.js";
 import { drawText, drawTextRight, fmtMoney } from "../documents/draw.js";
 import { drawParty, type DrawLayout } from "../documents/layout.js";
-import { leavesOf } from "./values.js";
+import { leavesOf, OF_PARTIES } from "./values.js";
 
-const PARTY_NAMES = /^(payer|employer|lender|entity)Name$/;
-const PARTY_TINS = /^(payer|employer|lender|entity)(Tin|Ein)$/;
-const PARTY_PARTS = /^(employerAddress|employee|accountNumber)/;
+const PARTY_NAMES = /^(name|(payer|employer|lender|entity|filer|broker|issuer)Name)$/;
+const PARTY_TINS = /^(payer|employer|lender|entity|filer)(Tin|Ein)$/;
 
 function plain<Value extends object>(title: string): DrawLayout<Value> {
   return (ctx, value, { recipient, issuer, accountNumber }, taxYear) => {
@@ -57,9 +56,7 @@ function plain<Value extends object>(title: string): DrawLayout<Value> {
     drawText(ctx, recipient.tin, 320, 112, { field: "recipient.tin" });
     drawText(ctx, accountNumber ?? "", 320, 126, { field: "accountNumber" });
     leaves
-      .filter(
-        ({ path }) => ![PARTY_NAMES, PARTY_TINS, PARTY_PARTS].some((party) => party.test(path)),
-      )
+      .filter(({ path }) => path !== "accountNumber" && !OF_PARTIES.test(path))
       .filter(({ value: leaf }) => leaf !== false)
       .forEach(({ path, value: leaf }, index) => {
         const text = typeof leaf === "number" ? fmtMoney(leaf) : leaf === true ? "X" : String(leaf);

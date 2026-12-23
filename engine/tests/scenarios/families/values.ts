@@ -1,5 +1,9 @@
 /* A document's value object as a list of its values, and whether a printed text shows one. */
 
+/* The names and numbers of the two parties. Pages record them as "issuer.name", "recipient.tin". */
+export const OF_PARTIES =
+  /^(name|tin|phone|address|recipient|student(Name|Tin)|employee|(payer|employer|lender|filer|broker|issuer|entity)(Name|Tin|Ein|Address))(\.|$)/;
+
 export interface Leaf {
   /** "box1", "box12.0.amount" */
   path: string;
@@ -45,14 +49,20 @@ const usualDate = (value: string): string =>
  */
 export function shows(texts: readonly string[], value: unknown): boolean {
   if (typeof value === "number") {
+    if (value === 0 && texts.includes("NONE")) return true;
     return texts.some((text) => Math.abs((amountIn(text) ?? NaN) - value) < 0.005);
   }
   if (typeof value === "boolean") return texts.length > 0 === value;
   if (typeof value === "string") {
-    const wanted = letters(usualDate(value));
+    const wanted = [value, usualDate(value)].map(letters);
     const all = letters(texts.join(""));
     /* An X marks one of several choices, whose names the form prints itself. */
-    return all.includes(wanted) || all === "x" || texts.some((text) => showsMasked(text, value));
+    return (
+      wanted.some((text) => all.includes(text)) ||
+      all === "x" ||
+      texts.some((text) => showsMasked(text, value))
+    );
   }
-  return leavesOf(value as object).every((leaf) => shows(texts, leaf.value));
+  if (typeof value !== "object" || value === null) return false;
+  return leavesOf(value).every((leaf) => shows(texts, leaf.value));
 }
