@@ -212,7 +212,7 @@ export const recordRental = createTool({
     disposedOfEntirely: z
       .boolean()
       .optional()
-      .describe("Sold or disposed of the entire interest in 2025"),
+      .describe("Sold or disposed of the entire interest in 2025 (not a gift)"),
     royaltyActivity: z
       .enum(["portfolio", "passive", "nonpassive"])
       .optional()

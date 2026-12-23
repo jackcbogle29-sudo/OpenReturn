@@ -5,6 +5,7 @@ import {
   FORM_8862_KEYS,
   type HomePurchaseDistribution,
   isDisasterRetirementFactKey,
+  type MainHomeExclusion,
   makeDisasterRetirementFactKey,
   type PlanAndIraAmounts,
   type QualifiedDisaster,
@@ -13,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { topicSkills } from "../../../../src/mastra/skills";
 import { creditQuestionsSkill } from "../../../../src/mastra/skills/creditQuestions";
 import { form1099RSkill } from "../../../../src/mastra/skills/form1099R";
+import { realEstateSaleSkill } from "../../../../src/mastra/skills/realEstateSale";
 import { ingestTools, ingestToolSet } from "../../../../src/mastra/tools/ingest/ingestTools";
 
 const toolIdsOf = (tools: Record<string, { id: string }>) =>
@@ -112,6 +114,33 @@ describe("topic skills", () => {
     expect(instructions).toContain(makeDisasterRetirementFactKey(""));
     expect(isDisasterRetirementFactKey(makeDisasterRetirementFactKey("taxpayer-2025"))).toBe(true);
     expect(instructions).toContain(makeDisasterRetirementFactKey("taxpayer-2025"));
+  });
+
+  /* The skill says when to ask each answer of the home sale exclusion; the tool's schema says what it means. */
+  it("names every answer of the home sale exclusion in the real estate sale skill", () => {
+    const answers: Record<keyof Omit<MainHomeExclusion, "depreciationAfterMay1997">, true> = {
+      ownershipTestMet: true,
+      useTestMet: true,
+      excludedGainOnAnotherHomeWithinTwoYears: true,
+      spouseUseTestMet: true,
+      spouseExcludedGainOnAnotherHomeWithinTwoYears: true,
+      nonqualifiedUseAfter2008: true,
+      nonqualifiedUse: true,
+      claimsPartialExclusion: true,
+      partialExclusion: true,
+      businessOrRentalPartOutsideLivingArea: true,
+      acquiredInLikeKindExchangeWithinFiveYears: true,
+      subjectToExpatriateTax: true,
+      survivingSpouseWithinTwoYears: true,
+      lateSpouseMetTests: true,
+      sellerFinanced: true,
+      vacantLandOrRemainderInterest: true,
+      electsToReportGain: true,
+      peaceCorpsServiceWithinFiveYears: true,
+    };
+    const { instructions } = realEstateSaleSkill.skill;
+    const unnamed = Object.keys(answers).filter((name) => !instructions.includes(`\`${name}\``));
+    expect(unnamed).toEqual([]);
   });
 
   it("gives each skill its own name", () => {

@@ -82,7 +82,7 @@ Roth IRA distribution (Form 8606 Part III), alimony and other Schedule 1
 items, and itemizes.
 
 Documents: W-2, 1099-INT, 1099-DIV, 1099-B, 1099-DA, 1099-MISC, 1099-R,
-1099-SA, 1098, 1098-E, SSA-1099, W-2G, 1099-K, 1099-NEC, 1099-G (box 1
+1099-S, 1099-SA, 1098, 1098-E, SSA-1099, W-2G, 1099-K, 1099-NEC, 1099-G (box 1
 unemployment compensation and box 4), 1095-A, a W-2 you issued to a household employee
 (Schedule H, without FUTA tax), and invoices for home energy improvements
 (Form 5695 Part II). The last two have one unverified test scenario.
@@ -101,9 +101,13 @@ and depreciation and amortization on Form 4562 (no section 179 expense,
 listed property or cost of goods sold). A 1099-MISC can pay the business.
 A rental property or a royalty is answers too: rents, royalties and
 expenses by Schedule E line, with Form 8582 for passive losses,
-depreciation on Form 4562, and no vehicle expenses or sale of the
-property. California depreciation without the federal special allowance
-goes on FTB 3885A.
+depreciation on Form 4562, and no vehicle expenses. California
+depreciation without the federal special allowance goes on FTB 3885A.
+A sale of real estate is a Form 1099-S and answers: what you paid, the
+improvements, the selling costs and the depreciation. A home, a second
+home or land goes on Form 8949, with the home sale exclusion; a rental
+goes on Form 4797. A sale paid over time, a foreclosure and a few others
+show a reason instead of an amount.
 
 A return outside this list still helps: the report shows what your
 return needs that OpenReturn lacks.
