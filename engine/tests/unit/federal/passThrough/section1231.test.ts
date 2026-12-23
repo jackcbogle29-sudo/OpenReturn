@@ -19,6 +19,7 @@ import {
   LP_NAME,
   row,
   S_HOLDING_KEY,
+  S_KEY,
   shareholder,
 } from "./k1Return.js";
 
@@ -240,23 +241,48 @@ describe("which activity the amount is from", () => {
 });
 
 describe("the qualified business income deduction", () => {
-  const statement = {
-    section199A: { qualifiedBusinessIncome: 10000, w2Wages: 0, qualifiedPropertyUbia: 0 },
-  };
-  const withStatement = (losses: number) =>
+  /* The statement of one trade: its QBI of 10,000 and W-2 wages, and its section 1231 line. */
+  const withStatement = (section1231: K1Box, losses: number, section1231Income?: number) =>
     evaluateK1s([
-      ...shareholder([business, gain, { box: "17", code: "V" }], {}, statement),
+      ...shareholder(
+        [business, section1231, { box: "17", code: "V" }],
+        {},
+        {
+          section199A: {
+            qualifiedBusinessIncome: 10000,
+            section1231Income,
+            specifiedService: false,
+            w2Wages: 200000,
+            qualifiedPropertyUbia: 0,
+          },
+        },
+      ),
       earlierLosses(losses),
     ]);
+  type Run = ReturnType<typeof evaluateK1s>;
+  const statementQbi = (run: Run) => run.result.filingInfo.qbiBusinesses?.[0].statementQbi;
+  const deduction = (run: Run) => run.value("form-1040", "line.13a");
 
-  it("a gain that stays capital leaves the statement's amount; one that ends ordinary is a gap", () => {
-    const business199A = (run: ReturnType<typeof evaluateK1s>) =>
-      run.result.filingInfo.qbiBusinesses?.[0];
-    expect(business199A(withStatement(0))).toMatchObject({
-      statementQbi: 10000,
-      qbiGap: undefined,
-    });
-    expect(business199A(withStatement(5000))?.qbiGap).toMatch(/section 1231 gain or loss ends as/);
+  it("a gain that stays capital leaves the statement's QBI, with its line or without", () => {
+    // 20% of 10,000.
+    expect(deduction(withStatement(gain, 0, 12000))).toBe(2000);
+    expect(deduction(withStatement(gain, 0))).toBe(2000);
+  });
+
+  it("adds the part of the statement's line that ends ordinary", () => {
+    // Line 12: 5,000 of the 12,000 is ordinary. All of it is the trade's, then a third.
+    expect(deduction(withStatement(gain, 5000, 12000))).toBe(3000);
+    expect(statementQbi(withStatement(gain, 5000, 4000))).toBeCloseTo(10000 + 5000 / 3);
+    // Line 11: the whole loss, 10,000 - 6,000.
+    expect(deduction(withStatement({ box: "9", amount: -6000 }, 0, -6000))).toBe(800);
+  });
+
+  it("asks for the line when it matters and is not on file", () => {
+    const run = withStatement({ box: "9", amount: -6000 }, 0);
+    expect(run.missingOf("form-8995-a")).toContain(S_KEY);
+    expect(deduction(run)).toBeUndefined();
+    // 0: the statement has no such line.
+    expect(deduction(withStatement({ box: "9", amount: -6000 }, 0, 0))).toBe(2000);
   });
 });
 

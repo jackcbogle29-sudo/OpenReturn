@@ -107,27 +107,28 @@ const totalOf = (property: PlacedProperty): number =>
   property.part === "part_iii" ? property.column.line24 : property.row.gainOrLoss;
 
 /*
- * The section 1231 amount that ends as ordinary income: line 7 when it is zero
- * or a loss (line 11), else line 12, the gain that line 8's nonrecaptured
- * losses make ordinary (irs-4797-inst-2025::sec::line-8::b01, line-9::b01).
+ * Line 7 is zero or a loss (line 11): "such gains and losses shall not be treated
+ * as gains and losses from sales or exchanges of capital assets"
+ * (usc-26-2025::sec::s1231::a-2), so every section 1231 amount is ordinary.
  */
-function ordinarySection1231(lines: Form4797Lines): number {
-  if (lines.line7 === undefined) return 0;
-  return lines.line7 <= 0 ? lines.line7 : (lines.line12 ?? 0);
-}
+const allOrdinary = (lines: Form4797Lines): boolean =>
+  lines.line7 !== undefined && lines.line7 <= 0;
 
 /* The netting member of a Form 6252 gain on line 4: not an activity, so never QBI. */
 const FORM_6252_GAIN = "form-6252";
 
 const SHARE_GAP =
-  "Section 1231 gains and losses of more than one activity net on line 7, and line 11 or 12 makes part of the net ordinary. A section 1231 amount is QBI only when it is not capital gain or loss (irs-8995-inst-2025::sec::determining-your-qualified-business::b06), and the instructions do not say how the ordinary part splits among the activities.";
+  "Section 1231 gains and losses of more than one activity net on line 7, and line 12 makes part of the net gain ordinary. A section 1231 amount is QBI only when it is not capital gain or loss (irs-8995-inst-2025::sec::determining-your-qualified-business::b06), and the instructions do not say how the ordinary part splits among the activities.";
 
 /*
  * Each activity's amounts. A section 1231 gain that ends as capital gain (line 9,
  * or line 7 with no line 8) is not QBI (b06), so the ordinary amount takes only
- * the Part II rows, the recapture and line 11 or 12. Line 11 or 12 goes to the
- * one activity whose properties have section 1231 amounts; with two or more the
- * split is not known (SHARE_GAP).
+ * the Part II rows, the recapture and the ordinary section 1231 amounts. With a
+ * net loss on line 7 those are each activity's own (allOrdinary). Line 12, the
+ * gain that line 8's nonrecaptured losses make ordinary
+ * (irs-4797-inst-2025::sec::line-8::b01, line-9::b01), goes to the one activity
+ * whose properties have section 1231 amounts; with two or more the split is not
+ * known (SHARE_GAP).
  */
 export function form4797Activities(
   properties: LinkedProperty[],
@@ -149,8 +150,19 @@ export function form4797Activities(
       total: sum(...own.map(totalOf), ...swapped.map((each) => each.section1231 + each.ordinary)),
     };
   });
-  const ordinary1231 = ordinarySection1231(lines);
-  if (ordinary1231 === 0) return { amounts };
+  if (allOrdinary(lines)) {
+    const part1 = new Map(
+      section1231ByActivity(properties, exchanges).map(({ key, amount }) => [key, amount]),
+    );
+    return {
+      amounts: amounts.map((each) => ({
+        ...each,
+        ordinary: each.ordinary + (part1.get(each.key) ?? 0),
+      })),
+    };
+  }
+  const line12 = lines.line12 ?? 0;
+  if (line12 === 0) return { amounts };
   const netting = new Set([
     ...properties.filter((each) => section1231Amount(each) !== 0).map((each) => each.activity),
     ...exchanges.filter((each) => each.section1231 !== 0).map((each) => each.activity),
@@ -160,7 +172,7 @@ export function form4797Activities(
   if (netting.size !== 1) return { amounts, ordinaryGap: SHARE_GAP };
   return {
     amounts: amounts.map((each) =>
-      netting.has(each.key) ? { ...each, ordinary: each.ordinary + ordinary1231 } : each,
+      netting.has(each.key) ? { ...each, ordinary: each.ordinary + line12 } : each,
     ),
   };
 }

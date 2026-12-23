@@ -1,6 +1,8 @@
 import type { ResolverInputs } from "../../resolverInputs.js";
 import {
   k1sWithoutCarriedQbiAnswer,
+  k1sWithoutSection1231Line,
+  qbiBusinesses,
   reitPtpLossCarryforward,
   rentalsWithUnmodeledQbi,
   rentalsWithoutQbiAnswer,
@@ -24,6 +26,7 @@ export function resolve8995Info(inputs: ResolverInputs): Form8995FilingInfo {
         ...rentalsWithoutQbiAnswer(inputs),
         ...rentalsWithUnmodeledQbi(inputs),
         ...k1sWithoutCarriedQbiAnswer(inputs),
+        ...k1sWithoutSection1231Line(qbiBusinesses(inputs).businesses),
       ],
     },
   };

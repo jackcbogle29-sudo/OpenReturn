@@ -22,7 +22,7 @@ import { qualifiedPartAllowed } from "./carriedLoss.js";
 import { farmRentalsWithoutQbiAnswer, qbiFarmRentals } from "./farmRentals.js";
 import { farmQbiBusiness, qbiFarms } from "./farms.js";
 import type { QbiBusiness, QbiFilingInfo } from "./filingInfo.js";
-import { withForm4797 } from "./form4797.js";
+import { section1231ShareOf, withForm4797 } from "./form4797.js";
 import { withHealthPlanGaps } from "./healthInsurance.js";
 import { qbiIncomeMayExceedThreshold } from "./incomeBound.js";
 import { withOwnerDeductionParts } from "./ownerDeductions.js";
@@ -87,7 +87,10 @@ const hasLimitAmounts = (statement: Section199AStatement) =>
 /* The trades or businesses on a K-1's statement; an entry with section 199A dividends only is none. */
 const tradesOf = (entity: PassThroughEntity) =>
   section199AStatementsOf(entity.k1).filter(
-    (statement) => statement.qualifiedBusinessIncome !== undefined || hasLimitAmounts(statement),
+    (statement) =>
+      statement.qualifiedBusinessIncome !== undefined ||
+      statement.section1231Income !== undefined ||
+      hasLimitAmounts(statement),
   );
 
 /*
@@ -243,11 +246,12 @@ function passThroughQbi(
     : undefined;
   const limitGap = routed.kind === "unsupported" ? routed.reasons.join(" ") : undefined;
   const noQbiGap =
-    statement.qualifiedBusinessIncome === undefined
+    statement.qualifiedBusinessIncome === undefined && statement.section1231Income === undefined
       ? NO_QBI_GAP(entityTitle(routed.entity))
       : undefined;
   return {
     statementQbi: priorYear === "waiting" ? undefined : scaled?.qbi,
+    section1231Share: section1231ShareOf(routed, statement),
     priorYearQbiLoss: typeof priorYear === "number" ? priorYear : undefined,
     qbiGap: limitGap ?? noQbiGap ?? trustGap ?? passiveGap ?? scaled?.gap,
   };
@@ -294,6 +298,15 @@ function qbiPassThroughs(inputs: ResolverInputs): QbiBusiness[] {
     }));
   });
 }
+
+/* The K-1s whose section 1231 amount ends ordinary while the statement's line for it is not on file (form4797.ts). */
+export const k1sWithoutSection1231Line = (businesses: ReadonlyArray<QbiBusiness>): string[] => [
+  ...new Set(
+    businesses
+      .filter((business) => business.section1231LineWaits === true)
+      .map((business) => business.factKey),
+  ),
+];
 
 /* Rental properties and farm rentals whose QBI answer is missing: Cade asks for the property again. */
 export function rentalsWithoutQbiAnswer(inputs: ResolverInputs): string[] {

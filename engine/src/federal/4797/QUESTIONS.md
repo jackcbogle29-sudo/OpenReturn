@@ -76,12 +76,15 @@ default the engine applies, and whether the default can change a dollar amount.
     have section 1231 amounts. A section 1231 gain that ends as capital gain
     (line 9, or line 7 with no line 8) stays out. A sale with no answer, or one
     that names an activity not on the return, is asked again while the return
-    has a business or a rental; the QBI waits. Open: when line 11 or 12 holds
-    an amount and the section 1231 amounts come from two or more activities, the
-    text does not say how the ordinary part splits. Default: that activity's QBI
-    is a gap (`activities.ts` SHARE_GAP). A K-1's activity counts among them, and
-    a K-1 with a section 199A statement whose own section 1231 amount ends
-    ordinary is a gap too: the statement does not say whether its QBI has it.
+    has a business or a rental; the QBI waits. With a net loss (line 11) every
+    section 1231 gain and loss is ordinary (usc-26-2025::sec::s1231::a-2), so each
+    activity has its own. Open: when line 12 holds an amount and the section 1231
+    amounts come from two or more activities, the text does not say how the
+    ordinary part splits. Default: that activity's QBI is a gap (`activities.ts`
+    SHARE_GAP). A K-1's activity counts among them. A K-1's section 199A statement
+    has its section 1231 items on a line of their own (`section1231Income`): the
+    part of it that ends ordinary is added to the QBI, and the return asks for the
+    line when it matters and is not on file (`qbi/form4797.ts`).
     Changes dollars: no (a gap). Berelain:
     every sale is the shop's, so line 12's 15,000 is the shop's QBI, and Form
     8995 line 15 is 17,746 (the line 14 limit; line 10 is 18,416).
@@ -115,8 +118,7 @@ default the engine applies, and whether the default can change a dollar amount.
 
 13. **The Schedule D Tax Worksheet** replaces the QDCG worksheet on Form 1040
     line 16 only when Schedule D line 19 has an amount. Schedule D line 18 is
-    unsupported, so it counts as 0 there. Form 6251 Part III (lines 13, 15, 20,
-    27) is a gap then: its AMT worksheets need the AMT basis (line 2k). Changes
+    unsupported, so it counts as 0 there. Form 6251 Part III (lines 13, 15, 20, 27) is a gap then: its AMT worksheets need the AMT basis (line 2k). Changes
     dollars: no for the figured cases.
 
 14. **The EIC.** A Form 4797 filer uses Pub. 596 Worksheet 1, whose Form 4797
@@ -209,7 +211,7 @@ default the engine applies, and whether the default can change a dollar amount.
       before the passive limit (`atRiskLimit.ts`, 4797-F2, 2026-12-11).
     - A loss of a nonpassive business, or of no activity, stays in full. QBI
       (`qbi/form4797.ts`) is a gap for the sales while a loss is limited.
-    Changes dollars: yes (the allowed loss instead of a gap).
+      Changes dollars: yes (the allowed loss instead of a gap).
 
 23. **California Schedule D (540) with a Form 4797 gain.** Line 10 (federal
     1040 line 7a) holds the section 1231 gain that goes to federal Schedule D
@@ -238,26 +240,26 @@ default the engine applies, and whether the default can change a dollar amount.
 
 ## Confidence by field group
 
-| Field group | Confidence |
-| --- | --- |
-| Header | stated rule |
-| Lines 1a–1c | stated rule |
-| Line 2 and line 10 rows | stated rule |
-| Lines 3, 14, 18a | unsupported (Form 4684 Section B) |
-| Lines 4, 15, line 10 "From Form 6252" | stated rule (Form 6252 line-26::b01, line-25::b01) |
-| Lines 5, 16 | stated rule (Form 8824 lines 21 and 22) |
-| Lines 6–9, 11–12 | published example with numbers (4797 line 8, Pub. 544) |
-| Lines 13, 17, 18b | stated rule |
+| Field group                                 | Confidence                                                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Header                                      | stated rule                                                                                              |
+| Lines 1a–1c                                 | stated rule                                                                                              |
+| Line 2 and line 10 rows                     | stated rule                                                                                              |
+| Lines 3, 14, 18a                            | unsupported (Form 4684 Section B)                                                                        |
+| Lines 4, 15, line 10 "From Form 6252"       | stated rule (Form 6252 line-26::b01, line-25::b01)                                                       |
+| Lines 5, 16                                 | stated rule (Form 8824 lines 21 and 22)                                                                  |
+| Lines 6–9, 11–12                            | published example with numbers (4797 line 8, Pub. 544)                                                   |
+| Lines 13, 17, 18b                           | stated rule                                                                                              |
 | Lines 2 and 10 (a), (g) with a passive loss | stated rule (8582 how-to-report-allowed-losses::b05); several rows of one activity own reading (item 22) |
-| Lines 19–24 | published example with numbers (Pub. 544 truck) |
-| Line 25 (section 1245) | published example with numbers (Pub. 544 truck) |
-| Line 26 (section 1250) | stated rule; 26b low-income percentage from Pub. 544's examples with numbers; 26c floor own reading |
-| Line 26f | stated rule (corporations only: blank) |
-| Line 27 (section 1252) | published example with numbers (Pub. 225), year count own reading (item 1) |
-| Line 28 (section 1254) | stated rule |
-| Line 29 (section 1255) | stated rule |
-| Lines 30–32 | stated rule |
-| Lines 33–35 | published examples with numbers (Pub. 946); several properties own reading (item 4) |
+| Lines 19–24                                 | published example with numbers (Pub. 544 truck)                                                          |
+| Line 25 (section 1245)                      | published example with numbers (Pub. 544 truck)                                                          |
+| Line 26 (section 1250)                      | stated rule; 26b low-income percentage from Pub. 544's examples with numbers; 26c floor own reading      |
+| Line 26f                                    | stated rule (corporations only: blank)                                                                   |
+| Line 27 (section 1252)                      | published example with numbers (Pub. 225), year count own reading (item 1)                               |
+| Line 28 (section 1254)                      | stated rule                                                                                              |
+| Line 29 (section 1255)                      | stated rule                                                                                              |
+| Lines 30–32                                 | stated rule                                                                                              |
+| Lines 33–35                                 | published examples with numbers (Pub. 946); several properties own reading (item 4)                      |
 
 ## Second opinions
 
