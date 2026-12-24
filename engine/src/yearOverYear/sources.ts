@@ -11,7 +11,7 @@ import {
 } from "../facts/index.js";
 import { sum } from "../money.js";
 import { HALVED, WAGES_FELL } from "./lines.js";
-import { isSameStreet, isShortForm, yearOverYearSlug } from "./payerNames.js";
+import { addressWords, isSameStreet, isShortForm, yearOverYearSlug } from "./payerNames.js";
 import {
   changeOf,
   dollars,
@@ -127,9 +127,14 @@ const isBelieved = ({ lines }: LastYear, { family, amounts }: Source): boolean =
   });
 
 /* "First Prairie Bank ($1,840 of interest)", "the rental property 1200 Maple Ave". */
-function inWords({ family, name, amounts, isUnnamed }: Source, total: number | null): string {
+function inWords(one: Source, total: number | null): string {
+  const { family, name, words, amounts, isUnnamed } = one;
   if (family === "k1") return isUnnamed ? "a K-1" : `${name} (a K-1)`;
-  if (family === "rental") return isUnnamed ? "a rental property" : `the rental property ${name}`;
+  if (family === "rental") {
+    if (!isUnnamed) return `the rental property ${name}`;
+    /* An oil lease has a name and no house number. "Royalty" alone names none. */
+    return words.length > 1 ? `the property ${name}` : "a rental property";
+  }
   if (family === "business") return name ? `the business ${name}` : "a business";
   const kinds = family === "investment" ? Object.keys(amounts).join(" and ") : PAID_FOR[family];
   return `${name} (${total === null ? kinds : `${dollars(total)} of ${kinds}`})`;
@@ -254,18 +259,36 @@ export interface ComparedSources {
   gone: ReadonlySet<string>;
 }
 
-/* Each explains one rental that is gone. A business sells equipment and goes on. */
-const buildingsSold = ({ scenario }: ThisYear): number =>
-  scenario.facts.filter(
-    ({ key, value }) =>
-      isBusinessPropertySaleFactKey(key) &&
-      (value as BusinessPropertySaleFactValue).kind === "section_1250",
-  ).length;
+/* Which rental a sale explains: the one that it names, or else any building, or one with no address. */
+const SALE_FITS: ReadonlyArray<(sold: readonly string[], gone: Source) => boolean> = [
+  (sold, { words }) => isSameStreet(sold, words),
+  (_sold, { isUnnamed }) => !isUnnamed,
+  () => true,
+];
+
+/* The rentals that are gone and sold: each sale of a building explains one. A business sells equipment and goes on. */
+function soldRentals(pairs: readonly SourcePair[], { scenario }: ThisYear): ReadonlySet<Source> {
+  const gone = pairs.flatMap(({ last, now }) => (last.family === "rental" && !now ? [last] : []));
+  let sales = scenario.facts
+    .filter(({ key }) => isBusinessPropertySaleFactKey(key))
+    .map(({ value }) => value as BusinessPropertySaleFactValue)
+    .filter(({ kind }) => kind === "section_1250")
+    .map(({ description = "" }) => addressWords(description));
+  const sold = new Set<Source>();
+  for (const fits of SALE_FITS) {
+    sales = sales.filter((sale) => {
+      const rental = gone.find((one) => !sold.has(one) && fits(sale, one));
+      if (rental) sold.add(rental);
+      return !rental;
+    });
+  }
+  return sold;
+}
 
 /* isRead: last year's lines add up, so its amounts are told and compared. */
 export function compareSources(last: LastYear, now: ThisYear, isRead: boolean): ComparedSources {
   const { pairs, fresh } = matchSources(last.sources, now.sources);
-  let unmatchedSales = buildingsSold(now);
+  const sold = soldRentals(pairs, now);
 
   const checklist: ExpectedSource[] = [];
   const changes: Change[] = [];
@@ -285,8 +308,7 @@ export function compareSources(last: LastYear, now: ThisYear, isRead: boolean): 
       if (fell.length > 0) gone.add(`${family}.fell`);
       continue;
     }
-    const isSold = family === "rental" && unmatchedSales-- > 0;
-    const reason = isSold ? SOLD : explained(pair.last, last, now);
+    const reason = sold.has(pair.last) ? SOLD : explained(pair.last, last, now);
     if (reason !== SMALL) gone.add(family);
     const ask = inWords(pair.last, prior);
     if (reason) {

@@ -5,7 +5,6 @@
  * filename + pages in sourceNote). Every row writes straight into `tax_facts`.
  */
 
-import { isSamePerson } from "@openreturn/engine";
 import {
   PRIOR_YEAR_RETURN_CATEGORY,
   PRIOR_YEAR_RETURN_KEYS,
@@ -14,7 +13,7 @@ import {
   type PriorYearPersonInfo,
 } from "@openreturn/engine/facts";
 import type { Scope } from "../../db/appDb";
-import type { TaxFact, TaxFactRow } from "../../db/taxFacts";
+import type { TaxFact } from "../../db/taxFacts";
 import type { ExtractedGroupBundle } from "./extractors";
 import type { TriBool } from "./schemas";
 import {
@@ -252,36 +251,4 @@ export function buildPriorYearTaxFacts(
   addRecurringSources(ctx, year, bundle, formsDetected);
   addCalifornia(ctx, bundle);
   return ctx.out;
-}
-
-/*
- * A return of another person or another year is replaced whole: a form of it that the
- * right return does not have would still give this one its carryovers. Another file of
- * the same return, such as the California one, adds to it.
- */
-export function formsLeftBehind(
-  onFile: readonly TaxFactRow[],
-  facts: readonly TaxFact[],
-): TaxFact[] {
-  const form1040Of = (rows: ReadonlyArray<{ key: string; value: unknown }>) =>
-    rows.find(({ key }) => key === PRIOR_YEAR_RETURN_KEYS.form1040)?.value as
-      PriorYearForm1040FactValue | undefined;
-  const [before, after] = [form1040Of(onFile), form1040Of(facts)];
-  if (!before || !after) return [];
-  const filers = ({ taxpayer, spouse }: PriorYearForm1040FactValue) =>
-    [taxpayer, spouse].filter((person) => person !== undefined);
-  const isTheirs = filers(before).some((one) =>
-    filers(after).some((other) => isSamePerson(one, other)),
-  );
-  if (isTheirs && before.returnYear === after.returnYear) return [];
-  const [replaced] = facts as readonly [TaxFact];
-  return onFile
-    .filter(({ key, value }) => value !== null && !facts.some((fact) => fact.key === key))
-    .map(({ key }) => ({
-      ...replaced,
-      id: crypto.randomUUID(),
-      key,
-      value: null,
-      sourceNote: "The return that replaced it does not have this form.",
-    }));
 }

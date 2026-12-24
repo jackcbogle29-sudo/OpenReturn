@@ -83,7 +83,8 @@ export function questionFor(changes: readonly Change[], asking: Asking): string 
       return askAboutForms(changes, asking);
     case "lines":
       return (
-        `${lastReturn} was joint. It had ${inWords(changes)}, and this one has none of it. ` +
+        `${changes.length > 1 ? "These lines" : "This line"} of your joint ${asking.year - 1} return ` +
+        `${changes.length > 1 ? "are" : "is"} empty on this one: ${inWords(changes)}. ` +
         `Did you have any of it in ${asking.year}, yourself${asking.filers === "widowed" ? " or as a survivor" : ""}?`
       );
     case "activities":
