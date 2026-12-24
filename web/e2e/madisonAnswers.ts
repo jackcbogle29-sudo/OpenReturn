@@ -63,7 +63,7 @@ const RETURN_ANSWERS: Array<[RegExp, string]> = [
   [/\bhsa\b|health savings/i, "We have no HSA."],
   [
     /estimated tax|extension|overpayment/i,
-    "We paid no estimated tax, applied no 2024 overpayment and paid nothing with an extension, federal or California.",
+    "We paid no estimated tax, applied no 2024 overpayment and paid nothing with an extension, federal or California. We paid no other state tax in 2025.",
   ],
   [/capital loss|carr(y|ied)/i, "No capital loss carried over from last year."],
   [/vision|visual|blind/i, "Neither of us is visually impaired."],
