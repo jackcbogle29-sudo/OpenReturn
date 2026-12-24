@@ -317,6 +317,14 @@ describe("tax-exempt OID", () => {
     }
   });
 
+  it("the private activity answer that was taken back is asked again, beside a box 2 too", () => {
+    const takenBack = row("other", AMT_KEYS.privateActivityBondOid, null);
+    const coupon = oid("granite", "coupon", { box11: 91_000, box2: 3000 });
+    for (const bond of [muni, coupon]) {
+      expect(run(bond, takenBack).pendingFacts).toContain(AMT_KEYS.privateActivityBondOid);
+    }
+  });
+
   it("the answer is column C; 0 is an answer", () => {
     expect(run(muni, answer(750)).value("schedule-ca", COLUMN_C)).toBe(750);
     const none = run(muni, answer(0));

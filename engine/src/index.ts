@@ -132,7 +132,11 @@ function supersede<T>(rows: T[], keyer: (row: T) => string): T[] {
 
 export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
   const { filing, authEmail = null } = inputs;
-  /* A fact has no delete: a null as the newest one of a key takes it back, and no form reads it. */
+  /*
+   * A fact has no delete: a null as the newest one of a key takes it back. No form
+   * reads it, so an answer that was taken back is one that nobody gave: a form asks
+   * for it when the return itself needs it, and never because it was there before.
+   */
   const facts = supersede(inputs.facts, (fact) => fact.key).filter(({ value }) => value !== null);
   const priorYear = resolvePriorYearFacts(facts);
   const assumptions = supersede(inputs.assumptions ?? [], (assumption) => assumption.key);

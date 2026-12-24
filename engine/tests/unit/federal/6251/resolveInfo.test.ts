@@ -66,7 +66,7 @@ describe("line 2g: tax-exempt OID that may be a private activity bond's", () => 
   const oid = (boxes: OidBoxes, bond = "muni") =>
     investment(makeOidFactKey("granite", bond), { payerName: "Granite Peak", ...boxes });
   const box9 = investment(makeInterestFactKey("granite"), { payerName: "Granite Peak", box9: 200 });
-  const answer = (value: number | null) => ({
+  const answer = (value: number) => ({
     key: AMT_KEYS.privateActivityBondOid,
     category: "other",
     value,
@@ -100,16 +100,15 @@ describe("line 2g: tax-exempt OID that may be a private activity bond's", () => 
     expect(asks([...forms, answer(900)])).toBe(false);
     expect(asks([...forms, answer(1201)])).toBe(true);
     expect(info([forms[1], answer(400)]).privateActivityBondInterest).toBe(400);
-    expect(info([forms[1]]).privateActivityBondInterest).toBe(0);
-    // Taken back when the first bond went: the answer counted the second one.
-    expect(info([forms[1], answer(null)]).privateActivityBondInterest).toBe("waits");
     expect(info([forms[1], answer(701)]).privateActivityBondInterest).toBe("waits");
     // With no such form left there is nothing to ask.
     expect(info([box9, answer(900)]).privateActivityBondInterest).toBe(200);
   });
 
-  it("does not ask beside a box 2 (that bond's interest is on Form 1099-INT), nor for a taxable bond", () => {
-    expect(asks([oid({ box11: 500, box2: 60 })])).toBe(false);
+  it("asks beside a box 2 too, but not for a taxable bond or one with no OID left", () => {
+    expect(asks([oid({ box11: 500, box2: 60 })])).toBe(true);
     expect(asks([oid({ box1: 500 })])).toBe(false);
+    expect(asks([oid({ box11: 0, box2: 60 })])).toBe(false);
+    expect(asks([oid({ box11: 50, box6: 50 })])).toBe(false);
   });
 });

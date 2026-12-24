@@ -77,9 +77,8 @@ export const CA_SCHEDULE_CA_STATED_SUBTRACTIONS = [
  *   (::line-1a-through-line-1i-and-line-1z::b02, ::i-nontaxable-combat-pay-election::b01).
  * - 2b: tax-exempt interest California taxes: non-California state and
  *   municipal bonds (::line-2-taxable-interest::b03). Asked, with 0 an answer,
- *   when a Form 1099-OID has tax-exempt interest or an earlier answer was
- *   taken back (schedule-ca/statedAdjustments.ts). 3b: CFC dividends, RIC
- *   gains, pre-1987 S corporation earnings
+ *   of a return with tax-exempt interest (schedule-ca/statedAdjustments.ts).
+ *   3b: CFC dividends, RIC gains, pre-1987 S corporation earnings
  *   (::line-3-ordinary-dividends::b01). The HSA's interest and dividends
  *   (caHsaEarnings.ts) and a K-1's California differences, its tax-exempt
  *   interest too (k1Holding.ts), are their own answers, which the engine adds

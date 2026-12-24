@@ -17,7 +17,7 @@ import type { ScheduleCaFilingInfo } from "./filingInfo.js";
 import { hsaEarningsAnswers, resolveHsaEarnings } from "./hsaEarnings.js";
 import { resolveK1Differences } from "./k1Differences.js";
 import {
-  exemptOidAnswer,
+  exemptInterestAnswer,
   resolveStatedAdjustments,
   treasuryPremiumAnswer,
 } from "./statedAdjustments.js";
@@ -62,8 +62,8 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
         ...(files540 ? missingInputs(hsaEarningsAnswers(inputs)) : []),
         // Line 2b column B: whether the Treasury bond premium comes off the interest.
         ...(files540 ? missingInputs(treasuryPremiumAnswer(inputs)) : []),
-        // Line 2b column C: how much tax-exempt OID is from bonds California taxes; 0 is an answer.
-        ...(files540 ? missingInputs(exemptOidAnswer(inputs)) : []),
+        // Line 2b column C: how much of the tax-exempt interest California taxes; 0 is an answer.
+        ...(files540 ? missingInputs(exemptInterestAnswer(inputs)) : []),
         // Lines 2b, 3b and 7a: each K-1's California interest, dividends and capital gain; 0 is an answer.
         ...(files540 ? k1MissingInputs : []),
       ],

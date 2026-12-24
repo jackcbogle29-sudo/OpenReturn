@@ -36,7 +36,7 @@ export const AMT_KEYS = {
    * (box 11 less box 6) is from specified private activity bonds; 0 is an
    * answer, an amount above the tax-exempt interest on those forms is not. Form
    * 1099-INT has a box for that interest (box 9), Form 1099-OID has none. Asked
-   * when a form has box 11 and no box 2: such a bond's stated interest is "in
+   * of every form with OID in box 11. Such a bond's stated interest belongs "in
    * boxes 8 and 9 on Form 1099-INT"
    * (irs-1099int-inst-2025::sec::specific-instructions-for-form::b02).
    */

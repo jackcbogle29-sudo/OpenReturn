@@ -4,7 +4,7 @@
  * interest that line 2 column B starts from. Each stated answer is optional:
  * absent means no California difference, so none is a missing input
  * (tests/integration/optionalInputs/ca-schedule-ca.ts), but for line 2 column
- * C beside a tax-exempt Form 1099-OID.
+ * C on a return with tax-exempt interest.
  */
 
 import {
@@ -13,13 +13,13 @@ import {
   CA_SCHEDULE_CA_TEXT_KEYS,
   caScheduleCaAdditionKey,
   isInterestFactKey,
-  isOidFactKey,
   readCaScheduleCaLine27,
   readCaScheduleCaStatedAmounts,
   type CaScheduleCaAdditionLine,
   type CaScheduleCaStatedAmounts,
   type CaScheduleCaSubtractionLine,
 } from "../../../facts/index.js";
+import { documentTaxExemptInterest } from "../../../federal/1040/taxExemptInterest.js";
 import { boxNotKnown } from "../../../incomeInDollars.js";
 import { roundDollars, sum } from "../../../money.js";
 import {
@@ -35,8 +35,8 @@ export interface ScheduleCaStatedInfo {
   caStatedAmounts?: CaScheduleCaStatedAmounts;
   /** Line 2 column B: the Treasury interest in federal income; "waits" while an amount or the premium's answer is not known. */
   caTreasuryInterest?: number | "waits";
-  /** Line 2 column C waits: no answer says how much tax-exempt OID is from bonds California taxes. */
-  caExemptOidWaits?: boolean;
+  /** Line 2 column C waits: no answer says how much of the tax-exempt interest California taxes. */
+  caExemptInterestWaits?: boolean;
   /** Line 19b: the last name of the person paid alimony. */
   caAlimonyRecipientLastName?: string;
   /** Lines 1h and 24z: the type of a stated item. */
@@ -81,27 +81,26 @@ export const treasuryPremiumAnswer = (inputs: ResolverInputs): Record<string, un
     : {};
 
 /*
- * The line 2 column C answer, asked when a Form 1099-OID has tax-exempt
- * interest: California taxes the interest of another state's bonds
- * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03), and no box of
- * the form names the bond's state. 0 is an answer. An answer that was taken back
- * (null), because a Form 1099-OID, 1099-INT, 1099-DIV or a K-1 came in or
- * changed the tax-exempt interest, is asked again, also when no Form 1099-OID is
- * on file. A K-1's interest is not in it (k1Differences.ts).
+ * The line 2 column C answer, asked of a return with "tax-exempt interest on
+ * your federal Form 1040 or 1040-SR, line 2a": California taxes the part from
+ * other states' bonds, and from a mutual fund with less than half its assets in
+ * U.S. and California obligations
+ * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b02, ::b03; R&TC
+ * sections 17143 and 17145(a), ca-rtc-2025::sec::s17143::text, ::s17145::a). No
+ * box of a Form 1099 says which part that is. 0 is an answer. A K-1's interest
+ * is not in it: that is an answer of its holding (k1Differences.ts).
  */
-export function exemptOidAnswer(inputs: ResolverInputs): Record<string, unknown> {
-  const key = caScheduleCaAdditionKey("2b");
-  const hasExemptOid = interestForms(inputs).some(
-    (row) => isOidFactKey(row.key) && sum((row.value as { box8?: unknown }).box8) > 0,
-  );
-  return hasExemptOid || inputs.factByKey.get(key) === null ? { [key]: num(inputs, key) } : {};
+export function exemptInterestAnswer(inputs: ResolverInputs): Record<string, unknown> {
+  const hasExemptInterest = sum(documentTaxExemptInterest(inputs)) > 0;
+  const { additions } = readCaScheduleCaStatedAmounts(inputs.facts);
+  return hasExemptInterest ? { [caScheduleCaAdditionKey("2b")]: additions["2b"] } : {};
 }
 
 export function resolveStatedAdjustments(inputs: ResolverInputs): ScheduleCaStatedInfo {
   return {
     caStatedAmounts: readCaScheduleCaStatedAmounts(inputs.facts),
     caTreasuryInterest: treasuryInterest(inputs),
-    caExemptOidWaits: missingInputs(exemptOidAnswer(inputs)).length > 0,
+    caExemptInterestWaits: missingInputs(exemptInterestAnswer(inputs)).length > 0,
     caAlimonyRecipientLastName: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.alimonyRecipientLastName),
     caLine1hDescription: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.line1hDescription),
     caLine24zDescription: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.line24zDescription),

@@ -55,7 +55,7 @@ import {
 } from "../../../resolverInputs.js";
 import { californiaK1s } from "../3801/californiaK1s.js";
 import { k1PortfolioDifferences } from "../schedule-ca/k1Differences.js";
-import { exemptOidAnswer } from "../schedule-ca/statedAdjustments.js";
+import { exemptInterestAnswer } from "../schedule-ca/statedAdjustments.js";
 
 /* An amount, or the keys it waits on, or why the engine cannot figure it. */
 export interface Figured {
@@ -172,10 +172,10 @@ export const portfolioRoyaltyExpenses = (inputs: ResolverInputs): Figured =>
  * taxes and federal law does not (another state's bonds,
  * ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03). The
  * 1099-INT box 3 interest is left out of line 4a from the start. Column C
- * waits for its answer when the return has tax-exempt OID.
+ * waits for its answer on a return with tax-exempt interest.
  */
 function statedInterestDifference(inputs: ResolverInputs): Figured {
-  const waitsOn = missingInputs(exemptOidAnswer(inputs));
+  const waitsOn = missingInputs(exemptInterestAnswer(inputs));
   if (waitsOn.length > 0) return { waitsOn };
   const stated = readCaScheduleCaStatedAmounts(inputs.facts);
   return known(sum(stated?.additions["2b"]) - sum(stated?.subtractions["2b"]));

@@ -149,12 +149,12 @@ function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
 /*
  * Lines 2b and 3b column C: the stated addition, the HSA's interest or
  * dividends (hsaEarnings.ts, decision schedule-ca-5) and the K-1s' additions
- * (k1Differences.ts). Blank while an answer waits, line 2b's for tax-exempt OID
- * too. Line 3 with none of them keeps its earlier gap (see above), column B too.
+ * (k1Differences.ts). Blank while an answer waits, line 2b's for the tax-exempt
+ * interest too. Line 3 with none of them keeps its earlier gap (see above), column B too.
  */
 function line2bAddition(_: Form, info: ScheduleCaFilingInfo) {
   const k1 = k1Column(info.caK1Interest, "addition");
-  if (info.caHsaEarnings === "waits" || info.caExemptOidWaits === true || k1 === "waits") {
+  if (info.caHsaEarnings === "waits" || info.caExemptInterestWaits === true || k1 === "waits") {
     return undefined;
   }
   return sumOrBlank(statedAddition(info, "2b"), hsaInterestAddition(info.caHsaEarnings), k1);
