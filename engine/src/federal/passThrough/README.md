@@ -91,11 +91,13 @@ in words for the user; Cade returns the questions from both K-1 tools and from
 of the box tables on a return and answers the questions until nothing waits, so
 a wait with no rule there fails.
 
-**A new gap says that it is a K-1's.** A gap outside the K-1's own stages (a gift
-on Schedule A, Form 8960's statement, FTB 3801) reaches Cade only when its reason
-has the K-1's name or the word K-1 (`k1Questions/partGaps.ts`, `partsNotHandled`).
-`tests/integration/k1Gaps.test.ts` puts every box and code on a return and fails
-when a total tax is blank with no such reason and no question.
+**A gap of another form is found by the form.** A gap outside the K-1's own stages (a
+gift on Schedule A, Form 8960's statement, FTB 3801) reaches Cade as `partsNotHandled`
+(`k1Questions/partGaps.ts`) when its reason has the K-1's name or the word K-1, or when it
+leaves another line blank and is on a form that an item of the K-1 reaches. The table
+`k1Questions/formsOfRoute.ts` has the forms of each route: a new route does not compile
+without them. `tests/integration/k1Gaps.test.ts` puts every box and code on a return and
+fails when a total tax is blank with no such reason and no question.
 
 **Routes today.**
 
@@ -117,14 +119,14 @@ when a total tax is blank with no such reason and no question.
 | 1065 | boxes 4a, 4b, 4c guaranteed payments | `schedule_e_part_ii` | column (k); box 4c only for the part above 4a and 4b. Rentals and guaranteed payments next to box 1 go on separate line 28 rows that follow it, described in column (a) (irs-1040se-inst-2025::sec::line-28::b01) |
 | 1065 | box 5, box 6a, box 6b | `interest_list`, `dividend_list`, `qualified_dividends` | Schedule B payer rows; Form 1040 lines 2b, 3b, 3a |
 | 1065, 1120-S | box 7 (box 6) royalties; box 13 (box 12) code I, the deductions from them, allowed | `schedule_e_part_i` | one Schedule E Part I column for each K-1, code 6, after the return's own properties: lines 4 and 19 (`royalties.ts`). Forms 8960, 461, 8582 line 6 and the EIC worksheet read the columns; Form 4952 and FTB 3526 take the royalties gross on line 4a and code I on line 5 |
-| 1065 | box 8, box 9a; boxes 9b, 9c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5, or line 11 for a gain that is not on the partnership's own property (lines 18 and 19; `unrecaptured1250.ts`, decision schedule-d-4) |
+| 1065 | box 8, box 9a; boxes 9b, 9c | `schedule_d_line_5`, `schedule_d_line_12`; `schedule_d_line_18`, `schedule_d_line_19` | Schedule D lines 5 and 12; the 28% Rate Gain Worksheet line 4 and the Unrecaptured Section 1250 Gain Worksheet line 5, or line 11 for a gain that is not on the partnership's own property (lines 18 and 19; `unrecaptured1250.ts`, decision schedule-d-4). Form 8960 line 5b takes out the part of boxes 8 and 9a that the holding's `businessCapitalGain` says is a business's the owner works in |
 | 1065, 1120-S | box 10 (box 9) net section 1231 gain or nonpassive loss | `form_4797_line_2` | a Form 4797 line 2 row for each allowed amount (`4797/k1Section1231.ts`), so Schedule D line 11 or Schedule 1 line 4; a nonpassive business's comes out of net investment income on Form 8960 line 5b. The passive rules ask which activity it is from: the K-1's only one of boxes 1 to 3, or the one its statement names (`activityType.ts`) |
 | 1065 | box 13 codes A to G | `schedule_a_line_11` | code A on line 11; the others are unsupported there |
 | 1065, 1120-S | box 13 (box 12) code H, or a statement line of that kind: investment interest | `form_4952_line_1` | Form 4952 line 1 (`4952/k1Items.ts`); its allowed part goes on Schedule A line 9, or for a fund that trades on a line 28 row of its own, column (i) (`4952/onScheduleE.ts`) |
 | 1065, 1120-S | box 20 (box 17) codes A and B | `form_4952_line_4a`, `form_4952_line_5` | line 4a, only the part above the K-1's interest, dividend and royalty boxes and the gains of box 11 (`investmentIncome.ts`, decision passThrough-6); line 5, less the K-1's expenses that nobody can deduct, or a trading fund's losses when they are more (`tradingResults.ts`, decision 4952-1). They count only when Form 4952 files, so a K-1 with these codes and no interest is complete |
 | 1065, 1120-S | box 11 (box 10) code C, or a statement line of that kind: section 1256 contracts | `form_6781_line_1` | one Form 6781 line 1 row for each K-1; never passive (decision passThrough-4) |
 | 1065, 1120-S | a statement line of kind `trading` (box 11 ZZ, box 13 L and ZZ, box 20 AK and ZZ) | `schedule_e_part_ii` | a line 28 row of its own, column (k) or (i), for every owner (decision passThrough-5) |
-| 1065, 1120-S | a statement line of kind `ordinary_portfolio` | `schedule_1_line_8z` | Schedule 1 line 8z (`schedule-1/k1Income.ts`) and Form 8960 line 7; a loss has no line |
+| 1065, 1120-S | a statement line of kind `ordinary_portfolio` | `schedule_1_line_8z` | Schedule 1 line 8z (`schedule-1/k1Income.ts`), Form 8960 line 7 and Form 4952 line 4a; a loss has no line |
 | 1065, 1120-S | a statement line of kind `listed_itemized`; of kind `not_deductible`, and box 13 code AE | `schedule_a_line_16`; `no_line` | Schedule A line 16; none: it lowers the basis only |
 | 1065, 1120-S | box 11 (box 10) code B, a net gain from casualties and thefts | `form_4684_line_34` | Form 4684 line 34 column (c), so Form 4797 line 3 (`4684/k1Conversions.ts`); a net loss makes the K-1 a gap |
 | 1065 | box 11 code E canceled debt | `schedule_1_line_8c` | Schedule 1 line 8c in full (`schedule-1/k1Income.ts`); a gap when the return files Form 982 |

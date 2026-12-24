@@ -11,9 +11,9 @@
  *
  * A Schedule C business with line G "Yes" is a nonpassive section 162 trade or
  * business, as on line 4b (line-4b-adjustment-for-net-income-or-loss::b01), so
- * its sales come out, and so does the section 1231 amount of a K-1's nonpassive
- * business (lines.ts nonpassiveK1Sales). A passive business's, a rental's and a sale with no
- * business's gain stays in NII. A rental that line 4b takes out as a
+ * its sales come out, and so do the section 1231 amount of a K-1's nonpassive
+ * business (lines.ts nonpassiveK1Sales) and its other gains (k1Line5b). A passive
+ * business's, a rental's and a sale with no business's gain stays in NII. A rental that line 4b takes out as a
  * nonpassive trade or business is a gap: its sale is not modeled. Line 2(d)
  * takes a Form 6252 business sale's gain (form6252Line5b), and line 2(e) the
  * stated gain attributable to NUA (nuaLine5b). Lines 2(c) and 2(g) have no facts.
@@ -163,8 +163,9 @@ function k1Line5b(info: Form8960FilingInfo): Part {
 }
 
 /*
- * The parts together, and with any of them, or an amount on line 5c, the worksheet's
- * lines 2(h) and 2(i): blank while an answer is missing, or when nothing is taken out.
+ * The parts together, and with any of them, an amount on line 5c or a stated line 2(h),
+ * the worksheet's lines 2(h) and 2(i): blank while an answer is missing, or when nothing
+ * is taken out.
  */
 function excludedSales(
   form: FormAccessor<Form8960>,
@@ -177,7 +178,8 @@ function excludedSales(
   if (gap) return gap as Unsupported;
   const excluded = parts.flatMap((part) => (Array.isArray(part) ? part : []));
   const line5c = numberOrBlank(form["0.line.5c"]) ?? 0;
-  if (excluded.length === 0 && line5c === 0) return undefined;
+  const isStated = info.capitalLossCarriedIn === true && info.excludedLossCarriedIn !== undefined;
+  if (excluded.length === 0 && line5c === 0 && !isStated) return undefined;
   const line2h = excludedLossCarriedIn(info);
   if (line2h === "waiting") return undefined;
   if (typeof line2h === "object") return line2h;

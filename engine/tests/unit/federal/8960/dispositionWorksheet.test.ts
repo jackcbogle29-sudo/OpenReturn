@@ -106,6 +106,15 @@ describe("Form 8960 lines 5a to 5d after the sale of a business the owner worked
     expect(lineOf(run, "5d")).toBe(line5d);
   });
 
+  /* Stock gain 100,000 less 20,000 carried in: only 5,000 of that loss was an investment's. */
+  it("takes a stated line 2(h) with nothing sold from a business this year", () => {
+    const facts = [stated(KEYS.excludedLossCarriedIn, 15000), carriedIn(20000)];
+    const run = evaluate(stock(100000), facts);
+    expect(lineOf(run, "5a")).toBe(80000);
+    expect(lineOf(run, "5b")).toBe(15000);
+    expect(lineOf(run, "5d")).toBe(95000);
+  });
+
   /*
    * A section 1231 loss of 50,000 in a business she works in and a gain of 80,000 in one
    * she does not: 30,000 on Schedule D line 11, and with 100,000 of her own loss line 16 is
