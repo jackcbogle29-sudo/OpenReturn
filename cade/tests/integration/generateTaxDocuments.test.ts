@@ -3,7 +3,6 @@
  * return the engine figured, and one it could not, with nothing left to ask.
  */
 
-import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFPage } from "@cantoo/pdf-lib";
 import { RequestContext } from "@mastra/core/request-context";
 import { evaluateScenario } from "@openreturn/engine";
 import { isK1FactKey, type SCorporationK1FactValue } from "@openreturn/engine/facts";
@@ -16,6 +15,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { givenUp, ITEMIZE_KEY } from "../../src/mastra/deductions/closing";
 import type { CadeRequestContext } from "../../src/mastra/server/requestContext";
 import { withEveryAnswer } from "./everyReturnFixtures";
+import { stampedPages } from "./stampedPages";
 
 /* Set before the db modules load: they read the paths when they first open. */
 const dir = mkdtempSync(path.join(tmpdir(), "openreturn-documents-test-"));
@@ -107,19 +107,6 @@ async function lanWithRoyalty(): Promise<Scenario> {
   };
 }
 
-/* pdf-lib draws a text as the hex of its bytes. */
-const STAMP = Buffer.from("UNFINISHED DRAFT. NOT FOR FILING.").toString("hex").toUpperCase();
-
-/* True when a content stream of the page draws the stamp. */
-function isStamped(page: PDFPage): boolean {
-  const contents = page.node.normalizedEntries().Contents?.asArray() ?? [];
-  return contents.some((ref) => {
-    const stream = page.doc.context.lookup(ref);
-    if (!(stream instanceof PDFRawStream)) return false;
-    return Buffer.from(decodePDFRawStream(stream).decode()).includes(STAMP);
-  });
-}
-
 const NOTHING_TO_ASK = { pendingDecisions: [], pendingFacts: [], pendingAssumptions: [] };
 
 describe("a return the engine could not figure", () => {
@@ -167,8 +154,9 @@ describe("a return the engine could not figure", () => {
       expect(draft.filename).toMatch(/ — 2025 \(unfinished\)$/);
       expect(draft.metadata).toMatchObject({ unfinished: true });
       if (draft.mimeType !== "application/pdf") continue;
-      const pdf = await PDFDocument.load(await readBlob(draft.storagePath));
-      expect(pdf.getPages().every(isStamped), draft.filename).toBe(true);
+      expect(await stampedPages(await readBlob(draft.storagePath)), draft.filename).not.toContain(
+        false,
+      );
     }
   });
 });

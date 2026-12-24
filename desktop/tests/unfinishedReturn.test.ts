@@ -2,11 +2,11 @@
  * A return with every answer in that the engine could not figure: Home, Overview and the
  * inspector must not show it as ready for review, and a PDF filled from it says so.
  */
-import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFPage } from "@cantoo/pdf-lib";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { withEveryAnswer } from "../../cade/tests/integration/everyReturnFixtures";
+import { stampedPages } from "../../cade/tests/integration/stampedPages";
 import { loadScenario } from "../../engine/tests/scenarios/index";
 import { draftFilename } from "../src/core/draftStatus";
 import { handleEngineRequest } from "../src/engine/engine.worker";
@@ -29,20 +29,8 @@ async function summaryOf(name: string, without: (key: string) => boolean = () =>
   return response.summary;
 }
 
-/* pdf-lib draws a text as the hex of its bytes. */
-const STAMP = Buffer.from("UNFINISHED DRAFT. NOT FOR FILING.").toString("hex").toUpperCase();
-
-function isStamped(page: PDFPage): boolean {
-  const contents = page.node.normalizedEntries().Contents?.asArray() ?? [];
-  return contents.some((ref) => {
-    const stream = page.doc.context.lookup(ref);
-    if (!(stream instanceof PDFRawStream)) return false;
-    return Buffer.from(decodePDFRawStream(stream).decode()).includes(STAMP);
-  });
-}
-
 /* Whether each page of Form 1040, filled from the return evaluated last, has the stamp. */
-async function stampedPages(): Promise<boolean[]> {
+async function stampedPagesOf1040(): Promise<boolean[]> {
   const response = await handleEngineRequest({
     id: 2,
     type: "renderForm",
@@ -50,7 +38,7 @@ async function stampedPages(): Promise<boolean[]> {
     blankPdfBytes: new Uint8Array(readFileSync(BLANK_1040)),
   });
   if (!response.ok || response.type !== "renderForm") throw new Error("render failed");
-  return (await PDFDocument.load(response.pdfBytes)).getPages().map(isStamped);
+  return stampedPages(response.pdfBytes);
 }
 
 describe("a return the engine could not figure", () => {
@@ -64,7 +52,7 @@ describe("a return the engine could not figure", () => {
     });
     expect(returnStatus(summary)).toBe("Unfinished");
     expect(draftFilename(summary, "form-1040")).toBe("2025-form-1040-unfinished.pdf");
-    expect(await stampedPages()).toEqual([true, true]);
+    expect(await stampedPagesOf1040()).toEqual([true, true]);
   }, 30_000);
 });
 
@@ -74,7 +62,7 @@ describe("other returns", () => {
     expect(summary.notHandled).toEqual([]);
     expect(returnStatus(summary)).toBe("Ready for review");
     expect(draftFilename(summary, "form-1040")).toBe("2025-form-1040.pdf");
-    expect(await stampedPages()).toEqual([false, false]);
+    expect(await stampedPagesOf1040()).toEqual([false, false]);
   }, 30_000);
 
   it("are in progress while an answer is missing, and before the first calculation", async () => {
