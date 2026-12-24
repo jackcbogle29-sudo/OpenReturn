@@ -19,6 +19,7 @@ import {
   makeSelfEmployedHealthPlanFactKey,
   makeTaxNotCreditableKey,
   NET_INVESTMENT_INCOME_KEYS,
+  RENTAL_KEYS,
   scheduleK3Of,
   SECTION_1231_KEYS,
   SECTION_1256_CARRYBACK_KEY,
@@ -270,6 +271,17 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => foreignTax(k1).length > 0,
     "How much of the foreign tax on this K-1 is not allowed for the credit? 0 if all of it is allowed.",
     { counts: foreignTax },
+  ),
+  /* Schedule E lines A and B are about its Part I, where a K-1's royalties are (irs-1040se-inst-2025::sec::line-a::b01). */
+  ofReturn(
+    RENTAL_KEYS.paymentsRequire1099,
+    (k1) => has(k1, "royalties"),
+    "Schedule E asks this of everybody with royalties. In 2025, did you yourself pay someone $600 or more for a service or for rent, so that you had to send them a Form 1099? If you have no rental property or business of your own, the answer is no.",
+  ),
+  ofReturn(
+    RENTAL_KEYS.filedRequired1099s,
+    (k1) => has(k1, "royalties"),
+    "Did you send all of the Forms 1099 that you had to send for 2025, or will you?",
   ),
   ofReturn(
     SECTION_1231_KEYS.nonrecapturedLosses,

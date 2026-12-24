@@ -32,6 +32,7 @@ import {
   placeOf,
   type CountedAnswer,
   type Counts,
+  type HeldK1,
   type K1Case,
   type QuestionRule,
 } from "./rule.js";
@@ -299,7 +300,7 @@ export const CALIFORNIA_CARRIED_LOSS_RULE: QuestionRule = {
  * California's own minimum tax (Schedule P (540) and (540NR) Part I; state/ca/schedule-p/k1Adjustments.ts):
  * a line of the whole return, so each one is asked once with the total of every K-1.
  */
-const ofAmtLine = (line: CaAmtAdjustmentName, text: string): QuestionRule => {
+const ofAmtLine = (line: CaAmtAdjustmentName, text: QuestionRule["text"]): QuestionRule => {
   const counts: Counts = ({ entity }) =>
     amountsOf(entity.items.filter((item) => californiaAmtLine(entity, item) === line));
   return {
@@ -314,11 +315,22 @@ const ofAmtLine = (line: CaAmtAdjustmentName, text: string): QuestionRule => {
   };
 };
 
+/* A fund that trades is not passive, whoever works in it (k1Holding.ts businessIsPassive). */
+const trades = ({ holding }: HeldK1) => holding.tradesFinancialInstruments === true;
+const WITH_TRADERS = " and every fund that trades";
+const WITHOUT_TRADERS = ", but no fund that trades";
+
 /* ca-540-sched-p-inst-2025::sec::g-alternative-minimum-taxable-income-amti-exclusion::b01 to ::b04. */
-const ofBusinesses = (line: CaAmtAdjustmentName, places: string, which: string) =>
+const ofBusinesses = (
+  line: CaAmtAdjustmentName,
+  places: string,
+  which: string,
+  whenOneTrades = "",
+) =>
   ofAmtLine(
     line,
-    `California has a minimum tax of its own, and an owner of small businesses leaves this part out. Is your share of the 2025 sales of all your businesses, with every partnership and S corporation, under $1 million in total? Then the answer is 0. If not, what does column (d) of the California Schedule K-1 say on ${places}? Give the total for ${which}, with any such amount of your own; a blank is 0.`,
+    ({ onReturn }) =>
+      `California has a minimum tax of its own, and an owner of small businesses leaves this part out. Is your share of the 2025 sales of all your businesses, with every partnership and S corporation, under $1 million in total? Then the answer is 0. If not, what does column (d) of the California Schedule K-1 say on ${places}? Give the total for ${which}${onReturn.some(trades) ? whenOneTrades : ""}, with any such amount of your own; a blank is 0.`,
   );
 
 export const CALIFORNIA_AMT_RULES: ReadonlyArray<QuestionRule> = [
@@ -330,6 +342,7 @@ export const CALIFORNIA_AMT_RULES: ReadonlyArray<QuestionRule> = [
     "postDepreciation",
     "line 17a (Form 565 or 568) or line 15a (Form 100S)",
     "every business you work in",
+    WITH_TRADERS,
   ),
   ofBusinesses(
     "adjustedGainOrLoss",
@@ -340,10 +353,12 @@ export const CALIFORNIA_AMT_RULES: ReadonlyArray<QuestionRule> = [
     "depletion",
     "line 17c (Form 565 or 568) or line 15c (Form 100S)",
     "every business you work in",
+    WITH_TRADERS,
   ),
   ofBusinesses(
     "passiveActivities",
     "lines 17a and 17c (Form 565 or 568) or lines 15a and 15c (Form 100S)",
     "every business you do not work in",
+    WITHOUT_TRADERS,
   ),
 ];

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_LOSS_LIMIT_KEYS,
+  CA_AMT_ADJUSTMENT_KEYS,
   CA_BUSINESS_LOSS_LIMIT_KEYS,
   makeK1HoldingFactKey,
+  RENTAL_KEYS,
   type K1Box,
   type K1HoldingFactValue,
 } from "../../src/facts";
@@ -23,6 +25,12 @@ const FUND: K1Box[] = [
 ];
 const LIMITED = { partnerType: "limited" };
 const RENTAL = k1Fact("rental", "1065", [{ box: "2", amount: -50000 }], LIMITED);
+
+const answers = (id: string, value: K1HoldingFactValue): FactRow => ({
+  key: makeK1HoldingFactKey(id),
+  category: "k1",
+  value,
+});
 
 /* The K-1s that were asked for this field, each once. */
 async function askedFor(field: string, k1s: FactRow[], owner: Owner = {}, on: Return = {}) {
@@ -130,10 +138,8 @@ describe("a gain that makes room for a business loss above the yearly limit", ()
 
   /* The K-1 of a business the owner works in answers for itself first. */
   it("asks for the total once no K-1's own answer can give it", () => {
-    const holding = (id: string, value: K1HoldingFactValue): FactRow => ({
-      key: makeK1HoldingFactKey(id),
-      category: "k1",
-      value: {
+    const holding = (id: string, value: K1HoldingFactValue) =>
+      answers(id, {
         owner: "taxpayer",
         allInvestmentAtRisk: true,
         capitalContributions: 0,
@@ -142,8 +148,7 @@ describe("a gain that makes room for a business loss above the yearly limit", ()
         newLoans: 0,
         carriedLosses: {},
         ...value,
-      },
-    });
+      });
     const openWith = (goodwill: K1HoldingFactValue) => {
       const facts = [
         ...own,
@@ -193,5 +198,39 @@ describe("a gain that makes room for a business loss above the yearly limit", ()
     expect(await asked([k1, carried])).toContain(
       CA_BUSINESS_LOSS_LIMIT_KEYS.priorYearAdjustmentsIncluded,
     );
+  });
+});
+
+describe("what the lines of other forms ask about a fund", () => {
+  /* A trading fund's codes A and C are not a passive activity's: lines 8 and 13b, not line 11. */
+  it("counts a trading fund with the businesses the owner works in, for California's minimum tax", () => {
+    const textWhen = (trades: boolean, line: "postDepreciation" | "passiveActivities") => {
+      const facts = [
+        ...own,
+        k1Fact("fund", "1065", [{ box: "17", code: "A", amount: 60 }], LIMITED),
+        answers("fund", { tradesFinancialInstruments: trades, materiallyParticipated: false }),
+      ];
+      const { filingInfo } = read({ facts, decisions: decisionsOf({ california: true }) });
+      /* Schedule P waits for its lines on a return that files it. */
+      const pendingFacts = [CA_AMT_ADJUSTMENT_KEYS[line]];
+      const open = k1OpenQuestions({ filingInfo, facts, pendingFacts });
+      return open
+        .flatMap(({ questions }) => questions)
+        .find(({ factKey }) => factKey === pendingFacts[0])?.question;
+    };
+    expect(textWhen(true, "postDepreciation")).toContain(
+      "every business you work in and every fund that trades, with",
+    );
+    expect(textWhen(false, "passiveActivities")).toContain(
+      "every business you do not work in, with",
+    );
+  });
+
+  it("asks Schedule E line A for royalties alone", async () => {
+    const royalties = k1Fact("fund", "1065", [{ box: "7", amount: 4000 }], LIMITED);
+    const { waits, asked } = await settle([royalties], {}, {});
+    expect(waits).toEqual([]);
+    const keys = asked.map(({ fields }) => fields.split(" ")[0]);
+    expect(keys).toContain(RENTAL_KEYS.paymentsRequire1099);
   });
 });
