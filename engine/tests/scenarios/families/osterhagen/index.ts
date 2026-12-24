@@ -144,10 +144,11 @@ export const osterhagen = defineFamily(
         },
         { to: "spouse", quality: "fuzzy" },
       ),
+      /* A three-year certificate at 3.5%, bought in the fall of 2023: the interest stays in it. */
       source(
         "1099-int",
         "first-prairie",
-        { lastYear: { box1: 1186.24 }, thisYear: { box1: 902.17 } },
+        { lastYear: { box1: 871.66 }, thisYear: { box1: 902.17 } },
         { to: "joint", printedAs: { lastYear: "FIRST PRAIRIE BANK, N.A." } },
       ),
     ],
@@ -214,20 +215,20 @@ export const osterhagen = defineFamily(
     lastYear: {
       form1040: {
         line1z: 84_809,
-        line2b: 1186,
+        line2b: 872,
         line5b: 37_680,
         line8: 54_091,
-        line9: 177_766,
-        line11: 177_766,
+        line9: 177_452,
+        line11: 177_452,
         line12: 29_200,
-        line15: 148_566,
-        line16: 22_791,
-        line20: 2000,
-        line22: 20_791,
-        line24: 20_791,
+        line15: 148_252,
+        line16: 22_721,
+        line20: 1200,
+        line22: 21_521,
+        line24: 21_521,
         line25d: 9457,
         line26: 10_000,
-        line37: 1334,
+        line37: 2064,
       },
       /*
        * The royalties: 25,874 + 18,323 + 1,976. The grass at $9.00 an acre: 5,760
@@ -236,8 +237,8 @@ export const osterhagen = defineFamily(
        * less 640 of fertilizer, 205 of insurance and 298 of tax.
        */
       schedule1: { line5: 54_091, line10: 54_091 },
-      /* A heat pump of June 2024: 30% of the cost, and $2,000 at most (Form 5695). */
-      schedule3: { line8: 2000 },
+      /* Insulation blown into the attic in October 2024: 30% of $4,310, and $1,200 at most (Form 5695). */
+      schedule3: { line8: 1200 },
       /* Schedule E, Part I. The wheat farm is on Form 4835, whose name the app does not keep. */
       rentals: [
         royalty2024(MOCKERNUT),
