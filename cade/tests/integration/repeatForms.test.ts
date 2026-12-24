@@ -703,12 +703,13 @@ describe("one form read under two ids", () => {
   });
 });
 
-it("a Form 1098 after a stated 0 is the first form", async () => {
+it.each([undefined, true])("a Form 1098 after a stated 0 is the first form", async (corrects) => {
   const filing = await newFiling();
   await record(filing, "mortgage", { "mortgage.interest_form_1098": 0 });
   await sleep(2);
   expect(
-    (await call(filing, "ingest-1098", { lenderName: "River Mortgage", box1: 12000 })).note,
+    (await call(filing, "ingest-1098", { lenderName: "River Mortgage", box1: 12000, corrects }))
+      .note,
   ).toBeUndefined();
   expect((await factsOf(filing))["mortgage.interest_form_1098"]).toBe(12000);
 });

@@ -74,6 +74,9 @@ const asText = (value: unknown): string =>
 
 const sameValue = (left: unknown, right: unknown): boolean => asText(left) === asText(right);
 
+/* A stated 0 ("no mortgage interest") is an answer, not a form. */
+const isForm = (row: TaxFactRow): boolean => row.value !== 0;
+
 /* "box1, box2": the fields that differ. Names only: a value can hold an SSN. */
 function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string {
   const given = document.facts.find((fact) => fact.key === recorded.key)?.value;
@@ -91,7 +94,7 @@ function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string
 async function throwIfUnderAnotherId(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
   const [{ category, key }] = document.facts;
   const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
-  const onFile = [...new Set(rows.map((row) => row.key))].filter(
+  const onFile = [...new Set(rows.filter(isForm).map((row) => row.key))].filter(
     (each) => each.split(".")[0] === key.split(".")[0],
   );
   if (onFile.length === 0) return;
@@ -173,10 +176,7 @@ export async function recordDocument(
 ): Promise<{ note?: string; factsWritten: number }> {
   const keys = document.facts.map((fact) => fact.key);
   const { facts, note } = await recordPlannedFacts(ctx.scope, async () => {
-    /* A stated 0 ("no mortgage interest") is an answer, not a form. */
-    const recorded = (await listFactsByKeys(ctx.scope, ctx.year, keys)).filter(
-      (row) => row.value !== 0,
-    );
+    const recorded = (await listFactsByKeys(ctx.scope, ctx.year, keys)).filter(isForm);
     if (document.corrects && recorded.length === 0) await throwIfUnderAnotherId(ctx, document);
     if (!document.corrects && !holds(recorded, document.facts[0])) {
       await throwIfOnFile(ctx, document);
