@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A single mother in Fresno who stocks shelves on weekday mornings and works the grill of a lunch counter on weekends. Her daughter of 4 goes to preschool, and a Covered California plan costs her almost nothing. The year before, a shop that closed left her on unemployment benefits for six weeks. She filed early for the refund that pays for the winter, and the lunch counter, whose owner does the payroll at the kitchen table, has not sent its W-2.
+A single mother in Fresno who stocks shelves on weekday mornings and works the grill of a lunch counter on weekends. Her daughter of 4 goes to preschool, and a Covered California plan costs her almost nothing. The year before, a shop that closed left her on unemployment benefits for six weeks. She wants to file early, for the refund that pays for the winter, but the lunch counter, whose owner does the payroll at the kitchen table, has not sent its W-2.
 
 ## 2025 documents
 
