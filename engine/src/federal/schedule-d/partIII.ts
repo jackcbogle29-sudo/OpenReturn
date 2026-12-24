@@ -10,8 +10,8 @@ import { atLeast, numberOrBlank, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { form4797Files, scheduleDLine19FromForm4797 } from "../4797/receivers.js";
 import { destinationTotal } from "../6252/totals.js";
-import type { PassThroughEntity } from "../passThrough/items.js";
-import { receivedAmounts, type Receipt } from "../passThrough/receipts.js";
+import { receivedAmounts, type Receipt, type ReceivedItem } from "../passThrough/receipts.js";
+import { isOfBusinessAssets } from "../passThrough/unrecaptured1250.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { linesOneThroughFour, rate28GainWorksheet, type Rate28GainLines } from "./rate28Gain.js";
 import { homeDepreciationGap } from "./saleDocuments.js";
@@ -51,11 +51,11 @@ export function bothGains(form: Form): boolean | undefined {
 /* A K-1 receipt's total, or the state that holds the line. */
 function k1Total(
   receipt: Receipt | undefined,
-  pick: (entity: PassThroughEntity) => boolean = () => true,
+  pick: (received: ReceivedItem) => boolean = () => true,
 ) {
   if (receipt?.kind === "unsupported") return { state: gapState(receipt.reason) };
   if (receipt?.kind === "waiting") return { state: WAITS };
-  const amounts = receivedAmounts(receipt).filter(({ entity }) => pick(entity));
+  const amounts = receivedAmounts(receipt).filter(pick);
   return { amount: sum(...amounts.map(({ item }) => item.amount)) };
 }
 
@@ -166,30 +166,6 @@ function qefCategory(info: ScheduleDFilingInfo, category: "rate28" | "unrecaptur
     : totals.amounts.capitalGainUnrecaptured1250;
 }
 
-/*
- * A K-1's unrecaptured section 1250 gain from the entity's business assets, for
- * worksheet line 5. A trust's is on line 11.
- *
- * DECISION (2026-12-23, by the author, schedule-d-4): line 5 takes it only from a K-1
- * that has a section 1231 amount (box 10, or box 9 of an S corporation's); from any
- * other K-1 it goes on line 11.
- * - Text A: "If the partnership reports only unrecaptured section 1250 gain from the
- *   sale or exchange of its business assets, it'll enter a dollar amount in box 9c"
- *   (irs-1065k1-inst-2025::sec::box-9c-unrecaptured-section-1250-gain::b01), and that
- *   is line 5.
- * - Text B: gain "from the sale or exchange of an interest in a partnership" is on
- *   line 10 and gain "from an estate, trust, regulated investment company (RIC), or
- *   real estate investment trust (REIT) on line 11" (the same block). Both count
- *   without a Form 4797; line 5 is skipped with no "gain on Form 4797, line 7"
- *   (irs-1040sd-inst-2025::sec::unrecaptured-section-1250-gain-worksheet-line-19::b01).
- * A gain on business assets is a section 1231 gain, so a K-1 with none has its box 9c
- * gain inside box 9a. Line 13 adds lines 10, 11 and 12 alike, so which one takes it
- * changes no tax.
- */
-const isOfBusinessAssets = ({ form, items }: PassThroughEntity) =>
-  form !== "1041" &&
-  items.some(({ type, amount }) => type === "net_section_1231_gain" && amount !== 0);
-
 /* Line 19's gaps and waits from the sources the worksheet reads, before it is figured. */
 function line19Hold(form: Form, info: ScheduleDFilingInfo): WorksheetState | undefined {
   const rate28 = rate28Lines(form, info).state;
@@ -235,7 +211,7 @@ export function line19State(form: Form, info: ScheduleDFilingInfo): WorksheetSta
     installmentNotInPartI: destinationTotal(totals?.worksheetLine12),
     installmentWaits: worksheet.some((line) => line?.waits === true),
     partnershipOrSCorporation: roundDollars(k1Total(unrecaptured, isOfBusinessAssets).amount ?? 0),
-    otherK1s: k1Total(unrecaptured, (entity) => !isOfBusinessAssets(entity)).amount,
+    otherK1s: k1Total(unrecaptured, (received) => !isOfBusinessAssets(received)).amount,
     rate28Gain: rate28 === undefined ? 0 : linesOneThroughFour(rate28),
   });
   if (typeof amount === "object") return { kind: "gap", gap: amount };

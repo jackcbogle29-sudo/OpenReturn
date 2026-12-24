@@ -30,6 +30,9 @@ export type PartnershipK1Form = "1065" | "8865";
  *   with more than one activity: a statement "will identify the section 1231
  *   gain (loss) from each activity"
  *   (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01);
+ * - an unrecaptured section 1250 gain (Form 1065 box 9c, Form 1120-S box 8c) with
+ *   more than one source: a statement "shows the amount for each type"
+ *   (irs-1065k1-inst-2025::sec::box-9c-unrecaptured-section-1250-gain::b01);
  * - a trust's box 11 code B: "The fiduciary will provide you with a statement
  *   of allowable deductions" (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01).
  *
@@ -43,7 +46,8 @@ export type PartnershipK1Form = "1065" | "8865";
  * - section_1256: a net gain or loss from section 1256 contracts;
  * - business, rental_real_estate, other_rental: an amount of the same activity
  *   as the K-1's ordinary business income, net rental real estate income or
- *   other net rental income (boxes 1, 2 and 3);
+ *   other net rental income (boxes 1, 2 and 3); of box 9c, the gain on the entity's
+ *   own property;
  * - investment_interest: interest on debt that carries investments;
  * - listed_itemized: an expense that Schedule A line 16 lists, such as bond
  *   premium (irs-1040sa-inst-2025::sec::other-itemized-deductions-2::b01);
@@ -53,7 +57,8 @@ export type PartnershipK1Form = "1065" | "8865";
  *   home_mortgage_interest: an itemized deduction of its own Schedule A line;
  * - information: the statement says the amount is also in another box, or is
  *   not an amount of income or deduction;
- * - other: the statement names something else.
+ * - other: the statement names something else; of box 9c, a gain from an interest in
+ *   another partnership, an estate, a trust, a mutual fund or a REIT.
  * A form takes a kind only where its rule names the box and the kind; every
  * other pair is a gap, as "other" is, and never dropped.
  */

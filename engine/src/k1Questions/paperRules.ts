@@ -14,6 +14,7 @@ import { isSection1231, section1231KindMissing } from "../federal/passThrough/ac
 import type { PassThroughItem } from "../federal/passThrough/items.js";
 import { roleOf, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { amountMissing } from "../federal/passThrough/openFacts.js";
+import { unrecaptured1250Unplaced } from "../federal/passThrough/unrecaptured1250.js";
 import { formatDollars, sum } from "../money.js";
 import {
   entityWord,
@@ -60,9 +61,16 @@ const isUnnamed = (k1: K1Case, item: PassThroughItem) => unnamed(k1).includes(it
 export const amountsUnread = ({ entity }: K1Case) =>
   entity.items.filter((item) => item.amount === undefined);
 
+const unplaced1250 = ({ entity }: K1Case) => unrecaptured1250Unplaced(entity);
+
 /* The boxes printed STMT whose line needs an amount, apart from the ones above: their lines come with amounts. */
 const withoutAmount = (k1: K1Case) =>
-  k1.entity.items.filter((item) => amountMissing(k1.entity.form, item) && !isUnnamed(k1, item));
+  k1.entity.items.filter(
+    (item) =>
+      amountMissing(k1.entity.form, item) &&
+      !isUnnamed(k1, item) &&
+      !unplaced1250(k1).includes(item),
+  );
 
 /* An S corporation's box 16 printed STMT: Form 7203 waits for the amount (basisAnswers.ts). */
 const basisWithoutAmount = (k1: K1Case) =>
@@ -165,6 +173,13 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => unplacedPropertyGain(k1).length > 0,
     (k1) =>
       `The amount in ${places(unplacedPropertyGain(k1))} is from selling property. Which activity does the attached statement put it with: the business, the rental real estate, or the other rental?`,
+  ),
+  ofPaper(
+    ["boxes.kind"],
+    (k1) => unplaced1250(k1).length > 0,
+    (k1) =>
+      `The gain in ${places(unplaced1250(k1))}, unrecaptured section 1250 gain, is on buildings. How much of it does the attached statement say is from property that ${entityWord(k1)} itself sold? And how much from an interest in another partnership, or from an estate, a trust, a mutual fund or a REIT? If no statement came with the K-1, it is all from ${entityWord(k1)}'s own property.`,
+    { always: true },
   ),
   ofPaper(
     ["section199A"],

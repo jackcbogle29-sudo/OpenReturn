@@ -36,18 +36,18 @@ type PartShape<T> = {
   [K in OwnFields<T>]-?: z.ZodType<K extends "scheduleK3" ? ScheduleK3Input | undefined : T[K]>;
 };
 
-const kindDescription = `Only for a box that its statement explains, and copied from that statement, never worked out: Form 1065 box 11 codes A and ZZ, box 13 codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ, box 12 codes L and ZZ, box 17 code ZZ; Form 1041 box 11 code B and box 14 code ZZ; and the section 1231 gain (1065 box 10, 1120-S box 9) of a K-1 that also has two of business, rental real estate and other rental income, or none of the three. Leave it out while the statement is missing, and ask for the statement. The kinds:
+const kindDescription = `Only for a box that its statement explains, and copied from that statement, never worked out: Form 1065 box 11 codes A and ZZ, box 13 codes L and ZZ, box 20 codes AK and ZZ; Form 1120-S box 10 codes A and ZZ, box 12 codes L and ZZ, box 17 code ZZ; Form 1041 box 11 code B and box 14 code ZZ; the section 1231 gain (1065 box 10, 1120-S box 9) of a K-1 that also has two of business, rental real estate and other rental income, or none of the three; and the unrecaptured section 1250 gain (1065 box 9c, 1120-S box 8c) that a statement splits by source, one entry for each source. Leave it out while the statement is missing, and ask for the statement. The kinds:
 - trading: gain, loss, income or expense of the entity's own business of trading securities or commodities, a mark-to-market (section 475) gain included. For box 20 only when the statement says that the amount is not in box 1 or box 11 already
 - ordinary_portfolio: ordinary income from investments that is not interest, a dividend, a royalty or a capital gain
 - short_term_gain, long_term_gain: a capital gain or loss
 - section_1256: gain or loss from section 1256 contracts
-- business, rental_real_estate, other_rental: part of the same activity as box 1, box 2 or box 3
+- business, rental_real_estate, other_rental: part of the same activity as box 1, box 2 or box 3. For an unrecaptured section 1250 gain: from property that the entity itself sold
 - investment_interest: interest on money borrowed to hold investments
 - listed_itemized: an expense Schedule A line 16 lists, such as amortizable bond premium
 - not_deductible: an investment expense with no deduction in 2025, such as management or advisory fees passed to an investor
 - state_income_tax, real_estate_tax, personal_property_tax, home_mortgage_interest: Form 1041 box 11 code B only
 - information: the statement says the amount is already in another box, or that it is not income or a deduction for this return
-- other: the statement names something else`;
+- other: the statement names something else. For an unrecaptured section 1250 gain: from an interest in another partnership, an estate, a trust, a mutual fund or a REIT`;
 
 const box: { [K in keyof K1Box]-?: z.ZodType<K1Box[K]> } = {
   box: z.string().describe("The box as printed, without the word Box: '1', '4a', '8a', '17'"),
