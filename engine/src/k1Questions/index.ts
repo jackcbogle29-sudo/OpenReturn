@@ -35,7 +35,7 @@ import {
 } from "./californiaRules.js";
 import { OWNER_RULES } from "./ownerRules.js";
 import { amountsUnread, PAPER_RULES, statementTotal } from "./paperRules.js";
-import { k1GapReasons, reasonsAbout } from "./partGaps.js";
+import { k1GapReasons } from "./partGaps.js";
 import { RETURN_RULES } from "./returnRules.js";
 import {
   atRiskKeyOf,
@@ -191,7 +191,7 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     askedOnce.add(text);
     return isNew;
   };
-  const gaps = k1GapReasons(inputs.forms ?? new Map(), entities);
+  const gapsAbout = k1GapReasons(inputs.forms ?? new Map(), entities, facts);
   const onReturn = routeEntities(entities, limits).map((routed) => ({
     entityId: k1EntityIdOf(routed.entity.key) ?? routed.entity.key,
     entityName: routed.entity.name,
@@ -200,8 +200,7 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
       once,
     ),
     notHandled: reasonsOf(routed),
-    partsNotHandled:
-      routed.kind === "unsupported" ? [] : reasonsAbout(gaps, routed.entity, entities),
+    partsNotHandled: routed.kind === "unsupported" ? [] : gapsAbout(routed.entity),
   }));
   return [...onReturn, ...offReturn(inputs, entities)].filter(
     ({ questions, notHandled, partsNotHandled }) =>

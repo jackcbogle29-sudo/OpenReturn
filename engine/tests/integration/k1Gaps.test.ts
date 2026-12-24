@@ -4,13 +4,18 @@ import { evaluateScenario, pendingInputs } from "../../src";
 import {
   CA_AMT_ADJUSTMENT_KEYS,
   CA_PAYMENT_KEYS,
+  INVESTMENT_INTEREST_KEYS,
+  makeCaPteElectiveCreditFactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   makeSCorporationK1FactKey,
+  makeSection1256ContractFactKey,
   makeTrustK1FactKey,
   MORTGAGE_KEYS,
   NET_INVESTMENT_INCOME_KEYS,
+  PRIOR_YEAR_KEYS,
   SECTION_1231_KEYS,
+  SECTION_1256_CARRYBACK_KEY,
   STATE_INCOME_TAX_KEYS,
   type K1Box,
 } from "../../src/facts";
@@ -25,7 +30,8 @@ import { matScenario } from "../scenarios/synthetic/mat";
 /*
  * No K-1 leaves a tax blank in silence: a blank total tax has its reason, or
  * its open question, in what the K-1 questions return. Each box and code of the
- * K-1s is on the return of a Californian who itemizes.
+ * K-1s is on the return of a Californian who itemizes, and the boxes that reach a
+ * form with gaps of its own on returns where such a gap comes up.
  */
 
 const { row } = scenarioHarness(matScenario);
@@ -41,11 +47,22 @@ const own = matScenario.facts
 const SCOPE = {
   "decisions.itemize_vs_standard": "itemized",
   "decisions.scope.must_file_ca_540": true,
+  "decisions.scope.must_file_540nr": false,
   "decisions.scope.ca_residency": "full_year",
 };
-const decisions = [
-  ...matScenario.decisions.filter(({ decisionKey }) => !(decisionKey in SCOPE)),
-  ...Object.entries(SCOPE).map(([key, decision]) =>
+/* A couple in Texas with income from California: Form 540NR. */
+const NONRESIDENT = {
+  ...SCOPE,
+  "decisions.itemize_vs_standard": "standard",
+  "decisions.scope.must_file_ca_540": false,
+  "decisions.scope.must_file_540nr": true,
+  "decisions.scope.ca_residency": "non_resident",
+};
+type Scope = typeof SCOPE;
+
+const decisionsFor = (scope: Scope) => [
+  ...matScenario.decisions.filter(({ decisionKey }) => !(decisionKey in scope)),
+  ...Object.entries(scope).map(([key, decision]) =>
     decisionRow({
       userId: matScenario.userId,
       taxYear: matScenario.taxYear,
@@ -57,7 +74,7 @@ const decisions = [
 ];
 
 /* The return with these facts added. */
-const evaluate = (facts: TaxFactRow[]) =>
+const evaluate = (facts: TaxFactRow[], scope: Scope = SCOPE) =>
   evaluateScenario({
     filing: { id: "k1-gaps", taxYear: matScenario.taxYear },
     facts: [
@@ -65,17 +82,18 @@ const evaluate = (facts: TaxFactRow[]) =>
       ...ANSWERS.map(([category, key, value]) => row(category, key, value)),
       ...facts,
     ],
-    decisions,
+    decisions: decisionsFor(scope),
     authEmail: null,
   });
 
-const totalsOf = ({ forms }: ReturnType<typeof evaluate>) =>
-  TOTALS.map((id) => ({
+const totalsOf = ({ forms }: ReturnType<typeof evaluate>, scope: Scope = SCOPE) =>
+  [
+    "form-1040.line.24",
+    scope === SCOPE ? "form-540.line.64_total_tax" : "form-540nr.2.line.74_total_tax",
+  ].map((id) => ({
     id,
     line: forms.get(id.split(".")[0])?.fields.find((each) => each.fieldId === id)?.result,
   }));
-
-const TOTALS = ["form-1040.line.24", "form-540.line.64_total_tax"];
 
 const ANSWERS: Array<[category: string, key: string, value: unknown]> = [
   ["medical", "medical.expenses_total", 0],
@@ -117,16 +135,32 @@ const FORMS = {
 
 const NAME = "Ash Hollow";
 
+/* What else is on the return: more boxes, the owner's own answers, other facts. */
+interface Return {
+  boxes?: K1Box[];
+  k1?: object;
+  holding?: object;
+  facts?: typeof ANSWERS;
+  scope?: Scope;
+}
+
 /* The return with one K-1 whose owner has answered everything, and what is still open. */
-function withK1(form: keyof typeof FORMS, box: K1Box, more: object = {}) {
+function withK1(form: keyof typeof FORMS, box: K1Box, on: Return = {}) {
   const { keyOf, interest, header, works } = FORMS[form];
-  const boxes = [box, { box: interest, amount: 50 }];
-  const k1 = { form, entityName: NAME, entityEin: "00-0004101", boxes, ...header, ...more };
-  const holding = { ...QUIET, partialDisposal: undefined, materiallyParticipated: works };
-  const result = evaluate([
+  const boxes = [box, ...(on.boxes ?? []), { box: interest, amount: 50 }];
+  const k1 = { form, entityName: NAME, entityEin: "00-0004101", boxes, ...header, ...on.k1 };
+  const holding = {
+    ...QUIET,
+    partialDisposal: undefined,
+    materiallyParticipated: works,
+    ...on.holding,
+  };
+  const facts = [
     row("k1", keyOf("ash"), k1),
     row("k1", makeK1HoldingFactKey("ash"), holding),
-  ]);
+    ...(on.facts ?? []).map(([category, key, value]) => row(category, key, value)),
+  ];
+  const result = evaluate(facts, on.scope);
   const { pendingFacts } = pendingInputs(result);
   return { result, pendingFacts, open: k1OpenQuestions({ ...result, pendingFacts }) };
 }
@@ -138,7 +172,7 @@ function unnamedGaps(...k1: Parameters<typeof withK1>): string[] {
   const asked = open.some(({ questions }) =>
     questions.some(({ factKey }) => pendingFacts.includes(factKey)),
   );
-  return totalsOf(result).flatMap(({ id, line }) => {
+  return totalsOf(result, k1[2]?.scope).flatMap(({ id, line }) => {
     if (line?.ok) return [];
     if (line === undefined) return [`${id}: no line`];
     const reason = line.behindGap?.reason ?? (line.unsupported ? line.reason : undefined);
@@ -168,14 +202,16 @@ describe("a total tax that a K-1 leaves blank", () => {
   );
 
   const STATEMENT = {
-    section199A: {
-      qualifiedBusinessIncome: 1000,
-      w2Wages: 0,
-      qualifiedPropertyUbia: 0,
-      specifiedService: false,
+    k1: {
+      section199A: {
+        qualifiedBusinessIncome: 1000,
+        w2Wages: 0,
+        qualifiedPropertyUbia: 0,
+        specifiedService: false,
+      },
     },
   };
-  it.each<[string, keyof typeof FORMS, K1Box, object?]>([
+  it.each<[string, keyof typeof FORMS, K1Box, Return?]>([
     [
       "a trust's business income on the 199A statement",
       "1041",
@@ -194,8 +230,120 @@ describe("a total tax that a K-1 leaves blank", () => {
     ],
     ["an ordinary gain", "1065", { box: "11", code: "ZZ", kind: "other" }],
     ["a limited partner's rental loss", "1065", { box: "2", amount: -1000 }],
-  ])("has its reason for %s", { timeout: 60_000 }, (_name, form, box, more) => {
-    expect(unnamedGaps(form, { amount: 1000, ...box }, more)).toEqual([]);
+  ])("has its reason for %s", { timeout: 60_000 }, (_name, form, box, on) => {
+    expect(unnamedGaps(form, { amount: 1000, ...box }, on)).toEqual([]);
+  });
+
+  /* $5,500 of foreign income on Schedule K-3, and interest that Form 1116 apportions by assets. */
+  const FOREIGN: Return = {
+    holding: { debtBasisAtStart: 0, californiaCapitalGain: 0, californiaSection1231Gain: 0 },
+    k1: {
+      partnerType: "general",
+      scheduleK3Attached: true,
+      scheduleK3: {
+        foreignIncome: [
+          { country: "Japan", ordinaryDividends: 1500, qualifiedDividends: 4000, foreignTax: 650 },
+        ],
+        totalGrossIncome: 28000,
+        otherParts: false,
+      },
+    },
+    facts: [
+      ["other", PRIOR_YEAR_KEYS.foreignTaxCarryoverPassive, 0],
+      ["other", PRIOR_YEAR_KEYS.foreignLossAccounts, false],
+      ...[
+        INVESTMENT_INTEREST_KEYS.expensePaid,
+        INVESTMENT_INTEREST_KEYS.disallowedCarryover,
+        INVESTMENT_INTEREST_KEYS.electedQualifiedDividendsAndGain,
+        INVESTMENT_INTEREST_KEYS.investmentExpenses,
+        INVESTMENT_INTEREST_KEYS.caDisallowedCarryover,
+      ].map((key): (typeof ANSWERS)[number] => ["deductions", key, 0]),
+    ],
+  };
+  const CARRYBACK = { elects: true, amount: 20000 };
+  /* A $50,000 loss from the taxpayer's own futures. */
+  const CONTRACTS_LOSS: (typeof ANSWERS)[number] = [
+    "capital_gains",
+    makeSection1256ContractFactKey("crude"),
+    { description: "Crude oil futures", gainOrLoss: -50000 },
+  ];
+  const CREDIT = { entityName: NAME, entityId: "0000002", credit: 400 };
+
+  /* A form's own rules write these reasons, and none has the word K-1 in it. */
+  it.each<[string, string, keyof typeof FORMS, K1Box, Return]>([
+    [
+      "a general partner's foreign tax next to investment interest",
+      "asset method",
+      "1065",
+      { box: "21", amount: 650 },
+      {
+        ...FOREIGN,
+        boxes: [
+          { box: "6a", amount: 6000 },
+          { box: "13", code: "H", amount: 3000 },
+          { box: "20", code: "A", amount: 8000 },
+        ],
+      },
+    ],
+    [
+      "a shareholder's foreign tax next to investment interest",
+      "asset method",
+      "1120-S",
+      { box: "16", code: "F", amount: 650 },
+      {
+        ...FOREIGN,
+        boxes: [
+          { box: "5a", amount: 6000 },
+          { box: "12", code: "H", amount: 3000 },
+          { box: "17", code: "A", amount: 8000 },
+        ],
+      },
+    ],
+    [
+      "a section 1256 loss that the user carries back",
+      "Box D is checked",
+      "1065",
+      { box: "11", code: "C", amount: -50000 },
+      { facts: [["capital_gains", SECTION_1256_CARRYBACK_KEY, CARRYBACK]] },
+    ],
+    [
+      "a nonresident's gain on business property that California figures at another amount",
+      "Schedule D-1",
+      "1065",
+      { box: "10", amount: 40000 },
+      { scope: NONRESIDENT, boxes: [{ box: "2", amount: 30000 }] },
+    ],
+    [
+      "a nonresident's rental loss",
+      "FTB 3801",
+      "1065",
+      { box: "2", amount: -8000 },
+      { scope: NONRESIDENT },
+    ],
+    [
+      "a nonresident's elective tax credit",
+      "FTB 3804-CR",
+      "1065",
+      { box: "1", amount: 50000 },
+      {
+        scope: NONRESIDENT,
+        facts: [["state_local_tax", makeCaPteElectiveCreditFactKey("ash"), CREDIT]],
+      },
+    ],
+  ])("has its form's own reason for %s", { timeout: 60_000 }, (_name, words, form, box, on) => {
+    const { result, open } = withK1(form, box, on);
+    expect(totalsOf(result, on.scope).some(({ line }) => line?.ok !== true)).toBe(true);
+    expect(open.flatMap(({ partsNotHandled }) => partsNotHandled).join()).toContain(words);
+  });
+
+  it("does not name another document's gap on a form that no item of the K-1 reaches", () => {
+    const on: Return = {
+      holding: { californiaCapitalGain: 0, californiaSection1231Gain: 0 },
+      facts: [["capital_gains", SECTION_1256_CARRYBACK_KEY, CARRYBACK], CONTRACTS_LOSS],
+    };
+    const { result, open } = withK1("1065", { box: "6a", amount: 100 }, on);
+    expect(totalsOf(result)[0].line?.ok).not.toBe(true);
+    expect(open.flatMap(({ partsNotHandled }) => partsNotHandled)).toEqual([]);
   });
 
   /* Schedule P (540) Part I: the federal K-1 shows the item and not California's amount. */
