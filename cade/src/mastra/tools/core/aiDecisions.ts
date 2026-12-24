@@ -7,6 +7,7 @@ import {
   type AIDecision,
 } from "../../db/aiDecisions";
 import type { Scope } from "../../db/appDb";
+import { ITEMIZE_KEY } from "../../deductions/closing";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { enqueueReview, retryAfter } from "../../workflows/reviewDecision";
 import { requireUserContext } from "./userContext";
@@ -96,6 +97,9 @@ export const recordAIDecision = createTool({
     verdictReason: z.string(),
   }),
   execute: async (input, context) => {
+    if (input.decisionKey === ITEMIZE_KEY && !["itemized", "standard"].includes(input.decision)) {
+      throw new Error(`${ITEMIZE_KEY} is "itemized" or "standard". Nothing was recorded.`);
+    }
     const { scope, userId, filingId } = await requireUserContext(context);
     return recordAndReview(scope, {
       id: crypto.randomUUID(),

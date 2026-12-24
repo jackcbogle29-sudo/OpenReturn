@@ -365,8 +365,8 @@ export class FilingStore {
   async listDecisions(filingId: string): Promise<StoredDecisionRow[]> {
     const rows = await this.kernel.db.query(
       `SELECT id, user_id, tax_year, decision_key, decision, rationale, supporting_fact_keys,
-              confidence, source_note, created_at, verdict, verdict_reason, verdict_at,
-              latest_review_run_id, authority_citations
+              confidence, dissenting_considerations, source_note, created_at, verdict,
+              verdict_reason, verdict_at, latest_review_run_id, authority_citations
        FROM ai_decisions WHERE filing_id = ? ORDER BY created_at DESC, rowid DESC`,
       [filingId],
     );
@@ -379,7 +379,8 @@ export class FilingStore {
       rationale: String(row.rationale ?? ""),
       supportingFactKeys: parseJsonSafe<string[]>(row.supporting_fact_keys, []),
       confidence: String(row.confidence ?? "high") as AIDecisionRow["confidence"],
-      dissentingConsiderations: null,
+      dissentingConsiderations:
+        row.dissenting_considerations == null ? null : String(row.dissenting_considerations),
       authorityCitations: parseJsonSafe(row.authority_citations, null),
       sourceNote: String(row.source_note ?? ""),
       createdAt: String(row.created_at ?? ""),
