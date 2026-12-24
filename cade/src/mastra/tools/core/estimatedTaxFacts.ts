@@ -45,7 +45,8 @@ export function paymentRefusal({ key, value }: StatedFact): string | undefined {
     if (!PAYMENT_FAMILY.test(key) || PAYMENT_KEYS.includes(key)) return undefined;
     return `No form reads "${key}". The payment keys are ${PAYMENT_KEYS.join(", ")}.`;
   }
-  const payment = estimatedTaxPaymentOf(value);
+  /* The forms read a saved null, false or "" as none. A new payment says none with a 0. */
+  const payment = value || value === 0 ? estimatedTaxPaymentOf(value) : undefined;
   if (!payment || !DAY.safeParse(payment.date).success) {
     return `"${key}" holds a payment for 2025: { date: "YYYY-MM-DD", amount }, or the amount alone when the user does not know the day. An amount is a number in dollars, 0 for none. ${got}`;
   }
@@ -78,7 +79,8 @@ const paymentsByKey = (facts: readonly StatedFact[]) =>
  * recorded (newest first). Two payments under one key would count as one, and
  * the year's total beside the payments in it would count twice. Code cannot tell
  * another payment from the first one corrected, so the call says which. A total of
- * 0 says that there was no payment, which a payment on file denies.
+ * 0 takes back the one on file, also one no form can read; with none there, it says
+ * that there was no payment, which a payment on file denies.
  */
 export function paymentConflicts(
   payments: readonly StatedFact[],
@@ -99,7 +101,8 @@ export function paymentConflicts(
   const counted = [...new Map([...held, ...given])].filter(([, payment]) => payment?.amount);
   const paid = counted.map(([key]) => key);
   const keys = paid.join(", ");
-  if (given.get(TOTAL_KEY)?.amount === 0 && !held.get(TOTAL_KEY)?.amount && counted.length > 0) {
+  const noTotalHeld = !held.has(TOTAL_KEY) || held.get(TOTAL_KEY)?.amount === 0;
+  if (given.get(TOTAL_KEY)?.amount === 0 && noTotalHeld && counted.length > 0) {
     conflicts.push(
       `"${TOTAL_KEY}" is 0, no payment in the year, but these count: ${keys}. If the user paid them, leave out the total. If not, record 0 under each of those keys instead.`,
     );
