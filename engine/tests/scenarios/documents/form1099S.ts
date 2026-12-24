@@ -30,6 +30,7 @@ import { revisedIn2025, type DrawLayout } from "./layout.js";
 export interface Form1099SParties {
   filerStreet: string;
   filerCityStateZip: string;
+  filerPhone?: string;
   transferorName: string;
   transferorTin: string;
   transferorStreet: string;
@@ -46,7 +47,7 @@ const ROW = 30;
 const LABEL = { size: 6.5, lineGap: 1 };
 const VALUE = { size: 9 };
 const PARTY_X: [number, number] = [X_LEFT + 6, X_MID - 6];
-const FILER_FIELDS = ["issuer.name", "issuer.street", "issuer.cityStateZip"];
+const FILER_FIELDS = ["issuer.name", "issuer.street", "issuer.cityStateZip", "issuer.phone"];
 
 function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, height: number, label: string) {
   drawBox(ctx, xPos, yPos, xEnd - xPos, height);
@@ -125,7 +126,8 @@ function drawParties(ctx: Ctx, form: Form1099SFactValue, parties: Form1099SParti
     90,
     "FILER’S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone number",
   );
-  [form.filerName, parties.filerStreet, parties.filerCityStateZip].forEach((line, index) =>
+  const { filerStreet, filerCityStateZip, filerPhone = "" } = parties;
+  [form.filerName, filerStreet, filerCityStateZip, filerPhone].forEach((line, index) =>
     drawFitted(ctx, line, PARTY_X, Y_TOP + 28 + index * 12, FILER_FIELDS[index]),
   );
   const yTin = Y_TOP + 90;
@@ -176,6 +178,7 @@ export const form1099SLayout: DrawLayout<Form1099SFactValue> = (ctx, form, parti
   const printed = {
     filerStreet: issuer.street,
     filerCityStateZip: issuer.cityStateZip,
+    filerPhone: issuer.phone,
     transferorName: recipient.name,
     transferorTin: recipient.tin,
     transferorStreet: recipient.street,
