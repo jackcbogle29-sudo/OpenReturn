@@ -29,7 +29,7 @@ export const tamsinger = defineFamily(
     name: "tamsinger",
     number: 23,
     story:
-      "A single man in Reno who closed his restaurant in 2022 and sold 24 acres to pay its debts. He lives on the buyer's monthly payments, trades futures and plays the slots. His best year of trading became his worst, and he says that nothing is left of the restaurant's loss, which last year's return carries on.",
+      "A single man in Reno who cooked for the Navy at Fallon, opened a restaurant, closed it in 2022 and sold 24 acres to pay its debts. He lives on the buyer's monthly payments, trades futures and plays the slots; the VA looks after his health. He won $24,950 in two jackpots, and the casino's own statement counts $12,319 of losses on his other visits: less than the standard deduction, so it saves him nothing. His best year of trading became his worst, and he says that nothing is left of the restaurant's loss, which last year's return carries on.",
     taxpayer: {
       first: "Leopold",
       last: "Tamsinger",
@@ -103,6 +103,11 @@ export const tamsinger = defineFamily(
           paymentsPriorYears: NOTE.principalBefore,
         },
       ],
+      /*
+       * From the casino's win and loss statement for his player's card. With the sales tax, the
+       * only other thing he could itemize, it stays under $15,750. His health care is the VA's.
+       */
+      ["other", "gambling.losses", 12_318.75],
       ["other", "nol.carryovers", []],
       /*
        * It could go back only to years with a gain on futures, and the restaurant's

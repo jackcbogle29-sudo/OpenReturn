@@ -22,10 +22,11 @@ export const expected: FamilyExpected = {
    * Schedule B (interest over $1,500, from three payers); Schedule D and Form 6781
    * (the futures); Form 6252 (the year's payments for the land). No Form 8949:
    * neither sale is reported on it. No Schedule C: a trader's futures are gains and
-   * losses. No Schedule A: he takes the standard deduction, so what he lost at the
-   * slots counts for nothing. No Form 2210: he owes less than $1,000. No Form 6251:
-   * with the old loss added back his income is 43,637, under the exemption of
-   * 88,100. No state return: Nevada has no income tax.
+   * losses. No Schedule A: the 12,319 that he lost at the slots could go on its
+   * line 16 (irs-1040sa-inst-2025::sec::other-itemized-deductions-2::b01), and with the
+   * sales tax it is under the standard deduction of 15,750. No Form 2210: he owes
+   * less than $1,000. No Form 6251: with the old loss added back his income is
+   * 43,637, under the exemption of 88,100. No state return: Nevada has no income tax.
    *
    * Two papers go with this return, and the engine names neither. "Attach a Form 172
    * for each NOL to your Form 1040 or Form 1041 if it applies"
