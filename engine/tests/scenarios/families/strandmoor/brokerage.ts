@@ -5,10 +5,10 @@ import { source } from "../family.js";
 /* What they kept of the fund that they sold from in 2024. All of it is qualified. */
 const marlpitDividends = (
   [
-    ["03/27/2025", 3702.18],
-    ["06/26/2025", 3911.4],
-    ["09/25/2025", 4018.77],
-    ["12/18/2025", 4403.55],
+    ["03/27/2025", 3402.18],
+    ["06/26/2025", 3611.4],
+    ["09/25/2025", 3718.77],
+    ["12/18/2025", 4154.93],
   ] as const
 ).map(([date, amount]) => ({
   ...{ date, amount, kind: "qualified" as const },
@@ -22,7 +22,8 @@ export const brokerage = source(
     /* Long-term: 69,839.40 + 20,285.65 and the gain distributions. Short-term: a loss of 628.20. */
     lastYear: {
       dividends: { box1a: 24_318.55, box1b: 19_870.12, box2a: 2604.9, box7: 71.3 },
-      interest: { box1: 88.41, box3: 702.6 },
+      /* The $177,000 of the sales lay in cash until the builder was paid in June. */
+      interest: { box1: 1013.22, box3: 702.6 },
       sales: [
         {
           box: "partI.boxA",
@@ -72,6 +73,13 @@ export const brokerage = source(
           description: "Oxlip Short Bond Fund",
           kind: "nonqualified",
           amount: 3406.17,
+        },
+        /* A fund passes on foreign tax only with foreign dividends, and box 1a counts that tax in. */
+        {
+          date: "12/19/2025",
+          description: "Fallowmere World Stock Fund",
+          kind: "qualified",
+          amount: 1148.62,
         },
         {
           date: "12/19/2025",

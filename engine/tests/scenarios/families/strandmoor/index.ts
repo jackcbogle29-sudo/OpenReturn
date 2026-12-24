@@ -150,14 +150,15 @@ export const strandmoor = defineFamily(
         },
         { layout: "stacked", to: "spouse", printedAs: { thisYear: "BROCKSPAN ENGINEERS, INC." } },
       ),
+      /* The money market pays 3.00% in both years. */
       source(
         "1099-int",
         "alderstone",
         {
           lastYear: {
-            box1: 6843.27,
+            box1: 5918.46,
             accounts: [
-              { accountNumber: "****7730", description: "Premium Money Market", box1: 6829.16 },
+              { accountNumber: "****7730", description: "Premium Money Market", box1: 5904.35 },
               { accountNumber: "****2214", description: "Interest Checking", box1: 14.11 },
             ],
           },

@@ -19,11 +19,11 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.interest",
-      why: "$7,316 after $7,690. The rate of the old account came down, $48,000 of it moved to a new bank, and all the forms are in.",
+      why: "$7,316 after $7,690. $48,000 of the old account moved to a new bank, the money of the sales of 2024 is spent, and all the forms are in.",
     },
     {
       id: "form.investment.alderstone-national-bank",
-      why: 'The bank\'s form is in, without the "N.A." of last year and 27% lower: lower rates, and the money that moved.',
+      why: 'The bank\'s form is in, without the "N.A." of last year and 15% lower: the same rate, on $48,000 less since May.',
     },
     {
       id: "form.investment.mossgate-credit-union",
@@ -39,7 +39,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "form.investment.harrowick-brokerage.interest_fell",
-      why: "$933 after $791, most of it from Treasury bills.",
+      why: "$933 after $1,716. The $177,000 of the sales of May 2024 lay in cash until the builder was paid, and what they hold now is Treasury bills.",
     },
     {
       id: "line.dividends",
