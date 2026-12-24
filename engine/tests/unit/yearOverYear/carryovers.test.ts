@@ -114,7 +114,7 @@ describe("what last year's return carries over", () => {
     expect(question!.ids).toEqual(["carry.state_refund"]);
     expect(question!.ask).toBe(
       "Your 2024 California return shows a refund of $1,500 of tax that you deducted. Did you get it " +
-        "in 2025, or have put toward your 2025 tax? Part of it may be income, with or without a Form 1099-G.",
+        "in 2025, or have it put toward your 2025 tax? Part of it may be income, with or without a Form 1099-G.",
     );
     /* The limit cut the deduction by more than the refund. */
     expect(asked(years(11_500))).toEqual([]);

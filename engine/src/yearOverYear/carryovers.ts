@@ -103,8 +103,10 @@ function stateRefund(
   if (forms.some(({ box2 }) => box2 !== undefined)) return [];
   const ask =
     `Your ${year} California return shows a refund of ${dollars(refund)} of tax that you deducted. ` +
-    `${isSplit ? "How much of it did you get" : "Did you get it"} in ${year + 1}, or have put ` +
-    `toward your ${year + 1} tax? Part of it may be income, with or without a Form 1099-G.`;
+    (isSplit
+      ? `How much of it did you get in ${year + 1}, or have put`
+      : `Did you get it in ${year + 1}, or have it put`) +
+    ` toward your ${year + 1} tax? Part of it may be income, with or without a Form 1099-G.`;
   return [changeOf("carry.state_refund", ask, { prior: refund })];
 }
 

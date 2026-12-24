@@ -2,6 +2,8 @@ import type { YearOverYear } from "@openreturn/engine";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { alexScenario } from "../../engine/tests/scenarios/alex/index";
+import { handleEngineRequest } from "../src/engine/engine.worker";
 import { comparisonParts, YearOverYearSection } from "../src/ui/YearOverYearSection";
 
 const quiet: YearOverYear = {
@@ -43,6 +45,7 @@ const open: YearOverYear = {
   notes: [
     { id: "note.result", text: "Federal result: ..." },
     { id: "note.not_asked.line.student_loan", text: "Did you pay any?" },
+    { id: "note.community_property", text: "That day is not on file." },
   ],
   lines: [{ title: "Wages", prior: 268410, current: null }],
 };
@@ -60,7 +63,7 @@ describe("this year's return beside last year's", () => {
       ["Cade will ask", ["Which is right?"]],
       ["Answered", ["Did it end? Yes."]],
       ["Explained", ["Federal result: ..."]],
-      ["For the CPA", ["Did you pay any?"]],
+      ["For the CPA", ["Did you pay any?", "That day is not on file."]],
     ]);
   });
 
@@ -72,4 +75,28 @@ describe("this year's return beside last year's", () => {
     expect(render(quiet)).toContain("Nothing to ask.");
     expect(render({ ...quiet, settled: false })).toContain("Nothing to ask yet.");
   });
+
+  it("keeps the return from being ready while a question is open", async () => {
+    const lines = { line1z: 75_000, line9: 75_000, line26: 4_000 };
+    const form1040 = {
+      ...alexScenario.facts[0]!,
+      id: "last-year",
+      category: "prior_year_return",
+      key: "prior_year_return.form_1040",
+      value: { returnYear: 2024, filingStatus: "single", lines },
+    };
+    const evaluate = async (...lastYear: (typeof form1040)[]) => {
+      const { facts, decisions } = alexScenario;
+      const inputs = { filing: { id: "f", taxYear: 2025 }, facts: [...facts, ...lastYear] };
+      const type = "evaluate";
+      const response = await handleEngineRequest({ id: 1, type, inputs: { ...inputs, decisions } });
+      return response.ok && response.type === type ? response.summary : null;
+    };
+    expect(await evaluate()).toMatchObject({ readyToFile: true, answersNeeded: 0 });
+    expect(await evaluate(form1040)).toMatchObject({
+      readyToFile: false,
+      answersNeeded: 1,
+      yearOverYear: { questions: [{ ids: ["line.estimated_tax"] }] },
+    });
+  }, 30_000);
 });

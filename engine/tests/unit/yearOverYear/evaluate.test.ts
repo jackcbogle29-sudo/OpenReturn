@@ -221,9 +221,9 @@ describe("a joint return last year, not a joint one this year", () => {
       {
         ids: ["line.social_security", "line.pension", "line.student_loan"],
         ask:
-          "Your 2024 return was joint. It had Social Security benefits ($21,000), pensions and " +
-          "annuities ($9,600) and student loan interest ($900), and this one has none of it. Did " +
-          `you have any of it in 2025, ${whose}?`,
+          "These lines of your joint 2024 return are empty on this one: Social Security benefits " +
+          "($21,000), pensions and annuities ($9,600) and student loan interest ($900). Did you " +
+          `have any of it in 2025, ${whose}?`,
       },
     ]);
     expect(asked(years(8_000))).toEqual(["line.pension", "line.student_loan"]);

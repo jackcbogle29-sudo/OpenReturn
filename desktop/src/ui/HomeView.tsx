@@ -42,7 +42,7 @@ function ReturnCard(props: {
 }) {
   const { filing, card } = props;
   const money = card?.money;
-  const stillNeeded = card ? card.pendingFactCount + card.pendingDecisionCount : null;
+  const stillNeeded = card ? card.answersNeeded : null;
   const federal = balance("Federal", money?.federalRefund ?? null, money?.federalOwed ?? null);
   const california = balance("California", money?.caRefund ?? null, money?.caOwed ?? null);
 
