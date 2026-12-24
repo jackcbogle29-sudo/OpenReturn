@@ -8,10 +8,12 @@
  * that is allocable to them (::b04). It frees a passive loss of the return on
  * Form 8582, and a passive loss of this kind is limited there: only then does
  * the K-1 ask, or stop. Form 8960 sorts the same items in
- * 8960/k1OtherFormIncome.ts.
+ * 8960/k1OtherFormIncome.ts. Also the part of a K-1's capital gains that is from
+ * property of its business, which Forms 8960 and 461 read.
  */
 
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
+import { sum } from "../../money.js";
 import {
   describeItem,
   entityTitle,
@@ -29,6 +31,29 @@ const itemsOnAnotherForm = (entity: PassThroughEntity) =>
 
 export const hasRental = (entity: PassThroughEntity): boolean =>
   entity.items.some((item) => RENTAL_TYPES.includes(item.type) && hasAmount(item));
+
+const isCapitalGain = ({ type }: PassThroughItem) =>
+  type === "net_short_term_capital_gain" || type === "net_long_term_capital_gain";
+
+export const hasCapitalGain = (entity: PassThroughEntity): boolean =>
+  entity.items.some((item) => isCapitalGain(item) && hasAmount(item));
+
+/*
+ * The part of the K-1's capital gains and losses that the owner says is from property of
+ * the business itself (the holding's businessCapitalGain), among the items the limits
+ * allow: a capital loss over the basis is allowed in proportion, so this part of it is too.
+ */
+export function businessPropertyGain(
+  { items, holding }: PassThroughEntity,
+  allowed: ReadonlyArray<PassThroughItem>,
+): number {
+  const stated = holding?.businessCapitalGain ?? 0;
+  if (stated >= 0) return stated;
+  const lossesOf = (among: ReadonlyArray<PassThroughItem>) =>
+    sum(...among.filter(isCapitalGain).map(({ amount = 0 }) => Math.min(0, amount)));
+  const printed = lossesOf(items);
+  return printed === 0 ? stated : (stated * lossesOf(allowed)) / printed;
+}
 
 /*
  * Whether the activity behind such an item may be passive: the business the

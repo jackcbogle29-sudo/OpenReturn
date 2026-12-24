@@ -10,6 +10,7 @@ import {
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
+  FOREIGN_TAX_CREDIT_KEYS,
   GENERAL_BUSINESS_CREDIT_KEYS,
   k1EntityIdOf,
   makeCaPteElectiveCreditFactKey,
@@ -17,16 +18,27 @@ import {
   makeK1LowIncomeHousingRecaptureFactKey,
   makeK1RentalTradeOrBusinessKey,
   makeSelfEmployedHealthPlanFactKey,
+  makeTaxNotCreditableKey,
   NET_INVESTMENT_INCOME_KEYS,
+  scheduleK3Of,
   SECTION_1231_KEYS,
   SECTION_1256_CARRYBACK_KEY,
   type BusinessInterestLimitFactValue,
   type CaStatedAmountLine,
 } from "../facts/index.js";
+import { hasCapitalGain } from "../federal/passThrough/otherFormIncome.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
-import { has, isShareholder, isTrust, type K1Case, type QuestionRule } from "./rule.js";
+import {
+  entityWord,
+  has,
+  isShareholder,
+  isTrust,
+  ofHolding,
+  type K1Case,
+  type QuestionRule,
+} from "./rule.js";
 
 /* A fact of the whole return: the first K-1 that raises it asks it. */
 const ofReturn = (
@@ -69,6 +81,11 @@ const limitAnswers = (k1: K1Case) =>
 const receiptsKnown = (answers: BusinessInterestLimitFactValue) =>
   answers.averageAnnualGrossReceipts !== undefined && answers.taxShelter !== undefined;
 
+/* On the K-1 itself, or on its Schedule K-3 alone. */
+const hasForeignTax = (k1: K1Case) =>
+  has(k1, "foreign_tax_paid") ||
+  (scheduleK3Of(k1.entity.k1)?.foreignIncome ?? []).some(({ foreignTax = 0 }) => foreignTax > 0);
+
 /* A sale of a business the owner works in, for Form 8960 line 5c (8960/statedAnswers.ts). */
 const soldOwnBusiness = ({ holding }: K1Case) =>
   holding.materiallyParticipated === true &&
@@ -79,6 +96,13 @@ const soldOwnBusiness = ({ holding }: K1Case) =>
 const BUSINESS_ROUTES = [...SCHEDULE_E_ROUTES, "form_4797_line_2"] as const;
 const hasBusinessIncome = ({ entity }: K1Case) =>
   BUSINESS_ROUTES.some((route) => itemsWithRoute(entity, route).length > 0);
+
+/* A net gain goes on to Schedule D, line 11; the rest is ordinary (4797/lines.ts). */
+const BUSINESS_PROPERTY: ReadonlyArray<Route> = [
+  "form_4797_line_2",
+  "form_4797_line_10",
+  "form_4684_line_34",
+];
 
 /*
  * The lines of Schedule CA (540NR) that a K-1 reaches: column E is the taxpayer's
@@ -91,8 +115,23 @@ const NONRESIDENT_LINES: ReadonlyArray<
 > = [
   ["2b", ["interest_list"], "interest"],
   ["3b", ["dividend_list"], "dividends"],
-  ["7a", ["schedule_d_line_5", "schedule_d_line_12"], "capital gains and losses"],
-  ["b4", ["form_4797_line_2"], "gains and losses on business property"],
+  [
+    "7a",
+    [
+      "schedule_d_line_5",
+      "schedule_d_line_12",
+      "schedule_d_line_5_carryover",
+      "schedule_d_line_12_carryover",
+      "form_6781_line_1",
+      ...BUSINESS_PROPERTY,
+    ],
+    "capital gains and losses, with a net gain on business property that is on Schedule D",
+  ],
+  [
+    "b4",
+    BUSINESS_PROPERTY,
+    "gains and losses on business property that are taxed as ordinary income (line 4 of Schedule 1, with no gain that is on Schedule D)",
+  ],
   ["b5", SCHEDULE_E_ROUTES, "rental, royalty, partnership, S corporation, trust and estate income"],
 ];
 const nonresidentRules = NONRESIDENT_LINES.map(([line, routes, what]): QuestionRule =>
@@ -156,6 +195,17 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     isForeignPartnership,
     "Does a Form 1099-INT, 1099-DIV, 1099-B or 1099-MISC that you received report income that this foreign partnership's K-1 also reports?",
   ),
+  /* Pub. 514's general rules, which no K-1 or Schedule K-3 answers (1116/creditable.ts). */
+  ofReturn(
+    FOREIGN_TAX_CREDIT_KEYS.someTaxNotCreditable,
+    hasForeignTax,
+    "Your return takes a credit for the foreign tax on this K-1 and on your other forms. Is a part of that tax not allowed for the credit? That is rare. It is a tax that you can get back from the other country, a tax above the rate in a treaty, or a tax on dividends or interest from something you held for 15 days or less. If you know of none, the answer is no.",
+  ),
+  ofK1Fact(
+    (k1) => makeTaxNotCreditableKey(k1.entity.key),
+    hasForeignTax,
+    "How much of the foreign tax on this K-1 is not allowed for the credit? 0 if all of it is allowed.",
+  ),
   ofReturn(
     SECTION_1231_KEYS.nonrecapturedLosses,
     (k1) => has(k1, "net_section_1231_gain", "involuntary_conversion_gain"),
@@ -182,10 +232,29 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     soldOwnBusiness,
     "You worked in this business and sold your interest, and most of such a gain is free of the 3.8% tax on investment income. Suppose that the business had sold everything it owns at market value just before your sale. How much of your gain or loss would come from its operating business, and how much from other things, such as stocks, bonds or property it rents out? The business or its accountant can tell you.",
   ),
+  ofReturn(
+    NET_INVESTMENT_INCOME_KEYS.excludedLossCarriedIn,
+    () => true,
+    "You have a capital loss carried over from 2024. Did a part of it come from selling a business you worked in, or that business's property, so that your 2024 Form 8960 left it out of investment income? Its worksheet for lines 5a to 5d shows the part on line 2(i). How much was it, as a positive amount? 0 if you had no such loss or no Form 8960.",
+  ),
   ofK1Fact(
     (k1) => makeK1RentalTradeOrBusinessKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key),
     () => true,
     "Does this K-1's entity run its rentals as a business, with regular work and to make a profit, and not as an investment? A section 199A statement that lists the rental is a sign of a yes. The entity can tell you.",
+  ),
+  /* Form 8960 counts the whole gain while nobody has said (8960/k1OtherFormIncome.ts). */
+  ofHolding(
+    ["businessCapitalGain"],
+    (k1) =>
+      k1.files("form-8960") &&
+      !isTrust(k1) &&
+      k1.holding.materiallyParticipated === true &&
+      k1.holding.tradesFinancialInstruments !== true &&
+      hasCapitalGain(k1.entity) &&
+      k1.holding.businessCapitalGain === undefined,
+    (k1) =>
+      `This K-1 has a capital gain or loss, and you work in this business. A gain on something that the business itself owned or used, such as goodwill, is free of the 3.8% tax on investment income. How much of the gain is that, and not from investments such as stocks? The statement with the K-1 or ${entityWord(k1)} can tell you. Give a loss as a negative amount; 0 if none.`,
+    { always: true },
   ),
   /* No fund that trades and no business property has a gain (461/businessGain.ts), so 0 and no answer are the same. */
   ofReturn(
@@ -193,6 +262,7 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     (k1) =>
       k1.files("form-461") &&
       k1.businessCapitalGain === 0 &&
+      k1.holding.businessCapitalGain === undefined &&
       has(k1, "net_short_term_capital_gain", "net_long_term_capital_gain") &&
       k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
     "Your business losses are above the yearly limit, and a gain that comes from a business makes room for more of them. Did any of your capital gains or losses of 2025 come from something that a business owned or used, such as goodwill, and not from investments? How much in total, a loss as a negative amount? 0 if none.",
@@ -201,7 +271,7 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ofReturn(
     SECTION_1256_CARRYBACK_KEY,
     (k1) => has(k1, "section_1256_gain"),
-    "Your section 1256 contracts, such as futures and index options, ended 2025 with a loss, over this K-1 and everything else. You may carry the loss back to 2022, 2023 and 2024, but only against gains from such contracts in those years. Do you want that, and for how much of the loss? If you had no such gains, the answer is no.",
+    "Your section 1256 contracts, such as futures and index options, ended 2025 with a loss, over this K-1 and everything else. You may carry the loss back to 2022, 2023 and 2024, but only against gains from such contracts in those years. If you had no such gains, the answer is no. I can't figure how much may go back, so with a yes a CPA must finish this return. Do you want to carry the loss back, and how much of it?",
   ),
   ofReturn(
     CA_PAYMENT_KEYS.k1EstimatedTax,

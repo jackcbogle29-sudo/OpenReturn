@@ -163,6 +163,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .describe(
       "Partnership K-1 with box 20 code AM (section 1061): the owner, or a related person, got the interest for work in an investment business, such as a fund manager's share of the profits (a carried interest). False when they only put money in",
     ),
+  businessCapitalGain: z
+    .number()
+    .optional()
+    .describe(
+      "Partnership or S corporation K-1 with a capital gain or loss (Form 1065 boxes 8 and 9a, Form 1120-S boxes 7 and 8a), for an owner who materially participates: the part from property of the business itself, such as goodwill, and not from investments; a loss is negative, 0 for none",
+    ),
   netIncomeSource: z
     .enum(K1_NET_INCOME_SOURCES)
     .optional()

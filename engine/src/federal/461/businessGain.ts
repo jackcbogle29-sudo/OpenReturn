@@ -2,8 +2,10 @@
  * Form 461 line 3's business part: "capital gain net income limited to only gains and
  * losses attributable to a trade or business" (irs-461-inst-2025::sec::line-3::b01;
  * usc-26-2025::sec::s461::l-3-B). The taxpayer's answer decides. With no answer, the
- * K-1s show two kinds, and no other capital gain of the return is a business's
+ * K-1s show three kinds, and no other capital gain of the return is a business's
  * (QUESTIONS.md item 2):
+ * - the part of a K-1's capital gains that its owner says is from the business's own
+ *   property (the holding's businessCapitalGain);
  * - every capital gain or loss of a fund that trades for its owners' account: its
  *   trade is a business, whoever works in it ("the trade or business determination is
  *   made at that entity's level", ::who-must-file::b03);
@@ -21,7 +23,13 @@ import { scheduleDGainFromForm4797 } from "../4797/receivers.js";
 import { resolve4797Info } from "../4797/resolveInfo.js";
 import { activityTypeOf } from "../passThrough/activityType.js";
 import { RENTAL_TYPES } from "../passThrough/itemTypes.js";
-import { receivedAmounts, receivedOnReturn, type ReceivedItem } from "../passThrough/receipts.js";
+import { businessPropertyGain } from "../passThrough/otherFormIncome.js";
+import {
+  receivedAmounts,
+  receivedOnReturn,
+  routedOnReturn,
+  type ReceivedItem,
+} from "../passThrough/receipts.js";
 import type { Route } from "../passThrough/routes.js";
 import { rentalAnswerKey } from "./classify.js";
 
@@ -58,13 +66,20 @@ export function businessCapitalGain(inputs: ResolverInputs): {
   const ofFunds = CAPITAL_GAIN_ROUTES.flatMap((route) => itemsAt(inputs, route)).filter(
     ({ entity }) => entity.holding?.tradesFinancialInstruments === true,
   );
+  const ofOwnProperty = sum(
+    ...routedOnReturn(inputs)
+      .filter(({ entity }) => entity.holding?.tradesFinancialInstruments !== true)
+      .map((routed) =>
+        routed.kind === "waiting" ? 0 : businessPropertyGain(routed.entity, routed.allowed),
+      ),
+  );
   const section1231 = itemsAt(inputs, "form_4797_line_2");
   const waitsOn = openRentalKeys(inputs, section1231);
-  if (ofFunds.length === 0 && section1231.length === 0) return { waitsOn };
+  if (ofFunds.length === 0 && section1231.length === 0 && ofOwnProperty === 0) return { waitsOn };
   const ofBusinesses = section1231.filter(
     (each) => !isRental(each) || inputs.factByKey.get(rentalAnswerKey(each.entity.key)) === true,
   );
   const onScheduleD = numberOrBlank(scheduleDGainFromForm4797(resolve4797Info(inputs))) ?? 0;
   const property = Math.min(atLeast(0, totalOf(ofBusinesses)), onScheduleD);
-  return { amount: roundDollars(sum(totalOf(ofFunds), property)), waitsOn };
+  return { amount: roundDollars(sum(totalOf(ofFunds), ofOwnProperty, property)), waitsOn };
 }

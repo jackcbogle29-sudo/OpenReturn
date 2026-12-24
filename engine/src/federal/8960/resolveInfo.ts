@@ -29,6 +29,7 @@ import {
   form8960StatedAnswers,
   hasNonqualifiedAnnuity,
   mustFileThreshold,
+  soldBusinessWorkedIn,
   statedAnswersMissing,
 } from "./statedAnswers.js";
 
@@ -102,6 +103,16 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     scheduleE.mustFile?.["schedule-e"]?.value === true ? scheduleE.rentalProperties : undefined;
   const openAnswers = files ? tradeOrBusinessAnswersMissing(inputs, rentalProperties) : [];
   const onOtherForms = k1OtherFormIncome(inputs);
+  const k1Sales = nonpassiveK1Sales(receivedOnReturn(inputs, "form_4797_line_2"));
+  // Worksheet line 2(h): a K-1's gain or loss comes out on line 5b or 5c.
+  const takesK1Out =
+    k1Sales.length > 0 ||
+    [onOtherForms.ordinaryGains, onOtherForms.conversionGains, onOtherForms.capitalGains].some(
+      (gain) => gain !== 0,
+    ) ||
+    (soldBusinessWorkedIn(inputs) && (stated.partnershipDispositionAdjustment ?? 0) !== 0);
+  const excludedLossCarriedInWaits =
+    signals.capitalLossCarriedIn && takesK1Out && stated.excludedLossCarriedIn === undefined;
   return {
     mustFile: { "form-8960": resolution },
     missingInputs: {
@@ -112,16 +123,17 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
         ...openAnswers,
         ...(files ? onOtherForms.waitsOn : []),
         ...(files ? statedAnswersMissing(inputs, stated) : []),
+        ...(files && excludedLossCarriedInWaits
+          ? [NET_INVESTMENT_INCOME_KEYS.excludedLossCarriedIn]
+          : []),
       ],
     },
     ...stated,
     partnershipDispositionAdjustmentWaits: dispositionAdjustmentWaits(inputs, stated),
     // Line 4b's scheduleCNonpassive; line 5b's nonpassiveBusinessKeys and capitalLossCarriedIn.
     ...signals,
-    nonpassiveBusinessKeys: [
-      ...signals.nonpassiveBusinessKeys,
-      ...nonpassiveK1Sales(receivedOnReturn(inputs, "form_4797_line_2")),
-    ],
+    excludedLossCarriedInWaits,
+    nonpassiveBusinessKeys: [...signals.nonpassiveBusinessKeys, ...k1Sales],
     rentalProperties,
     stateLocalTaxAllocableToInvestmentIncome: allocableTax,
     // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by line10Answer.

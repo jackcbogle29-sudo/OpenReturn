@@ -224,6 +224,21 @@ const CASES: Case[] = [
     on: { nonresident: true },
     asks: ["ca_540nr.california_amount.b5", "ca_540nr.california_amount.2b"],
   },
+  /* Schedule D has a net section 1231 gain, and Schedule 1 line 4 only its ordinary part. */
+  {
+    name: "a Texan's gain on business property in California",
+    form: "1065",
+    boxes: [{ box: "10", amount: 20000 }],
+    on: { nonresident: true },
+    asks: ["ca_540nr.california_amount.7a", "ca_540nr.california_amount.b4"],
+  },
+  {
+    name: "a Texan's capital loss from a trust that ended",
+    form: "1041",
+    boxes: [{ box: "11", code: "D", amount: 4000 }],
+    on: { nonresident: true },
+    asks: ["ca_540nr.california_amount.7a"],
+  },
   {
     name: "a section 1231 loss, and a statement with no line for it",
     form: "1120-S",

@@ -16,25 +16,30 @@
  * business's gain stays in NII. A rental that line 4b takes out as a
  * nonpassive trade or business is a gap: its sale is not modeled. Line 2(d)
  * takes a Form 6252 business sale's gain (form6252Line5b), and line 2(e) the
- * stated gain attributable to NUA (nuaLine5b). Lines 2(c) and 2(g) have no facts. Lines 2(h) and 2(i) adjust a capital loss carryforward;
- * 2(h) is last year's line 2(i), which no fact gives, so a capital loss carried
- * in from 2024 makes the line a gap.
+ * stated gain attributable to NUA (nuaLine5b). Lines 2(c) and 2(g) have no facts.
+ * Lines 2(h) and 2(i) adjust a capital loss carried in and out
+ * (capitalLossAdjustment.ts).
  */
 
 import type { FormAccessor } from "../../defineForm.js";
-import { roundDollars, sum, sumOrBlank } from "../../money.js";
+import { numberOrBlank, roundDollars, sum, sumOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { Form4797Activities } from "../4797/activities.js";
 import type { SaleForm } from "../6252/sale.js";
 import { saleIncome } from "../6252/totals.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
+import {
+  excludedLossCarriedIn,
+  excludedLossCarriedOut,
+  inColumnA,
+  inColumnB,
+  inEitherColumn,
+  type Excluded,
+} from "./capitalLossAdjustment.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
 import { section162Nonpassive } from "./lines.js";
 import { pficLine5b } from "./pficLines.js";
 import type { Form8960 } from "./types.js";
-
-const CARRYOVER_GAP =
-  "A capital loss was carried into 2025, and Lines 5a–5d Worksheet line 2(h) needs last year's line 2(i) (irs-8960-inst-2025::sec::line-5b-net-gain-or-loss-from-disposition-of::b06), which no fact gives.";
 
 const rentalGap = (property: RentalProperty) =>
   `${property.value.address?.street ?? property.factKey}: a rental that is a nonpassive trade or business sold property; taking its gain out on line 5b is not modeled.`;
@@ -53,22 +58,30 @@ function rentalSaleGap(
   return undefined;
 }
 
-/* The Form 4797 part of line 5b, or "waiting" while a sale's business or rental answer is missing. */
-export function form4797Line5b(
-  info: Form8960FilingInfo,
-): number | Unsupported | "waiting" | undefined {
+/* One part of the line: its amounts (none: nothing to take out), a gap, or "waiting" while an answer is missing. */
+type Part = Excluded[] | Unsupported | "waiting";
+
+/*
+ * The Form 4797 part. A section 1231 amount is a capital gain or loss while line 7 is a
+ * gain, and else ordinary; with line 12 and several activities no line says how much of
+ * each is ordinary (4797/activities.ts).
+ */
+function form4797Line5b(info: Form8960FilingInfo): Part {
   const activities = info.form4797Activities;
-  if (activities === undefined) return undefined;
+  if (activities === undefined) return [];
   if (activities.waiting) return "waiting";
   const rental = rentalSaleGap(activities, info.rentalProperties ?? []);
   if (rental !== undefined) return rental;
   const nonpassive = info.nonpassiveBusinessKeys ?? [];
   const excluded = activities.amounts.filter((each) => nonpassive.includes(each.key));
   const unread = activities.amounts.length === 0 && nonpassive.length > 0;
-  if (excluded.length === 0 && !(unread && activities.totalGap)) return undefined;
+  if (excluded.length === 0 && !(unread && activities.totalGap)) return [];
   if (activities.totalGap) return unsupported(`Form 4797: ${activities.totalGap}`);
-  if (info.capitalLossCarriedIn) return unsupported(CARRYOVER_GAP);
-  return 0 - sum(...excluded.map((each) => each.total));
+  const section1231 = activities.ordinaryGap === undefined ? inColumnA : inEitherColumn;
+  return excluded.flatMap(({ total, ordinary }) => [
+    inColumnB(0 - ordinary),
+    section1231(ordinary - total),
+  ]);
 }
 
 /* A Form 6252 sale whose gain goes to Form 4797 (line 4 or 10): property used in a trade or business, or another noncapital asset. */
@@ -92,12 +105,9 @@ export function installmentSalesWithoutTradeOrBusinessAnswer(forms: SaleForm[]):
  * recapture included, since Form 4797 sends all of it to line 5a. The sale's
  * fact answers whether its property was used in one
  * (nonSection1411TradeOrBusiness); the line waits while a business sale's answer
- * is missing. A capital asset's gain (Schedule D) stays in NII. A capital loss
- * carried in is the same gap as the Form 4797 part's (worksheet line 2(h)).
+ * is missing. A capital asset's gain (Schedule D) stays in NII.
  */
-export function form6252Line5b(
-  info: Form8960FilingInfo,
-): number | Unsupported | "waiting" | undefined {
+function form6252Line5b(info: Form8960FilingInfo): Part {
   const forms = info.form6252Totals?.forms ?? [];
   if (installmentSalesWithoutTradeOrBusinessAnswer(forms).length > 0) return "waiting";
   const incomes = forms
@@ -111,9 +121,7 @@ export function form6252Line5b(
     amounts.push(income);
   }
   const total = sum(...amounts);
-  if (total === 0) return undefined;
-  if (info.capitalLossCarriedIn) return unsupported(CARRYOVER_GAP);
-  return 0 - total;
+  return total === 0 ? [] : [inEitherColumn(0 - total)];
 }
 
 /*
@@ -122,52 +130,75 @@ export function form6252Line5b(
  * negative: such gain "is a distribution within the meaning of section
  * 1411(c)(5) and isn't included in NII" (::b03; usc-26-2025::sec::s1411::c-5).
  * The taxpayer states it (investment_income.niit_nua_gain); Form 8960 asks
- * while a Form 1099-R shows NUA in box 6. A capital loss carried in is the
- * same gap as the other parts' (worksheet line 2(h)).
+ * while a Form 1099-R shows NUA in box 6.
  */
-export function nuaLine5b(info: Form8960FilingInfo): number | Unsupported | undefined {
-  const gain = info.nuaGain;
-  if (gain === undefined || roundDollars(gain) === 0) return undefined;
-  if (info.capitalLossCarriedIn) return unsupported(CARRYOVER_GAP);
-  return 0 - roundDollars(gain);
+function nuaLine5b(info: Form8960FilingInfo): Part {
+  const gain = roundDollars(info.nuaGain ?? 0);
+  return gain === 0 ? [] : [inColumnA(0 - gain)];
 }
 
-/* Line 5b, and line 5d with it, waits while a Form 4797 sale's activity or a Form 6252 sale's answer is missing. */
+/* Line 5b, and line 5d with it, waits while a Form 4797 sale's activity, a Form 6252 sale's answer or worksheet line 2(h) is missing. */
 export function line5bWaits(info: Form8960FilingInfo): boolean {
-  return info.form4797Activities?.waiting === true || form6252Line5b(info) === "waiting";
+  return (
+    info.form4797Activities?.waiting === true ||
+    form6252Line5b(info) === "waiting" ||
+    info.excludedLossCarriedInWaits === true
+  );
 }
 
 /*
- * A K-1's gains, on Form 4797 line 10 or Form 4684 line 34, of a business the
- * owner works in (k1OtherFormIncome.ts); line 7 names the gap of one that cannot
- * be placed. A Form 4684 gain is netted on Schedule D: with a capital loss
- * carried in it is the same gap as the other parts'.
+ * A K-1's gains of a business the owner works in (k1OtherFormIncome.ts): on Form 4797
+ * line 10, ordinary; on Form 4684 line 34, which nets with the section 1231 gains; and on
+ * Schedule D, from the business's own property. Line 7 names the gap of one that cannot
+ * be placed.
  */
-function k1Line5b(info: Form8960FilingInfo): number | Unsupported | undefined {
+function k1Line5b(info: Form8960FilingInfo): Part {
   const k1s = info.k1OtherFormIncome;
-  if (k1s === undefined || k1s.line5b === 0) return undefined;
-  return k1s.onScheduleD && info.capitalLossCarriedIn ? unsupported(CARRYOVER_GAP) : k1s.line5b;
+  if (k1s === undefined) return [];
+  return [
+    inColumnB(0 - k1s.ordinaryGains),
+    inEitherColumn(0 - k1s.conversionGains),
+    inColumnA(0 - k1s.capitalGains),
+  ].filter(({ amount }) => amount !== 0);
+}
+
+/*
+ * The parts together, and with any of them, or an amount on line 5c, the worksheet's
+ * lines 2(h) and 2(i): blank while an answer is missing, or when nothing is taken out.
+ */
+function excludedSales(
+  form: FormAccessor<Form8960>,
+  info: Form8960FilingInfo,
+): number | Unsupported | undefined {
+  if (info.partnershipDispositionAdjustmentWaits === true) return undefined;
+  const parts = [form4797Line5b(info), form6252Line5b(info), nuaLine5b(info), k1Line5b(info)];
+  if (parts.includes("waiting")) return undefined;
+  const gap = parts.find((part) => typeof part === "object" && "reason" in part);
+  if (gap) return gap as Unsupported;
+  const excluded = parts.flatMap((part) => (Array.isArray(part) ? part : []));
+  const line5c = numberOrBlank(form["0.line.5c"]) ?? 0;
+  if (excluded.length === 0 && line5c === 0) return undefined;
+  const line2h = excludedLossCarriedIn(info);
+  if (line2h === "waiting") return undefined;
+  if (typeof line2h === "object") return line2h;
+  const line2i = excludedLossCarriedOut(form, [...excluded, inColumnA(line2h), inColumnA(line5c)]);
+  if (typeof line2i === "object") return line2i;
+  const line2j = sum(...excluded.map(({ amount }) => amount), line2h, line2i);
+  return excluded.length === 0 && line2j === 0 ? undefined : line2j;
 }
 
 /*
  * The line: the Form 4797 part (worksheet lines 2(a) and 2(b)), the Form 6252
- * part (line 2(d)), the NUA part (line 2(e)), a K-1's gains and, with a fund
- * fact, a QEF's line 7c (worksheet line 2(f), pficLines.ts). Any part's gap
- * makes the line a gap, the fund's first; the line waits while Form 4797 or Form
- * 6252 waits.
- * With no fund fact the line is the other parts.
+ * part (line 2(d)), the NUA part (line 2(e)), a K-1's gains, lines 2(h) and 2(i), and,
+ * with a fund fact, a QEF's line 7c (worksheet line 2(f), pficLines.ts: a gap next to a
+ * capital loss carried in or out). Any part's gap makes the line a gap, the fund's first.
  */
 export function line5b(
   form: FormAccessor<Form8960>,
   info: Form8960FilingInfo,
 ): number | Unsupported | undefined {
-  const form4797 = form4797Line5b(info);
-  const form6252 = form6252Line5b(info);
-  if (form4797 === "waiting" || form6252 === "waiting") return undefined;
-  const nua = nuaLine5b(info);
-  const k1s = k1Line5b(info);
-  const gap = [form4797, form6252, nua, k1s].find((part) => typeof part === "object");
-  const sales = gap ?? sumOrBlank(form4797, form6252, nua, k1s);
+  if (line5bWaits(info)) return undefined;
+  const sales = excludedSales(form, info);
   if (info.form8621Totals === undefined) return sales;
   const pfic = pficLine5b(form, info, info.form8621Totals);
   if (typeof pfic === "object") return pfic;

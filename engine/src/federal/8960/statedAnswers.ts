@@ -29,6 +29,7 @@ type StatedAnswers = Pick<
   | "nonqualifiedAnnuities"
   | "partnershipDispositionAdjustment"
   | "nuaGain"
+  | "excludedLossCarriedIn"
   | "otherModifications"
   | "trustMagiAdjustment"
   | "qefEarlierInclusionDistributions"
@@ -70,6 +71,7 @@ export function form8960StatedAnswers(inputs: ResolverInputs): StatedAnswers {
     nonqualifiedAnnuities: nonqualifiedAnnuities(inputs),
     partnershipDispositionAdjustment: num(inputs, KEYS.partnershipDispositionAdjustment),
     nuaGain: num(inputs, KEYS.nuaGain),
+    excludedLossCarriedIn: num(inputs, KEYS.excludedLossCarriedIn),
     otherModifications: num(inputs, KEYS.otherModifications),
     trustMagiAdjustment: num(inputs, KEYS.trustMagiAdjustment),
     qefEarlierInclusionDistributions: num(inputs, KEYS.qefEarlierInclusionDistributions),
@@ -91,7 +93,7 @@ export function form8960StatedAnswers(inputs: ResolverInputs): StatedAnswers {
  * of an S corporation's stock. The adjustment needs what the entity's own
  * property would sell for (usc-26-2025::sec::s1411::c-4), which no K-1 prints.
  */
-const soldBusinessWorkedIn = (inputs: ResolverInputs): boolean =>
+export const soldBusinessWorkedIn = (inputs: ResolverInputs): boolean =>
   entitiesOnReturn(inputs).some(({ holding }) => {
     if (holding?.materiallyParticipated !== true) return false;
     if (holding.tradesFinancialInstruments === true) return false;
