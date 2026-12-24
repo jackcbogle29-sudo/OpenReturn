@@ -46,7 +46,7 @@ const TRUE_ALARMS: Record<string, string[]> = {
  * dividends with no Schedule B, which names no payer, or beside what the same
  * broker still shows; a fund that paid only capital gains; a tax-free rollover;
  * one form of a payer whose other forms still show more than 70% of what it
- * paid; and a rental while the sale of a building is on file.
+ * paid; and a rental whose sale is on file.
  */
 const MISSED: Record<string, string[]> = {
   abernall: ["account.copperline-savings-bank.interest"],
@@ -71,7 +71,7 @@ const MISSED: Record<string, string[]> = {
   oldacre: ["account.harrowick.interest"],
   porter: ["account.pacific-savings.interest"],
   quillfeather: ["account.vellacott-brokerage-inc.interest"],
-  rosingdale: ["rental.property.sandplum", "rental.property.juneberry"],
+  rosingdale: ["rental.property.juneberry"],
   "tcb-ca-004": ["account.ally-bank.interest"],
   "tcb-ca-007": [
     "account.etrade.dividends",

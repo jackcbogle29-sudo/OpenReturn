@@ -409,6 +409,11 @@ describe("a page that prints no name or address", () => {
       "form.rental.tullis-draw-lease",
     ]);
     expect(askedAfter(sale("a"), sale("b"), sale("c"))).toEqual([]);
+    /* Sold in August: its rent until then is on file, and its sale explains no other rental. */
+    expect(askedAfter(rental("9 Elm Ave"), sale("a", "House, 9 Elm Avenue, Fresno"))).toEqual([
+      "form.rental.tullis-draw-lease",
+      "form.rental.12-oak-street",
+    ]);
   });
 
   /* Most sole proprietors have no business name: line C is blank, and line A says what they do. */
