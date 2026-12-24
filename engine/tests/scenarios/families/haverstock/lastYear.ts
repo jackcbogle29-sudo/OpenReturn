@@ -22,7 +22,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "form.investment.sandwick-tern-bank.interest_fell",
-      why: "Interest fell 25%, from $1,688 to $1,264, as rates did.",
+      why: "$1,264 after $1,399: a money market that pays a tenth less.",
     },
     {
       id: "line.interest",
@@ -34,7 +34,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.withholding",
-      why: "It went up: she owed $3,571 for 2024 and had $250 more taken each payday.",
+      why: "It went up: she owed $3,490 for 2024 and had $250 more taken each payday.",
     },
     {
       id: "line.mortgage_interest",
