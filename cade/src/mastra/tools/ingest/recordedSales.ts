@@ -261,5 +261,37 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
   );
 }
 
+/* The account of the sales that record-k1-holding writes: a K-1's interest whose sale no Form 1099-B reported. */
+export const K1_INTERESTS = "k1-interests";
+
+/*
+ * The owner can tell of the sale of a K-1's interest before its Form 1099-B is
+ * read, and it would then count twice. The broker's basis is not the owner's, so
+ * the day and the proceeds alone show it.
+ */
+export function throwIfK1Interest(sales: Sale[], onReturn: SaleOnReturn[]): void {
+  const told = onReturn.filter((each) => each.accountSlug === K1_INTERESTS);
+  const found = sales.flatMap(({ trade }) => {
+    const same = told.find(
+      (each) =>
+        dayOf(each.trade.dateSold) === dayOf(trade.dateSold) &&
+        each.trade.proceeds === trade.proceeds,
+    );
+    return same === undefined
+      ? []
+      : [
+          `- "${trade.description}" sold ${trade.dateSold}: recorded as "${same.trade.description}".`,
+        ];
+  });
+  if (found.length === 0) return;
+  throw new Error(
+    [
+      "Nothing was recorded. The return already has the sale of a K-1's interest with the same day and proceeds:",
+      ...found,
+      "If this is that sale, call again with additionalLots: true, and then call record-k1-holding for that K-1 with brokerSales, which takes the place of the recorded one: until then it counts twice. If it is another sale, call again with additionalLots: true.",
+    ].join("\n"),
+  );
+}
+
 export const repeatedSalesNote = (tradeIds: string[]): string =>
   `Already recorded with the same amounts, so each still counts once: ${tradeIds.join(", ")}. If the statement lists one of these sales more than once, send all of its identical rows in one call with additionalLots: true.`;

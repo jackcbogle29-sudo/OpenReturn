@@ -14,6 +14,7 @@ import {
   repeatedSalesNote,
   salesOnReturn,
   throwIfInOtherAccount,
+  throwIfK1Interest,
   type Sale,
   type SaleOnReturn,
 } from "./recordedSales";
@@ -231,7 +232,10 @@ async function placeSales(
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
   const matches = matchSales(sales, recorded, additionalLots === true);
   const added = sales.filter((_, i) => matches[i] === undefined);
-  if (!additionalLots) throwIfInOtherAccount(added, onReturn, slug);
+  if (!additionalLots) {
+    throwIfK1Interest(added, onReturn);
+    throwIfInOtherAccount(added, onReturn, slug);
+  }
   const used = new Set(onReturn.flatMap((sale) => [sale.tradeId, sale.trade.tradeId]));
   return sales.map(({ trade, box, correctsTradeId }, i) => {
     const match = matches[i];

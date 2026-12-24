@@ -571,6 +571,18 @@ describe("a return saved by an earlier version", () => {
     expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
   });
 
+  it("is refused when it is the sale of a K-1's interest that the owner told of, on another basis", async () => {
+    const filing = await alexFiling();
+    await saveSale(filing, "k1-interests", { ...LONG, costBasis: 4000 }, "partII.boxF");
+    await expect(ingest(filing, [LONG, OTHER])).rejects.toThrow(
+      /Nothing was recorded.*K-1's interest.*brokerSales/s,
+    );
+    expect(await ingest(filing, [OTHER])).toMatchObject({ factsWritten: 1 });
+    expect(await ingest(filing, [LONG], { additionalLots: true })).toMatchObject({
+      factsWritten: 1,
+    });
+  });
+
   it("can be put right when two brokers' sales share an id, and so one box", async () => {
     const filing = await alexFiling();
     const tradeId = await saveSale(filing, "example-broker", LONG, "partII.boxD");

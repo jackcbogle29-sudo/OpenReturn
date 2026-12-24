@@ -12,6 +12,7 @@ import {
 import { recordDecision } from "../../db/aiDecisions";
 import type { TaxFactRow } from "../../db/taxFacts";
 import type { IngestCtx } from "../ingest/ingestShared";
+import { K1_INTERESTS } from "../ingest/recordedSales";
 import type { BrokerSale, InterestSale } from "./k1BasisSchema";
 
 /*
@@ -21,7 +22,6 @@ import type { BrokerSale, InterestSale } from "./k1BasisSchema";
  * basis (correctBasesOf).
  */
 
-const ACCOUNT = "k1-interests";
 const TRADE_CATEGORY = "investment_income";
 /* More purchases of one interest than any real sale has. */
 const MOST_SALES = 40;
@@ -35,7 +35,7 @@ export interface SaleRow {
 
 const tradeIdOf = (entityId: string, index: number) => `k1-${entityId}-${index + 1}`;
 const saleKeyOf = (entityId: string, index: number) =>
-  makeTradeFactKey(ACCOUNT, tradeIdOf(entityId, index));
+  makeTradeFactKey(K1_INTERESTS, tradeIdOf(entityId, index));
 
 /* Every key this tool can have given a sale of the interest. */
 export const saleKeysOf = (entityId: string): string[] =>
@@ -102,7 +102,7 @@ export function saleFactsOf(
   const kept = new Set([...rows.map(({ key }) => key), ...named]);
   const dropped = recorded.filter(
     ({ key, category }) =>
-      key.startsWith(makeTradeFactKey(ACCOUNT, "")) &&
+      key.startsWith(makeTradeFactKey(K1_INTERESTS, "")) &&
       category === TRADE_CATEGORY &&
       !kept.has(key),
   );
