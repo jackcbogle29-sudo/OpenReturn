@@ -1043,6 +1043,12 @@ describe("a CORRECTED form with another number", () => {
       alexW2,
       { ...alexW2, employee: { ...alexW2.employee, ssn: "900-22-3333" } },
     ],
+    [
+      "the SSN and the wages of one person's W-2",
+      W2,
+      alexW2,
+      { ...alexW2, employee: { ...alexW2.employee, ssn: "900-22-3333" }, box1: 50000 },
+    ],
     ["the account of a 1099-INT", "ingest-1099-int", account("1111"), account("2222")],
   ])("%s: is asked about in both orders", async (_, tool, original, changed) => {
     for (const [first, second] of [
