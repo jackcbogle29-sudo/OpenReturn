@@ -556,6 +556,21 @@ describe("a return saved by an earlier version", () => {
     expect(await gains(filing)).toEqual({ short: 5000, long: 0 });
   });
 
+  it("is refused when another account has it: one statement read with two slugs counts once", async () => {
+    const filing = await alexFiling();
+    await ingest(filing, [LONG], { accountSlug: "example-individual" });
+    await expect(ingest(filing, [LONG, OTHER])).rejects.toThrow(
+      /Nothing was recorded.*of the account example-individual/s,
+    );
+    expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
+    const both = { additionalLots: true };
+    await ingest(filing, [LONG], both);
+    expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
+    /* Both accounts have it now, so each statement can come again. */
+    expect(await ingest(filing, [LONG])).toMatchObject({ note: ALREADY });
+    expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
+  });
+
   it("can be put right when two brokers' sales share an id, and so one box", async () => {
     const filing = await alexFiling();
     const tradeId = await saveSale(filing, "example-broker", LONG, "partII.boxD");
