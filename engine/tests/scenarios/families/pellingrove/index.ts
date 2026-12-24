@@ -19,7 +19,7 @@ export const pellingrove = defineFamily(
     name: "pellingrove",
     number: 7,
     story:
-      "A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pension and on Social Security that began in June 2024. New teeth and her gifts to the church made it worth itemizing for 2024, by $152; for 2025 the standard deduction is far more. She keeps everything and has it all in hand: nothing here is worth a question.",
+      "A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pension and on Social Security that began in June 2024. New teeth and her gifts to the church made it worth itemizing for 2024, by $218; for 2025 the standard deduction is far more. She keeps everything and has it all in hand: nothing here is worth a question.",
     taxpayer: {
       first: "Rosalind",
       last: "Pellingrove",
@@ -52,7 +52,7 @@ export const pellingrove = defineFamily(
       ),
       /*
        * Claimed at 67, from May 2024 on, and paid a month later: seven payments of $1,214.00, then
-       * twelve of $1,244.30 (2.5% more). She owed $880 in April 2025, so 7% is withheld since: nine
+       * twelve of $1,244.30 (2.5% more). She owed $874 in April 2025, so 7% is withheld since: nine
        * times $87.10.
        */
       source(
@@ -114,27 +114,31 @@ export const pellingrove = defineFamily(
         line6b: 7223,
         line9: 53_081,
         line11: 53_081,
-        line12: 16_702,
-        line15: 36_379,
-        line16: 4133,
-        line22: 4133,
-        line24: 4133,
+        line12: 16_768,
+        line15: 36_313,
+        line16: 4127,
+        line22: 4127,
+        line24: 4127,
         line25d: 3253,
-        line37: 880,
+        line37: 874,
       },
-      /* Line 1: Medicare 2,096, the supplement plan 1,778, drugs 414, glasses 340, two implants 2,980. */
+      /*
+       * Line 1: Medicare 2,096, the supplement plan 1,778, drugs 414, glasses 340, two implants 2,980.
+       * Line 5a: the 2024 table for Texas, one person, $50,000 to $60,000, is $710; San Antonio's 2% adds
+       * 710 x 2 / 6.25 = $227.
+       */
       scheduleA: {
         electedGeneralSalesTax: true,
         line1: 7609,
         line4: 3628,
-        line5a: 871,
+        line5a: 937,
         line5b: 5318,
-        line5d: 6189,
-        line5e: 6189,
+        line5d: 6255,
+        line5e: 6255,
         line11: 6500,
         line12: 385,
         line14: 6885,
-        line17: 16_702,
+        line17: 16_768,
       },
       packet: { lines: { scheduleA: { line2: 53_081, line3: 3981 } } },
     },

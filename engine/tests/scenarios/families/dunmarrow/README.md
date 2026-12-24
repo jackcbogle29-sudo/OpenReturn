@@ -20,4 +20,4 @@ None listed.
 
 ## Lines the engine gets wrong
 
-None listed.
+- `form-4562.1.line.30_vehicle1_business_miles`, `form-4562.1.line.32_vehicle1_personal_miles`, `form-4562.1.line.33_vehicle1_total_miles`: The return says nothing about the car. With a Form 4562 on file, Part IV of Schedule C is rightly blank, and the miles belong in Part V of Form 4562: "Complete Form 4562, Part V, if ... you are required to file Form 4562 for any other reason" (irs-1040sc-inst-2025::sec::line-9::b04); at the standard mileage rate, lines 24a and 24b, columns (a) to (c) of Section A and all of Section B (irs-4562-face-2025::sec::face-part-v::b01). No amount of tax changes. src/federal/4562/QUESTIONS.md knows of it.
