@@ -70,7 +70,8 @@ describe("Part I stated columns reach Form 540 lines 14 and 16", () => {
     it(`line ${line}, column C`, () => {
       const key = caScheduleCaAdditionKey(line);
       const without = jisao.facts.filter((fact) => fact.key !== key);
-      const base = run(without);
+      // 0, not absent: line 2b waits for its answer beside her tax-exempt interest.
+      const base = run([...without, stated(key, 0)]);
       const after = run([...without, stated(key, 100)]);
       const field = fieldOf(line, "additions");
       const before = Number(base.value(field) ?? 0);
@@ -83,12 +84,12 @@ describe("Part I stated columns reach Form 540 lines 14 and 16", () => {
 
 describe("no stated facts, nothing changes", () => {
   it("jisao without her California answers keeps only what the engine figures", () => {
-    // The HSA earnings (0) stay: a required answer, not a stated difference.
+    // The HSA earnings and line 2b column C stay, at 0: required answers, not stated differences.
     const hsaEarnings = new Set<string>(Object.values(CA_HSA_EARNINGS_KEYS));
     const facts = jisao.facts.filter(
       (fact) => !fact.key.startsWith("ca_540.schedule_ca.") || hsaEarnings.has(fact.key),
     );
-    const { value } = run(facts);
+    const { value } = run([...facts, stated(caScheduleCaAdditionKey("2b"), 0)]);
     expect(value("schedule-ca.0.line.2b_subtractions")).toBe(1800);
     expect(value("schedule-ca.0.line.2b_additions")).toBeUndefined();
     expect(value("schedule-ca.1.line.b8b_subtractions")).toBeUndefined();

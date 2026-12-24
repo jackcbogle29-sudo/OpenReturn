@@ -146,7 +146,10 @@ function linesAsked(inputs: ResolverInputs): CaStatedAmountLine[] {
       "2b",
       sumInvestmentBox(inputs, "box1", isInterestFactKey) +
         sumInvestmentBox(inputs, "box3", isInterestFactKey) >
-        0 || hsaEarningsAbove0(inputs, "interest"),
+        0 ||
+        hsaEarningsAbove0(inputs, "interest") ||
+        // Tax-exempt interest that California taxes (column C).
+        above0(num(inputs, caScheduleCaAdditionKey("2b"))),
     ],
     [
       "3b",
