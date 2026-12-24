@@ -102,7 +102,10 @@ below, or the sentence says why not now.
 15. **Section B (135 fields), and every computed line on a Form 540NR
     return.** Not now: each amount needs a split by California source and by
     the resident period, and Part II then reads Schedule CA (540NR) Part IV.
-    See the proposal below.
+    See the proposal below. The form comes off when Form 540NR's own lines show
+    that a full-year nonresident's business loss of 2025 leaves nothing to
+    carry (`partsReads.ts`, `nonresidentHasNone`), and only a carryover from
+    2024 is a gap on Schedule CA (540NR) lines 8a, 9b1 and 9b2.
 16. **Part III line 3 and line 3b with line 3a negative.** Not now: it needs a
     new input and a rule with no text. See the proposal below.
 
