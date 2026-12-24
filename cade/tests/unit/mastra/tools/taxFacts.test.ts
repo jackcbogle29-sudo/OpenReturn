@@ -136,6 +136,9 @@ describe("record-tax-facts: tax payments", () => {
     ["a day no month has", { date: "2025-06-31", amount: 1000 }],
     ["another tax year", { date: "2025-02-01", amount: 1000, taxYear: 2024 }],
     ["another tax year and no day", { amount: 1000, taxYear: 2024 }],
+    ["nothing known", null],
+    ["no for an amount", false],
+    ["an empty text", ""],
   ])("refuses a payment with %s and says what to record", async (_, value) => {
     await expect(record(payment(value))).rejects.toThrow(
       /^Nothing was recorded\. "estimated_tax\.payment\.q1" holds a payment for 2025: \{ date/,
