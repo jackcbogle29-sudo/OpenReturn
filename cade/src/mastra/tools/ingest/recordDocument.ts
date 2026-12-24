@@ -19,6 +19,12 @@ export const correctsField = {
     .describe(
       "True only when this call corrects or completes the same form recorded before (a W-2c, a form marked CORRECTED, an amended K-1, an answer that came later): it then replaces that one. Leave it out for a first form and for another form from the same company.",
     ),
+  anotherForm: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only when a call said that a form with these same values is on file, and this is really another form.",
+    ),
 };
 
 /* For a tool whose key had no id of its own to vary. */
@@ -52,6 +58,7 @@ export interface IngestedDocument {
   /* What to do when it is another form, after "If it is another form, ": "call again with a new formId". */
   ifAnother: string;
   corrects?: boolean;
+  anotherForm?: boolean;
   /* Facts that go in only with the document, over what they held: the identity facts of a W-2. */
   alongside?: () => FactInput[] | Promise<FactInput[]>;
 }
@@ -76,16 +83,20 @@ function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string
   return fields.filter((field) => !sameValue(old[field], given[field])).join(", ");
 }
 
-/* Names the forms on file: the one to correct can hold another id than the call gives. */
-async function nothingToCorrect(ctx: IngestCtx, document: IngestedDocument): Promise<Error> {
+/*
+ * A correction whose id holds no form. The form to correct can be on file under
+ * another id, so the message names those there are. With none, the corrected
+ * form is the first one: many people get, or keep, only that.
+ */
+async function throwIfUnderAnotherId(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
   const [{ category, key }] = document.facts;
-  const [kind] = key.split(".");
   const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
-  const onFile = [...new Set(rows.map((row) => row.key))].filter((each) =>
-    each.startsWith(`${kind}.`),
+  const onFile = [...new Set(rows.map((row) => row.key))].filter(
+    (each) => each.split(".")[0] === key.split(".")[0],
   );
-  return new Error(
-    `${document.name}: corrects is true, but nothing is recorded under ${key}. Nothing was recorded. On file: ${onFile.join(", ") || "no such form"}. If the form is one of these, pass the id in its key. If it was never recorded, call again without corrects.`,
+  if (onFile.length === 0) return;
+  throw new Error(
+    `${document.name}: corrects is true, but nothing is recorded under ${key}. Nothing was recorded. On file: ${onFile.join(", ")}. If the form is one of these, pass the id in its key. If it was never recorded, call again without corrects.`,
   );
 }
 
@@ -95,12 +106,14 @@ const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =
   );
 
 /*
- * A form whose key holds other values can still be on file: under another id
- * (the second account at a bank), or replaced since by its correction. A second
- * read of it must not count twice, or undo the correction.
+ * A form can be on file under another id (an account number read another way,
+ * the second account at a bank), or its values replaced since by a correction.
+ * A second read of it must not count twice, or undo the correction.
  */
 async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
   const [{ category, key, value }] = document.facts;
+  /* A bare amount (a Form 1098's interest) can equal another by chance. */
+  if (document.anotherForm || !isRecord(value)) return;
   const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
   const same = rows.find((row) => sameValue(row.value, value));
   if (same === undefined) return;
@@ -109,7 +122,7 @@ async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promis
     ? `this form is already recorded under ${same.key}`
     : `${same.key} held these values until a correction replaced them`;
   throw new Error(
-    `${document.name}: ${found}. Nothing was recorded. Leave this form out, unless it corrects the form that ${key} holds (call again with corrects: true) or is another form with the same numbers (${document.ifAnother}).`,
+    `${document.name}: ${found}. Nothing was recorded. Leave this form out, unless it corrects the form that ${key} holds (call again with corrects: true) or is another form with the same numbers (call again with anotherForm: true, and an id of its own where ${key} holds a form).`,
   );
 }
 
@@ -160,9 +173,12 @@ export async function recordDocument(
 ): Promise<{ note?: string; factsWritten: number }> {
   const keys = document.facts.map((fact) => fact.key);
   const { facts, note } = await recordPlannedFacts(ctx.scope, async () => {
-    const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
-    if (document.corrects && recorded.length === 0) throw await nothingToCorrect(ctx, document);
-    if (!document.corrects && recorded.length > 0 && !holds(recorded, document.facts[0])) {
+    /* A stated 0 ("no mortgage interest") is an answer, not a form. */
+    const recorded = (await listFactsByKeys(ctx.scope, ctx.year, keys)).filter(
+      (row) => row.value !== 0,
+    );
+    if (document.corrects && recorded.length === 0) await throwIfUnderAnotherId(ctx, document);
+    if (!document.corrects && !holds(recorded, document.facts[0])) {
       await throwIfOnFile(ctx, document);
     }
     const { repeated, note } = planFor(document, recorded);

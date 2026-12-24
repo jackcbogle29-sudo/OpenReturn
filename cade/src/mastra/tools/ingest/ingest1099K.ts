@@ -52,7 +52,15 @@ export const ingest1099K = createTool({
   outputSchema: z.object({ factKey: z.string(), formId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, payer, formId: givenFormId, corrects, sourceNote, ...fields } = input;
+    const {
+      year,
+      payer,
+      formId: givenFormId,
+      corrects,
+      anotherForm,
+      sourceNote,
+      ...fields
+    } = input;
     const value: PaymentTransactionsFactValue = {
       filerName: payer.name,
       filerTin: payer.tin,
@@ -69,6 +77,7 @@ export const ingest1099K = createTool({
         facts: [{ category: "self_employment", key: factKey, value }],
         ifAnother: "call again with a new formId",
         corrects,
+        anotherForm,
       },
     );
     return { factKey, formId, note };

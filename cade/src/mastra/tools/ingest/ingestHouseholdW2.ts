@@ -63,6 +63,7 @@ export const ingestHouseholdW2 = createTool({
       facts: [{ category: "household_employment", key: factKey, value }],
       ifAnother: "call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, note };
   },

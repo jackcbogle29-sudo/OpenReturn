@@ -61,6 +61,7 @@ export const ingestSsa1099 = createTool({
       facts: [{ category: "retirement", key: factKey, value }],
       ifAnother: "set owner when it is the spouse's, or call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, note };
   },

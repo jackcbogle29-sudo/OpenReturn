@@ -103,6 +103,7 @@ export const ingest1098T = createTool({
       ifAnother:
         "call again with a new studentSlug for another student, or a new institutionSlug for the same student",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: key, note };
   },

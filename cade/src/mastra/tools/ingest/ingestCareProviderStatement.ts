@@ -110,6 +110,7 @@ export const ingestCareProviderStatement = createTool({
       facts: [{ category: "dependents", key: factKey, value }],
       ifAnother: "call again with a new providerSlug",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, note };
   },

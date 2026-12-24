@@ -200,7 +200,7 @@ async function childIncomeFact(ctx: IngestCtx, input: ChildFormInput): Promise<F
 /* Records the form as printed and the child's fact added up again, in one transaction. */
 export async function recordChildForm(
   ctx: IngestCtx,
-  input: ChildFormInput & { corrects?: boolean },
+  input: ChildFormInput & { corrects?: boolean; anotherForm?: boolean },
 ): Promise<{ factKey: string; boxesNotOnChildFact: string[]; note?: string }> {
   await requireDependent(ctx, input.dependentSlug);
   const { note } = await recordDocument(ctx, {
@@ -208,6 +208,7 @@ export async function recordChildForm(
     facts: [{ category: CATEGORY, key: formKeyOf(input), value: input.value }],
     ifAnother: NEW_ACCOUNT_SLUG,
     corrects: input.corrects,
+    anotherForm: input.anotherForm,
     alongside: async () => [await childIncomeFact(ctx, input)],
   });
   return {
