@@ -3,7 +3,8 @@
  *
  *   2024   the condo stood empty for a month and lost $1,900; the car washes gave $2,914. A loss
  *          comes off passive income in full, so $1,014 is left and nothing is carried (Form 8582)
- *   2025   both earn, and no loss waits from an earlier year: no Form 8582
+ *   2025   both earn, and no loss waits from an earlier year: nothing is held back. Form 8582 files
+ *          all the same, for an overall gain (irs-8582-inst-2025::sec::what-s-new::b02)
  */
 
 import { makeK1HoldingFactKey, type K1HoldingFactValue } from "../../../../src/facts/index.js";
