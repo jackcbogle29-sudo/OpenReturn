@@ -323,10 +323,7 @@ export const expected: FamilyExpected = {
       400_000,
       { cite: `${SCHEDULE_8812}1`, work: "married filing jointly: 400,000" },
     ],
-    "schedule-8812.0.line.12_credit_after_phaseout": [
-      500,
-      { cite: `${SCHEDULE_8812}2`, work: "500 - 0: 201,942 is under 400,000" },
-    ],
+    "schedule-8812.0.line.12_credit_after_phaseout": [500, "taxcalc", "policyengine"], // 201,942 is under 400,000
     "schedule-8812.0.line.13_credit_limit_worksheet_a": [
       21_312,
       {
@@ -336,16 +333,18 @@ export const expected: FamilyExpected = {
     ],
     "schedule-8812.0.line.14_child_tax_credit_and_other_dependents": [
       500,
+      "taxcalc",
       { cite: `${SCHEDULE_8812}2`, work: "the smaller of 500 and 21,312" },
     ],
-    "form-1040.line.19": [500, { cite: `${SCHEDULE_8812}2`, work: "Schedule 8812 line 14" }],
-    "form-1040.line.20": [438, "taxcalc", "tenforty"],
-    "form-1040.line.21": [938, { cite: `${FORM_1040}2::b01`, work: "500 + 438 = 938" }],
-    "form-1040.line.22": [20_812, { cite: `${FORM_1040}2::b01`, work: "21,750 - 938 = 20,812" }],
-    "form-1040.line.24": [
-      20_812,
-      { cite: `${FORM_1040}2::b01`, work: "20,812 + 0 of other taxes" },
+    "form-1040.line.19": [
+      500,
+      "taxcalc",
+      { cite: `${SCHEDULE_8812}2`, work: "Schedule 8812 line 14" },
     ],
+    "form-1040.line.20": [438, "taxcalc", "tenforty"],
+    "form-1040.line.21": [938, "taxcalc", "tenforty"], // 500 + 438
+    "form-1040.line.22": [20_812, "taxcalc", "tenforty"], // 21,750 - 938
+    "form-1040.line.24": [20_812, "taxcalc", "tenforty"],
     "form-1040.line.25b": [
       14_400,
       { cite: `${FORM_1040}2::b02`, work: "Form 1099-R, box 4: 14,400.00" },
@@ -364,7 +363,11 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_1040}2::b02`, work: "14,400 + 9,600 = 24,000" },
     ],
-    "form-1040.line.34": [3188, { cite: `${FORM_1040}2::b02`, work: "24,000 - 20,812 = 3,188" }],
+    "form-1040.line.34": [
+      3188,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "24,000 - 20,812 = 3,188" },
+    ],
     "form-1040.line.35a": [
       3188,
       { cite: `${FORM_1040}2::b02`, work: "all of line 34 is refunded" },
