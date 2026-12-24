@@ -93,7 +93,7 @@ function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string
  */
 async function throwIfUnderAnotherId(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
   const [{ category, key }] = document.facts;
-  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: null });
   const onFile = [...new Set(rows.filter(isForm).map((row) => row.key))].filter(
     (each) => each.split(".")[0] === key.split(".")[0],
   );
@@ -117,7 +117,7 @@ async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promis
   const [{ category, key, value }] = document.facts;
   /* A bare amount (a Form 1098's interest) can equal another by chance. */
   if (document.anotherForm || !isRecord(value)) return;
-  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: null });
   const same = rows.find((row) => sameValue(row.value, value));
   if (same === undefined) return;
   const isLatest = rows.find((row) => row.key === same.key) === same;
