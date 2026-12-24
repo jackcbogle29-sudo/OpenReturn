@@ -26,12 +26,13 @@ Your data is in `desktop/.data/`. Set `OPENRETURN_DESKTOP_DATA_DIR` to use anoth
 
 ## How it reuses Cade and Canon
 
-`cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page and swaps three kinds of module:
+`cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page and swaps four kinds of module:
 
 | On a server | In the desktop app | Where |
 | --- | --- | --- |
 | Mastra's agent, tool, skill and workflow modules | small stand-ins | `src/shims/mastra/` |
 | Cade's document store and MCP client to Canon | the kernel, and a direct call | `src/cadeHost/` |
+| What Cade's document reader needs Node for: a process, a canvas library, the OCR engine's files | a Web Worker, the browser's canvas, the same engine as files of the app | `src/cadeHost/` |
 | Canon's library files (`canon/src/db/libsql.ts`) | the same SQL, run by the kernel | `src/canonHost/` |
 
 So a change to a tool, a prompt, a judge or a form arrives with no work here. The screens (`src/ui/`), `src/engine/engine.worker.ts` and `src/core/filingStore.ts` are the app's own.
@@ -46,6 +47,8 @@ So a change to a tool, a prompt, a judge or a form arrives with no work here. Th
 | Ask the Tax Code | Canon's answers, with the quotes they stand on |
 | Reference Library | The IRS and FTB documents with their charts, and the law, section by section |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
+
+**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). The Documents page and Analyze a Return would send the file itself, so they refuse until you turn it off.
 
 In the sidebar, the arrow of a return shows or hides its screens, the pencil renames it, and the bin deletes it. A deleted return cannot come back.
 

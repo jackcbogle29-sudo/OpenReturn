@@ -328,8 +328,11 @@ export function ChatWorkspace(props: {
                 <div className="text-[13px] font-semibold" style={{ color: "var(--accent-fg)" }}>
                   Cade
                 </div>
-                <Markdown onOpenDocument={(id) => void saveDocumentAs(kernel, id)}>
-                  {shown.words(msg.content) || (busy ? "Thinking…" : "")}
+                <Markdown
+                  show={shown.words}
+                  onOpenDocument={(id) => void saveDocumentAs(kernel, id)}
+                >
+                  {msg.content || (busy ? "Thinking…" : "")}
                 </Markdown>
               </div>
             ),

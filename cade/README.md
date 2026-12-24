@@ -57,7 +57,7 @@ These settings are for Cade as a server, in development. The desktop app has its
 
 ## ID redaction
 
-With `REDACT_IDS=1` (or `true`, `on`) on Cade as a server, no file goes to a model. The desktop app does not use this yet: it sends files and words as they are. Cade reads an upload on this computer, the one that runs OpenReturn, puts a token in place of each ID number, name, address and contact detail found in it, and sends the model that text. The same happens to what you type. His tools get the real values, so those are what is stored and printed on the forms. The chat keeps the tokens: the web app put the values back in it, and nothing does since that was deleted. [What is not covered](#what-is-not-covered) is below: read it before you rely on this.
+With `REDACT_IDS=1` (or `true`, `on`) on Cade as a server, or "Read documents on this computer" on in the desktop app's Settings, no file goes to a model. Cade reads an upload on this computer, the one that runs OpenReturn, puts a token in place of each ID number, name, address and contact detail found in it, and sends the model that text. The same happens to what you type. His tools get the real values, so those are what is stored and printed on the forms. The chat keeps the tokens, and the desktop app shows you the values in their place. [What is not covered](#what-is-not-covered) is below: read it before you rely on this.
 
 | Token | Stands for |
 | --- | --- |

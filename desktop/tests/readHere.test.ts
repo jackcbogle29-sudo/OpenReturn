@@ -164,6 +164,21 @@ it("changes nothing while it is off", async () => {
   expect(workers).toHaveLength(made);
 });
 
+/* The toolRegistries test of Cade's own agents, for the registries that this app makes. */
+it("gives no tool a token that was never issued", async () => {
+  const ctx = { userId: filing.ownerId, filingId: filing.id, taxYear: 2025 };
+  const memory = new ThreadMemoryStore(kernel.db);
+  for (const conversation of ["return", "deductions"] as const) {
+    const { registry } = cadeAgent(conversation, memory, "thread");
+    const names = registry.toolNames().filter((name) => name !== "updateWorkingMemory");
+    expect(names.length).toBeGreaterThan(5);
+    for (const name of names) {
+      const call = registry.getTool(name)!.execute({ probe: "[SSN-9]" }, ctx);
+      await expect(call, name).rejects.toThrow("[SSN-9]");
+    }
+  }
+});
+
 it("ends a worker that hangs on a page, and reads the next page with another", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   [pages, hangsOn] = [3, 2];

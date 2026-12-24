@@ -63,6 +63,10 @@ export class ToolAndSkillRegistry {
     return this.tools.get(name);
   }
 
+  toolNames(): string[] {
+    return [...this.tools.keys()];
+  }
+
   getSkill(name: string): TopicSkill | undefined {
     return this.skills.get(name);
   }
