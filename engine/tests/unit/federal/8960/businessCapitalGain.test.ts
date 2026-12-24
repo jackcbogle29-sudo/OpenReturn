@@ -79,10 +79,14 @@ describe("a capital gain on property of a business the owner works in", () => {
 
   it("makes room for the business's losses on Form 461, with no second question", () => {
     const excess = (run: Run) => run.value("form-461", "0.line.16_excess_business_loss");
+    // Form 461's own question is a fact of the whole return.
+    const open = asked(evaluate(-800000, 90000));
+    expect(open).toContain(ASKED);
+    expect(open).not.toContain("whole_fact");
     // 800,000 - 313,000, and 800,000 - 90,000 - 313,000.
     const none = evaluate(-800000, 90000, { businessCapitalGain: 0 });
     expect(excess(none)).toBe(-487000);
-    expect(asked(none)).toEqual([]);
+    expect(asked(none)).not.toContain("whole_fact");
     expect(excess(evaluate(-800000, 90000, { businessCapitalGain: 90000 }))).toBe(-397000);
   });
 });

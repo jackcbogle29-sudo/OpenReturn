@@ -86,11 +86,18 @@ const hasForeignTax = (k1: K1Case) =>
   has(k1, "foreign_tax_paid") ||
   (scheduleK3Of(k1.entity.k1)?.foreignIncome ?? []).some(({ foreignTax = 0 }) => foreignTax > 0);
 
+/* A business the owner works in, whose income is not net investment income. */
+const worksInBusiness = ({ holding }: K1Case) =>
+  holding.materiallyParticipated === true && holding.tradesFinancialInstruments !== true;
+
+/* A capital gain of such a business, a part of which Form 8960 may take out. */
+const mayFreeGainOfNiit = (k1: K1Case) =>
+  k1.files("form-8960") && !isTrust(k1) && worksInBusiness(k1) && hasCapitalGain(k1.entity);
+
 /* A sale of a business the owner works in, for Form 8960 line 5c (8960/statedAnswers.ts). */
-const soldOwnBusiness = ({ holding }: K1Case) =>
-  holding.materiallyParticipated === true &&
-  holding.tradesFinancialInstruments !== true &&
-  (holding.disposedOfEntirely === true || holding.partialDisposal !== undefined);
+const soldOwnBusiness = (k1: K1Case) =>
+  worksInBusiness(k1) &&
+  (k1.holding.disposedOfEntirely === true || k1.holding.partialDisposal !== undefined);
 
 /* A business, a rental or a royalty of the K-1: what California's elective tax and withholding are on. */
 const BUSINESS_ROUTES = [...SCHEDULE_E_ROUTES, "form_4797_line_2"] as const;
@@ -248,24 +255,18 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   /* Form 8960 counts the whole gain while nobody has said (8960/k1OtherFormIncome.ts). */
   ofHolding(
     ["businessCapitalGain"],
-    (k1) =>
-      k1.files("form-8960") &&
-      !isTrust(k1) &&
-      k1.holding.materiallyParticipated === true &&
-      k1.holding.tradesFinancialInstruments !== true &&
-      hasCapitalGain(k1.entity) &&
-      k1.holding.businessCapitalGain === undefined,
+    (k1) => mayFreeGainOfNiit(k1) && k1.holding.businessCapitalGain === undefined,
     (k1) =>
       `This K-1 has a capital gain or loss, and you work in this business. A gain on something that the business itself owned or used, such as goodwill, is free of the 3.8% tax on investment income. How much of the gain is that, and not from investments such as stocks? The statement with the K-1 or ${entityWord(k1)} can tell you. Give a loss as a negative amount; 0 if none.`,
     { always: true },
   ),
-  /* No fund that trades and no business property has a gain (461/businessGain.ts), so 0 and no answer are the same. */
+  /* No fund that trades and no business property has a gain (461/businessGain.ts), so 0 and no answer are the same. The question above asks it of an owner who works there. */
   ofReturn(
     BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain,
     (k1) =>
       k1.files("form-461") &&
       k1.businessCapitalGain === 0 &&
-      k1.holding.businessCapitalGain === undefined &&
+      !mayFreeGainOfNiit(k1) &&
       has(k1, "net_short_term_capital_gain", "net_long_term_capital_gain") &&
       k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
     "Your business losses are above the yearly limit, and a gain that comes from a business makes room for more of them. Did any of your capital gains or losses of 2025 come from something that a business owned or used, such as goodwill, and not from investments? How much in total, a loss as a negative amount? 0 if none.",
