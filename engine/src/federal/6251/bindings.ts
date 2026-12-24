@@ -6,7 +6,7 @@ import { atLeast, formatDollars, numberOrBlank, roundDollars, sum } from "../../
 import { unsupported, type Unsupported } from "../../types.js";
 import { SSN } from "../../values.js";
 import { files2555 } from "../2555/results.js";
-import { interestOnScheduleE, tradingInterestOnLine3 } from "../4952/onScheduleE.js";
+import { fundShareOf, interestOnScheduleE, tradingInterestOnLine3 } from "../4952/onScheduleE.js";
 import { withForm8814 } from "../8814/totals.js";
 import { excessInclusionFloor } from "../schedule-e/excessInclusion.js";
 import {
@@ -56,7 +56,7 @@ const nonZeroOrBlank = (value: number | undefined): number | undefined =>
  * lines match the regular form, and line 4g keeps the regular election (it is
  * within 4b + 4e). Undefined while either carryover is unstated.
  */
-function amtInvestmentInterestDeduction(form: Form, info: AmtInfo): number | undefined {
+function amtForm4952(form: Form, info: AmtInfo): { line3: number; line8: number } | undefined {
   const regularLine2 = numberOrBlank(form["form-4952.0.line.2_disallowed_prior_year_interest"]);
   const line2 = info.amtDisallowedInterestCarryover ?? (regularLine2 === 0 ? 0 : undefined);
   if (line2 === undefined) return undefined;
@@ -66,7 +66,7 @@ function amtInvestmentInterestDeduction(form: Form, info: AmtInfo): number | und
     form["0.line.2g_private_activity_bond_interest"],
   );
   const line6 = atLeast(0, line4h - sum(form["form-4952.0.line.5_investment_expenses"]));
-  return Math.min(line3, line6);
+  return { line3, line8: Math.min(line3, line6) };
 }
 
 /* Line 2c either waits on an input or has its amount (blank when it does not apply). */
@@ -77,26 +77,28 @@ const SCHEDULE_E_INTEREST_GAP =
 
 /*
  * MANUAL EDIT: line 2c of a filer who does not itemize: "don't enter an amount
- * ... unless you reported investment interest expense on Schedule E"
- * (irs-6251-inst-2025::sec::line-2c-investment-interest::b03), and then the
- * difference between Schedule E's two amounts (4952/onScheduleE.ts). When all of
- * line 3 is a trading fund's, that is line 8 less AMT line 8. With other
- * interest too, Schedule E takes a part of a line 8 that is all of line 3 (less
- * is its gap), and the AMT part is the same unless a carryover differs.
+ * ... unless you reported investment interest expense on Schedule E", and then the
+ * difference between Schedule E's two amounts, the AMT one allocated "in the same way
+ * you did for the regular tax" (irs-6251-inst-2025::sec::line-2c-investment-interest::b03;
+ * 4952/onScheduleE.ts). When all of line 3 is a trading fund's, that is line 8 less AMT
+ * line 8. With other interest too it is a gap while the AMT form's line 3 is another
+ * amount: nobody has said how much of the AMT carryover is a fund's.
  */
 function scheduleELine2c(form: Form, info: AmtInfo): Line2cOutcome {
   const read = (fieldId: string) => form[fieldId];
   const trading = tradingInterestOnLine3(read, info);
   if (trading === 0) return { waits: false, amount: undefined };
   const onScheduleE = interestOnScheduleE(read, info);
-  if (typeof onScheduleE === "object") return { waits: false, amount: onScheduleE };
   const line3 = numberOrBlank(read("form-4952.0.line.3_total_investment_interest"));
-  const amtLine8 = amtInvestmentInterestDeduction(form, info);
+  const amt = amtForm4952(form, info);
   if (trading === undefined || onScheduleE === undefined) return { waits: true };
-  if (line3 === undefined || amtLine8 === undefined) return { waits: true };
-  if (trading >= line3) return { waits: false, amount: nonZeroOrBlank(onScheduleE - amtLine8) };
-  if (amtLine8 === line3) return { waits: false, amount: undefined };
-  return { waits: false, amount: unsupported(SCHEDULE_E_INTEREST_GAP) };
+  if (line3 === undefined || amt === undefined) return { waits: true };
+  const isAllFunds = trading >= line3;
+  if (!isAllFunds && amt.line8 > 0 && amt.line3 !== line3) {
+    return { waits: false, amount: unsupported(SCHEDULE_E_INTEREST_GAP) };
+  }
+  const amtOnScheduleE = isAllFunds ? amt.line8 : fundShareOf(amt.line8, trading, line3);
+  return { waits: false, amount: nonZeroOrBlank(roundDollars(onScheduleE - amtOnScheduleE)) };
 }
 
 /*
@@ -109,7 +111,7 @@ function line2cOutcome(form: Form, info: AmtInfo): Line2cOutcome {
   if (info.mustFile?.["form-4952"]?.value !== true) return { waits: false, amount: undefined };
   if (info.itemizesDeductions !== true) return scheduleELine2c(form, info);
   const regularLine8 = numberOrBlank(form["form-4952.0.line.8_investment_interest_deduction"]);
-  const amtLine8 = amtInvestmentInterestDeduction(form, info);
+  const amtLine8 = amtForm4952(form, info)?.line8;
   if (regularLine8 === undefined || amtLine8 === undefined) return { waits: true };
   return { waits: false, amount: nonZeroOrBlank(roundDollars(regularLine8 - amtLine8)) };
 }

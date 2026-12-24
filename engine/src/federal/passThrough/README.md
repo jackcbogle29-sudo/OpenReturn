@@ -414,8 +414,9 @@ item 15).
   investment interest passes Form 4952's limit and then goes on Schedule E for an
   owner who does not work in the fund, not on Schedule A; Form 6251 line 2c, Form
   8960 and FTB 3526 follow it there. The fund's own losses are on Form 4952 line 5
-  and its gains on line 4d (`tradingResults.ts`). An owner who works in it, and line 3 with
-  other interest that line 8 allows only in part, are gaps (`4952/QUESTIONS.md`).
+  and its gains on line 4d (`tradingResults.ts`). Next to other interest it
+  has its share of line 8 (decision 4952-2). An owner who works in it is a gap
+  (`4952/QUESTIONS.md`).
 - **Amounts of a business that another form reports** (`ON_ANOTHER_FORM` in
   `itemTypes.ts`: canceled debt and Form 4797 ordinary gain): the K-1 is a gap, or
   asks who worked in the business, only when Form 8582 could read them
