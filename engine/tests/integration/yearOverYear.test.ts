@@ -50,6 +50,7 @@ const TRUE_ALARMS: Record<string, string[]> = {
 const MISSED: Record<string, string[]> = {
   bera: ["account.saipan-savings.interest"],
   carter: ["account.example-reit-fund.dividends"],
+  cobblewick: ["account.larkspindle-credit-union.interest"],
   jordan: [
     "account.example-broker.interest",
     "payer.example-retirement-trust-company.distributions.code-h",

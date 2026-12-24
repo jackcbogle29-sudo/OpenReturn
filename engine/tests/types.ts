@@ -22,8 +22,11 @@ export interface Scenario {
   description: string;
   taxYear: number;
   preparer?: Preparer;
-  /** "unverified": no answer key; the expected values are hand-checked, locked engine output. */
-  verification?: "unverified";
+  /**
+   * "unverified": no answer key; the expected values are hand-checked, locked engine output.
+   * "independent": a family (families/); someone who had not seen the engine's numbers confirmed each.
+   */
+  verification?: "unverified" | "independent";
   userId: string;
   facts: TaxFactRow[];
   decisions: AIDecisionRow[];

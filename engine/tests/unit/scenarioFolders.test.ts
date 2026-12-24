@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lockedGoldenPath } from "../helpers/scenarioPdfName.js";
 import {
+  familyScenarioNames,
   loadScenario,
   privateScenarioNames,
   scenarioFolder,
@@ -27,6 +28,9 @@ describe("scenario folders", () => {
     );
     for (const name of syntheticScenarioNames()) {
       expect(scenarioFolder(name)).toBe(`synthetic/${name}`);
+    }
+    for (const name of familyScenarioNames()) {
+      expect(scenarioFolder(name)).toBe(`families/${name}`);
     }
     for (const name of privateScenarioNames()) {
       expect(scenarioFolder(name)).toBe(`private/${name}`);

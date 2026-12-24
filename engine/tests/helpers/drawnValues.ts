@@ -14,7 +14,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
 /** Each value of an object with its path: ["box12.0.amount", 714.36]. A blank and a false are left out. */
-function leavesOf(value: unknown, path = ""): Array<[path: string, leaf: Leaf]> {
+export function leavesOf(value: unknown, path = ""): Array<[path: string, leaf: Leaf]> {
   if (isObject(value))
     return Object.entries(value).flatMap(([key, item]) =>
       leavesOf(item, path === "" ? key : `${path}.${key}`),

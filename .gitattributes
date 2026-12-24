@@ -2,3 +2,6 @@
 # fact kind next to the same line then merge with no conflict. Only for a list of
 # lines with no punctuation between them, where no change removes a line.
 engine/src/facts/index.ts merge=union
+
+# A PDF is binary, also one with no compressed parts: no text diff and no line-ending change.
+*.pdf binary

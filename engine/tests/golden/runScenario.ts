@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ENGINE_ROOT } from "../../paths.js";
+import { resolveBaseInfo } from "../../src/baseFilingInfo.js";
 import { loadFromFixtures, type Catalog } from "../../src/catalog.js";
 import { evaluateAllForms } from "../../src/engine.js";
 import { probeDecisions, withFormsFiledByTheirLines } from "../../src/filesWhenItsLines.js";
@@ -8,6 +9,7 @@ import { resolveFilingInfo } from "../../src/filingInfo.js";
 import { getFormSpec } from "../../src/registry.js";
 import { fillFromCatalog } from "../../src/render/fillFromCatalog.js";
 import { makeDecisionsView, makeFactsView, type DerivationContext } from "../../src/types.js";
+import { resolvePriorYearFacts } from "../../src/worksheets/priorYear/index.js";
 import {
   assertEngineNumber,
   assertMatchesGolden,
@@ -66,11 +68,21 @@ async function goldenWidgetsOf(
 
 const registeredForms = new Set<string>();
 
+/* The facts that the forms read: as evaluateScenario does, with what last year's return gives. */
+function factsWithPriorYear({ facts, decisions }: Scenario): Scenario["facts"] {
+  const recorded = {
+    factByKey: new Map(facts.map((fact) => [fact.key, fact.value])),
+    decisionByKey: new Map(decisions.map((row) => [row.decisionKey, row.decision])),
+  };
+  return resolvePriorYearFacts(facts, resolveBaseInfo(recorded)).facts;
+}
+
 export async function evaluateScenarioForms(
   scenario: Scenario,
   formIds: string[] = scenario.forms.map((form) => form.formId),
 ): Promise<ReturnType<typeof evaluateAllForms> & { catalog: Catalog }> {
   const decisions = decisionsWithPreparerStyle(scenario);
+  const facts = factsWithPriorYear(scenario);
   const specs = formIds.map((formId) => getFormSpec(formId));
 
   /* evaluateAllForms reads bindings from the global registry, so register() must run first. */
@@ -88,11 +100,11 @@ export async function evaluateScenarioForms(
     (added) => {
       const ctx: DerivationContext = {
         taxYear: scenario.taxYear,
-        facts: makeFactsView(scenario.facts),
+        facts: makeFactsView(facts),
         decisions: makeDecisionsView(decisions),
         /* The engine throws when ctx.filingInfo is missing. */
         filingInfo: resolveFilingInfo({
-          facts: scenario.facts.map((fact) => ({
+          facts: facts.map((fact) => ({
             key: fact.key,
             value: fact.value,
             category: fact.category,
