@@ -22,7 +22,7 @@ import { netIncomeOrLoss } from "../schedule-e/lines.js";
 import { farmNetProfitAmount } from "../schedule-f/lines.js";
 import type { OtherBusinessLosses } from "./excessBusinessLoss.js";
 import { withForeign1099Overlap } from "./foreign1099Overlap.js";
-import { otherPassiveActivitiesOf } from "./form8582Rows.js";
+import { mayHavePassiveLosses, otherPassiveActivitiesOf } from "./form8582Rows.js";
 import {
   passThroughEntitiesOnReturn,
   type PassThroughEntity,
@@ -163,11 +163,13 @@ export function otherBusinessLosses(inputs: ResolverInputs): OtherBusinessLosses
 export function limitContextOf(inputs: ResolverInputs): LimitContext {
   const entities = entitiesOnReturn(inputs);
   const businessLosses = otherBusinessLosses(inputs);
+  const passiveRentals = passiveRentalsOf(inputs);
   const context: LimitContext = {
     filingStatus: filingStatusOf(inputs),
     livedApartFromSpouseAllYear: booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear)),
     otherBusinessLosses: businessLosses,
-    passiveRentals: passiveRentalsOf(inputs),
+    passiveRentals,
+    passiveLosses: mayHavePassiveLosses(entities, passiveRentals),
     modifiedAgiFloor: magiFloor(inputs, entities, businessLosses),
   };
   // The basis and at-risk stages read none of the context, so the K-1s Form 8582 cannot take come first.

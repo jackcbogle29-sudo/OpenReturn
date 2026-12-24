@@ -58,9 +58,11 @@ layers, and each layer reads only the one before it.
    stage of an S corporation reads `basis.ts`, which figures every Form 7203
    line; Form 7203's rules read the same computation. A partner's basis stage
    reads `partnerBasis.ts`, the Partner's Basis Worksheet. After a sale of all of
-   the interest the K-1 waits on its holding while the recorded sale's basis is not
-   the worksheet's (`saleBasis.ts`): a Form 1099-B shows what the interest cost,
-   not what is left of it. The passive stage
+   the interest, or of a part of the stock, the K-1 waits on its holding while the
+   recorded sale's basis is not the worksheet's (`saleBasis.ts`): a Form 1099-B shows
+   what the interest cost, not what is left of it. The right basis is one amount,
+   with the partner's share of the debts in it when the price counts them (the owner's
+   own sale) and without it for a broker's sale. The passive stage
    puts each passive activity of a partnership or an S corporation K-1 on
    Form 8582 Part IV or V with the return's rentals and allows what Part VIII
    allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes
@@ -364,6 +366,10 @@ item 15).
   nonpassive columns, a trust's column (f), and the losses a sold interest
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
+
+- **A gain on an interest whose K-1 has nothing in boxes 1 to 3** is from an
+  activity that no box names: while the return has a passive loss the holding's
+  `soldActivity` is asked, and a passive one is a row with the gain in column (a).
 
 - **A trust's boxes 6 to 8** are not on the form: income there frees no passive
   loss and counts on line 6 (decision passThrough-8); a loss there is a gap.

@@ -65,6 +65,8 @@ export interface LimitContext {
    * Undefined: none known.
    */
   otherPassiveActivities?: OtherPassiveActivities;
+  /* A rental or a K-1 on Form 8582 has a loss, or may have one: other passive income would free it. */
+  passiveLosses?: boolean;
 }
 
 /* A form's context: the one Schedule E's resolver figured, else the filing status alone. */

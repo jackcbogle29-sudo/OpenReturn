@@ -15,11 +15,12 @@ import { allowanceThreshold } from "../8582/specialAllowance.js";
 import { activityKey, isSection1231 } from "./activityType.js";
 import { disposedOfAllStock } from "./disposal.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
-import { labelOf, RENTAL_DESCRIPTION, RENTAL_TYPES } from "./itemTypes.js";
+import { labelOf, RENTAL_DESCRIPTION, RENTAL_TYPES, type ItemType } from "./itemTypes.js";
 import type { EntityItems, LimitContext, StoppedOutcome } from "./limits.js";
 import {
   activityWithAmount,
   carriedPassiveLoss,
+  isPassiveType,
   K1_ACTIVITIES,
   passiveGroupsOf,
   passiveItemsOf,
@@ -65,21 +66,49 @@ export type SortedPassiveK1 =
 
 const waitingFor = (factKey: string): StoppedOutcome => ({ kind: "waiting", factKeys: [factKey] });
 
-const isRentalItem = (item: PassThroughItem) =>
-  RENTAL_TYPES.some((type) => type === activityWithAmount(item));
+const isRentalType = (type: ItemType | undefined) =>
+  type !== undefined && RENTAL_TYPES.includes(type);
+
+/*
+ * An interest sold at a gain while the K-1 has nothing in boxes 1 to 3 and no passive
+ * loss is carried: the gain is from the entity's activities
+ * (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), passive activity income when the
+ * activity is passive, and the K-1 does not say what the entity did. A publicly
+ * traded partnership's is in its own pool.
+ */
+export const isGainOfUnknownActivity = (
+  entity: PassThroughEntity,
+  items: ReadonlyArray<PassThroughItem>,
+): boolean =>
+  entity.form !== "1041" &&
+  !isPubliclyTraded(entity) &&
+  saleGainOf(entity) > 0 &&
+  carriedPassiveLoss(entity) === 0 &&
+  !items.some((item) => activityWithAmount(item));
+
+const SOLD_ACTIVITY_TYPES: Partial<Record<string, ItemType>> = {
+  business: "ordinary_business_income",
+  rental_real_estate: "net_rental_real_estate_income",
+  other_rental: "other_net_rental_income",
+};
+
+/* The activity that the owner gives the gain; undefined for investments, and while there is no answer. */
+export const soldActivityType = ({ holding }: PassThroughEntity): ItemType | undefined =>
+  SOLD_ACTIVITY_TYPES[holding?.soldActivity ?? ""];
 
 /* The answers that say which of the K-1's activities are passive; waiting while one is missing. */
 function participationStop(
   entity: PassThroughEntity,
   items: ReadonlyArray<PassThroughItem>,
+  sold: ItemType | undefined,
 ): StoppedOutcome | undefined {
   const { holding } = entity;
-  const business = items.some((item) => activityWithAmount(item) === "ordinary_business_income");
-  const asksBusiness = business || carriedPassiveLoss(entity) > 0;
+  const types = [...items.map(activityWithAmount), sold];
+  const asksBusiness = types.includes("ordinary_business_income") || carriedPassiveLoss(entity) > 0;
   const missing =
     holding === undefined ||
     (asksBusiness && businessIsPassive(holding) === undefined) ||
-    (items.some(isRentalItem) && holding.realEstateProfessional === undefined);
+    (types.some(isRentalType) && holding.realEstateProfessional === undefined);
   return missing ? waitingFor(entity.holdingKey) : undefined;
 }
 
@@ -108,9 +137,11 @@ const SECTION_1231_LOSS_GAP =
 function caseStop(
   entity: PassThroughEntity,
   items: ReadonlyArray<PassThroughItem>,
+  sold: ItemType | undefined,
 ): StoppedOutcome | undefined {
   const { k1, holding } = entity;
-  if (items.some(isRentalItem) && holding?.realEstateProfessional === true) {
+  const rents = [...items.map(activityWithAmount), sold].some(isRentalType);
+  if (rents && holding?.realEstateProfessional === true) {
     return unsupportedFor(
       entity,
       [],
@@ -336,18 +367,29 @@ function carriedItem(entity: PassThroughEntity, group: PassiveGroup): PassThroug
   };
 }
 
+/* The activity of a gain with no amount beside it, when it is passive. */
+const soldGroup = (entity: PassThroughEntity, type: ItemType): PassiveGroup[] =>
+  isPassiveType(entity, type) ? [{ type, items: [], own: [], carried: 0 }] : [];
+
 /* A K-1's passive stage before Form 8582: its activities for the form, or why it stops. */
 export function sortPassiveK1(
   { entity, items }: EntityItems,
   context: LimitContext,
 ): SortedPassiveK1 {
   const stopped = (outcome: StoppedOutcome): SortedPassiveK1 => ({ kind: "stopped", outcome });
-  if (!items.some((item) => activityWithAmount(item)) && carriedPassiveLoss(entity) === 0) {
+  // The gain frees a passive loss, or changes nothing.
+  const asks = context.passiveLosses === true && isGainOfUnknownActivity(entity, items);
+  if (asks && entity.holding?.soldActivity === undefined) {
+    return stopped(waitingFor(entity.holdingKey));
+  }
+  const sold = asks ? soldActivityType(entity) : undefined;
+  const hasActivity = sold !== undefined || items.some((item) => activityWithAmount(item));
+  if (!hasActivity && carriedPassiveLoss(entity) === 0) {
     return { kind: "sorted", passed: items, activities: [] };
   }
-  const early = participationStop(entity, items) ?? caseStop(entity, items);
+  const early = participationStop(entity, items, sold) ?? caseStop(entity, items, sold);
   if (early) return stopped(early);
-  const groups = passiveGroupsOf(entity, items);
+  const groups = sold === undefined ? passiveGroupsOf(entity, items) : soldGroup(entity, sold);
   if (!Array.isArray(groups)) return stopped(groups);
   const stop = recharacterizationStop(entity, groups) ?? dispositionStop(entity, groups);
   if (stop) return stopped(stop);
@@ -364,7 +406,7 @@ export function sortPassiveK1(
       continue;
     }
     // An earlier limit held back all of the activity's loss.
-    if (group.items.length === 0 && carried === undefined) continue;
+    if (group.items.length === 0 && carried === undefined && sold === undefined) continue;
     const placement = placementOf(entity, group, context);
     if (typeof placement === "string") return stopped(waitingFor(placement));
     const described = passive.length > 1 ? RENTAL_DESCRIPTION[group.type] : undefined;

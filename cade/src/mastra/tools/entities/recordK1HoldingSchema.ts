@@ -1,5 +1,6 @@
 import {
   K1_NET_INCOME_SOURCES,
+  K1_SOLD_ACTIVITIES,
   type K1CarriedBasisLosses,
   type K1CarriedLosses,
   type K1CarriedPassiveLosses,
@@ -267,6 +268,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .optional()
     .describe(
       "Pass 0 when the owner gave up the entire interest, or a part of the stock, with no gain or loss. For a sale leave it out: the tool figures it from interestSales or brokerSales",
+    ),
+  soldActivity: z
+    .enum(K1_SOLD_ACTIVITIES)
+    .optional()
+    .describe(
+      "The interest was sold at a gain and the K-1 has nothing in its business and rental boxes: what the entity did. Only when openQuestions asks",
     ),
   paidOverTime: z
     .boolean()

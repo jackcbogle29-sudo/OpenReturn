@@ -114,6 +114,14 @@ const isCarriedLossYears = (value: unknown): boolean =>
         isNonNegative((entry as K1CarriedLossYear).qualified),
     ));
 
+/* What the entity of a sold interest did (K1HoldingFactValue.soldActivity). */
+export const K1_SOLD_ACTIVITIES = [
+  "business",
+  "rental_real_estate",
+  "other_rental",
+  "investments",
+] as const;
+
 /* The sources of passive net income that is treated as nonpassive (K1HoldingFactValue.netIncomeSource). */
 export const K1_NET_INCOME_SOURCES = [
   "none",
@@ -329,6 +337,13 @@ export interface K1HoldingFactValue {
    * corporation shareholder unless the stock went to a spouse. 0 when there is none.
    */
   gainOnDisposition?: number;
+  /*
+   * What the entity did, for an interest sold at a gain whose K-1 has nothing in
+   * boxes 1 to 3 this year: the gain is from its business, its rentals or its
+   * investments (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and only the first two can
+   * be passive. Asked while the return has a passive loss, which passive income frees.
+   */
+  soldActivity?: (typeof K1_SOLD_ACTIVITIES)[number];
   /*
    * Part of the price of the interest sold this year is paid after the year
    * ends. The gain is then reported as the payments come, "under the installment
@@ -577,6 +592,8 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     isOptionalFactKeys(value.dispositionSaleKeys) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
+    (value.soldActivity === undefined ||
+      (K1_SOLD_ACTIVITIES as ReadonlyArray<unknown>).includes(value.soldActivity)) &&
     (value.netIncomeSource === undefined ||
       (K1_NET_INCOME_SOURCES as ReadonlyArray<unknown>).includes(value.netIncomeSource)) &&
     isCarriedLosses(value.carriedLosses) &&
