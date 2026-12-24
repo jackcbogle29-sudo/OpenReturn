@@ -180,12 +180,8 @@ export function makeTradeFactKey(accountSlug: string, tradeId: string): string {
   return `account.${accountSlug}.trades.${tradeId}`;
 }
 
-export function isTradeFactKey(key: string): boolean {
-  return TRADE_KEY_RE.test(key);
-}
-
 export function isTradeFact(fact: TaxFactRow): boolean {
-  return fact.category === TRADE_CATEGORY && isTradeFactKey(fact.key);
+  return fact.category === TRADE_CATEGORY && TRADE_KEY_RE.test(fact.key);
 }
 
 /*
