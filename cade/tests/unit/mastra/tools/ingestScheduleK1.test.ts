@@ -166,7 +166,7 @@ describe("ingest-schedule-k1", () => {
     const { openQuestions } = await ingest(inputFor("cairhien-builders", partnershipK1));
     const questions = openQuestions as Array<{ question: string; record: string }>;
     expect(questions.map(({ record }) => record)).toEqual([
-      "record-k1-holding: owner",
+      "record-k1-holding: owner; when Part II names an IRA or another retirement account, notOnReturn alone, once the user has confirmed it",
       "record-k1-holding: materiallyParticipated",
       "record-k1-holding: carriedLosses; an empty object when there is none",
     ]);
