@@ -27,7 +27,7 @@ import {
 } from "../facts/index.js";
 import { numberOrBlank, sum } from "../money.js";
 import { filersOf, isSplit, type FilersChange } from "../worksheets/priorYear/index.js";
-import { addressWords, payerWords, sameWords } from "./payerNames.js";
+import { addressWords, hasHouseNumber, namesALease, payerWords, sameWords } from "./payerNames.js";
 import type { ComparedScenario, PayerList, SourceFamily } from "./types.js";
 
 /* Interest and dividends stay apart: a broker's dividends can stop while its interest goes on. */
@@ -42,7 +42,7 @@ export interface Source {
   ein?: string;
   /* One amount for each row or form. A kind with none: the page names the payer and prints no amount. */
   amounts: Partial<Record<AmountKind, number[]>>;
-  /* The page prints no name or address: a blank line C of Schedule C, or a masked copy. */
+  /* The page does not tell which one it is: a blank line C of Schedule C, or a masked address. */
   isUnnamed: boolean;
   /* The code of the kind of business. */
   code?: string;
@@ -102,14 +102,23 @@ function source(
   const digits = rest.ein?.replace(/\D/g, "");
   return {
     amounts: {},
-    /* An address has a house number. */
-    isUnnamed: family === "rental" ? !words.some((word) => /^\d/.test(word)) : words.length === 0,
+    isUnnamed: words.length === 0,
     ...rest,
     family,
     name,
     words,
     ein: digits?.length === 9 ? digits : undefined,
   };
+}
+
+/* With no address on the page, the reader's own words for the property stand in: they name no lease. */
+function rentalSource(
+  address: string | undefined,
+  { description, ...rest }: Pick<Source, "passiveLoss" | "depreciation"> & { description?: string },
+): Source {
+  const name = address ?? description ?? "";
+  const isUnnamed = !hasHouseNumber(name) && !namesALease(address ?? "");
+  return source("rental", name, { ...rest, isUnnamed });
 }
 
 /* Rows of one payer are one source: two accounts at a bank, or several pages about one K-1. */
@@ -173,7 +182,8 @@ function lastYearsSources(
     ...of("retirement", "other", recurring.retirementPayers),
     ...of("childcare", "other", recurring.childcareProviders),
     ...rentals.map(({ address, description, suspendedPassiveLoss, priorYearDepreciation }) =>
-      source("rental", address ?? description, {
+      rentalSource(address, {
+        description,
         passiveLoss: suspendedPassiveLoss,
         depreciation: priorYearDepreciation,
       }),
@@ -222,7 +232,7 @@ function thisYearsSources({ facts, filingInfo }: ComparedScenario): Source[] {
       source("childcare", provider.name, { amounts: { other: [provider.amountPaid] } }),
     ),
     ...values<RentalFactValue>(isRentalFactKey).map((rental) =>
-      source("rental", rental.address?.street, {
+      rentalSource(rental.address?.street, {
         passiveLoss: rental.priorYearUnallowedLoss,
         /* The Form 4562 answers settle it like a stated amount. */
         depreciation: rental.depreciation ? 0 : rental.expenses?.depreciationOrDepletion,

@@ -209,15 +209,36 @@ describe("a line that fell", () => {
 
   it("asks nothing more about withholding when the pay fell", () => {
     const last = { form1040: { lines: { line1z: 100_000, line25d: 20_000 } } };
-    const years = (wages: number, withheld: number): TwoYears => ({
+    const years = (wages: number): TwoYears => ({
       last,
-      lines: { "form-1040.line.1z": wages, "form-1040.line.25d": withheld },
+      lines: { "form-1040.line.1z": wages, "form-1040.line.25d": 5_000 },
     });
-    expect(asked(years(60_000, 5_000))).toEqual(["line.wages"]);
-    const [question] = check(years(100_000, 5_000)).questions;
+    expect(asked(years(60_000))).toEqual(["line.wages"]);
+    expect(asked(years(100_000))).toEqual(["line.withholding"]);
+  });
+
+  /* Line 25d holds $900 of extra Medicare tax too, which is on no form that they can look at. */
+  it("names the tax withheld by the form and box that show it", () => {
+    const [question] = check({
+      last: { form1040: { lines: { line1z: 260_000, line4b: 40_000, line25d: 60_000 } } },
+      lines: {
+        "form-1040.line.1z": 260_000,
+        "form-1040.line.4b": 40_000,
+        "form-1040.line.25d": 10_100,
+      },
+      facts: [
+        ["wages", "employer.oak", { employerName: "Oak Labs", box1: 260_000, box2: 5_200 }],
+        [
+          "retirement",
+          "payer.elm.distributions.a",
+          { payerName: "Elm Trust", box1: 40_000, box4: 4_000 },
+        ],
+      ],
+    }).questions;
     expect(question!.ask).toBe(
-      "Your 2025 forms show $5,000 of federal tax withheld. At the 2024 rate it would be about " +
-        "$20,000. Is box 2 of your W-2 right, and box 4 of any Form 1099-R?",
+      "Federal tax withheld: at the 2024 rate it would be about $60,000 for 2025, and here it is " +
+        "$5,200 on the W-2 from Oak Labs (box 2) and $4,000 on the 1099-R from Elm Trust (box 4). " +
+        "Does that match your forms?",
     );
   });
 

@@ -14,8 +14,8 @@ describe("what last year's return carries over", () => {
     const [question] = check(years(0)).questions;
     expect(question!.ids).toEqual(["carry.charitable.carryover"]);
     expect(question!.ask).toBe(
-      "Your 2024 return and your answers differ on gifts to charity not deducted yet ($12,000 on " +
-        "the return, $0 from you). Which is right?",
+      "Your 2024 return and your answers give different amounts for gifts to charity not deducted " +
+        "yet ($12,000 on the return, $0 in your answers). Which is right?",
     );
     expect(asked(years(11_901))).toEqual([]);
   });
@@ -147,7 +147,8 @@ describe("what last year's return carries over", () => {
       },
     ]);
     expect(notes.map(({ text }) => text)).toContain(
-      "The 2024 return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.",
+      "Your 2024 return was joint and one of the two people on it is not on this one, so an " +
+        "amount that is only lower is not asked about.",
     );
     expect(asked(years("Alex"))).toEqual([]);
   });

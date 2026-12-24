@@ -169,7 +169,8 @@ describe("two years that are not compared", () => {
       ["d", "state_local_tax.real_estate", 0],
     ];
     expect(check({ ...years(100), last: home, facts }).questions[0]!.ask).toBe(
-      "You paid mortgage interest and property tax in 2024 and none in 2025. Did you sell the home?",
+      "You paid mortgage interest and property tax in 2024, and this return has none for 2025. Did " +
+        "you sell the home?",
     );
     /* One line that is not 100 times this year's: the fall is real. */
     expect(check(years(100, 200_000)).compared).toBe("all");

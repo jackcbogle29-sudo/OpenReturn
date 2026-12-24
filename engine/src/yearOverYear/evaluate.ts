@@ -37,7 +37,7 @@ function linesNotRead({ year, lines }: LastYear, table: YearOverYear["lines"]): 
     : line9 === undefined
       ? `The total income (line 9) of the ${year} Form 1040 was not read.`
       : `The income lines of the ${year} Form 1040 do not add up to its line 9, so one may be misread.`;
-  return [`${why} Only who paid, the household and the carryovers are compared.`];
+  return [`${why} Only who paid you, your household and the amounts carried over are compared.`];
 }
 
 /* Schedule B names every payer, so a list that adds up to less than its line has lost one, and one that adds up to more has a wrong row. */

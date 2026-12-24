@@ -28,6 +28,11 @@ const STREET_WORDS = spellings(
 
 const NOT_AN_ADDRESS_WORD = words("apt apartment unit suite ste no");
 
+/* What a property is, not which one: "Single family residence", "Oil & gas royalties". */
+const KIND_OF_PROPERTY = words(
+  "rental rentals property properties residential residence single multi family house home duplex condo apartments building commercial vacation short term land self lease leases oil gas mineral minerals royalty royalties interest interests income various other see attached statement and",
+);
+
 /* Words many payers share: one of these alone does not name a payer. */
 const COMMON = words(
   "bank banks banking national federal first credit union savings financial services group holdings trust securities brokerage investments capital partners fund funds management association insurance american united state states usa community international wealth advisors clearing mortgage home loan loans department payroll employer medical county city university",
@@ -80,10 +85,11 @@ export function addressWords(address: string): string[] {
 export const sameWords = (one: readonly string[], other: readonly string[]): boolean =>
   one.length > 0 && one.length === other.length && one.every((word) => other.includes(word));
 
-/* Every word of the shorter one is in the longer one. */
+/* holds: every word of the shorter one is in the longer one. */
 const within = (one: readonly string[], other: readonly string[]) => {
   const [short, long] = one.length <= other.length ? [one, other] : [other, one];
-  return { short, holds: short.length > 0 && short.every((word) => long.includes(word)) };
+  const shared = short.filter((word) => long.includes(word)).length;
+  return { short, shared, holds: short.length > 0 && shared === short.length };
 };
 
 const numbersOf = (list: readonly string[]): string =>
@@ -96,6 +102,20 @@ export function isShortForm(one: readonly string[], other: readonly string[]): b
   return holds && names && numbersOf(one) === numbersOf(other);
 }
 
+/* The street, or the name of a lease: a town and its ZIP code do not tell which property it is. */
+const streetWords = (address: string): string[] => addressWords(address.split(",")[0]!);
+
+/* An oil lease has none: "Tullis Draw Lease, Rankin, TX 79778". */
+export const hasHouseNumber = (address: string): boolean =>
+  /^\d/.test(streetWords(address)[0] ?? "");
+
+const tellingWords = (address: string): string[] =>
+  streetWords(address).filter((word) => !KIND_OF_PROPERTY.has(word));
+
+/* One word alone can be a town, or what masks the street. */
+export const namesALease = (address: string): boolean =>
+  streetWords(address).length > 1 && tellingWords(address).length > 0;
+
 /*
  * This year's fact holds the street; last year's Schedule E prints the city and ZIP code too. An
  * oil lease has no house number: "Tullis Draw Lease" is what its address starts with.
@@ -103,6 +123,12 @@ export function isShortForm(one: readonly string[], other: readonly string[]): b
 export function isSameStreet(one: readonly string[], other: readonly string[]): boolean {
   const { short, holds } = within(one, other);
   return holds && short.length > 1;
+}
+
+/* "TULLIS DRAW LSE" is "Tullis Draw Lease". Two house numbers of one street are two properties. */
+export function isNearlyTheLease(one: string, other: string): boolean {
+  const { short, shared } = within(tellingWords(one), tellingWords(other));
+  return !(hasHouseNumber(one) && hasHouseNumber(other)) && shared > short.length / 2;
 }
 
 /*
@@ -113,7 +139,7 @@ export function isSameStreet(one: readonly string[], other: readonly string[]): 
  */
 export function yearOverYearSlug(family: SourceFamily | "person", name: string): string {
   const all = plainWords(name);
-  const naming = family === "rental" ? addressWords(name.split(",")[0]!) : payerWords(name);
+  const naming = family === "rental" ? streetWords(name) : payerWords(name);
   const kept = family === "person" || naming.length === 0 ? all : naming;
   return kept.join("-") || "unnamed";
 }
