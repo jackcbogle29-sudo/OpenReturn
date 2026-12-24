@@ -9,7 +9,9 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_LOSS_LIMIT_KEYS,
+  makeForm8949BoxDecisionKey,
   makeK1RentalTradeOrBusinessKey,
+  makeTradeFactKey,
   type K1Box,
 } from "../../../../src/facts/index.js";
 import { fundFact, fundReturn, TRADES, type FundCase } from "../passThrough/fundReturn.js";
@@ -92,6 +94,35 @@ describe("a section 1231 gain on a K-1", () => {
     const result = sCorporation(boxes, { facts: [earlierLosses(20000)] });
     expect(result.value(LINE_10)).toBe(60000);
     expect(result.value(LINE_14)).toBe(-450000);
+  });
+
+  it("is only the part on Schedule D, next to the filer's own stock gain", () => {
+    /*
+     * 20,000 of the 50,000 is ordinary, so 30,000 is a business's capital gain. Of the
+     * 45,000 on Schedule D the 15,000 of stock is no business's: -500,000 + 20,000 + 30,000.
+     */
+    const result = sCorporation([{ box: "9", amount: 50000 }], {
+      facts: [
+        earlierLosses(20000),
+        fundFact("investment_income", makeTradeFactKey("apex", "abc"), {
+          tradeId: "abc",
+          description: "ABC CO",
+          quantity: 100,
+          dateAcquired: "05/01/2018",
+          dateSold: "11/14/2025",
+          proceeds: 25000,
+          costBasis: 10000,
+        }),
+      ],
+      decisions: {
+        "decisions.scope.has_reportable_sales": true,
+        [makeForm8949BoxDecisionKey("abc")]: "partII.boxD",
+      },
+    });
+    expect(result.value(LINE_14)).toBe(-450000);
+    expect(result.value(EXCESS)).toBe(137000);
+    // 400,000 - 500,000 + 50,000 + 15,000 + 137,000
+    expect(result.value(AGI)).toBe(102000);
   });
 
   it("of a rental waits for whether the rental is a business", () => {

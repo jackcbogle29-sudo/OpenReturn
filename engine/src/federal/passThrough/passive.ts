@@ -21,9 +21,10 @@ import {
   saleGainOf,
   sortPassiveK1,
   type PassiveK1Activity,
+  type SortedPassiveK1,
 } from "./passiveActivity.js";
 import { activityWithAmount } from "./passiveGroups.js";
-import { isPubliclyTraded, withNetGainPortion } from "./publiclyTraded.js";
+import { isPubliclyTraded, poolOf, withNetGainPortion } from "./publiclyTraded.js";
 import { passAll, unsupportedFor } from "./stageHelpers.js";
 
 /*
@@ -161,58 +162,56 @@ function together(passed: PassThroughItem[], outcomes: StageOutcome[]): StageOut
   };
 }
 
-/*
- * The K-1s of one publicly traded partnership: units in two brokerage accounts, or
- * two spouses' on a joint return, come on two K-1s with one EIN, and the limits
- * are "applied separately with respect to items attributable to each publicly
- * traded partnership" (usc-26-2025::sec::s469::k-1), not to each K-1.
- */
-const poolOf = ({ key, ein }: PassThroughEntity) => ein.replace(/\D/g, "") || key;
-
-/*
- * One publicly traded partnership's activities, "Combine any current-year
- * income, gains, and losses, and any prior-year unallowed losses"
- * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11), the gain on a
- * sale of its units with them. An overall gain allows every loss. An overall loss
- * is allowed in full once the entire interest is sold, in every account (::b14;
- * usc-26-2025::sec::s469::k-3); else to the extent of its income, the rest
- * shared among its losing activities as Parts VII and VIII share it (::b12, ::b13).
- */
-function inOwnPool(
-  members: ReadonlyArray<PassThroughEntity>,
-  activities: ReadonlyArray<PassiveK1Activity>,
-): Decide {
-  const rows = activities.flatMap((activity) => activity.rows);
-  const overall = combined(rows) + sum(...members.map(saleGainOf));
-  const sold = members.every(({ holding }) => holding?.disposedOfEntirely === true);
-  if (overall < 0 && sold) return (activity) => passAll(released(itemsIn(activity)));
-  if (overall < 0) return limitedBy({ part4: [], part5: rows }, overall);
-  const split = withNetGainPortion(activities.flatMap(itemsIn), overall);
-  return ({ entity, rows: [{ k1 }] }) =>
-    passAll(
-      split.filter(
-        (item) => item.entityKey === entity.key && activityWithAmount(item) === k1?.type,
-      ),
-    );
-}
+const SALE_LOSS_GAP =
+  "the units of one account were sold at a loss while you still hold units in another account, and the partnership has an overall loss this year. Its losses are then allowed only up to its income (irs-1065k1-inst-2025::sec::passive-activity-limitations::b12), the loss on the sale among them, and the part held back would come off Form 8949, which is not modeled.";
 
 type SortedEntity = { entity: PassThroughEntity; activities: PassiveK1Activity[] };
 
-/* What each partnership's own pool allows, by the pool. */
-function ownPools(traded: ReadonlyArray<SortedEntity>): Map<string, Decide> {
-  const pools = new Map<string, SortedEntity[]>();
-  for (const each of traded) {
-    const pool = poolOf(each.entity);
-    pools.set(pool, [...(pools.get(pool) ?? []), each]);
+/* What the pool allows each of its activities, or why it cannot be known. */
+type Pool = { decide: Decide } | { gap: string };
+
+/*
+ * One publicly traded partnership's activities, by the rule in publiclyTraded.ts:
+ * "Combine any current-year income, gains, and losses, and any prior-year
+ * unallowed losses" (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11).
+ * An overall loss with units left is shared as Parts VII and VIII share it (::b13).
+ */
+function inOwnPool(members: ReadonlyArray<SortedEntity>): Pool {
+  const activities = members.flatMap((member) => member.activities);
+  const rows = activities.flatMap((activity) => activity.rows);
+  const sales = members.map(({ entity }) => saleGainOf(entity));
+  const overall = combined(rows) + sum(...sales);
+  const sold = members.every(({ entity }) => entity.holding?.disposedOfEntirely === true);
+  if (overall < 0 && sold) {
+    return { decide: (activity) => passAll(released(itemsIn(activity))) };
+  }
+  if (overall < 0 && rows.length > 0 && sales.some((gain) => gain < 0)) {
+    return { gap: SALE_LOSS_GAP };
+  }
+  if (overall < 0) return { decide: limitedBy({ part4: [], part5: rows }, overall) };
+  const split = withNetGainPortion(activities.flatMap(itemsIn), overall);
+  return {
+    decide: ({ entity, rows: [{ k1 }] }) =>
+      passAll(
+        split.filter(
+          (item) => item.entityKey === entity.key && activityWithAmount(item) === k1?.type,
+        ),
+      ),
+  };
+}
+
+/* Each publicly traded partnership's pool, by the keys of its K-1s. */
+function ownPools(traded: ReadonlyArray<SortedEntity>): Map<string, Pool> {
+  const byPartnership = new Map<string, SortedEntity[]>();
+  for (const member of traded) {
+    const pool = poolOf(member.entity);
+    byPartnership.set(pool, [...(byPartnership.get(pool) ?? []), member]);
   }
   return new Map(
-    [...pools].map(([pool, members]) => [
-      pool,
-      inOwnPool(
-        members.map(({ entity }) => entity),
-        members.flatMap(({ activities }) => activities),
-      ),
-    ]),
+    [...byPartnership.values()].flatMap((members) => {
+      const pool = inOwnPool(members);
+      return members.map(({ entity }): [string, Pool] => [entity.key, pool]);
+    }),
   );
 }
 
@@ -231,16 +230,20 @@ export const passiveLimit: LimitStage = (entities, context) => {
     context,
   );
   const pools = ownPools(sortedOf(true));
-  const decide: Decide = (activity) => (pools.get(poolOf(activity.entity)) ?? onForm)(activity);
+  const outcomeOf = (entity: PassThroughEntity, sorted: SortedPassiveK1): StageOutcome => {
+    if (sorted.kind === "stopped") return sorted.outcome;
+    const pool = pools.get(entity.key) ?? { decide: onForm };
+    return "gap" in pool
+      ? unsupportedFor(entity, [], pool.gap)
+      : together(sorted.passed, sorted.activities.map(pool.decide));
+  };
   return new Map([
     ...entities
       .filter((entry) => entry.entity.form === "1041")
       .map((entry): [string, StageOutcome] => [entry.entity.key, passiveForTrust(entry)]),
     ...owned.map(({ entity, sorted }): [string, StageOutcome] => [
       entity.key,
-      sorted.kind === "stopped"
-        ? sorted.outcome
-        : together(sorted.passed, sorted.activities.map(decide)),
+      outcomeOf(entity, sorted),
     ]),
   ]);
 };

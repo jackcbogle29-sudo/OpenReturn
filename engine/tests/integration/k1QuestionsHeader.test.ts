@@ -63,7 +63,7 @@ const CASES: Case[] = [
     form: "1120-S",
     boxes: LOSS,
     header: { sharesAtStart: 100, sharesAtEnd: 60 },
-    asks: ["partialDisposal"],
+    asks: ["partialDisposal", "gainOnDisposition,dispositionSaleKeys"],
   },
   {
     name: "a partnership interest sold",
@@ -116,6 +116,15 @@ const CASES: Case[] = [
     form: "1065",
     boxes: PROFIT,
     header: { section199A: STATEMENT_199A },
+    owner: { carriedLosses: { passive: 400 } },
+    asks: ["carriedLosses", "carriedPassiveQualifiedBusinessLoss"],
+  },
+  {
+    name: "units of a publicly traded partnership with a loss held back last year",
+    form: "1065",
+    boxes: PROFIT,
+    // Such a partnership's statement prints its qualified PTP income and no QBI.
+    header: { publiclyTraded: true, section199A: { qualifiedPtpIncome: 1000 } },
     owner: { carriedLosses: { passive: 400 } },
     asks: ["carriedLosses", "carriedPassiveQualifiedBusinessLoss"],
   },
@@ -215,6 +224,15 @@ const CASES: Case[] = [
     ],
   },
   {
+    name: "a Californian's partnership interest, sold",
+    form: "1065",
+    boxes: LOSS,
+    header: { finalK1: true },
+    owner: SELLER,
+    on: { california: true },
+    asks: ["account.k1-interests.trades.acme-interest.california_basis"],
+  },
+  {
     name: "a Texan's rental in California",
     form: "1065",
     boxes: [
@@ -295,6 +313,23 @@ const CASES: Case[] = [
 ];
 
 describe("what the K-1's header, its statements and earlier years add", () => {
+  /* An answer that recorded the section 1231 line alone, over the statement read before. */
+  it("asks for the section 199A statement again when only a part of it is on file", async () => {
+    const boxes = [
+      { box: "1", amount: 120000 },
+      { box: "9", amount: -15000 },
+      { box: "17", code: "V" },
+    ];
+    const header = { section199A: { section1231Income: -15000 } };
+    const owner = { materiallyParticipated: true };
+    const { waits, asked } = await settle([k1Fact("acme", "1120-S", boxes, header)], owner, {});
+    expect(waits).toEqual([]);
+    const fields = asked.map((each) => each.fields.split(" ")[1]);
+    expect(fields).toContain("section199A");
+    // Its box has no total to give.
+    expect(fields).not.toContain("boxes.amount");
+  });
+
   it.each(CASES)("$name", async ({ form, boxes, header, owner = {}, on = {}, asks }) => {
     const { waits, asked } = await settle([k1Fact("acme", form, boxes, header)], owner, on);
     expect(waits).toEqual([]);

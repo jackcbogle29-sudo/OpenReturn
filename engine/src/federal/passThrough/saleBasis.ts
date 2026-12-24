@@ -6,48 +6,106 @@
  * (usc-26-2025::sec::s705::a-1, ::a-2), a shareholder's too
  * (usc-26-2025::sec::s1367::a-1, ::a-2), and the gain is what the sale brought
  * less that basis (usc-26-2025::sec::s1001::a).
+ *
+ * A partner's price and basis both count the share of the partnership's debts that
+ * the buyer takes over, or both leave it out: the gain is the same, "liabilities
+ * shall be treated in the same manner as liabilities in connection with the sale or
+ * exchange of property not associated with partnerships" (usc-26-2025::sec::s752::d).
+ * One with the debts and one without is wrong by all of them. Which it is follows
+ * from the price, so the right basis is one amount and nobody is asked for it: the
+ * owner gives a price with the debts in it (K1_INTEREST_ACCOUNT), and a broker's
+ * price on Form 1099-B is the money alone.
  */
 
-import { sum } from "../../money.js";
-import { figureBasis } from "./basis.js";
+import { K1_INTEREST_ACCOUNT, makeTradeFactKey } from "../../facts/kinds/trade.js";
+import { atLeast, sum } from "../../money.js";
+import { figureBasis, figureDisposalBasis } from "./basis.js";
+import { disposedOfPart } from "./disposal.js";
 import type { PassThroughEntity } from "./items.js";
-import { figurePartnerBasis } from "./partnerBasis.js";
+import { BASIS_ROUNDING, figurePartnerBasis, partnerDebtsOf } from "./partnerBasis.js";
 
-/*
- * The worksheet's basis at the sale. A partner's is line 18, after the share of
- * the partnership's liabilities is gone (line 9a). A sale whose price counts
- * those liabilities, as section 752(d) has it
- * (usc-26-2025::sec::s752::d), has a basis that counts them too: the gain is
- * the same. A shareholder's is Form 7203 line 15. Empty while the worksheet
- * waits or cannot be figured.
- */
-function worksheetBases(entity: PassThroughEntity): number[] {
-  if (entity.form === "1120-S") {
-    const known = entity.holding?.stockBasisAtStart !== undefined;
-    const basis = known ? figureBasis(entity) : undefined;
-    return basis?.kind === "figured" ? [basis.figures.stock.line15] : [];
-  }
-  const basis = figurePartnerBasis(entity);
-  if (basis.kind !== "figured") return [];
-  const { line18, line9a } = basis.figures.lines;
-  return [line18, line18 + line9a];
+/* The worksheet's basis at the sale, as this sale's price has it. */
+interface BasisAtSale {
+  /* Below 0 when a broker's price leaves out debts that are more than the basis. */
+  basis: number;
+  /* The partner's share of the debts just before the sale, and whether `basis` has it in it. */
+  debts: number;
+  countsDebts: boolean;
 }
 
-/* The two sources round each box and each lot to a dollar: a few dollars are no difference. */
-export const BASIS_ROUNDING = 10;
+const OWNERS_SALE = makeTradeFactKey(K1_INTEREST_ACCOUNT, "");
+
+/*
+ * A partner's is line 18, with the share of the debts at the sale in it (line 3a;
+ * partnerBasis.ts shareAtTheEnd), less that share for a broker's sale. A
+ * shareholder's is Form 7203 line 15, of the first form when only a part of the stock
+ * was sold: "Use the first to figure your stock basis at the date of sale"
+ * (irs-7203-inst-2025::sec::line-13::b01). Undefined while the worksheet waits or
+ * cannot be figured.
+ */
+function basisAtSale(entity: PassThroughEntity): BasisAtSale | undefined {
+  if (entity.form === "1120-S") {
+    const known = entity.holding?.stockBasisAtStart !== undefined;
+    const figure = disposedOfPart(entity) ? figureDisposalBasis : figureBasis;
+    const basis = known ? figure(entity) : undefined;
+    return basis?.kind === "figured"
+      ? { basis: basis.figures.stock.line15, debts: 0, countsDebts: false }
+      : undefined;
+  }
+  const worksheet = figurePartnerBasis(entity);
+  if (worksheet.kind !== "figured") return undefined;
+  const { line18, line3a } = worksheet.figures.lines;
+  const keys = entity.holding?.dispositionSaleKeys ?? [];
+  const countsDebts = keys.some((key) => key.startsWith(OWNERS_SALE));
+  return { basis: countsDebts ? line18 : line18 - line3a, debts: line3a, countsDebts };
+}
+
+/* All of the interest was sold, or the part of the stock that the owner's answer is about. */
+const isSold = (entity: PassThroughEntity) =>
+  entity.holding?.disposedOfEntirely === true ||
+  (disposedOfPart(entity) && entity.holding?.partialDisposal !== undefined);
+
+const agree = (one: number, other: number) => Math.abs(sum(one, -other)) <= BASIS_ROUNDING;
+
+export interface SaleBasisDifference extends BasisAtSale {
+  /* The basis of the recorded sale. */
+  sale: number;
+  /*
+   * The stated basis on January 1 leaves the debts of that day out, as a broker's or
+   * a partnership's sales schedule does: they alone explain the difference. The basis
+   * with them in it.
+   */
+  startWithDebts?: number;
+}
 
 /*
  * The two amounts when they differ; undefined when they agree, or when one is
  * not known. The K-1 then waits on the holding: only the owner knows which one is
  * right, and the higher one would hide a gain or allow a loss.
  */
-export function saleBasisDifference(
-  entity: PassThroughEntity,
-): { sale: number; worksheet: number } | undefined {
-  const sale = entity.dispositionSaleBasis;
-  if (entity.holding?.disposedOfEntirely !== true || sale === undefined) return undefined;
-  const bases = worksheetBases(entity);
-  if (bases.length === 0) return undefined;
-  const agree = bases.some((basis) => Math.abs(sum(sale, -basis)) <= BASIS_ROUNDING);
-  return agree ? undefined : { sale, worksheet: bases[0] };
+export function saleBasisDifference(entity: PassThroughEntity): SaleBasisDifference | undefined {
+  const { holding, dispositionSaleBasis: sale } = entity;
+  if (sale === undefined || !isSold(entity)) return undefined;
+  const worksheet = basisAtSale(entity);
+  if (worksheet === undefined || agree(sale, atLeast(0, worksheet.basis))) return undefined;
+  const start = partnerDebtsOf(entity)?.start ?? 0;
+  const leftOut = start > 0 && agree(sale, worksheet.basis + start);
+  return {
+    ...worksheet,
+    sale,
+    ...(leftOut ? { startWithDebts: (holding?.partnershipBasisAtStart ?? 0) + start } : {}),
+  };
+}
+
+/*
+ * Why the recorded sale cannot give the gain: a broker's price leaves the debts out,
+ * and they are more than the basis, so the gain is above the whole price.
+ */
+export function saleBasisGap(entity: PassThroughEntity): string | undefined {
+  if (entity.holding?.disposedOfEntirely !== true) return undefined;
+  const { basis, debts } = basisAtSale(entity) ?? { basis: 0, debts: 0 };
+  if (basis >= -BASIS_ROUNDING || saleBasisDifference(entity)?.startWithDebts !== undefined) {
+    return undefined;
+  }
+  return `without your $${debts} share of the partnership's debts (item K1), your basis at the sale is below zero (-$${-basis}), so the gain is more than the broker's price. Form 8949 then needs the debts in the price (section 752(d)), which is not modeled for a sale on Form 1099-B. If the basis given for January 1 leaves the debts of that day out, add them to it.`;
 }

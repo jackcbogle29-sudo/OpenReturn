@@ -39,7 +39,7 @@ export const activityWithAmount = (item: PassThroughItem): ItemType | undefined 
   (item.amount ?? 0) === 0 ? undefined : activityTypeOf(item);
 
 /* Whether an activity of this K-1 is passive for its owner, before any recharacterization. */
-const isPassiveType = (entity: PassThroughEntity, type: ItemType | undefined): boolean =>
+export const isPassiveType = (entity: PassThroughEntity, type: ItemType | undefined): boolean =>
   type !== undefined && (RENTAL_TYPES.includes(type) || businessIsPassive(entity.holding) === true);
 
 /* The items of the K-1's passive activities, before any recharacterization. */

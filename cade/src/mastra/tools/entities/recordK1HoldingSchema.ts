@@ -1,5 +1,6 @@
 import {
   K1_NET_INCOME_SOURCES,
+  K1_SOLD_ACTIVITIES,
   type K1CarriedBasisLosses,
   type K1CarriedLosses,
   type K1CarriedPassiveLosses,
@@ -110,6 +111,7 @@ const liabilities: { [K in keyof PartnerLiabilities]-?: z.ZodType<PartnerLiabili
 
 /* The holding fields that can be several printed amounts: the tool adds them, not the model. */
 export const ADDED_FIELDS = [
+  "partnershipBasisAtStart",
   "capitalContributions",
   "californiaScheduleEAdjustment",
   "californiaCapitalGain",
@@ -198,9 +200,11 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .enum(["original_shareholder", "purchased", "inherited", "gift", "other"])
     .optional()
     .describe("S corporation: how the stock was acquired (Form 7203 item D)"),
-  partnershipBasisAtStart: amount
+  partnershipBasisAtStart: amountsOf(amount)
     .optional()
-    .describe("Partnership: adjusted basis of the interest at the start of the year"),
+    .describe(
+      "Partnership: adjusted basis of the interest at the start of the year, with the owner's share of the partnership's debts that day in it (item K1, Beginning). When the user's paper leaves the debts out, both amounts in a list",
+    ),
   foreignLiabilitiesAtStart: z
     .object(liabilities)
     .optional()
@@ -269,7 +273,13 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .number()
     .optional()
     .describe(
-      "Pass 0 when the owner gave up the entire interest with no gain or loss. For a sale leave it out: the tool figures it from interestSales or brokerSales",
+      "Pass 0 when the owner gave up the entire interest, or a part of the stock, with no gain or loss. For a sale leave it out: the tool figures it from interestSales or brokerSales",
+    ),
+  soldActivity: z
+    .enum(K1_SOLD_ACTIVITIES)
+    .optional()
+    .describe(
+      "The interest was sold at a gain and the K-1 has nothing in its business and rental boxes: what the entity did. Only when openQuestions asks",
     ),
   paidOverTime: z
     .boolean()
@@ -331,7 +341,7 @@ export const recordK1HoldingInput = z.object({
     .array(brokerSale)
     .optional()
     .describe(
-      "Only when a Form 1099-B reported the sale of the entire interest: every recorded sale of it, one for each Form 8949 row, with the owner's tax basis. The tool corrects the basis on Form 8949 and figures the gain. With no Form 1099-B, use interestSales",
+      "Only when a Form 1099-B reported the sale of the entire interest, or of a part of the stock with partialDisposal: every recorded sale of it, one for each Form 8949 row, with the owner's tax basis. The tool corrects the basis on Form 8949 and figures the gain. With no Form 1099-B, use interestSales",
     ),
   stockBasis: stockBasisInput
     .optional()

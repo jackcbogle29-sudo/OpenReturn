@@ -219,7 +219,12 @@ describe("the sale of an interest with no Form 1099-B", () => {
     });
     const partialDisposal = { date: "2025-11-14", basisAtStart: 4000, distributions: 0 };
     await record("bindery", { partialDisposal, interestSales: [{ ...long, shares: 40 }] });
-    expect(valueOf("k1.holding.bindery")).toEqual({ partialDisposal });
+    // The K-1 names the sale, so that its basis is compared with Form 7203's.
+    expect(valueOf("k1.holding.bindery")).toEqual({
+      partialDisposal,
+      gainOnDisposition: 5000,
+      dispositionSaleKeys: ["account.k1-interests.trades.k1-bindery-1"],
+    });
     expect(valueOf("account.k1-interests.trades.k1-bindery-1")).toMatchObject({
       description: "Stock of Amador Partners LP",
       quantity: 40,

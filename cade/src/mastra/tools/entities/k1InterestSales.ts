@@ -3,6 +3,7 @@ import {
   correctBasisKeyOf,
   INHERITED,
   isPartnerK1,
+  K1_INTEREST_ACCOUNT,
   makeForm8949BoxDecisionKey,
   makeTradeFactKey,
   type Form8949Box,
@@ -11,8 +12,8 @@ import {
 } from "@openreturn/engine/facts";
 import { recordDecision } from "../../db/aiDecisions";
 import type { TaxFactRow } from "../../db/taxFacts";
+import { added } from "../core/amounts";
 import type { IngestCtx } from "../ingest/ingestShared";
-import { K1_INTERESTS } from "../ingest/recordedSales";
 import type { BrokerSale, InterestSale } from "./k1BasisSchema";
 
 /*
@@ -35,7 +36,7 @@ export interface SaleRow {
 
 const tradeIdOf = (entityId: string, index: number) => `k1-${entityId}-${index + 1}`;
 const saleKeyOf = (entityId: string, index: number) =>
-  makeTradeFactKey(K1_INTERESTS, tradeIdOf(entityId, index));
+  makeTradeFactKey(K1_INTEREST_ACCOUNT, tradeIdOf(entityId, index));
 
 /* Every key this tool can have given a sale of the interest. */
 export const saleKeysOf = (entityId: string): string[] =>
@@ -78,8 +79,8 @@ export function saleRowsOf(
         description: `${isPartnerK1(k1) ? "Interest in" : "Stock of"} ${k1.entityName}`,
         dateAcquired: sale.dateAcquired,
         dateSold: sale.dateSold,
-        proceeds: sale.proceeds,
-        costBasis: sale.costBasis,
+        proceeds: added(sale.proceeds),
+        costBasis: added(sale.costBasis),
         ...(sale.shares === undefined ? { noShareCount: true } : { quantity: sale.shares }),
       },
     };
@@ -102,7 +103,7 @@ export function saleFactsOf(
   const kept = new Set([...rows.map(({ key }) => key), ...named]);
   const dropped = recorded.filter(
     ({ key, category }) =>
-      key.startsWith(makeTradeFactKey(K1_INTERESTS, "")) &&
+      key.startsWith(makeTradeFactKey(K1_INTEREST_ACCOUNT, "")) &&
       category === TRADE_CATEGORY &&
       !kept.has(key),
   );

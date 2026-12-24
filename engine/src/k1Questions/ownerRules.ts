@@ -9,9 +9,15 @@ import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
 import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { carriedInterestInformation } from "../federal/passThrough/openFacts.js";
-import { activeParticipationAsked } from "../federal/passThrough/passiveActivity.js";
+import {
+  activeParticipationAsked,
+  isGainOfUnknownActivity,
+  soldActivityType,
+} from "../federal/passThrough/passiveActivity.js";
+import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { sum } from "../money.js";
 import {
+  entityWord,
   has,
   hasActivity,
   isPartner,
@@ -70,10 +76,20 @@ const credits = (k1: K1Case) =>
 const isLimitedPartner = ({ entity: { k1 } }: K1Case) =>
   k1.form === "1065" && k1.partnerType === "limited";
 
+/* The gain on the sale decides something, and no K-1 box says what it is from (passiveActivity.ts). */
+const gainUnplaced = ({ entity, limits }: K1Case) =>
+  limits.passiveLosses === true && isGainOfUnknownActivity(entity, entity.items);
+
+/* An amount from one of these activities this year, or the gain that the owner gives one of them. */
+const hasResult = (k1: K1Case, ...types: ReadonlyArray<ItemType>) => {
+  const sold = gainUnplaced(k1) ? soldActivityType(k1.entity) : undefined;
+  return hasActivity(k1, ...types) || (sold !== undefined && types.includes(sold));
+};
+
 /* The participation answer decides something: the business, a loss held back, a credit, or a trading fund's interest. */
 const participationMatters = (k1: K1Case) =>
   !isTrust(k1) &&
-  (hasActivity(k1, "ordinary_business_income") ||
+  (hasResult(k1, "ordinary_business_income") ||
     carriedPassive(k1) ||
     credits(k1).some((credit) => credit.rental !== true) ||
     (k1.holding.tradesFinancialInstruments === true &&
@@ -105,18 +121,14 @@ const carriedRentalLoss = ({ holding: { carriedLosses } }: K1Case) =>
 /* The line of the low-income housing credit on Form 3800 (3800/k1Credits.ts). */
 const LOW_INCOME_HOUSING_LINE = "4d";
 
-/* A publicly traded partnership's overall gain is not passive, whatever its source. */
-const isPubliclyTraded = ({ entity: { k1 } }: K1Case) =>
-  k1.form === "1065" && k1.publiclyTraded === true;
-
 /*
  * One activity of the K-1 has net income, with the gain on the sale of the
  * interest and after its passive loss from earlier years (recharacterization.ts);
  * a STMT counts as nothing yet. An activity with no amount this year has none.
  */
 function hasNetIncome(k1: K1Case, type: ItemType, carried: ActivityLoss): boolean {
+  if (!hasResult(k1, type)) return false;
   const items = k1.entity.items.filter((item) => activityTypeOf(item) === type);
-  if (items.length === 0) return false;
   const { carriedLosses, disposedOfEntirely, gainOnDisposition } = k1.holding;
   const loss = carriedLosses?.passiveByItem?.[carried] ?? carriedLosses?.passive ?? 0;
   const gain = disposedOfEntirely === true ? (gainOnDisposition ?? 0) : 0;
@@ -131,8 +143,9 @@ const passiveRentalIncome = (k1: K1Case) =>
 const passiveBusinessIncome = (k1: K1Case) =>
   businessIsPassive(k1.holding) === true &&
   hasNetIncome(k1, "ordinary_business_income", "ordinaryBusinessLoss");
+/* A publicly traded partnership's overall gain is not passive, whatever its source. */
 const sourceMissing = (k1: K1Case) =>
-  !isTrust(k1) && !isPubliclyTraded(k1) && k1.holding.netIncomeSource === undefined;
+  !isTrust(k1) && !isPubliclyTraded(k1.entity) && k1.holding.netIncomeSource === undefined;
 
 export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
@@ -170,6 +183,12 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     "Did you, or someone in your family, get this interest for work at the fund's manager or in another investment business? If you only put money in, the answer is no.",
   ),
   ofHolding(
+    ["soldActivity"],
+    (k1) => gainUnplaced(k1) && k1.holding.soldActivity === undefined,
+    (k1) =>
+      `You sold this interest at a gain, and the K-1 shows no business or rental income for 2025. What did ${entityWord(k1)} do: run a business, rent out real estate, rent out something else, or only hold investments such as stocks, bonds or loans? It decides whether the gain lets you deduct other losses that are held back.`,
+  ),
+  ofHolding(
     ["materiallyParticipated"],
     (k1) => k1.holding.materiallyParticipated === undefined && participationMatters(k1),
     (k1) => (isLimitedPartner(k1) ? PARTICIPATION + LIMITED_PARTNER : PARTICIPATION),
@@ -179,7 +198,7 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) =>
       !isTrust(k1) &&
       k1.holding.realEstateProfessional === undefined &&
-      (hasActivity(k1, ...RENTAL_TYPES) || rentalCredit(k1)),
+      (hasResult(k1, ...RENTAL_TYPES) || rentalCredit(k1)),
     (k1) =>
       `Is real estate the main work of ${k1.joint ? "one of you" : "yours"}? A yes needs all of this for 2025: more than 750 hours in real estate businesses ${k1.joint ? "that person helps" : "you help"} to run, more than half of ${k1.joint ? "that person's" : "your"} working hours, and regular work in what this K-1 rents out. With a full-time job in another field the answer is no.`,
   ),
@@ -191,7 +210,7 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
       k1.holding.realEstateProfessional !== true &&
       (isLimitedPartner(k1)
         ? activeParticipationAsked(k1.entity, k1.limits)
-        : hasActivity(k1, "net_rental_real_estate_income") ||
+        : hasResult(k1, "net_rental_real_estate_income") ||
           (k1.holding.carriedLosses?.passiveByItem?.netRentalRealEstateLoss ?? 0) > 0 ||
           rentalCredit(k1)),
     (k1) => (isLimitedPartner(k1) ? ACTIVE + NOT_A_LIMITED_PARTNER : ACTIVE),

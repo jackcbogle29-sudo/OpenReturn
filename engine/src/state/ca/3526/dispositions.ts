@@ -27,6 +27,7 @@ import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
 import { scheduleDRow } from "../3805e/totals.js";
 import { k1GainsOnReturns, termOfK1Gain, type K1GainOnReturns } from "../k1CapitalGain.js";
 import { californiaTrustCarryover } from "../k1LossCarryover.js";
+import { k1SaleBasesAsked } from "../k1SaleBasis.js";
 import { salesWithBases } from "../schedule-d-ca/mustFile.js";
 
 /* California's capital gain less the federal one, by holding period. */
@@ -45,6 +46,8 @@ const NONE: CaliforniaCapitalDifference = { shortTerm: 0, longTerm: 0, waitsOn: 
  * the federal basis less the California basis, each rounded as its row prints.
  */
 function salesDifference(inputs: ResolverInputs): CaliforniaCapitalDifference {
+  const asked = k1SaleBasesAsked(inputs);
+  if (asked.length > 0) return { ...NONE, waitsOn: asked };
   // salesWithBases and the boxed trades are built in one loop: index i is the same sale.
   const differences = salesWithBases(inputs).map((sale, index) => ({
     longTerm: isLongTermBox(inputs.trades.boxed[index]?.box ?? ""),

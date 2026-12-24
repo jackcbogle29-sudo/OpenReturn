@@ -16,6 +16,7 @@ import {
 import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
 import { californiaK1CapitalGain } from "../k1CapitalGain.js";
 import { californiaTrustCarryover } from "../k1LossCarryover.js";
+import { k1SaleBasesAsked } from "../k1SaleBasis.js";
 import type { CaliforniaSection1231Gain } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import type { ScheduleDCaFilingInfo } from "./filingInfo.js";
@@ -158,6 +159,7 @@ export function resolveScheduleDCaInfo(inputs: ResolverInputs): ScheduleDCaFilin
           ...californiaTrustCarryover(inputs).waitingKeys,
         ]),
         ...qofInclusionRows(inputs).waitingKeys,
+        ...k1SaleBasesAsked(inputs),
       ]
     : carryoverAsked;
   if (!files) {

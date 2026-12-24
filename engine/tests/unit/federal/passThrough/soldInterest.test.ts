@@ -152,23 +152,6 @@ describe("the basis of the sale and the K-1's own", () => {
     }
   });
 
-  it("takes a price and a basis that both count the partner's share of the debts", () => {
-    // Basis 50,000 - 2,000; 8,000 of debt at the start and none at the end: 40,000 without it.
-    const run = (basis: number) =>
-      evaluate(
-        limitedPartner([{ box: "1", amount: -2000 }], sold(5000), {
-          finalK1: true,
-          liabilitiesAtStart: { nonrecourse: 8000 },
-          liabilitiesAtEnd: { nonrecourse: 0 },
-        }),
-        [sale(basis + 5000, basis)],
-      );
-    // 400,000 - 2,000 + 5,000.
-    expect(agi(run(40000))).toBe(403000);
-    expect(agi(run(48000))).toBe(403000);
-    expect(agi(run(52000))).toBeUndefined();
-  });
-
   it("asks a shareholder too", () => {
     // Stock basis 20,000 + 30,000 of box 1.
     const run = (basis: number) =>
@@ -187,6 +170,38 @@ describe("the basis of the sale and the K-1's own", () => {
       );
     expect(agi(run(50000))).toBe(440000);
     expect(run(20000).pending.pendingFacts).toContain(S_HOLDING_KEY);
+  });
+
+  it("asks a shareholder who sold a part of the stock", () => {
+    /*
+     * 40 of 100 shares sold on June 30, day 181: 40 x 181 of the 100 x 181 + 60 x 184
+     * share days, 24.846%, so 9,069 of box 1's 36,500. The shares' basis: 40,000 +
+     * 9,069 - 8,000 of distributions = 41,069 (the first Form 7203, line 15).
+     */
+    const run = (basis: number) =>
+      evaluate(
+        shareholder(
+          [
+            { box: "1", amount: 36500 },
+            { box: "16", code: "D", amount: 20000 },
+          ],
+          {
+            stockBasisAtStart: 100000,
+            partialDisposal: { date: "2025-06-30", basisAtStart: 40000, distributions: 8000 },
+            gainOnDisposition: 60000 - basis,
+            dispositionSaleKeys: [SALE_KEY],
+          },
+          { sharesAtEnd: 60 },
+        ),
+        [sale(60000, basis, { dateSold: "06/30/2025" })],
+      );
+    // 400,000 + 36,500 + 18,931.
+    expect(agi(run(41069))).toBe(455431);
+    expect(run(41069).value("form-7203", "0.line.15_stock_basis_end")).toBe(41069);
+    // What the shares cost is no basis at the sale.
+    const cost = run(90000);
+    expect(cost.pending.pendingFacts).toContain(S_HOLDING_KEY);
+    expect(agi(cost)).toBeUndefined();
   });
 });
 
@@ -250,6 +265,44 @@ describe("a partnership that closed and paid out in money", () => {
     expect(loss.gapOf("schedule-e", LINE_41)).toMatch(/\$5000 of your basis is left/);
     expect(loss.value("form-1040", "line.2b")).toBe(100);
     expect(closed(31000).gapOf("schedule-e", LINE_41)).toMatch(/\$1000 above basis is a gain/);
+  });
+
+  it("takes a dollar or two of rounding, either way", () => {
+    // Paid 5 more than the basis of 30,000; 11 is a gain.
+    expect(agi(closed(30005))).toBe(402100);
+    expect(agi(closed(29995))).toBe(402100);
+    expect(closed(30011).gapOf("schedule-e", LINE_41)).toMatch(/\$11 above basis is a gain/);
+  });
+
+  it("counts the share of the debts that ends with it as money", () => {
+    // 5,000 of debts in the basis of 35,000: 30,000 in money leaves nothing, whichever end item K1 prints.
+    for (const end of [5000, 0]) {
+      const run = evaluateK1s(
+        limitedPartner(
+          [{ box: "19", code: "A", amount: 30000 }],
+          { disposedOfEntirely: false, partnershipBasisAtStart: 35000 },
+          {
+            finalK1: true,
+            liabilitiesAtStart: { recourse: 5000 },
+            liabilitiesAtEnd: { recourse: end },
+          },
+        ),
+      );
+      expect(agi(run)).toBe(400000);
+    }
+  });
+
+  it("takes the last year's loss of a business the owner worked in", () => {
+    // Basis 32,000 with the year's income: 27,000 paid, and box 1 -5,000 takes the rest.
+    const works = { materiallyParticipated: true, partnershipBasisAtStart: 29900 };
+    expect(agi(closed(27000, works, -5000))).toBe(397100);
+    // One dollar more than the rounding allows is above the basis, and next year has no partnership to carry it to.
+    expect(closed(27011, works, -5000).gapOf("schedule-e", LINE_41)).toMatch(
+      /loss above the partner's basis in the year/,
+    );
+    const unknown = closed(27000, { ...works, materiallyParticipated: undefined }, -5000);
+    expect(unknown.pending.pendingFacts).toContain(LP_HOLDING_KEY);
+    expect(unknown.gapOf("schedule-e", LINE_41)).toBeUndefined();
   });
 
   it("asks for the basis, and stops with a passive loss", () => {

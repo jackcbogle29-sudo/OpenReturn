@@ -60,8 +60,8 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
   carriedLosses: `${OWNER}: carriedLosses; an empty object when there is none`,
   "carriedLosses.passiveByItem": `${OWNER}: carriedLosses, every carried amount again, with passiveByItem`,
   gainOnDisposition: `${OWNER}: interestSales, one entry for each purchase. When a Form 1099-B reported the sale, ingest that form first and pass brokerSales instead: each sale's fact key with the owner's tax basis, not the form's basis. When nothing was paid and there is no gain or loss, gainOnDisposition 0`,
-  dispositionSaleKeys: `${OWNER}: interestSales or brokerSales, the same sales again with the right tax basis; or partnershipBasisAtStart, stockBasisAtStart or capitalContributions, when the recorded sale is right`,
-  partialDisposal: `${OWNER}: partialDisposal; for a sale also interestSales`,
+  dispositionSaleKeys: `${OWNER}: interestSales or brokerSales, the same sales again with the right tax basis; or partnershipBasisAtStart, stockBasisAtStart, partialDisposal.basisAtStart or capitalContributions, when the recorded sale is right`,
+  partialDisposal: `${OWNER}: partialDisposal; for a sale also interestSales, or brokerSales when a Form 1099-B reported it; for a gift gainOnDisposition 0`,
   foreignLiabilitiesAtStart: `${OWNER}: foreignLiabilitiesAtStart and foreignLiabilitiesAtEnd; an empty object for no debts`,
   "stockBasis.loans": `${OWNER}: stockBasis.loans, one entry for each loan`,
   "atRisk.simplified": `${OWNER}: atRisk`,
@@ -70,6 +70,9 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
 const TAX_FACTS = "record-tax-facts";
 /* The start of every key of Schedule CA (540NR) column E: "ca_540nr.california_amount.". */
 const CALIFORNIA_AMOUNTS = caCaliforniaAmountKey("2b").slice(0, -"2b".length);
+
+/* The start of every fact next to a recorded sale: only its California basis is asked here (californiaBasisKeyOf). */
+const SALE_FACTS = "account.";
 
 /*
  * The answers that are facts of their own: the category and the value that the
@@ -119,6 +122,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [makeK1RentalTradeOrBusinessKey(""), "other", "true or false"],
   [BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, "other", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
+  [SALE_FACTS, "capital_gains", "the California basis of this sale, a number"],
   ["ca_amt.adjustment.", CA_AMT_ADJUSTMENT_CATEGORY, "the amount, 0 for none"],
   [makeCaPassiveCarryoverKey(""), "rental", "the amount, positive, 0 for none"],
   [

@@ -29,6 +29,7 @@
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars } from "../../money.js";
 import type { PassiveActivity, PassiveK1Activities } from "../8582/activities.js";
+import type { PassiveRentals } from "../8582/rentalRows.js";
 import { activityTypeOf } from "./activityType.js";
 import { entityTitle, type PassThroughEntity, type PassThroughItem } from "./items.js";
 import { RENTAL_TYPES } from "./itemTypes.js";
@@ -39,7 +40,12 @@ import {
   type LimitedEntity,
   type StoppedOutcome,
 } from "./limits.js";
-import { sortPassiveK1, type SortedPassiveK1 } from "./passiveActivity.js";
+import {
+  isGainOfUnknownActivity,
+  soldActivityType,
+  sortPassiveK1,
+  type SortedPassiveK1,
+} from "./passiveActivity.js";
 import { isPubliclyTraded } from "./publiclyTraded.js";
 
 /* The K-1s that are or may be passive and are not on Form 8582. */
@@ -64,9 +70,20 @@ function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boo
   return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
 }
 
-/* A K-1 that may add a passive activity: such an item, or a carried passive loss. */
+/* A K-1 that may add a passive activity: such an item, a carried passive loss, or the gain on a sale that the owner gives an activity. */
 export const mayBePassive = (entity: PassThroughEntity) =>
-  carriedPassive(entity) || entity.items.some((item) => mayBePassiveItem(entity, item));
+  carriedPassive(entity) ||
+  entity.items.some((item) => mayBePassiveItem(entity, item)) ||
+  saleMayBePassive(entity);
+
+function saleMayBePassive(entity: PassThroughEntity): boolean {
+  if (!isGainOfUnknownActivity(entity, entity.items)) return false;
+  const type = soldActivityType(entity);
+  return (
+    type !== undefined &&
+    (RENTAL_TYPES.includes(type) || businessIsPassive(entity.holding) !== false)
+  );
+}
 
 /*
  * A K-1 with a passive loss or deduction, or one that may be: for one that is
@@ -159,3 +176,15 @@ export function form8582K1Activities(
 /* A row's losses (columns (b) and (c)) in whole dollars: the must-file test reads them. */
 export const hasPassiveDeductions = (row: PassiveActivity) =>
   roundDollars(row.netLoss + row.priorUnallowedLoss) > 0;
+
+/* The return has, or may have, a loss on Form 8582: a rental's, or a K-1's that is no publicly traded partnership's. */
+export function mayHavePassiveLosses(
+  entities: ReadonlyArray<PassThroughEntity>,
+  rentals: PassiveRentals | undefined,
+): boolean {
+  if (!rentals?.part4 || !rentals.part5) return true;
+  return (
+    [...rentals.part4, ...rentals.part5].some(hasPassiveDeductions) ||
+    entities.some((entity) => !isPubliclyTraded(entity) && withPassiveDeductions(entity))
+  );
+}

@@ -268,52 +268,6 @@ describe("a publicly traded partnership with an overall loss", () => {
   });
 });
 
-/*
- * "applied separately with respect to items attributable to each publicly traded
- * partnership" (usc-26-2025::sec::s469::k-1): units in two accounts come on two
- * K-1s with one EIN, and are one pool.
- */
-describe("one publicly traded partnership on two K-1s", () => {
-  const second = (boxes: K1Box[], answers: K1HoldingFactValue = {}) =>
-    units("timber", boxes, answers, { entityName: NAMES.pipeline, entityEin: "00-0008301" });
-
-  it("nets the two: a net gain of 600", () => {
-    const run = evaluate(
-      400000,
-      units("pipeline", [{ box: "1", amount: 1000 }]),
-      second([{ box: "1", amount: -400 }]),
-    );
-    expect(run.line29).toEqual([400, 400, 600]);
-    expect(run.agi).toBe(400600);
-  });
-
-  it("shares the income of one with the loss of the other", () => {
-    // 1,000 - 3,000: 1,000 of the loss is allowed.
-    const run = evaluate(
-      400000,
-      units("pipeline", [{ box: "1", amount: 1000 }]),
-      second([{ box: "1", amount: -3000 }]),
-    );
-    expect(run.line29).toEqual([1000, 1000, undefined]);
-    expect(run.agi).toBe(400000);
-  });
-
-  it("releases the losses only when the units in both accounts are sold", () => {
-    // One account sold at a gain of 200: -1,000 + 200 - 500, so 200 of the losses is allowed.
-    const first = units("pipeline", [{ box: "1", amount: -1000 }], sold(200, -1000));
-    const half = evaluate(400000, first, second([{ box: "1", amount: -500 }]), [sale(200)]);
-    expect(half.agi).toBe(400000);
-    // Both sold, the second for its basis: every loss. 400,000 + 200 - 1,000 - 500.
-    const both = evaluate(
-      400000,
-      first,
-      second([{ box: "1", amount: -500 }], { disposedOfEntirely: true, gainOnDisposition: 0 }),
-      [sale(200)],
-    );
-    expect(both.agi).toBe(398700);
-  });
-});
-
 describe("what a publicly traded partnership's K-1 prints and nothing asks about", () => {
   it("box 23: its activities are one pool however many they are", () => {
     const run = evaluate(

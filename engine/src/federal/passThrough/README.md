@@ -58,9 +58,11 @@ layers, and each layer reads only the one before it.
    stage of an S corporation reads `basis.ts`, which figures every Form 7203
    line; Form 7203's rules read the same computation. A partner's basis stage
    reads `partnerBasis.ts`, the Partner's Basis Worksheet. After a sale of all of
-   the interest the K-1 waits on its holding while the recorded sale's basis is not
-   the worksheet's (`saleBasis.ts`): a Form 1099-B shows what the interest cost,
-   not what is left of it. The passive stage
+   the interest, or of a part of the stock, the K-1 waits on its holding while the
+   recorded sale's basis is not the worksheet's (`saleBasis.ts`): a Form 1099-B shows
+   what the interest cost, not what is left of it. The right basis is one amount,
+   with the partner's share of the debts in it when the price counts them (the owner's
+   own sale) and without it for a broker's sale. The passive stage
    puts each passive activity of a partnership or an S corporation K-1 on
    Form 8582 Part IV or V with the return's rentals and allows what Part VIII
    allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes
@@ -208,6 +210,11 @@ puts both amounts in the K-1 and runs the limits of this folder on it again, so
 California allows, holds back and releases its own losses. `k1Questions/` asks its
 rules of that California K-1 too: it can have a loss, or net income, that the
 federal one has not.
+
+An interest sold needs California's basis on the day of the sale, the fact next to the
+recorded sale (`<sale key>.california_basis`): Schedule D (540 or 540NR) line 1, Schedule
+CA line 7a and FTB 3526 wait for it, and the federal basis is an answer
+(`state/ca/k1SaleBasis.ts`).
 
 The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
 no answer yet: California takes the federal amount (`schedule-ca/QUESTIONS.md`
@@ -367,16 +374,22 @@ item 15).
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
 
+- **A gain on an interest whose K-1 has nothing in boxes 1 to 3** is from an
+  activity that no box names: while the return has a passive loss the holding's
+  `soldActivity` is asked, and a passive one is a row with the gain in column (a).
+
 - **A trust's boxes 6 to 8** are not on the form: income there frees no passive
   loss and counts on line 6 (decision passThrough-8); a loss there is a gap.
 
 ## What the publicly traded partnership step handles
 
 - Each partnership whose K-1 has item D checked is one pool: this year's passive
-  items, the gain on a sale of all its units and its carried passive losses
-  (`publiclyTraded.ts`, `passive.ts`). K-1s with one EIN (units in two accounts, or
-  each spouse's) are one pool, whatever box 23 says of its activities. It is not on Form 8582 and no other
-  activity's income frees its loss. No answer about active participation or the
+  items, the gain or loss on a sale of all of an account's units and its carried
+  passive losses. The rule is written once, in `publiclyTraded.ts`; `passive.ts`
+  applies it. K-1s with one EIN (units in two accounts, or each spouse's) are one
+  pool, whatever box 23 says of its activities, and item D on one of them marks them
+  all (`withTradedMarks`). It is not on Form 8582 and no other activity's income frees
+  its loss. No answer about active participation or the
   source of its net income is asked.
 - Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row
   with line 27 Yes; the net gain portion of the
@@ -392,7 +405,9 @@ item 15).
   (`carriedPassiveQualifiedBusinessLoss`).
 - California: the same pool in California amounts, off FTB 3801 Side 1 and on its
   Schedule E worksheet (`state/ca/3801/californiaK1s.ts`).
-- Gap: a qualified PTP amount next to a loss held back in part.
+- Gap: a qualified PTP amount next to a loss held back in part. Another: an overall
+  loss with a loss on the units of one account and units left in another, because the
+  held-back part of that loss would come off Form 8949.
 
 ## What the next steps add
 

@@ -9,6 +9,7 @@
 
 import {
   isResavedTradeKey,
+  K1_INTEREST_ACCOUNT,
   makeForm8949BoxDecisionKey,
   parseTradeFact,
   type Form8949Box,
@@ -261,16 +262,14 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
   );
 }
 
-/* The account of the sales that record-k1-holding writes: a K-1's interest whose sale no Form 1099-B reported. */
-export const K1_INTERESTS = "k1-interests";
-
 /*
  * The owner can tell of the sale of a K-1's interest before its Form 1099-B is
  * read, and it would then count twice. The broker's basis is not the owner's, so
- * the day and the proceeds alone show it.
+ * the day and the proceeds alone show it. K1_INTEREST_ACCOUNT holds the sales that
+ * record-k1-holding writes: those that no Form 1099-B reported.
  */
 export function throwIfK1Interest(sales: Sale[], onReturn: SaleOnReturn[]): void {
-  const told = onReturn.filter((each) => each.accountSlug === K1_INTERESTS);
+  const told = onReturn.filter((each) => each.accountSlug === K1_INTEREST_ACCOUNT);
   const found = sales.flatMap(({ trade }) => {
     const same = told.find(
       (each) =>

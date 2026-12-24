@@ -663,3 +663,21 @@ Each question has its source and the default the code uses now.
     is not passive (they work in it, or it trades for its owners' account) or who
     is a real estate professional: for any other the amount is passive either way. A section 1231 loss carried from an earlier year has no kind on
     the holding, so where the kind decides it is a gap.
+61. **Item K1 after a sale.** "If you terminated your interest in the partnership
+    during the tax year, item K1 should show the share that existed immediately
+    before the total disposition" (irs-1065k1-inst-2025::sec::item-k1::b01), and many
+    K-1s print 0. Default (`partnerBasis.ts` shareAtTheEnd): a printed 0 next to a
+    sale is read as the share after it, so the share of January 1 went with the
+    interest. If the partnership paid its debts off before the sale the owner counts
+    that share in the price and in the basis: the gain is the same.
+62. **The price of a sale and the debts.** The owner's own sale counts the share of the
+    debts in the price (the question asks for it so), a Form 1099-B's price is money.
+    The basis follows the price (`saleBasis.ts`). A broker's sale with debts above
+    the basis needs an amount realized above the form's proceeds: a gap.
+63. **A loss on the units of one account** of a publicly traded partnership, units left
+    in another, overall loss: the allowed part goes on Form 8949 with "PAL" in column
+    (a) (irs-8582-inst-2025::sec::how-to-report-allowed-losses::b05). Not modeled: a gap.
+    Form 1040 line 7a still shows the whole loss while AGI is blank.
+64. **A gain on an interest with nothing in boxes 1 to 3** is asked about only while the
+    return has, or may have, a loss on Form 8582 (`soldActivity`). Without one the
+    answer changes no line.

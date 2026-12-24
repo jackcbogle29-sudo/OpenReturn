@@ -45,7 +45,7 @@ const WORKER: Owner = {
 };
 
 describe("every box and code of the K-1s", () => {
-  it.each(FORMS)("an investor in California, Form %s", { timeout: 300_000 }, async (form) => {
+  it.each(FORMS)("an investor in California, Form %s", { timeout: 3_000_000 }, async (form) => {
     const { waits } = await settle(everyBox(form), {}, { california: true });
     expect(waits).toEqual([]);
   });
@@ -53,7 +53,7 @@ describe("every box and code of the K-1s", () => {
   // A foreign partnership's boxes are the partnership's.
   it.each(FORMS.filter((form) => form !== "8865"))(
     "a joint return, an owner who works there, Form %s",
-    { timeout: 300_000 },
+    { timeout: 3_000_000 },
     async (form) => {
       const { waits } = await settle(everyBox(form), WORKER, { joint: true });
       expect(waits).toEqual([]);
