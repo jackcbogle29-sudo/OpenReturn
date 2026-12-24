@@ -5,6 +5,7 @@
 
 import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFPage } from "@cantoo/pdf-lib";
 import { RequestContext } from "@mastra/core/request-context";
+import { evaluateScenario } from "@openreturn/engine";
 import { isK1FactKey, type SCorporationK1FactValue } from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { formDir } from "@openreturn/sources";
@@ -12,7 +13,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { ITEMIZE_KEY } from "../../src/mastra/deductions/closing";
+import { givenUp, ITEMIZE_KEY } from "../../src/mastra/deductions/closing";
 import type { CadeRequestContext } from "../../src/mastra/server/requestContext";
 import { withEveryAnswer } from "./everyReturnFixtures";
 
@@ -93,8 +94,10 @@ async function lanWithRoyalty(): Promise<Scenario> {
     const k1 = fact.value as SCorporationK1FactValue;
     return { ...fact, value: { ...k1, boxes: [...k1.boxes, { box: "6", amount: 900 }] } };
   });
-  /* The item leaves the income open, so no total says which deduction is larger. */
-  const dissentingConsiderations = "The K-1 item leaves the itemized total open.";
+  /* The item leaves the income open, so the two deductions cannot be compared. */
+  const filing = { id: "lan", taxYear: lan.taxYear };
+  const unfigured = evaluateScenario({ filing, facts, decisions: lan.decisions });
+  const dissentingConsiderations = givenUp(unfigured, "standard")!;
   return {
     ...lan,
     facts,
