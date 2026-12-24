@@ -174,6 +174,15 @@ deduct. No doubt changes a dollar amount.
   year's California carryovers included, which no answer gives.
 - Changes dollars: yes, too much California income for that owner.
 
+### 14. California depreciation with none federal (not done)
+
+- After bonus depreciation in an earlier year, line 18 is 0 and California still
+  depreciates the property: a subtraction. `californiaDepreciation` is asked
+  and read only next to a federal amount above 0.
+- Not now: it needs a question to every California owner of an activity with no
+  depreciation.
+- Changes dollars: yes, too much California income for that owner.
+
 ## Pattern change: proposals for a discussion
 
 1. **Gaps that read as "nothing applies".** Before: several lines answer
