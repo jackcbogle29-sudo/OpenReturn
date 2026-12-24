@@ -458,6 +458,12 @@ const DOCUMENTS: TaxFactRow[] = [
 const COMMUNITY_PROPERTY: TaxFactRow[] = [
   fact(
     "other",
+    COMMUNITY_PROPERTY_KEYS.splitsIncome,
+    true,
+    `${STATED}: they have no agreement, so half of each one's income is the other's.`,
+  ),
+  fact(
+    "other",
     COMMUNITY_PROPERTY_KEYS.domicileState,
     "TX",
     `${STATED}: domiciled in El Paso, Texas, all of 2025.`,

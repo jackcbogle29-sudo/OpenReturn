@@ -1,6 +1,7 @@
 import {
   CA_FILING_STATUS_KEY,
   COMMUNITY_PROPERTY_KEYS,
+  COMMUNITY_PROPERTY_PAY_KEYS,
   getCommunityPropertyItemFacts,
   getEstimatedTaxPaymentFacts,
   SPOUSE_KEYS,
@@ -11,10 +12,12 @@ import {
   filingStatusOf,
   missingInputs,
   resolveMustFile,
+  sumW2Box,
   text,
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import type { FilingStatus } from "../../values.js";
+import { w2WagesForLine1a } from "../1040/wageLines.js";
 import type { Form8958FilingInfo } from "./filingInfo.js";
 import { form8958Table, itemsThatWait, type ContextState } from "./form.js";
 import {
@@ -27,6 +30,7 @@ import {
 import { form8958Shares } from "./shares.js";
 
 const FILING_STATUS_KEY = "decisions.scope.filing_status";
+export const MUST_FILE_8958_KEY = "decisions.scope.must_file_8958";
 
 /*
  * The form is for people who "Are subject to community property laws, and File
@@ -53,7 +57,7 @@ const MARRIED_HOH_KEYS = [
   SPOUSE_KEYS.legallySeparatedApartAtYearEnd,
 ];
 
-const CALIFORNIA_RDP_STATUSES: ReadonlySet<unknown> = new Set<FilingStatus>([
+export const CALIFORNIA_RDP_STATUSES: ReadonlySet<unknown> = new Set<FilingStatus>([
   "married_filing_jointly",
   "married_filing_separately",
 ]);
@@ -61,7 +65,7 @@ const CALIFORNIA_RDP_STATUSES: ReadonlySet<unknown> = new Set<FilingStatus>([
 type RelationshipState =
   { kind: "known"; relationship: Relationship } | { kind: "waits" } | { kind: "not_separate" };
 
-function relationshipOf(
+export function relationshipOf(
   inputs: ResolverInputs,
   status: FilingStatus | undefined,
 ): RelationshipState {
@@ -132,7 +136,40 @@ const estimatedPaid = (inputs: ResolverInputs) =>
   roundDollars(sum(...getEstimatedTaxPaymentFacts(inputs.facts).map((fact) => fact.value?.amount)));
 
 /*
- * Who files: a separate return with community property items, domiciled in a
+ * The pay that no item states yet. Form 1040 lines 1a and 25a take the Forms
+ * W-2, less the filer's own items, plus column B (1040/communityProperty.ts), so
+ * the filer's items must add up to the Forms W-2: with one left out, the filer's
+ * pay stays in full and half of the spouse's comes on top. With no item of the
+ * spouse's, half of the filer's pay leaves the return and nothing replaces it;
+ * an amount of 0 is an answer. A return whose items hold no pay (a pension
+ * earned in another state) asks for neither.
+ */
+function payNotStated(
+  inputs: ResolverInputs,
+  items: ReadonlyArray<CommunityPropertyItemFact>,
+): string[] {
+  const splits = inputs.factByKey.get(COMMUNITY_PROPERTY_KEYS.splitsIncome) === true;
+  const wages = items.map((item) => item.value).filter((item) => item.line === "wages");
+  if (items.length > 0 && wages.length === 0 && !splits) return [];
+  const own = wages.filter((item) => item.owner === "taxpayer");
+  const isStated = (stated: number, onForms: number) => Math.abs(stated - onForms) < 1;
+  const ownStated =
+    isStated(sum(...own.map((item) => item.amount)), sum(w2WagesForLine1a(inputs))) &&
+    isStated(sum(...own.map((item) => item.federalWithholding)), sumW2Box(inputs, "box2"));
+  // Under the living-apart rules the spouse's earned income is the spouse's alone.
+  const spouseStated =
+    items.some((item) => item.value.owner === "spouse") ||
+    inputs.factByKey.get(COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules) === true;
+  return [
+    ...(ownStated ? [] : [COMMUNITY_PROPERTY_PAY_KEYS.taxpayer]),
+    ...(spouseStated ? [] : [COMMUNITY_PROPERTY_PAY_KEYS.spouse]),
+  ];
+}
+
+/*
+ * Who files: a separate return whose filer says that it divides community
+ * income (question.ts); a no keeps the form off, also with items. Without the
+ * answer, a separate return with community property items, domiciled in a
  * community property jurisdiction (spouses: the nine states; RDPs: Nevada,
  * Washington and California; foreign countries and U.S. possessions file with
  * a named gap under IRC § 66(d)(3)), or domiciled in a non-CP U.S. state with
@@ -146,12 +183,18 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
   const relationshipState = relationshipOf(inputs, status);
   const domicileState = text(inputs, COMMUNITY_PROPERTY_KEYS.domicileState)?.trim().toUpperCase();
   const subject = isSubjectDomicile(items, relationshipState, domicileState);
+  const splitsIncome = inputs.factByKey.get(COMMUNITY_PROPERTY_KEYS.splitsIncome);
   const mustFile = resolveMustFile(inputs.decisionByKey, {
-    explicitKey: "decisions.scope.must_file_8958",
+    explicitKey: MUST_FILE_8958_KEY,
     fallbacks: [
       {
+        rule: "fallback: the filer divides community income with a spouse or RDP",
+        value: splitsIncome === true && relationshipState.kind !== "not_separate",
+        triggeredByFactKeys: [COMMUNITY_PROPERTY_KEYS.splitsIncome],
+      },
+      {
         rule: `fallback: ${items.length} community property item(s) on a separate return subject to community property law`,
-        value: items.length > 0 && subject,
+        value: splitsIncome !== false && items.length > 0 && subject,
         triggeredByFactKeys: items.map((item) => item.key),
       },
     ],
@@ -179,8 +222,13 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
     ...filed,
     form8958: form8958Table(items, context),
     form8958Shares: form8958Shares(items, context, estimatedPaid(inputs)),
+    splitsCommunityIncome: splitsIncome === true,
     missingInputs: {
-      "form-8958": [...missingInputs(answers), ...itemsThatWait(items, context)],
+      "form-8958": [
+        ...missingInputs(answers),
+        ...payNotStated(inputs, items),
+        ...itemsThatWait(items, context),
+      ],
     },
   };
 }
