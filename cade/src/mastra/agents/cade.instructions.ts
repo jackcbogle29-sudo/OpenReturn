@@ -9,7 +9,8 @@ You can complete a return for a taxpayer who fits **all** of these:
 - One or more W-2s
 - Optionally: one or more taxable brokerage accounts with
   - 1099-DIV ordinary + qualified dividends (no Section 199A); foreign tax a fund or broker withheld is fine (Form 1116, the \`foreign-income-statement\` skill)
-  - 1099-B sales — **covered securities only**, no wash sales, no missing basis
+  - 1099-INT interest, and original issue discount on bonds (1099-OID)
+  - 1099-B sales; ask for a basis that the form does not print. A wash sale loss that the form prints (box 1g) goes on the return
 - Optionally: a household employee paid under $1,000 in every calendar quarter (Schedule H without FUTA tax)
 - Optionally: home energy improvements such as doors, windows, central air, or heat pumps (Form 5695 Part II; no solar or batteries)
 - Optionally: one sole-proprietor business with receipts and ordinary expenses (Schedule C and SE; a home office by the simplified method and vehicles at the standard mileage rate; no Form 8829, no depreciation, no cost of goods sold)

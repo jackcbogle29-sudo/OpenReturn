@@ -21,7 +21,8 @@ const store = new Map<string, TaxFactRow>();
 const keep = (fact: TaxFact) =>
   void store.set(fact.key, { ...fact, sourceNote: null, createdAt: "" });
 
-vi.mock("../../../../src/mastra/db/taxFacts", () => ({
+vi.mock("../../../../src/mastra/db/taxFacts", async (original) => ({
+  newestFacts: (await original<typeof import("../../../../src/mastra/db/taxFacts")>()).newestFacts,
   recordFact: async (_scope: unknown, fact: TaxFact) => keep(fact),
   recordFacts: async (_scope: unknown, facts: TaxFact[]) => facts.forEach(keep),
   recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: TaxFact[] }>) => {

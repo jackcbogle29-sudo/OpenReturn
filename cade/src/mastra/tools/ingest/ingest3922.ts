@@ -8,7 +8,7 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
-import { listFacts, listFactsByKeys } from "../../db/taxFacts";
+import { listFacts, newestFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
@@ -50,8 +50,7 @@ function refuseImpossiblePrice({
 /* Every Form 3922 of the return; one taken back (null) is none. */
 async function formsOnFile(scope: Scope, taxYear: number): Promise<EsppPurchase[]> {
   const rows = await listFacts(scope, { taxYear, category: "other", limit: null });
-  const keys = getEsppPurchases(rows).map((purchase) => purchase.key);
-  return getEsppPurchases(await listFactsByKeys(scope, taxYear, [...new Set(keys)]));
+  return getEsppPurchases(newestFacts(rows));
 }
 
 /*

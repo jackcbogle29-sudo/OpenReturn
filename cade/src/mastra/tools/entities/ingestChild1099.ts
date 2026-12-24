@@ -9,10 +9,9 @@ import {
   type DividendFactValue,
   type InterestFactValue,
   type OidFactValue,
-  type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { listFacts, listFactsByKeys, newestFacts, recordPlannedFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { factRow, type IngestCtx } from "../ingest/ingestShared";
@@ -177,13 +176,8 @@ export function childIncomeOf(
   return { ...forms.map(amountsOf).reduce(addAmounts, {}), ...answersOf(previous) };
 }
 
-/* The latest row of each key, from rows newest first. */
-const latestByKey = (rows: TaxFactRow[]): TaxFactRow[] => [
-  ...new Map([...rows].reverse().map((row) => [row.key, row])).values(),
-];
-
 async function childRows(ctx: IngestCtx, dependentSlug: string) {
-  const rows = latestByKey(
+  const rows = newestFacts(
     await listFacts(ctx.scope, { taxYear: ctx.year, category: CATEGORY, limit: null }),
   );
   const childKey = makeChildInvestmentIncomeFactKey(dependentSlug);

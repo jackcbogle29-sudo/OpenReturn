@@ -19,8 +19,8 @@ import { row } from "./realEstateSaleFixtures";
 /* The database is a list in memory, the oldest row first. */
 const { store } = vi.hoisted(() => ({ store: [] as TaxFactRow[] }));
 const newest = (rows: TaxFactRow[]) => [...new Map(rows.map((each) => [each.key, each])).values()];
-vi.mock("../../../../src/mastra/db/taxFacts", () => ({
-  newestFacts: (rows: TaxFactRow[]) => newest([...rows].reverse()),
+vi.mock("../../../../src/mastra/db/taxFacts", async (original) => ({
+  newestFacts: (await original<typeof import("../../../../src/mastra/db/taxFacts")>()).newestFacts,
   listFacts: async () => [...store].reverse(),
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
     newest(store).filter((each) => keys.includes(each.key)),

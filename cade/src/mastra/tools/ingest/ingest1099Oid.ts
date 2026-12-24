@@ -11,7 +11,7 @@ import {
   type OidFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts } from "../../db/taxFacts";
+import { listFacts, newestFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import {
   boxesNotOnChildFactField,
@@ -101,12 +101,9 @@ async function bondsOnFile(
   ctx: IngestCtx,
   isTheirs: (key: string) => boolean,
 ): Promise<Map<string, OidFactValue>> {
-  const newestFirst = await listFacts(ctx.scope, { taxYear: ctx.year, limit: null });
+  const rows = newestFacts(await listFacts(ctx.scope, { taxYear: ctx.year, limit: null }));
   return new Map(
-    [...newestFirst]
-      .reverse()
-      .filter((row) => isTheirs(row.key))
-      .map((row) => [row.key, row.value as OidFactValue]),
+    rows.filter((row) => isTheirs(row.key)).map((row) => [row.key, row.value as OidFactValue]),
   );
 }
 

@@ -24,7 +24,8 @@ interface Row {
 }
 const { store } = vi.hoisted(() => ({ store: [] as Row[] }));
 
-vi.mock("../../../../src/mastra/db/taxFacts", () => ({
+vi.mock("../../../../src/mastra/db/taxFacts", async (original) => ({
+  newestFacts: (await original<typeof import("../../../../src/mastra/db/taxFacts")>()).newestFacts,
   recordFact: async (_scope: unknown, fact: Row) => void store.push(fact),
   recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: Row[] }>) => {
     const planned = await plan();
