@@ -21,20 +21,28 @@
  *   (ftb-pub-1001-2025::sec::enter-on-schedule-ca-540-part-i-or-7::b05).
  * - Column (c) of Parts IV and V is the California carryover, always asked of
  *   a passive property (carryoverOf; facts/kinds/caPassiveCarryover.ts).
+ * - Column (a) of Parts IV and V also takes the gain on the rental's property
+ *   that was sold (rentalSales.ts).
  * Each property is then placed as federal Form 8582 places it (placementOf).
  */
 
 import { SPOUSE_KEYS, type RentalFactValue } from "../../../facts/index.js";
+import type { Form4797Activities } from "../../../federal/4797/activities.js";
 import {
   activityName,
+  form4797AmountsOf,
   placementOf,
+  rentalDispositionState,
   rowsOf,
   unmodeled,
+  withOtherForms,
   type PassiveActivity,
+  type Placement,
 } from "../../../federal/8582/activities.js";
 import { isRentalActivity, selfRentalState } from "../../../federal/rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
 import { line21Amount, rentalLine21Gap } from "../../../federal/schedule-e/lines.js";
+import { sum } from "../../../money.js";
 import type { FilingStatus } from "../../../values.js";
 import { californiaAdjustment, form3885AFigures } from "../3885a/lines.js";
 
@@ -68,6 +76,8 @@ export interface PlacementAnswers {
   carryoverKey: (factKey: string) => string;
   /* The property's federal section 179D deduction (Form 7205), which California adds back; 0 with none. */
   buildingDeduction?: (factKey: string) => number;
+  /* The rentals' gains on property sold, in California amounts (rentalSales.ts). */
+  form4797Activities?: Form4797Activities;
 }
 
 export type PropertyOutcome =
@@ -76,7 +86,7 @@ export type PropertyOutcome =
   | { kind: "gap"; reason: string; producesLoss?: boolean };
 
 export const UNMODELED_GAP =
-  "A passive rental the engine does not model for the passive activity rules (an entire disposition, a type 8 property, a passive trade or business or land with net income) is on the return, so FTB 3801 cannot place it.";
+  "A passive rental the engine does not model for the passive activity rules (an entire disposition with a loss or with no sale that states its gain, a type 8 property, a passive trade or business or land with net income) is on the return, so FTB 3801 cannot place it.";
 export const FORMER_PASSIVE_GAP =
   "A property that is not passive for California has a California prior year unallowed loss (a former passive activity), which FTB 3801 does not model.";
 export const CALIFORNIA_AT_RISK_GAP =
@@ -139,9 +149,18 @@ function worksheetName(property: RentalProperty): string {
   return `${kind}, property ${property.column.toUpperCase()}`;
 }
 
-/* The FTB 3885A difference as one signed amount; undefined while it waits; a string is its gap. */
+/*
+ * California income less federal income from depreciation, as one signed amount:
+ * the FTB 3885A difference or, when line 18 is stated as one amount, line 18
+ * less the California amount stated for it, as Schedule CA line 5 takes it
+ * (schedule-ca/statedDepreciation.ts, which asks for it). Undefined while it
+ * waits; a string is its gap.
+ */
 function depreciationDifference(value: RentalFactValue): number | string | undefined {
-  if (!value.depreciation) return 0;
+  if (!value.depreciation) {
+    const federal = value.expenses?.depreciationOrDepletion ?? 0;
+    return federal > 0 ? sum(federal, -(value.californiaDepreciation ?? federal)) : 0;
+  }
   const gap = form3885AFigures(value.depreciation).gap;
   if (gap) return gap;
   const adjustment = californiaAdjustment(value.depreciation);
@@ -216,6 +235,34 @@ function amountsOf(
   return { federalNet, adjustment, passive, carryover };
 }
 
+/* The property's rows; the gain on its sold property is a current year amount, so the current row takes it. */
+function rowsWithGain(
+  view: RentalProperty,
+  placement: Placement,
+  californiaNet: number,
+  answers: PlacementAnswers,
+): PassiveActivity[] {
+  const [current, ...prior] = rowsOf(view, placement, californiaNet);
+  return [withOtherForms(current, form4797AmountsOf(answers, view.factKey)), ...prior];
+}
+
+/*
+ * An entire disposition FTB 3801 cannot place: no sale at a gain is known, or
+ * the losses are more than the gain. Such an overall loss is allowed in full off
+ * the form (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01),
+ * which the adjustment worksheet does not model.
+ */
+function unplacedDisposition(
+  view: RentalProperty,
+  answers: PlacementAnswers,
+  californiaNet: number,
+): boolean {
+  const state = rentalDispositionState(view, answers, californiaNet);
+  if (state === "not_disposed") return false;
+  const sold = answers.form4797Activities?.amounts.some((entry) => entry.key === view.factKey);
+  return state !== "overall_gain" || sold !== true;
+}
+
 /* One property's California figures, rows and whether it needs the form. */
 export function californiaProperty(
   property: RentalProperty,
@@ -231,8 +278,10 @@ export function californiaProperty(
     value: { ...property.value, priorYearUnallowedLoss: carryover },
     passive,
   };
-  // California FTB 3801 does not yet model complete rental dispositions.
-  if (passive && (view.value.disposedOfEntirely || unmodeled(view.value, californiaNet))) {
+  if (
+    passive &&
+    (unplacedDisposition(view, answers, californiaNet) || unmodeled(view.value, californiaNet))
+  ) {
     return { kind: "gap", reason: UNMODELED_GAP, producesLoss };
   }
   if (selfRentalState(view.value, californiaNet) === "waits") {
@@ -246,7 +295,7 @@ export function californiaProperty(
     if (!passive) return { kind: "gap", reason: FORMER_PASSIVE_GAP, producesLoss };
     return { kind: "waits", keys: [property.factKey], producesLoss };
   }
-  const rows = placement === null ? [] : rowsOf(view, placement, californiaNet);
+  const rows = placement === null ? [] : rowsWithGain(view, placement, californiaNet, answers);
   const activity: CaScheduleEActivity = {
     factKey: property.factKey,
     column: property.column,

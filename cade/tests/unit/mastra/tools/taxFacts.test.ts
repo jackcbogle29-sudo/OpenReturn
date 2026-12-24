@@ -45,15 +45,12 @@ describe("record-tax-facts", () => {
     await expect(run(MAX_FACTS_PER_CALL)).rejects.toThrow(/filing lookup reached/);
   });
 
-  const recordOne = (key: string, value: unknown) =>
+  const recordOne = (key: string, value: unknown, category = "other") =>
     (
       recordTaxFacts as unknown as {
         execute: (input: unknown, context: unknown) => Promise<unknown>;
       }
-    ).execute(
-      { year: 2025, facts: [{ category: "identity", key, value, sourceNote: "test" }] },
-      context,
-    );
+    ).execute({ year: 2025, facts: [{ category, key, value, sourceNote: "test" }] }, context);
 
   it.each(["###-##-####", "123-45-678", ""])(
     "refuses the SSN %j and records nothing",
@@ -89,6 +86,22 @@ describe("record-tax-facts", () => {
       await expect(recordOne(TAXABLE_OID, value)).rejects.toThrow(/filing lookup reached/);
     },
   );
+
+  it.each([
+    ["real_estate_sale.lot-9", null],
+    ["real_estate_sale.a.b", { use: "investment" }],
+    ["payer.quail-title.1099s.2025-07-18-lot-9", { box2: 1 }],
+    ["business_property_sale.elm-land", { kind: "land" }],
+  ])("refuses %s and names the sale's own tools", async (key, value) => {
+    await expect(recordOne(key, value)).rejects.toThrow(/Nothing was recorded.*ingest-1099-s/);
+  });
+
+  it.each([
+    ["business_property_sale.nonrecaptured_section_1231_losses", 0],
+    ["business_property_sale.truck", { kind: "section_1245" }],
+  ])("accepts %s", async (key, value) => {
+    await expect(recordOne(key, value)).rejects.toThrow(/filing lookup reached/);
+  });
 
   /* A document id written by the model could be made up: only attach-document records one. */
   it("refuses an attachment key and names attach-document", async () => {

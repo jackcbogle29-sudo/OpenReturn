@@ -24,6 +24,7 @@ import { mortgageCreditCertificateSkill } from "./mortgageCreditCertificate";
 import { otherIncomeSkill } from "./otherIncome";
 import { priorYearReturnSkill } from "./priorYearReturn";
 import { pwaVerificationSkill } from "./pwaVerification";
+import { realEstateSaleSkill } from "./realEstateSale";
 import { rentalSkill } from "./rental";
 import { savingsBondRecordSkill } from "./savingsBondRecord";
 import { scheduleK1Skill } from "./scheduleK1";
@@ -42,6 +43,7 @@ export const topicSkills = [
   form1099OidSkill,
   form1099RSkill,
   form1099SASkill,
+  realEstateSaleSkill,
   ssa1099Skill,
   form1098Skill,
   form1098CSkill,

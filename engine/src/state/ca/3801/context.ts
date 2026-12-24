@@ -9,7 +9,11 @@
 import type { PassiveActivities } from "../../../federal/8582/activities.js";
 import { allocateLosses, type LossAllocation } from "../../../federal/8582/allocation.js";
 import type { MagiFields } from "../../../federal/8582/magi.js";
-import { MAGI_WITH_K1_GAP } from "../../../federal/8582/magiGap.js";
+import {
+  MAGI_WITH_FORM_4797_GAP,
+  MAGI_WITH_K1_GAP,
+  passiveForm4797Amount,
+} from "../../../federal/8582/magiGap.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { partsOf } from "./afterLimits.js";
 import type { CaScheduleEActivity } from "./californiaRentals.js";
@@ -35,10 +39,11 @@ export type ContextResult = Form3801Context | Unsupported | undefined;
 export const isUnsupportedResult = (value: unknown): value is Unsupported =>
   typeof value === "object" && (value as Unsupported | null)?.unsupported === true;
 
-/* Line 6's gap: excluded adoption benefits, or a K-1 (federal/8582/magiGap.ts). */
+/* Line 6's gap: excluded adoption benefits, a K-1, or a passive rental's sale (federal/8582/magiGap.ts). */
 function lineSixGap(info: Form3801FilingInfo): string | undefined {
   if ((info.adoptionBenefits ?? 0) > 0) return ADOPTION_GAP;
-  return (info.passThroughEntities ?? []).length > 0 ? MAGI_WITH_K1_GAP : undefined;
+  if ((info.passThroughEntities ?? []).length > 0) return MAGI_WITH_K1_GAP;
+  return passiveForm4797Amount(info) ? MAGI_WITH_FORM_4797_GAP : undefined;
 }
 
 /* The filer's status for line 5 and the MFS rule. */

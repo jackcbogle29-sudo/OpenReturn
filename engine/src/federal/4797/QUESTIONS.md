@@ -134,11 +134,14 @@ default the engine applies, and whether the default can change a dollar amount.
     all properties". The synthetic alanna scenario has five Part III
     properties. Changes dollars: no.
 
-18. **Not modeled (no fact):** a section 121 exclusion on a home used for
-    business, a QOF deferral, a mark-to-market trader's line 10 and 1099-B
-    proceeds on line 1a, section 1244 stock, depreciable property held for
-    investment (Form 8949), a casualty or theft portion of line 32 (Form 4684
-    line 33), an installment sale's Part III.
+18. **Not modeled:** a section 121 exclusion on a home that was a rental when
+    sold or that had a separate business part (each is a stated reason on the
+    real estate sale fact, `realEstateSale.ts`), a QOF deferral, a
+    mark-to-market trader's line 10 and 1099-B proceeds on line 1a, section 1244
+    stock, equipment held for investment (Form 8949), a casualty or theft
+    portion of line 32 (Form 4684 line 33), an installment sale's Part III. Real
+    estate held for investment and once rented goes on Form 8949 with its
+    depreciation on Schedule D line 19 (`schedule-d/realEstateSales.ts`).
 
 19. **An abandoned or retired portion of a MACRS asset (an old roof).** The
     chart puts depreciable real property "Sold or exchanged at a loss" in Part I
@@ -189,6 +192,8 @@ default the engine applies, and whether the default can change a dollar amount.
     - Gap: the allowed loss could turn line 7 into a gain (another Part I gain
       on the return). Schedule D line 11, the line 8 answer and the section
       1250 worksheet read the resolver's lines, so lines 7–18b are a gap then.
+      Not for a rental sold whole to someone unrelated: its losses are allowed
+      in full (`usc-26-2025::sec::s469::g-1`; `rentals/entireSale.ts` isSoldWhole).
     - Gap: Form 8582 line 6 with a passive rental's Form 4797 amount
       (`8582/magiGap.ts`) reaches lines 7–18b through Form 8582 line 9.
     - Gap: a Schedule C business the owner did not materially participate in,

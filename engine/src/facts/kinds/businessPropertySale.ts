@@ -137,6 +137,13 @@ export interface BusinessPropertySaleFactValue {
    * and its land) name the same form; line 1a counts it once.
    */
   form1099SKey?: string;
+  /* A joint return: the other spouse's Form 1099-S for the same property; line 1a adds its box 2 too. */
+  secondForm1099SKey?: string;
+  /*
+   * Someone who is not on this return owned a part, so the form shows more than
+   * the prices of the sales that name it (realEstateSale.ts has the same field).
+   */
+  otherOwner?: boolean;
   /*
    * The Schedule C business that used the property (business.ts businessId), as
    * the Part IV fact names one; NO_BUSINESS when no Schedule C business on the
@@ -285,12 +292,27 @@ function isSale(value: unknown): value is BusinessPropertySaleFactValue {
       fields.partialDisposition === "required") &&
     (fields.abandoned === undefined || typeof fields.abandoned === "boolean") &&
     (fields.partOfHome === undefined || typeof fields.partOfHome === "boolean") &&
+    (fields.otherOwner === undefined || typeof fields.otherOwner === "boolean") &&
     (fields.animal === undefined || LIVESTOCK_KINDS.includes(fields.animal as string)) &&
     (fields.form1099SKey === undefined || typeof fields.form1099SKey === "string") &&
+    (fields.secondForm1099SKey === undefined ||
+      (typeof fields.secondForm1099SKey === "string" && fields.grossSalesPrice !== undefined)) &&
     isOptionalText(fields.businessId) &&
     isOptionalText(fields.rentalId) &&
     !(fields.rentalId !== undefined && namesBusiness(fields.businessId))
   );
+}
+
+/*
+ * A sale fact, or a Form 1099-S, taken back: another fact holds the sale or the
+ * form (the user corrected what the property was, a form was read twice), and
+ * this one's value is { replacedBy: "<that fact's key>" }; "nothing" when it
+ * should not be on the return. Facts are append-only, so a wrong one cannot be
+ * deleted (realEstateSale.ts and form1099S.ts too).
+ */
+export function isReplacedSale(value: unknown): boolean {
+  const replacedBy = (value as { replacedBy?: unknown } | null | undefined)?.replacedBy;
+  return typeof replacedBy === "string" && replacedBy !== "";
 }
 
 /* Each sale fact whose amounts and dates are well formed, in the order recorded; a malformed one is listed. */
@@ -299,7 +321,10 @@ export function readBusinessPropertySaleFacts(facts: ReadonlyArray<FactRow>): {
   malformedKeys: string[];
 } {
   const rows = facts.filter(
-    (row) => row.category === SALE_CATEGORY && isBusinessPropertySaleFactKey(row.key),
+    (row) =>
+      row.category === SALE_CATEGORY &&
+      isBusinessPropertySaleFactKey(row.key) &&
+      !isReplacedSale(row.value),
   );
   return {
     sales: rows

@@ -227,6 +227,7 @@ export * from "./kinds/lowIncomeHousingRecapture.js";
 export * from "./kinds/lowSulfurDiesel.js";
 export * from "./kinds/ltcBenefits.js";
 export * from "./kinds/lumpSumDistribution.js";
+export * from "./kinds/mainHomeExclusion.js";
 export * from "./kinds/marketplaceCoverage.js";
 export * from "./kinds/miscIncome.js";
 export * from "./kinds/mortgage.js";

@@ -3,6 +3,7 @@ import { ssnOf } from "@openreturn/engine";
 import {
   isAttachmentFactKey,
   isEstimatedTaxPaymentFactKey,
+  isForm1099SFactKey,
   isOidFigure,
   isTaxableOid,
   isTaxableOidKey,
@@ -122,6 +123,26 @@ async function refusalsOnFile(
   return [...oid.flat(), ...paymentConflicts(payments, recorded)];
 }
 
+/*
+ * A Form 1099-S or a sale of real estate. Its own tool checks the form, the
+ * property and the answers against each other; a fact written here would skip
+ * that, and under a wrong key or category the return never reads it.
+ */
+const realEstateRefusal = ({ key, value }: z.infer<typeof factInput>): string | undefined => {
+  const { kind } = (value ?? {}) as { kind?: unknown };
+  const isSale =
+    isForm1099SFactKey(key) ||
+    key.startsWith("real_estate_sale.") ||
+    (key.startsWith("business_property_sale.") && (kind === "section_1250" || kind === "land"));
+  return isSale
+    ? `${key} is a Form 1099-S or a sale of real estate. Load the real-estate-sale skill and use ingest-1099-s, record-real-estate-sale or take-back-real-estate-sale.`
+    : undefined;
+};
+
+/* Why no fact like this one is taken, whatever is on file. */
+const refusalOf = (fact: z.infer<typeof factInput>): string | undefined =>
+  paymentRefusal(fact) ?? oidRefusal(fact) ?? realEstateRefusal(fact);
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -159,7 +180,7 @@ export const recordTaxFacts = createTool({
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
       );
     }
-    throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? oidRefusal(fact) ?? []));
+    throwIfRefused(facts.flatMap((fact) => refusalOf(fact) ?? []));
     const { scope, userId, filingId } = await requireUserContext(context);
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),

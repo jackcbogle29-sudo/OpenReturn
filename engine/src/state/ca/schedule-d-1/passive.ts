@@ -4,9 +4,9 @@
  * passive activity should be reported on Schedule D-1 but should also be
  * reported on form FTB 3801 ... to offset losses, if any, from other passive
  * activities" (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07). FTB 3801
- * reads no Schedule D-1 amount (3801/californiaRentals.ts takes a rental's
- * Schedule E amounts only), so neither a loss nor a gain of a California
- * passive activity can be placed while FTB 3801 files.
+ * takes a rental's gain (3801/rentalSales.ts). It takes no loss on property
+ * sold, and no passive business, so those cannot be placed while it files. The
+ * sales here leave out a rental sold whole: none of its losses is limited.
  */
 
 import {
@@ -41,6 +41,10 @@ function passiveForCalifornia(
   return businessId !== undefined && passiveBusinesses.has(makeBusinessFactKey(businessId));
 }
 
+/* A loss, or a gain of an activity that is not a rental: FTB 3801 does not take it. */
+const notOnForm3801 = (sale: BusinessPropertySaleFact, gainOrLoss: number): boolean =>
+  gainOrLoss < 0 || (gainOrLoss > 0 && sale.value.rentalId === undefined);
+
 /*
  * Why a California passive activity's gain or loss cannot be placed while FTB
  * 3801 files, or undefined. Schedule D-1 then files: its amounts cannot be
@@ -61,10 +65,11 @@ export function californiaPassiveGap(
       .map((each) => each.key),
   );
   const named = sales.flatMap((sale, index) =>
-    gainOrLossOf(placed[index]) !== 0 && passiveForCalifornia(sale, rentals, passiveBusinesses)
+    notOnForm3801(sale, gainOrLossOf(placed[index])) &&
+    passiveForCalifornia(sale, rentals, passiveBusinesses)
       ? [sale.value.description]
       : [],
   );
   if (named.length === 0) return undefined;
-  return `${named.join(", ")}: a gain or loss of an asset used in an activity that is passive for California while FTB 3801 files. FTB 3801 decides how much of a loss is allowed and offsets its losses with such a gain (b-special-rules::b07), and FTB 3801 reads no Schedule D-1 amount.`;
+  return `${named.join(", ")}: a gain or loss of an asset used in an activity that is passive for California while FTB 3801 files. FTB 3801 decides how much of a loss is allowed and offsets its losses with a gain (b-special-rules::b07), and the engine puts only a rental's gain on it.`;
 }

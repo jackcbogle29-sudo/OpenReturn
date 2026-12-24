@@ -1,7 +1,7 @@
 /*
  * A made-up married couple (README.md): every name, address and amount is
- * invented. No input documents: the facts are the boxes as the documents
- * would print them, and the answers the couple states.
+ * invented. The input document is the Form 1099-S; the two W-2s are the boxes
+ * as the forms would print them, and the rest is what the couple states.
  */
 
 import {
@@ -33,9 +33,9 @@ const fact = (category: string, key: string, value: unknown, sourceNote: string)
 });
 
 /* The new home, bought in August 2025 after the sale. */
-const HOME = { line1: "1906 Ridgecrest Pl NE", city: "Bellevue", state: "WA", zip: "98007" };
-const TAXPAYER = { firstName: "Daerid", lastName: "Ashwell", ssn: "400-00-1121" };
-const SPOUSE = { firstName: "Lyra", lastName: "Ashwell", ssn: "400-00-1122" };
+export const HOME = { line1: "1906 Ridgecrest Pl NE", city: "Bellevue", state: "WA", zip: "98007" };
+export const TAXPAYER = { firstName: "Daerid", lastName: "Ashwell", ssn: "400-00-1121" };
+export const SPOUSE = { firstName: "Lyra", lastName: "Ashwell", ssn: "400-00-1122" };
 
 /* Social security wage base for 2025: $176,100, at 6.2%. */
 const SOCIAL_SECURITY = { box3: 176100, box4: 10918.2 };
@@ -68,10 +68,15 @@ const lyraW2: W2FactValue = {
   box6: 2639,
 };
 
-export const DAERID_FORM_1099S_KEY = makeForm1099SFactKey("lakeshore-escrow", "fremont-home");
+/* The key that ingest-1099-s makes: the filer, then the closing date and the street. */
+export const DAERID_FORM_1099S_KEY = makeForm1099SFactKey(
+  "lakeshore-escrow-services-llc",
+  "2025-07-18-4417-fremont-ave-n",
+);
 
-const form1099S: Form1099SFactValue = {
+export const form1099S: Form1099SFactValue = {
   filerName: "Lakeshore Escrow Services LLC",
+  filerTin: "00-0001123",
   box1: "2025-07-18",
   box2: 1520000,
   box3: "4417 Fremont Ave N, Seattle, WA 98103",
@@ -128,7 +133,7 @@ export const daeridFacts: TaxFactRow[] = [
     lyraW2,
     "W-2 from Puget Sound Pediatrics.",
   ),
-  fact("other", DAERID_FORM_1099S_KEY, form1099S, "Form 1099-S from Lakeshore Escrow Services."),
+  fact("other", DAERID_FORM_1099S_KEY, form1099S, "docs/01-1099-s-lakeshore-escrow.pdf"),
   fact(
     "capital_gains",
     realEstateSaleKeyForForm(DAERID_FORM_1099S_KEY),

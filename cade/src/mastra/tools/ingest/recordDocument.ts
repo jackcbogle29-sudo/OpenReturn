@@ -118,11 +118,12 @@ async function throwIfOnFile(
   const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: null });
   const same = rows.find((row) => sameValue(row.value, value));
   if (same === undefined) return;
-  const isLatest = rows.find((row) => row.key === same.key) === same;
+  const latest = rows.find((row) => row.key === same.key);
   const form = document.eachIsAForm ? `the form for ${key}` : "this form";
-  const found = isLatest
-    ? `${form} is already recorded under ${same.key}`
-    : `${same.key} held these values until a correction replaced them`;
+  const found =
+    latest === same
+      ? `${form} is already recorded under ${same.key}`
+      : `${same.key} held these values until they were corrected or taken back (${latest?.sourceNote ?? "no source note"})`;
   const leaveOut = document.eachIsAForm
     ? `Leave ${form} out and send the others`
     : `Leave ${form} out`;

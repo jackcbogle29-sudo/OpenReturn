@@ -16,6 +16,7 @@ import {
   resolve4797Info,
   sharedForms,
 } from "../../../federal/4797/resolveInfo.js";
+import { rentalsSoldWhole } from "../../../federal/rentals/entireSale.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { roundDollars } from "../../../money.js";
 import {
@@ -83,8 +84,9 @@ interface Received {
  * FTB 3805E or Form 8824 gap (lines 4, 5, 10, 15 and 16), or a loss on line 2 or
  * 10 while FTB 3801 files: "get form FTB 3801 ... to see how much of the loss is
  * allowed before entering it on Schedule D-1"
- * (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07). FTB 3801 reads no
- * Schedule D-1 amount, so the loss is a gap.
+ * (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07). FTB 3801 takes no
+ * loss from this schedule, so the loss is a gap. `placed` leaves out a rental
+ * sold whole, whose losses are not limited (federal/rentals/entireSale.ts).
  */
 function summaryGapOf(
   inputs: ResolverInputs,
@@ -102,7 +104,7 @@ function summaryGapOf(
   );
   if (losses.length === 0) return undefined;
   if (!form3801Files(inputs)) return undefined;
-  return `${losses.join(", ")}: a loss on line 2 or 10 while FTB 3801 files. FTB 3801 decides how much of a passive activity's loss is allowed before it goes on Schedule D-1 (b-special-rules::b07), and FTB 3801 reads no Schedule D-1 amount.`;
+  return `${losses.join(", ")}: a loss on line 2 or 10 while FTB 3801 files. FTB 3801 decides how much of a passive activity's loss is allowed before it goes on Schedule D-1 (b-special-rules::b07), and the engine puts no such loss on it.`;
 }
 
 const form3801Files = (inputs: ResolverInputs): boolean =>
@@ -229,7 +231,7 @@ function figure(inputs: ResolverInputs, federal: Form4797FilingInfo): Figured {
     ...received.exchanges.differingKeys,
   ];
   const forms = getForm1099SFacts(inputs.facts);
-  const shared = sharedForms(sales);
+  const shared = sharedForms(inputs.facts);
   const prices = sales.map((sale) => priceOf(sale, forms, shared));
   const gap = wholeGap(federal, sales, prices);
   const recapture = recaptureFigures(inputs, recaptures);
@@ -243,8 +245,13 @@ function figure(inputs: ResolverInputs, federal: Form4797FilingInfo): Figured {
   const placed = sales.map((sale, index) =>
     placeProperty(californiaSale(sale.value), prices[index] ?? 0),
   );
+  /* The sales that FTB 3801 can limit: not those of a rental sold whole. */
+  const soldWhole = rentalsSoldWhole(inputs.facts);
+  const canLimit = (index: number) => !soldWhole.has(sales[index]?.value.rentalId ?? "");
+  const limited = placed.filter((_, index) => canLimit(index));
+  const limitedSales = sales.filter((_, index) => canLimit(index));
   const passiveGap = form3801Files(inputs)
-    ? californiaPassiveGap(inputs.facts, jointOf(inputs), sales, placed)
+    ? californiaPassiveGap(inputs.facts, jointOf(inputs), limitedSales, limited)
     : undefined;
   const { receipt } = received.exchanges;
   const lines = scheduleD1Lines({
@@ -268,7 +275,7 @@ function figure(inputs: ResolverInputs, federal: Form4797FilingInfo): Figured {
     files: (keys.length > 0 && differs) || passiveGap !== undefined || asks.length > 0,
     asks,
     lines,
-    summaryGap: summaryGapOf(inputs, federal, placed, received, passiveGap),
+    summaryGap: summaryGapOf(inputs, federal, limited, received, passiveGap),
     ...recapture,
     received,
   };

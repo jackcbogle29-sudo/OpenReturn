@@ -15,6 +15,7 @@ import {
   isEsppPurchaseFact,
   isForeignIncomeStatementKey,
   isForm1098TFactKey,
+  isForm1099SFactKey,
   isGamblingWinningsFactKey,
   isGovernmentPaymentsFactKey,
   isHouseholdEmployeeFactKey,
@@ -260,6 +261,13 @@ const cases: RepeatCase[] = [
     other: { boxes: { box1: 5000, box2a: 5000, box4: 500, box7: "7", box7IraSepSimple: false } },
     ownId: { distributionId: "code-7.2" },
     isRead: isRetirementDistributionFactKey,
+  },
+  {
+    tool: "ingest-1099-s",
+    form: { filer: { name: "First Escrow Co" }, box1: "2025-07-18", box2: 480000, box3: "Lot 4" },
+    other: { box2: 500000 },
+    ownId: { formId: "lot.5" },
+    isRead: isForm1099SFactKey,
   },
   {
     tool: "ingest-1099-sa",

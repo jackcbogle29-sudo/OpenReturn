@@ -11,6 +11,9 @@
  * built in federal/schedule-d/realEstateSales.ts.
  */
 
+import { INHERITED, isReplacedSale } from "./businessPropertySale.js";
+import { isMainHomeExclusion, type MainHomeExclusion } from "./mainHomeExclusion.js";
+
 type FactRow = { key: string; value: unknown; category: string };
 
 /* main_home: the taxpayer's main home; personal: other real estate held for personal use; investment: held for investment. */
@@ -18,115 +21,88 @@ export type RealEstateUse = "main_home" | "personal" | "investment";
 
 export const REAL_ESTATE_USES: readonly RealEstateUse[] = ["main_home", "personal", "investment"];
 
-/*
- * The seller's answers for the exclusion of gain on a main home (Pub. 523;
- * 26 U.S.C. 121). Each is a thing the seller knows; the engine figures the
- * exclusion from them (federal/schedule-d/homeExclusion.ts). "If you qualify
- * for an exclusion on your home sale, up to $250,000 ($500,000 if married and
- * filing jointly) of your gain will be tax free"
- * (irs-pub-523-2025::sec::how-much-is-taxable::b02).
- */
-export interface MainHomeExclusion {
-  /*
-   * The ownership requirement: the home was owned for at least 24 months of
-   * the 5 years ending on the date of sale; on a joint return "only one spouse
-   * has to meet the ownership requirement"
-   * (irs-pub-523-2025::sec::eligibility-step-2-ownership::b01). The answer
-   * counts the time Pub. 523 Step 5 lets the seller count (a spouse's or a
-   * former spouse's ownership, a suspended period of service).
-   */
-  ownershipTestMet: boolean;
-  /*
-   * The residence (use) requirement, for the taxpayer: the home was the main
-   * home for at least 24 months (730 days) of those 5 years
-   * (irs-pub-523-2025::sec::eligibility-step-3-residence::b01).
-   */
-  useTestMet: boolean;
-  /*
-   * The look-back requirement, for the taxpayer: gain on another home sold in
-   * the 2 years before this sale was excluded
-   * (irs-pub-523-2025::sec::eligibility-step-4-look-back::b01). True fails the test.
-   */
-  excludedGainOnAnotherHomeWithinTwoYears: boolean;
-  /*
-   * A joint return only, and needed there: the spouse meets the residence
-   * requirement ("each spouse must meet the residence requirement
-   * individually", eligibility-step-3-residence::b01).
-   */
-  spouseUseTestMet?: boolean;
-  /* A joint return only, and needed there: the spouse's look-back answer, as excludedGainOnAnotherHomeWithinTwoYears. */
-  spouseExcludedGainOnAnotherHomeWithinTwoYears?: boolean;
-  /*
-   * Depreciation allowed or allowable on the home after May 6, 1997 (a home
-   * office, a rented room); 0 when none. "The exclusion of gain doesn't apply
-   * to any gain from depreciation adjustments attributable to periods after
-   * May 6, 1997" (irs-pub-523-2025::sec::reporting-gain-or-loss-on-your-home::b02).
-   * The basis already takes it off.
-   */
-  depreciationAfterMay1997: number;
-  /*
-   * After 2008, the home was not the main home of the seller or the spouse for
-   * a time (rented out, a second home) before the last time it was: a period
-   * of nonqualified use (26 U.S.C. 121(b)(5)(C); usc-26-2025::sec::s121::b-5-C).
-   */
-  nonqualifiedUseAfter2008: boolean;
-  /*
-   * The main reason for the sale was a change in workplace location, a health
-   * issue or an unforeseeable event, so a partial exclusion is claimed
-   * (irs-pub-523-2025::sec::does-your-home-qualify-for-a-partial::b01). Needed
-   * when a test above is not met and the sale has a gain.
-   */
-  claimsPartialExclusion?: boolean;
-  /*
-   * Rare cases, absent when they do not apply. Each makes the sale a named
-   * gap (homeExclusion.ts), except electsToReportGain.
-   */
-  /* A part of the property outside the living area was used for business or rental (Pub. 523, Property Used Partly for Business or Rental). */
-  businessOrRentalPartOutsideLivingArea?: boolean;
-  /* The home came in a like-kind exchange in the 5 years before the sale (irs-1040sd-inst-2025::sec::sale-of-home-acquired-in-a::b01). */
-  acquiredInLikeKindExchangeWithinFiveYears?: boolean;
-  /* The seller is subject to the expatriate tax (usc-26-2025::sec::s121::e). */
-  subjectToExpatriateTax?: boolean;
-  /* An unmarried seller whose spouse died in the 2 years before the sale (irs-1040sd-inst-2025::sec::reduced-exclusion::b01). */
-  survivingSpouseWithinTwoYears?: boolean;
-  /* The seller financed the buyer's purchase: an installment sale (irs-pub-523-2025::sec::reporting-gain-or-loss-on-your-home::b04). */
-  sellerFinanced?: boolean;
-  /* The sale is of vacant land next to the home or of a remainder interest (irs-pub-523-2025::sec::how-much-is-taxable::b02). */
-  vacantLandOrRemainderInterest?: boolean;
-  /* The seller chooses to report the whole gain as taxable (usc-26-2025::sec::s121::f). */
-  electsToReportGain?: boolean;
-  /* The seller served in the Peace Corps in the 5 years before the sale: California shortens the 2 years (ca-rtc-2025::sec::s17152::a). */
-  peaceCorpsServiceWithinFiveYears?: boolean;
-}
-
 export interface RealEstateSaleFactValue {
   /* Column (a): the address or a legal description of the property (Form 1099-S box 3). */
   description: string;
   /* "MM/DD/YYYY", or "INHERITED". */
   dateAcquired: string;
-  /* "MM/DD/YYYY": the date of closing (Form 1099-S box 1). */
+  /* "MM/DD/YYYY", in the tax year: the date of closing (Form 1099-S box 1). */
   dateSold: string;
   /* The Form 1099-S that reports the sale; absent: none came. */
   form1099SKey?: string;
+  /* A joint return: the other spouse's Form 1099-S for the same property. */
+  secondForm1099SKey?: string;
   /*
-   * The gross proceeds when no Form 1099-S came; with a form, its box 2 is the
-   * proceeds. With box 4 checked (property or services received) the proceeds
-   * may be more than box 2: "enter the correct proceeds in column (d)"
-   * (irs-8949-inst-2025::sec::part-ii::b18), so this amount is needed then.
+   * The sellers' own gross proceeds. Needed when no Form 1099-S came, when box 4
+   * is checked, and when another fact names the same form; stated also when box
+   * 2 holds the part of an owner who is not on this return. Absent: box 2
+   * (federal/schedule-d/realEstateProceeds.ts).
    */
   grossProceeds?: number;
+  /*
+   * The sellers' own part of Form 1099-S box 6, the buyer's part of real estate
+   * tax. Needed when the form also holds another owner's or another sale's
+   * part. 0 when the buyer paid back tax that the sellers paid before this year:
+   * "don't reduce your deduction by this amount" (irs-1040sa-inst-2025::sec::line-5b::b03).
+   * Absent: box 6. Schedule A line 5b takes it off (schedule-a/resolveInfo.ts).
+   */
+  buyersTax?: number;
+  /*
+   * Someone who is not on this return owned a part, so the form shows more than
+   * the prices stated. Needed when two or more sales share the form, or box 4 is
+   * checked; a price below box 2 of the sale's own form says it alone.
+   */
+  otherOwner?: boolean;
   /* The adjusted basis: cost plus improvements, less depreciation (Pub. 523 Worksheet 2). */
   basis: number;
   /* Selling expenses (commissions, transfer taxes) not taken off the proceeds or basis shown. Absent: none. */
   sellingExpenses?: number;
+  /*
+   * Personal or investment property that was once rented or used in a business:
+   * the straight line depreciation allowed or allowable, which the basis already
+   * takes off (a vacation home; irs-1040sd-inst-2025::sec::line-12::b01). Absent:
+   * none. A main home has depreciationAfterMay1997 instead.
+   */
+  depreciation?: number;
   use: RealEstateUse;
   /* Required for a main home. */
   mainHome?: MainHomeExclusion;
 }
 
+/* Why the engine cannot figure a sale (federal/schedule-d/saleDocuments.ts has each reason). */
+export const REAL_ESTATE_SALE_GAPS = [
+  "paid_over_time",
+  "exchange",
+  "foreclosure_or_short_sale",
+  "home_rented_when_sold",
+  "other_depreciation",
+  "held_for_resale",
+  "price_not_final",
+  "gift_below_basis",
+  "condemned",
+  "former_home_sold_at_loss",
+  "sold_to_related_party",
+  "rental_losses_not_used",
+  "late_spouse_basis",
+] as const;
+
+export type RealEstateSaleGap = (typeof REAL_ESTATE_SALE_GAPS)[number];
+
+/* A sale the engine cannot figure: Schedule D files, and its totals are the gap. */
+export interface UnsupportedRealEstateSale {
+  description: string;
+  /* "MM/DD/YYYY", in the tax year. */
+  dateSold: string;
+  form1099SKey?: string;
+  secondForm1099SKey?: string;
+  /* The rental that was sold (rental.ts propertyId): the property then asks for no other sale. */
+  rentalId?: string;
+  notSupported: RealEstateSaleGap;
+}
+
 export interface RealEstateSaleFact {
   key: string;
-  value: RealEstateSaleFactValue;
+  value: RealEstateSaleFactValue | UnsupportedRealEstateSale;
 }
 
 const CATEGORY = "capital_gains";
@@ -155,56 +131,89 @@ const isAmount = (value: unknown): boolean =>
 const isOptionalAmount = (value: unknown): boolean => value === undefined || isAmount(value);
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 
-const isOptionalFlag = (value: unknown): boolean =>
-  value === undefined || typeof value === "boolean";
+/* "MM/DD/YYYY" as YYYY-MM-DD; undefined for anything else, a day the calendar lacks (02/30) included. */
+export function isoOfSaleDate(printed: unknown): string | undefined {
+  if (typeof printed !== "string" || !/^\d{2}\/\d{2}\/\d{4}$/.test(printed)) return undefined;
+  const [month, day, year] = printed.split("/");
+  const iso = `${year}-${month}-${day}`;
+  const calendarDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return calendarDay.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
 
-const OPTIONAL_FLAGS: ReadonlyArray<keyof MainHomeExclusion> = [
-  "spouseUseTestMet",
-  "spouseExcludedGainOnAnotherHomeWithinTwoYears",
-  "claimsPartialExclusion",
-  "businessOrRentalPartOutsideLivingArea",
-  "acquiredInLikeKindExchangeWithinFiveYears",
-  "subjectToExpatriateTax",
-  "survivingSpouseWithinTwoYears",
-  "sellerFinanced",
-  "vacantLandOrRemainderInterest",
-  "electsToReportGain",
-  "peaceCorpsServiceWithinFiveYears",
+/* A second form is one more form than the first. */
+const namesFormsOnce = (fields: Record<string, unknown>): boolean =>
+  fields.secondForm1099SKey === undefined ||
+  (fields.form1099SKey !== undefined && fields.secondForm1099SKey !== fields.form1099SKey);
+
+type Fields = Record<string, unknown>;
+
+const AMOUNT_FIELDS = ["grossProceeds", "buyersTax", "sellingExpenses", "depreciation"] as const;
+
+/* What the rows need of a sale, a main home's answers included, each with the sentence for a sale that lacks it. */
+const NEEDS: ReadonlyArray<[(sale: Fields) => boolean, string]> = [
+  [(sale) => isText(sale.description), "The property's address is missing."],
+  [
+    (sale) => sale.dateAcquired === INHERITED || isoOfSaleDate(sale.dateAcquired) !== undefined,
+    "The date the property was acquired is missing, or is not a calendar date.",
+  ],
+  [
+    (sale) => isoOfSaleDate(sale.dateSold) !== undefined,
+    "The date of the sale is missing, or is not a calendar date.",
+  ],
+  [namesFormsOnce, "The second Form 1099-S must be another form than the first."],
+  [
+    (sale) => sale.form1099SKey !== undefined || isAmount(sale.grossProceeds),
+    "The sale has no Form 1099-S, so it must state its price.",
+  ],
+  [(sale) => isAmount(sale.basis), "The adjusted basis is missing."],
+  [
+    (sale) => AMOUNT_FIELDS.every((field) => isOptionalAmount(sale[field])),
+    "An amount of the sale is not a number of 0 or more.",
+  ],
+  [
+    (sale) => sale.otherOwner === undefined || typeof sale.otherOwner === "boolean",
+    "Whether someone else owned a part must be yes or no.",
+  ],
+  [(sale) => sale.notSupported === undefined, "The sale states a reason the return does not know."],
+  [
+    (sale) => REAL_ESTATE_USES.includes(sale.use as RealEstateUse),
+    "What the property was when it was sold is missing: a main home, a second home or an investment.",
+  ],
+  [
+    (sale) => sale.use !== "main_home" || isMainHomeExclusion(sale.mainHome),
+    "An answer for the exclusion of gain on a main home is missing or is not complete.",
+  ],
+  [
+    (sale) => sale.use !== "main_home" || sale.depreciation === undefined,
+    "A main home's depreciation goes with its exclusion answers, not on the sale.",
+  ],
 ];
 
-/* The answers every main home sale needs; the answers a filing status or a gain needs are checked with the rows. */
-function isExclusion(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) return false;
-  const fields = value as Record<string, unknown>;
-  return (
-    typeof fields.ownershipTestMet === "boolean" &&
-    typeof fields.useTestMet === "boolean" &&
-    typeof fields.excludedGainOnAnotherHomeWithinTwoYears === "boolean" &&
-    isAmount(fields.depreciationAfterMay1997) &&
-    typeof fields.nonqualifiedUseAfter2008 === "boolean" &&
-    OPTIONAL_FLAGS.every((flag) => isOptionalFlag(fields[flag]))
-  );
+/* Why a sale is not one the rows can hold; undefined when it is. */
+export function whyNotRealEstateSale(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return "The sale has no answers.";
+  return NEEDS.find(([holds]) => !holds(value as Fields))?.[1];
 }
 
-/* Every field the rows need, a main home's answers included. */
-export function isRealEstateSale(value: unknown): value is RealEstateSaleFactValue {
+export const isRealEstateSale = (value: unknown): value is RealEstateSaleFactValue =>
+  whyNotRealEstateSale(value) === undefined;
+
+export function isUnsupportedRealEstateSale(value: unknown): value is UnsupportedRealEstateSale {
   if (typeof value !== "object" || value === null) return false;
   const fields = value as Record<string, unknown>;
-  const use = fields.use as RealEstateUse;
   return (
     isText(fields.description) &&
-    isText(fields.dateAcquired) &&
-    isText(fields.dateSold) &&
-    (fields.form1099SKey !== undefined || isAmount(fields.grossProceeds)) &&
-    isOptionalAmount(fields.grossProceeds) &&
-    isAmount(fields.basis) &&
-    isOptionalAmount(fields.sellingExpenses) &&
-    REAL_ESTATE_USES.includes(use) &&
-    (use !== "main_home" || isExclusion(fields.mainHome))
+    isoOfSaleDate(fields.dateSold) !== undefined &&
+    namesFormsOnce(fields) &&
+    (fields.rentalId === undefined || isText(fields.rentalId)) &&
+    REAL_ESTATE_SALE_GAPS.includes(fields.notSupported as RealEstateSaleGap)
   );
 }
 
-/* Every real estate sale fact, well formed or not, in the order recorded. */
+/* Every real estate sale fact, well formed or not, in the order recorded; one taken back is not. */
 export function getRealEstateSaleFacts(facts: ReadonlyArray<FactRow>): FactRow[] {
-  return facts.filter((row) => row.category === CATEGORY && isRealEstateSaleFactKey(row.key));
+  return facts.filter(
+    (row) =>
+      row.category === CATEGORY && isRealEstateSaleFactKey(row.key) && !isReplacedSale(row.value),
+  );
 }

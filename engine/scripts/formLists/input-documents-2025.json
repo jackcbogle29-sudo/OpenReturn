@@ -58,6 +58,11 @@
       "ingestTool": "ingest-1099-sa"
     },
     {
+      "name": "Form 1099-S",
+      "title": "Proceeds From Real Estate Transactions",
+      "ingestTool": "ingest-1099-s"
+    },
+    {
       "name": "Form 1099-K",
       "title": "Payment Card and Third Party Network Transactions",
       "ingestTool": "ingest-1099-k"

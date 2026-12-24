@@ -17,17 +17,34 @@ import {
   getForm1099SFacts,
   getRealEstateSaleFacts,
   isRealEstateSale,
+  isUnsupportedRealEstateSale,
+  isoOfSaleDate,
   makeForm8949BoxDecisionKey,
   makeTradeFactKey,
   realEstateSaleKeyForForm,
+  whyNotRealEstateSale,
   type Form1099SFactValue,
   type RealEstateSaleFactValue,
+  type RealEstateSaleGap,
   type TradeFactValue,
 } from "../../facts/index.js";
-import { sum } from "../../money.js";
+import { atLeast, atMost, roundDollars, sum } from "../../money.js";
+import { TAX_YEAR } from "../8824/lines.js";
 import { termOfDates } from "../8949/term.js";
 import { noDocumentSales, type DocumentSales } from "./distributionSales.js";
-import { californiaHomeGap, homeExclusion, type HomeExclusion } from "./homeExclusion.js";
+import {
+  californiaHomeGap,
+  homeExclusion,
+  peopleWhoExclude,
+  type HomeExclusion,
+} from "./homeExclusion.js";
+import {
+  namesForm,
+  proceedsOf,
+  salesAndExchanges,
+  salesShortOfBox2,
+  type SaleProceeds,
+} from "./realEstateProceeds.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -43,9 +60,20 @@ export interface PersonalUseGains {
   gap?: string;
 }
 
-/* What the sales add: rows, the sales whose depreciation no line takes yet, California's gaps. */
+/* A sale that waits: the key it is recorded under, and what is missing or cannot be right, in one plain sentence. */
+export interface RealEstateSaleWait {
+  key: string;
+  reason: string;
+}
+
+/* What the sales add: rows, the sales no row can hold, the worksheet amount of their depreciation, California's gaps. */
 export interface RealEstateSales extends DocumentSales {
-  depreciationGaps: string[];
+  unsupported: Array<{ key: string; reason: RealEstateSaleGap }>;
+  /* Why each key of waitingFor does. */
+  waits: RealEstateSaleWait[];
+  unrecaptured1250: number;
+  /* The buyers' part of the real estate tax the sellers paid (Form 1099-S box 6), and the sales it is from. */
+  buyersTax: { amount: number; saleKeys: string[] };
   californiaGaps: string[];
   personalUse: PersonalUseGains;
 }
@@ -64,14 +92,115 @@ function adjustment(
   };
 }
 
-/* The gain before any exclusion, and the main home's exclusion (none for other real estate). */
-function gainOf(sale: RealEstateSaleFactValue, gross: number, joint: boolean) {
-  const gain = gross - (sale.sellingExpenses ?? 0) - sale.basis;
+/* A sale with every answer it needs: its gain before any exclusion, and the main home's exclusion. */
+interface FiguredSale {
+  key: string;
+  sale: RealEstateSaleFactValue;
+  proceeds: SaleProceeds;
+  gain: number;
+  exclusion: Exclude<HomeExclusion, { kind: "waits" }>;
+}
+
+/* The exclusion answers of a main home; other real estate has none. */
+const homeOf = (sale: RealEstateSaleFactValue) =>
+  sale.use === "main_home" ? sale.mainHome : undefined;
+
+const soldInTaxYear = (dateSold: string): boolean =>
+  isoOfSaleDate(dateSold)?.startsWith(`${TAX_YEAR}-`) === true;
+
+/* Why the dates cannot be right: a sale of another year, or a property acquired after it was sold. */
+function datesWait({ dateAcquired, dateSold }: RealEstateSaleFactValue): string | undefined {
+  if (!soldInTaxYear(dateSold)) {
+    return `The property was sold on ${dateSold}, which is not in ${TAX_YEAR}.`;
+  }
+  const acquired = isoOfSaleDate(dateAcquired) ?? "";
+  return acquired > (isoOfSaleDate(dateSold) ?? "")
+    ? `The date acquired, ${dateAcquired}, is after the date of the sale, ${dateSold}.`
+    : undefined;
+}
+
+/* What each sale is figured with: the forms, every sale that can name one, and the sales short of a form's box 2. */
+interface SaleContext {
+  forms: ReadonlyMap<string, Form1099SFactValue>;
+  sales: readonly FactRow[];
+  short: ReadonlyMap<string, string>;
+  joint: boolean;
+}
+
+/*
+ * The amounts of the row in whole dollars, as it prints them, so that column (g)
+ * takes off exactly the excluded gain or the loss that is not deductible: "-0-"
+ * in column (h) for a gain excluded in full (irs-8949-inst-2025::sec::part-ii::b30).
+ */
+function inWholeDollars(proceeds: SaleProceeds, sale: RealEstateSaleFactValue) {
+  return {
+    proceeds: {
+      ...proceeds,
+      gross: roundDollars(proceeds.gross),
+      notTheirs: roundDollars(proceeds.notTheirs),
+    },
+    sale: {
+      ...sale,
+      basis: roundDollars(sale.basis),
+      sellingExpenses: roundDollars(sale.sellingExpenses ?? 0),
+    },
+  };
+}
+
+/* The sale, or what it lacks: an answer, or one that can be right. */
+function figure(
+  { key, value: sale }: FactRow,
+  { forms, sales, short, joint }: SaleContext,
+): FiguredSale | { waits: string } {
+  if (isUnsupportedRealEstateSale(sale)) {
+    return { waits: `The property was sold on ${sale.dateSold}, which is not in ${TAX_YEAR}.` };
+  }
+  if (!isRealEstateSale(sale)) return { waits: whyNotRealEstateSale(sale) ?? "" };
+  const waits = datesWait(sale) ?? short.get(key);
+  if (waits !== undefined) return { waits };
+  const stated = proceedsOf(key, sale, forms, sales);
+  if ("waits" in stated) return stated;
+  const { proceeds, sale: rounded } = inWholeDollars(stated, sale);
+  const gain = sum(proceeds.gross, -(rounded.sellingExpenses ?? 0), -rounded.basis);
+  const home = homeOf(sale);
   const exclusion: HomeExclusion =
-    sale.use === "main_home" && sale.mainHome !== undefined
-      ? homeExclusion(sale.mainHome, gain, joint)
-      : { kind: "excluded", amount: 0 };
-  return { gain, exclusion };
+    home === undefined
+      ? { kind: "excluded", amount: 0 }
+      : homeExclusion(home, gain, joint, {
+          acquired: isoOfSaleDate(sale.dateAcquired),
+          sold: isoOfSaleDate(sale.dateSold) ?? "",
+        });
+  if (exclusion.kind === "waits") return { waits: exclusion.reason };
+  const settled =
+    exclusion.kind === "excluded"
+      ? { ...exclusion, amount: roundDollars(exclusion.amount) }
+      : exclusion;
+  return { key, sale: rounded, proceeds, gain, exclusion: settled };
+}
+
+const REPEATED = `An earlier sale of ${TAX_YEAR} already excludes this person's gain, and this sale says that they excluded no gain on another home in the 2 years before: one of the two answers is wrong.`;
+
+/*
+ * The sales whose exclusion an earlier 2025 sale already used: a person
+ * excludes gain on one home in 2 years (usc-26-2025::sec::s121::b-3), so the
+ * later sale's answer that they excluded no other gain cannot be true.
+ */
+function repeatedExclusions(sales: readonly FiguredSale[], joint: boolean): Set<string> {
+  const used = new Set<string>();
+  const repeated = new Set<string>();
+  const dateOf = ({ sale }: FiguredSale) => isoOfSaleDate(sale.dateSold) ?? "";
+  const byDate = [...sales].sort((one, other) => dateOf(one).localeCompare(dateOf(other)));
+  for (const { key, sale, exclusion } of byDate) {
+    const home = homeOf(sale);
+    if (home === undefined || exclusion.kind === "gap" || exclusion.amount === 0) continue;
+    const people = peopleWhoExclude(home, joint);
+    if (people.some(({ person, saysNoOther }) => saysNoOther && used.has(person))) {
+      repeated.add(key);
+    } else {
+      for (const { person } of people) used.add(person);
+    }
+  }
+  return repeated;
 }
 
 /*
@@ -81,13 +210,8 @@ function gainOf(sale: RealEstateSaleFactValue, gross: number, joint: boolean) {
  * (capital-assets-held-for::b02). A sale the engine cannot figure is a row
  * whose columns (f) to (h) are the gap.
  */
-function rowOf(
-  sale: RealEstateSaleFactValue,
-  gross: number,
-  hasForm: boolean,
-  exclusion: Exclude<HomeExclusion, { kind: "waits" }>,
-  gain: number,
-): Row | undefined {
+function rowOf({ sale, proceeds, gain, exclusion }: FiguredSale): Row | undefined {
+  const { gross, hasForm } = proceeds;
   const expenses = sale.sellingExpenses ?? 0;
   const columns = {
     description: sale.description,
@@ -111,6 +235,39 @@ function rowOf(
   };
 }
 
+/*
+ * DECISION (2026-12-23, by the author, schedule-d-4): a co-owner whose Form
+ * 1099-S shows the whole price reports their own part in one row, and the rest
+ * in a second row with code N. Text A: "enter in column (d) the proceeds shown
+ * on the form" (irs-8949-inst-2025::sec::part-ii::b18). Text B: "your gain or
+ * loss is the gain or loss on the entire sale multiplied by your percentage of
+ * ownership" (irs-pub-523-2025::sec::worksheet-2-how-to-figure-your-gain-or-loss::b01).
+ * The nominee code satisfies both: the form's proceeds are all in column (d),
+ * and "the amount in column (h) should be zero" (part-ii::b35).
+ */
+function otherPartRow(sale: RealEstateSaleFactValue, notTheirs: number): Row {
+  return {
+    description:
+      sale.secondForm1099SKey === undefined
+        ? "Other owner's part"
+        : "Shown on both spouses' Forms 1099-S",
+    noShareCount: true,
+    dateAcquired: sale.dateAcquired,
+    dateSold: sale.dateSold,
+    proceeds: notTheirs,
+    costBasis: 0,
+    adjustmentCode: "N",
+    adjustmentAmount: -notTheirs,
+  };
+}
+
+/* The rows' trade keys: account.real-estate.trades.<id>. */
+const ROW_ACCOUNT = "real-estate";
+
+/* Whether a Form 8949 row, by its trade key, is one of these sales. */
+export const isRealEstateSaleRow = (tradeKey: string): boolean =>
+  tradeKey.startsWith(makeTradeFactKey(ROW_ACCOUNT, ""));
+
 const slugOf = (key: string): string => key.split(".")[1] ?? "";
 
 /* A personal-use row's column (h) goes to its holding period's part (PersonalUseGains). */
@@ -132,11 +289,11 @@ function addPersonalUse(out: RealEstateSales, row: Row, longTerm: boolean): void
  * (irs-1040sd-inst-2025::sec::how-to-report-the-sale-of-your::b01). The engine
  * follows Schedule D: section 1222 sets the term by the holding period alone.
  */
-function addRow(out: RealEstateSales, key: string, row: Row, personal: boolean): void {
-  const tradeId = `real-estate-${slugOf(key)}`;
+function addRow(out: RealEstateSales, slug: string, row: Row, personal: boolean): void {
+  const tradeId = `${ROW_ACCOUNT}-${slug}`;
   const trade: TradeFactValue = { ...row, tradeId };
   out.rows.push({
-    key: makeTradeFactKey("real-estate", tradeId),
+    key: makeTradeFactKey(ROW_ACCOUNT, tradeId),
     value: trade,
     category: "investment_income",
   });
@@ -148,82 +305,101 @@ function addRow(out: RealEstateSales, key: string, row: Row, personal: boolean):
   if (personal) addPersonalUse(out, row, term === "long");
 }
 
-const waitFor = (out: RealEstateSales, key: string): void => {
+const waitFor = (out: RealEstateSales, key: string, reason: string): void => {
+  out.waits.push({ key, reason });
   out.waitingFor.push(key);
   out.waitingForms.push(key);
 };
 
-function addSale(
-  out: RealEstateSales,
-  key: string,
-  sale: RealEstateSaleFactValue,
-  proceeds: { gross: number; hasForm: boolean },
-  joint: boolean,
-): void {
-  const { gain, exclusion } = gainOf(sale, proceeds.gross, joint);
-  if (exclusion.kind === "waits") return waitFor(out, key);
-  const home = sale.use === "main_home" ? sale.mainHome : undefined;
-  if (gain > 0 && (home?.depreciationAfterMay1997 ?? 0) > 0) out.depreciationGaps.push(key);
-  const california = home === undefined ? undefined : californiaHomeGap(home, gain, joint);
-  if (california !== undefined) out.californiaGaps.push(`${key}: ${california}`);
-  const row = rowOf(sale, proceeds.gross, proceeds.hasForm, exclusion, gain);
-  if (row !== undefined) addRow(out, key, row, sale.use !== "investment");
-}
-
 /*
- * Column (d): the proceeds shown on the Form 1099-S, or the stated proceeds
- * with no form. "If the proceeds you received were more than shown on ... Form
- * 1099-S ... enter the correct proceeds in column (d). This might happen if,
- * for example, box 4 on Form 1099-S is checked" (irs-8949-inst-2025::sec::part-ii::b18):
- * with box 4 the stated proceeds are needed. Undefined while they are missing.
+ * Line 12 of the Unrecaptured Section 1250 Gain Worksheet: "For each sale of
+ * property held more than 1 year (for which you didn't make an entry in Part I
+ * of Form 4797), figure the smaller of (a) the depreciation allowed or
+ * allowable, or (b) the total gain for the sale"
+ * (irs-1040sd-inst-2025::sec::line-12::b03). The gain is what the exclusion
+ * leaves: it never takes the part from depreciation after May 6, 1997
+ * (homeExclusion.ts), and it can take the part from before. The depreciation is
+ * straight line: any other is a sale the engine cannot figure (other_depreciation).
+ *
+ * DECISION (2026-12-23, by the author, schedule-d-6): the depreciation part of a
+ * home's gain goes on Form 8949 and worksheet line 12, not on Form 4797. Text A:
+ * "Taylor must report the $27,000 depreciation on Form 4797"
+ * (irs-pub-523-2025::sec::business-or-rental-use-of-home::b06). Text B: line 12
+ * takes "unrecaptured section 1250 gain from the sale of a vacation home you
+ * previously used as a rental property but converted to personal use prior to
+ * the sale" (irs-1040sd-inst-2025::sec::line-12::b01). A home that was no rental
+ * or business property when it was sold is a capital asset, so the engine
+ * follows Schedule D.
  */
-function proceedsOf(
-  sale: RealEstateSaleFactValue,
-  forms: ReadonlyMap<string, Form1099SFactValue>,
-): { gross: number; hasForm: boolean } | undefined {
-  if (sale.form1099SKey === undefined) {
-    return sale.grossProceeds === undefined
-      ? undefined
-      : { gross: sale.grossProceeds, hasForm: false };
+function unrecaptured1250Of({ sale, gain, exclusion }: FiguredSale): number {
+  const home = homeOf(sale);
+  const depreciation =
+    home === undefined
+      ? sale.depreciation
+      : sum(home.depreciationAfterMay1997, home.depreciationBeforeMay1997);
+  const isLongTerm = termOfDates(sale.dateAcquired, sale.dateSold) === "long";
+  const taxed = gain - (exclusion.kind === "excluded" ? exclusion.amount : 0);
+  return isLongTerm ? atLeast(0, atMost(depreciation ?? 0, taxed)) : 0;
+}
+
+function addSale(out: RealEstateSales, figured: FiguredSale, joint: boolean): void {
+  const { key, sale, proceeds, gain, exclusion } = figured;
+  out.unrecaptured1250 = sum(out.unrecaptured1250, unrecaptured1250Of(figured));
+  if (proceeds.buyersTax > 0) {
+    out.buyersTax.amount = sum(out.buyersTax.amount, proceeds.buyersTax);
+    out.buyersTax.saleKeys.push(key);
   }
-  const form = forms.get(sale.form1099SKey);
-  const gross = form?.box4 === true || form === undefined ? sale.grossProceeds : form.box2;
-  return gross === undefined ? undefined : { gross, hasForm: true };
+  const excludedGain = exclusion.kind === "excluded" ? exclusion.amount : 0;
+  const home = homeOf(sale);
+  const california = home && californiaHomeGap(home, gain, joint, excludedGain);
+  if (california !== undefined) out.californiaGaps.push(`${key}: ${california}`);
+  const row = rowOf(figured);
+  if (row !== undefined) addRow(out, slugOf(key), row, sale.use !== "investment");
+  if (proceeds.notTheirs > 0) {
+    addRow(out, `${slugOf(key)}-other-part`, otherPartRow(sale, proceeds.notTheirs), false);
+  }
 }
 
 /*
- * Every sale's row. A sale fact that lacks an answer waits on its own key, and
- * a Form 1099-S that no fact names waits for its sale (realEstateSaleKeyForForm),
+ * Every sale's rows. A sale fact that lacks an answer waits on its own key, and
+ * a Form 1099-S that no sale names waits for its sale (realEstateSaleKeyForForm),
  * unless a business property sale, an installment sale or an exchange names it.
  */
 export function realEstateSales(facts: ReadonlyArray<FactRow>, joint: boolean): RealEstateSales {
   const out: RealEstateSales = {
     ...noDocumentSales(),
-    depreciationGaps: [],
+    unsupported: [],
+    waits: [],
+    unrecaptured1250: 0,
+    buyersTax: { amount: 0, saleKeys: [] },
     californiaGaps: [],
     personalUse: { shortTerm: 0, longTerm: 0 },
   };
   const forms = getForm1099SFacts(facts);
+  const sales = salesAndExchanges(facts);
+  const context = { forms, sales, short: salesShortOfBox2(forms, sales), joint };
+  const figured: FiguredSale[] = [];
   for (const row of getRealEstateSaleFacts(facts)) {
-    const proceeds = isRealEstateSale(row.value) ? proceedsOf(row.value, forms) : undefined;
-    if (!isRealEstateSale(row.value) || proceeds === undefined) {
-      waitFor(out, row.key);
+    if (isUnsupportedRealEstateSale(row.value) && soldInTaxYear(row.value.dateSold)) {
+      out.unsupported.push({ key: row.key, reason: row.value.notSupported });
       continue;
     }
-    addSale(out, row.key, row.value, proceeds, joint);
+    const sale = figure(row, context);
+    if ("waits" in sale) waitFor(out, row.key, sale.waits);
+    else figured.push(sale);
+  }
+  const repeated = repeatedExclusions(figured, joint);
+  for (const sale of figured) {
+    if (repeated.has(sale.key)) waitFor(out, sale.key, REPEATED);
+    else addSale(out, sale, joint);
   }
   return out;
 }
 
-/* A fact names a Form 1099-S by its form1099SKey field (businessPropertySale.ts and others). */
-function namesForm(row: FactRow, formKey: string): boolean {
-  const value = row.value as { form1099SKey?: unknown } | null;
-  return typeof value === "object" && value?.form1099SKey === formKey;
-}
-
-/* The Forms 1099-S that no fact names, and the sale keys the engine asks for them. */
+/* The Forms 1099-S that no sale or exchange names, and the sale keys the engine asks for them. */
 export function unnamedForms1099S(facts: ReadonlyArray<FactRow>): Array<[string, string]> {
+  const sales = salesAndExchanges(facts);
   return [...getForm1099SFacts(facts).keys()]
-    .filter((formKey) => !facts.some((row) => namesForm(row, formKey)))
+    .filter((formKey) => !sales.some((row) => namesForm(row, formKey)))
     .map((formKey) => [formKey, realEstateSaleKeyForForm(formKey)]);
 }

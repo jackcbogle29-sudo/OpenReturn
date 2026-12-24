@@ -86,9 +86,9 @@ default changes a dollar amount.
 
 - Source: "Enter any adjustment resulting from differences in federal and
   California law"; Step 1 names FTB 3885A (`ca-3801-inst-2025::sec::step-1::b01`).
-- Default: the FTB 3885A difference only (lines 8b + 14b − 8a − 14a). A
-  property with depreciation stated as one amount (no depreciation answers)
-  has no difference, as Schedule CA line 5 already assumes.
+- Default: the FTB 3885A difference (lines 8b + 14b − 8a − 14a). A property
+  with depreciation stated as one amount (no depreciation answers) has line 18
+  less the California amount stated for it, as Schedule CA line 5 takes it.
 - Changes dollars: yes, when another difference exists.
 
 ## 7. Line 6 and RDPs
@@ -162,6 +162,27 @@ default changes a dollar amount.
   copy only; then Form 8582 and this form read every copy's columns. More than
   five rows in a part also needs an attached statement. Not done here.
 
+## 13. A rental's property that was sold
+
+- Source: decision 3801-2. A gain on Form 4797 or Schedule D-1 is a current
+  year gain of the activity, column (a).
+- Done: a rental sold whole with an overall gain takes a loss on one part (the
+  building) beside the gain on another (the land), since no loss of it is limited
+  (`usc-26-2025::sec::s469::g-1`; `federal/rentals/entireSale.ts` isSoldWhole).
+- Not now, each a gap: a sale at a loss when a part of the rental was kept
+  (Schedule D-1 would take the allowed part from Part IX), and an entire
+  disposition whose losses are more than its gain. That overall loss stays off
+  the form and is allowed in full
+  (`irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01`),
+  so the adjustment worksheet's column (c) would take the carried loss with no
+  row in Parts IV and V.
+- Line 6: with an open Part II, the line is the gap that Form 8582 line 6 is
+  (`federal/8582/magiGap.ts`), because federal AGI holds the gain.
+- A gain that Form 8824 or Form 6252 sends to Form 4797 is not in column (a): an
+  installment sale names no rental. An exchange that names one is not read here.
+  The losses it could free stay unallowed.
+- Changes dollars: yes for the last item, Schedule CA line 5.
+
 ## Second opinions
 
 - PolicyEngine-US 2.153.8 (commit b3edc04, 2026-11-23), read 2026-11-24. It
@@ -187,6 +208,7 @@ default changes a dollar amount.
 | Parts VI to VIII | published example with numbers (Pub. 925, Terry); column text own reading (item 4) |
 | Part IX | stated rule: blank, no activity reports on two forms |
 | Passive Activity Worksheet | stated rule; column (e) own reading (item 6) |
+| Part IV and V with a sale's gain | stated rule (Schedule D-1 `b-special-rules::b07`); decision 3801-2 |
 | Schedule E adjustment worksheet | stated rule; columns (c), (d) own reading (items 8, 9) |
 | Schedule C and F worksheets | stated rule: blank; a passive business or a farm is a gap |
 | Whole form, passive K-1, 540NR, passive business, farm | unsupported |

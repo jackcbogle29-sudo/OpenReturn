@@ -83,8 +83,9 @@ the author, waiting for a person's review").
    parts this schedule takes, and lines 3, 14 and 7–21 are a gap
    (`lines.ts federalHasUntakenPart`). Changes dollars: no.
 
-10. **A passive loss.** Not now: it needs a change to FTB 3801 (see "Proposals
-    for a discussion"). "Get form FTB 3801 ... to see how much of the loss is
+10. **A passive loss.** Not now: FTB 3801 takes a rental's gain (decision
+    3801-2) and no loss, because its loss parts (VII to IX) allocate Schedule E
+    losses only. "Get form FTB 3801 ... to see how much of the loss is
     allowed before entering it on Schedule D-1" (b-special-rules::b07). A loss on
     line 2 or 10 while FTB 3801 files makes lines 7–21 a gap. A federal summary
     gap (a K-1 section 1231 item, Form 8582 with a loss) is a gap here too,
@@ -221,10 +222,6 @@ The Schedule D-1 instructions print no numeric example for lines 3–5 and
 
 ## Proposals for a discussion
 
-- **FTB 3801 and Schedule D-1.** A passive activity's Schedule D-1 gain should
-  also reach FTB 3801 to free other passive losses (b-special-rules::b07). The
-  change would add a Schedule D-1 amount to FTB 3801's worksheets, as Form 8582
-  would need for Form 4797. Not made here: it changes how FTB 3801 is evaluated.
 - **Form 4684 Section B with California amounts (lines 3, 14, 18a).** A
   branch in progress (`fields-4684`) adds Form 4684 Section B and sends its
   amounts to federal Form 4797 lines 3, 14 and 18a. Once it merges, this

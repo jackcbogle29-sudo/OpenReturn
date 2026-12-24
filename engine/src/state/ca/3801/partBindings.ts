@@ -181,9 +181,9 @@ const PART_9_BLOCK_FIELDS = [
 /*
  * Part IX is for an activity with losses on two or more forms or schedules
  * (irs-8582-inst-2025::sec::parts-viii-and-ix::b01). Every activity on this
- * form is one Schedule E property reported on Schedule E only (an entire
- * disposition, which adds Form 4797 or 8949, is a gap in californiaRentals.ts),
- * so Part VIII holds each one and Part IX stays blank.
+ * form is one Schedule E property with its losses on Schedule E only: a sale
+ * adds a gain, never a loss (rentalSales.ts). So Part VIII holds each one and
+ * Part IX stays blank.
  */
 function part9Bindings(): Record<string, Fn> {
   const blank = fromContext(() => undefined);

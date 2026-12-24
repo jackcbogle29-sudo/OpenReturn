@@ -14,8 +14,9 @@ import {
 } from "../../../facts/index.js";
 import type { BoxedTrade } from "../../../federal/8949/copyPlan.js";
 import { qofForm8949FactKeys } from "../../../federal/8997/lines.js";
+import { isRealEstateSaleRow } from "../../../federal/schedule-d/realEstateSales.js";
 import type { MustFileResolution } from "../../../filingInfo.js";
-import { sum } from "../../../money.js";
+import { roundDollars, sum } from "../../../money.js";
 import { num, resolveMustFile, type ResolverInputs } from "../../../resolverInputs.js";
 import { differsThisYear } from "../3805e/sale.js";
 import type { ScheduleD1FilingInfo } from "../schedule-d-1/filingInfo.js";
@@ -77,6 +78,33 @@ function correctedBasis({ trade, basis, adjustment }: BoxedTrade, statesCaliforn
 }
 
 /*
+ * DECISION (2026-12-23, by the author, schedule-d-ca-1): a real estate sale
+ * with a federal column (g) amount (the home exclusion, selling expenses, a
+ * loss that is not deductible) is a row with the federal column (h) as its gain
+ * or loss, and columns (b) and (c) blank. Text A: column (b), "Enter in this
+ * column either the gross sales price or the net sales price", and the basis in
+ * column (c) (ca-540-sched-d-inst-2025::sec::line-1::b01, b02). Text B: on the
+ * exclusion, "California law conforms to this provision"
+ * (ftb-pub-1001-2025::sec::capital-gains-or-losses::b03). The schedule has no
+ * column for the excluded gain, and (b) less (c) would tax it. A California
+ * basis that is not the federal one stays the gap of any adjusted sale.
+ */
+function realEstateAmounts(
+  { trade, basis }: BoxedTrade,
+  californiaBasis: number | undefined,
+): Partial<CaliforniaSale> {
+  if (trade.adjustmentGap !== undefined) return { saleGap: trade.adjustmentGap };
+  if ((trade.adjustmentAmount ?? 0) === 0 || californiaBasis !== undefined) return {};
+  return {
+    federalGainOrLoss: sum(
+      roundDollars(trade.proceeds),
+      -roundDollars(basis ?? 0),
+      roundDollars(trade.adjustmentAmount),
+    ),
+  };
+}
+
+/*
  * ca-540-sched-d-inst-2025::sec::line-1::b01, "List each capital asset
  * transaction": every sale on the federal return, with its California basis
  * where a fact states one (::line-1::b02), else the federal basis. The boxed
@@ -85,7 +113,8 @@ function correctedBasis({ trade, basis, adjustment }: BoxedTrade, statesCaliforn
  */
 export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
-    const californiaBasisKey = californiaBasisKeyOf(inputs.trades.factKeys[index]);
+    const factKey = inputs.trades.factKeys[index];
+    const californiaBasisKey = californiaBasisKeyOf(factKey);
     const californiaBasis = num(inputs, californiaBasisKey);
     const federal = correctedBasis(boxed, californiaBasis !== undefined);
     return {
@@ -97,6 +126,7 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
         salesPrice: boxed.trade.proceeds,
         basis: californiaBasis ?? federal.basis,
         adjusted: federal.adjusted,
+        ...(isRealEstateSaleRow(factKey) && realEstateAmounts(boxed, californiaBasis)),
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,
         waitsForRate: boxed.waitsForRate,
