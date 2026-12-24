@@ -67,7 +67,7 @@ export const cobblewick = defineFamily(
     spouse: { first: "Wren", last: "Cobblewick", dob: "05/19/1988", occupation: "Server" },
     dependents: [
       /* Wren's daughter from before: another last name. She has lived with them since 2012. */
-      { first: "Ramona", last: "Teague", dob: "10/30/2010", relationship: "Stepdaughter" },
+      { first: "Ramona", last: "Teagrove", dob: "10/30/2010", relationship: "Stepdaughter" },
       { first: "Ezra", last: "Cobblewick", dob: "02/11/2014", relationship: "Son" },
       { first: "Mabel", last: "Cobblewick", dob: "07/08/2019", relationship: "Daughter" },
     ],

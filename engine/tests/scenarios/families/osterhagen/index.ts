@@ -80,7 +80,7 @@ export const osterhagen = defineFamily(
     },
     phone: "325-555-0177",
     address: {
-      street: "4418 Sotol Windmill Road",
+      street: "4418 Sotol Bridle Road",
       city: "San Angelo",
       state: "TX",
       zip: "76904",

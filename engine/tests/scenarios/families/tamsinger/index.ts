@@ -11,7 +11,7 @@ import { lastYearCheck } from "./lastYear.js";
  * over 480,000.
  */
 const NOTE = {
-  payer: "Corwin Ashbraid (land note)",
+  payer: "Delmer Ashbraid (land note)",
   interest: { lastYear: 21_369.48, thisYear: 18_485.69 },
   principal2025: 49_639.51,
   principalBefore: 149_399.31,

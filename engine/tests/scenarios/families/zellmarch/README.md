@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A retired couple near Galveston, 68 and 66, who sold his veterinary practice in 2022 and spread the money over nine banks to keep all of it insured. With three funds, a broker and his IRA that makes 14 payers and about 20 forms a year, and their interest needs a second page of Schedule B. One bank changed its name, one closed account paid $12.63 in 2024, two accounts are new, and one bank's form has not come.
+A retired couple near Galveston, 68 and 66, who sold his veterinary practice in 2022 and spread the money over nine banks to keep all of it insured. With three funds, a broker and his IRA that makes 14 payers and about 20 forms a year, and their interest needs a second page of Schedule B. Another bank took one of them over and put its own name on the certificate, one closed account paid $12.63 in 2024, two accounts are new, and one bank's form has not come.
 
 ## 2025 documents
 

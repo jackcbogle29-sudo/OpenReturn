@@ -14,7 +14,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "form.investment.marshgate-savings-bank",
       why: "It paid $6,204 in 2024 and has no form. A form of Kestrel Row Bank, a name that is new, pays $5,009. If they are not one account, a form is missing.",
       answer: {
-        says: "That is Kestrel Row now. The bank changed its name in March, and the certificate still ends in 4417.",
+        says: "That is Kestrel Row now. It took the bank over in March, and the certificate still ends in 4417.",
         outcome: "expected_change",
       },
     },

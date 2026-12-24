@@ -102,6 +102,7 @@ export const merrisloane = defineFamily(
         {
           lastYear: {
             dividends: { box1a: 15_204.61, box1b: 12_918.4, box5: 812.4, box7: 88.2 },
+            dividendForeignCountry: "VARIOUS",
             interest: { box1: 214.36 },
             sales: [
               {

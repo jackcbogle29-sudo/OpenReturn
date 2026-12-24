@@ -33,7 +33,7 @@ export const expected: FamilyExpected = {
      * 16 payers' forms and 14 rows. "If you still need more space, attach separate
      * statements using the same format as lines 1 and 5, but show your totals on
      * Schedule B" (irs-1040sb-inst-2025::sec::general-instructions::b02). The order
-     * is the documents'. Kestrel Row Bank is the new name of Marshgate Savings Bank:
+     * is the documents'. Kestrel Row Bank took over Marshgate Savings Bank:
      * one form, one row. Vellacott's $4,125 of Treasury interest is taxable here.
      * The engine fills the 14 rows and makes no statement: the return shows neither
      * Juniper Flat's $1,394 for Beatrix nor Vellacott's $4,296. No total is wrong.

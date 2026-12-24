@@ -100,7 +100,12 @@ export const share = source(
   "k-1-1120-s",
   orielthorpe,
   {
-    both: { allocationPercent: 60, sharesAtStart: 600, sharesAtEnd: 600 },
+    both: {
+      allocationPercent: 60,
+      sharesAtStart: 600,
+      sharesAtEnd: 600,
+      totalShares: { atStart: 1000, atEnd: 1000 },
+    },
     lastYear: {
       boxes: [
         { box: "1", amount: 413_809 },
