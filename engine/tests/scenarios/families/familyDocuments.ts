@@ -10,6 +10,7 @@ import {
   type People,
   type Recipient,
 } from "./formTypeSpec.js";
+import { ssnAt } from "./issuers.js";
 
 export type Year = keyof ByYear<unknown>;
 export const TAX_YEARS: ByYear<number> = { lastYear: 2024, thisYear: 2025 };
@@ -29,7 +30,7 @@ export function ssnOf(family: Family, who: string): string {
   const people = ["taxpayer", "spouse", ...(family.dependents ?? []).map(({ first }) => first)];
   const place = people.indexOf(who);
   if (place < 0) throw new Error(`${family.name}: nobody is called ${who}`);
-  return `400-00-${9100 + 20 * (family.number - 1) + place}`;
+  return ssnAt(family.number, place);
 }
 
 /* An account keeps its number from year to year. */
@@ -129,7 +130,7 @@ export function familyDocument(
   const value = { ...typed, ...type.people(people, typed) };
   /* The app names a payer by the printed name. */
   const slug = options.id ?? slugify(printedName);
-  const { street, city, state, zip, phone, tin } = issuer;
+  const { street, city, state, zip, phone, tin, fiduciary } = issuer;
   const { line1, line2, ...place } = recipient.address;
   const [firstLayout = ""] = Object.keys(type.layouts);
   const layoutName: string = options.layout ?? firstLayout;
@@ -144,7 +145,7 @@ export function familyDocument(
     value,
     printedName,
     parties: {
-      issuer: { street, cityStateZip: `${city}, ${state} ${zip}`, phone, tin },
+      issuer: { street, cityStateZip: `${city}, ${state} ${zip}`, phone, tin, fiduciary },
       recipient: {
         name: recipient.name,
         tin: recipient.tin,

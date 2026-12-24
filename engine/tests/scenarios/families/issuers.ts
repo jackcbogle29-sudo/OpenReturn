@@ -20,6 +20,8 @@ export interface Issuer {
   state: string;
   zip: string;
   phone: string;
+  /** Who signs for a trust or an estate, with the office: "Ada Moss, Trustee". */
+  fiduciary?: string;
 }
 
 type Row = [
@@ -34,8 +36,8 @@ type Row = [
 /*
  * The names are also a test of the payer matcher: endings and capitals, short
  * forms, and near misses that are other payers (the two Alderstone banks, Funds
- * I and II, the two Harrowick firms). Marshgate Savings Bank became Kestrel Row
- * Bank in 2025: the same account, and no rule can know it.
+ * I and II, the two Harrowick firms). Kestrel Row Bank took Marshgate Savings Bank
+ * over in 2025: the same account, and no rule can know it.
  */
 // prettier-ignore
 const ROWS = {
@@ -109,13 +111,25 @@ export const ISSUERS = Object.fromEntries(
   Object.entries<Row>(ROWS).map(([id, row]) => [id, issuerOf(id, row)]),
 ) as Record<IssuerId, Issuer>;
 
+/** One of a family's twenty SSNs. Its people have the first ones, and an issuer who is a person the last. */
+export const ssnAt = (familyNumber: number, place: number): string =>
+  `400-00-${9100 + 20 * (familyNumber - 1) + place}`;
+
+type OwnIssuer = Omit<Issuer, "tin" | "spellings"> & {
+  spellings?: readonly string[];
+  /** A nanny or a sitter: a person has an SSN, not an EIN. */
+  isPerson?: true;
+};
+
 /** An issuer of one family only (its own corporation or trust), with an ID from the family's block. */
 export const ownIssuer = (
   familyNumber: number,
   number: number,
-  own: Omit<Issuer, "tin" | "spellings"> & { spellings?: readonly string[] },
+  { isPerson, ...own }: OwnIssuer,
 ): Issuer => ({
   spellings: [],
   ...own,
-  tin: `00-009${twoDigits(familyNumber)}${twoDigits(number)}`,
+  tin: isPerson
+    ? ssnAt(familyNumber, 20 - number)
+    : `00-009${twoDigits(familyNumber)}${twoDigits(number)}`,
 });

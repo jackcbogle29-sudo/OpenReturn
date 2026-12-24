@@ -154,8 +154,13 @@ function drawPayments(
   yTop: number,
 ): number {
   const y1 = sectionBar(ctx, "Payments received", yTop);
-  cell(ctx, X_LEFT, y1, X_SPLIT, "Family account", family.accountNumber ?? "", "accountNumber");
-  cell(ctx, X_SPLIT, y1, X_RIGHT, "Period", `January 1 to December 31, ${taxYear}`);
+  /* A nanny or a sitter numbers no accounts. */
+  const hasAccounts = provider.providerType !== "person" || family.accountNumber !== undefined;
+  if (hasAccounts) {
+    cell(ctx, X_LEFT, y1, X_SPLIT, "Family account", family.accountNumber ?? "", "accountNumber");
+  }
+  const xPeriod = hasAccounts ? X_SPLIT : X_LEFT;
+  cell(ctx, xPeriod, y1, X_RIGHT, "Period", `January 1 to December 31, ${taxYear}`);
   const y2 = y1 + ROW;
   drawBox(ctx, X_LEFT, y2, X_RIGHT - X_LEFT, ROW);
   drawText(ctx, `Total paid for care in ${taxYear}`, X_LEFT + 4, y2 + 12, {
@@ -219,8 +224,9 @@ export const careProviderStatementLayout: DrawLayout<DependentCareProviderFactVa
       payerStreet: recipient.street,
       payerCityStateZip: recipient.cityStateZip,
       statementDate: `January 15, ${taxYear + 1}`,
-      accountNumber,
-      signedBy: provider.providerType === "person" ? provider.name : "Business office",
+      ...(provider.providerType === "person"
+        ? { signedBy: provider.name }
+        : { signedBy: "Business office", accountNumber }),
     },
     taxYear,
   );

@@ -15,8 +15,8 @@ export interface PrintedAddress {
 
 /* What a document prints that its value object does not hold. */
 export interface DocumentParties {
-  /* The number is here only for a form whose fact holds none. */
-  issuer: PrintedAddress & { tin?: string };
+  /* The number is here only for a form whose fact holds none. A trust or an estate has a fiduciary. */
+  issuer: PrintedAddress & { tin?: string; fiduciary?: string };
   recipient: PrintedAddress & { name: string; tin: string };
   accountNumber?: string;
 }
