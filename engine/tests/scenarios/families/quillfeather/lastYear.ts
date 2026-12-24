@@ -10,7 +10,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "line.withholding",
       why: "What was withheld is tax already paid. With the box as it was read, the return asks her for $85,418.18 that her employer has sent in.",
       answer: {
-        says: "Box 2 of the paper W-2 is $94,909.08. The picture had lost the comma and the last digit.",
+        says: "Box 2 of the paper W-2 is $94,909.08. The picture had lost the point and the last digit.",
         outcome: "new_fact",
       },
     },
@@ -34,7 +34,11 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "form.investment.copperline-savings-bank",
-      why: "The form is in: $7,215 in 2024, $7,618 in 2025. What was left of the ferry shares went there in April.",
+      why: "The form is in: $7,215 in 2024, $8,512 in 2025. What was left of the ferry shares went there in April.",
+    },
+    {
+      id: "line.interest",
+      why: "$8,723 in 2024 and $9,783 in 2025, with the $1,186 of the trust.",
     },
     {
       id: "line.dividends",

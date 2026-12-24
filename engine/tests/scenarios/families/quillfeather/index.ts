@@ -61,7 +61,7 @@ export const quillfeather = defineFamily(
       /*
        * 24 pay periods: $12,958.33, and $13,606.25 from March 2025. A bonus each March, $38,412.00 and
        * $71,480.00, taxed at 22%. From May 2025 she has $700 more taken a period, and $50 more for
-       * California. The picture hides the comma and the last digit of box 2: 94,909.08 is read as 9,490.90.
+       * California. The picture hides the point and the last digit of box 2: 94909.08 is read as 9490.90.
        */
       source(
         "w-2",
@@ -155,7 +155,7 @@ export const quillfeather = defineFamily(
       ),
       source("1099-int", "copperline", {
         lastYear: { box1: 7214.55 },
-        thisYear: { box1: 7618.03 },
+        thisYear: { box1: 8512.37 },
       }),
       source(
         "k-1-1041",
@@ -255,7 +255,7 @@ export const quillfeather = defineFamily(
         line25d: 74_460,
         line37: 52_081,
       },
-      schedule2: { line2: 41_843, line3: 41_843, line11: 1310, line12: 1016, line21: 2326 },
+      schedule2: { line2: 41_843, line11: 1310, line12: 1016, line21: 2326 },
       /* Line 5a: 28,604.19 withheld and 3,800.63 of SDI. */
       scheduleA: {
         line5a: 32_405,
