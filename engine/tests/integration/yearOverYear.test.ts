@@ -43,20 +43,35 @@ const TRUE_ALARMS: Record<string, string[]> = {
 
 /*
  * What the check does not find, in every scenario. Under $300 of interest or
- * dividends with no Schedule B, which names no payer; a fund that paid only
- * capital gains; a tax-free rollover; and one Form 1099-R of a custodian whose
- * other forms still show more than 70% of what it paid.
+ * dividends with no Schedule B, which names no payer, or beside what the same
+ * broker still shows; a fund that paid only capital gains; a tax-free rollover;
+ * one form of a payer whose other forms still show more than 70% of what it
+ * paid; and a rental while the sale of a building is on file.
  */
 const MISSED: Record<string, string[]> = {
+  abernall: ["account.copperline-savings-bank.interest"],
+  ashgrove: ["account.stonequay-securities-llc.interest"],
   bera: ["account.saipan-savings.interest"],
+  birchenough: ["account.tallowfield-federal-credit-union.interest"],
   carter: ["account.example-reit-fund.dividends"],
+  castellmare: ["account.vellacott.interest"],
+  cobblewick: ["account.larkspindle-credit-union.interest"],
+  ferrowmere: ["account.first-prairie-bank.interest"],
+  haverstock: ["account.gulf-reach-joint.interest"],
+  hollowell: ["account.harrowick-brokerage-services-llc.interest"],
   jordan: [
     "account.example-broker.interest",
     "payer.example-retirement-trust-company.distributions.code-h",
   ],
+  kestrelline: ["account.mossgate-credit-union.interest", "account.juniper-flat-bank.interest"],
+  lindenvale: ["account.stonequay-securities-llc.interest"],
   mahan: ["account.schwab_int.interest"],
   melaine: ["account.blackland-prairie.interest"],
+  merrisloane: ["account.stonequay-securities-llc.interest"],
+  oldacre: ["account.harrowick.interest"],
   porter: ["account.pacific-savings.interest"],
+  quillfeather: ["account.vellacott-brokerage-inc.interest"],
+  rosingdale: ["rental.property.sandplum", "rental.property.juneberry"],
   "tcb-ca-004": ["account.ally-bank.interest"],
   "tcb-ca-007": [
     "account.etrade.dividends",
@@ -65,6 +80,12 @@ const MISSED: Record<string, string[]> = {
   ],
   "tcb-us-007": ["account.ibm.dividends"],
   wren: ["payer.plainsman-retirement.distributions.code-g"],
+  wyndlemoor: ["payer.ashlarton-retirement-trust-company.distributions.code-4-0410-868181"],
+  zellmarch: [
+    "account.first-prairie-conrad.interest",
+    "account.alderstone-beatrix.interest",
+    "account.copperline-beatrix.interest",
+  ],
 };
 
 const SINGLE = "alex";
@@ -81,7 +102,7 @@ async function pairOf(name: string, seed?: number) {
   const { facts, decisions } = await loadScenario(name);
   const evaluated = (rows: TaxFactRow[]): EvaluatedScenario =>
     evaluateScenario({ filing: { id: name, taxYear: 2025 }, facts: rows, decisions });
-  const mirrored = mirrorLastYear(evaluated(besideLastYear(facts, [])));
+  const mirrored = mirrorLastYear(evaluated(facts));
   const last = seed === undefined ? mirrored : ordinaryYear(mirrored, seed);
   return { own: besideLastYear(facts, last), last, evaluated };
 }
