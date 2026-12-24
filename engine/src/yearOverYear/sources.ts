@@ -269,13 +269,19 @@ const SALE_FITS: ReadonlyArray<(sold: readonly string[], gone: Source) => boolea
 ];
 
 /* The rentals that are gone and sold: each sale of a building explains one. A business sells equipment and goes on. */
-function soldRentals(pairs: readonly SourcePair[], { scenario }: ThisYear): ReadonlySet<Source> {
+function soldRentals(
+  pairs: readonly SourcePair[],
+  { scenario, sources }: ThisYear,
+): ReadonlySet<Source> {
   const gone = pairs.flatMap(({ last, now }) => (last.family === "rental" && !now ? [last] : []));
+  const kept = sources.filter(({ family }) => family === "rental");
   let sales = scenario.facts
     .filter(({ key }) => isBusinessPropertySaleFactKey(key))
     .map(({ value }) => value as BusinessPropertySaleFactValue)
     .filter(({ kind }) => kind === "section_1250")
-    .map(({ description = "" }) => addressWords(description));
+    .map(({ description = "" }) => addressWords(description))
+    /* A rental sold during the year is still on file for its months: its sale explains no other. */
+    .filter((sale) => !kept.some(({ words }) => isSameStreet(sale, words)));
   const sold = new Set<Source>();
   for (const fits of SALE_FITS) {
     sales = sales.filter((sale) => {
