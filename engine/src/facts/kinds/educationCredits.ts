@@ -11,6 +11,8 @@
  * - an education credit student: one person the filer claims a credit for, with
  *   the answers of Part III and the Adjusted Qualified Education Expenses
  *   Worksheet for each academic period (irs-8863-inst-2025::sec::adjusted-qualified-education-expenses::b01).
+ *   The value false says that the student is not on this return: not the filer,
+ *   the spouse on a joint return, or a dependent it claims (8863/studentsOnReturn.ts).
  * - the refundable-credit answers: Part I line 7, asked only of a filer under
  *   24 at the end of 2025 who does not file a joint return
  *   (irs-8863-inst-2025::sec::line-7::b02, b03).
@@ -196,13 +198,14 @@ export interface EducationCreditStudentFact {
   value: EducationCreditStudentFactValue;
 }
 
-/* Every student, in the order recorded: the order of the Parts III. */
+/* Every student with answers, in the order recorded: the order of the Parts III. An answer of false holds none. */
 export function getEducationCreditStudentFacts(
   facts: ReadonlyArray<FactRow>,
 ): EducationCreditStudentFact[] {
   return facts
     .filter((row) => row.category === EDUCATION_CATEGORY)
     .filter((row) => isEducationCreditStudentFactKey(row.key))
+    .filter((row) => typeof row.value === "object" && row.value !== null)
     .map((row) => ({ key: row.key, value: row.value as EducationCreditStudentFactValue }));
 }
 

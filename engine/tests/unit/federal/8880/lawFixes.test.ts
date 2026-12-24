@@ -415,7 +415,12 @@ describe("8880-F4: Credit Limit Worksheet line 2 handles upstream credit gaps an
       extraFacts: [
         { ...perrinUni, userId: USER_ID },
         { ...perrinCollege, userId: USER_ID },
-        { ...perrinStudent, userId: USER_ID },
+        {
+          ...perrinStudent,
+          userId: USER_ID,
+          value: { ...(perrinStudent.value as object), studentSsn: "400-00-1234" },
+        },
+        fact("education", STUDENT_LOAN_KEYS.claimedAsDependent, false),
         fact("education", FORM_8862_KEYS.aotcBarredByIrs, true),
       ],
     });
