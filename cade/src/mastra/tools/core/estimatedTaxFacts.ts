@@ -93,7 +93,7 @@ export function paymentConflicts(
   if (counted.length > 1 && counted.some(([key]) => key === TOTAL_KEY)) {
     const keys = counted.map(([key]) => key).join(", ");
     conflicts.push(
-      `"${TOTAL_KEY}" is the year's total, so these would count twice: ${keys}. Keep the total or the payments in it: record 0 under each key to leave out, in the same call. A total that leaves some of them out, such as one spouse's, is one payment: give it another slug.`,
+      `"${TOTAL_KEY}" is the year's total, so these would count twice: ${keys}. Keep the total or the payments in it: record 0 under each key to leave out, in the same call or one before it. A total that leaves some of them out, such as one spouse's, is one payment: give it another slug.`,
     );
   }
   return conflicts;
