@@ -15,7 +15,7 @@ import { qdcgInputsFromReturn, scheduleDWorksheetTax } from "../1040/qdcgInputs.
 import { isGap, type Cell } from "../3800/cells.js";
 import { isGap as isFarmGap } from "../4835/lines.js";
 import { modifiedAgiBeforeFloor, releasedLosses } from "../8582/magi.js";
-import { line6Gap, MAGI_WITH_FORM_4797_GAP, passiveForm4797Amount } from "../8582/magiGap.js";
+import { form4797IncomeGap, line6Gap } from "../8582/magiGap.js";
 import { filesScheduleJ, scheduleJLines } from "../schedule-j/form.js";
 import type { PassiveLimitInfo } from "./filingInfo.js";
 
@@ -174,8 +174,8 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
  * amount, plus the net passive income of line 6's source (Form 8582 line 3
  * when it shows income). Form 8582 line 3 adds the passive amounts that AGI
  * counts and Form 8582's MAGI leaves out: the net of each passive property and
- * K-1 activity, the gain on a K-1 interest sold at an overall gain, and the
- * prior-year losses, which net passive income allows in full.
+ * K-1 activity, their Form 4797 amounts, the gain on a K-1 interest sold at an
+ * overall gain, and the prior-year losses, which net passive income allows in full.
  *
  * DECISION (2026-11-26, by the author): net passive income counts in modified AGI on lines 10 and 22.
  * - Form 8582-CR instructions, line 10 (line 22 uses the same amount): "combine
@@ -193,8 +193,8 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
  */
 export function magiOf(form: Accessor, info: PassiveLimitInfo): Cell | Waiting {
   if ((info.adoptionBenefits ?? 0) > 0) return unsupported(ADOPTION_GAP);
-  // Form 8582 line 3 and Form 1040 line 7a both hold a passive rental's or K-1's Form 4797 gain.
-  if (passiveForm4797Amount(info)) return unsupported(MAGI_WITH_FORM_4797_GAP);
+  const soldGap = form4797IncomeGap((id) => form[id], info);
+  if (soldGap) return soldGap;
   const withoutPassive = modifiedAgiBeforeFloor(form, info);
   if (withoutPassive === undefined) return "waiting";
   const netPassiveIncome = netPassiveIncomeOf(form, info);

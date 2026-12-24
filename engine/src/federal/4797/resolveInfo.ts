@@ -552,10 +552,16 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     form4797SummaryGap: summary,
     form4797ExchangeGap: receipt.gap,
     form4797InstallmentGaps: installment.gaps,
-    form4797Activities: withCasualtyGap(
-      activitiesOf(placed, activities, lines, summary ?? qbiGapOf(passive.limit), exchanges),
-      lines.line3 === undefined && lines.line14 === undefined ? undefined : casualty.amounts,
-    ),
+    form4797Activities: {
+      ...withCasualtyGap(
+        activitiesOf(placed, activities, lines, summary ?? qbiGapOf(passive.limit), exchanges),
+        lines.line3 === undefined && lines.line14 === undefined ? undefined : casualty.amounts,
+      ),
+      figuredFrom:
+        summary === undefined && passive.limit === undefined
+          ? { inputs: lineInputs, activities, exchanges: exchanges.linked }
+          : undefined,
+    },
     form4797CasualtyGap: casualty.gap,
     form4797PartIVGap: partIVGaps(recaptures.recaptures, scheduleIds),
     form4797IncomeGap: partIVIncomeGap(recaptures.recaptures, scheduleIds),

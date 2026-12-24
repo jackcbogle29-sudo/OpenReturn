@@ -8,11 +8,14 @@ import { describe, expect, it } from "vitest";
 import {
   isK1FactKey,
   isK1HoldingFactKey,
+  makeBusinessPropertySaleFactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   makeRealEstateSaleFactKey,
   makeRentalFactKey,
   RENTAL_KEYS,
+  SECTION_1231_KEYS,
+  type BusinessPropertySaleFactValue,
   type K1Box,
   type K1HoldingFactValue,
   type RentalFactValue,
@@ -91,6 +94,28 @@ describe("magiFloor", () => {
     expect(floorOf(rental({ disposedOfEntirely: true }), professional(false))).toBe(START - 19000);
     const works = { materiallyParticipated: true };
     expect(floorOf(rental(works), professional(true))).toBe(START - 19000);
+  });
+
+  it("takes off a business property sale's loss, and none of its price", () => {
+    const sold = (more: Partial<BusinessPropertySaleFactValue>) =>
+      floorOf([
+        row("other", makeBusinessPropertySaleFactKey("elm-land"), {
+          description: "9 Elm Street (land)",
+          kind: "land",
+          dateAcquired: "2014-02-10",
+          dateSold: "2025-08-08",
+          grossSalesPrice: 200000,
+          costOrOtherBasis: 80000,
+          expenseOfSale: 12000,
+          ...more,
+        }),
+        row("other", SECTION_1231_KEYS.nonrecapturedLosses, 5000),
+      ]);
+    expect(sold({})).toBe(START);
+    // 80,000 + 12,000 - 62,000.
+    expect(sold({ grossSalesPrice: 62000 })).toBe(START - 30000);
+    // No price, so no amount.
+    expect(sold({ grossSalesPrice: undefined })).toBeUndefined();
   });
 
   it("is unknown with an exclusion of wages whose amount no fact states", () => {

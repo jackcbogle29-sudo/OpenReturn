@@ -293,13 +293,26 @@ describe("Form 8582 line 6 (modified AGI)", () => {
   };
   const gapWith = (rowKey: string) =>
     line6Gap((id) => lines[id], {
-      passiveK1Activities: { rows: [{ factKey: rowKey }] },
+      passiveK1Activities: {
+        settled: true,
+        rows: [
+          {
+            factKey: rowKey,
+            part: "part4",
+            name: "Teal",
+            netIncome: 9000,
+            netLoss: 0,
+            priorUnallowedLoss: 14000,
+          },
+        ],
+      },
       form4797Activities: {
-        amounts: [{ key: `${LP_KEY}:net_rental_real_estate_income`, total: 9000 }],
+        amounts: [{ key: `${LP_KEY}:net_rental_real_estate_income`, ordinary: 9000, total: 9000 }],
+        waiting: false,
       },
     });
 
-  it("is a gap with a passive K-1's section 1231 gain, which it leaves out", () => {
+  it("is a gap with a passive K-1's section 1231 gain that Form 4797 cannot give apart", () => {
     expect(gapWith(`${LP_KEY}:net_rental_real_estate_income`)?.reason).toBe(
       MAGI_WITH_FORM_4797_GAP,
     );

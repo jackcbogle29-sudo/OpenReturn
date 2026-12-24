@@ -205,7 +205,7 @@ default the engine applies, and whether the default can change a dollar amount.
       1250 worksheet read the resolver's lines, so lines 7–18b are a gap then.
       Not for a rental sold whole to someone unrelated: its losses are allowed
       in full (`usc-26-2025::sec::s469::g-1`; `rentals/entireSale.ts` isSoldWhole).
-    - Gap: Form 8582 line 6 with a passive rental's Form 4797 amount
+    - Gap: Form 8582 line 6 with a passive rental's limited Form 4797 loss
       (`8582/magiGap.ts`) reaches lines 7–18b through Form 8582 line 9.
     - Gap: a Schedule C business the owner did not materially participate in,
       with a loss, while Form 8582 files: the engine does not put it on Form

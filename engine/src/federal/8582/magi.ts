@@ -14,6 +14,7 @@
  * professional materially participated in it (nonpassiveFarmRentals). The K-1s:
  * Schedule E Part II's nonpassive columns (nonpassivePartII), Part III's
  * total (trustIncome) and the sale of an interest (line7aWithoutPassiveSales).
+ * The passive activities' part of Form 4797 comes out too (form4797Income.ts).
  */
 
 import { atLeast, numberOrBlank, roundDollars, sum } from "../../money.js";
@@ -33,6 +34,7 @@ import { hasPartII } from "../schedule-e/partII.js";
 import { partIIIEntities } from "../schedule-e/partIII.js";
 import { rentalDispositionState } from "./activities.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
+import { passiveForm4797Income } from "./form4797Income.js";
 
 /*
  * What line 6 reads: other forms' fields by full id (form-1040.line.1z), so
@@ -251,10 +253,16 @@ const publiclyTradedPassive = (info: K1Info): number | undefined =>
  * passThrough/passiveActivity.ts), and line 6 leaves passive income out
  * (irs-pub-925-2025::sec::rental-activities::b10). Schedule D holds the gain
  * with the return's other sales, so line 7a is figured again without it, with
- * the same limit on a net loss. Undefined while Schedule D line 16 waits.
+ * the same limit on a net loss. So is a passive activity's gain in Schedule D
+ * line 11 (form4797Gain). Undefined while Schedule D line 16 waits.
  */
-function line7aWithoutPassiveSales(form: MagiFields, info: MagiInfo): number | undefined {
-  const gains = sum(...(info.passiveK1Activities?.rows ?? []).map((row) => row.saleGain));
+function line7aWithoutPassiveSales(
+  form: MagiFields,
+  info: MagiInfo,
+  form4797Gain: number,
+): number | undefined {
+  const k1s = info.passiveK1Activities?.rows ?? [];
+  const gains = sum(form4797Gain, ...k1s.map((row) => row.saleGain));
   if (gains === 0) return numberOrBlank(form["form-1040.line.7a"]) ?? 0;
   const line16 = numberOrBlank(form["schedule-d.1.line.16_combined_gain_loss"]);
   if (line16 === undefined) return undefined;
@@ -308,12 +316,14 @@ export function modifiedAgi(form: MagiFields, info: MagiInfo): number | undefine
 export function modifiedAgiBeforeFloor(form: MagiFields, info: MagiInfo): number | undefined {
   // As on Schedule 1 line 10: a business whose line 3 waits.
   if (info.hasBusiness === true && form["schedule-1.0.line.3"] === undefined) return undefined;
+  const sold = passiveForm4797Income((fieldId) => form[fieldId], info);
+  if (sold === undefined || sold === "gap") return undefined;
   const parts = [
     nonpassiveScheduleE(form, info),
     nonpassivePartII(form, info),
     trustIncome(form, info),
     nonpassiveFarmRentals(form, info),
-    line7aWithoutPassiveSales(form, info),
+    line7aWithoutPassiveSales(form, info, sold.capital),
   ];
   if (parts.includes(undefined)) return undefined;
   /*
@@ -334,5 +344,5 @@ export function modifiedAgiBeforeFloor(form: MagiFields, info: MagiInfo): number
       educatorExpensesBeforeExclusion(info),
       ...SCHEDULE_1_ADJUSTMENTS.map((line) => form[`schedule-1.${line}`]),
     ) - sum(form["schedule-1.1.line.24f"]);
-  return income - adjustments;
+  return income - sold.ordinary - adjustments;
 }

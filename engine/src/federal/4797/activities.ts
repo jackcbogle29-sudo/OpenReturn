@@ -12,7 +12,7 @@ import {
   type BusinessPropertySaleFactValue,
 } from "../../facts/index.js";
 import { sum } from "../../money.js";
-import type { Form4797Lines } from "./lines.js";
+import type { Form4797Inputs, Form4797Lines } from "./lines.js";
 import { recaptureOf, type PlacedProperty } from "./properties.js";
 
 /* The activity of a property that no Schedule C business or rental used. */
@@ -58,6 +58,17 @@ export interface Form4797Activities {
    * Undefined when no line of the form is figured.
    */
   section1231?: ReadonlyArray<{ key: string; amount: number }>;
+  /*
+   * What the lines are figured from, with each property's activity: Form 8582
+   * line 6 figures them again without the passive ones (8582/form4797Income.ts).
+   * Absent while lines 7 to 18b are a gap or Form 8582 limits a loss.
+   */
+  figuredFrom?: {
+    inputs: Form4797Inputs;
+    /* The activity of each of inputs.properties. */
+    activities: ReadonlyArray<string | undefined>;
+    exchanges: ReadonlyArray<LinkedExchange>;
+  };
 }
 
 /* Each activity's Part I amount, in the order of form4797Activities' amounts. */

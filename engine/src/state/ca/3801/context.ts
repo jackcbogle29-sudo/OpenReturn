@@ -9,7 +9,7 @@
 import type { PassiveActivities } from "../../../federal/8582/activities.js";
 import { allocateLosses, type LossAllocation } from "../../../federal/8582/allocation.js";
 import type { MagiFields } from "../../../federal/8582/magi.js";
-import { MAGI_WITH_FORM_4797_GAP, passiveForm4797Amount } from "../../../federal/8582/magiGap.js";
+import { form4797IncomeGap } from "../../../federal/8582/magiGap.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { partsOf } from "./afterLimits.js";
 import type { CaK1Activity } from "./californiaK1s.js";
@@ -38,10 +38,10 @@ export type ContextResult = Form3801Context | Unsupported | undefined;
 export const isUnsupportedResult = (value: unknown): value is Unsupported =>
   typeof value === "object" && (value as Unsupported | null)?.unsupported === true;
 
-/* Line 6's gap: excluded adoption benefits, or a passive rental's or K-1's Form 4797 amount (federal/8582/magiGap.ts). */
-function lineSixGap(info: Form3801FilingInfo): string | undefined {
+/* Line 6's gap: excluded adoption benefits, or a passive activity's Form 4797 amount that cannot come out (federal/8582/magiGap.ts). */
+function lineSixGap(form: MagiFields, info: Form3801FilingInfo): string | undefined {
   if ((info.adoptionBenefits ?? 0) > 0) return ADOPTION_GAP;
-  return passiveForm4797Amount(info) ? MAGI_WITH_FORM_4797_GAP : undefined;
+  return form4797IncomeGap((fieldId) => form[fieldId], info)?.reason;
 }
 
 /* The filer's status for line 5 and the MFS rule. */
@@ -68,7 +68,7 @@ export function contextOf(form: MagiFields, info: Form3801FilingInfo): ContextRe
   const filer = filerOf(info);
   const before = form3801Lines(parts, filer, undefined);
   const open = partIIOpen(before, filer);
-  const magiGap = open ? lineSixGap(info) : undefined;
+  const magiGap = open ? lineSixGap(form, info) : undefined;
   const magi = open && !magiGap ? line6Magi(form, info) : undefined;
   const lines = open ? form3801Lines(parts, filer, magi) : before;
   const allocation = magiGap ? undefined : allocateLosses(parts, lines.line3, lines.line9);

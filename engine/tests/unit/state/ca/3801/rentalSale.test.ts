@@ -12,7 +12,6 @@ import {
   type RentalFactValue,
 } from "../../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../../src/facts/rows.js";
-import { MAGI_WITH_FORM_4797_GAP } from "../../../../../src/federal/8582/magiGap.js";
 import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
 import { UNMODELED_GAP } from "../../../../../src/state/ca/3801/californiaRentals.js";
 import { californiaRentalGains } from "../../../../../src/state/ca/3801/rentalSales.js";
@@ -128,10 +127,15 @@ describe("a rental sold at a gain", () => {
     expect(value("form-540", "line.17_ca_agi")).toBe(200000);
   });
 
-  it("is a gap where Part II needs line 6, as on Form 8582: modified AGI holds the gain", () => {
-    const { reason } = run([...soldAt(30000, 10000), ...cabin(true)]);
-    expect(reason("form-8582", "0.line.6_modified_agi")).toContain(MAGI_WITH_FORM_4797_GAP);
-    expect(reason("form-3801", "0.line.6_federal_modified_agi")).toContain(MAGI_WITH_FORM_4797_GAP);
+  it("leaves the gain out of line 6 where Part II needs it, as on Form 8582", () => {
+    // Line 3: 40,000 - 25,000 - 50,000. Wages of 200,000 leave no allowance, so the gain allows 40,000.
+    const { value, pending } = run([...soldAt(30000, 10000), ...cabin(true)]);
+    expect(value("form-8582", "0.line.6_modified_agi")).toBe(200000);
+    expect(value("form-8582", "0.line.9_special_allowance")).toBe(0);
+    expect(value("form-3801", "0.line.6_federal_modified_agi")).toBe(200000);
+    expect(value("form-1040", "line.11a")).toBe(200000);
+    expect(value("form-540", "line.17_ca_agi")).toBe(200000);
+    expect(pending).toEqual([]);
   });
 });
 

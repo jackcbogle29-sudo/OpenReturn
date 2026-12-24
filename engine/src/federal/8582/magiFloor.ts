@@ -11,10 +11,16 @@
  * nothing off, unless an entire disposition releases it (::b02).
  */
 
-import { RENTAL_KEYS, rentalsOnReturn, type RentalFactValue } from "../../facts/index.js";
+import {
+  RENTAL_KEYS,
+  readBusinessPropertySaleFacts,
+  rentalsOnReturn,
+  type RentalFactValue,
+} from "../../facts/index.js";
 import { sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { w2WagesForLine1a } from "../1040/wageLines.js";
+import { saleAmounts } from "../4797/saleAmount.js";
 import type { OtherBusinessLosses } from "../passThrough/excessBusinessLoss.js";
 import { atRiskCarriedItemsOf, type PassThroughEntity } from "../passThrough/items.js";
 import { isLossOrDeduction } from "../passThrough/itemTypes.js";
@@ -34,14 +40,15 @@ const LINE_ROUNDING = 20;
 /*
  * The start of the key of each fact whose amounts take nothing off line 6:
  * documents of income, payments, itemized deductions and other years' amounts;
- * a sale, whose loss CAPITAL_LOSS counts; and the K-1s, rentals, businesses and
- * farms, whose losses are counted on their own below.
+ * a sale, whose loss CAPITAL_LOSS counts; and the K-1s, rentals, businesses,
+ * farms and sales of business property, whose losses are counted on their own below.
  */
 const TAKES_NOTHING_OFF = [
   "account.",
   "amt.",
   "at_risk.",
   "business.",
+  "business_property_sale.",
   "ca_",
   "capital_gains.",
   "charitable.",
@@ -106,6 +113,15 @@ function propertyLoss(value: RentalFactValue, professional: boolean | undefined)
   return sum(Math.max(0, -(netIncomeOrLoss(value) ?? 0)), value.priorYearUnallowedLoss);
 }
 
+/* The losses on Form 4797's sales, which are ordinary when line 7 is a loss; undefined while a sale's amount is not known. */
+function saleLosses(facts: ResolverInputs["facts"]): number | undefined {
+  if (readBusinessPropertySaleFacts(facts).malformedKeys.length > 0) return undefined;
+  const losses = [...saleAmounts(facts).values()].map((sale) =>
+    "gap" in sale ? undefined : Math.max(0, -sale.gainOrLoss),
+  );
+  return losses.includes(undefined) ? undefined : sum(...losses);
+}
+
 /*
  * The bound; undefined when the facts give none. The K-1s and the losses of the
  * businesses and farms are the ones the K-1s' resolver has already read
@@ -121,11 +137,13 @@ export function magiFloor(
   const { properties, malformedKeys } = rentalsOnReturn(inputs.facts, joint);
   // unknownKeys names each business, farm and property whose net is not known yet.
   const unknown = malformedKeys.length + businessLosses.unknownKeys.length > 0;
-  if (unknown || inputs.facts.some(givesNoBound)) return undefined;
+  const sales = saleLosses(inputs.facts);
+  if (unknown || sales === undefined || inputs.facts.some(givesNoBound)) return undefined;
   const stated = inputs.facts.filter((fact) => !takesNothingOff(fact));
   const takenOff = sum(
     CAPITAL_LOSS,
     LINE_ROUNDING,
+    sales,
     earlyWithdrawalPenalty(inputs),
     businessLosses.scheduleCLosses,
     businessLosses.farmLosses,
