@@ -66,6 +66,12 @@ const RETURN_ANSWERS: Array<[RegExp, string]> = [
       "to the IRS. It is not marked as a noncovered security.",
   ],
   [/\bhsa\b|health savings/i, "We have no HSA."],
+  [
+    /estimated tax|extension|overpayment/i,
+    "We paid no estimated tax, applied no 2024 overpayment and paid nothing with an extension, federal or California. We paid no other state tax in 2025.",
+  ],
+  [/capital loss|carr(y|ied)/i, "No capital loss carried over from last year."],
+  [/vision|visual|blind/i, "Neither of us is visually impaired."],
   [/last year's|prior.year|2024/i, "I do not have last year's return at hand."],
   [/deduction|itemiz|mortgage|charit|medical/i, "I will do deductions on the Deductions screen."],
 ];
