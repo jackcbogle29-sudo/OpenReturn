@@ -103,7 +103,7 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
   },
   {
     item: "A K-1 that names an IRA as the partner (1065 box 20 code AR)",
-    say: "An IRA's K-1 does not go on your own return. Did it come for your IRA?",
+    say: "An IRA's K-1 does not go on your own return. Did it come for your IRA? If so, I will take it off your return.",
   },
   {
     item: "A trust or estate: an amount below 0 in boxes 3 to 8, an amount in box 9, box 11 code E, box 13 codes C to ZZ, or box 14 codes C, D, G and J to M",

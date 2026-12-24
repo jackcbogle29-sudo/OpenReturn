@@ -93,6 +93,14 @@ in words for the user; Cade returns the questions from both K-1 tools and from
 of the box tables on a return and answers the questions until nothing waits, so
 a wait with no rule there fails.
 
+**An answer about amounts says what it counts.** California's amount of a box, or a total
+over all K-1s such as Form 592-B, is out of date once a K-1 with other such amounts comes,
+is corrected or leaves the return. Its rule names them (`counted`, `k1Questions/rule.ts`),
+most of them by route, and `k1Questions/outdated.ts` compares each K-1 before and after a
+change: Cade takes back the answers it returns, and their questions come again. Write a
+question about such a total with `ofTotal` (`k1Questions/returnRules.ts`), and it goes out of
+date by itself.
+
 **A gap of another form is found by the form.** A gap outside the K-1's own stages (a
 gift on Schedule A, Form 8960's statement, FTB 3801) reaches Cade as `partsNotHandled`
 (`k1Questions/partGaps.ts`) when its reason has the K-1's name or the word K-1, or when it

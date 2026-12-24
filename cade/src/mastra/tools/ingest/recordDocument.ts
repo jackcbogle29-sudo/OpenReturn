@@ -49,7 +49,7 @@ export const askAgainField = z
   .array(z.string())
   .optional()
   .describe(
-    "Answers that did not count this form. They are taken back, and `pendingFacts` lists them: ask each again, about all the forms on file. For a child's form it names a field of `record-child-investment-answers`, about all the child's forms.",
+    "Answers from before this change that did not count it. They are taken back: ask each one that `pendingFacts` lists, or `openQuestions` for a K-1, again, about all the forms on file. For a child's form it names a field of `record-child-investment-answers`, about all the child's forms.",
   );
 
 /* A call's fields without the answers, for a tool whose fact holds the rest of them. */
