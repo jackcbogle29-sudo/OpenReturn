@@ -35,7 +35,11 @@ const AFTER_SCHOOL = ownIssuer(18, 3, {
 
 const INTERNATIONAL = "Tidewrack International Shares Fund";
 const SMALL_COMPANY = "Tidewrack Small Company Fund";
-/* What the after-school house and its summer weeks cost for each child in 2025. */
+/*
+ * What the after-school house and its summer weeks cost for each child in 2025. Corwin's plan
+ * paid $2,500 of each (box 10): Form 2441 line 2 has only what is left.
+ */
+const PAID_BY_PLAN = 2500;
 const CARE = { "linnea-ashgrove": 4310, "tobias-ashgrove": 3940 };
 
 /* Signe: salary, a bonus each March, and group life insurance over $50,000 (code C). */
@@ -218,10 +222,10 @@ export const ashgrove = defineFamily(
       ),
     ],
     answers: [
-      ...Object.entries(CARE).map(([dependentSlug, expensesPaid]): [string, string, unknown] => [
+      ...Object.entries(CARE).map(([dependentSlug, cost]): [string, string, unknown] => [
         "dependents",
         `dependent_care.qualifying_person.${dependentSlug}`,
-        { dependentSlug, expensesPaid },
+        { dependentSlug, expensesPaid: cost - PAID_BY_PLAN },
       ]),
       ["dependents", "dependent_care.expenses_incurred", 8250],
       ["dependents", "dependent_care.prior_year_expenses_paid", 0],

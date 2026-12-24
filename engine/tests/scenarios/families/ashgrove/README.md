@@ -16,7 +16,9 @@ A structural engineer from Norway and a hospital pharmacist in Houston, with two
 
 ## Lines not confirmed outside the engine
 
-None listed.
+- `form-1116.1.line.19_foreign_income_ratio`
+- `form-1116.1.line.21_maximum_amount_of_credit`
+- `form-1116.1.line.23_add_lines_21_22`
 
 ## Lines the engine gets wrong
 
