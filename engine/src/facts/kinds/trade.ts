@@ -74,6 +74,14 @@ export function isVariousDate(date: string): boolean {
   return date.trim().toUpperCase() === "VARIOUS";
 }
 
+/*
+ * The account of the sales of a K-1's interest that no Form 1099-B reports: the
+ * owner gave the price and the basis, both with their share of the partnership's
+ * debts in them (usc-26-2025::sec::s752::d). Any other account's price is the
+ * money a broker paid.
+ */
+export const K1_INTEREST_ACCOUNT = "k1-interests";
+
 const TRADE_CATEGORY = "investment_income";
 const TRADE_KEY_RE = /^account\.([^.]+)\.trades\.([^.]+)$/;
 

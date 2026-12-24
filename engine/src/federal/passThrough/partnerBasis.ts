@@ -148,6 +148,9 @@ export interface PartnerBasisFigures {
   rows: PartnerLossRow[];
 }
 
+/* Each box and each year's worksheet is rounded to a dollar: a few dollars between two of them are no difference. */
+export const BASIS_ROUNDING = 10;
+
 export type PartnerBasisOutcome =
   | { kind: "figured"; figures: PartnerBasisFigures }
   | { kind: "waiting"; factKeys: string[] }
@@ -247,16 +250,43 @@ export function partnerLiabilitiesOf(entity: PassThroughEntity): {
 }
 
 /*
+ * Line 3a for an interest that ended this year. "If you terminated your interest in
+ * the partnership during the tax year, item K1 should show the share that existed
+ * immediately before the total disposition"
+ * (irs-1065k1-inst-2025::sec::item-k1::b01), and many a K-1 prints the 0 after it.
+ * - Sold: the debts go to the buyer and count in the price
+ *   (usc-26-2025::sec::s752::d), so they are no distribution on line 9a. The share
+ *   just before the sale is the printed one, or with a printed 0 the one at the start.
+ * - Closed and paid out in money: no share is left, and all of it is a distribution
+ *   of money (usc-26-2025::sec::s752::b).
+ */
+function shareAtTheEnd(entity: PassThroughEntity, start: number, printed: number): number {
+  if (entity.holding?.disposedOfEntirely === true) return printed === 0 ? start : printed;
+  return interestEnded(entity) && !endsInLiquidation(entity) ? 0 : printed;
+}
+
+/*
  * Lines 3a and 3b; waiting when one end of the year is missing. A Form 1065
  * K-1 that prints neither end shows no share; a Schedule K-1 (Form 8865)
  * prints none, so it waits on the holding's answers.
  */
 function liabilitiesOf(entity: PassThroughEntity): { start: number; end: number } | "waiting" {
-  const { start, end } = partnerLiabilitiesOf(entity);
+  const printed = partnerLiabilitiesOf(entity);
   const printsNone = entity.form === "1065";
-  if (start === undefined && end === undefined && printsNone) return { start: 0, end: 0 };
-  if (start === undefined || end === undefined) return "waiting";
-  return { start: liabilityTotal(start), end: liabilityTotal(end) };
+  if (printed.start === undefined && printed.end === undefined && printsNone) {
+    return { start: 0, end: 0 };
+  }
+  if (printed.start === undefined || printed.end === undefined) return "waiting";
+  const start = liabilityTotal(printed.start);
+  return { start, end: shareAtTheEnd(entity, start, liabilityTotal(printed.end)) };
+}
+
+/* The partner's share of the debts on January 1 and at the end of the year or of the interest; undefined while one is missing. */
+export function partnerDebtsOf(
+  entity: PassThroughEntity,
+): { start: number; end: number } | undefined {
+  const debts = liabilitiesOf(entity);
+  return debts === "waiting" ? undefined : debts;
 }
 
 /* Line 4: each income item above 0 on its line, cents kept until the line (::line-4::b01). */
@@ -493,9 +523,15 @@ export function partnerBasisGaps(
   const { lines, rows } = figures;
   const gaps: string[] = [];
   const dateGain = distributionGain(entity);
-  if (lines.line11b > 0) {
+  /* A partnership that closed pays out the basis, give or take what the boxes round. */
+  const closed = entity.holding?.disposedOfEntirely === false && interestEnded(entity);
+  if (lines.line11b > (closed ? BASIS_ROUNDING : 0)) {
+    const withDebts =
+      lines.line3b > 0
+        ? ` The basis on January 1 must have your share of the partnership's debts that day in it, $${lines.line3b} (item K1): $${lines.line1 + lines.line3b} if the $${lines.line1} on file leaves it out.`
+        : "";
     gaps.push(
-      `${title}: distributions and a decrease in liabilities of $${lines.line10} are more than the partner's basis of $${lines.line7}; the $${lines.line11b} above basis is a gain (the Partner's Basis Worksheet line 11b), which the engine does not add from a K-1.`,
+      `${title}: distributions and a decrease in liabilities of $${lines.line10} are more than the partner's basis of $${lines.line7}; the $${lines.line11b} above basis is a gain (the Partner's Basis Worksheet line 11b), which the engine does not add from a K-1.${withDebts}`,
     );
   } else if (dateGain > 0) {
     gaps.push(
@@ -507,7 +543,8 @@ export function partnerBasisGaps(
       `${title}: nondeductible expenses above the partner's basis carry to next year (the Partner's Basis Worksheet line 12, column E), which is not modeled.`,
     );
   }
-  const heldBack = rows.some((row) => row.carriedOut > 0);
+  const lossAboveBasis = sum(...rows.map((row) => row.carriedOut));
+  const heldBack = lossAboveBasis > 0;
   if (heldBack && entity.items.some(isNoncashGift)) {
     gaps.push(
       `${title}: the partner's basis does not cover every deduction, and a noncash gift (box 20 code AH) counts against it only by the partnership's basis in the property (section 704(d)(3)), which is not modeled.`,
@@ -519,7 +556,7 @@ export function partnerBasisGaps(
     );
   }
   const liquidated = endsInLiquidation(entity);
-  if (heldBack && (entity.holding?.disposedOfEntirely === true || liquidated)) {
+  if (lossAboveBasis > BASIS_ROUNDING && (interestEnded(entity) || liquidated)) {
     gaps.push(
       `${title}: a loss above the partner's basis in the year the interest is disposed of is not modeled.`,
     );

@@ -5,10 +5,10 @@
  */
 
 import { disposedOfAllStock, disposedOfPart } from "../federal/passThrough/disposal.js";
-import { endsInLiquidation } from "../federal/passThrough/partnerBasis.js";
+import { endsInLiquidation, partnerDebtsOf } from "../federal/passThrough/partnerBasis.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
-import { formatDollars, roundDollars } from "../money.js";
+import { atLeast, formatDollars, roundDollars } from "../money.js";
 import {
   isPartner,
   isShareholder,
@@ -58,6 +58,50 @@ function mayBePaidLater({ entity, holding }: K1Case): boolean {
   );
 }
 
+/* "$8,000", or nothing for a K-1 with no debts, or one that does not print them. */
+const debtsAtSale = ({ entity }: K1Case) => partnerDebtsOf(entity)?.end ?? 0;
+
+/*
+ * The price and the basis count the partner's share of the debts, or both leave it
+ * out (saleBasis.ts): the owner's own sale has it in both, a broker's in none.
+ */
+function aboutTheSale(k1: K1Case): string {
+  const debts = debtsAtSale(k1);
+  const inBoth = `Count your share of the partnership's debts that the buyer took over${debts > 0 ? `, $${formatDollars(debts)} by item K1,` : ""} in what you were paid and in the basis.`;
+  const broker = `Its basis is what you paid, and your tax basis changes each year: the sales schedule that comes with the K-1, or last year's basis worksheet with this year's K-1, gives it.${debts > 0 ? " With a Form 1099-B, leave the debts out of the basis, because its price leaves them out." : ""}`;
+  return [
+    "About the sale: when did you buy the interest, when did you sell it, what were you paid, and what was your tax basis in it on the day of the sale? If you bought it at different times, give each purchase apart.",
+    ...(isPartner(k1) ? [inBoth] : []),
+    "Did a broker send you a Form 1099-B for the sale?",
+    ...(isPartner(k1) ? [broker] : []),
+  ].join(" ");
+}
+
+/* The debts of January 1 alone explain the difference: the basis of that day leaves them out, or the sale's has them once too often. */
+function debtsAtTheStart({ entity, holding }: K1Case): string {
+  const { sale = 0, basis = 0, startWithDebts = 0 } = saleBasisDifference(entity) ?? {};
+  const start = holding.partnershipBasisAtStart ?? 0;
+  const itHasThem =
+    basis < 0
+      ? "If it has them in it, the debts are more than your basis at the sale, and a CPA must figure the gain."
+      : `If it has them in it, the right basis for the sale is $${formatDollars(basis)}.`;
+  return `The sale is recorded with a tax basis of $${formatDollars(sale)}. Your basis on January 1 with this year's K-1 gives another amount, and the difference is your share of the partnership's debts on January 1, $${formatDollars(startWithDebts - start)} by item K1. Does the $${formatDollars(start)} that you gave for January 1 have those debts in it? If it leaves them out, as a sales schedule does, your basis that day was $${formatDollars(startWithDebts)}, and the sale is right. ${itHasThem}`;
+}
+
+function basesDiffer({ entity }: K1Case): boolean {
+  const difference = saleBasisDifference(entity);
+  return difference !== undefined && difference.startWithDebts === undefined;
+}
+
+function whichBasis({ entity }: K1Case): string {
+  const { sale = 0, basis = 0, debts = 0, countsDebts } = saleBasisDifference(entity) ?? {};
+  const share = `your $${formatDollars(debts)} share of the partnership's debts`;
+  const withDebts = countsDebts
+    ? ` That is with ${share}, which the price must have in it too.`
+    : ` That is without ${share}, because the broker's price leaves it out.`;
+  return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but your basis on January 1 with this year's K-1 gives $${formatDollars(atLeast(0, basis))}.${debts > 0 ? withDebts : ""} Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
+}
+
 /* Asked first: an interest that ended without a sale can be more than the return takes. */
 export const ENDED_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
@@ -86,20 +130,13 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
     "Were you paid the whole price in 2025, or does a part of it come later, such as a note, installments or an earn-out?",
     { always: true },
   ),
+  ofHolding(["gainOnDisposition", "dispositionSaleKeys"], saleUnknown, aboutTheSale),
   ofHolding(
-    ["gainOnDisposition", "dispositionSaleKeys"],
-    saleUnknown,
-    (k1) =>
-      `About the sale: when did you buy the interest, when did you sell it, what were you paid${isPartner(k1) ? " (with your share of the partnership's debts that you no longer owe)" : ""}, and what was your tax basis in it on the day of the sale? If you bought it at different times, give each purchase apart. Did a broker send you a Form 1099-B for the sale?${isPartner(k1) ? " Its basis is what you paid, and your tax basis changes each year: the sales schedule that comes with the K-1, or last year's basis worksheet with this year's K-1, gives it." : ""}`,
+    ["partnershipBasisAtStart", "dispositionSaleKeys"],
+    (k1) => saleBasisDifference(k1.entity)?.startWithDebts !== undefined,
+    debtsAtTheStart,
   ),
-  ofHolding(
-    ["dispositionSaleKeys"],
-    (k1) => saleBasisDifference(k1.entity) !== undefined,
-    (k1) => {
-      const { sale = 0, worksheet = 0 } = saleBasisDifference(k1.entity) ?? {};
-      return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but your basis on January 1 with this year's K-1 gives $${formatDollars(worksheet)}. Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
-    },
-  ),
+  ofHolding(["dispositionSaleKeys"], basesDiffer, whichBasis),
   ofHolding(
     ["partialDisposal"],
     (k1) => disposedOfPart(k1.entity) && k1.holding.partialDisposal === undefined,

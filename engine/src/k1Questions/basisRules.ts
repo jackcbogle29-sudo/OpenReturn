@@ -18,9 +18,10 @@ import {
   interestEnded,
   isPartnerLossItem,
   liabilitiesDecreased,
+  partnerDebtsOf,
 } from "../federal/passThrough/partnerBasis.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
-import { roundDollars, sum } from "../money.js";
+import { formatDollars, roundDollars, sum } from "../money.js";
 import {
   atRiskKeyOf,
   has,
@@ -53,6 +54,17 @@ function basisMatters(k1: K1Case): boolean {
 /* The basis at the start, or what was put in, can change a line: a partner's income alone may cover everything. */
 const startMatters = (k1: K1Case) =>
   basisMatters(k1) && !(isPartner(k1) && basisFromZero(k1.entity) !== undefined);
+
+/*
+ * The basis has the share of the debts in it (usc-26-2025::sec::s752::a), and the
+ * paper most owners have, a sales schedule or the capital account, leaves it out.
+ */
+function debtsInTheBasis({ entity }: K1Case): string {
+  const { start = 0 } = partnerDebtsOf(entity) ?? {};
+  if (start === 0) return "";
+  const debts = `$${formatDollars(start)}`;
+  return ` It counts your share of the partnership's debts, ${debts} on January 1 (item K1, Beginning). If your paper leaves the debts out, as a sales schedule does, say so and add the ${debts}.`;
+}
 
 const hasLoss = ({ entity }: K1Case) =>
   entity.items.some((item) => isLossOrDeduction(item.type, item.amount));
@@ -163,7 +175,8 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
     ["partnershipBasisAtStart"],
     (k1) => isPartner(k1) && k1.holding.partnershipBasisAtStart === undefined && startMatters(k1),
-    "What was your tax basis in this partnership on January 1, 2025? It is the last line (18) of the basis worksheet with last year's return. It is not the capital account in item L of the K-1. If you bought in during 2025, it is 0.",
+    (k1) =>
+      `What was your tax basis in this partnership on January 1, 2025? It is the last line (18) of the basis worksheet with last year's return. It is not the capital account in item L of the K-1.${debtsInTheBasis(k1)} If you bought in during 2025, it is 0.`,
   ),
   ofHolding(
     ["stockBasisAtStart"],

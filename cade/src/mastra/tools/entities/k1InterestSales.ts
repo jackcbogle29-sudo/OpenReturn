@@ -2,6 +2,7 @@ import { sum, termOfDates } from "@openreturn/engine";
 import {
   INHERITED,
   isPartnerK1,
+  K1_INTEREST_ACCOUNT,
   makeForm8949BoxDecisionKey,
   makeTradeFactKey,
   type Form8949Box,
@@ -20,7 +21,6 @@ import type { BrokerSale, InterestSale } from "./k1BasisSchema";
  * the owner's tax basis.
  */
 
-const ACCOUNT = "k1-interests";
 const TRADE_CATEGORY = "investment_income";
 /* More purchases of one interest than any real sale has. */
 const MOST_SALES = 40;
@@ -34,7 +34,7 @@ export interface SaleRow {
 
 const tradeIdOf = (entityId: string, index: number) => `k1-${entityId}-${index + 1}`;
 const saleKeyOf = (entityId: string, index: number) =>
-  makeTradeFactKey(ACCOUNT, tradeIdOf(entityId, index));
+  makeTradeFactKey(K1_INTEREST_ACCOUNT, tradeIdOf(entityId, index));
 
 /* Every key this tool can have given a sale of the interest. */
 export const saleKeysOf = (entityId: string): string[] =>
@@ -101,7 +101,7 @@ export function saleFactsOf(
   const kept = new Set([...rows.map(({ key }) => key), ...named]);
   const dropped = recorded.filter(
     ({ key, category }) =>
-      key.startsWith(makeTradeFactKey(ACCOUNT, "")) &&
+      key.startsWith(makeTradeFactKey(K1_INTEREST_ACCOUNT, "")) &&
       category === TRADE_CATEGORY &&
       !kept.has(key),
   );

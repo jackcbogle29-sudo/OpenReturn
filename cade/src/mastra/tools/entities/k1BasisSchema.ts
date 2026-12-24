@@ -84,7 +84,9 @@ export const interestSale = z.object({
   proceeds: amount.describe(
     "What the owner was paid for it; for a partnership with the share of its debts the owner is free of",
   ),
-  costBasis: amount.describe("The owner's basis in it on the day of the sale"),
+  costBasis: amount.describe(
+    "The owner's basis in it on the day of the sale; for a partnership with the same share of the debts in it as the price",
+  ),
   shares: amount.optional().describe("S corporation: the number of shares, when known"),
 });
 export type InterestSale = z.infer<typeof interestSale>;
@@ -97,7 +99,7 @@ export const brokerSale = z.object({
       "The fact key of the recorded sale (account.<account>.trades.<trade>). Ingest the Form 1099-B first and copy the key; never make one up",
     ),
   taxBasis: amount.describe(
-    "The owner's tax basis in what this sale sold, on the day of the sale: a partnership's sales schedule gives it, after the adjustments of all the years. Not the 1099-B's basis, which is what the interest cost, unless the user or the schedule says that they are the same",
+    "The owner's tax basis in what this sale sold, on the day of the sale: a partnership's sales schedule gives it, after the adjustments of all the years. Not the 1099-B's basis, which is what the interest cost, unless the user or the schedule says that they are the same. Without the share of the partnership's debts, because the broker's price leaves it out",
   ),
 });
 export type BrokerSale = z.infer<typeof brokerSale>;

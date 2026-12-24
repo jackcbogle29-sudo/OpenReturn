@@ -15,6 +15,7 @@
  * limit outside Schedule E.
  */
 
+import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { isPartnerK1, isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
 import type { FilingStatus } from "../../values.js";
 import type { PassiveRentals } from "../8582/rentalRows.js";
@@ -24,8 +25,10 @@ import { basisItems, figureBasis, isPartIIIItem, withAmount, type BasisFigures }
 import type { OtherBusinessLosses } from "./excessBusinessLoss.js";
 import type { OtherPassiveActivities } from "./form8582Rows.js";
 import { hasCarriedBasisLoss, type PassThroughEntity, type PassThroughItem } from "./items.js";
+import { RENTAL_TYPES } from "./itemTypes.js";
 import { openFactsOf } from "./openFacts.js";
 import {
+  BASIS_ROUNDING,
   endsInLiquidation,
   figurePartnerBasis,
   interestEnded,
@@ -35,7 +38,7 @@ import {
   partnerBasisItems,
 } from "./partnerBasis.js";
 import { passiveLimit } from "./passive.js";
-import { BASIS_ROUNDING, saleBasisDifference } from "./saleBasis.js";
+import { saleBasisDifference, saleBasisGap } from "./saleBasis.js";
 import { passAll, perEntity, unsupportedFor } from "./stageHelpers.js";
 
 /* What a stage may read besides the items. */
@@ -136,7 +139,7 @@ function partnershipBasis(entity: PassThroughEntity, items: PassThroughItem[]): 
  * (the holding's disposedOfEntirely, irs-8582-inst-2025::sec::former-passive-activities::b02)
  * goes through the worksheet like any year, and so does a liquidating
  * distribution of property, whose basis Form 7217 figures (federal/7217), and a
- * partnership that closed and paid out in money (endedInMoney). A partial sale
+ * partnership that closed and paid out in money (hasPassiveLoss). A partial sale
  * (item J) and any other final K-1 are not modeled; they wait until the owner
  * has said whether the whole interest was sold.
  */
@@ -155,33 +158,35 @@ function partnershipEnded(entity: PassThroughEntity): StoppedOutcome | undefined
       "the interest decreased by a sale or exchange (item J): a partial sale needs the basis of the part sold and the gain on it, which are not modeled.",
     );
   }
-  if (endedInMoney(entity)) {
-    const basis = figurePartnerBasis(entity);
-    const left = basis.kind === "figured" ? basis.figures.lines.line18 : 0;
-    if (left <= BASIS_ROUNDING) return undefined;
+  const passiveLoss = hasPassiveLoss(entity);
+  if (passiveLoss === undefined) return { kind: "waiting", factKeys: [entity.holdingKey] };
+  if (passiveLoss) {
     return gap(
-      `the partnership ended, and $${left} of your basis is left after what it paid you: a loss on the interest (Form 8949), which the engine does not add from a K-1.`,
+      "a final K-1 with no disposition of the entire interest recorded (a liquidation or the end of the partnership), and a passive loss of this year or of an earlier one: no text here says whether the end of the partnership releases it, which is not modeled.",
     );
   }
+  const basis = figurePartnerBasis(entity);
+  const left = basis.kind === "figured" ? basis.figures.lines.line18 : 0;
+  if (left <= BASIS_ROUNDING) return undefined;
   return gap(
-    "a final K-1 with no disposition of the entire interest recorded (a liquidation or the end of the partnership) needs the basis at that point, which is not modeled.",
+    `the partnership ended, and $${left} of your basis is left after what it paid you: a loss on the interest (Form 8949), which the engine does not add from a K-1.`,
   );
 }
 
 /*
- * The interest ended with no sale (the holding says so), and what the partnership
- * paid is in box 19 code A: a gain is only what the money is above the basis, and a
- * loss is what the basis is above the money (usc-26-2025::sec::s731::a). So money
- * equal to the basis leaves nothing to report, and money above it is the
+ * A partnership that ended with no sale of the interest (the holding says so) paid in
+ * money, box 19 code A, and in debts that are gone: a gain is only what they are above
+ * the basis, and a loss is what the basis is above them (usc-26-2025::sec::s731::a). So
+ * money equal to the basis leaves nothing to report, and money above it is the
  * worksheet's line 11b (partnerBasisGaps). A passive loss, this year's or carried,
- * stops it: no text here says whether the end of the partnership releases it.
+ * stops it; the loss of a business that the owner works in does not. Undefined while
+ * a business has a loss and nobody has said whether the owner works in it.
  */
-function endedInMoney({ holding, items }: PassThroughEntity): boolean {
-  if (holding?.disposedOfEntirely !== false) return false;
-  const passiveLoss =
-    (holding.carriedLosses?.passive ?? 0) > 0 ||
-    items.some((item) => activityTypeOf(item) !== undefined && (item.amount ?? 0) < 0);
-  return !passiveLoss;
+function hasPassiveLoss({ holding, items }: PassThroughEntity): boolean | undefined {
+  if ((holding?.carriedLosses?.passive ?? 0) > 0) return true;
+  const losing = items.filter((item) => (item.amount ?? 0) < 0).map(activityTypeOf);
+  if (losing.some((type) => type !== undefined && RENTAL_TYPES.includes(type))) return true;
+  return losing.includes("ordinary_business_income") ? businessIsPassive(holding) : false;
 }
 
 /*
@@ -196,13 +201,19 @@ function endedInMoney({ holding, items }: PassThroughEntity): boolean {
  * or are lost when all of the stock is gone. The gain or loss on the sale is
  * a Form 8949 row from a trade fact, as for a partnership. A partner's basis
  * is the worksheet's (partnerBasis.ts). After a sale the K-1 waits while the
- * basis of the recorded sale is not the worksheet's (saleBasis.ts). A
+ * basis of the recorded sale is not the worksheet's, and is a gap when no basis on
+ * Form 8949 gives the gain (saleBasis.ts). A
  * beneficiary has no basis limit on a K-1 (Form 1041).
  */
 export const basisLimit: LimitStage = perEntity((entry) => {
+  const { entity } = entry;
   const outcome = basisOf(entry);
-  const differs = outcome.kind === "applied" && saleBasisDifference(entry.entity) !== undefined;
-  return differs ? { kind: "waiting", factKeys: [entry.entity.holdingKey] } : outcome;
+  if (outcome.kind !== "applied") return outcome;
+  const gap = saleBasisGap(entity);
+  if (gap !== undefined) return unsupportedFor(entity, [], gap);
+  return saleBasisDifference(entity) === undefined
+    ? outcome
+    : { kind: "waiting", factKeys: [entity.holdingKey] };
 });
 
 /*
