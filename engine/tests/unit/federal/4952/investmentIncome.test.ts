@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INVESTMENT_INTEREST_KEYS,
+  makeCaPassiveCarryoverKey,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeK1HoldingFactKey,
@@ -28,7 +29,7 @@ import { decisionRow } from "../../../helpers/fixtureBuilders.js";
 import { tcbCa005Scenario as base } from "../../../scenarios/tcb-ca-005/index.js";
 
 const categoryOf = (key: string) => {
-  if (key.startsWith("rental.")) return "rental";
+  if (key.startsWith("rental.") || key.startsWith("ca_passive.")) return "rental";
   if (key.startsWith("k1.")) return "k1";
   if (key.startsWith("dependent")) return "dependents";
   return "investment_income";
@@ -130,6 +131,7 @@ describe("a publicly traded partnership's net income is investment income", () =
         californiaScheduleEAdjustment: -1000,
         californiaInterestAdjustment: 0,
       },
+      [makeCaPassiveCarryoverKey(makePartnershipK1FactKey("saltgrass"))]: 0,
       [KEYS.expensePaid]: 30000,
     });
   const CA_LINE_4A = "form-3526.0.line.4a_gross_investment_income";
