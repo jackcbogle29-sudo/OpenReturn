@@ -37,6 +37,7 @@ describe("the rules find", () => {
       (it) => (it.taxpayer.dob = "02/31/1991"),
       /birth date of Devon/,
     ],
+    ["a number with no SSNs left", (it) => (it.number = 46), /the number is not 1 to 45/],
     ["a filer of eight", (it) => (it.taxpayer.dob = "08/14/2017"), /files a return at 8/],
     [
       "two dependents of one first name",
@@ -224,7 +225,50 @@ describe("the rules find", () => {
     change(year);
     return source("1095-a", "meadowfern", { thisYear: year });
   };
+  /* A servicer's year that begins with these balances of escrow and principal. */
+  const loan = (escrow: number, principal: number) => ({
+    ...{ box1: 9000, box2: principal, box3: "03/14/2019", box7SameAddress: true },
+    account: {
+      propertyTax: 0,
+      escrow: { beginning: escrow, deposits: 0, payments: [], ending: escrow },
+      principal: { beginning: principal, paid: 4000, ending: principal - 4000 },
+    },
+  });
   it.each<[string, () => Source, RegExp]>([
+    [
+      "a pension whose taxed part is not box 1 less what was paid in",
+      () =>
+        source("1099-r", "caprock-educators", {
+          thisYear: {
+            box1: 44_268,
+            box2a: 43_644,
+            box4: 0,
+            box5: 1900,
+            box7: "3",
+            box7IraSepSimple: false,
+          },
+        }),
+      /box 2a is 43644, but box 1 less what was taxed before \(box 5\) is 42368/,
+    ],
+    [
+      "a Form 1099-Q whose parts do not add up",
+      () =>
+        source("1099-q", "beacon-acre", {
+          thisYear: { box1: 9600, box2: 3139.2, box3: 5460.8, box5b: true },
+        }),
+      /box 1 is not box 2 plus box 3/,
+    ],
+    [
+      "an escrow account that begins with money from nowhere",
+      () =>
+        source(
+          "1098",
+          "winterbourne",
+          { lastYear: loan(500, 200_000), thisYear: loan(600, 196_000) },
+          { layout: "servicer" },
+        ),
+      /escrow begins 2025 with 600, and ended 2024 with 500/,
+    ],
     [
       "futures whose total is not that of their boxes",
       () => futures([900, 230.75, 0, 1130.75]),
@@ -293,6 +337,33 @@ describe("the rules find", () => {
       it.sources.push(source("care-statement", "pebblewick", { thisYear: got }));
     });
     expect(problems.join()).toMatch(/claim 5000 of child care, and the providers got 4180/);
+  });
+
+  it.each<[string, object, RegExp]>([
+    [
+      "form",
+      { grossReceipts: 60_000 },
+      /grossReceipts 60000, .* Forms 1099-nec have 61250 in box1/,
+    ],
+    ["payment by card", { grossReceipts: 61_250 }, /Forms 1099-k have 61800 in box1a/],
+  ])("a business that reports less than its %s", (_what, value, problem) => {
+    const problems = recipe((it) => {
+      const paid = { businessId: "studio", box1: 61_250 };
+      const byCard = { businessId: "studio", box1a: 61_800 };
+      it.sources.push(source("1099-nec", "norringham", { thisYear: paid }));
+      it.sources.push(source("1099-k", "swiftlark", { thisYear: byCard }));
+      it.answers.push(["self_employment", "business.studio", value]);
+    });
+    expect(problems.join("\n")).toMatch(problem);
+  });
+
+  it("royalties of a form that the answer leaves out", () => {
+    const problems = recipe((it) => {
+      const paid = { rentalPropertyId: "mockernut", box2: 25_361.66 };
+      it.sources.push(source("1099-misc", "brackenhall", { thisYear: paid }));
+      it.answers.push(["rental", "rental.property.mockernut", { royaltiesReceived: 23_361.66 }]);
+    });
+    expect(problems.join("\n")).toMatch(/royaltiesReceived 23361.66, .* have 25361.66 in box2/);
   });
 
   it("the phone of an issuer of its own", () => {

@@ -192,14 +192,22 @@ function saleProblems(value: object): string[] {
 }
 
 function retirementProblems(value: object, year: Year, family: Family, source: Source): string[] {
-  const { more = [], ...first } = value as { box7: string; more?: Array<{ box7: string }> };
+  type Printed = Boxes & { box7: string; box2b?: { taxableAmountNotDetermined?: boolean } };
+  const { more = [], ...first } = value as unknown as Printed & { more?: Printed[] };
   const { dob } = personOf(family, source);
   /* 59 and a half on some day of the year: a code may be of either side of it. */
   const turns = dayOf(dob);
   turns?.setUTCMonth(turns.getUTCMonth() + 6);
   const yearOf = (turns?.getUTCFullYear() ?? 0) + 59;
-  return [first, ...more].flatMap(({ box7 }) =>
+  return [first, ...more].flatMap(({ box1, box2a, box2b, box5, box6, box7 }) =>
     broken([
+      [
+        !box2a ||
+          !box5 ||
+          !!box2b?.taxableAmountNotDetermined ||
+          isNear(box2a, sum(box1) - sum(box5, box6)),
+        `box 2a is ${box2a}, but box 1 less what was taxed before (box 5) is ${sum(box1) - sum(box5, box6)}`,
+      ],
       [
         !box7.includes("7") || yearOf <= TAX_YEARS[year],
         `box 7 is ${box7} (a normal distribution) before the age of 59½`,
@@ -289,6 +297,12 @@ function ofItsForm(document: FamilyDocument, year: Year, family: Family): string
         ],
       ]);
     }
+    case "1099-q": {
+      const { box1 = 0, box2 = 0, box3 } = boxes;
+      return broken([
+        [box3 === undefined || isNear(box1, sum(box2, box3)), "box 1 is not box 2 plus box 3"],
+      ]);
+    }
     case "1099-g": {
       const of = Number((value as { box3?: string }).box3 ?? 0);
       return broken([
@@ -315,11 +329,19 @@ function ofItsForm(document: FamilyDocument, year: Year, family: Family): string
   }
 }
 
-/* One loan: the balance falls, and its first day stays. */
+/* One loan: the balance falls, its first day stays, and a servicer's accounts go on where they ended. */
 function mortgageProblems({ form, id, lastYear, thisYear }: Source): string[] {
   if (form !== "1098" || !lastYear || !thisYear) return [];
-  type Loan = { box2?: number; box3?: string };
+  type Account = Partial<Record<"escrow" | "principal", { beginning: number; ending: number }>>;
+  type Loan = { box2?: number; box3?: string; account?: Account };
   const [before, now] = [lastYear as Loan, thisYear as Loan];
+  const goesOn = (part: keyof Account): Rules[number] => {
+    const [ended, begins] = [before.account?.[part]?.ending, now.account?.[part]?.beginning];
+    return [
+      ended === undefined || begins === undefined || ended === begins,
+      `${id}-1098: ${part} begins 2025 with ${begins}, and ended 2024 with ${ended}`,
+    ];
+  };
   return broken([
     [
       before.box3 === now.box3,
@@ -329,6 +351,8 @@ function mortgageProblems({ form, id, lastYear, thisYear }: Source): string[] {
       (now.box2 ?? 0) <= (before.box2 ?? Infinity),
       `${id}-1098: the balance in box 2 grew from ${before.box2} to ${now.box2}`,
     ],
+    goesOn("escrow"),
+    goesOn("principal"),
   ]);
 }
 

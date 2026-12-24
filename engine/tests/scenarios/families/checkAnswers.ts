@@ -5,6 +5,7 @@ import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
 import { yearOverYearSlug } from "../../../src/yearOverYear/payerNames.js";
 import type { Family, FamilyScenario } from "./family.js";
 import { documentsOfBothYears } from "./familyDocuments.js";
+import type { FormType } from "./formTypeSpec.js";
 import { categoryOf, isKnownKey } from "./knownKeys.js";
 
 const isWordOrNumber = (value: unknown): boolean =>
@@ -80,6 +81,36 @@ function careProblems({ sources, answers }: Family): string[] {
   const claimed = amountIn("qualifying_person", "expensesPaid");
   if (claimed <= received) return [];
   return [`answers claim ${claimed} of child care, and the providers got ${received}`];
+}
+
+/*
+ * The forms tied to a business or a rental are copies of money that its answer holds: the
+ * return reads the answer alone, so nothing else sees a form with more on it. A payment by
+ * card can be on a Form 1099-K and on a Form 1099-NEC, so each kind is held by itself.
+ */
+const RECEIPTS: Array<[form: FormType, box: string, of: string, field: string]> = [
+  ["1099-nec", "box1", "business", "grossReceipts"],
+  ["1099-k", "box1a", "business", "grossReceipts"],
+  ["1099-misc", "box1", "rental.property", "rentsReceived"],
+  ["1099-misc", "box2", "rental.property", "royaltiesReceived"],
+];
+function receiptProblems({ sources, answers, answersWhenAsked = [] }: Family): string[] {
+  const told = new Map([...answers, ...answersWhenAsked].map(([, key, value]) => [key, value]));
+  return [...told].flatMap(([key, value]) =>
+    RECEIPTS.flatMap(([form, box, of, field]) => {
+      const onForms = sum(
+        ...sources
+          .filter((each) => each.form === form && each.thisYear && !each.options.unusual)
+          .map(({ thisYear }) => thisYear as Record<string, unknown>)
+          .filter((year) => key === `${of}.${String(year.businessId ?? year.rentalPropertyId)}`)
+          .map((year) => year[box] as number | undefined),
+      );
+      const received = (value as Record<string, number | undefined> | null)?.[field] ?? 0;
+      return onForms <= received
+        ? []
+        : [`${key} has ${field} ${received}, and its Forms ${form} have ${onForms} in ${box}`];
+    }),
+  );
 }
 
 const FAMILIES_OF_FORMS = [
@@ -190,5 +221,6 @@ export const typedProblems = (scenario: FamilyScenario): string[] => [
   ...answerProblems(scenario.family),
   ...carriedProblems(scenario.family),
   ...careProblems(scenario.family),
+  ...receiptProblems(scenario.family),
   ...lastYearCheckProblems(scenario),
 ];

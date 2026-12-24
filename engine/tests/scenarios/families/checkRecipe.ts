@@ -9,6 +9,8 @@ import type { FamilyScenario } from "./family.js";
 import { familyDocuments, type FamilyDocument } from "./familyDocuments.js";
 import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
 
+/* The family whose twenty SSNs end at 400-00-9999 (ssnOf in familyDocuments.ts). */
+const LAST_NUMBER = 45;
 const twoDigits = (number: number): string => String(number).padStart(2, "0");
 
 /* Every number that reads as an ID or a phone must be a made-up one of this family or an issuer. */
@@ -88,7 +90,9 @@ export function recipeProblems(scenario: FamilyScenario): string[] {
     /^\d{3}-555-01\d\d$/.test(family.phone) && !issuerPhones.includes(family.phone);
   return [
     ...(isOwnPhone ? [] : ["the phone is not 555-01xx, or it is an issuer's"]),
-    ...(family.number >= 1 && family.number <= 24 ? [] : ["the number is not 1 to 24"]),
+    ...(family.number >= 1 && family.number <= LAST_NUMBER
+      ? []
+      : [`the number is not 1 to ${LAST_NUMBER}`]),
     ...files
       .filter((file, index) => files.indexOf(file) < index)
       .map((file) => `two sources make ${file}: give one of them an id`),

@@ -1,6 +1,7 @@
 /* The checks of a family find a wrong recipe: each case breaks tillbrook in one place. */
 
 import { describe, expect, it } from "vitest";
+import { ana } from "../helpers/changedFamily.js";
 import { drawDocument } from "../scenarios/documents/layout.js";
 import { lastYearProblems } from "../scenarios/families/checkLastYear.js";
 import { documentProblems, recipeProblems } from "../scenarios/families/checkRecipe.js";
@@ -133,6 +134,22 @@ describe("the checks of last year's return", () => {
       "a child credit paid out with no child",
       (family) => (lines(family).line28 = 1700),
       /line 28 is 1700, but 0 under 17 give 0/,
+    ],
+    [
+      "a child credit of $2,000 for a child of 17",
+      (family) => {
+        family.dependents = [{ ...ana, dob: "02/11/2007" }];
+        Object.assign(lines(family), { line19: 2000, line22: 3652, line24: 3652 });
+      },
+      /lines 19 and 28 are 2000, but 0 under 17 and 1 others give 500/,
+    ],
+    [
+      "a self-employment tax whose half is not deducted",
+      (family) => {
+        family.lastYear.schedule1 = { line15: 500, line26: 500 };
+        family.lastYear.schedule2 = { line4: 1200, line21: 1200 };
+      },
+      /Schedule 1 line 15 is 500, but half the self-employment tax .* is 600/,
     ],
     [
       "unemployment benefits that differ from the Form 1099-G",
