@@ -37,7 +37,7 @@ export type NextStep =
   | ({ step: "ask_anything_else" } & OpenDoorAsk)
   /** Ask each item's amounts: exact when the taxpayer knows it, rough when not. */
   | { step: "ask_amounts"; items: AmountAsk[] }
-  /** The comparison cannot be made: it needs the return's income and filing status, or Schedule A has a gap. */
+  /** The comparison cannot be made: the return still waits for an answer, or Schedule A has a gap. */
   | { step: "wait_for_return"; why: string }
   /** These rough amounts can change the result or go on an itemized return: get each document or exact amount. */
   | { step: "get_exact_amounts"; items: AmountAsk[] }
