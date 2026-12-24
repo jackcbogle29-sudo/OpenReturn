@@ -100,8 +100,10 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
   const { line34: refund, line37: owed } = lines;
   const isStated = refund !== undefined || owed !== undefined;
   if (isStated && Math.abs(sum(refund) - sum(owed) - before) >= RESULT_CHANGE) return [];
-  const inWords = (amount: number) =>
-    amount < 0 ? `${dollars(-amount)} owed` : `a refund of ${dollars(amount)}`;
+  const inWords = (amount: number) => {
+    if (amount === 0) return "nothing owed";
+    return amount < 0 ? `${dollars(-amount)} owed` : `a refund of ${dollars(amount)}`;
+  };
   const moved = [["total tax", tax, newTax] as const, ...paid]
     .filter(([, was, is]) => was !== is)
     .map(([name, was, is]) => `${name} ${is > was ? "up" : "down"} ${dollars(Math.abs(is - was))}`);

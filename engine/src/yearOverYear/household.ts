@@ -86,7 +86,7 @@ export function anotherPersons({ form1040, year }: LastYear, now: ThisYear): Cha
     `The ${year} return on file is for ${[firstName, lastName].filter(Boolean).join(" ")}` +
     (isNamesake
       ? ", with a Social Security number that is not yours. Is the return yours, or a relative's of the same name?"
-      : ": neither the name nor the number is yours. Is it the right file?");
+      : ", who is not on this one. Is it the right file?");
   return changeOf(ANOTHER_PERSON_ITEM_ID, ask, { when: "now", rank: RANK.first });
 }
 

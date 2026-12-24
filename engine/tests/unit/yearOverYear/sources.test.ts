@@ -379,15 +379,36 @@ describe("a page that prints no name or address", () => {
   });
 
   it("tells two oil leases apart, which have no house number", () => {
-    const rentals = ["Ranger Flat Unit, Albany, TX 76430", "Tullis Draw Lease, Rankin, TX 79778"];
+    const rentals = ["Ranger Flat Unit", "Tullis Draw Lease, Rankin, TX 79778"];
     const last = {
       entityCarryovers: {
         rentals: rentals.map((address) => ({ description: "Royalty", address })),
       },
     };
-    expect(asked({ last, facts: [rental("Tullis Draw Lease")] })).toEqual([
-      "form.rental.ranger-flat",
+    const { questions } = check({ last, facts: [rental("Tullis Draw Lease")] });
+    expect(questions.map(({ ids }) => ids)).toEqual([["form.rental.ranger-flat"]]);
+    expect(questions[0]!.ask).toContain("had the property Ranger Flat Unit, and");
+  });
+
+  it("takes a sale for the rental that it names, or for a building before a lease", () => {
+    const addresses = ["Tullis Draw Lease", "12 Oak St, Fresno, CA 93701", "9 Elm Ave"];
+    const last = {
+      entityCarryovers: { rentals: addresses.map((address) => ({ description: "", address })) },
+    };
+    const sale = (id: string, description?: string): [string, string, unknown] => [
+      "other",
+      `business_property_sale.${id}`,
+      { kind: "section_1250", description },
+    ];
+    const askedAfter = (...facts: TwoYears["facts"] & object) => asked({ last, facts });
+    expect(askedAfter(sale("a", "9 Elm Avenue, Fresno"))).toEqual([
+      "form.rental.tullis-draw-lease",
+      "form.rental.12-oak-street",
     ]);
+    expect(askedAfter(sale("a", "Rental house"), sale("b", "12 Oak Street"))).toEqual([
+      "form.rental.tullis-draw-lease",
+    ]);
+    expect(askedAfter(sale("a"), sale("b"), sale("c"))).toEqual([]);
   });
 
   /* Most sole proprietors have no business name: line C is blank, and line A says what they do. */
