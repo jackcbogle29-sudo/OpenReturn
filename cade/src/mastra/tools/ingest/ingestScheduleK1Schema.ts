@@ -11,6 +11,7 @@ import type {
   TrustK1FactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
+import { correctsField } from "./recordDocument";
 
 /*
  * The input schema of ingest-schedule-k1: the parts of a Schedule K-1 as
@@ -221,7 +222,7 @@ export const ingestScheduleK1Input = z.object({
     .string()
     .optional()
     .describe(
-      "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the same id to correct this K-1 and to record-k1-holding.",
+      "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the same id to correct this K-1 (with corrects: true) and to record-k1-holding.",
     ),
   entityName: z.string().describe("Part I: the entity's name as printed"),
   entityEin: z.string().describe("Part I item A: the entity's EIN"),
@@ -251,6 +252,7 @@ export const ingestScheduleK1Input = z.object({
     .optional()
     .describe("Form 8865 only: Part I item A2, Part II items E to G, box 16"),
   trust: z.object(trust).optional().describe("Form 1041 only: Part I item E, estate or trust"),
+  ...correctsField,
   sourceNote: z.string().optional(),
 });
 

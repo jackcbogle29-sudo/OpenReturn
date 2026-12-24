@@ -6,7 +6,16 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { slugify, type IngestCtx } from "./ingestShared";
+import {
+  correctsField,
+  formIdField,
+  noteField,
+  ownerFirst,
+  ownersKeyOf,
+  recordDocument,
+  withFormId,
+} from "./recordDocument";
 
 /*
  * One fact per form: the lender's name, then the borrower on a joint return, so
@@ -37,9 +46,11 @@ export const ingest1098E = createTool({
       .describe(
         "Checked: box 1 does not include loan origination fees and/or capitalized interest for loans made before September 1, 2004",
       ),
+    ...formIdField,
+    ...correctsField,
     sourceNote: z.string().default("Form 1098-E ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -54,8 +65,15 @@ export const ingest1098E = createTool({
       box1: input.box1,
       box2: input.box2,
     };
-    const factKey = makeStudentLoanInterestFactKey(studentLoanSlug(input.lenderName, input.owner));
-    await recordIngestFact(ctx, "education", factKey, value);
-    return { factKey };
+    const keyOf = (id: string) => makeStudentLoanInterestFactKey(withFormId(id, input.formId));
+    const ids = ownerFirst(input.owner).map((owner) => studentLoanSlug(input.lenderName, owner));
+    const factKey = await ownersKeyOf(ctx, ids.map(keyOf), value);
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1098-E from ${input.lenderName}`,
+      facts: [{ category: "education", key: factKey, value }],
+      ifAnother: "set owner when it is the spouse's, or call again with a new formId",
+      corrects: input.corrects,
+    });
+    return { factKey, note };
   },
 });

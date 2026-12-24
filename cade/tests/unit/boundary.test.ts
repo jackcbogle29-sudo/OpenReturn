@@ -1,6 +1,7 @@
 /*
  * Cade reaches Canon over MCP only (src/mastra/canon/client.ts).
- * It never imports Canon's code or opens the corpus.
+ * It never imports Canon's code or opens the corpus. Its tools and skills use
+ * no Node module: the desktop app runs them in a web view.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -33,6 +34,15 @@ describe("cade boundary", () => {
 
   it.each(FORBIDDEN)("never imports $why", ({ pattern }) => {
     const offenders = files.filter((file) => pattern.test(readFileSync(file, "utf8")));
+    expect(offenders.map((offender) => relative(AGENT_ROOT, offender))).toEqual([]);
+  });
+
+  /* The desktop's build fails on one that desktop/cadeBundle.ts has no stand-in for. */
+  it("imports no Node module in a tool or a skill", () => {
+    const shared = ["tools", "skills", "deductions"].flatMap((dir) =>
+      sourceFiles(join(AGENT_ROOT, "src/mastra", dir)),
+    );
+    const offenders = shared.filter((file) => /from ["']node:/.test(readFileSync(file, "utf8")));
     expect(offenders.map((offender) => relative(AGENT_ROOT, offender))).toEqual([]);
   });
 });
