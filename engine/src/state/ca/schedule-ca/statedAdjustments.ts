@@ -84,9 +84,9 @@ export const treasuryPremiumAnswer = (inputs: ResolverInputs): Record<string, un
  * The line 2 column C answer, asked when a Form 1099-OID has tax-exempt
  * interest: California taxes the interest of another state's bonds
  * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03), and no box of
- * the form names the bond's state. 0 is an answer. An answer that ingest-1099-oid
- * took back (null) is asked again with no such form left: it may also count
- * interest from a Form 1099-INT.
+ * the form names the bond's state. 0 is an answer. An answer that was taken back
+ * (null), because a Form 1099-OID, 1099-INT or 1099-DIV changed the tax-exempt
+ * interest it counts, is asked again, also when no Form 1099-OID is on file.
  */
 export function exemptOidAnswer(inputs: ResolverInputs): Record<string, unknown> {
   const key = caScheduleCaAdditionKey("2b");
