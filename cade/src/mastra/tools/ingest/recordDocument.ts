@@ -106,7 +106,7 @@ async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promis
 }
 
 const sameAgain = (document: IngestedDocument): string =>
-  `Already recorded under ${document.facts[0].key} with the same values, so nothing was written. If it is another form with the same numbers, ${document.ifAnother}.`;
+  `Already recorded under ${document.facts[0].key} with the same values, so the return stays as it was. If it is another form with the same numbers, ${document.ifAnother}.`;
 
 const replacedForm = (document: IngestedDocument, recorded: TaxFactRow): string =>
   `Replaced the form recorded under ${recorded.key}. Different: ${differencesOf(document, recorded)}. If that was another form, record that one again with corrects: true, then this one under its own id, if the tool takes one.`;
@@ -117,23 +117,36 @@ const holds = (recorded: TaxFactRow[], fact: FactInput): boolean =>
       row.key === fact.key && row.category === fact.category && sameValue(row.value, fact.value),
   );
 
-/* The facts to write and what to tell Cade, or an error that says how to call again. */
+/* What to tell Cade about a form the return already has, or an error that says how to call again. */
 function planFor(
   document: IngestedDocument,
   recorded: TaxFactRow[],
-): { changed: FactInput[]; note?: string } {
+): { repeated: boolean; note?: string } {
   if (document.corrects && recorded.length === 0) throw nothingToCorrect(document);
   const changed = document.facts.filter((fact) => !holds(recorded, fact));
-  if (changed.length === 0) return { changed, note: sameAgain(document) };
+  if (changed.length === 0) return { repeated: true, note: sameAgain(document) };
   const replaced = recorded.find((row) =>
     changed.some((fact) => fact.key === row.key && !sameValue(row.value, fact.value)),
   );
-  if (replaced === undefined) return { changed };
+  if (replaced === undefined) return { repeated: false };
   if (!document.corrects) throw wouldReplace(document, replaced);
-  return { changed, note: replacedForm(document, replaced) };
+  return { repeated: false, note: replacedForm(document, replaced) };
 }
 
-/* Records the document with every fact of it, or throws with nothing written. */
+/* Of a form read again, the facts that still hold: a value stated since then stays. */
+async function stillHeld(ctx: IngestCtx, facts: FactInput[]): Promise<FactInput[]> {
+  if (facts.length === 0) return [];
+  const keys = facts.map((fact) => fact.key);
+  const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
+  return facts.filter((fact) => holds(recorded, fact));
+}
+
+/*
+ * Records the document with every fact of it, or throws with nothing written.
+ * A form the return already has is written again under its own key, and still
+ * counts once. The desktop removes a document with the rows that its reading
+ * wrote: a second copy of the form then keeps it on the return.
+ */
 export async function recordDocument(
   ctx: IngestCtx,
   document: IngestedDocument,
@@ -144,10 +157,10 @@ export async function recordDocument(
     if (!document.corrects && recorded.length > 0 && !holds(recorded, document.facts[0])) {
       await throwIfOnFile(ctx, document);
     }
-    const plan = planFor(document, recorded);
-    const alongside = plan.changed.length > 0 ? ((await document.alongside?.()) ?? []) : [];
-    const rows = [...plan.changed, ...alongside].map((fact) => factRow(ctx, fact));
-    return { facts: rows, note: plan.note };
+    const { repeated, note } = planFor(document, recorded);
+    const given = (await document.alongside?.()) ?? [];
+    const alongside = repeated ? await stillHeld(ctx, given) : given;
+    return { facts: [...document.facts, ...alongside].map((fact) => factRow(ctx, fact)), note };
   });
   return { note, factsWritten: facts.length };
 }

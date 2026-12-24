@@ -407,16 +407,16 @@ describe("a second form with the first one's key", () => {
   });
 
   it.each(cases)(
-    "$tool: the same form again writes nothing and says so",
+    "$tool: the same form again changes nothing and says so",
     async ({ tool, form }) => {
       const filing = await newFiling();
       const first = await call(filing, tool, form);
-      const before = await rowsOf(filing);
+      const before = await factsOf(filing);
       const again = await call(filing, tool, form);
       expect(first.note).toBeUndefined();
       const { factsWritten: _, ...ids } = first;
       expect(again).toMatchObject({ ...ids, note: expect.stringMatching(/^Already recorded/) });
-      expect(await rowsOf(filing)).toEqual(before);
+      expect(await factsOf(filing)).toEqual(before);
     },
   );
 
