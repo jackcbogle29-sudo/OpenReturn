@@ -9,6 +9,7 @@ import {
   farmOwnerOf,
   farmsOnReturn,
   isW2FactKey,
+  nineDigitsOf,
   ownerOf,
   type ForeignEarnedIncomeFactValue,
   type SelfEmployedHealthPlanFact,
@@ -17,6 +18,7 @@ import {
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { w2Owner, type ResolverInputs } from "../../resolverInputs.js";
 import type { Form2555Filer } from "../2555/person.js";
+import { passThroughEntitiesOnReturn } from "../passThrough/items.js";
 import { netProfit } from "../schedule-c/lines.js";
 import { netFarmProfit } from "../schedule-f/lines.js";
 import type { ForeignExclusionSource, SelfEmployedHealthPlan } from "./filingInfo.js";
@@ -94,7 +96,10 @@ export function ownerLine5(ctx: PlanContext, owner: "taxpayer" | "spouse"): numb
   return sum(...profits.map((each) => atLeast(0, each)));
 }
 
-type Part = Pick<SelfEmployedHealthPlan, "owner" | "line4" | "line11" | "gap">;
+type Part = Pick<
+  SelfEmployedHealthPlan,
+  "owner" | "line4" | "line11" | "sCorporationK1Key" | "gap"
+>;
 
 /* Line 4 for a Schedule C business: line 31, whole dollars. */
 function businessPart(ctx: PlanContext, key: string): Part {
@@ -116,14 +121,34 @@ function farmPart(ctx: PlanContext, key: string): Part {
   return { owner, line4: roundDollars(result.amount) - crp };
 }
 
-/* Line 11 for an S corporation: the W-2's box 5. */
+/*
+ * The Schedule K-1 (Form 1120-S) of the corporation that issued the W-2: the
+ * same EIN, as Form 8839 finds a shareholder's employer (8839/sCorporation.ts).
+ * When both spouses hold the corporation, the plan owner's own K-1.
+ */
+function k1KeyOfEmployer(
+  ctx: PlanContext,
+  w2: W2FactValue,
+  owner: "taxpayer" | "spouse",
+): string | undefined {
+  const employer = nineDigitsOf(w2.employerEin);
+  if (employer === undefined) return undefined;
+  const k1s = passThroughEntitiesOnReturn(ctx.inputs.facts, ctx.joint).entities.filter(
+    (entity) => entity.form === "1120-S" && nineDigitsOf(entity.ein) === employer,
+  );
+  const own = k1s.find((entity) => (entity.holding?.owner ?? "taxpayer") === owner);
+  return (own ?? k1s[0])?.key;
+}
+
+/* Line 11 for an S corporation: the W-2's box 5; and its K-1. */
 function sCorporationPart(ctx: PlanContext, key: string): Part {
   const w2 = isW2FactKey(key) ? ctx.inputs.factByKey.get(key) : undefined;
   if (w2 === undefined) return { owner: "taxpayer", gap: GAPS.missingBusiness };
   const value = w2 as W2FactValue;
   const owner = w2Owner(ctx.inputs, value) ?? "taxpayer";
-  if (typeof value.box5 !== "number") return { owner, gap: GAPS.noBox5 };
-  return { owner, line11: roundDollars(value.box5) };
+  const sCorporationK1Key = k1KeyOfEmployer(ctx, value, owner);
+  if (typeof value.box5 !== "number") return { owner, sCorporationK1Key, gap: GAPS.noBox5 };
+  return { owner, sCorporationK1Key, line11: roundDollars(value.box5) };
 }
 
 function partOf(ctx: PlanContext, fact: SelfEmployedHealthPlanFact): Part {
@@ -204,6 +229,7 @@ export function planOf(ctx: PlanContext, fact: SelfEmployedHealthPlanFact): Self
     factKey: fact.key,
     kind: value.establishedUnder.kind,
     businessKey: value.establishedUnder.factKey,
+    sCorporationK1Key: part.sCorporationK1Key,
     owner: part.owner,
     premiums: {
       line1: roundDollars(sum(value.healthPremiums)),
