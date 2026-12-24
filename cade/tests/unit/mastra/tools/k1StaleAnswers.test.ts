@@ -11,6 +11,7 @@ import {
   caCaliforniaAmountKey,
   californiaBasisKeyOf,
   makeCaPteElectiveCreditFactKey,
+  makeOtherStateTaxFactKey,
   NET_INVESTMENT_INCOME_KEYS,
 } from "@openreturn/engine/facts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -229,6 +230,29 @@ describe("an answer that is a total over all K-1s", () => {
     const off = await answer(second.entityId, { notOnReturn: "My sister's K-1" });
     expect(off.askAgain).toEqual([COLUMN_E]);
     expect(valueOf(COLUMN_E)).toBeNull();
+  });
+
+  it("another state's tax waits for its amounts again, and the loss carried from last year leaves it", async () => {
+    const NEW_YORK = makeOtherStateTaxFactKey("ny");
+    const paid = {
+      state: "NY",
+      taxPaid: 900,
+      otherStateAdjustedGrossIncome: 15000,
+      items: [{ description: "Alder", californiaAmount: 15000, otherStateAmount: 15000 }],
+    };
+    const alder = await ingest(rental("Alder Rentals LP", "00-0001071", 15000));
+    state(NEW_YORK, paid);
+    state(FORM_592B, 5250, "estimated_payments");
+    const carriedLosses = { basis: { netRentalRealEstateLoss: 2000 } };
+    expect((await answer(alder.entityId, { carriedLosses })).askAgain).toBeUndefined();
+
+    const { askAgain } = await ingest(rental("Cedar Rentals LP", "00-0001072", 40000));
+    const amounts = ["taxPaid", "otherStateAdjustedGrossIncome", "items"];
+    expect(new Set(askAgain)).toEqual(
+      new Set([FORM_592B, ...amounts.map((field) => `${NEW_YORK}.${field}`)]),
+    );
+    expect(valueOf(NEW_YORK)).toEqual({ state: "NY" });
+    expect((await evaluated()).filingInfo.missingInputs?.["schedule-s"]).toEqual([NEW_YORK]);
   });
 
   it("the trusts' minimum tax line waits for a second trust with box 12A, not for one without", async () => {

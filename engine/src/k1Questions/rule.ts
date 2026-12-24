@@ -82,8 +82,8 @@ export type HeldK1 = Pick<K1Case, "entity" | "holding">;
  * a K-1 has other amounts for it than when it was given (outdated.ts).
  */
 export interface CountedAnswer {
-  /* The facts that hold it. */
-  keys: (k1: HeldK1) => string[];
+  /* The facts that hold it; `recorded` are the keys of the return's facts. */
+  keys: (k1: HeldK1, recorded: ReadonlyArray<string>) => string[];
   /* The fields of the fact that are the answer; the whole fact when absent. */
   fields?: ReadonlyArray<string>;
   /* What it counts of a K-1, in one order; empty: nothing, so that K-1 cannot reach it. */

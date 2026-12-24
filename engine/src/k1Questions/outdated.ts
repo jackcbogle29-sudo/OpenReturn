@@ -6,14 +6,18 @@
  * answer is taken back and its question comes again. Any other answer stays.
  */
 
-import { caScheduleCaAdditionKey } from "../facts/index.js";
+import {
+  caScheduleCaAdditionKey,
+  isOtherStateTaxFactKey,
+  type OtherStateTaxFactValue,
+} from "../facts/index.js";
 import { passThroughEntitiesOnReturn } from "../federal/passThrough/items.js";
 import {
   CALIFORNIA_AMT_RULES,
   CALIFORNIA_K1_ANSWERS,
   CALIFORNIA_SALE_BASIS_RULE,
 } from "./californiaRules.js";
-import { RETURN_RULES } from "./returnRules.js";
+import { businessIncome, RETURN_RULES } from "./returnRules.js";
 import { itemsOfType, type CountedAnswer, type HeldK1 } from "./rule.js";
 
 /*
@@ -26,9 +30,25 @@ const TAX_EXEMPT_INTEREST: CountedAnswer = {
   counts: itemsOfType("tax_exempt_interest"),
 };
 
+/*
+ * One fact for each other state, over every K-1 with income there. What a K-1 can
+ * have changed in it goes; with the state alone, Schedule S waits for the amounts.
+ */
+const OTHER_STATE_AMOUNTS = [
+  "items",
+  "taxPaid",
+  "otherStateAdjustedGrossIncome",
+] as const satisfies ReadonlyArray<keyof OtherStateTaxFactValue>;
+const OTHER_STATE_TAX: CountedAnswer = {
+  keys: (_k1, recorded) => recorded.filter(isOtherStateTaxFactKey),
+  fields: OTHER_STATE_AMOUNTS,
+  counts: businessIncome,
+};
+
 const ANSWERS: ReadonlyArray<CountedAnswer> = [
   ...CALIFORNIA_K1_ANSWERS,
   TAX_EXEMPT_INTEREST,
+  OTHER_STATE_TAX,
   ...[...RETURN_RULES, CALIFORNIA_SALE_BASIS_RULE, ...CALIFORNIA_AMT_RULES].flatMap(
     ({ counted }) => counted ?? [],
   ),
@@ -46,12 +66,13 @@ export interface TakenBackK1Answer {
   answers: string[];
 }
 
+/* By holding: a K-1 that was read as the wrong form keeps it under the right one. */
 const k1sIn = (facts: Facts, joint: boolean): Map<string, HeldK1> =>
   new Map(
     passThroughEntitiesOnReturn(
       facts.filter(({ value }) => value !== null),
       joint,
-    ).entities.map((entity) => [entity.key, { entity, holding: entity.holding ?? {} }]),
+    ).entities.map((entity) => [entity.holdingKey, { entity, holding: entity.holding ?? {} }]),
   );
 
 /* The facts that take back what `after` holds and a change from `before` made out of date. */
@@ -61,6 +82,7 @@ export function outdatedK1Answers(
   { joint }: { joint: boolean },
 ): TakenBackK1Answer[] {
   const [was, is] = [k1sIn(before, joint), k1sIn(after, joint)];
+  const recorded = after.map(({ key }) => key);
   /* By fact key: the fields that are out of date, or all of it. */
   const outdated = new Map<string, Set<string> | "all">();
   for (const key of new Set([...was.keys(), ...is.keys()])) {
@@ -68,7 +90,7 @@ export function outdatedK1Answers(
       const [old, now] = [was.get(key), is.get(key)];
       const counted = (k1: HeldK1 | undefined) => JSON.stringify(k1 ? answer.counts(k1) : []);
       if (counted(old) === counted(now)) continue;
-      for (const factKey of answer.keys((now ?? old)!)) {
+      for (const factKey of answer.keys((now ?? old)!, recorded)) {
         const fields = outdated.get(factKey) ?? new Set();
         if (answer.fields === undefined || fields === "all") outdated.set(factKey, "all");
         else outdated.set(factKey, new Set([...fields, ...answer.fields]));

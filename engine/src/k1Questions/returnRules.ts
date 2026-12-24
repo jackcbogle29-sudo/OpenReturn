@@ -39,6 +39,7 @@ import {
   isShareholder,
   isTrust,
   itemsOfType,
+  itemsOnRoute,
   listed,
   ofHolding,
   type Counts,
@@ -140,7 +141,7 @@ const soldOwnBusiness = (k1: HeldK1) =>
   worksInBusiness(k1) &&
   (k1.holding.disposedOfEntirely === true || k1.holding.partialDisposal !== undefined);
 const saleOfOwnBusiness: Counts = (k1) =>
-  soldOwnBusiness(k1) ? [k1.entity.key, k1.holding.gainOnDisposition] : [];
+  soldOwnBusiness(k1) ? [holdingKeyOf(k1), k1.holding.gainOnDisposition] : [];
 
 /* One answer for all such sales, so the question names each business. */
 const aboutSalesOfBusinesses = ({ onReturn }: K1Case) => {
@@ -158,12 +159,15 @@ const onLines =
 const mayBeOnA1099: Counts = (k1) =>
   isForeignPartnership(k1.entity) ? onLines(OVERLAP_ROUTES)(k1) : [];
 
-/* A business, a rental or a royalty of the K-1: what California's elective tax and withholding are on. */
-const businessIncome = onLines([...SCHEDULE_E_ROUTES, "form_4797_line_2"]);
+/*
+ * This year's income of the K-1 from a business, a rental or a royalty: what
+ * California's elective tax and withholding, and another state's tax, are on.
+ */
+export const businessIncome = itemsOnRoute(...SCHEDULE_E_ROUTES, "form_4797_line_2");
 
 /* California's estimated tax that a trust, an estate or an S corporation paid can go with any amount. */
 const paidByEntity: Counts = (k1) =>
-  isTrust(k1) || isShareholder(k1) ? [k1.entity.key, ...amountsOf(k1.entity.items)] : [];
+  isTrust(k1) || isShareholder(k1) ? [holdingKeyOf(k1), ...amountsOf(k1.entity.items)] : [];
 
 /* A net gain goes on to Schedule D, line 11; the rest is ordinary (4797/lines.ts). */
 const BUSINESS_PROPERTY: ReadonlyArray<Route> = [
@@ -367,7 +371,7 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofTotal(
     BUSINESS_INTEREST_LIMIT_KEY,
-    (k1) => (isTrust(k1) ? [] : [k1.entity.key]),
+    (k1) => (isTrust(k1) ? [] : [holdingKeyOf(k1)]),
     "Does the limit on business interest (section 163(j)) apply to every partnership and S corporation on your return itself? Its K-1 statement says so, or you can ask it. A small business is free of the limit.",
     {
       part: "passThroughsSubjectToLimit",
