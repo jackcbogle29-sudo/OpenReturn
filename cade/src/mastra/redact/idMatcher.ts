@@ -35,6 +35,7 @@ import {
   filenameAt,
   type Gap,
   isBlankNumber,
+  isSold,
   type Reading,
   ssaShapeValid,
   ssnFamilyKind,
@@ -191,6 +192,7 @@ function bareNine(candidate: Candidate, scene: Scene, seen: Seen): Id | undefine
   if (seen.labeledId) return said("ID");
   if (!own && !seen.named) {
     if (writtenAsAmount(src, start, end)) return undefined;
+    if (isSold(src, start, end)) return undefined;
     const other =
       otherFieldBefore(src.slice(Math.max(0, start - 48), start)) ||
       addressBefore(src, start) ||
