@@ -84,7 +84,7 @@ export function paymentConflicts(
     if (corrects) {
       return held.has(key)
         ? []
-        : `"${key}" holds nothing to correct. Use the key of the payment (list-tax-facts shows it), or leave out corrects for a new payment.`;
+        : `"${key}" holds nothing to correct. Payments on file: ${[...held.keys()].join(", ") || "none"}. Use the key of the payment, or leave out corrects for a new payment.`;
     }
     if (!before?.amount || !given.get(key)?.amount) return [];
     return `"${key}" already holds a payment of ${inWords(before)}. The same payment needs no second call. To correct it or add its day, call again with this key and corrects: true. Another payment, such as the spouse's, gets a key of its own.`;
@@ -93,7 +93,7 @@ export function paymentConflicts(
   if (counted.length > 1 && counted.some(([key]) => key === TOTAL_KEY)) {
     const keys = counted.map(([key]) => key).join(", ");
     conflicts.push(
-      `"${TOTAL_KEY}" is the year's total, so these would count twice: ${keys}. Keep the total or the payments in it: record 0 under each key to leave out, in the same call. A total that leaves some of them out, such as one spouse's, is one payment: give it another slug.`,
+      `"${TOTAL_KEY}" is the year's total, so these would count twice: ${keys}. Keep the total or the payments in it: record 0 under each key to leave out, in the same call or one before it. A total that leaves some of them out, such as one spouse's, is one payment: give it another slug.`,
     );
   }
   return conflicts;
