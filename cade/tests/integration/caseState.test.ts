@@ -59,8 +59,9 @@ describe("case-state pending lists", () => {
     expect(state.readyToFile).toBe(false);
   });
 
-  it("name the filing status when it is missing", () => {
+  it("name the filing status when it is missing, and the deduction choice that rests on it", () => {
     expect(caseStateFor(withoutFilingStatus).pendingDecisions).toEqual([
+      "decisions.itemize_vs_standard",
       "decisions.scope.filing_status",
     ]);
   });

@@ -23,11 +23,13 @@ import {
   isEstimatedTaxPaymentFactKey,
   makeEstimatedTaxPaymentFactKey,
   PRIOR_YEAR_RETURN_KEYS,
+  STATE_INCOME_TAX_KEYS,
   type PriorYearForm1040FactValue,
   type PriorYearForm540FactValue,
   type PriorYearScheduleDFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
+import { choiceStands, ITEMIZE_KEY } from "../../deductions/closing";
 
 /* False: no one is claimed. Cade's own fact, as deductions.life.<id> is: a person claimed has a dependent.<id>. */
 export const DEPENDENTS_CLAIMED_KEY = "dependents.claimed";
@@ -156,6 +158,15 @@ const QUESTIONS: readonly Question[] = [
   amount(CA_PAYMENT_KEYS.estimatedTax, california),
   carried(CA_PAYMENT_KEYS.priorYearOverpaymentApplied, california, PRIOR_YEAR_RETURN_KEYS.form540),
   amount(CA_PAYMENT_KEYS.extensionPayment, california),
+  {
+    /*
+     * Schedule A takes the state estimated tax by the day it was paid, not by its
+     * year (line 5a), so what Form 540 counts does not answer for it.
+     */
+    ...amount(STATE_INCOME_TAX_KEYS.estimatedPayments, federal),
+    asked: (on) => federal(on) && Number(on.facts.get(CA_PAYMENT_KEYS.estimatedTax)?.value) > 0,
+  },
+  { key: ITEMIZE_KEY, asked: federal, answered: ({ scenario }) => choiceStands(scenario) },
 ];
 
 export const EVERY_RETURN_KEYS = QUESTIONS.map(({ key }) => key);
@@ -193,7 +204,22 @@ export function returnPendingInputs(scenario: EvaluatedScenario): PendingInputs 
       carriedOver: new Set(derivedFacts.map(({ key }) => key)),
     },
   };
-  const open = QUESTIONS.filter((each) => each.asked(on) && !each.answered(on));
-  const pendingFacts = new Set([...pending.pendingFacts, ...open.map(({ key }) => key)]);
-  return { ...pending, pendingFacts: [...pendingFacts].sort() };
+  const questions = QUESTIONS.filter((each) => each.asked(on) && !each.answered(on));
+  /* A deduction with one amount stated and another missing (a Form 1098 without its loan balance) could be the larger one. */
+  const deductions = scenario.deductions.items.filter(
+    ({ status }) => federal(on) && status === "open",
+  );
+  const open = [
+    ...questions.map(({ key }) => key),
+    ...deductions.flatMap(({ missing }) => missing),
+  ];
+  const withOpen = (keys: string[], decisions: boolean) => {
+    const added = open.filter((key) => key.startsWith("decisions.") === decisions);
+    return [...new Set([...keys, ...added])].sort();
+  };
+  return {
+    ...pending,
+    pendingDecisions: withOpen(pending.pendingDecisions, true),
+    pendingFacts: withOpen(pending.pendingFacts, false),
+  };
 }

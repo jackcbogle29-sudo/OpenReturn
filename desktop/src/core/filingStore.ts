@@ -11,6 +11,7 @@ import {
   NO_CALIFORNIA_PAYMENTS,
   NO_FEDERAL_PAYMENTS,
   NO_PERSONAL,
+  TAKES_STANDARD,
 } from "../../../cade/tests/integration/everyReturnFixtures";
 import type { AIDecisionRow, TaxFactRow } from "../../../engine/src/facts/rows";
 import { alexScenario } from "../../../engine/tests/scenarios/alex/index";
@@ -261,7 +262,8 @@ export class FilingStore {
         sourceNote: fact.sourceNote ?? "Sample W-2 / intake fact",
       });
     }
-    for (const decision of alexScenario.decisions) {
+    const takesStandard = { ...alexScenario.decisions[0]!, ...TAKES_STANDARD };
+    for (const decision of [...alexScenario.decisions, takesStandard]) {
       await this.recordDecision(filing.id, filing.taxYear, {
         decisionKey: decision.decisionKey,
         decision: decision.decision,

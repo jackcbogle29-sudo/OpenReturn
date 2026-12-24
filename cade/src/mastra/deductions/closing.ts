@@ -127,10 +127,57 @@ function recorded(scenario: EvaluatedScenario, decisionKey: string): unknown {
   return scenario.decisions.find((decision) => decision.decisionKey === decisionKey)?.decision;
 }
 
+type Choice = "itemized" | "standard";
+
+const scheduleAFiles = (scenario: EvaluatedScenario): boolean => {
+  const mustFile = scenario.forms.get("schedule-a")?.mustFile;
+  return mustFile?.ok === true && mustFile.value;
+};
+
+/*
+ * The totals a choice gives up: the larger federal one when it takes the smaller,
+ * and California's itemized one when Schedule A, which it starts from, does not file.
+ */
+function givenUp(scenario: EvaluatedScenario, choice: Choice): number[] {
+  const { federal, ca } = scenario.deductions.comparison ?? {};
+  const larger = federal && Math.max(federal.itemized, federal.standard);
+  return [
+    ...(larger !== undefined && federal![choice] < larger ? [larger] : []),
+    ...(itemizes(ca) && !scheduleAFiles(scenario) ? [ca!.itemized] : []),
+  ].map(Math.round);
+}
+
+/*
+ * The recorded choice stands while it gives nothing up on the amounts so far. A
+ * taxpayer can still keep the smaller deduction: the decision's
+ * dissentingConsiderations then name each total it gives up, so another amount
+ * asks again. With no comparison (a gap on Schedule A) they say why there is none.
+ */
+export function choiceStands(scenario: EvaluatedScenario): boolean {
+  const row = scenario.decisions.find(({ decisionKey }) => decisionKey === ITEMIZE_KEY);
+  if (row?.decision !== "itemized" && row?.decision !== "standard") return false;
+  const told = (row.dissentingConsiderations ?? "").replaceAll(",", "");
+  if (!scenario.deductions.comparison?.federal) return told !== "";
+  return givenUp(scenario, row.decision).every((total) => told.includes(String(total)));
+}
+
+/* The smaller deduction the taxpayer keeps on purpose, and what it gives up. */
+interface KeptSmaller {
+  choice: Choice;
+  totals: number[];
+}
+
+function keptSmaller(scenario: EvaluatedScenario): KeptSmaller | undefined {
+  if (!choiceStands(scenario)) return undefined;
+  const choice = recorded(scenario, ITEMIZE_KEY) as Choice;
+  const totals = givenUp(scenario, choice);
+  return totals.length > 0 ? { choice, totals } : undefined;
+}
+
 /* Schedule A files when either return itemizes: the California return starts from it. */
 function scheduleADecision(
   scenario: EvaluatedScenario,
-  itemizeValue: "itemized" | "standard",
+  itemizeValue: Choice,
   required: boolean,
 ): { decision: boolean; rationale: string } | undefined {
   // The engine files Schedule A for an itemized federal return, whatever is recorded.
@@ -161,16 +208,25 @@ function confidenceOf(scenario: EvaluatedScenario) {
   };
 }
 
+/* The sentence for a smaller deduction the taxpayer keeps. */
+function keptSentence({ choice, totals }: KeptSmaller): string {
+  const kept = choice === "standard" ? "the standard deduction" : "your itemized deductions";
+  return `You keep ${kept}, as you asked, although it gives up a larger deduction: ${totals.map(dollars).join(" and ")}. To change that, say so in the return's conversation.`;
+}
+
 /* Undefined until the engine can compare the federal return. */
 export function planClosing(scenario: EvaluatedScenario): ClosingPlan | undefined {
   const { comparison, items } = scenario.deductions;
   const federal = comparison?.federal;
   if (!federal) return undefined;
-  const either = itemizes(federal) || itemizes(comparison?.ca);
+  const kept = keptSmaller(scenario);
+  const either = kept
+    ? kept.choice === "itemized" || scheduleAFiles(scenario)
+    : itemizes(federal) || itemizes(comparison?.ca);
   const records = either ? recordsOf(scenario) : [];
   const summary = [
     "Deductions are done.",
-    resultSentence(federal, comparison?.ca),
+    kept ? keptSentence(kept) : resultSentence(federal, comparison?.ca),
     recordsSentence(records.length),
     ...caveats(items),
   ]
@@ -193,5 +249,5 @@ export function planClosing(scenario: EvaluatedScenario): ClosingPlan | undefine
     ...(scheduleA ? [{ decisionKey: SCHEDULE_A_KEY, ...scheduleA, ...shared }] : []),
   ];
   const dismissRequests = items.every((item) => item.status !== "assumed");
-  return { summary, records, decisions, dismissRequests };
+  return { summary, records, decisions: kept ? [] : decisions, dismissRequests };
 }

@@ -26,7 +26,7 @@ const steps = `## What each step means
 - **wait_for_return**: the comparison cannot be made yet. Say in one plain sentence what \`why\` says it needs, tell the taxpayer to settle that in the main conversation and come back, and stop.
 - **get_exact_amounts**: a rough amount can change the result, or goes on a return that itemizes. For each item listed, ask for the document or the exact amount. A Form 1098 goes through \`ingest-1098\`. Record any other exact amount with \`record-tax-facts\`; the source note says how the taxpayer knows it (a receipt, a bank statement, the charity's letter).
 - **close**: call \`close-deductions\`, then give the taxpayer its \`summary\` word for word. Say that the listed records stay with the taxpayer for the CPA; nothing is attached to the return.
-- **closed**: the decision is recorded. Give the summary again when asked (\`close-deductions\` returns it and writes nothing), and answer questions.`;
+- **closed**: the decision is recorded. Give the summary again when asked (\`close-deductions\` returns it and writes nothing), and answer questions. A smaller deduction the taxpayer chose to keep is changed in the main conversation.`;
 
 const rules = `## Rules
 

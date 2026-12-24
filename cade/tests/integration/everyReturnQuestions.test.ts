@@ -13,6 +13,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { LIFE_QUESTION_IDS } from "../../src/mastra/deductions/lifeQuestions";
 import type { CadeRequestContext } from "../../src/mastra/server/requestContext";
 import {
   EVERY_NONE,
@@ -28,6 +29,7 @@ const dir = mkdtempSync(path.join(tmpdir(), "openreturn-every-return-test-"));
 process.env.APP_DB_PATH = path.join(dir, "app.db");
 process.env.MASTRA_DB_PATH = path.join(dir, "mastra.db");
 process.env.DOCUMENTS_PATH = path.join(dir, "documents");
+process.env.DECISION_REVIEW = "off";
 
 /* The blank forms from sources/: the runtime copy is made at build time. */
 const SOURCES = path.resolve(__dirname, "../../../sources");
@@ -39,11 +41,15 @@ vi.mock("../../src/mastra/formAssets", () => ({
 const filings = await import("../../src/mastra/db/filings");
 const { recordFacts } = await import("../../src/mastra/db/taxFacts");
 const { recordDecision } = await import("../../src/mastra/db/aiDecisions");
+const { recordAIDecision } = await import("../../src/mastra/tools/core/aiDecisions");
 const { getCaseState } = await import("../../src/mastra/tools/core/caseState");
 const { generateTaxDocuments } = await import("../../src/mastra/tools/core/generateTaxDocuments");
 const { recordTaxFacts } = await import("../../src/mastra/tools/core/taxFacts");
+const { answerLifeQuestions, closeDeductions, recordNamedExpenses } =
+  await import("../../src/mastra/tools/deductions/deductions");
 const { recordDependent } = await import("../../src/mastra/tools/entities/recordDependent");
 
+const ITEMIZE = "decisions.itemize_vs_standard";
 const YEAR = 2025;
 const JOINT = "married_filing_jointly";
 const alex = await loadScenario("alex");
@@ -93,21 +99,41 @@ async function savedReturn({ facts, decisions }: Pick<Scenario, "facts" | "decis
       await call(recordTaxFacts, { year: YEAR, facts: batch });
     }
   };
+  const decide = (
+    decision: string | boolean,
+    dissentingConsiderations?: string,
+    decisionKey = ITEMIZE,
+  ) =>
+    call(recordAIDecision, {
+      year: YEAR,
+      decisionKey,
+      decision,
+      rationale: "The taxpayer said so.",
+      supportingFactKeys: [],
+      confidence: "high",
+      dissentingConsiderations,
+      sourceNote: "verbal",
+    });
   const state = () => call(getCaseState, { year: YEAR });
   const pending = async () => {
     const { pendingDecisions, pendingFacts } = await state();
     return [...pendingDecisions, ...pendingFacts];
   };
   const generate = () => call(generateTaxDocuments, { year: YEAR });
-  return { call, record, save, state, pending, generate };
+  return { call, record, save, decide, state, pending, generate };
 }
+
+const without = (scenario: Scenario, ...keys: string[]) => ({
+  facts: scenario.facts,
+  decisions: scenario.decisions.filter(({ decisionKey }) => !keys.includes(decisionKey)),
+});
 
 describe("a finished return that never got the questions", () => {
   it("is not ready, says what to ask, and makes no forms", async () => {
-    const saved = await savedReturn(alex);
+    const saved = await savedReturn(without(alex, ITEMIZE));
     const open = {
       readyToFile: false,
-      pendingDecisions: [],
+      pendingDecisions: [ITEMIZE],
       pendingFacts: keysOf([...NO_PERSONAL, ...NO_FEDERAL_PAYMENTS, ...NO_CALIFORNIA_PAYMENTS]),
     };
     expect(await saved.state()).toMatchObject({ ...open, money: null });
@@ -116,8 +142,9 @@ describe("a finished return that never got the questions", () => {
   });
 
   it("is ready after one round of no, with the numbers and the forms it had", async () => {
-    const saved = await savedReturn(alex);
+    const saved = await savedReturn(without(alex, ITEMIZE));
     await saved.record(...NO_PERSONAL, ...NO_FEDERAL_PAYMENTS, ...NO_CALIFORNIA_PAYMENTS);
+    await saved.decide("standard");
     expect(await saved.state()).toMatchObject({
       readyToFile: true,
       money: { federalRefund: 585, stateOwed: 3 },
@@ -240,9 +267,9 @@ describe("last year's return on file", () => {
     const saved = await savedReturn(alex);
     await saved.save([form1040({ line7: -3_000, line15: 75_000 })]);
     await saved.record(...EVERY_NONE);
-    expect(await saved.pending()).toEqual([]);
+    expect((await saved.state()).pendingFacts).toEqual([]);
     await saved.save([scheduleD]);
-    expect(await saved.pending()).toEqual([CAPITAL_LOSS_CARRYOVER_KEYS.longTerm]);
+    expect((await saved.state()).pendingFacts).toEqual([CAPITAL_LOSS_CARRYOVER_KEYS.longTerm]);
   });
 
   const SEPARATE = "married_filing_separately";
@@ -272,7 +299,7 @@ describe("last year's return on file", () => {
     const saved = await savedReturn(alex);
     await saved.record(...EVERY_NONE);
     await saved.save([form1040({ line11: 90_000, line36: 400 }, { returnYear: 2023 })]);
-    expect(await saved.pending()).toEqual([]);
+    expect((await saved.state()).pendingFacts).toEqual([]);
   });
 
   it("does not answer for a 2024 loss whose Schedule D was not read", async () => {
@@ -282,5 +309,169 @@ describe("last year's return on file", () => {
     await saved.save([scheduleD]);
     const open = await saved.pending();
     for (const key of CARRYOVERS) expect(open).not.toContain(key);
+  });
+});
+
+describe("the choice to itemize", () => {
+  const PROPERTY_TAX = {
+    category: "state_local_tax",
+    key: "state_local_tax.real_estate",
+    value: 20_000,
+  };
+  const answered = async (base = without(alex, ITEMIZE)) => {
+    const saved = await savedReturn(base);
+    await saved.record(...EVERY_NONE);
+    return saved;
+  };
+
+  it("opens again when amounts arrive that beat the standard deduction", async () => {
+    const saved = await answered();
+    await saved.decide("standard");
+    expect((await saved.state()).readyToFile).toBe(true);
+
+    await saved.record(PROPERTY_TAX);
+    expect(await saved.state()).toMatchObject({
+      readyToFile: false,
+      pendingDecisions: [ITEMIZE],
+      deductions: { federal: { itemized: 24_035, standard: 15_750 } },
+    });
+    await saved.decide("itemized");
+    expect((await saved.state()).pendingDecisions).toEqual([]);
+  });
+
+  it("is the taxpayer's: the smaller deduction stands once the record says what it gives up", async () => {
+    const saved = await answered();
+    await saved.record(PROPERTY_TAX);
+    await saved.decide("standard", "They might itemize one day.");
+    expect(await saved.pending()).toEqual([ITEMIZE]);
+    await saved.decide("standard", "Itemizing gives $24,035; they still take the standard.");
+    expect((await saved.state()).readyToFile).toBe(true);
+  });
+
+  it("waits for the rest of a deduction stated in part, which could be the larger one", async () => {
+    const saved = await answered();
+    await saved.decide("standard");
+    const LOAN = "mortgage.outstanding_principal_form_1098";
+    await saved.record(
+      { category: "mortgage", key: "mortgage.interest_form_1098", value: 30_000 },
+      { ...PROPERTY_TAX, value: 10_000 },
+    );
+    expect(await saved.pending()).toEqual([ITEMIZE, LOAN]);
+    await saved.record({ category: "mortgage", key: LOAN, value: 400_000 });
+    expect(await saved.state()).toMatchObject({
+      pendingDecisions: [ITEMIZE],
+      pendingFacts: [],
+      deductions: { federal: { itemized: 44_035, standard: 15_750 } },
+    });
+  });
+
+  it("waits for who received gifts above 20% of income", async () => {
+    const saved = await answered();
+    await saved.decide("standard");
+    await saved.record({ category: "charitable", key: "charitable.cash", value: 20_000 });
+    const WHO = "charitable.all_to_fifty_percent_organizations";
+    expect(await saved.pending()).toEqual([ITEMIZE, WHO]);
+    await saved.record({ category: "charitable", key: WHO, value: true });
+    expect(await saved.pending()).toEqual([ITEMIZE]);
+  });
+
+  it("counts California estimated tax once it is known what was paid during the year", async () => {
+    const saved = await answered();
+    await saved.decide("standard");
+    const PAID = "state_local_tax.estimated_payments";
+    await saved.record({
+      category: "estimated_payments",
+      key: "ca_payments.estimated_tax",
+      value: 20_000,
+    });
+    expect(await saved.pending()).toEqual([PAID]);
+    await saved.record({ category: "state_local_tax", key: PAID, value: 20_000 });
+    expect(await saved.state()).toMatchObject({
+      pendingDecisions: [ITEMIZE],
+      deductions: { federal: { itemized: 24_035 } },
+    });
+  });
+
+  it("stands with a reason when a gap leaves nothing to compare", async () => {
+    const saved = await answered();
+    await saved.record({ category: "charitable", key: "charitable.noncash", value: 20_000 });
+    await saved.decide("standard");
+    const { pendingDecisions, deductions } = await saved.state();
+    expect(pendingDecisions).toEqual([ITEMIZE]);
+    expect(deductions).toMatchObject({ federal: null, gap: expect.stringContaining("20% of AGI") });
+    await saved.decide("standard", "The gifts of property need their own Form 8283 facts.");
+    expect((await saved.state()).readyToFile).toBe(true);
+  });
+
+  it("a dual-status alien has no standard deduction, so itemizing settles it", async () => {
+    const saved = await answered();
+    await saved.record({
+      category: "other",
+      key: "federal_return.dual_status_alien",
+      value: true,
+    });
+    await saved.decide("standard");
+    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
+    await saved.decide("itemized");
+    expect((await saved.state()).pendingDecisions).toEqual([]);
+  });
+
+  it("waits when only the standard deduction is worth more than the itemized one chosen", async () => {
+    const saved = await answered();
+    await saved.decide("itemized");
+    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
+  });
+
+  it("a smaller choice names what it gives up on both returns, and the deductions conversation keeps it", async () => {
+    const saved = await answered(without(alex, ITEMIZE, "decisions.scope.must_file_schedule_ca"));
+    await saved.record(PROPERTY_TAX);
+    await saved.decide("standard", "Itemizing gives $24,035; they still take the standard.");
+    expect(await saved.pending()).toEqual([ITEMIZE]);
+    const told = "Itemizing gives $24,035 federal and $20,000 California; still the standard.";
+    await saved.decide("standard", told);
+    expect((await saved.state()).readyToFile).toBe(true);
+
+    const no = (id: string) => ({ id, answer: false, sourceNote: "No" });
+    await saved.record({ category: "mortgage", key: "mortgage.interest_form_1098", value: 0 });
+    const answers = LIFE_QUESTION_IDS.filter((id) => id !== "owns_home").map(no);
+    await saved.call(answerLifeQuestions, { answers });
+    const done = { expenses: [], nothingElse: true, sourceNote: "Nothing else" };
+    await saved.call(recordNamedExpenses, done);
+    expect(await saved.call(closeDeductions, {})).toMatchObject({
+      closed: true,
+      recorded: [],
+      summary: expect.stringContaining("You keep the standard deduction, as you asked"),
+    });
+    expect((await saved.state()).readyToFile).toBe(true);
+  });
+
+  it("settles without the deductions conversation when California alone gains", async () => {
+    const saved = await answered(without(alex, ITEMIZE, "decisions.scope.must_file_schedule_ca"));
+    await saved.record({ category: "charitable", key: "charitable.cash", value: 9_000 });
+    await saved.decide("standard");
+    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
+    await saved.decide(true, undefined, "decisions.scope.must_file_schedule_a");
+    expect((await saved.state()).pendingDecisions).toEqual([]);
+  });
+
+  it("waits when California alone gains, until the deductions conversation closes", async () => {
+    const saved = await answered(without(alex, ITEMIZE, "decisions.scope.must_file_schedule_ca"));
+    await saved.decide("standard");
+    await saved.record({ category: "charitable", key: "charitable.cash", value: 9_000 });
+    expect(await saved.state()).toMatchObject({
+      pendingDecisions: [ITEMIZE],
+      deductions: {
+        federal: { itemized: 13_035, standard: 15_750 },
+        ca: { itemized: 9_000, standard: 5_706 },
+      },
+    });
+
+    const no = (id: string) => ({ id, answer: false, sourceNote: "No" });
+    const answers = LIFE_QUESTION_IDS.filter((id) => id !== "gave_money").map(no);
+    await saved.call(answerLifeQuestions, { answers });
+    const done = { expenses: [], nothingElse: true, sourceNote: "Nothing else" };
+    await saved.call(recordNamedExpenses, done);
+    expect(await saved.call(closeDeductions, {})).toMatchObject({ closed: true });
+    expect((await saved.state()).pendingDecisions).toEqual([]);
   });
 });
