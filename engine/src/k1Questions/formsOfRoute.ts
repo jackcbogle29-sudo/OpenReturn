@@ -22,8 +22,10 @@ const SCHEDULE_E = [
   "form-6198",
   "form-8582",
   "form-8960",
+  "form-172",
   "form-3461",
   "form-3801",
+  "form-3805v",
 ];
 const FORM_4797 = ["form-4797", "schedule-d-1", ...SCHEDULE_D, "form-8582", "form-8960"];
 const FORM_4952 = ["form-4952", "schedule-a", "schedule-e", "form-6251", "form-3526"];

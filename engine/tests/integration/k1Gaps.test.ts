@@ -235,8 +235,10 @@ describe("a total tax that a K-1 leaves blank", () => {
   });
 
   /* $5,500 of foreign income on Schedule K-3, and interest that Form 1116 apportions by assets. */
+  /* No loan to the business, and California has no gain that the federal K-1 has not. */
+  const PLAIN = { debtBasisAtStart: 0, californiaCapitalGain: 0, californiaSection1231Gain: 0 };
   const FOREIGN: Return = {
-    holding: { debtBasisAtStart: 0, californiaCapitalGain: 0, californiaSection1231Gain: 0 },
+    holding: PLAIN,
     k1: {
       partnerType: "general",
       scheduleK3Attached: true,
@@ -321,6 +323,13 @@ describe("a total tax that a K-1 leaves blank", () => {
       { scope: NONRESIDENT },
     ],
     [
+      "a nonresident's loss from a business they work in",
+      "FTB 3805V",
+      "1120-S",
+      { box: "1", amount: -1000 },
+      { scope: NONRESIDENT, holding: PLAIN },
+    ],
+    [
       "a nonresident's section 1256 gain",
       "Schedule D (540NR): Form 6781",
       "1065",
@@ -357,7 +366,7 @@ describe("a total tax that a K-1 leaves blank", () => {
 
   it("does not name another document's gap on a form that no item of the K-1 reaches", () => {
     const on: Return = {
-      holding: { californiaCapitalGain: 0, californiaSection1231Gain: 0 },
+      holding: PLAIN,
       facts: [["capital_gains", SECTION_1256_CARRYBACK_KEY, CARRYBACK], CONTRACTS_LOSS],
     };
     const { result, open } = withK1("1065", { box: "6a", amount: 100 }, on);
