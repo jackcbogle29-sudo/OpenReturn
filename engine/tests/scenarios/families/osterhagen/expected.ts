@@ -24,7 +24,8 @@ export const expected: FamilyExpected = {
    * the net of Form 4835 on line 40); Form 4835 (the crop share). No Schedule B:
    * interest of $1,500 or less. No Form 8582: no activity has a loss. No Form 4562:
    * depletion is not on it, and nothing was placed in service in 2025. No Form
-   * 8960: the income is under $250,000. No Form 6251: the minimum tax, 9,512, is
+   * 8995: a royalty is no business, and by their answers neither is the land they
+   * let. No Form 8960: the income is under $250,000. No Form 6251: the minimum tax, 9,512, is
    * under the regular one. No Form 2210: a quarter of 90% of the tax is 4,744, and
    * each quarter had 2,812 of withholding and a payment of 2,000. No state return:
    * Texas has no income tax.

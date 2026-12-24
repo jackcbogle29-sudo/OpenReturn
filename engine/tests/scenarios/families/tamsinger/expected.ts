@@ -26,13 +26,14 @@ export const expected: FamilyExpected = {
    * slots counts for nothing. No Form 2210: he owes less than $1,000. No state
    * return: Nevada has no income tax.
    *
-   * Two papers belong with this return that no list of 2025 forms can hold. "Attach
-   * a Form 172 for each NOL to your Form 1040"
-   * (irs-172-inst-2025::sec::deducting-a-carryforward::b01): the one of calendar
-   * year 2022, which figures that loss. A Form 172 for 2025 would be wrong, because
-   * 2025 has no loss, so "form-172" is not in `files`. And "attach a statement to
-   * your tax return showing how you figured the 80% limitation"
+   * Two papers go with this return, and the engine names neither. "Attach a Form 172
+   * for each NOL to your Form 1040 or Form 1041 if it applies"
+   * (irs-172-inst-2025::sec::deducting-a-carryforward::b01): the one that figures the
+   * loss, for calendar year 2022. The engine's "form-172" is the one for 2025, a year
+   * without a loss, so `files` leaves it out. And "Attach a statement to your tax
+   * return showing how you figured the 80% limitation"
    * (irs-172-inst-2025::sec::line-10-nol-carryover-to-the-subsequent-year::b01).
+   * No line is wrong without them, so they are not in `engineErrors`.
    */
   files: ["form-1040", "schedule-1", "schedule-b", "schedule-d", "form-6781", "form-6252"],
   lines: {
