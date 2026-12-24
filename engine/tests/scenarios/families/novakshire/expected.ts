@@ -117,7 +117,7 @@ export const expected: FamilyExpected = {
       4000,
       {
         cite: `${FORM_8863}iii::b03`,
-        work: "Annika: 14,734.50 less the grant of 6,000 is 8,734.50, over 4,000. The savings plan paid the dormitory and meals, 9,600 of 11,350, and none of this",
+        work: "Annika: 14,734.50 and 486.25 of books, less the grant of 6,000, is 9,220.75, over 4,000. The savings plan paid the dormitory and meals, 9,600 of 11,350, and none of this",
       },
     ],
     "form-8863.1.line.28_subtract_2000_from_line27": [
