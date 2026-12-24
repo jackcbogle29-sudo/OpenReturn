@@ -14,7 +14,7 @@
 
 import type { FormAccessor, FormSpec } from "../../../defineForm.js";
 import { hasBenefits } from "../../../federal/2441/lines.js";
-import { atLeast, numberOrBlank, sum, sumOrBlank } from "../../../money.js";
+import { atLeast, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
 import { assumedNone } from "../../../types.js";
 import type { Form3805pFilingInfo } from "../3805p/filingInfo.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
@@ -122,7 +122,7 @@ export function treasuryInterestColumnB(input: {
   educationExclusion: number;
   statedOther: number | undefined;
 }): number | undefined {
-  const taxedTreasury = atLeast(0, input.treasuryInterest - input.educationExclusion);
+  const taxedTreasury = atLeast(0, roundDollars(input.treasuryInterest - input.educationExclusion));
   return sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther);
 }
 

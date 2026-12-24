@@ -27,8 +27,8 @@ const FARMER_CONSERVATION_GAP =
  * (box 12 code A, irs-1120sk1-inst-2025::sec::box-12-other-deductions::b06)
  * that the basis limit allows. Any other K-1 contribution (30% cash, noncash,
  * capital gain property) has its own limit and line, not modeled: a gap. With
- * no K-1 contribution the line is the stated cash gifts, as before. Before the
- * limits by percentage of AGI.
+ * no K-1 contribution the line is the stated cash gifts. Before the limits by
+ * percentage of AGI.
  */
 function cashBeforeLimits(info: ScheduleAFilingInfo): number | Unsupported | undefined {
   const receipt = info.passThroughCharitable;
@@ -39,7 +39,6 @@ function cashBeforeLimits(info: ScheduleAFilingInfo): number | Unsupported | und
       `${named.join("; ")}: a K-1 contribution other than cash to a 60% organization is not modeled on Schedule A.`,
     );
   }
-  if (receipt?.kind === "received" && receipt.items.length === 0) return info.giftsCashCheck;
   return roundedWithReceived(info.giftsCashCheck, receipt);
 }
 
@@ -91,7 +90,11 @@ export function giftLines(
   const limited = giftsUnderLimits(form, info);
   if (limited === undefined || isUnsupported(limited)) return limited;
   const cash = cashBeforeLimits(info) as number | undefined;
-  const asStated = { line11: cash, line12: info.giftsOtherThanCash, line13: info.giftsCarryover };
+  const asStated = {
+    line11: cash,
+    line12: roundDollars(info.giftsOtherThanCash),
+    line13: roundDollars(info.giftsCarryover),
+  };
   if (limited === null) return asStated;
   const allowed = pub526Worksheet2(limited.gifts, limited.agi);
   return {
