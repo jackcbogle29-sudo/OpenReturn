@@ -16,18 +16,30 @@ const PAYERS = "irs-1040sb-inst-2025::sec::line-1::b01";
 const SCHEDULE_B = "irs-1040sb-face-2025::sec::face-part-";
 const SCHEDULE_D = "irs-1040sd-face-2025::sec::face-part-";
 const FORM_8949 = "irs-8949-face-2025::sec::face-part-";
+const SCHEDULE_8812 = "irs-1040s8-face-2025::sec::face-part-i::b0";
 
 export const expected: FamilyExpected = {
   /*
    * Form 1040; Schedule 1-A (both are over 65); Schedule 3 (the foreign tax, on
    * line 1: no Form 1116 at $600 or less, all of it from a fund); Schedule B, with
-   * a second page for the interest; Schedule D and Form 8949 (the shares sold). No
+   * a second page for the interest; Schedule D and Form 8949 (the shares sold);
+   * Schedule 8812 (Beatrix's mother, 91: a parent, with no gross income, whom they
+   * support, irs-1040-inst-2025::sec::is-your-qualifying-relative::b01). Her Social
+   * Security is hers and on no line here: it is no benefit of theirs. No
    * Form 8960: the income is under $250,000. No Form 6251: 64,942 of its line 6 at
    * 26%, before the lower rates for gains, is 16,885 and the regular tax is 21,750.
    * No Form 8606: all of the IRA was deducted. No state return: Texas has no income
    * tax.
    */
-  files: ["form-1040", "schedule-1-a", "schedule-3", "schedule-b", "schedule-d", "form-8949"],
+  files: [
+    "form-1040",
+    "schedule-1-a",
+    "schedule-3",
+    "schedule-8812",
+    "schedule-b",
+    "schedule-d",
+    "form-8949",
+  ],
   lines: {
     /*
      * 16 payers' forms and 14 rows. "If you still need more space, attach separate
@@ -286,10 +298,54 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: "irs-1040s3-face-2025::sec::face-part-i::b02", work: "line 1 alone" },
     ],
+    /* Leonora Bramwithy moved in on February 1, 2025. A parent need not live with them at all. */
+    "schedule-8812.0.line.1_form_1040_line_11a": [
+      201_942,
+      { cite: `${SCHEDULE_8812}1`, work: "Form 1040 line 11a" },
+    ],
+    "schedule-8812.0.line.3_modified_agi": [
+      201_942,
+      { cite: `${SCHEDULE_8812}1`, work: "201,942 + 0" },
+    ],
+    "schedule-8812.0.line.6_other_dependents": [
+      1,
+      { cite: `${SCHEDULE_8812}1`, work: "Beatrix's mother" },
+    ],
+    "schedule-8812.0.line.7_other_dependents_times_500": [
+      500,
+      { cite: `${SCHEDULE_8812}1`, work: "1 x 500 = 500" },
+    ],
+    "schedule-8812.0.line.8_total_credit_before_limit": [
+      500,
+      { cite: `${SCHEDULE_8812}1`, work: "line 7 alone: no child" },
+    ],
+    "schedule-8812.0.line.9_filing_status_threshold": [
+      400_000,
+      { cite: `${SCHEDULE_8812}1`, work: "married filing jointly: 400,000" },
+    ],
+    "schedule-8812.0.line.12_credit_after_phaseout": [
+      500,
+      { cite: `${SCHEDULE_8812}2`, work: "500 - 0: 201,942 is under 400,000" },
+    ],
+    "schedule-8812.0.line.13_credit_limit_worksheet_a": [
+      21_312,
+      {
+        cite: "irs-1040s8-inst-2025::sec::line-21::b02",
+        work: "Form 1040 line 18 less Schedule 3 line 1: 21,750 - 438 = 21,312",
+      },
+    ],
+    "schedule-8812.0.line.14_child_tax_credit_and_other_dependents": [
+      500,
+      { cite: `${SCHEDULE_8812}2`, work: "the smaller of 500 and 21,312" },
+    ],
+    "form-1040.line.19": [500, { cite: `${SCHEDULE_8812}2`, work: "Schedule 8812 line 14" }],
     "form-1040.line.20": [438, "taxcalc", "tenforty"],
-    "form-1040.line.21": [438, "taxcalc", "tenforty"],
-    "form-1040.line.22": [21_312, "taxcalc", "tenforty"], // 21,750 - 438
-    "form-1040.line.24": [21_312, "taxcalc", "tenforty"],
+    "form-1040.line.21": [938, { cite: `${FORM_1040}2::b01`, work: "500 + 438 = 938" }],
+    "form-1040.line.22": [20_812, { cite: `${FORM_1040}2::b01`, work: "21,750 - 938 = 20,812" }],
+    "form-1040.line.24": [
+      20_812,
+      { cite: `${FORM_1040}2::b01`, work: "20,812 + 0 of other taxes" },
+    ],
     "form-1040.line.25b": [
       14_400,
       { cite: `${FORM_1040}2::b02`, work: "Form 1099-R, box 4: 14,400.00" },
@@ -301,20 +357,16 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.26": [
       9600,
-      { cite: `${FORM_1040}2::b02`, work: "4 x 2,400; the 364 of 2024 was refunded" },
+      { cite: `${FORM_1040}2::b02`, work: "4 x 2,400; the 248 of 2024 was refunded" },
     ],
     "form-1040.line.33": [
       24_000,
       "tenforty",
       { cite: `${FORM_1040}2::b02`, work: "14,400 + 9,600 = 24,000" },
     ],
-    "form-1040.line.34": [
-      2688,
-      "tenforty",
-      { cite: `${FORM_1040}2::b02`, work: "24,000 - 21,312 = 2,688" },
-    ],
+    "form-1040.line.34": [3188, { cite: `${FORM_1040}2::b02`, work: "24,000 - 20,812 = 3,188" }],
     "form-1040.line.35a": [
-      2688,
+      3188,
       { cite: `${FORM_1040}2::b02`, work: "all of line 34 is refunded" },
     ],
   },

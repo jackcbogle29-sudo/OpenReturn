@@ -26,7 +26,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "form.investment.first-prairie-bank",
-      why: "Both forms are in, 16% lower. The bank only prints its name another way.",
+      why: "Both forms are in, 12% lower. The bank only prints its name another way.",
     },
     {
       id: "form.investment.alderstone-national-bank",
@@ -36,14 +36,18 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "form.investment.alderstone-national-bank-prairie-city",
       why: "Another bank than Alderstone National Bank, and its form is in.",
     },
-    { id: "form.investment.copperline-savings-bank", why: "Both forms are in, 20% lower." },
+    {
+      id: "form.investment.alderstone-national-bank-prairie-city.interest_fell",
+      why: "It paid 52% less, $4,121 after $8,630, because they took $101,000 out in March. $71,000 of it went to Juniper Flat Bank, whose two new forms are in and pay $2,800.",
+    },
+    { id: "form.investment.copperline-savings-bank", why: "Both forms are in, 19% lower." },
     {
       id: "form.investment.pennywhistle-direct-bank",
       why: "Both forms are in. His fell more, because 2024 had $300 for opening the account.",
     },
     {
       id: "form.investment.sandhopper-federal-credit-union",
-      why: "Both forms are in, under the short name SANDHOPPER FCU.",
+      why: "Both forms are in, under the short name SANDHOPPER FCU, and 4% higher: a certificate keeps its rate until it ends.",
     },
     {
       id: "form.investment.vellacott",
@@ -57,11 +61,15 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     { id: "form.investment.quillwater-municipal-bond-fund", why: "Its form is in, 1% higher." },
     {
       id: "line.interest",
-      why: "The total falls by a fifth with the rates, and the one missing form has its own question.",
+      why: "The total falls by a quarter before the late form, which has its own question, and by 16% with it: lower rates, and $30,000 that they gave away.",
     },
     { id: "line.dividends", why: "They rose from $24,579 to $25,454." },
     { id: "line.ira", why: "The same $8,000 a month." },
-    { id: "line.estimated_tax", why: "Four payments of $2,400 after four of $2,500." },
+    {
+      id: "line.social_security",
+      why: "None in either year: they wait until he is 70. The Form SSA-1099 in their mail is that of Beatrix's mother.",
+    },
+    { id: "line.estimated_tax", why: "Four payments of $2,400 after four of $2,600." },
     { id: "line.withholding", why: "15% of the IRA money in both years." },
   ],
   explained: [
