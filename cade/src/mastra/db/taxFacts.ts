@@ -6,6 +6,7 @@ import {
   asStrOrNull,
   ensureAppSchema,
   getAppDb,
+  NO_LIMIT,
   nowIso,
   type Scope,
 } from "./appDb";
@@ -58,7 +59,7 @@ const factArgs = (fact: TaxFact): InValue[] => [
   nowIso(),
 ];
 
-function insertFact(fact: TaxFact, table: FactTable = "tax_facts") {
+export function insertFact(fact: TaxFact, table: FactTable = "tax_facts") {
   return {
     sql: `INSERT INTO ${table} ${FACT_COLUMNS} VALUES ${FACT_PLACEHOLDERS}`,
     args: factArgs(fact),
@@ -122,7 +123,8 @@ export interface ListFactsOpts {
   filingId?: string;
   taxYear?: number;
   category?: string;
-  limit?: number;
+  /* At most 2000, 100 by default. null: every row, for a reader that cannot miss one. */
+  limit?: number | null;
 }
 
 export async function listFacts(
@@ -141,7 +143,7 @@ export async function listFacts(
     conds.push("category = ?");
     args.push(opts.category);
   }
-  args.push(Math.min(opts.limit ?? 100, 2000));
+  args.push(opts.limit === null ? NO_LIMIT : Math.min(opts.limit ?? 100, 2000));
   const res = await getAppDb().execute({
     sql: `SELECT * FROM ${table} WHERE ${conds.join(" AND ")}
           ORDER BY created_at DESC LIMIT ?`,
