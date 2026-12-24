@@ -11,13 +11,7 @@ export const everyReturnSkill = topicSkill({
 
 **Not sure** is not a no either. First say where to look, and leave the key open. Payments: their online accounts at the IRS and the FTB, or bank statements. A loss or an overpayment from last year: last year's return, which they can upload on the **Last year's return** card. If they looked or cannot, and want to go on, record the 0 or false with "not sure, goes on without it" and their words in \`sourceNote\`. Tell them that it claims nothing, so it can cost them money, and name it again at the hand-off.
 
-**Last year's return on file** (\`get-prior-year-summary\` shows it) answers for a loss and an overpayment by itself. One of these keys is open all the same when it cannot:
-- It is not the 2024 return: ask for that one.
-- Its filing status could not be read: ask how they filed for 2024, and go by the next two.
-- Joint this year and not last year: it speaks for one spouse. Ask what the other one's return carried over, and record the two together.
-- Joint last year and not this year: a loss goes to the spouse who had it, and an overpayment is divided as the two agree, or else in proportion to each one's 2025 tax. Ask which part is this user's, and record that.
-- It shows a loss and no Schedule D: ask for the worksheet's amounts.
-- It came in after a 0 and shows an amount: tell them the amount, ask which is right, and record that.
+**Last year's return on file** (\`hasPriorYearReturn\`) answers for a loss and an overpayment by itself. When one of these keys is open all the same, the \`prior-year-return\` skill says what to ask.
 
 The questions:
 
