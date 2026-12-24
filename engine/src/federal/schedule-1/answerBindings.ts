@@ -161,7 +161,10 @@ export function answerBindings(): Bindings {
       info.alimonyReceivedTaxable ? monthYear(info.alimonyReceivedAgreementDate) : undefined,
     "0.line.8h": (_, info) => roundDollars(info.juryDutyPay),
     "0.line.8i": (_, info) => roundDollars(info.prizesAndAwards),
-    "0.line.8k": (_, info) => roundDollars(info.stockOptions),
+    "0.line.8k": (_, info) => {
+      if (info.stockOptionsGap !== undefined) return unsupported(info.stockOptionsGap);
+      return info.stockOptionsWait ? undefined : roundDollars(info.stockOptions);
+    },
     /*
      * irs-1040-inst-2025::sec::line-8z::b01: "List the type and amount of income."
      * RTAA payments (1099-G box 5) belong here too

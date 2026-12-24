@@ -13,6 +13,7 @@ import {
 } from "../../../../../src/facts/index.js";
 import { columnDOf } from "../../../../../src/state/ca/schedule-ca-540nr/columns.js";
 import * as partIV from "../../../../../src/state/ca/schedule-ca-540nr/partIV.js";
+import { leilwinScenario as leilwin } from "../../../../scenarios/synthetic/leilwin/index.js";
 import { raganScenario as ragan } from "../../../../scenarios/synthetic/ragan/index.js";
 import { malenarin, nr, run, stated, withDecisions, withFacts } from "./helpers.js";
 
@@ -80,6 +81,15 @@ describe("schedule-ca-540nr-F2: line 8g (Alaska Permanent Fund dividends)", () =
     const answered = run([...facts, stated(caCaliforniaAmountKey("b8g"), 1500)]);
     expect(answered.value(nr("1.line.b8g_ca_amounts"))).toBe(1500);
     expect(answered.value(nr("2.line.b10_ca_amounts"))).toBe(25600 + 1500);
+  });
+});
+
+describe("line 8k: purchase plan income on no W-2 (Form 3922)", () => {
+  it("column A copies Schedule 1 line 8k, and column E is asked", () => {
+    const plan = leilwin.facts.filter((fact) => /espp|trades/.test(fact.key));
+    const { pending, value } = run([...malenarin.facts, ...plan]);
+    expect(value(nr("1.line.b8k_federal"))).toBe(2250);
+    expect(pending()).toContain(caCaliforniaAmountKey("b8k"));
   });
 });
 

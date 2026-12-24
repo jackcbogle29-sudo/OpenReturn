@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
   CA_CAPITAL_LOSS_CARRYOVER_KEY,
+  correctBasisKeyOf,
   makeCaliforniaBasisFactKey,
   makeTradeFactKey,
   type TradeFactValue,
@@ -150,8 +151,8 @@ describe("Schedule D (540) when it files", () => {
     expect(line("schedule-d-ca", "schedule-d-ca.3.line.12a")).toBe(2500);
   });
 
-  it("is unsupported past line 3 for a sale with a federal adjustment", () => {
-    const adjusted = tradeFact({
+  const adjusted = (changes: Partial<TradeFactValue>) =>
+    tradeFact({
       tradeId: "smt-w-01",
       description: "EPSILON INC",
       quantity: 10,
@@ -159,15 +160,60 @@ describe("Schedule D (540) when it files", () => {
       dateSold: "03/03/25",
       proceeds: 900,
       costBasis: 1000,
-      adjustmentCode: "W",
-      adjustmentAmount: 100,
+      ...changes,
     });
-    const line = evaluate([...base.facts, adjusted]);
-    expect(line("schedule-d-ca", "schedule-d-ca.3.line.3")).toBe(800);
-    expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
-      `unsupported: ${ADJUSTED_SALE_GAP}`,
-    );
-    expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(
+
+  it("is unsupported past line 3 for a sale with a federal adjustment of another code", () => {
+    for (const adjustmentCode of ["E", "EW", "H"]) {
+      const sale = adjusted({ adjustmentCode, adjustmentAmount: -20 });
+      const line = evaluate([...base.facts, sale]);
+      expect(line("schedule-d-ca", "schedule-d-ca.3.line.3")).toBe(800);
+      expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
+        `unsupported: ${ADJUSTED_SALE_GAP}`,
+      );
+      expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(
+        `unsupported: ${ADJUSTED_SALE_GAP}`,
+      );
+    }
+  });
+
+  it("leaves out a wash sale loss, as the federal return does (code W)", () => {
+    const before = Number(evaluate(base.facts)("schedule-d-ca", "schedule-d-ca.3.line.8"));
+    /* A $100 loss: all of it, then $40 of it, is not allowed. */
+    for (const [adjustmentCode, adjustmentAmount, gain] of [
+      ["W", 100, 0],
+      ["TW", 40, -60],
+    ] as const) {
+      const line = evaluate([...base.facts, adjusted({ adjustmentCode, adjustmentAmount })]);
+      expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(before + gain);
+    }
+    /* A California basis makes another loss, and no text gives its part. */
+    const own = numberFact(makeCaliforniaBasisFactKey(BROKER, "smt-w-01"), 980);
+    const washSale = adjusted({ adjustmentCode: "W", adjustmentAmount: 100 });
+    expect(
+      evaluate([...base.facts, washSale, own])("schedule-d-ca", "schedule-d-ca.3.line.8"),
+    ).toBe(`unsupported: ${ADJUSTED_SALE_GAP}`);
+  });
+
+  it("takes the correct basis of a sale with code B alone (Form 8949 column (g))", () => {
+    const sale = {
+      tradeId: "smt-b-01",
+      description: "EPSILON INC",
+      quantity: 10,
+      dateAcquired: "01/02/24",
+      dateSold: "03/03/25",
+      proceeds: 1500,
+      costBasis: 1000,
+    };
+    const key = makeTradeFactKey(BROKER, sale.tradeId);
+    const correctBasis = numberFact(correctBasisKeyOf(key), 1200);
+    const line = evaluate([...base.facts, tradeFact(sale), correctBasis]);
+    const before = evaluate(base.facts)("schedule-d-ca", "schedule-d-ca.3.line.8");
+    expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(Number(before) + 300);
+
+    const twoCodes = tradeFact({ ...sale, adjustmentCode: "E", adjustmentAmount: -20 });
+    const gap = evaluate([...base.facts, twoCodes, correctBasis]);
+    expect(gap("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
       `unsupported: ${ADJUSTED_SALE_GAP}`,
     );
   });

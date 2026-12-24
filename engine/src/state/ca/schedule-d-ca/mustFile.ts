@@ -12,6 +12,7 @@ import {
   readInstallmentSaleFacts,
   type TradeFactValue,
 } from "../../../facts/index.js";
+import type { BoxedTrade } from "../../../federal/8949/copyPlan.js";
 import { qofForm8949FactKeys } from "../../../federal/8997/lines.js";
 import type { MustFileResolution } from "../../../filingInfo.js";
 import { sum } from "../../../money.js";
@@ -48,6 +49,34 @@ function describeSale(trade: TradeFactValue): string {
 }
 
 /*
+ * The column (f) codes whose amount California has too, so column (c) is the
+ * federal basis less column (g). "Subchapter O ... relating to gain or loss on
+ * disposition of property, shall apply" (ca-rtc-2025::sec::s18031::text): B
+ * corrects the basis, and W is a wash sale loss (section 1091, in that
+ * subchapter). C, M and T have no amount of their own
+ * (irs-8949-inst-2025::sec::part-ii::b31, b35, b37), and "California taxes long
+ * and short term capital gains as regular income"
+ * (ca-540-sched-ca-inst-2025::sec::line-7a-capital-gain-or-loss::b01).
+ */
+const CALIFORNIA_CODES = /^[BCMTW]+$/;
+
+/*
+ * Another code's amount, and a column (g) that is a gap, stay an adjustment. So
+ * does a wash sale with a stated California basis: its loss is not the federal one.
+ */
+function correctedBasis({ trade, basis, adjustment }: BoxedTrade, statesCaliforniaBasis: boolean) {
+  const { code = "", amount = 0, amountGap } = adjustment ?? {};
+  const adjusted = (trade.adjustmentAmount ?? 0) !== 0 || amountGap !== undefined;
+  const follows =
+    CALIFORNIA_CODES.test(code) &&
+    amountGap === undefined &&
+    !(statesCaliforniaBasis && code.includes("W"));
+  return follows && basis !== undefined
+    ? { basis: sum(basis, -amount), adjusted: false }
+    : { basis, adjusted };
+}
+
+/*
  * ca-540-sched-d-inst-2025::sec::line-1::b01, "List each capital asset
  * transaction": every sale on the federal return, with its California basis
  * where a fact states one (::line-1::b02), else the federal basis. The boxed
@@ -58,15 +87,16 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
     const californiaBasisKey = californiaBasisKeyOf(inputs.trades.factKeys[index]);
     const californiaBasis = num(inputs, californiaBasisKey);
+    const federal = correctedBasis(boxed, californiaBasis !== undefined);
     return {
       californiaBasisKey,
-      federalBasis: boxed.basis,
+      federalBasis: federal.basis,
       californiaBasis,
       sale: {
         description: describeSale(boxed.trade),
         salesPrice: boxed.trade.proceeds,
-        basis: californiaBasis ?? boxed.basis,
-        adjusted: (boxed.trade.adjustmentAmount ?? 0) !== 0,
+        basis: californiaBasis ?? federal.basis,
+        adjusted: federal.adjusted,
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,
         waitsForRate: boxed.waitsForRate,
