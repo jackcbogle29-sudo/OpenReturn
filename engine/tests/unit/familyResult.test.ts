@@ -1,6 +1,7 @@
 /* What a family's return must give is found wrong when expected.ts, lastYear.ts or an answer is. */
 
 import { describe, expect, it } from "vitest";
+import { changed, type Parts } from "../helpers/changedFamily.js";
 import {
   askedProblems,
   evaluateBoth,
@@ -9,18 +10,9 @@ import {
   pendingProblems,
   unaskedProblems,
 } from "../scenarios/families/checkResult.js";
-import { defineFamily } from "../scenarios/families/defineFamily.js";
-import type { FamilyScenario } from "../scenarios/families/family.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
-type Parts = Pick<FamilyScenario, "family" | "expected" | "lastYearCheck">;
-const { family, expected, lastYearCheck } = tillbrook;
-
-function changed(change: (parts: Parts) => void): FamilyScenario {
-  const parts: Parts = structuredClone({ family, expected, lastYearCheck });
-  change(parts);
-  return defineFamily(parts.family, parts.expected, parts.lastYearCheck);
-}
+const { expected } = tillbrook;
 
 describe("the rules of a result find", () => {
   const results = evaluateBoth(tillbrook);
@@ -139,6 +131,13 @@ describe("the rules of a result find", () => {
     expect(problems).toMatch(
       /dependent.ana-tillbrook, .* has no answer for it: add it to `answers` of the person/,
     );
+  });
+
+  it("an answer of a wrong shape, by its key", () => {
+    const scenario = changed(({ family: it }) => {
+      it.answers.push(["estimated_payments", "estimated_tax.payment.q1", { amount: 500 }]);
+    });
+    expect(() => evaluateBoth(scenario)).toThrow(/stops at the value of estimated_tax.payment.q1/);
   });
 
   it("an answer that is missing, which keeps the check from asking", () => {

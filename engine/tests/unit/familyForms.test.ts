@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { notRecorded } from "../helpers/drawnValues.js";
 import { drawDocument } from "../scenarios/documents/layout.js";
 import { documentProblems } from "../scenarios/families/checkRecipe.js";
 import { source, type Family, type Source } from "../scenarios/families/family.js";
@@ -17,6 +18,8 @@ const months = Array.from({ length: 12 }, () => ({
   slcspPremium: 1048.15,
   advancePayment: 610,
 }));
+/* January to December of a Form 1099-K. */
+const twelve = [3110.25, ...Array.from({ length: 10 }, () => 4000), 5000.5];
 const year = { enrollmentPremium: 10_948.8, slcspPremium: 12_577.8, advancePayment: 7320 };
 const sale = {
   description: "120 sh Plumbline Tools Inc.",
@@ -65,7 +68,14 @@ const SAMPLES: Array<[Source, keys: string[]]> = [
   ],
   [
     source("1099-div", "stonequay", {
-      thisYear: { box1a: 2410.18, box1b: 1902.77, box2a: 640.02, box5: 88.1, box7: 31.4 },
+      thisYear: {
+        box1a: 2410.18,
+        box1b: 1902.77,
+        box2a: 640.02,
+        box5: 88.1,
+        box7: 31.4,
+        box8: "Norway",
+      },
     }),
     ["account.stonequay-securities-llc.dividends"],
   ],
@@ -122,9 +132,18 @@ const SAMPLES: Array<[Source, keys: string[]]> = [
     ["payer.ashlarton-retirement-trust-company.distributions.spouse-code-7-ACCOUNT"],
   ],
   [
-    source("ssa-1099", "ssa", {
-      thisYear: { box3: 28_440, box4: 0, box5: 28_440, box6: 2844 },
-    }),
+    source(
+      "ssa-1099",
+      "ssa",
+      {
+        thisYear: {
+          ...{ box3: 28_440, box4: 0, box5: 28_440, box6: 2844 },
+          paidForLastYear: 6120,
+          onRecordOf: "spouse",
+        },
+      },
+      { to: "Ivy" },
+    ),
     ["payer.ssa.social_security"],
   ],
   [
@@ -141,7 +160,7 @@ const SAMPLES: Array<[Source, keys: string[]]> = [
   ],
   [
     source("1099-k", "swiftlark", {
-      thisYear: { box1a: 48_110.75, box1b: 12_004, box2: "5814", box3: 1204 },
+      thisYear: { box1a: 48_110.75, box1b: 12_004, box2: "5814", box3: 1204, months: twelve },
     }),
     ["payer.tin-00-0090043.1099k.ACCOUNT"],
   ],
@@ -228,7 +247,13 @@ const SAMPLES: Array<[Source, keys: string[]]> = [
     ["k1.partnership.thornlake-partners-fund-i-lp"],
   ],
   [
-    source("k-1-1120-s", "brackenhall", { thisYear: { boxes: k1Boxes.slice(0, 1), supplement } }),
+    source("k-1-1120-s", "brackenhall", {
+      thisYear: {
+        boxes: k1Boxes.slice(0, 1),
+        supplement,
+        totalShares: { atStart: 1000, atEnd: 1200 },
+      },
+    }),
     ["k1.s_corporation.brackenhall-energy-llc"],
   ],
   [
@@ -290,7 +315,16 @@ describe("the kinds of documents of a family", () => {
       const [[, , value] = []] = familyDocument(family, from, "thisYear")!.facts;
       expect(value).not.toHaveProperty("supplement");
       expect(value).not.toHaveProperty("percentsAtStart");
+      expect(value).not.toHaveProperty("totalShares");
     }
+    const factOf = (form: string) =>
+      familyDocument(family, SAMPLES.find(([from]) => from.form === form)![0], "thisYear")!
+        .facts[0]![2];
+    expect(factOf("1099-div")).not.toHaveProperty("box8");
+    expect(factOf("1099-k")).not.toHaveProperty("months");
+    expect(Object.keys(factOf("ssa-1099") as object).sort()).toEqual([
+      ...["box3", "box4", "box5", "box6", "payerName"],
+    ]);
   });
 
   it("each have a sample here", () => {
@@ -312,8 +346,9 @@ describe("the kinds of documents of a family", () => {
           const chosen = { ...from, options: { ...from.options, layout: name } };
           const document = familyDocument(family, chosen, "thisYear")!;
           const { layout, value, parties, taxYear } = document;
-          const { drawn } = await drawDocument(layout, value, parties, taxYear);
-          expect(documentProblems(document, drawn)).toEqual([]);
+          const draw = () => drawDocument(layout, value, parties, taxYear);
+          expect(documentProblems(document, (await draw()).drawn)).toEqual([]);
+          expect(await notRecorded(draw, parties)).toEqual([]);
         },
       );
     },

@@ -20,6 +20,14 @@ import {
 import { fitSize } from "./irsGrid.js";
 import type { DrawLayout } from "./layout.js";
 
+/* What the statement shows and the fact does not hold. */
+export type PrintedBenefits = SocialSecurityFactValue & {
+  /* The part of box 3 that was due for the year before. */
+  paidForLastYear?: number;
+  /* On another person's record: a child's is the parent's number and C1. */
+  claimNumber?: string;
+};
+
 export interface Ssa1099Beneficiary {
   name: string;
   ssn: string;
@@ -79,12 +87,7 @@ function drawDescription(ctx: Ctx, xPos: number, yPos: number, rows: Row[]) {
 }
 
 /* Box 3 is printed even when the fact gives only box 5: box 5 = box 3 − box 4. */
-function drawForm(
-  ctx: Ctx,
-  value: SocialSecurityFactValue,
-  beneficiary: Ssa1099Beneficiary,
-  year: number,
-) {
+function drawForm(ctx: Ctx, value: PrintedBenefits, beneficiary: Ssa1099Beneficiary, year: number) {
   /* A box the fact leaves out prints NONE, which is no value of the fact. */
   const field = (box: "box3" | "box4" | "box6") => (value[box] === undefined ? undefined : box);
   drawHeader(ctx, year);
@@ -126,17 +129,23 @@ function drawForm(
   );
 
   /* "Paid by check or direct deposit" is what the person received: Publication 915 adds the tax withheld to it. */
-  const { box3, box6: tax } = value;
+  const { box3 = 0, box6: tax, paidForLastYear } = value;
   const received: Row[] =
     box3 && tax
       ? [
-          ["Paid by check or direct deposit", money(box3 - tax)],
+          ["Paid by check or direct deposit", money(box3 - tax), "printed.received"],
           ["Voluntary federal income tax withheld", money(tax), "box6"],
           ["Total additions", paid, "box3"],
         ]
       : [["Paid by check or direct deposit", paid, field("box3")]];
   cell(ctx, X0, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 3");
-  drawDescription(ctx, X0, 170, [...received, [`Benefits for ${year}`, paid, field("box3")]]);
+  const due: Row[] = paidForLastYear
+    ? [
+        [`Benefits for ${year}`, money(box3 - paidForLastYear), "printed.thisYear"],
+        [`Paid in ${year} for ${year - 1}`, money(paidForLastYear), "paidForLastYear"],
+      ]
+    : [[`Benefits for ${year}`, paid, field("box3")]];
+  drawDescription(ctx, X0, 170, [...received, ...due]);
   cell(ctx, X0 + HALF, 170, HALF, 90, "DESCRIPTION OF AMOUNT IN BOX 4");
   drawDescription(ctx, X0 + HALF, 170, [
     ["Benefits repaid to SSA", moneyOrNone(value.box4), field("box4")],
@@ -170,8 +179,8 @@ function drawForm(
     COL3,
     60,
     "Box 8. Claim Number (Use this number if you need to contact SSA.)",
-    `${beneficiary.ssn}A`,
-    "recipient.tin",
+    value.claimNumber ?? `${beneficiary.ssn}A`,
+    value.claimNumber ? "claimNumber" : "recipient.tin",
   );
 
   drawText(ctx, `Form SSA-1099-SM (1-${year + 1})`, X0, 328, { size: 7 });
@@ -181,11 +190,11 @@ function drawForm(
   });
 }
 
-export const ssa1099Layout: DrawLayout<SocialSecurityFactValue> = (ctx, value, parties, year) =>
+export const ssa1099Layout: DrawLayout<PrintedBenefits> = (ctx, value, parties, year) =>
   drawForm(ctx, value, { ...parties.recipient, ssn: parties.recipient.tin }, year);
 
 export async function ssa1099Pdf(
-  value: SocialSecurityFactValue,
+  value: PrintedBenefits,
   beneficiary: Ssa1099Beneficiary,
   year: number,
 ): Promise<Uint8Array> {

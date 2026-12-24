@@ -113,7 +113,7 @@ export const wyndlemoor = defineFamily(
       source(
         "ssa-1099",
         "ssa",
-        { thisYear: { box3: 19_404, box4: 0, box5: 19_404, box6: 0 } },
+        { thisYear: { box3: 19_404, box4: 0, box5: 19_404, box6: 0, onRecordOf: "spouse" } },
         { id: "ssa-tamsin", to: "Tamsin", noFacts: true },
       ),
       /* The mother died in 2023, at 79: a payment each year, and the rest by the end of 2033. */
@@ -150,6 +150,7 @@ export const wyndlemoor = defineFamily(
         estateOfHesper,
         {
           lastYear: {
+            isEstate: true,
             finalYearOfEntity: true,
             finalK1: true,
             boxes: [
@@ -167,6 +168,7 @@ export const wyndlemoor = defineFamily(
         estateOfLorelle,
         {
           thisYear: {
+            isEstate: true,
             finalYearOfEntity: true,
             finalK1: true,
             boxes: [

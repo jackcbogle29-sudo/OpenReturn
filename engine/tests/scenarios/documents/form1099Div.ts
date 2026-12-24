@@ -187,13 +187,10 @@ function drawForm(ctx: Ctx, form: DividendFactValue, parties: Form1099DivParties
   drawTitle(ctx, taxYear, drawAmounts(ctx, form, parties) + 8);
 }
 
-/* The fact plus box 8, which another fact holds. */
-export const form1099DivLayout: DrawLayout<DividendFactValue & { box8?: string }> = (
-  ctx,
-  form,
-  parties,
-  taxYear,
-) => {
+/* Box 8, the country, is in another fact: the foreign income statement's. */
+export type PrintedDividends = DividendFactValue & { box8?: string };
+
+export const form1099DivLayout: DrawLayout<PrintedDividends> = (ctx, form, parties, taxYear) => {
   const { issuer, recipient, accountNumber } = parties;
   const printed = {
     box8: form.box8,

@@ -101,6 +101,9 @@ function addressLines(address: ForeignAddress): string[] {
   return [address.street, city, address.country];
 }
 
+/* The parties hold no foreign place, only the street. */
+const ADDRESS_FIELDS = ["issuer.street", "printed.place", "printed.country"];
+
 /* "Euro (EUR)", or the U.S. dollar for an asset with no foreign currency. */
 const currencyOf = (value: ForeignFinancialAssetFactValue) => {
   const code = value.foreignCurrency?.code;
@@ -157,7 +160,10 @@ function drawServiceBlock(ctx: Ctx, value: ForeignFinancialAssetFactValue) {
     ...addressLines(issuer.address),
     ...(issuer.giin ? [`GIIN ${issuer.giin}`] : []),
   ];
-  lines.forEach((line, index) => drawText(ctx, line, X_SERVICE, 124 + index * 13, { size: 8.5 }));
+  const fields = [undefined, "issuer.name", ...ADDRESS_FIELDS];
+  lines.forEach((line, index) =>
+    drawText(ctx, line, X_SERVICE, 124 + index * 13, { size: 8.5, field: fields[index] }),
+  );
 }
 
 function drawNotice(ctx: Ctx, value: ForeignFinancialAssetFactValue, hasSecondPage: boolean) {
@@ -181,7 +187,8 @@ function drawTitle(
   // Right-aligned: a 27-character IBAN with its spaces is wider than the service column.
   const account = { text: value.accountNumber, field: "accountNumber" };
   drawParts(ctx, [{ text: "Account number: " }, account], X_END, 324, { size: 10, right: true });
-  drawText(ctx, parties.holderNames.toUpperCase(), X_LEFT, 342, { size: 9, bold: true });
+  const holder = { size: 9, bold: true, field: "recipient.name" };
+  drawText(ctx, parties.holderNames.toUpperCase(), X_LEFT, 342, holder);
 }
 
 function summaryRow(ctx: Ctx, yPos: number, label: string, ...value: TextPart[]) {
@@ -208,7 +215,8 @@ function drawSummary(ctx: Ctx, value: ForeignFinancialAssetFactValue, taxYear: n
   }
   const ending = { size: 9.5, bold: true, color: TOTAL_BLUE };
   drawText(ctx, `Value on 31 December ${taxYear} (${code})`, X_LEFT, yPos, ending);
-  drawTextRight(ctx, fmtMoney(value.yearEndValue), X_SUMMARY_END, yPos, ending);
+  const yearEnd = { ...ending, field: "printed.yearEndValue" };
+  drawTextRight(ctx, fmtMoney(value.yearEndValue), X_SUMMARY_END, yPos, yearEnd);
   return yPos + 40;
 }
 
@@ -258,7 +266,7 @@ function drawFooter(ctx: Ctx, pageNumber: number, pageCount: number) {
   drawTextRight(ctx, `Page ${pageNumber} of ${pageCount}`, X_END, PAGE_H - 52, { size: 8 });
 }
 
-type AmountRow = [label: string, amount: number, field?: string];
+type AmountRow = [label: TextPart[], amount: number, field?: string];
 
 /* What a statement in bankAccountStatement.ts calls the boxes of its interest. */
 const PAID: Partial<Record<string, string>> = { box1: "amount", box6: "taxWithheld" };
@@ -278,9 +286,10 @@ function entryRows(
   const dated = (byDate ?? []).flatMap((entry, index): AmountRow[] => {
     const amount = (entry.amounts as Record<string, number | undefined>)[box];
     if (amount === undefined) return [];
-    return [[`${label}, ${printedDate(entry.date)}`, amount, `interest.${index}.${PAID[box]}`]];
+    const date = { text: printedDate(entry.date), field: `printed.${index}.date` };
+    return [[[{ text: `${label}, ` }, date], amount, `interest.${index}.${PAID[box]}`]];
   });
-  return dated.length > 0 ? dated : [[label, total]];
+  return dated.length > 0 ? dated : [[[{ text: label }], total]];
 }
 
 function incomeRows(income: ForeignAssetIncome): AmountRow[] {
@@ -319,8 +328,14 @@ function tableHead(ctx: Ctx, yPos: number, title: string, columns: string[]): nu
   return yPos + 37;
 }
 
-function tableRow(ctx: Ctx, yPos: number, label: string, amount: string, field?: string): number {
-  drawText(ctx, label, X_LEFT, yPos, { size: 9 });
+function tableRow(
+  ctx: Ctx,
+  yPos: number,
+  label: TextPart[],
+  amount: string,
+  field?: string,
+): number {
+  drawParts(ctx, label, X_LEFT, yPos, { size: 9 });
   drawTextRight(ctx, amount, X_END, yPos, { size: 9, field });
   drawLine(ctx, X_LEFT, yPos + 15, X_END, yPos + 15);
   return yPos + 21;
@@ -341,7 +356,8 @@ function drawAmountTable(
   const cents = rows.reduce((total, [, amount]) => total + Math.round(amount * 100), 0);
   const total = { size: 9.5, bold: true, color: TOTAL_BLUE };
   drawText(ctx, `Total ${title.toLowerCase()}`, X_LEFT, yPos, total);
-  drawTextRight(ctx, fmtMoney((sign * cents) / 100), X_END, yPos, total);
+  const sum = fmtMoney((sign * cents) / 100);
+  drawTextRight(ctx, sum, X_END, yPos, { ...total, field: "printed.total" });
   return yPos + 40;
 }
 
@@ -357,9 +373,9 @@ function drawSales(ctx: Ctx, yTop: number, code: string, trades: TradeFactValue[
         .filter((part) => part !== "")
         .join(", ");
     const sold = `${trade.description}: sold ${when(trade.dateSold, saleSettled)}, proceeds`;
-    yPos = tableRow(ctx, yPos, sold, fmtMoney(trade.proceeds));
+    yPos = tableRow(ctx, yPos, [{ text: sold }], fmtMoney(trade.proceeds));
     const bought = `${trade.description}: bought ${when(trade.dateAcquired, purchaseSettled)}, cost`;
-    yPos = tableRow(ctx, yPos, bought, fmtMoney(trade.costBasis ?? 0));
+    yPos = tableRow(ctx, yPos, [{ text: bought }], fmtMoney(trade.costBasis ?? 0));
   }
   return yPos + 19;
 }
@@ -373,11 +389,12 @@ function drawActivityPage(
 ) {
   drawWordmark(ctx, value, 13);
   const strip = [
-    parties.holderNames.toUpperCase(),
-    `Account # ${value.accountNumber}`,
-    periodOf(parties.taxYear),
-  ].join("   |   ");
-  drawText(ctx, strip, X_LEFT, 64, { size: 8 });
+    { text: parties.holderNames.toUpperCase(), field: "recipient.name" },
+    { text: "   |   Account # " },
+    { text: value.accountNumber, field: "accountNumber" },
+    { text: `   |   ${periodOf(parties.taxYear)}` },
+  ];
+  drawParts(ctx, strip, X_LEFT, 64, { size: 8 });
   drawLine(ctx, X_LEFT, 78, X_END, 78);
   const code = currencyCodeOf(value);
   drawText(ctx, `Activity in the period. All amounts are in ${currencyOf(value)}.`, X_LEFT, 92, {
@@ -407,7 +424,7 @@ export function drawForeignStatement(
   const pageCount = withActivity ? 2 : 1;
   const issuer = drawWordmark(first, value, 18);
   (issuer ? addressLines(issuer.address) : []).forEach((line, index) =>
-    drawText(first, line, X_LEFT, 64 + index * 9, { size: 6.5 }),
+    drawText(first, line, X_LEFT, 64 + index * 9, { size: 6.5, field: ADDRESS_FIELDS[index] }),
   );
   drawHolderBlock(first, parties);
   drawServiceBlock(first, value);

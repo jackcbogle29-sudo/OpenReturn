@@ -32,7 +32,7 @@ const FAMILY: Family = {
         sales: [
           {
             trade: {
-              ...{ tradeId: "q-1", description: "QUARRY PEAK", quantity: 40 },
+              ...{ tradeId: "q-1", description: "40 sh QUARRY PEAK", quantity: 40 },
               ...{ dateAcquired: "04/02/2019", dateSold: "06/03/2024" },
               ...{ proceeds: 5000, costBasis: 3200 },
             },
@@ -111,7 +111,10 @@ describe("the 2024 return of a family", () => {
   });
 
   it("puts a sale in the box that its broker's statement gave it", async () => {
-    expect((await printed2024()).get("schedule_d.line9.h")).toBe("1,800");
+    const page = await printed2024();
+    expect(page.get("schedule_d.line9.h")).toBe("1,800");
+    /* The broker's description has the count already. */
+    expect(page.get("form_8949.q-1.description")).toBe("40 sh QUARRY PEAK");
   });
 });
 

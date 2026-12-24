@@ -2,8 +2,8 @@
  * Form 1099-K, Payment Card and Third Party Network Transactions, Copy B (For
  * Payee). Box numbers, labels and layout follow the IRS form, Rev. March 2024,
  * the revision for calendar year 2025 (irs.gov/pub/irs-prior/f1099k--2024.pdf).
- * It prints only the values the fact holds: the monthly boxes 5a–5l have no fact
- * fields, so they stay empty.
+ * The fact does not hold the monthly boxes 5a to 5l: they print when the value
+ * has `months`.
  */
 
 import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib";
@@ -21,6 +21,11 @@ import {
 
 import { fitSize } from "./irsGrid.js";
 import type { DrawLayout } from "./layout.js";
+
+export type PrintedPayments = PaymentTransactionsFactValue & {
+  /* Boxes 5a to 5l: January to December. They add up to box 1a. */
+  months?: number[];
+};
 
 export interface Form1099KFiler {
   name: string;
@@ -89,11 +94,11 @@ function moneyCell(
   height: number,
   label: string,
   amount: number | undefined,
+  field = `box${label.split(" ")[0]}`,
 ) {
   cell(ctx, xPos, yPos, width, height, label);
   drawText(ctx, "$", xPos + 3, yPos + height - 13, { size: 9.5 });
   if (amount !== undefined) {
-    const field = `box${label.split(" ")[0]}`;
     drawText(ctx, fmtMoney(amount), xPos + 12, yPos + height - 13, { size: 9.5, field });
   }
 }
@@ -113,7 +118,7 @@ function checkbox(
 
 function drawLeftBlock(
   ctx: Ctx,
-  value: PaymentTransactionsFactValue,
+  value: PrintedPayments,
   filer: Form1099KFiler,
   payee: Form1099KPayee,
 ) {
@@ -199,12 +204,7 @@ function drawLeftBlock(
   );
 }
 
-function drawMiddleBlock(
-  ctx: Ctx,
-  value: PaymentTransactionsFactValue,
-  payee: Form1099KPayee,
-  year: number,
-) {
+function drawMiddleBlock(ctx: Ctx, value: PrintedPayments, payee: Form1099KPayee, year: number) {
   const wide = X_MID2 - X_MID1;
   const narrow = X_TITLE - X_MID2;
   cell(ctx, X_MID1, TOP, wide, 28, "FILER’S TIN", value.filerTin, "issuer.tin");
@@ -252,7 +252,8 @@ function drawMiddleBlock(
       column === 0 ? wide : narrow,
       MONTH_ROW,
       `5${MONTH_LETTERS[index]}  ${month}`,
-      undefined,
+      value.months?.[index],
+      `months.${index}`,
     );
   });
 
@@ -288,7 +289,7 @@ function drawTitleColumn(ctx: Ctx) {
 
 function drawForm(
   ctx: Ctx,
-  value: PaymentTransactionsFactValue,
+  value: PrintedPayments,
   filer: Form1099KFiler,
   payee: Form1099KPayee,
   year: number,
@@ -307,19 +308,14 @@ function drawForm(
   });
 }
 
-export const form1099KLayout: DrawLayout<PaymentTransactionsFactValue> = (
-  ctx,
-  value,
-  parties,
-  year,
-) => {
+export const form1099KLayout: DrawLayout<PrintedPayments> = (ctx, value, parties, year) => {
   const accountNumber = value.accountNumber ?? parties.accountNumber;
   const filer = { name: value.filerName, ...parties.issuer };
   drawForm(ctx, { ...value, accountNumber }, filer, parties.recipient, year);
 };
 
 export async function form1099KPdf(
-  value: PaymentTransactionsFactValue,
+  value: PrintedPayments,
   filer: Form1099KFiler,
   payee: Form1099KPayee,
   year: number,

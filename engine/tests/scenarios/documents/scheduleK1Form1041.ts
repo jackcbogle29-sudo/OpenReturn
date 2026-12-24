@@ -86,7 +86,11 @@ function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
       label: "Fiduciary’s name, address, city, state, and ZIP code",
       height: 60,
       lines: partyLines(fiduciary),
-      lineFields: [undefined, ...ENTITY_FIELDS.slice(1)],
+      /* The layout names the office, which says whether it is an estate or a trust. */
+      lineFields: [
+        value.isEstate === undefined ? undefined : "isEstate",
+        ...ENTITY_FIELDS.slice(1),
+      ],
     },
     {
       letter: "D",

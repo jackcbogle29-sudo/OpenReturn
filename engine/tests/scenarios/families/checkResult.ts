@@ -14,8 +14,30 @@ const CALCULATORS = ["taxcalc", "tenforty", "policyengine"];
 type Facts = FamilyScenario["facts"];
 export type Evaluated = ReturnType<typeof evaluateScenario>;
 
-const evaluate = ({ name, taxYear, decisions }: FamilyScenario, facts: Facts): Evaluated =>
-  evaluateScenario({ filing: { id: name, taxYear }, facts, decisions });
+/** The engine stopped at an answer of the wrong shape. */
+export class UnreadableAnswer extends Error {}
+
+function evaluate({ name, taxYear, decisions }: FamilyScenario, facts: Facts): Evaluated {
+  const run = (rows: Facts) =>
+    evaluateScenario({ filing: { id: name, taxYear }, facts: rows, decisions });
+  try {
+    return run(facts);
+  } catch (error) {
+    /* The engine names no fact: it is the one without which the return runs. */
+    const isCause = (fact: Facts[number]) => {
+      try {
+        return run(facts.filter((other) => other !== fact)) !== undefined;
+      } catch {
+        return false;
+      }
+    };
+    const causes = facts.filter(isCause).map(({ key }) => key);
+    if (causes.length === 0) throw error;
+    const files = causes.map((key) => `${key} (src/facts/kinds/${fileOfFact(key)})`).join(", ");
+    const text = `the engine stops at the value of ${files}: ${(error as Error).message}`;
+    throw new UnreadableAnswer(text, { cause: error });
+  }
+}
 
 /** The return before the late documents, and with every document. */
 export const evaluateBoth = (scenario: FamilyScenario): { early: Evaluated; all: Evaluated } => ({

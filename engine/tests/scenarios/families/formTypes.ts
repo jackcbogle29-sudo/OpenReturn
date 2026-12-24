@@ -119,7 +119,7 @@ export const FORM_TYPES = {
     title: "Form 1099-DIV",
     layouts: { irs: form1099DivLayout },
     people: payer,
-    facts: (value, slug) => one("investment_income", makeDividendFactKey(slug), value),
+    facts: ({ box8, ...value }, slug) => one("investment_income", makeDividendFactKey(slug), value),
   },
   consolidated: {
     title: "Consolidated Form 1099",
@@ -173,8 +173,11 @@ export const FORM_TYPES = {
   "ssa-1099": {
     title: "Form SSA-1099",
     layouts: { ssa: ssa1099Layout },
-    people: () => ({ payerName: "Social Security Administration" }),
-    facts: (value, _slug, { owner }) =>
+    people: ({ ssnOf }, { onRecordOf }) => ({
+      payerName: "Social Security Administration",
+      claimNumber: onRecordOf && `${ssnOf(onRecordOf)}C1`,
+    }),
+    facts: ({ paidForLastYear, onRecordOf, claimNumber, ...value }, _slug, { owner }) =>
       one(
         "retirement",
         makeSocialSecurityFactKey(owner === "spouse" ? "ssa-spouse" : "ssa"),
@@ -216,7 +219,7 @@ export const FORM_TYPES = {
       filerTin: issuer.tin,
       accountNumber,
     }),
-    facts: (value, _slug, people) => {
+    facts: ({ months, ...value }, _slug, people) => {
       const key = makePaymentTransactionsFactKey(tinSlug(people), slugify(people.accountNumber));
       return one("self_employment", key, value);
     },
@@ -333,7 +336,7 @@ export const FORM_TYPES = {
     title: "Schedule K-1 (Form 1120-S)",
     layouts: { irs: scheduleK1Form1120SLayout },
     people: (people) => ({ form: "1120-S", ...entity(people) }),
-    facts: ({ supplement, ...value }, slug) =>
+    facts: ({ supplement, totalShares, ...value }, slug) =>
       one(K1_CATEGORY, makeSCorporationK1FactKey(slug), value),
   },
   "k-1-1041": {

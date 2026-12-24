@@ -194,14 +194,16 @@ export function paymentTotals(
     return {
       label: `Total: ${paid[0]!.label}`,
       amount: Number(sum(...paid.map((row) => row.payment.amount)).toFixed(2)),
-      field: `subtotal.${path}.${kind}`,
+      field: `printed.${path}.${kind}`,
     };
   });
 }
 
 /* The day the statement was made. A corrected one comes a month later. */
-export const statementDate = (value: ConsolidatedValue, taxYear: number) =>
-  `${value.corrected ? "03" : "02"}/17/${taxYear + 1}`;
+export const statementDate = (value: ConsolidatedValue, taxYear: number): Part => ({
+  text: `${value.corrected ? "03" : "02"}/17/${taxYear + 1}`,
+  field: "printed.statementDate",
+});
 
 export const FURNISHED =
   "This is important tax information and is being furnished to the Internal Revenue Service. If you are required to file a return, a negligence penalty or other sanction may be imposed on you if this income is taxable and the IRS determines that it has not been reported.";

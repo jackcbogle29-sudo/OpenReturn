@@ -66,12 +66,14 @@ const PARTS_OF_PARTIES = [
 
 /** What is wrong with a drawn page: a value left out, changed or drawn over another. */
 export const documentProblems = (
-  { value, parties, taxYear, file }: FamilyDocument,
+  { value, parties, taxYear, file, layoutName }: FamilyDocument,
   drawn: DrawnValue[],
 ): string[] =>
-  drawnProblems(drawn, value, parties, PARTS_OF_PARTIES).map(
-    (problem) => `${taxYear} ${file}: ${problem}`,
-  );
+  drawnProblems(drawn, value, parties, [
+    ...PARTS_OF_PARTIES,
+    /* pay() gives it for every layout. */
+    ...(layoutName === "stacked" ? [] : ["earnings"]),
+  ]).map((problem) => `${taxYear} ${file}: ${problem}`);
 
 /** What is wrong with the recipe: a sentence for each problem, none when it is right. */
 export function recipeProblems(scenario: FamilyScenario): string[] {

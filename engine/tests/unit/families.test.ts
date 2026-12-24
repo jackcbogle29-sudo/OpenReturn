@@ -97,7 +97,7 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
         expect(isSame, document.file).toBe(true);
       }
       const readme = join(FOLDER, name, "README.md");
-      expect(existsSync(readme) && readFileSync(readme, "utf8")).toBe(readmeOf(scenario));
+      expect(existsSync(readme) && readFileSync(readme, "utf8")).toBe(await readmeOf(scenario));
     });
 
     /* Made in the first test that needs it: most runs filter to one family. */

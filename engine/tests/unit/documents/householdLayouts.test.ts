@@ -1,7 +1,7 @@
 /* The layouts of a W-2, a 1099-INT, a 1099-R and a 1098: each prints and records its value, whole. */
 
 import { describe, expect, it } from "vitest";
-import { drawnProblems } from "../../helpers/drawnValues.js";
+import { drawnProblems, notRecorded } from "../../helpers/drawnValues.js";
 import { interestLetter } from "../../scenarios/documents/bankInterestLetter.js";
 import { distributionCustodian } from "../../scenarios/documents/custodianStatement.js";
 import { mortgageIrs } from "../../scenarios/documents/form1098.js";
@@ -81,6 +81,7 @@ describe.each(CASES)("$name", ({ draw, value, parties, notPrinted, copies }) => 
   it("draws every value and nothing else, with no overlap", async () => {
     const { drawn } = await draw();
     expect(drawnProblems(drawn, value, parties, notPrinted)).toEqual([]);
+    expect(await notRecorded(draw, parties)).toEqual([]);
     const box1 = drawn.filter(({ field }) => field === "box1");
     expect(box1).toHaveLength(copies);
   });

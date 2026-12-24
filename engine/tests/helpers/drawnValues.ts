@@ -4,7 +4,8 @@
  * values overlap, and none leaves the page.
  */
 
-import { PAGE_H, PAGE_W, type DrawnValue } from "../scenarios/documents/draw.js";
+import { PDFPage } from "@cantoo/pdf-lib";
+import { PAGE_H, PAGE_W, widthOf, type DrawnValue } from "../scenarios/documents/draw.js";
 import type { DocumentParties } from "../scenarios/documents/layout.js";
 
 export type Leaf = string | number | boolean;
@@ -77,6 +78,7 @@ const MAY_BE_ABSENT = [
   ...["sales.trade.adjustmentCode", "sales.trade.adjustmentAmount", "sales.trade.noShareCount"],
   ...["dividendPayments.kind", "interestPayments.kind", "institution.address"],
   ...["earnings.less.boxes", "earnings.plus.boxes", "interestInDollars", "interest.date"],
+  "onRecordOf",
 ];
 
 /* A mark stands beside one of several choices, whose names the form prints itself. */
@@ -104,7 +106,7 @@ const plain = (text: string): string =>
 
 /** Whether a text is the value as a document prints it: "$1,688.41", "XXX-XX-9101", "X". */
 export function prints(text: string, value: Leaf, path = ""): boolean {
-  if (value === true) return /^\[?X\]?$|^YES$|CORRECTED|^TAX-EXEMPT/i.test(text);
+  if (value === true) return /^\[?X\]?$|^YES$|CORRECTED|^TAX-EXEMPT|^EXECUTOR$/i.test(text);
   if (typeof value === "number") {
     return amountIn(text) === (TAKEN_AWAY.includes(path) ? -value : value);
   }
@@ -150,8 +152,8 @@ function placeProblems(drawn: DrawnValue[]): string[] {
 }
 
 /**
- * What is wrong, one line each. Empty when the document is right. A "subtotal."
- * is the layout's own sum, which the test of that layout checks.
+ * What is wrong, one line each. Empty when the document is right. A "printed."
+ * is the layout's own: the test of that layout checks its sums.
  */
 export function drawnProblems(
   drawn: DrawnValue[],
@@ -168,7 +170,7 @@ export function drawnProblems(
   );
   const expected = new Map<string, Leaf>([...leavesOf(parties), ...own]);
   const texts = new Map<string, string[]>();
-  for (const { field, text } of drawn.filter(({ field }) => !field.startsWith("subtotal.")))
+  for (const { field, text } of drawn.filter(({ field }) => !field.startsWith("printed.")))
     texts.set(field, [...(texts.get(field) ?? []), text]);
 
   const mayBeAbsent = (path: string) => {
@@ -183,7 +185,7 @@ export function drawnProblems(
   const isFalse = (path: string) =>
     path.split(".").reduce<unknown>((at, key) => (isObject(at) ? at[key] : at), value) === false;
   const saysNo = (field: string, found: string[]) =>
-    isFalse(field) && found.every((text) => /^(NO|X)$/i.test(text));
+    isFalse(field) && found.every((text) => /^(NO|X|TRUSTEE)$/i.test(text));
   const wrong = [...texts].flatMap(([field, found]) => {
     if (saysNo(field, found)) return [];
     const leaf = expected.get(field);
@@ -197,4 +199,49 @@ export function drawnProblems(
     ...wrong,
     ...placeProblems(drawn),
   ];
+}
+
+/* An amount, a date, a phone or an ID. After a dash, "to" and "before" a date is the form's own. */
+const LOOKS_LIKE_A_VALUE =
+  /(?<![\d.])[\d,]*\d\.\d\d(?![\d.])|(?<!—)\b\d\d\/\d\d\/\d{4}|(?<!to |before )\b[A-Z][a-z]{2,8} \d{1,2}, \d{4}|\b\d{3}-\d\d-\d{4}\b|\b\d\d-\d{7}\b|\b\d{3}-\d{3}-\d{4}\b/g;
+
+/**
+ * What a layout prints and does not record: each amount, date, number and party
+ * on its pages that lies in no recorded place.
+ */
+export async function notRecorded(
+  draw: () => Promise<{ drawn: DrawnValue[] }>,
+  { issuer, recipient }: DocumentParties,
+): Promise<string[]> {
+  const parties = [recipient.name, recipient.street, issuer.street].map((text) =>
+    text.toUpperCase(),
+  );
+  const found: Array<{ text: string; page: PDFPage; x: number; y: number; width: number }> = [];
+  const { drawText } = PDFPage.prototype;
+  PDFPage.prototype.drawText = function (whole, options) {
+    const { x = 0, y = 0, size = 0, font } = options ?? {};
+    const values = [...whole.matchAll(LOOKS_LIKE_A_VALUE)].map(([text]) => text);
+    const names = parties.filter((name) => whole.toUpperCase().includes(name));
+    for (const text of [...values, ...names]) {
+      const start = whole.toUpperCase().indexOf(text.toUpperCase());
+      const before = widthOf(font!, whole.slice(0, start), size);
+      const width = widthOf(font!, whole.slice(start, start + text.length), size);
+      found.push({ text, page: this, x: x + before, y: PAGE_H - y, width });
+    }
+    drawText.call(this, whole, options);
+  };
+  try {
+    const { drawn } = await draw();
+    const isRecorded = ({ page, x, y, width }: (typeof found)[number]) =>
+      drawn.some(
+        ({ page: number, box: [left, top, wide, high] }) =>
+          page.doc.getPages()[number - 1] === page &&
+          Math.abs(top + high - y) < 1 &&
+          left < x + 1 &&
+          left + wide > x + width - 1,
+      );
+    return found.filter((text) => !isRecorded(text)).map(({ text }) => text);
+  } finally {
+    PDFPage.prototype.drawText = drawText;
+  }
 }

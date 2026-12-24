@@ -3,9 +3,14 @@
  * says what is usual: a source that breaks it on purpose says why (`unusual`).
  */
 
-import type { MarketplaceCoverageFactValue, TradeFactValue } from "../../../src/facts/index.js";
+import type {
+  MarketplaceCoverageFactValue,
+  TradeFactValue,
+  TrustK1FactValue,
+} from "../../../src/facts/index.js";
 import { sum } from "../../../src/money.js";
 import { leavesOf } from "../../helpers/drawnValues.js";
+import type { PrintedPayments } from "../documents/form1099K.js";
 import type { PrintedW2 } from "../documents/printedW2.js";
 import { ageIn, dayOf } from "./checkPeople.js";
 import type { Family, Source } from "./family.js";
@@ -53,6 +58,8 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
   const isSdi = ({ label }: { label: string }) => /SDI|VPDI/i.test(label);
   const californiaSdi = sum(...box14.filter(isSdi).map(({ amount }) => amount));
   const fullSdi = box5 * sdi;
+  /* A school district or a city can be outside both Social Security and SDI. */
+  const isOutside = box3 + box7 === 0;
   /* Someone who moved during the year pays California's tax on a part of the pay. */
   const isPartYear = moreStates.length > 0 || (box16 ?? box1) < box1;
   /* Box 14 and box 11 name what is in one box and not in the other. */
@@ -68,7 +75,7 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
     [isNear(box6, medicareTax(box5)), "box 6 is not the Medicare tax on box 5"],
     [box3 + box7 <= socialSecurityCap, `boxes 3 and 7 are over ${socialSecurityCap}`],
     [
-      box3 + box7 === 0 || box3 + box7 > cappedPay - CENTS_OFF,
+      isOutside || box3 + box7 > cappedPay - CENTS_OFF,
       `boxes 3 and 7 are ${box3 + box7}, not ${cappedPay}: box 5 up to the cap, or blank for a job with no Social Security`,
     ],
     [
@@ -84,6 +91,7 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
     [
       !states.includes("CA") ||
         isNear(californiaSdi, fullSdi) ||
+        (isOutside && californiaSdi === 0) ||
         (isPartYear && californiaSdi > 0 && californiaSdi < fullSdi),
       `box 14 does not show CASDI of ${sdi * 100}% of box 5`,
     ],
@@ -114,7 +122,10 @@ const PARTS: Partial<Record<string, Parts>> = {
   "1099-g": [["box4", "box1"]],
   "1099-k": [["box1b", "box1a"]],
   "1099-nec": [["box4", "box1"]],
-  "ssa-1099": [["box6", "box5"]],
+  "ssa-1099": [
+    ["box6", "box5"],
+    ["paidForLastYear", "box3"],
+  ],
   "w-2g": [["box4", "box1"]],
 };
 type Boxes = Record<string, number | undefined>;
@@ -248,7 +259,31 @@ function ofItsForm(document: FamilyDocument, year: Year, family: Family): string
       return retirementProblems(value, year, family, source);
     case "ssa-1099": {
       const { box3 = 0, box4 = 0, box5 = 0 } = boxes;
-      return broken([[isNear(box5, box3 - box4), "box 5 is not box 3 less box 4"]]);
+      return broken([
+        [isNear(box5, box3 - box4), "box 5 is not box 3 less box 4"],
+        [
+          ageIn(personOf(family, source), year) >= 19 || "onRecordOf" in value,
+          "a child's benefit is on a parent's record: give onRecordOf",
+        ],
+      ]);
+    }
+    case "k-1-1041": {
+      const { entityName, isEstate = false } = value as TrustK1FactValue;
+      return broken([
+        [
+          /\bestate\b/i.test(entityName) === isEstate,
+          `${entityName}: isEstate is ${isEstate}, and item C names the ${isEstate ? "executor" : "trustee"}`,
+        ],
+      ]);
+    }
+    case "1099-k": {
+      const { box1a, months } = value as PrintedPayments;
+      return broken([
+        [
+          !months || (months.length === 12 && isNear(sum(...months), box1a)),
+          "the twelve months of boxes 5a to 5l do not add up to box 1a",
+        ],
+      ]);
     }
     case "1099-g": {
       const of = Number((value as { box3?: string }).box3 ?? 0);

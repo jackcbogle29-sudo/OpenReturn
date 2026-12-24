@@ -1,7 +1,7 @@
 /* The statements of a broker and of a crypto exchange print their value, all of it and nothing else. */
 
 import { describe, expect, it } from "vitest";
-import { drawnProblems } from "../../helpers/drawnValues.js";
+import { drawnProblems, notRecorded } from "../../helpers/drawnValues.js";
 import type { BrokerSale } from "../../scenarios/documents/brokerSales.js";
 import { consolidatedColumns } from "../../scenarios/documents/consolidatedColumns.js";
 import { consolidatedLedger } from "../../scenarios/documents/consolidatedLedger.js";
@@ -99,15 +99,19 @@ function subtotalOf({ value }: Case, field: string): number {
   }, 0);
 }
 
+/* What the statement works out: neither its date nor the 0.00 of an empty box. */
+const SUM = /^printed\.(?!statementDate|zero)/;
+
 describe.each(CASES)("$name", (sample) => {
   it("prints every value and no value that it was not given, each in its place", async () => {
     const { drawn } = await sample.draw();
     expect(drawnProblems(drawn, sample.value, sample.parties)).toEqual([]);
+    expect(await notRecorded(sample.draw, sample.parties)).toEqual([]);
   });
 
   it("adds up", async () => {
     const { drawn } = await sample.draw();
-    for (const { field, text } of drawn.filter((entry) => entry.field.startsWith("subtotal."))) {
+    for (const { field, text } of drawn.filter((entry) => SUM.test(entry.field))) {
       expect(amountOf(text), field).toBeCloseTo(subtotalOf(sample, field), 2);
     }
   });

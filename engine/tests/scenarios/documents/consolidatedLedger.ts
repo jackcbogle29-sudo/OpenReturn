@@ -105,7 +105,8 @@ function drawHead(
     true,
   );
   at(["RECIPIENT TIN ", { text: recipient.tin, field: "recipient.tin" }], 300, 79, 130, 7, true);
-  drawTextRight(ctx, `DATE ${statementDate(value, taxYear)}`, X1, 79, { size: 7 });
+  const made: Cell = ["DATE ", statementDate(value, taxYear)];
+  drawCell(ctx, made, X1 - 100, 79, 100, { size: 7, right: true });
   if (value.corrected) {
     drawTextRight(ctx, "** CORRECTED **", X1, 22, { size: 9, bold: true, field: "corrected" });
   }

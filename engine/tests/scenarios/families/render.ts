@@ -15,6 +15,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { format } from "prettier";
 import type { DrawnValue } from "../documents/draw.js";
 import { drawDocument } from "../documents/layout.js";
 import { familyScenarioNames, loadScenario } from "../index.js";
@@ -39,7 +40,7 @@ const table = (head: string[], rows: string[][]): string[] =>
   [head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`);
 
 /** The family's README.md. */
-export function readmeOf({ family, expected }: FamilyScenario): string {
+export function readmeOf({ family, expected }: FamilyScenario): Promise<string> {
   const documents = familyDocuments(family, "thisYear").map(({ title, file, source }) => [
     title,
     `[${file}](docs/${file})`,
@@ -57,7 +58,7 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
     return `- ${inCode(fieldIds).join(", ")}: ${reason}`;
   });
   const listOf = (items: string[]) => (items.length > 0 ? items : ["None listed."]);
-  return [
+  const text = [
     `# ${family.name}`,
     "",
     "Written by `families/render.ts` from the recipe. Change the recipe, not this file.",
@@ -78,6 +79,7 @@ export function readmeOf({ family, expected }: FamilyScenario): string {
     ...listOf(engineErrors),
     "",
   ].join("\n");
+  return format(text, { parser: "markdown" });
 }
 
 /*
@@ -145,7 +147,7 @@ function writeDrawn(path: string, { pdf, drawn }: Drawn) {
 async function renderFamily(name: string, out?: string) {
   const scenario = (await loadScenario(name)) as FamilyScenario;
   const folder = join(__dirname, name);
-  write(join(folder, "README.md"), readmeOf(scenario));
+  write(join(folder, "README.md"), await readmeOf(scenario));
   for (const document of familyDocuments(scenario.family, "thisYear")) {
     write(join(folder, "docs", document.file), (await drawFamilyDocument(document)).pdf);
   }

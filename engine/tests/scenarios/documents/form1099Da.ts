@@ -87,8 +87,10 @@ const money = (printed: Printed | undefined, blank = ""): Cell => {
   return { text: `${sign}${fmtMoney(Math.abs(printed.amount))}`, field: printed.field };
 };
 
-const dateMade = (value: ExchangeValue, taxYear: number) =>
-  `${value.corrected ? "Corrected" : "Issued"} 0${value.corrected ? 3 : 2}/12/${taxYear + 1}`;
+const dateMade = ({ corrected }: ExchangeValue, taxYear: number): Cell => [
+  corrected ? "Corrected " : "Issued ",
+  { text: `0${corrected ? 3 : 2}/12/${taxYear + 1}`, field: "printed.statementDate" },
+];
 
 function drawFirstHead(
   ctx: Ctx,
@@ -264,6 +266,6 @@ export const form1099DaExchange: DrawLayout<ExchangeValue> = (ctx, value, partie
   );
   numberPages(flow, (page, text) => {
     drawTextRight(page, text, X1, 764, { size: 7.5 });
-    drawText(page, dateMade(value, taxYear), X0, 764, { size: 7.5 });
+    drawCell(page, dateMade(value, taxYear), X0, 764, 200, { size: 7.5 });
   });
 };

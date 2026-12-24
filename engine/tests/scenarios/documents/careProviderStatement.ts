@@ -99,7 +99,7 @@ function drawLetterhead(ctx: Ctx, provider: DependentCareProviderFactValue): num
 }
 
 function drawAddressee(ctx: Ctx, family: CareStatementFamily, yTop: number): number {
-  drawText(ctx, family.statementDate, X_LEFT, yTop, { size: 10 });
+  drawText(ctx, family.statementDate, X_LEFT, yTop, { size: 10, field: "printed.statementDate" });
   drawParty(
     ctx,
     "recipient",
@@ -111,15 +111,13 @@ function drawAddressee(ctx: Ctx, family: CareStatementFamily, yTop: number): num
   return yTop + 76;
 }
 
-function drawTitle(ctx: Ctx, taxYear: number, yTop: number): number {
+function drawTitle(ctx: Ctx, isCalifornian: boolean, taxYear: number, yTop: number): number {
   drawText(ctx, `${taxYear} Year-End Statement of Child Care Payments`, X_LEFT, yTop, {
     size: 14,
     bold: true,
   });
-  drawText(ctx, "For your tax records: Form 2441 and California form FTB 3506", X_LEFT, yTop + 20, {
-    size: 9,
-    italic: true,
-  });
+  const forms = isCalifornian ? "Form 2441 and California form FTB 3506" : "Form 2441";
+  drawText(ctx, `For your tax records: ${forms}`, X_LEFT, yTop + 20, { size: 9, italic: true });
   return yTop + 42;
 }
 
@@ -179,12 +177,13 @@ function drawSignature(
   yTop: number,
 ) {
   const text =
-    `${provider.name} received the payments above for care given during the year. ` +
+    "The payments above were received for care given during the year. " +
     "The provider's name, address and taxpayer identification number are the same as on " +
     "Form W-10. Keep this statement with your tax records.";
   const yAfter = drawWrapped(ctx, text, X_LEFT, yTop, X_RIGHT - X_LEFT, { size: 9, lineGap: 3 });
   drawLine(ctx, X_LEFT, yAfter + 40, X_SPLIT, yAfter + 40);
-  drawText(ctx, family.signedBy, X_LEFT, yAfter + 46, { size: 9 });
+  const field = family.signedBy === provider.name ? "issuer.name" : undefined;
+  drawText(ctx, family.signedBy, X_LEFT, yAfter + 46, { size: 9, field });
   drawText(ctx, "SAMPLE DOCUMENT FOR SOFTWARE TESTING. MADE-UP DATA.", X_LEFT, PAGE_H - 50, {
     size: 7,
     italic: true,
@@ -199,7 +198,8 @@ function drawStatement(
 ) {
   const afterHead = drawLetterhead(ctx, provider);
   const afterTo = drawAddressee(ctx, family, afterHead);
-  const afterTitle = drawTitle(ctx, taxYear, afterTo);
+  const isCalifornian = / CA \d{5}/.test(family.payerCityStateZip);
+  const afterTitle = drawTitle(ctx, isCalifornian, taxYear, afterTo);
   const afterProvider = drawProvider(ctx, provider, afterTitle);
   const afterPayments = drawPayments(ctx, provider, family, taxYear, afterProvider);
   drawSignature(ctx, provider, family, afterPayments);
@@ -220,7 +220,7 @@ export const careProviderStatementLayout: DrawLayout<DependentCareProviderFactVa
       payerCityStateZip: recipient.cityStateZip,
       statementDate: `January 15, ${taxYear + 1}`,
       accountNumber,
-      signedBy: `Business office, ${provider.name}`,
+      signedBy: provider.providerType === "person" ? provider.name : "Business office",
     },
     taxYear,
   );

@@ -15,15 +15,22 @@ import {
   filedProblems,
   pendingProblems,
   unaskedProblems,
+  UnreadableAnswer,
 } from "./checkResult.js";
 import type { FamilyScenario } from "./family.js";
 
 async function problemsOf(name: string): Promise<string[]> {
   const scenario = (await loadScenario(name)) as FamilyScenario;
-  const results = evaluateBoth(scenario);
+  const problems = [...recipeProblems(scenario), ...lastYearProblems(scenario.family)];
+  let results: ReturnType<typeof evaluateBoth>;
+  try {
+    results = evaluateBoth(scenario);
+  } catch (error) {
+    if (error instanceof UnreadableAnswer) return [...problems, error.message];
+    throw error;
+  }
   return [
-    ...recipeProblems(scenario),
-    ...lastYearProblems(scenario.family),
+    ...problems,
     ...pendingProblems(scenario, results),
     ...unaskedProblems(scenario, results),
     ...expectedProblems(scenario),

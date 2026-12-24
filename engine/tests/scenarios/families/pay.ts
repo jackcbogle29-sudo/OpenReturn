@@ -1,10 +1,12 @@
 /*
  * The boxes of an ordinary W-2 that follow from the pay: wages after the
  * deductions, Social Security, Medicare and California SDI. A recipe adds the
- * income tax withheld (boxes 2 and 17), which depends on the person's W-4.
+ * income tax withheld (boxes 2 and 17), which depends on the person's W-4. The
+ * gross pay (`earnings`) is for the stacked layout alone.
  */
 
 import { roundToPlaces } from "../../../src/money.js";
+import type { WageBox } from "../documents/printedW2.js";
 import type { ByYear } from "./family.js";
 import type { Year } from "./familyDocuments.js";
 
@@ -14,6 +16,7 @@ export const PAYROLL: ByYear<{ socialSecurityCap: number; sdi: number }> = {
   thisYear: { socialSecurityCap: 176_100, sdi: 0.012 },
 };
 const MEDICARE_EXTRA_OVER = 200_000;
+const IN_ALL: WageBox[] = ["box1", "box3", "box5", "box16"];
 
 export const socialSecurityTax = (box3: number): number => roundToPlaces(box3 * 0.062, 2);
 export const medicareTax = (box5: number): number =>
@@ -52,5 +55,9 @@ export function pay(year: Year, { gross, pretax = 0, deferred = 0, healthPlanCos
       box14: [{ label: "CASDI", amount: roundToPlaces(box5 * sdi, 2) }],
     }),
     ...(state && { box15: state, box16: box1 }),
+    earnings: {
+      grossPay: gross,
+      less: pretax > 0 ? [{ label: "Deductions before tax", amount: pretax, boxes: IN_ALL }] : [],
+    },
   };
 }

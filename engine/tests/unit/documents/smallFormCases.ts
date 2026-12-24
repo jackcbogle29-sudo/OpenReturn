@@ -3,11 +3,7 @@
  * the amounts and names are long, so a value that has no room shows.
  */
 
-import type {
-  PartnershipK1FactValue,
-  SCorporationK1FactValue,
-  TrustK1FactValue,
-} from "../../../src/facts/index.js";
+import type { PartnershipK1FactValue, TrustK1FactValue } from "../../../src/facts/index.js";
 import { form1095ALayout } from "../../scenarios/documents/form1095A.js";
 import { form1098ELayout } from "../../scenarios/documents/form1098E.js";
 import { form1098TLayout } from "../../scenarios/documents/form1098T.js";
@@ -27,7 +23,10 @@ import {
 } from "../../scenarios/documents/layout.js";
 import { scheduleK1Form1041Layout } from "../../scenarios/documents/scheduleK1Form1041.js";
 import { scheduleK1Form1065Layout } from "../../scenarios/documents/scheduleK1Form1065.js";
-import { scheduleK1Form1120SLayout } from "../../scenarios/documents/scheduleK1Form1120S.js";
+import {
+  scheduleK1Form1120SLayout,
+  type PrintedSCorporationK1,
+} from "../../scenarios/documents/scheduleK1Form1120S.js";
 import { scheduleK1SoftwareLayout } from "../../scenarios/documents/scheduleK1Software.js";
 import { ssa1099Layout } from "../../scenarios/documents/ssa1099.js";
 
@@ -125,13 +124,14 @@ export const FULL_K1: PartnershipK1FactValue = {
   ],
 };
 
-const SHAREHOLDER_K1: SCorporationK1FactValue = {
+const SHAREHOLDER_K1: PrintedSCorporationK1 = {
   form: "1120-S",
   entityName: PAYER.payerName,
   entityEin: PAYER.payerTin,
   finalK1: true,
   amendedK1: true,
   allocationPercent: 33.333333,
+  totalShares: { atStart: 3000, atEnd: 4500 },
   sharesAtStart: 1000,
   sharesAtEnd: 1500,
   loansAtStart: 25000,
@@ -259,7 +259,13 @@ export const CASES: FormCase[] = [
   layoutCase("K-1 1065 software", scheduleK1SoftwareLayout, PARTNER_K1, K1_HAS_NO),
   layoutCase("K-1 1065 software, full", scheduleK1SoftwareLayout, FULL_K1, K1_HAS_NO),
   layoutCase("K-1 1120-S", scheduleK1Form1120SLayout, SHAREHOLDER_K1, K1_HAS_NO),
-  layoutCase("K-1 1041", scheduleK1Form1041Layout, BENEFICIARY_K1, K1_HAS_NO),
+  layoutCase("K-1 1041, trust", scheduleK1Form1041Layout, BENEFICIARY_K1, K1_HAS_NO),
+  layoutCase(
+    "K-1 1041, estate",
+    scheduleK1Form1041Layout,
+    { ...BENEFICIARY_K1, entityName: "Estate of Ada Featherstone", isEstate: true },
+    K1_HAS_NO,
+  ),
   layoutCase(
     "SSA-1099",
     ssa1099Layout,
@@ -269,6 +275,8 @@ export const CASES: FormCase[] = [
       box4: 0,
       box5: 48211.6,
       box6: 4821,
+      paidForLastYear: 12_004.4,
+      claimNumber: "400-00-9102C1",
     },
     ["issuer.name", ...NO_PAYER],
   ),
@@ -339,6 +347,7 @@ export const CASES: FormCase[] = [
     businessId: "design",
     box1a: 1234567.89,
     ...amounts(["box1b", "box4", "box8"]),
+    months: Array.from({ length: 12 }, (_, month) => 1_102_880.6 + month),
     box2: "7399",
     box3: 4182,
     box6: "CA",

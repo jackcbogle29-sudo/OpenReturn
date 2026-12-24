@@ -90,9 +90,14 @@ const MAILER_BOXES: GridBox[] = [
   money([485, COL.end, 55, 57], "11 State income tax withheld"),
 ];
 
-const ABOUT = [
+/* The letter speaks of what the form reports: unemployment compensation, or a tax refund alone. */
+const ABOUT_BENEFITS = [
   "Because you received unemployment compensation this year, we must report it to the Internal Revenue Service and give you Form 1099-G. Please keep it for your records: you will need it to complete your federal, state and local income tax returns. Unless you asked us to withhold, no income tax was withheld from your payments. If you expect benefits in the future, you can ask us to withhold tax from each payment. If you repaid an overpayment and received no compensation this year, this form is sent in case it is of help to you.",
   "BOX 1 shows the total unemployment compensation paid to you this year. Combine the box 1 amounts of all your Forms 1099-G and report the total on the unemployment compensation line of your return. BOX 2 shows adjustments credited to you this year. BOX 4 shows federal income tax withheld: if you asked for it, tax was withheld at a 10% rate. BOX 5 shows trade readjustment payments you received. BOX 11 shows state income tax withheld. Include tax withheld, if any, on your income tax return.",
+];
+const ABOUT_REFUND = [
+  "Because you received a refund, a credit or an offset of state or local income tax this year, we must report it to the Internal Revenue Service and give you Form 1099-G. This is not a bill, and no other refund is on its way. Please keep the form for your records. If you did not itemize deductions on your federal return for the tax year in box 3, the refund is not income. If you did, part or all of it may be: see the instructions for your federal return.",
+  "BOX 2 shows the state or local income tax refunds, credits or offsets of this year: what we paid to you, applied to your next return or used for another debt of yours. BOX 3 shows the tax year of the return that the amount in box 2 came from. We report interest on a refund on Form 1099-INT, and only if it is $600 or more.",
 ];
 
 export const form1099GMailerLayout: DrawLayout<GovernmentPaymentsFactValue> = (
@@ -105,7 +110,8 @@ export const form1099GMailerLayout: DrawLayout<GovernmentPaymentsFactValue> = (
   drawLine(ctx, COL.left, rowY(15), COL.end, rowY(15));
   const title = { size: 9.5, bold: true };
   drawTextCenter(ctx, "Important Information About Form 1099-G", 312, rowY(15) + 5, title);
-  ABOUT.forEach((text, i) =>
+  const about = "box1" in value ? ABOUT_BENEFITS : ABOUT_REFUND;
+  about.forEach((text, i) =>
     drawWrapped(ctx, text, COL.left + i * 272, rowY(17), 252, { size: 8 }),
   );
   drawText(ctx, "OMB No. 1545-0120", 426, rowY(40) + 5, { size: 6.5 });

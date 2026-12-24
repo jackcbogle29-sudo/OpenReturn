@@ -10,6 +10,7 @@
  */
 
 import { bornBeforeJan2Of } from "../../../src/birthDate.js";
+import { printsShareCount } from "../../../src/facts/index.js";
 import { SSN, ssn, type FilingStatus } from "../../../src/values.js";
 import type { DrawnValue } from "../documents/draw.js";
 import { maskTin } from "../documents/printing.js";
@@ -314,9 +315,10 @@ function writeScheduleD(sheet: Sheet<"scheduleD">, { lines }: Packet): void {
 
 function saleRow({ trade, proceeds, cost, adjustment, gain }: Sale2024): Cell[] {
   const path = `form_8949.${trade.tradeId}`;
-  const shares = trade.quantity === undefined ? "" : `${trade.quantity} sh `;
+  const { quantity, description } = trade;
+  const isCounted = quantity === undefined || printsShareCount(description);
   return [
-    [shares + trade.description, `${path}.description`],
+    [isCounted ? description : `${quantity} sh ${description}`, `${path}.description`],
     [trade.dateAcquired, `${path}.dateAcquired`],
     [trade.dateSold, `${path}.dateSold`],
     [proceeds, `${path}.proceeds`],

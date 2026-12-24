@@ -7,7 +7,10 @@ export const PAGE_H = 792;
 
 /* One value as it was drawn: the truth for a scan or a photo made from the page. */
 export interface DrawnValue {
-  /** Path in the value object: "box1", "box12.0.amount". */
+  /**
+   * Path in the value object: "box1", "box12.0.amount". What the layout adds of its own starts
+   * with "printed.": a total, a 0.00, the date of a statement.
+   */
   field: string;
   text: string;
   /** From 1. */

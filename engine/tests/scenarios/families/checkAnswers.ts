@@ -4,8 +4,10 @@ import { yearOverYearSlug } from "../../../src/index.js";
 import { sum } from "../../../src/money.js";
 import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
 import type { Family, FamilyScenario } from "./family.js";
-import { familyDocuments } from "./familyDocuments.js";
+import { familyDocument, familyDocuments } from "./familyDocuments.js";
 import { categoryOf, isKnownKey } from "./knownKeys.js";
+
+const YEARS = ["lastYear", "thisYear"] as const;
 
 const isWordOrNumber = (value: unknown): boolean =>
   typeof value === "string" && /^(yes|no|true|false|[\d,]*\.?\d+)$/i.test(value);
@@ -14,9 +16,17 @@ function answerProblems(family: Family): string[] {
   const { answers, answersWhenAsked = [], decisions = {}, lastYear, sources } = family;
   const typed = [...answers, ...answersWhenAsked, ...(lastYear.other ?? [])];
   const keys = typed.map(([, key]) => key);
-  /* Only the usual name of a payer is compared: a bank can also hold a private note. */
-  const payers = new Set(
-    sources.filter(({ options }) => !options.noFacts).flatMap(({ issuer }) => [issuer.name]),
+  /*
+   * A payer's usual name in a key of the same kind ("k1.", "account."): the credit of a state's
+   * K-1 also names the entity, and no document gives it.
+   */
+  const kindOf = (key: string) => key.split(".")[0];
+  const given = new Set(
+    sources.flatMap((source) =>
+      YEARS.flatMap((year) => familyDocument(family, source, year)?.facts ?? []).map(
+        ([, key]) => `${kindOf(key)} ${source.issuer.name}`,
+      ),
+    ),
   );
   const payerOf = (value: unknown): string =>
     Object.entries((value ?? {}) as object).find(([part]) =>
@@ -36,7 +46,7 @@ function answerProblems(family: Family): string[] {
       .filter(([, , value]) => isWordOrNumber(value))
       .map(([, key, value]) => `${key} is the text "${value}": type a number, true or false`),
     ...[...answers, ...answersWhenAsked]
-      .filter(([, , value]) => payers.has(payerOf(value)))
+      .filter(([, key, value]) => given.has(`${kindOf(key)} ${payerOf(value)}`))
       .map(([, key]) => `${key} repeats a document of the recipe: its source gives the fact`),
     ...Object.keys(decisions)
       .filter((key) => !isKnownKey(key))
@@ -102,6 +112,8 @@ const NOTES = [
   "status",
   "community_property",
 ];
+/* A question that was not asked, by its id: "note.on_file.line.mortgage_interest". */
+const ABOUT_ANOTHER = ["not_asked", "on_file"];
 
 /* The names that an id may end in: a payer's or a person's, as the check writes them. */
 function idProblem(family: Family, id: string): string | undefined {
@@ -120,21 +132,22 @@ function idProblem(family: Family, id: string): string | undefined {
       return HOUSEHOLD.includes(part) ? undefined : `${id} is no id of the check`;
     case "note":
       if (part === "child_turned_17") return isOf("person", people, rest.join("."));
-      return NOTES.includes(part) || part === "not_asked" ? undefined : `${id} is no note`;
+      if (ABOUT_ANOTHER.includes(part)) return idProblem(family, rest.join("."));
+      return NOTES.includes(part) ? undefined : `${id} is no note`;
     case "carry":
       return undefined;
     case "form": {
       const group = FAMILIES_OF_FORMS.find((name) => name === part);
       if (!group) return `${id} is no id of the check`;
-      const { rentals = [], businesses = [] } = family.lastYear;
+      const { rentals = [], businesses = [], noDocument = {} } = family.lastYear;
       const others = [...rentals, ...businesses].flatMap((item) =>
         Object.values(item).filter((text): text is string => typeof text === "string"),
       );
-      const names = [
-        ...familyDocuments(family, "lastYear"),
-        ...familyDocuments(family, "thisYear"),
-      ].map(({ printedName }) => printedName);
-      return isOf(group, [...names, ...others], rest.join("."));
+      const names = YEARS.flatMap((year) => familyDocuments(family, year)).map(
+        ({ printedName }) => printedName,
+      );
+      const undocumented = Object.values(noDocument).flatMap(({ payer }) => payer ?? []);
+      return isOf(group, [...names, ...others, ...undocumented], rest.join("."));
     }
     default:
       return `${id} is no id of the check`;

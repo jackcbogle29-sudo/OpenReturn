@@ -29,7 +29,12 @@ import {
 } from "./scheduleK1Draw.js";
 import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
 
-/* What the K-1 prints that the fact does not hold. */
+/* Item D: all shares of the corporation. The fact does not hold them. */
+export type PrintedSCorporationK1 = PrintedK1<SCorporationK1FactValue> & {
+  totalShares?: { atStart: number; atEnd: number };
+};
+
+/* What the K-1 prints that the value does not hold. */
 export interface SCorporationK1Parties {
   /* The corporation's address (its name is the fact's). */
   corporation: Omit<K1Party, "name">;
@@ -68,7 +73,7 @@ const GRID: K1Grid = [
   ],
 ];
 
-const shareRows = (start: string, end: string, fields: [start?: string, end?: string] = []) => [
+const shareRows = (start: string, end: string, fields: [start: string, end: string]) => [
   { label: "Beginning of tax year", values: [start], fields: [fields[0]] },
   { label: "End of tax year", values: [end], fields: [fields[1]] },
 ];
@@ -76,7 +81,7 @@ const shareRows = (start: string, end: string, fields: [start?: string, end?: st
 const dollars = (amount: number | undefined): string =>
   amount === undefined ? "" : `$ ${optionalAmount(amount)}`;
 
-function partI(value: SCorporationK1FactValue, parties: SCorporationK1Parties): K1LeftItem[] {
+function partI(value: PrintedSCorporationK1, parties: SCorporationK1Parties): K1LeftItem[] {
   return [
     { part: "Part I", title: "Information About the Corporation" },
     {
@@ -103,7 +108,11 @@ function partI(value: SCorporationK1FactValue, parties: SCorporationK1Parties): 
       letter: "D",
       label: "Corporation’s total number of shares",
       height: 36,
-      rows: shareRows("", ""),
+      rows: shareRows(
+        optionalAmount(value.totalShares?.atStart),
+        optionalAmount(value.totalShares?.atEnd),
+        ["totalShares.atStart", "totalShares.atEnd"],
+      ),
     },
   ];
 }
@@ -174,7 +183,7 @@ const STATEMENT = {
 
 function drawForm(
   ctx: Ctx,
-  value: SCorporationK1FactValue,
+  value: PrintedSCorporationK1,
   parties: SCorporationK1Parties,
   year: number,
 ) {
@@ -203,7 +212,7 @@ function drawForm(
   drawStatementPages(ctx, value, parties.shareholder, year, STATEMENT);
 }
 
-export const scheduleK1Form1120SLayout: DrawLayout<PrintedK1<SCorporationK1FactValue>> = (
+export const scheduleK1Form1120SLayout: DrawLayout<PrintedSCorporationK1> = (
   ctx,
   value,
   parties,

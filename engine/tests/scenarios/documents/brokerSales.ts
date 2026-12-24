@@ -31,7 +31,7 @@ export interface BrokerSale<Box extends Form8949Box = Form8949Box> {
   stockPlan?: "RSU" | "ESPP";
 }
 
-/* An amount to print: a value of the object, or a "subtotal." the statement works out. */
+/* An amount to print: a value of the object, or a "printed." that the statement works out. */
 export interface Printed {
   amount: number;
   field: string;
@@ -76,7 +76,7 @@ export function saleAmounts(sale: BrokerSale, index: number): SaleAmounts {
       basis: { amount: basis, field: `${path}.trade.costBasis` },
       gain: {
         amount: cents(proceeds - basis + (washSale?.amount ?? 0) - (sale.marketDiscount ?? 0)),
-        field: `subtotal.${path}.gain`,
+        field: `printed.${path}.gain`,
       },
     }),
     ...(sale.marketDiscount !== undefined && {
@@ -104,15 +104,15 @@ export function planAmounts(sale: BrokerSale, index: number): PlanAmounts {
   const adjustedBasis =
     missing === 0
       ? { amount: costBasis, field: `${path}.trade.costBasis` }
-      : { amount: basis, field: `subtotal.${path}.adjustedBasis` };
+      : { amount: basis, field: `printed.${path}.adjustedBasis` };
   const income =
     sale.stockPlan === "RSU"
       ? adjustedBasis
-      : { amount: missing, field: `subtotal.${path}.ordinaryIncome` };
+      : { amount: missing, field: `printed.${path}.ordinaryIncome` };
   return {
     ...((isReported || sale.stockPlan === "RSU") && { income }),
     adjustedBasis,
-    gain: { amount: cents(proceeds - basis + wash), field: `subtotal.${path}.adjustedGain` },
+    gain: { amount: cents(proceeds - basis + wash), field: `printed.${path}.adjustedGain` },
   };
 }
 
@@ -122,7 +122,7 @@ const AMOUNTS = ["proceeds", "basis", "marketDiscount", "washSale", "gain"] as c
 export function totalsOf(rows: SaleAmounts[], name: string): SaleAmounts {
   const total = (key: (typeof AMOUNTS)[number]): Printed => ({
     amount: cents(sum(...rows.map((row) => row[key]?.amount))),
-    field: `subtotal.sales.${name}.${key}`,
+    field: `printed.sales.${name}.${key}`,
   });
   const complete = rows.every((row) => row.basis !== undefined);
   return {

@@ -91,7 +91,8 @@ function drawFirstHead(
   at({ text: recipient.cityStateZip, field: "recipient.cityStateZip" }, 240, 99, 190, 8.5);
   at(["RECIPIENT'S TIN: ", { text: recipient.tin, field: "recipient.tin" }], 240, 118, 190);
   drawTextRight(ctx, String(taxYear), X1 - 8, 44, { size: 20, bold: true });
-  drawTextRight(ctx, `Statement date: ${statementDate(value, taxYear)}`, X1 - 8, 70, { size: 7.5 });
+  const made: Cell = ["Statement date: ", statementDate(value, taxYear)];
+  drawCell(ctx, made, X1 - 208, 70, 200, { size: 7.5, right: true });
   drawTextRight(ctx, "Copy B for recipient", X1 - 8, 118, { size: 7.5 });
   if (value.corrected) {
     drawTextRight(ctx, "CORRECTED", X1 - 8, 84, { size: 13, bold: true, field: "corrected" });
@@ -105,11 +106,13 @@ function drawNextHead(ctx: Ctx, value: ConsolidatedValue, taxYear: number, title
   drawTextCenter(ctx, title, X_MID, 50, { size: 9.5, bold: true });
   const account: Cell = ["Account ", { text: value.accountNumber, field: "accountNumber" }];
   drawCell(ctx, account, 420, 38, X1 - 420, { size: 8, right: true });
-  const corrected = value.corrected ? "Corrected " : "";
-  drawTextRight(ctx, `${corrected}${statementDate(value, taxYear)}`, X1, 50, { size: 8 });
+  const made: Cell = [value.corrected ? "Corrected " : "", statementDate(value, taxYear)];
+  drawCell(ctx, made, X1 - 150, 50, 150, { size: 8, right: true });
   drawLine(ctx, X0, 63, X1, 63, { thickness: 1 });
   return 72;
 }
+
+const ZERO: Part = { text: "0.00", field: "printed.zero" };
 
 /* One form of the summary: its name, its OMB number and every box. */
 function drawForm(ctx: Ctx, xPos: number, yTop: number, name: [string, string], lines: BoxLine[]) {
@@ -123,7 +126,7 @@ function drawForm(ctx: Ctx, xPos: number, yTop: number, name: [string, string], 
     const bold = line.number === "4";
     drawText(ctx, `${line.number}- ${line.caption}`, xPos, yPos, { size: 7, bold });
     const { value } = line;
-    const cell = value && "amount" in value ? money(value) : (value ?? (line.isText ? "" : "0.00"));
+    const cell = value && "amount" in value ? money(value) : (value ?? (line.isText ? "" : ZERO));
     const xValue = line.isText ? 140 : 196;
     drawCell(ctx, cell, xPos + xValue, yPos, width - xValue, { size: 7, bold, right: true });
   });
@@ -175,7 +178,7 @@ function drawSalesSummary(flow: Flow, rows: SaleRow[]) {
       group("Long", "partII.boxE"),
       total("Total long-term", "long", ["partII.boxD", "partII.boxE"]),
       total("Grand total", "all", ["partI.boxA", "partI.boxB", "partII.boxD", "partII.boxE"]),
-      { cells: ["", "4- Federal income tax withheld", "0.00"], total: true },
+      { cells: ["", "4- Federal income tax withheld", ZERO], total: true },
     ],
   );
 }

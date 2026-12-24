@@ -2,7 +2,6 @@
 
 import type {
   DependentCareProviderFactValue,
-  DividendFactValue,
   Form1098TFactValue,
   Form1099SFactValue,
   Form8949Box,
@@ -12,10 +11,7 @@ import type {
   MarketplaceCoverageFactValue,
   MiscIncomeFactValue,
   NonemployeeCompensationFactValue,
-  PaymentTransactionsFactValue,
-  SCorporationK1FactValue,
   Section1256StatementFactValue,
-  SocialSecurityFactValue,
   TradeFactValue,
   TrustK1FactValue,
   W2Address,
@@ -26,14 +22,18 @@ import type { ConsolidatedValue } from "../documents/consolidated1099.js";
 import type { MortgageInterestValue } from "../documents/form1098.js";
 import type { Form1098EValue } from "../documents/form1098E.js";
 import type { ExchangeValue } from "../documents/form1099Da.js";
+import type { PrintedDividends } from "../documents/form1099Div.js";
 import type { PrintedInterest } from "../documents/form1099Int.js";
+import type { PrintedPayments } from "../documents/form1099K.js";
 import type { EducationDistributionValue } from "../documents/form1099Q.js";
 import type { PrintedDistribution } from "../documents/form1099R.js";
 import type { FormW2GValue } from "../documents/formW2G.js";
 import type { DrawLayout } from "../documents/layout.js";
 import type { PrintedW2 } from "../documents/printedW2.js";
 import type { PrintedPartnershipK1 } from "../documents/scheduleK1Form1065.js";
+import type { PrintedSCorporationK1 } from "../documents/scheduleK1Form1120S.js";
 import type { PrintedK1 } from "../documents/scheduleK1Statement.js";
+import type { PrintedBenefits } from "../documents/ssa1099.js";
 import type { Issuer } from "./issuers.js";
 
 /* What the family and the issuer already say. The author never types these. */
@@ -44,6 +44,7 @@ export type IssuedKey =
   | `${"employer" | "filer"}Address`
   | `student${"Name" | "Tin"}`
   | ("entityName" | "employee" | "owner" | "form" | "accountNumber" | "employerStateId")
+  | "claimNumber"
   | ("institution" | "name" | "tin" | "phone" | "address" | "recipient" | "recipientSpouse");
 export type Issued<Value> = Pick<Value, Extract<keyof Value, IssuedKey>>;
 
@@ -64,21 +65,24 @@ export interface People {
   owner?: "taxpayer" | "spouse";
   joint: boolean;
   accountNumber: string;
+  /** The SSN of someone else of the family. */
+  ssnOf: (who: string) => string;
 }
 
 export interface FormValues {
   "w-2": PrintedW2;
   "1099-int": PrintedInterest;
-  "1099-div": DividendFactValue;
+  "1099-div": PrintedDividends;
   consolidated: ConsolidatedValue;
   "1099-da": ExchangeValue;
   "1099-b-futures": Section1256StatementFactValue;
   "1099-r": PrintedDistribution;
-  "ssa-1099": SocialSecurityFactValue;
+  /** A child's benefit is on the record of a parent, whose number is the claim number. */
+  "ssa-1099": PrintedBenefits & { onRecordOf?: "taxpayer" | "spouse" };
   "1099-nec": NonemployeeCompensationFactValue;
   "1099-misc": MiscIncomeFactValue;
   "1099-g": GovernmentPaymentsFactValue;
-  "1099-k": PaymentTransactionsFactValue;
+  "1099-k": PrintedPayments;
   "1099-q": EducationDistributionValue;
   "1099-s": Form1099SFactValue;
   "1099-sa": HsaDistributionFactValue;
@@ -89,7 +93,7 @@ export interface FormValues {
   "1095-a": MarketplaceCoverageFactValue;
   "3921": IsoExerciseFactValue;
   "k-1-1065": PrintedPartnershipK1;
-  "k-1-1120-s": PrintedK1<SCorporationK1FactValue>;
+  "k-1-1120-s": PrintedSCorporationK1;
   "k-1-1041": PrintedK1<TrustK1FactValue>;
   "care-statement": DependentCareProviderFactValue;
   /** A foreign bank's statement, in its own currency. For 2024 the author adds the dollars on the return. */

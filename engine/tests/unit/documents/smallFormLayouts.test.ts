@@ -5,13 +5,14 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { drawnProblems } from "../../helpers/drawnValues.js";
+import { drawnProblems, notRecorded } from "../../helpers/drawnValues.js";
 import { CASES, FULL_K1, PARTIES } from "./smallFormCases.js";
 
 describe.each(CASES)("$name", ({ draw, value, notOnForm }) => {
   it("prints every value of the object and no other, each in its place", async () => {
     const { drawn } = await draw();
     expect(drawnProblems(drawn, value, PARTIES, notOnForm)).toEqual([]);
+    expect(await notRecorded(draw, PARTIES)).toEqual([]);
   });
 
   it("gives the same bytes twice", async () => {

@@ -98,7 +98,7 @@ export function earningsRows(w2: PrintedW2, taxYear: number): SummaryRow[] {
   rows.push({
     label: "Gross pay",
     cells: columns.map(() => gross / 100),
-    field: earnings && "earnings.grossPay",
+    field: earnings ? "earnings.grossPay" : "printed.grossPay",
   });
   if (insured > 0)
     add(
@@ -117,23 +117,23 @@ export function earningsRows(w2: PrintedW2, taxYear: number): SummaryRow[] {
   if ((w2.box3 ?? 0) + box7 >= (WAGE_BASE[taxYear] ?? Infinity))
     add(
       -1,
-      { label: "Less wages over the Social Security limit" },
+      { label: "Less wages over the Social Security limit", field: "printed.overLimit" },
       over(({ box }) => box === "box3"),
     );
   if (moreStates.length > 0)
     add(
       -1,
-      { label: "Less wages earned in another state" },
+      { label: "Less wages earned in another state", field: "printed.otherState" },
       over(({ box }) => box === "box16"),
     );
   add(
     -1,
-    { label: "Less other items not taxed" },
+    { label: "Less other items not taxed", field: "printed.notTaxed" },
     over(() => true),
   );
   add(
     1,
-    { label: "Plus other taxable items" },
+    { label: "Plus other taxable items", field: "printed.taxable" },
     columns.map(({ amount }, index) => cents(amount) - balance[index]),
   );
   return rows;
