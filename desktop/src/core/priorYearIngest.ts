@@ -17,6 +17,7 @@ import { callOneTool } from "./oneToolCall";
 import { loadPdfjs, pageTextItems } from "./pdfjs";
 import { stopIfReadHere } from "./readHere";
 import { zodToParameters } from "./tools";
+import { tracedTransport } from "./trace";
 
 const priorYearExtractSchema = z.object({
   returnYear: z.number().int().default(2024),
@@ -244,7 +245,7 @@ async function extractFromPageTexts(args: {
   args.onStage?.(`Extracting prior-year lines & carryovers across ${args.pageTexts.length} pages…`);
 
   return generateStructured({
-    transport: args.kernel.llm,
+    transport: tracedTransport(args.kernel.llm, args.kernel.db, "read: prior-year return"),
     config: args.model,
     system: EXTRACTOR_RULES,
     prompt: `Filename: ${args.filename}\n\nExtracted PDF text:\n${combinedText}`,
