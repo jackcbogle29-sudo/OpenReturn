@@ -134,6 +134,7 @@ export function line5Column(
     const column = depreciationColumn(info.rentalDepreciationAdjustment, side);
     if (isUnsupportedResult(column)) return column;
     const k1 = info.caK1ScheduleEAdjustment;
+    if (typeof k1 === "object") return unsupported(k1.gap);
     if (info.rentalDepreciationAdjustment?.waits || k1 === "waits") return undefined;
     const k1Column = side === "addition" ? atLeast(0, k1 ?? 0) : atLeast(0, -(k1 ?? 0));
     return positive(sum(column, credits.total, k1Column));

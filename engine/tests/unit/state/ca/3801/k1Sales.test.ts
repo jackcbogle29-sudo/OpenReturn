@@ -1,0 +1,130 @@
+/*
+ * An interest sold this year, on FTB 3801 with California's own gain: "Enter the cost or
+ * adjusted basis of the asset for California purposes"
+ * (ca-540-sched-d-inst-2025::sec::line-1::b02). An entire disposition at an overall loss
+ * is off the form with every loss allowed; at an overall gain, the gain is the activity's
+ * income of the year (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
+ * The basis at the sale is 90,000 and this year's box 1. Worked by hand first.
+ */
+
+import { describe, expect, it } from "vitest";
+import { californiaBasisKeyOf, makeTradeFactKey } from "../../../../../src/facts/index.js";
+import { k1OpenQuestions } from "../../../../../src/index.js";
+import {
+  agis,
+  box1,
+  CALIFORNIA,
+  californiaAgi,
+  FEDERAL,
+  LINE_3,
+  side1,
+  withK1s,
+  worksheetRow,
+  type K1,
+  type Run,
+} from "../../../../helpers/californiaK1Return.js";
+
+const BASIS_KEY = californiaBasisKeyOf(makeTradeFactKey("apex", "Sold"));
+
+const basisQuestion = (run: Run) => {
+  const { filingInfo, facts, forms } = run.result;
+  const { pendingFacts } = run.pending;
+  return k1OpenQuestions({ filingInfo, facts, pendingFacts, forms })
+    .flatMap(({ questions }) => questions)
+    .find(({ factKey }) => factKey === BASIS_KEY)?.question;
+};
+
+/* Earlier California losses were larger by what is still carried, so the basis is lower by it. */
+const atLoss = (californiaBasis: number | null, header?: object): K1 => ({
+  boxes: box1(-1_000),
+  adjustment: 200,
+  carried: 10_000,
+  holding: { carriedLosses: { passive: 8_000 } },
+  header,
+  sold: { gain: 6_000, basis: 89_000, californiaBasis },
+});
+
+describe.each([
+  ["a private partnership", undefined],
+  ["a publicly traded one", { publiclyTraded: true }],
+])("sold whole at an overall loss: %s", (_, header) => {
+  /* Federal: -1,000 - 8,000 + 6,000. California: -800 - 10,000 + 7,800. */
+  it("releases California's losses against California's gain", () => {
+    const run = withK1s({ Sold: atLoss(87_200, header) });
+    expect(worksheetRow(run, 1)).toEqual([-10_800, -9_000]);
+    expect(agis(run)).toEqual([FEDERAL - 3_000, CALIFORNIA - 3_000]);
+  });
+
+  it("waits for California's basis, and says what this year's papers make of it", () => {
+    const run = withK1s({ Sold: atLoss(null, header) });
+    expect(run.pending.pendingFacts).toContain(BASIS_KEY);
+    expect(run.missingOf("form-3801")).toContain(BASIS_KEY);
+    expect(californiaAgi(run)).toBeUndefined();
+    // 89,000, 200 more of income this year, 2,000 more of losses still carried.
+    expect(basisQuestion(run)).toMatch(/\$89,000.*\$87,200/);
+  });
+});
+
+describe("sold whole at an overall gain", () => {
+  /* The gain, 20,000 or 21,000, and box 1 free the other K-1's 4,000. */
+  it("frees another activity's loss with California's gain, and Schedule E keeps its own amounts", () => {
+    const run = withK1s({
+      Sold: {
+        boxes: box1(5_000),
+        adjustment: 300,
+        sold: { gain: 20_000, basis: 95_000, californiaBasis: 94_000 },
+      },
+      Loss: { boxes: box1(-4_000) },
+    });
+    expect(side1(run, "2a_other_passive_net_income")).toBe(26_300);
+    expect(side1(run, LINE_3)).toBe(22_300);
+    expect([worksheetRow(run, 1), worksheetRow(run, 2)]).toEqual([
+      [5_300, 5_000],
+      [-4_000, -4_000],
+    ]);
+    expect(agis(run)).toEqual([FEDERAL + 21_000, CALIFORNIA + 22_300]);
+  });
+
+  it("the same amounts on both returns give the same income", () => {
+    const run = withK1s({
+      Sold: {
+        boxes: box1(1_000),
+        carried: 3_000,
+        holding: { carriedLosses: { passive: 3_000 } },
+        sold: { gain: 20_000, basis: 91_000, californiaBasis: 91_000 },
+      },
+    });
+    expect(agis(run)).toEqual([FEDERAL + 18_000, CALIFORNIA + 18_000]);
+  });
+
+  /*
+   * Federal: -2,000 - 3,000 + 1,000, off the form, and the other loss is held back.
+   * California: -500 + 4,000, on it, and 3,000 of that goes to the other loss.
+   */
+  it("in California alone", () => {
+    const run = withK1s({
+      Sold: {
+        boxes: box1(-2_000),
+        adjustment: 1_500,
+        holding: { carriedLosses: { passive: 3_000 } },
+        sold: { gain: 1_000, basis: 88_000, californiaBasis: 85_000 },
+      },
+      Loss: { boxes: box1(-3_000) },
+    });
+    expect(side1(run, LINE_3)).toBe(500);
+    expect(agis(run)).toEqual([FEDERAL - 4_000, CALIFORNIA + 500]);
+  });
+
+  it("with no loss on either return the form stays off, and only the gain waits", () => {
+    const run = withK1s({
+      Sold: {
+        boxes: box1(5_000),
+        adjustment: 300,
+        sold: { gain: 20_000, basis: 95_000, californiaBasis: null },
+      },
+    });
+    expect(run.files("form-3801")).toBe(false);
+    expect(run.value("schedule-ca", "0.line.b5_additions")).toBe(300);
+    expect(run.pending.pendingFacts).toContain(BASIS_KEY);
+  });
+});

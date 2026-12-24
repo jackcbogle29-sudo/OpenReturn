@@ -163,20 +163,36 @@ function thisYearsDifference({ entity, holding }: K1Case): number {
   );
 }
 
-/* The basis when nothing differed before this year; with one sale of the whole interest the engine has both amounts, and several purchases share the difference. */
-function basisWithThisYear(k1: K1Case): string {
-  const { entity, holding } = k1;
-  const federal = entity.dispositionSaleBasis;
-  const difference = thisYearsDifference(k1);
-  const whole = holding.disposedOfEntirely === true && holding.dispositionSaleKeys?.length === 1;
-  if (difference === 0)
-    return "If California never counted anything differently, it is the federal basis.";
-  return whole && federal !== undefined
-    ? `The federal basis is $${formatDollars(federal)}. If California counted nothing differently in the years before 2025, its basis is $${formatDollars(sum(federal, difference))}, with this year's amounts.`
-    : "This year's California amounts already make it another one than the federal basis.";
+/*
+ * What California's passive losses still carried from earlier years are above the federal
+ * ones: a loss lowers the basis in the year it arises, deducted or not.
+ */
+function carriedLossDifference(k1: K1Case): number {
+  const california = k1.valueOf(carriedLossKeyOf(k1));
+  const federal = k1.holding.carriedLosses?.passive ?? 0;
+  return typeof california === "number" ? sum(california, -federal) : 0;
 }
 
-/* Asked last: the federal basis of the sale is settled, and the California amounts of this year are read. */
+/* The basis when nothing else differed before this year; with one sale of the whole interest the engine has both amounts, and several purchases share the difference. */
+function basisWithWhatDiffers(k1: K1Case): string {
+  const { entity, holding } = k1;
+  const federal = entity.dispositionSaleBasis;
+  const thisYear = thisYearsDifference(k1);
+  const carried = carriedLossDifference(k1);
+  if (thisYear === 0 && carried === 0)
+    return "If California never counted anything differently, it is the federal basis.";
+  const whole = holding.disposedOfEntirely === true && holding.dispositionSaleKeys?.length === 1;
+  if (!whole || federal === undefined)
+    return "The California amounts on file already make it another one than the federal basis.";
+  const [nothing, withAmounts] =
+    carried === 0
+      ? ["nothing", "with this year's amounts"]
+      : ["nothing else", "with this year's amounts and the losses carried from earlier years"];
+  const california = formatDollars(sum(federal, thisYear, -carried));
+  return `The federal basis is $${formatDollars(federal)}. If California counted ${nothing} differently in the years before 2025, its basis is $${california}, ${withAmounts}.`;
+}
+
+/* Asked last: the federal basis of the sale is settled, and the California amounts of this year and its carried loss are read. */
 export const CALIFORNIA_SALE_BASIS_RULE: QuestionRule = {
   fields: ["whole_fact"],
   factKey: (k1) => californiaBasisKeyOf(nextSale(k1)),
@@ -185,12 +201,13 @@ export const CALIFORNIA_SALE_BASIS_RULE: QuestionRule = {
     !isTrust(k1) &&
     salesWithoutBasis(k1).length > 0 &&
     amountsMissing(k1).length === 0 &&
-    saleBasisDifference(k1.entity) === undefined,
+    saleBasisDifference(k1.entity) === undefined &&
+    !k1.waits(carriedLossKeyOf(k1)),
   text: (k1) => {
     const { dateAcquired } = (k1.valueOf(nextSale(k1)) ?? {}) as Partial<TradeFactValue>;
     const several = (k1.holding.dispositionSaleKeys?.length ?? 0) > 1;
     const which = several && dateAcquired ? `the part that you got on ${dateAcquired}` : "it";
-    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? A sales schedule often has a column for states. ${basisWithThisYear(k1)}`;
+    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? A sales schedule often has a column for states. ${basisWithWhatDiffers(k1)}`;
   },
 };
 

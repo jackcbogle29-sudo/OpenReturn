@@ -24,7 +24,12 @@ import { lateOwnerGaps } from "../../../federal/rentals/lateOwner.js";
 import { booleanFact, spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { rentalColumnsOf } from "../../../federal/schedule-e/columns.js";
 import { filingStatusOf, type ResolverInputs } from "../../../resolverInputs.js";
-import { californiaK1s, type CaK1Activity, type CaliforniaK1s } from "./californiaK1s.js";
+import {
+  californiaK1s,
+  type CaK1Activity,
+  type CaliforniaK1s,
+  type K1sWithoutForm,
+} from "./californiaK1s.js";
 import {
   californiaProperty,
   type CaScheduleEActivity,
@@ -42,18 +47,18 @@ export interface Form3801Figures {
   k1Activities?: CaK1Activity[];
   /* A K-1 that is not passive has a gap: only the Schedule E adjustment worksheet needs it. */
   scheduleEWorksheetGap?: string;
+  /* For Schedule CA line 5 while the form does not file. */
+  k1sWithoutForm?: K1sWithoutForm;
 }
 
 export interface Form3801Scope {
   figures: Form3801Figures;
   /* The facts and decisions that file the form. */
   triggeredBy: string[];
-  /* A missing answer could file the form. */
-  open: boolean;
   /* The answers the form waits on. */
   waitingKeys: string[];
-  /* The answers of these that could file the form for a passive K-1. */
-  openK1Keys: string[];
+  /* Those that could file the form. */
+  openKeys: string[];
   /* The Schedule E properties whose need for the form is not known yet. */
   undecidedPropertyKeys: string[];
 }
@@ -70,6 +75,8 @@ export const FARM_GAP =
   "A farm (Schedule F) or a farm rental (Form 4835) is on the return; FTB 3801 does not take a farm or farm rental activity yet, so it cannot place it.";
 export const OVERFLOW_GAP =
   "More than three Schedule E properties: a second Schedule E is not modeled, so FTB 3801 cannot list them.";
+const K1_WITHOUT_3801_GAP =
+  "A Schedule K-1 of a business that you do not work in, or of a rental, has a California amount of its own, and the return has a passive loss: Schedule CA line 5 takes it from FTB 3801, and FTB 3801 is not filed (decisions.scope.must_file_3801 is false).";
 /*
  * The return's K-1s (californiaK1s.ts). A nonresident's form is a gap whatever a
  * K-1 has, so nothing is asked for it.
@@ -77,9 +84,9 @@ export const OVERFLOW_GAP =
 function k1Scope(inputs: ResolverInputs, joint: boolean): CaliforniaK1s {
   const entities = passThroughEntitiesOnReturn(inputs.facts, joint).entities;
   const k1s = californiaK1s(inputs.facts, entities, limitContextOf(inputs));
-  return inputs.decisionByKey.get(MUST_FILE_540NR_KEY) === true
-    ? { ...k1s, waitingKeys: [], openKeys: [] }
-    : k1s;
+  if (inputs.decisionByKey.get(MUST_FILE_540NR_KEY) !== true) return k1s;
+  const withoutForm = { ...k1s.withoutForm, waitingKeys: [] };
+  return { ...k1s, waitingKeys: [], openKeys: [], withoutForm };
 }
 
 /* Form 4835 files: by its decision (MUST_FILE_4835_KEY) or by a farm rental fact. */
@@ -181,18 +188,23 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
     ...passiveBusinesses.map((business) => business.key),
     ...farmRental.triggers,
   ];
+  const { withoutForm } = k1;
+  const needsForm = triggeredBy.length > 0 && withoutForm.passiveDiffers;
   return {
     figures: {
       gap,
       activities: ready ? properties.activities : undefined,
       k1Activities: ready ? k1.activities : undefined,
       scheduleEWorksheetGap: k1.worksheetGap,
+      k1sWithoutForm: {
+        ...withoutForm,
+        gap: withoutForm.gap ?? (needsForm ? K1_WITHOUT_3801_GAP : undefined),
+      },
     },
     triggeredBy,
-    // A nonpassive K-1 that waits holds the worksheet, and cannot file the form.
-    open: others.length > 0 || k1.openKeys.length > 0,
     waitingKeys: [...new Set(waitingKeys)],
-    openK1Keys: k1.openKeys,
+    // A nonpassive K-1 that waits holds the worksheet, and cannot file the form.
+    openKeys: [...new Set([...others, ...k1.openKeys])],
     undecidedPropertyKeys: outcomes.flatMap((outcome, index) =>
       outcome.producesLoss === undefined ? [columns.properties?.[index]?.factKey ?? ""] : [],
     ),

@@ -42,6 +42,10 @@ function printedGain(entity: PassThroughEntity): number {
 const sameAsFederal = (entity: PassThroughEntity) =>
   roundDollars(entity.holding?.californiaCapitalGain) === roundDollars(printedGain(entity));
 
+/* The owner states a California gain that is not the federal one. */
+export const statesOtherCapitalGain = (entity: PassThroughEntity): boolean =>
+  entity.holding?.californiaCapitalGain !== undefined && !sameAsFederal(entity);
+
 /*
  * Whether Schedule D (540) files: the holdings whose California gain is not
  * stated yet, and those whose gain is not the federal K-1's.

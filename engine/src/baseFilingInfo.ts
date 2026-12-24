@@ -18,9 +18,11 @@ import { phone, ssn, type FilingStatus, type Phone, type SSN } from "./values.js
 
 export interface MustFileResolution {
   decisionKey: string;
-  /** undefined = waiting on decisionKey. */
+  /** undefined = waiting on waitsOnFacts, or on decisionKey without them. */
   value: boolean | undefined;
   derivation: EngineDerivation | undefined;
+  /** The facts whose missing answers leave the value open: they are asked for, not the decision. */
+  waitsOnFacts?: readonly string[];
 }
 
 export interface BaseFilingInfo {

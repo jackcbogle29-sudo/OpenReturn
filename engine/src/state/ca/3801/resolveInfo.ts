@@ -13,7 +13,8 @@ const MUST_FILE_540_KEY = "decisions.scope.must_file_ca_540";
  * (formScope.ts). The exception (only rental real estate whose loss the
  * special allowance takes in full) is not modeled: Part II then allows the
  * whole loss, so filing changes no amount (QUESTIONS.md item 1). A missing
- * answer that could file the form leaves the decision open.
+ * answer that could file the form leaves the question open, and it is that answer
+ * that is asked for, never the decision: with it the facts decide.
  */
 export function resolve3801Info(inputs: ResolverInputs): Form3801FilingInfo {
   const california =
@@ -21,8 +22,9 @@ export function resolve3801Info(inputs: ResolverInputs): Form3801FilingInfo {
     inputs.decisionByKey.get(MUST_FILE_540NR_KEY) === true;
   const scope = california ? form3801Scope(inputs) : undefined;
   const triggered = scope?.triggeredBy ?? [];
+  const openKeys = scope?.openKeys ?? [];
   const fallbacks =
-    scope?.open && triggered.length === 0
+    openKeys.length > 0 && triggered.length === 0
       ? []
       : [
           {
@@ -35,11 +37,13 @@ export function resolve3801Info(inputs: ResolverInputs): Form3801FilingInfo {
             ],
           },
         ];
+  const resolution = resolveMustFile(inputs.decisionByKey, {
+    explicitKey: MUST_FILE_KEY,
+    fallbacks,
+  });
   return {
     form3801Figures: scope?.figures,
-    mustFile: {
-      "form-3801": resolveMustFile(inputs.decisionByKey, { explicitKey: MUST_FILE_KEY, fallbacks }),
-    },
+    mustFile: { "form-3801": { ...resolution, waitsOnFacts: openKeys } },
     missingInputs: {
       "form-3801": missingInputs(
         Object.fromEntries((scope?.waitingKeys ?? []).map((key) => [key, undefined])),

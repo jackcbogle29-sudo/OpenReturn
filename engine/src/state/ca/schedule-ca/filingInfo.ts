@@ -135,8 +135,8 @@ export interface ScheduleCaFilingInfo
   caSection280EAddBack?: number | { gap: string } | { waits: true };
   /** Line 3: a Schedule C business the owner does not materially participate in (a passive activity). */
   caPassiveBusiness?: boolean;
-  /** Line 5 columns B and C: the K-1s' California adjustments (column (c)) in total, signed; "waits" while one is not stated; undefined with no K-1. */
-  caK1ScheduleEAdjustment?: number | "waits";
+  /** Line 5 columns B and C: the K-1s' California adjustments (column (c)) in total, signed; "waits" while one is not stated; a gap when a loss limit leaves California's part unknown; undefined with no K-1. */
+  caK1ScheduleEAdjustment?: number | "waits" | { gap: string };
   /** Line 6 columns B and C: each farm's stated depreciation against its californiaDepreciation. */
   farmDepreciationAdjustment?: DepreciationAdjustment;
 }

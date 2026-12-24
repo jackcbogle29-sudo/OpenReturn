@@ -167,6 +167,12 @@ function mustFileResult(
 ): DerivationResult<boolean> {
   if (!hasFilingInfo) return blocked(`${formId} mustFile: ctx.filingInfo is missing.`);
   if (!resolution) return blocked(`No must-file rule resolved for ${formId}`);
+  const { waitsOnFacts = [] } = resolution;
+  if (resolution.value === undefined && waitsOnFacts.length > 0) {
+    return blocked(`${formId} mustFile: waiting on ${waitsOnFacts.join(", ")}.`, {
+      factKeys: [...waitsOnFacts],
+    });
+  }
   if (resolution.value === undefined) {
     return blocked(`${formId} mustFile: waiting on decision ${resolution.decisionKey}.`, {
       decisionKey: resolution.decisionKey,
