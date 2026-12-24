@@ -21,7 +21,7 @@ describe("the forms that a new reading of last year's return leaves behind", () 
     const right = [returnOf(marcus)];
     expect(formsLeftBehind([returnOf(dorian), lossesOf(2024)], right)).toEqual(gone);
     /* His father, of the same name. */
-    const senior = { ...marcus, ssn: "300-12-4567" };
+    const senior = { ...marcus, ssn: "666-00-4567" };
     expect(formsLeftBehind([returnOf(senior), lossesOf(2024)], right)).toEqual(gone);
     expect(formsLeftBehind([returnOf(marcus, 2023), lossesOf(2023)], right)).toEqual(gone);
     const withLosses = [returnOf(marcus), lossesOf(2024)];
