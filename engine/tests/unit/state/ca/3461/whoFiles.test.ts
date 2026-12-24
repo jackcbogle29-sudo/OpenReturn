@@ -10,6 +10,7 @@ import {
   makeBusinessFactKey,
   makeBusinessPropertySaleFactKey,
   type BusinessFactValue,
+  type K1HoldingFactValue,
 } from "../../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../../src/facts/rows.js";
 import { egeaninScenario as egeanin } from "../../../../scenarios/synthetic/egeanin/index.js";
@@ -61,6 +62,18 @@ describe("who files: the losses the federal bound counts (ca-3461-inst-2025::sec
 
   it("does not file below the threshold with the same losses", () => {
     expect(evaluate(egeanin, withK1Loss(egeanin, -300000)).files("form-3461")).toBe(false);
+  });
+
+  it("files when column (c) of the California K-1 takes the K-1's loss past $313,000", () => {
+    const facts = withK1Loss(egeanin, -300000).map((fact) =>
+      fact.key.startsWith("k1.holding.")
+        ? {
+            ...fact,
+            value: { ...(fact.value as K1HoldingFactValue), californiaScheduleEAdjustment: -20000 },
+          }
+        : fact,
+    );
+    expect(evaluate(egeanin, facts).files("form-3461")).toBe(true);
   });
 });
 

@@ -193,12 +193,19 @@ waits while one is missing (`state/ca/k1California.ts`).
 
 | Route of the federal item | Answer | California line |
 | --- | --- | --- |
-| `schedule_e_part_i`, `schedule_e_part_ii`, `schedule_e_part_iii` | `californiaScheduleEAdjustment` | Schedule CA line 5, unless FTB 3801 files; for royalties FTB 3526 line 4a too |
+| `schedule_e_part_i`, `schedule_e_part_ii`, `schedule_e_part_iii` | `californiaScheduleEAdjustment` | Schedule CA line 5, or FTB 3801 when it files; for royalties and a publicly traded partnership FTB 3526 line 4a too |
 | `interest_list` | `californiaInterestAdjustment` | Schedule CA line 2 (`schedule-ca/k1Differences.ts`) and FTB 3526 line 4a |
 | `form_1040_line_2a` | `californiaTaxExemptInterestAdjustment` | Schedule CA line 2 column C and FTB 3526 line 4a |
 | `dividend_list` | `californiaDividendAdjustment` | Schedule CA line 3 and FTB 3526 line 4a |
 | `form_4797_line_2` | `californiaSection1231Gain` | Schedule D-1 line 2 (`schedule-d-1/k1Rows.ts`); an amount that is not the federal K-1's files Schedule D-1 |
 | `schedule_d_line_5`, `schedule_d_line_12` | `californiaCapitalGain` | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
+
+A passive K-1 also needs California's own loss carried from last year, the fact
+`ca_passive.prior_year_unallowed_loss.<the K-1's key>`. `state/ca/3801/californiaK1s.ts`
+puts both amounts in the K-1 and runs the limits of this folder on it again, so
+California allows, holds back and releases its own losses. `k1Questions/` asks its
+rules of that California K-1 too: it can have a loss, or net income, that the
+federal one has not.
 
 The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
 no answer yet: California takes the federal amount (`schedule-ca/QUESTIONS.md`
@@ -381,8 +388,9 @@ item 15).
   qualified PTP loss while all of the loss is held back, and line 7 (Form 8995-A
   line 29) the qualified part of a carried one allowed now
   (`carriedPassiveQualifiedBusinessLoss`).
-- Gaps: a qualified PTP amount next to a loss held back in part; a California
-  return with a PTP that has a loss or a carried loss (FTB 3801).
+- California: the same pool in California amounts, off FTB 3801 Side 1 and on its
+  Schedule E worksheet (`state/ca/3801/californiaK1s.ts`).
+- Gap: a qualified PTP amount next to a loss held back in part.
 
 ## What the next steps add
 

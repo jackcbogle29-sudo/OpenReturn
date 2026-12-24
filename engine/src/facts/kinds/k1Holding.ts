@@ -384,7 +384,7 @@ export interface K1HoldingFactValue {
    * royalties too: positive when California's amount is more income, negative
    * when less (Schedule CA (540) line 5 column C or B; ca-540-sched-ca-inst-2025::sec::line-5-rental-real-estate-royalties-partnerships-s-corporations-trusts-etc::b01,
    * ::b02). 0 when there is no difference. Asked when the K-1 has a Schedule E
-   * item and FTB 3801 does not file.
+   * item; FTB 3801 takes it when it files (state/ca/3801/californiaK1s.ts).
    */
   californiaScheduleEAdjustment?: number;
   /*

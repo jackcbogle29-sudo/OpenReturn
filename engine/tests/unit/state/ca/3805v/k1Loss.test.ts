@@ -1,6 +1,6 @@
 /*
  * FTB 3805V and a K-1 whose California Schedule E amount is not the federal one
- * (resolveInfo.ts californiaK1Loss): income that column (c) only lowers makes no
+ * (k1California.ts californiaK1LossAboveFederal): income that column (c) only lowers makes no
  * net operating loss and files nothing. The base is tcb-ca-005; made-up entities.
  */
 

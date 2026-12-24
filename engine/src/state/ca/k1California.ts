@@ -11,10 +11,11 @@ import {
   passThroughEntitiesOnReturn,
   type PassThroughEntity,
 } from "../../federal/passThrough/items.js";
+import { roleOf } from "../../federal/passThrough/itemTypes.js";
 import type { Route } from "../../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../../federal/passThrough/routing.js";
 import { spousePropertiesOnReturn } from "../../federal/rentals/passive.js";
-import { sum } from "../../money.js";
+import { atLeast, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 
 /* The holding's answers that a California Schedule K-1 gives. */
@@ -84,4 +85,24 @@ export function californiaK1Amount(
   const { amounts, waitingKeys } = statedByK1(inputs, routes, field);
   const known = amounts.length > 0 && waitingKeys.length === 0;
   return { amount: known ? sum(...amounts) : undefined, waitingKeys };
+}
+
+/*
+ * The part of a loss that column (c) of a California Schedule K-1 adds to the federal
+ * one, on the K-1's Schedule E items together. Income that California only lowers
+ * is no loss.
+ */
+export function californiaK1LossAboveFederal(inputs: ResolverInputs): number {
+  const field = "californiaScheduleEAdjustment";
+  const losses = k1sForCalifornia(inputs, SCHEDULE_E_ROUTES, field).map((entity) => {
+    const items = SCHEDULE_E_ROUTES.flatMap((route) => itemsWithRoute(entity, route));
+    const federal = sum(
+      ...items.map(({ type, amount = 0 }) =>
+        roleOf(type) === "deduction" ? -Math.abs(amount) : amount,
+      ),
+    );
+    const california = federal + (entity.holding?.[field] ?? 0);
+    return atLeast(0, atLeast(0, -california) - atLeast(0, -federal));
+  });
+  return sum(...losses);
 }

@@ -12,13 +12,12 @@ import {
 } from "../../../facts/index.js";
 import { rentalAnswerKey } from "../../../federal/461/classify.js";
 import { businessLossesWithoutIncome } from "../../../federal/461/resolveInfo.js";
-import { RENTAL_TYPES, roleOf } from "../../../federal/passThrough/itemTypes.js";
+import { RENTAL_TYPES } from "../../../federal/passThrough/itemTypes.js";
 import { receivedOnReturn } from "../../../federal/passThrough/receipts.js";
-import { itemsWithRoute } from "../../../federal/passThrough/routing.js";
-import { atLeast, roundDollars, sum } from "../../../money.js";
+import { roundDollars } from "../../../money.js";
 import { num, resolveMustFile, type ResolverInputs } from "../../../resolverInputs.js";
 import { californiaBusinessLosses } from "../3461/mustFile.js";
-import { SCHEDULE_E_ROUTES, k1sForCalifornia } from "../k1California.js";
+import { californiaK1LossAboveFederal } from "../k1California.js";
 import { scheduleDCaMustFile } from "../schedule-d-ca/mustFile.js";
 import {
   californiaCapitalFigures,
@@ -35,25 +34,6 @@ export const BUSINESS_CAPITAL_CA_GAP =
   "The return states a federal business capital gain or loss while Schedule D (540) differs from federal Schedule D, and no California business capital amount is stated (ca_business_loss_limit.business_capital_gain), so lines 4, 5, 13 and 14 cannot be sorted.";
 
 /*
- * The K-1s that California's column (c) makes a loss: the K-1's Schedule E items
- * with a negative adjustment, below 0 in total. Income that California only
- * lowers is no loss, and files nothing.
- */
-function californiaK1Loss(inputs: ResolverInputs): number {
-  const field = "californiaScheduleEAdjustment";
-  const totals = k1sForCalifornia(inputs, SCHEDULE_E_ROUTES, field).map((entity) => {
-    const adjustment = entity.holding?.[field] ?? 0;
-    if (adjustment >= 0) return 0;
-    const items = SCHEDULE_E_ROUTES.flatMap((route) => itemsWithRoute(entity, route));
-    const federal = items.map(({ type, amount = 0 }) =>
-      roleOf(type) === "deduction" ? -Math.abs(amount) : amount,
-    );
-    return sum(...federal, adjustment);
-  });
-  return sum(...totals.map((total) => atLeast(0, -total)));
-}
-
-/*
  * Who files (ca-3805v-inst-2025::sec::a-purpose::b01): the form figures "the
  * current year NOL and ... limit[s] the NOL carryover and disaster loss
  * deductions". A carryover from 2024 files it. A current year NOL needs a
@@ -64,7 +44,7 @@ function californiaK1Loss(inputs: ResolverInputs): number {
  * form, and it comes off the return when it shows no NOL, carryover or
  * deduction (filesOnlyWithAmountOn in bindings.ts). The explicit decision wins.
  */
-function mustFileOf(inputs: ResolverInputs, hasCarryover: boolean, caK1Loss: number) {
+function mustFileOf(inputs: ResolverInputs, hasCarryover: boolean) {
   const files540 = inputs.decisionByKey.get(FILES_540_KEY) === true;
   const files540NR = inputs.decisionByKey.get(FILES_540NR_KEY) === true;
   const business = californiaBusinessLosses(inputs);
@@ -77,7 +57,7 @@ function mustFileOf(inputs: ResolverInputs, hasCarryover: boolean, caK1Loss: num
     businessCasualties.length > 0 ||
     ponziThefts.length > 0 ||
     statedCasualtyAddition > 0;
-  const hasCurrentYearLoss = (business?.losses ?? 0) + caK1Loss > 0 || hasCasualty;
+  const hasCurrentYearLoss = (business?.losses ?? 0) > 0 || hasCasualty;
   const lossFactKeys = [
     ...(business?.entityKeys ?? []),
     ...personalCasualties.map((fact) => fact.factKey),
@@ -156,8 +136,7 @@ export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
   const priorRows = (getCaNolCarryoverRows(inputs.facts) ?? []).filter(
     (row) => row.carryoverFrom2024 > 0,
   );
-  const caK1Loss = californiaK1Loss(inputs);
-  const mustFile = mustFileOf(inputs, priorRows.length > 0, caK1Loss);
+  const mustFile = mustFileOf(inputs, priorRows.length > 0);
   if (mustFile.value !== true) return { mustFile: { "form-3805v": mustFile } };
   const carryover =
     num(inputs, CA_CAPITAL_LOSS_CARRYOVER_KEY) ?? federalCapitalLossCarryover(inputs);
@@ -171,7 +150,7 @@ export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
       capital: californiaCapitalFigures(inputs, carryover, false),
       ...businessCapital,
       hasNonbusinessK1Rental: hasNonbusinessK1Rental(inputs),
-      lossFromPassThrough: k1Losses > 0 || caK1Loss > 0,
+      lossFromPassThrough: k1Losses > 0 || californiaK1LossAboveFederal(inputs) > 0,
       gap: inputs.decisionByKey.get(FILES_540NR_KEY) === true ? FORM_540NR_GAP : undefined,
     },
   };

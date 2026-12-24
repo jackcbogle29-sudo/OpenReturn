@@ -80,7 +80,8 @@ function inCalifornia(
     return found?.ok ? found.value : undefined;
   };
   const missing = result.filingInfo.missingInputs?.["schedule-ca"] ?? [];
-  return { value, field, missing };
+  const asked3801 = result.filingInfo.missingInputs?.["form-3801"] ?? [];
+  return { value, field, missing, asked3801 };
 }
 
 describe("Schedule CA line 5 with a K-1 and no FTB 3801", () => {
@@ -111,9 +112,9 @@ describe("Schedule CA line 5 with a K-1 and FTB 3801 filed", () => {
     value,
   });
 
-  // 10 December re-check (schedule-ca-F22): with FTB 3801 filed the K-1's column (c) is not asked.
-  it("leaves Part I's totals and Form 540 line 17 blank behind line 5's gap, not waiting", () => {
-    const { field, missing } = inCalifornia(
+  // schedule-ca-F22: FTB 3801's worksheet takes the K-1's column (c), so FTB 3801 asks for it, once.
+  it("waits with Part I's totals and Form 540 line 17 for what FTB 3801 asks", () => {
+    const { field, missing, asked3801 } = inCalifornia(
       undefined,
       [
         decision("decisions.scope.must_file_3801", true),
@@ -126,13 +127,16 @@ describe("Schedule CA line 5 with a K-1 and FTB 3801 filed", () => {
       ],
     );
     expect(missing).not.toContain(HOLDING);
-    expect(field("schedule-ca.0.line.b5_additions")).toMatchObject({ unsupported: true });
+    expect(asked3801).toContain(HOLDING);
     for (const line of [
+      "schedule-ca.0.line.b5_additions",
       "schedule-ca.2.line.b10_additions",
       "schedule-ca.3.line.c27_additions",
       "form-540.line.17_ca_agi",
     ]) {
-      expect(field(line), line).toMatchObject({ ok: false, behindGap: {} });
+      const result = field(line);
+      expect(result, line).toMatchObject({ ok: false });
+      expect(result, line).not.toHaveProperty("behindGap");
     }
   });
 });

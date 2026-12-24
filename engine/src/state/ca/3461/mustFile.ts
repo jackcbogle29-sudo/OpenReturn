@@ -15,8 +15,8 @@
  *   depreciation, or the larger stated California depreciation of an activity
  *   whose depreciation is one amount (schedule-ca-F3), the expenses the federal credits took off, the federal
  *   research credit, the farm labor credits and the farm's Form 8881 credit, Schedule D-1's larger California
- *   loss (line 21a) and its recapture difference, and what column (c) of a California Schedule K-1
- *   takes off (californiaScheduleEAdjustment);
+ *   loss (line 21a) and its recapture difference, and the loss that column (c) of a California
+ *   Schedule K-1 adds;
  * - a California passive loss of a rental or a K-1 carried from 2024 above the federal one (FTB
  *   3801), "included in figuring the amount, if any, of your excess business
  *   loss" (::e-transition-rules::b01);
@@ -44,6 +44,7 @@ import { atLeast, roundDollars, sum } from "../../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../../resolverInputs.js";
 import { californiaAdjustment } from "../3885a/lines.js";
 import { caDepreciationActivities } from "../3885a/resolveInfo.js";
+import { californiaK1LossAboveFederal } from "../k1California.js";
 import { farmPlanCreditReduction } from "../schedule-ca/farmPlanCredit.js";
 import {
   statedDepreciationActivities,
@@ -91,9 +92,7 @@ function columnBAmounts(inputs: ResolverInputs, joint: boolean): number {
     farmPlanCreditReduction(inputs.facts, joint),
     scheduleD1.scheduleD1?.line21a,
     scheduleD1.scheduleD1Recapture?.subtraction,
-    ...entitiesOnReturn(inputs).map(({ holding }) =>
-      lossOf(holding?.californiaScheduleEAdjustment),
-    ),
+    californiaK1LossAboveFederal(inputs),
   );
 }
 

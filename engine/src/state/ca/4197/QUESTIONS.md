@@ -78,13 +78,13 @@ that conflict (decided, with a `DECISION` comment and a row in
   deductions that you received from the PTE" (`ca-4197-inst-2025::sec::column-a-2::b01`).
   Only a passive loss has a worksheet.
 - Default: with no suspended loss, column (c) is column (b). A passive loss
-  is unsupported: Worksheet I line 7 is FTB 3801 Part VIII column (c), and FTB
-  3801 does not read a K-1 activity's California amounts. A loss limited by
+  is unsupported: Worksheet I line 7 is FTB 3801 Part VIII column (c), which
+  the engine does not read for one K-1 activity. A loss limited by
   basis or at risk is unsupported: the instructions give no rule for it.
 - Changes dollars: no for the default.
-- Not now: the passive case needs FTB 3801 to take a K-1 activity, a change
-  to another form's structure; Worksheet I lines 1 to 6 are written and tested
-  (`worksheetI` in `lines.ts`) for when it does.
+- Not now: FTB 3801 takes a K-1 activity (`3801/californiaK1s.ts`), and this form
+  would read that activity's Part VIII row by the fact's `k1Key`; Worksheet I
+  lines 1 to 6 are written and tested (`worksheetI` in `lines.ts`) for when it does.
 
 ### 5. Credits claimed or used
 
