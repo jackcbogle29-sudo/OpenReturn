@@ -11,6 +11,7 @@ import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { AddressSchema, slugify, type FactInput, type IngestCtx } from "./ingestShared";
 import { correctsField, idIn, noteField, recordDocument, recordedIdFor } from "./recordDocument";
+import { changesOf, w2cField } from "./w2c";
 
 function toW2FactValue(input: {
   owner?: W2FactValue["owner"];
@@ -127,6 +128,7 @@ export const ingestW2 = createTool({
     box16: z.number().describe("State wages"),
     box17: z.number().describe("State income tax withheld"),
     ...correctsField,
+    ...w2cField,
     sourceNote: z.string().default("W-2 ingested via structured payload"),
   }),
   outputSchema: z.object({
@@ -142,11 +144,13 @@ export const ingestW2 = createTool({
     const w2 = toW2FactValue(input);
     const employerId = slugify(employer.name) || `ein-${employer.ein.replace(/-/g, "")}`;
     const givenId = await recordedIdFor(ctx, makeW2FactKey, input.employerSlug, employerId);
+    const name = `W-2 from ${employer.name}`;
     const { factKey, note, factsWritten } = await recordDocument(ctx, input, {
-      name: `W-2 from ${employer.name}`,
+      name,
       facts: [{ category: "wages", key: makeW2FactKey(givenId), value: w2 }],
       keyOf: makeW2FactKey,
       isForm: isW2FactKey,
+      changes: changesOf(name, w2, input),
       alongside: () => identityFactsOf(w2),
     });
     return { factsWritten, employerSlug: idIn(factKey, makeW2FactKey), factKey, note };

@@ -33,6 +33,7 @@ import {
   isSocialSecurityFactKey,
   isStudentLoanInterestFactKey,
   isW2FactKey,
+  getSavingsBondCashedFacts,
 } from "@openreturn/engine/facts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -103,6 +104,9 @@ const record = (filing: Filing, category: string, facts: Record<string, unknown>
     })),
   );
 
+/* The number that a message or a note gives for another form. */
+const numberIn = (text = "") => Number(/anotherForm: (\d+)/.exec(text)?.[1]);
+
 /* The key a call returned: a record of several bonds returns one for each. */
 const keyIn = (result: Result) => (result.factKey ?? (result.factKeys as string[])[0]) as string;
 
@@ -117,6 +121,15 @@ const keysOf = async (filing: Filing) => Object.keys(await factsOf(filing));
 const payer = { name: "First River Bank", tin: "00-2223334" };
 const address = { line1: "9 Elm St", city: "Fresno", state: "CA", zip: "93701" };
 const w2Boxes = { box3: 0, box4: 0, box5: 0, box6: 0, box15: "CA", box16: 0, box17: 0 };
+const fullW2 = {
+  ...w2Boxes,
+  box3: 80000,
+  box4: 4960,
+  box5: 80000,
+  box6: 1160,
+  box16: 80000,
+  box17: 4000,
+};
 const k1 = { form: "1120-S", entityName: "River Bakery Inc", entityEin: "00-7778889" };
 const provider = {
   name: "Sunny Days Preschool",
@@ -180,7 +193,7 @@ interface RepeatCase {
 const cases: RepeatCase[] = [
   {
     tool: "ingest-w2-structured",
-    form: { ...w2Boxes, employer: { name: "Acme", ein: "00-1112223" }, box1: 80000, box2: 9000 },
+    form: { ...fullW2, employer: { name: "Acme", ein: "00-1112223" }, box1: 80000, box2: 9000 },
     other: { box1: 20000 },
     ownId: { employerSlug: "acme.second" },
     isRead: isW2FactKey,
@@ -245,13 +258,17 @@ const cases: RepeatCase[] = [
     tool: "ingest-w2g",
     form: { payer, box1: 1250, box2: "03/14/2025", box3: "Slots" },
     other: { box3: "Keno" },
-    ownId: { winId: "march.2" },
+    ownId: { winId: "march.2", box1: 1300 },
     isRead: isGamblingWinningsFactKey,
   },
   {
     tool: "ingest-1099-r",
-    form: { payer, boxes: { box1: 5000, box2a: 5000, box7: "7", box7IraSepSimple: false } },
-    other: { boxes: { box1: 5000, box2a: 5000, box4: 500, box7: "7", box7IraSepSimple: false } },
+    form: {
+      payer,
+      accountNumber: "77",
+      boxes: { box1: 5000, box2a: 5000, box7: "7", box7IraSepSimple: false },
+    },
+    other: { boxes: { box1: 6000, box2a: 5000, box7: "7", box7IraSepSimple: false } },
     ownId: { distributionId: "code-7.2" },
     isRead: isRetirementDistributionFactKey,
   },
@@ -314,7 +331,7 @@ const cases: RepeatCase[] = [
       box4: 60,
       box5: 2000,
     },
-    other: { box1: "05/01/2022", box3: 20 },
+    other: { box3: 20 },
     ownId: { employerSlug: "startup-2" },
     isRead: isIsoExerciseFactKey,
   },
@@ -328,8 +345,8 @@ const cases: RepeatCase[] = [
   {
     tool: "ingest-clean-vehicle-report",
     form: vehicle,
-    other: { vin: "1AAAA00A00A000009" },
-    ownId: { vehicleSlug: "sona.2" },
+    other: { vin: "1AAAA00A00A000009", modelYear: 2024 },
+    ownId: { vehicleSlug: "sona.2", vin: "5BBBB11B11B222222" },
     isRead: isCleanVehicleFactKey,
   },
   {
@@ -347,7 +364,7 @@ const cases: RepeatCase[] = [
   {
     tool: "ingest-savings-bond-record",
     form: { bonds: [bond, { ...bond, serialNumber: "L000000124EE", series: "I" }] },
-    other: { bonds: [{ ...bond, serialNumber: "L000000999EE", proceeds: 5100 }] },
+    other: { bonds: [{ ...bond, proceeds: 5100 }] },
     isRead: isSavingsBondCashedFactKey,
   },
   {
@@ -400,7 +417,7 @@ describe("a second form with the first one's key", () => {
     await call(filing, tool, form);
     const before = await rowsOf(filing);
     await expect(call(filing, tool, { ...form, ...other })).rejects.toThrow(
-      /Nothing was recorded.*corrects: ".*(anotherForm: true|not supported yet)/s,
+      /Nothing was recorded.*corrects: ".*(anotherForm: 2|not supported yet)/s,
     );
     expect(await rowsOf(filing)).toEqual(before);
   });
@@ -449,17 +466,21 @@ describe("a second form with the first one's key", () => {
       const filing = await newFiling();
       await call(filing, tool, form);
       const recorded = await factsOf(filing);
-      /* One with other amounts, then one with the first one's. */
-      for (const another of [{ ...form, ...other }, form]) {
+      /* One with other amounts, then two with the first one's. */
+      for (const another of [{ ...form, ...other }, form, form]) {
         const before = await factsOf(filing);
-        const added = await call(filing, tool, { ...another, anotherForm: true });
+        const anotherForm = await call(filing, tool, another).then(
+          ({ note }) => numberIn(note),
+          (error: Error) => numberIn(error.message),
+        );
+        const added = await call(filing, tool, { ...another, anotherForm });
         expect(added.note).toBeUndefined();
         const after = await factsOf(filing);
         expect(after).toMatchObject(before);
         expect(Object.keys(after).length).toBeGreaterThan(Object.keys(before).length);
         expect(Object.keys(after).filter((key) => !isRead!(key))).toEqual([]);
         /* The same call again. */
-        const again = await call(filing, tool, { ...another, anotherForm: true });
+        const again = await call(filing, tool, { ...another, anotherForm });
         expect(again).toMatchObject({ note: expect.stringMatching(/^Already recorded/) });
         expect(keyIn(again)).toBe(keyIn(added));
         expect(await factsOf(filing)).toEqual(after);
@@ -491,7 +512,7 @@ describe("a second form with the first one's key", () => {
     async ({ tool, form, other }) => {
       const filing = await newFiling();
       await call(filing, tool, form);
-      const another = { ...form, ...other, anotherForm: true };
+      const another = { ...form, ...other, anotherForm: 2 };
       await expect(call(filing, tool, another)).rejects.toThrow(/not supported yet/);
     },
   );
@@ -512,8 +533,8 @@ describe("the id in a document's key", () => {
 
   it("stays as Cade passed it, or loses the dots no key can hold", async () => {
     const filing = await newFiling();
-    const slugs = ["Joint_Savings", "river.bank.2", ""].map(async (accountSlug) => {
-      const form = { ...bank, accountSlug, anotherForm: true };
+    const slugs = ["Joint_Savings", "river.bank.2", ""].map(async (accountSlug, index) => {
+      const form = { ...bank, box1: 1000 + index, accountSlug };
       const result = await callNow(filing, "ingest-1099-int", form);
       return result.accountSlug;
     });
@@ -694,18 +715,18 @@ describe("two spouses' Forms W-2 from one employer", () => {
     const filing = await jointFiling();
     await call(filing, W2, { ...alexW2, ...noOwner, ...noEmployee });
     const kim = { ...kimW2, ...noEmployee };
-    await expect(call(filing, W2, kim)).rejects.toThrow(/anotherForm: true/);
-    await call(filing, W2, { ...kim, anotherForm: true });
+    await expect(call(filing, W2, kim)).rejects.toThrow(/anotherForm: 2/);
+    await call(filing, W2, { ...kim, anotherForm: 2 });
     expect(line(await evaluate(filing), "1a")).toBe(150000);
   });
 
-  it("a W-2c is asked about, and only the W-2 with its SSN can be the one it corrects", async () => {
+  it("a W-2c is asked about, and the W-2 with its SSN comes first", async () => {
     const filing = await jointFiling();
     await call(filing, W2, { ...alexW2, employerSlug: "job-1" });
     const { factKey: corrects } = await call(filing, W2, kimW2);
     const w2c = { ...kimW2, ...noOwner, box1: 71000, corrected: true };
     await expect(call(filing, W2, w2c)).rejects.toThrow(
-      new RegExp(`On file:\\n- ${ALEX_KEY} [^\\n]*Different: box1\\.\\n[^-]`),
+      new RegExp(`On file:\\n- ${ALEX_KEY} [^\\n]*Different: box1\\.\\n- employer\\.job-1 `),
     );
     await call(filing, W2, { ...w2c, corrects });
     expect(line(await evaluate(filing), "1a")).toBe(151000);
@@ -742,7 +763,7 @@ describe("one form read under two ids", () => {
     ])
       expect(await call(filing, "ingest-1099-r", again)).toEqual({
         ...first,
-        note: expect.stringMatching(/^Already recorded under .*anotherForm: true/s),
+        note: expect.stringMatching(/^Already recorded under .*anotherForm: 2/s),
       });
     expect(line(await evaluate(filing), "5b")).toBe(60000);
   });
@@ -758,7 +779,7 @@ describe("one form read under two ids", () => {
   it("counts twice when the call says that it is another form", async () => {
     const filing = await jointFiling();
     await call(filing, "ingest-1099-r", pension("1234"));
-    await call(filing, "ingest-1099-r", { ...pension("5678"), anotherForm: true });
+    await call(filing, "ingest-1099-r", { ...pension("1235"), anotherForm: 2 });
     expect(line(await evaluate(filing), "5b")).toBe(120000);
   });
 });
@@ -838,11 +859,21 @@ describe("a form and its CORRECTED one, both read", () => {
   });
 });
 
+it("one form of each kind: no question", async () => {
+  const filing = await newFiling();
+  for (const { tool, form } of cases) expect((await call(filing, tool, form)).note).toBeUndefined();
+});
+
 describe("two real forms from one company", () => {
   const boxes = { box1: 5000, box2a: 5000, box7: "7", box7IraSepSimple: false };
+  const college = (name: string) => ({
+    filer: { name: "Valley College", address, ein: "00-3334445" },
+    student: { name },
+    box1: 6000,
+  });
   const w2g = { payer, box1: 1250, box2: "03/14/2025" };
   it.each<[string, string, Input, Input]>([
-    ["wins on two days", "ingest-w2g", w2g, { ...w2g, box2: "03/15/2025" }],
+    ["wins on two days", "ingest-w2g", w2g, { ...w2g, box2: "04/22/2025" }],
     ["wins of two amounts", "ingest-w2g", w2g, { ...w2g, box1: 1300 }],
     [
       "SSA-1099s, one read with no owner",
@@ -854,7 +885,7 @@ describe("two real forms from one company", () => {
       "1099-Rs with two codes",
       "ingest-1099-r",
       { payer, boxes },
-      { payer, boxes: { ...boxes, box7: "1" } },
+      { payer, boxes: { ...boxes, box1: 3000, box7: "1" } },
     ],
     [
       "accounts with a slug each",
@@ -867,6 +898,19 @@ describe("two real forms from one company", () => {
       "ingest-1099-int",
       { payer, box1: 40, accountNumber: "111" },
       { payer, box1: 40, accountNumber: "222" },
+    ],
+    ["students of one college", "ingest-1098-t", college("Perrin River"), college("Ola River")],
+    [
+      "funds with equal foreign income",
+      "ingest-foreign-income-statement",
+      { payerName: "North Fund", grossIncome: 800 },
+      { payerName: "South Fund", grossIncome: 800 },
+    ],
+    [
+      "payers with no number",
+      "ingest-1099-int",
+      { payer: { name: "River", tin: "N/A" }, box1: 500 },
+      { payer: { name: "Lake", tin: "00-9998887" }, box1: 500 },
     ],
     [
       "the spouses' equal SSA-1099s",
@@ -881,6 +925,215 @@ describe("two real forms from one company", () => {
     expect(Object.keys(before)).toHaveLength(2);
     for (const form of [one, two]) await call(filing, tool, form);
     expect(await factsOf(filing)).toEqual(before);
+  });
+});
+
+/* Code is not sure of these: a paper read twice, or two papers. */
+describe("two forms with one first amount, and something else different", () => {
+  const misread = { ...payer, tin: "00-2223384" };
+  const boxes = { box1: 60000, box2a: 60000, box7: "7", box7IraSepSimple: false };
+  const w2 = { ...alexW2, employer: { ...employer, name: "Lone Star" } };
+  const w2g = { payer, box1: 1250, box2: "03/14/2025" };
+  it.each<[string, string, Input, Input]>([
+    ["a W-2 with a box missed", W2, alexW2, { ...w2, box13: { retirementPlan: true } }],
+    ["a W-2 with a box misread", W2, alexW2, { ...w2, box17: 60 }],
+    [
+      "a digit of the account number",
+      "ingest-1099-r",
+      { payer, accountNumber: "123-456", boxes },
+      { payer, accountNumber: "123-458", boxes },
+    ],
+    [
+      "no account number, and a box missed",
+      "ingest-1099-r",
+      { payer, accountNumber: "123-456", boxes: { ...boxes, box14: 1200 } },
+      { payer, boxes },
+    ],
+    [
+      "account numbers with other letters",
+      "ingest-1099-int",
+      { payer, accountNumber: "SAV-A", box1: 500 },
+      { payer, accountNumber: "SAV-B", box1: 500 },
+    ],
+    ["a digit of the day", "ingest-w2g", w2g, { ...w2g, box2: "03/15/2025" }],
+    [
+      "a digit of a payer's number",
+      "ingest-1099-nec",
+      { payer, box1: 20000 },
+      { payer: misread, box1: 20000 },
+    ],
+    ["a digit of a casino's number", "ingest-w2g", w2g, { ...w2g, payer: misread }],
+    [
+      "a digit of an agency's number",
+      "ingest-1099-g",
+      { payer, box1: 9000 },
+      { payer: misread, box1: 9000 },
+    ],
+    [
+      "two payers with no number",
+      "ingest-1099-nec",
+      { payer: { name: "River", tin: "" }, box1: 500 },
+      { payer: { name: "Lake", tin: "" }, box1: 500 },
+    ],
+  ])("%s: is asked about", async (_, tool, one, two) => {
+    const filing = await newFiling();
+    await call(filing, tool, one);
+    const before = await rowsOf(filing);
+    await expect(call(filing, tool, two)).rejects.toThrow(/corrects: ".*anotherForm: 2/s);
+    expect(await rowsOf(filing)).toEqual(before);
+  });
+
+  it("the day of a win in two formats is one day", async () => {
+    const filing = await newFiling();
+    await call(filing, "ingest-w2g", w2g);
+    const { note } = await call(filing, "ingest-w2g", { ...w2g, box2: "3/14/25" });
+    expect(note).toMatch(/^Already recorded/);
+    expect(await keysOf(filing)).toHaveLength(1);
+  });
+});
+
+/* What tells two forms apart can be what the correction corrects. */
+describe("a CORRECTED form with another number", () => {
+  const account = (accountNumber: string) => ({ payer, accountNumber, box1: 500 });
+  it.each<[string, string, Input, Input]>([
+    [
+      "the SSN of a W-2",
+      W2,
+      alexW2,
+      { ...alexW2, employee: { ...alexW2.employee, ssn: "900-22-3333" } },
+    ],
+    ["the account of a 1099-INT", "ingest-1099-int", account("1111"), account("2222")],
+  ])("%s: is asked about in both orders", async (_, tool, original, changed) => {
+    for (const [first, second] of [
+      [original, { ...changed, corrected: true }],
+      [{ ...changed, corrected: true, zeroBoxes: Object.keys(w2Boxes) }, original],
+    ]) {
+      const filing = await newFiling();
+      await call(filing, tool, first);
+      await expect(call(filing, tool, second)).rejects.toThrow(/marked CORRECTED|corrects: "/);
+    }
+  });
+
+  it("the account of another form on file is left alone once the correction is settled", async () => {
+    const filing = await newFiling();
+    const { factKey: corrects } = await call(filing, "ingest-1099-int", account("1111"));
+    await call(filing, "ingest-1099-int", { ...account("1112"), corrected: true, corrects });
+    expect((await call(filing, "ingest-1099-int", account("7777"))).note).toBeUndefined();
+    await expect(call(filing, "ingest-1099-int", account("1111"))).rejects.toThrow(
+      /the original of a corrected one, leave it out/,
+    );
+  });
+
+  it("the amounts of one form as another has them: both are named", async () => {
+    const filing = await newFiling();
+    await call(filing, "ingest-1099-nec", { payer, box1: 60000 });
+    await call(filing, "ingest-1099-nec", { payer, box1: 20000 });
+    await expect(
+      call(filing, "ingest-1099-nec", { payer, box1: 20000, corrected: true }),
+    ).rejects.toThrow(/nec-2000000 .*Different: nothing.*nec-6000000 .*Different: box1/s);
+  });
+});
+
+/* A W-2c prints only the boxes that changed, and a blank one is read as 0. */
+describe("a W-2c", () => {
+  const w2 = {
+    ...alexW2,
+    ...fullW2,
+    box12: [
+      { code: "D", amount: 5000 },
+      { code: "W", amount: 3000 },
+    ],
+    box13: { retirementPlan: true },
+  };
+  const blank = Object.fromEntries(Object.keys(fullW2).map((box) => [box, 0]));
+  const w2c = { ...alexW2, ...blank, box15: "", box1: 0, box2: 0, corrected: true };
+  const corrects = ALEX_KEY;
+
+  it("keeps what the W-2 has in its blank boxes", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, w2);
+    const recorded = (await factsOf(filing))[ALEX_KEY];
+    const box12 = [{ code: "D", amount: 6000 }];
+    await expect(call(filing, W2, { ...w2c, box2: 5500, box12 })).rejects.toThrow(
+      /Different: box2, box12\./,
+    );
+    await call(filing, W2, { ...w2c, box2: 5500, box12, corrects });
+    expect((await factsOf(filing))[ALEX_KEY]).toEqual({
+      ...(recorded as Input),
+      corrected: true,
+      box2: 5500,
+      box12: [{ code: "W", amount: 3000 }, ...box12],
+    });
+    const scenario = await evaluate(filing);
+    expect(["1a", "25a"].map((id) => line(scenario, id))).toEqual([80000, 5500]);
+    /* The same paper again. */
+    const { note } = await call(filing, W2, { ...w2c, box2: 5500, box12 });
+    expect(note).toMatch(/^Already recorded/);
+  });
+
+  it("sets a box to 0 when it says so", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, w2);
+    await call(filing, W2, { ...w2c, zeroBoxes: ["box2"], corrects });
+    const scenario = await evaluate(filing);
+    expect(["1a", "25a"].map((id) => line(scenario, id))).toEqual([80000, 0]);
+  });
+
+  it("is not recorded without its W-2, unless its zeros are the form's", async () => {
+    const filing = await jointFiling();
+    await expect(call(filing, W2, { ...w2c, box2: 5500 })).rejects.toThrow(
+      /shows nothing in box1, box3.*zeroBoxes: \["box1","box3"/s,
+    );
+    expect(await keysOf(filing)).toEqual(["identity.dob", "identity.spouse.dob"]);
+    /* Another person's W-2 is not the one. */
+    await call(filing, W2, { ...kimW2, ...fullW2 });
+    await expect(call(filing, W2, { ...w2c, box2: 5500, anotherForm: 2 })).rejects.toThrow(
+      /corrects a W-2 that is not recorded/,
+    );
+    const whole = { ...w2c, box1: 81000, zeroBoxes: ["box2", ...Object.keys(blank)] };
+    await call(filing, W2, { ...whole, anotherForm: 2 });
+    expect(line(await evaluate(filing), "1a")).toBe(151000);
+  });
+
+  it("of a household employee keeps the wages too", async () => {
+    const filing = await newFiling();
+    const household = {
+      employeeName: "Nina Rose",
+      employerEin: "00-5556667",
+      box3: 3000,
+      box5: 3000,
+    };
+    const tool = "ingest-household-w2";
+    const { factKey } = await call(filing, tool, { ...household, box4: 180 });
+    const correction = { ...household, box3: 0, box5: 0, box4: 186, corrected: true };
+    await call(filing, tool, { ...correction, corrects: factKey });
+    expect((await factsOf(filing))[factKey as string]).toMatchObject({ box3: 3000, box4: 186 });
+  });
+});
+
+describe("a corrected record of savings bonds", () => {
+  const tool = "ingest-savings-bond-record";
+  const bonds = (...proceeds: number[]) =>
+    proceeds.map((each, index) => ({ ...bond, serialNumber: `L${index}00`, proceeds: each }));
+  const counted = async (filing: Filing) => {
+    const facts = Object.entries(await factsOf(filing)).map(([key, value]) => ({ key, value }));
+    const rows = facts.map((fact) => ({ ...fact, category: "education" }));
+    return getSavingsBondCashedFacts(rows).map(({ value }) => value.proceeds);
+  };
+
+  it.each([
+    ["fewer", [100, 250]],
+    ["more", [100, 200, 300, 400]],
+  ])("with %s bonds replaces it whole, and no other record", async (_, corrected) => {
+    const filing = await newFiling();
+    await call(filing, tool, { bonds: [{ ...bond, serialNumber: "X777", proceeds: 900 }] });
+    const { factKeys } = await call(filing, tool, { bonds: bonds(100, 200, 300) });
+    const correction = { bonds: bonds(...corrected), corrected: true };
+    await expect(call(filing, tool, correction)).rejects.toThrow(/Different: .*rows/);
+    const [, corrects] = factKeys as string[];
+    const result = await call(filing, tool, { ...correction, corrects });
+    expect(result.factKeys).toHaveLength(corrected.length);
+    expect((await counted(filing)).sort()).toEqual([...corrected, 900].sort());
   });
 });
 

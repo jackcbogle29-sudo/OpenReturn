@@ -8,7 +8,7 @@
  * Recording a reading in a return runs the reader's code and calls no model.
  */
 import { z } from "zod";
-import { IngestQuestion } from "../../../cade/src/mastra/tools/ingest/ingestShared";
+import { IngestQuestion, ownNumber } from "../../../cade/src/mastra/tools/ingest/ingestShared";
 import type { DesktopKernel } from "../kernel/types";
 import { documentReaders, readerInstructions } from "./cade";
 import { attachmentFor } from "./documentAttachment";
@@ -348,9 +348,9 @@ function questionAboutCopy(
       isSales
         ? {
             label: "It is another account",
-            input: { accountSlug: `${output.accountSlug}-2`, additionalLots: true },
+            input: { accountSlug: `${output.accountSlug}-${ownNumber()}`, additionalLots: true },
           }
-        : { label: "It is another form", input: { anotherForm: true } },
+        : { label: "It is another form", input: { anotherForm: ownNumber() } },
     ],
   };
 }
@@ -358,12 +358,15 @@ function questionAboutCopy(
 /**
  * Records readings in a return with each reader's own code: the same facts,
  * with their source, that Cade writes when he reads the file in a conversation.
+ * The return's open questions are then asked again: the new facts can have
+ * changed what they are about, and what an answer to them would do.
  */
 export async function recordReadingsInFiling(args: {
   shelf: DocumentShelf;
   store: FilingStore;
   filing: FilingRecord;
   readings: ShelfReading[];
+  openQuestions?: ReadingQuestion[];
   filenameOf: (documentId: string) => string;
 }): Promise<UseResult> {
   const { shelf, store, filing } = args;
@@ -385,7 +388,10 @@ export async function recordReadingsInFiling(args: {
     );
   };
 
-  for (const reading of args.readings) {
+  const asked = (args.openQuestions ?? [])
+    .map(({ reading }) => reading)
+    .filter(({ id }) => args.readings.every((reading) => reading.id !== id));
+  for (const reading of [...args.readings, ...asked]) {
     await shelf.withdraw(reading, filing.id);
     const before = await factIds();
     if (reading.toolName === FILED_RETURN_READER && reading.input !== null) {
