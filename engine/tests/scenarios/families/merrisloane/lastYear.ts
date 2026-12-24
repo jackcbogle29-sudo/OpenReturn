@@ -34,7 +34,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "form.investment.copperline-savings-bank.interest_fell",
-      why: "Interest fell 28% at the same account: rates came down in 2025.",
+      why: "Interest fell 28% at the same account: in 2024 the money from the shares had waited there from May until the roof and the kitchen were paid.",
     },
     {
       id: "form.investment.stonequay-securities",
