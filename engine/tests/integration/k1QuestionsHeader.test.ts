@@ -224,6 +224,15 @@ const CASES: Case[] = [
     ],
   },
   {
+    name: "a Californian's partnership interest, sold",
+    form: "1065",
+    boxes: LOSS,
+    header: { finalK1: true },
+    owner: SELLER,
+    on: { california: true },
+    asks: ["account.k1-interests.trades.acme-interest.california_basis"],
+  },
+  {
     name: "a Texan's rental in California",
     form: "1065",
     boxes: [

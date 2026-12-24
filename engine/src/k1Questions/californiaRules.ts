@@ -7,18 +7,29 @@
 
 import {
   CA_AMT_ADJUSTMENT_KEYS,
+  californiaBasisKeyOf,
   makeCaPassiveCarryoverKey,
   type CaAmtAdjustmentName,
   type K1Form,
   type K1HoldingFactValue,
+  type TradeFactValue,
 } from "../facts/index.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
+import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
+import { formatDollars, sum } from "../money.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import { californiaAmtLine } from "../state/ca/schedule-p/k1Adjustments.js";
-import { entityWord, holdingKeyOf, listed, type K1Case, type QuestionRule } from "./rule.js";
+import {
+  entityWord,
+  holdingKeyOf,
+  isTrust,
+  listed,
+  type K1Case,
+  type QuestionRule,
+} from "./rule.js";
 
 const PAPER: Readonly<Record<K1Form, string>> = {
   "1065": "Form 565 or 568",
@@ -123,6 +134,61 @@ export const californiaRule = (k1: K1Case): QuestionRule[] => {
       text: `California has its own Schedule K-1 for this (${PAPER[form]}). Can you upload it, or read me these: ${missing.map(({ text }) => text(k1)).join("; ")}. Read each amount as printed, with its minus sign; a blank is 0. If you got no such form, ask ${entityWord(k1)} what California counts differently, and say 0 only when it says that nothing is different.`,
     },
   ];
+};
+
+/* The recorded sales of the interest whose California basis nobody has stated (state/ca/k1SaleBasis.ts). */
+const salesWithoutBasis = (k1: K1Case) =>
+  (k1.holding.dispositionSaleKeys ?? []).filter(
+    (key) => k1.valueOf(californiaBasisKeyOf(key)) === undefined,
+  );
+
+const nextSale = (k1: K1Case) => salesWithoutBasis(k1)[0] ?? "";
+
+/*
+ * What this year's California Schedule K-1 adds to the federal basis: income that
+ * California counts differently moves the basis by the difference. The
+ * tax-exempt interest is in both bases.
+ */
+function thisYearsDifference({ entity, holding }: K1Case): number {
+  const federal = (...routes: Route[]) =>
+    sum(...routes.flatMap((route) => itemsWithRoute(entity, route)).map(({ amount }) => amount));
+  const own = (california: number | undefined, printed: number) =>
+    california === undefined ? 0 : sum(california, -printed);
+  return sum(
+    holding.californiaScheduleEAdjustment,
+    holding.californiaInterestAdjustment,
+    holding.californiaDividendAdjustment,
+    own(holding.californiaCapitalGain, federal("schedule_d_line_5", "schedule_d_line_12")),
+    own(holding.californiaSection1231Gain, federal("form_4797_line_2")),
+  );
+}
+
+/* With one sale of the whole interest the engine has both amounts; several purchases share the difference. */
+function basisWithThisYear(k1: K1Case): string {
+  const { entity, holding } = k1;
+  const federal = entity.dispositionSaleBasis;
+  const difference = thisYearsDifference(k1);
+  const whole = holding.disposedOfEntirely === true && holding.dispositionSaleKeys?.length === 1;
+  if (!whole || federal === undefined || difference === 0) return "";
+  return ` The federal basis is $${formatDollars(federal)}, and this year's California amounts alone make it $${formatDollars(sum(federal, difference))}.`;
+}
+
+/* Asked last: the federal basis of the sale is settled, and the California amounts of this year are read. */
+export const CALIFORNIA_SALE_BASIS_RULE: QuestionRule = {
+  fields: ["whole_fact"],
+  factKey: (k1) => californiaBasisKeyOf(nextSale(k1)),
+  open: (k1) =>
+    k1.california &&
+    !isTrust(k1) &&
+    salesWithoutBasis(k1).length > 0 &&
+    amountsMissing(k1).length === 0 &&
+    saleBasisDifference(k1.entity) === undefined,
+  text: (k1) => {
+    const { dateAcquired } = (k1.valueOf(nextSale(k1)) ?? {}) as Partial<TradeFactValue>;
+    const several = (k1.holding.dispositionSaleKeys?.length ?? 0) > 1;
+    const which = several && dateAcquired ? `the part that you got on ${dateAcquired}` : "it";
+    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? A sales schedule often has a column for states.${basisWithThisYear(k1)} If California never counted anything differently, it is the federal basis.`;
+  },
 };
 
 /*

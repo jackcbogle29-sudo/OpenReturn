@@ -19,6 +19,7 @@ import { num, resolveMustFile, type ResolverInputs } from "../../../resolverInpu
 import { differsThisYear } from "../3805e/sale.js";
 import { k1GainsAgainstFederal } from "../k1CapitalGain.js";
 import { californiaTrustCarryover } from "../k1LossCarryover.js";
+import { k1SaleBasesAsked } from "../k1SaleBasis.js";
 import type { ScheduleD1FilingInfo } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import type { CaliforniaSale } from "./lines.js";
@@ -52,23 +53,30 @@ function describeSale(trade: TradeFactValue): string {
 /*
  * ca-540-sched-d-inst-2025::sec::line-1::b01, "List each capital asset
  * transaction": every sale on the federal return, with its California basis
- * where a fact states one (::line-1::b02), else the federal basis. The boxed
- * trades and the fact keys are built in one loop (partitionTrades), so index i
- * of each is the same sale.
+ * where a fact states one (::line-1::b02), else the federal basis; a K-1's
+ * interest waits for the fact (k1SaleBasis.ts). A federal code B only corrects
+ * the basis that the broker printed, so the corrected one is the federal basis and
+ * the row has no adjustment left. The boxed trades and the fact keys are built in
+ * one loop (partitionTrades), so index i of each is the same sale.
  */
 export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
+  const asked = new Set(k1SaleBasesAsked(inputs));
   return inputs.trades.boxed.map((boxed, index) => {
     const californiaBasisKey = californiaBasisKeyOf(inputs.trades.factKeys[index]);
     const californiaBasis = num(inputs, californiaBasisKey);
+    const adjustment = boxed.trade.adjustmentAmount ?? 0;
+    const corrects = boxed.trade.adjustmentCode === "B";
+    const federalBasis =
+      corrects && boxed.basis !== undefined ? sum(boxed.basis, -adjustment) : boxed.basis;
     return {
       californiaBasisKey,
-      federalBasis: boxed.basis,
+      federalBasis,
       californiaBasis,
       sale: {
         description: describeSale(boxed.trade),
         salesPrice: boxed.trade.proceeds,
-        basis: californiaBasis ?? boxed.basis,
-        adjusted: (boxed.trade.adjustmentAmount ?? 0) !== 0,
+        basis: asked.has(californiaBasisKey) ? undefined : (californiaBasis ?? federalBasis),
+        adjusted: adjustment !== 0 && !corrects,
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,
         waitsForRate: boxed.waitsForRate,
@@ -202,7 +210,8 @@ export function scheduleDCaMustFile(inputs: ResolverInputs): MustFileResolution 
 }
 
 /*
- * The K-1 holdings whose California gain nobody has stated: until then it is
+ * The K-1 holdings whose California gain nobody has stated, and the interests sold
+ * whose California basis is not: until then it is
  * not known whether this schedule files, so Schedule CA line 7a asks for them
  * and waits. None when the schedule files for another reason (its line 2 asks
  * them) or when its decision says that California's gains are the federal ones.
@@ -210,5 +219,5 @@ export function scheduleDCaMustFile(inputs: ResolverInputs): MustFileResolution 
 export function k1GainsBeforeScheduleD(inputs: ResolverInputs): string[] {
   const decided = typeof inputs.decisionByKey.get(MUST_FILE_KEY) === "boolean";
   if (decided || scheduleDCaMustFile(inputs).value === true) return [];
-  return k1GainsAgainstFederal(inputs).waiting;
+  return [...k1GainsAgainstFederal(inputs).waiting, ...k1SaleBasesAsked(inputs)];
 }

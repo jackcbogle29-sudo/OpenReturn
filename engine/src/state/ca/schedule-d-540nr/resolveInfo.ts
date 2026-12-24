@@ -4,6 +4,7 @@ import { missingInputs, num, type ResolverInputs } from "../../../resolverInputs
 import { asFullYearResident, formOnly540Gap } from "../540nr/californiaForms.js";
 import { californiaK1CapitalGain } from "../k1CapitalGain.js";
 import { californiaTrustCarryover } from "../k1LossCarryover.js";
+import { k1SaleBasesAsked } from "../k1SaleBasis.js";
 import type { CaliforniaSection1231Gain } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import { qofInclusionRows } from "../schedule-d-ca/qof.js";
@@ -90,6 +91,8 @@ export function resolveScheduleD540NRInfo(inputs: ResolverInputs): ScheduleD540N
         ...new Set([
           ...californiaK1CapitalGain(inputs).waitingKeys,
           ...californiaTrustCarryover(inputs).waitingKeys,
+          // Line 1: the California basis of each K-1 interest sold.
+          ...k1SaleBasesAsked(inputs),
         ]),
       ]
     : [];

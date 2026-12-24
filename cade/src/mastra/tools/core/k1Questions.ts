@@ -69,6 +69,9 @@ const TAX_FACTS = "record-tax-facts";
 /* The start of every key of Schedule CA (540NR) column E: "ca_540nr.california_amount.". */
 const CALIFORNIA_AMOUNTS = caCaliforniaAmountKey("2b").slice(0, -"2b".length);
 
+/* The start of every fact next to a recorded sale: only its California basis is asked here (californiaBasisKeyOf). */
+const SALE_FACTS = "account.";
+
 /*
  * The answers that are facts of their own: the category and the value that the
  * engine reads, by the start of the key.
@@ -114,6 +117,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [makeK1RentalTradeOrBusinessKey(""), "other", "true or false"],
   [BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, "other", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
+  [SALE_FACTS, "capital_gains", "the California basis of this sale, a number"],
   ["ca_amt.adjustment.", CA_AMT_ADJUSTMENT_CATEGORY, "the amount, 0 for none"],
   [makeCaPassiveCarryoverKey(""), "rental", "the amount, positive, 0 for none"],
   [

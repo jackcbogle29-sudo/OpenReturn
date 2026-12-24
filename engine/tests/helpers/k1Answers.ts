@@ -112,6 +112,8 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
   ["investment_income.", "investment_income", 0],
   ["business_property_sale.", "other", 0],
   ["ca_payments.", "estimated_payments", 0],
+  // The California basis of a sale: the federal 10,000.
+  ["account.", "capital_gains", 10000],
   ["capital_gains.form_6781_loss_carryback", "capital_gains", { elects: false }],
   ["ca_pte_elective_credit.", "state_local_tax", { entityName: "Acme", entityId: "1", credit: 0 }],
   ["ca_withholding.", "estimated_payments", 0],

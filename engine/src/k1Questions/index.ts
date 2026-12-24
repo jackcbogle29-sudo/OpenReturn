@@ -31,6 +31,7 @@ import { BASIS_RULES } from "./basisRules.js";
 import {
   CALIFORNIA_AMT_RULES,
   CALIFORNIA_CARRIED_LOSS_RULE,
+  CALIFORNIA_SALE_BASIS_RULE,
   californiaRule,
 } from "./californiaRules.js";
 import { OWNER_RULES } from "./ownerRules.js";
@@ -78,6 +79,7 @@ const rulesFor = (k1: K1Case): QuestionRule[] => [
   ...SALE_RULES,
   ...BASIS_RULES,
   ...californiaRule(k1),
+  CALIFORNIA_SALE_BASIS_RULE,
   CALIFORNIA_CARRIED_LOSS_RULE,
   ...CALIFORNIA_AMT_RULES,
   ...RETURN_RULES,

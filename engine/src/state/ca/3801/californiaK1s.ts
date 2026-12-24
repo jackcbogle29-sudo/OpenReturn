@@ -52,6 +52,7 @@ import { routeEntities, type RoutedEntity } from "../../../federal/passThrough/r
 import { guaranteedPaymentsOnce } from "../../../federal/schedule-e/partII.js";
 import { roundDollars, sum } from "../../../money.js";
 import { SCHEDULE_E_ROUTES } from "../k1California.js";
+import { californiaGainDifference } from "../k1SaleBasis.js";
 import type { CaActivity } from "./californiaRentals.js";
 
 /* A K-1's passive activity, or what else the K-1 has on Schedule E. */
@@ -96,7 +97,7 @@ const LIMITS =
 const SECTION_1231 =
   "a section 1231 loss, or several section 1231 amounts, of a passive activity. FTB 3801 decides how much of the loss goes on Schedule D-1 (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07), which is not modeled for a K-1.";
 const SALE =
-  "the interest was sold at an overall gain, and FTB 3801 takes California's own gain on the sale with the activity's income (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01), which is not asked for.";
+  "the interest was sold at an overall gain, and FTB 3801 takes California's own gain on the sale with the activity's income (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01), which is not modeled.";
 
 const unsupportedFor = (entity: PassThroughEntity, reason: string): Outcome => ({
   kind: "unsupported",
@@ -155,21 +156,30 @@ function statedGap(entity: PassThroughEntity, stated: Stated): string | undefine
 
 /*
  * The K-1 with California's amounts in place of the federal ones; its one activity
- * takes the adjustment. A recorded sale has the federal basis, so the two are not
- * compared (saleBasis.ts).
+ * takes the adjustment, and the gain on a sale is California's (k1SaleBasis.ts). A
+ * recorded sale has the federal basis, so the two are not compared (saleBasis.ts).
  */
-function inCaliforniaAmounts(entity: PassThroughEntity, stated: Stated): PassThroughEntity {
+function inCaliforniaAmounts(
+  facts: Facts,
+  entity: PassThroughEntity,
+  stated: Stated,
+): PassThroughEntity {
   const [first] = onScheduleE(entity, entity.items);
   const section1231 = entity.holding?.californiaSection1231Gain;
+  const difference = californiaGainDifference(facts, entity.holding);
+  const gainOn = (gain: number | undefined) =>
+    gain === undefined ? undefined : sum(gain, difference);
   const holding: K1HoldingFactValue = {
     ...entity.holding,
     carriedLosses: { passive: stated.carryover },
+    gainOnDisposition: gainOn(entity.holding?.gainOnDisposition),
   };
   const items = entity.items.map((item) => {
     if (item === first) return { ...item, amount: (item.amount ?? 0) + stated.adjustment };
     return isSection1231(item) ? { ...item, amount: section1231 ?? item.amount } : item;
   });
-  return { ...entity, items, holding, dispositionSaleBasis: undefined };
+  const dispositionSaleGain = gainOn(entity.dispositionSaleGain);
+  return { ...entity, items, holding, dispositionSaleGain, dispositionSaleBasis: undefined };
 }
 
 /*
@@ -185,7 +195,7 @@ export function californiaViewOf(
   if (entity.form === "1041" || !mayBePassive(entity)) return undefined;
   const stated = statedOf(facts, entity, true);
   if (Array.isArray(stated) || statedGap(entity, stated) !== undefined) return undefined;
-  return inCaliforniaAmounts(entity, stated);
+  return inCaliforniaAmounts(facts, entity, stated);
 }
 
 const restOf = (
@@ -269,6 +279,7 @@ function fromPtp(
 
 /* A passive K-1 after California's limits; traded holds every PTP, because the K-1s of one share its pool. */
 function passiveOutcome(
+  facts: Facts,
   entity: PassThroughEntity,
   stated: Stated,
   federal: PassThroughItem[],
@@ -277,7 +288,7 @@ function passiveOutcome(
 ): Outcome {
   const gap = statedGap(entity, stated);
   if (gap !== undefined) return unsupportedFor(entity, gap);
-  const view = inCaliforniaAmounts(entity, stated);
+  const view = inCaliforniaAmounts(facts, entity, stated);
   const limited = isPubliclyTraded(entity)
     ? traded.find((each) => each.entity.key === entity.key)!
     : applyLossLimits([view], context, BEFORE_PASSIVE)[0];
@@ -315,7 +326,7 @@ export function californiaK1s(
     const stated = statedOf(facts, entity, passive);
     if (Array.isArray(stated)) return { kind: "waiting", factKeys: stated };
     const federal = onScheduleE(entity, allowed);
-    if (passive) return passiveOutcome(entity, stated, federal, traded, context);
+    if (passive) return passiveOutcome(facts, entity, stated, federal, traded, context);
     const rest = restOf(entity, netOf(federal) + stated.adjustment, federal);
     return { kind: "ready", activities: [rest] };
   };
