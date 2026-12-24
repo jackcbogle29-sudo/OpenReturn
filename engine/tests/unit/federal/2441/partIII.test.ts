@@ -1,6 +1,7 @@
 /* Source: 2025 Form 2441 and instructions, Part III (lines 12 to 31). */
 
 import { describe, expect, it } from "vitest";
+import { DEPENDENT_CARE_KEYS } from "../../../../src/facts/index.js";
 import type {
   DependentCarePersonRow,
   Form2441FilingInfo,
@@ -68,7 +69,11 @@ describe("Form 2441 Part III", () => {
   });
 
   it("keeps $1,000 of the $6,000 limit with two qualifying persons", () => {
-    const lines = evaluate({ ...BASE, dependentCarePersons: [person(4000), person(0)] });
+    const lines = evaluate({
+      ...BASE,
+      dependentCareExpensesIncurred: 9000,
+      dependentCarePersons: [person(4000), person(0)],
+    });
     expect(pick(lines, ["27", "28", "29", "30", "31"])).toEqual([6000, 5000, 1000, 4000, 1000]);
   });
 
@@ -184,5 +189,69 @@ describe("Form 2441 Part III", () => {
   it("stays blank with no benefits", () => {
     const lines = evaluate({ ...BASE, dependentCareBenefits: 0, dependentCareBenefitsByW2: [] });
     expect(Object.values(lines).every((value) => value === undefined)).toBe(true);
+  });
+});
+
+describe("Form 2441 line 30: lines 28 and 30 are never more than line 16, the whole cost", () => {
+  /* What line 30 holds: the amount, "asked again", "gap" or undefined. */
+  const line30 = (wholeCost: number, paid: number[], more: Partial<Form2441FilingInfo> = {}) => {
+    const lines = evaluate({
+      ...BASE,
+      dependentCareExpensesIncurred: wholeCost,
+      dependentCarePersons: paid.map(person),
+      ...more,
+    });
+    const value = lines["30_line_2_col_d_total"] as
+      number | { missingFactKeys?: string[]; unsupported?: true } | undefined;
+    if (typeof value !== "object") return value;
+    return value.unsupported ? "gap" : value.missingFactKeys;
+  };
+  const ask = (...paid: number[]) => [
+    ...paid.map((amount) => person(amount).factKey),
+    DEPENDENT_CARE_KEYS.expensesIncurred,
+  ];
+
+  it("asks again when a person's cost holds the benefits, or the whole cost leaves them out", () => {
+    // $5,500 of care for two children, $5,000 of it paid by the plan.
+    expect(line30(5500, [300, 200])).toBe(500);
+    expect(line30(5500, [2800, 2700])).toEqual(ask(2800, 2700));
+    expect(line30(500, [300, 200])).toEqual(ask(300, 200));
+  });
+
+  it("takes a cost over the credit's limit, all of it one child's, and a bill not paid in 2025", () => {
+    expect(line30(30000, [25000, 0])).toBe(25000);
+    expect(line30(6000, [400, 200])).toBe(600);
+  });
+
+  it("allows a dollar a person for costs given in whole dollars", () => {
+    // $250.50 a child, told as $251.
+    expect(line30(5501, [251, 251])).toBe(502);
+    expect(line30(5500, [252, 251])).toEqual(ask(252, 251));
+  });
+
+  it("counts the benefits that were used: none forfeited, and those of 2024 used in 2025", () => {
+    expect(line30(5500, [2800, 2700], { dependentCareBenefitsForfeited: 5000 })).toBe(5500);
+    const carriedOver = { dependentCareBenefits: 1000, dependentCareGracePeriodCarryover: 600 };
+    expect(line30(5500, [2200, 1700], carriedOver)).toBe(3900);
+    expect(line30(5500, [2300, 2200], carriedOver)).toEqual(ask(2300, 2200));
+  });
+
+  it("does not ask when low earned income excludes no benefits, so column (d) is the whole cost", () => {
+    const loss = { hasBusiness: true, qbiScheduleSEFiled: false };
+    const lines = evaluate(
+      { ...BASE, ...loss, dependentCarePersons: [person(4000), person(2000)] },
+      { ...FORM_1040, "schedule-1.0.line.3": -90000 },
+    );
+    expect(pick(lines, ["26", "28"])).toEqual([5000, 0]);
+    expect(lines["30_line_2_col_d_total"]).toHaveProperty("unsupported");
+  });
+
+  it("does not ask one child's parents with no credit left, unless line 26 would tax the benefits", () => {
+    expect(line30(12000, [12000])).toBeUndefined();
+    expect(line30(4000, [4000])).toEqual(ask(4000));
+  });
+
+  it("leaves a barred provider's payments for two persons a gap", () => {
+    expect(line30(5500, [2800, 2700], { dependentCareBarredSplitGap: true })).toBe("gap");
   });
 });
