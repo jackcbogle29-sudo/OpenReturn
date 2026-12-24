@@ -17,6 +17,11 @@ import { callOneTool } from "./oneToolCall";
 import { loadPdfjs, pageTextItems } from "./pdfjs";
 import { zodToParameters } from "./tools";
 
+/* Who paid, one entry for each printed row or form: this year's documents are held against it. */
+const payers = z
+  .array(z.object({ name: z.string(), amount: z.number().optional(), ein: z.string().optional() }))
+  .optional();
+
 const priorYearExtractSchema = z.object({
   returnYear: z.number().int().default(2024),
   federalForm1040: z
@@ -75,6 +80,7 @@ const priorYearExtractSchema = z.object({
           line3b: z.number().optional(),
           line4b: z.number().optional(),
           line5b: z.number().optional(),
+          line6a: z.number().optional(),
           line6b: z.number().optional(),
           line7: z.number().optional(),
           line8: z.number().optional(),
@@ -84,6 +90,12 @@ const priorYearExtractSchema = z.object({
           line12: z.number().optional(),
           line15: z.number().optional(),
           line24: z.number().optional(),
+          line25d: z.number().optional(),
+          line26: z.number().optional(),
+          line27: z.number().optional(),
+          line28: z.number().optional(),
+          line29: z.number().optional(),
+          line31: z.number().optional(),
           line33: z.number().optional(),
           line34: z.number().optional(),
           line36: z.number().optional(),
@@ -104,12 +116,22 @@ const priorYearExtractSchema = z.object({
       line7: z.number().optional(),
       line8z: z.number().optional(),
       line10: z.number().optional(),
+      line13: z.number().optional(),
+      line16: z.number().optional(),
+      line17: z.number().optional(),
+      line19a: z.number().optional(),
+      line20: z.number().optional(),
+      line21: z.number().optional(),
     })
     .nullable()
     .optional(),
   scheduleA: z
     .object({
+      line5b: z.number().optional(),
       line5e: z.number().optional(),
+      line8a: z.number().optional(),
+      line11: z.number().optional(),
+      line12: z.number().optional(),
       line14: z.number().optional(),
       line17: z.number().optional(),
     })
@@ -145,6 +167,11 @@ const priorYearExtractSchema = z.object({
     .optional(),
   recurringSources: z
     .object({
+      w2Employers: payers,
+      interestPayers: payers,
+      dividendPayers: payers,
+      retirementPayers: payers,
+      childcareProviders: payers,
       formsPresent: z.array(z.string()).default([]),
       hasForeignAccounts: z.boolean().default(false),
       hasHouseholdEmployee: z.boolean().default(false),
@@ -198,7 +225,8 @@ const EXTRACTOR_RULES = [
   "You are OpenReturn's prior-year tax return extractor.",
   "Read the prior-year Federal Form 1040, Schedule 1, Schedule A, Schedule D, and California Form 540 pages.",
   "Extract ONLY numbers clearly printed on the return. Omit blank lines instead of guessing 0.",
-  "Pay special attention to: 1040 lines 1z–37 (including line 36 overpayment applied to next year), Schedule 1 Part I lines 1–8z, Schedule A lines 5e/14/17, Schedule D lines 7/15/16/21 (for capital loss carryover), and CA 540 lines 17/18/19/64/78/97/98/111/115.",
+  "Pay special attention to: 1040 lines 1z–37 (including line 36 overpayment applied to next year), Schedule 1 Part I lines 1–8z and Part II lines 13–21, Schedule A lines 5b/5e/8a/11/12/14/17, Schedule D lines 7/15/16/21 (for capital loss carryover), and CA 540 lines 17/18/19/64/78/97/98/111/115.",
+  "List who paid, one entry for each row or form, with the amount printed on it and no subtotals: Form W-2 (box 1), Schedule B Part I (interest) and Part II (dividends), Form 1099-R (box 1), and the care providers of Form 2441 line 1.",
 ].join("\n");
 
 const SCAN_TOOL = "record_filed_return";

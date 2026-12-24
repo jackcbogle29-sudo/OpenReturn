@@ -1,13 +1,23 @@
-import { PRIOR_YEAR_RETURN_KEYS } from "@openreturn/engine/facts";
+import {
+  PRIOR_YEAR_RETURN_KEYS,
+  type PriorYearPayer,
+  type PriorYearRecurringSourcesFactValue,
+} from "@openreturn/engine/facts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ExtractedGroupBundle } from "../../../../src/mastra/workflows/ingestPriorReturn/extractors";
 import {
   inspectPdf,
   slicePdfPages,
 } from "../../../../src/mastra/workflows/ingestPriorReturn/pdfPages";
 import type { TriagedPage } from "../../../../src/mastra/workflows/ingestPriorReturn/schemas";
-import { buildPriorYearTaxFacts } from "../../../../src/mastra/workflows/ingestPriorReturn/toFacts";
+import {
+  buildPriorYearTaxFacts,
+  formsLeftBehind,
+  type FactCollector,
+} from "../../../../src/mastra/workflows/ingestPriorReturn/toFacts";
+import { addRecurringSources } from "../../../../src/mastra/workflows/ingestPriorReturn/toFactsSecondary";
 import {
   MAX_GROUP_PAGES,
   planExtractionGroups,
@@ -190,9 +200,18 @@ describe("buildPriorYearTaxFacts", () => {
               },
             ],
             businesses: [],
-            interestPayers: ["Sierra Savings Bank"],
-            dividendPayers: ["Capitol Brokerage"],
+            interestPayers: [
+              { name: "Sierra Savings Bank", amount: 1_240 },
+              { name: "Sierra Savings Bank", amount: 310 },
+              { name: " ", amount: 1_550 },
+            ],
+            dividendPayers: [{ name: "Capitol Brokerage", amount: 0 }],
             childcareProviders: [],
+            w2Employers: [
+              { name: "State of California", ein: "00-0000101", amount: 210_563.4 },
+              { name: "STATE OF CALIFORNIA", ein: "", amount: 210_563.4 },
+            ],
+            retirementPayers: [{ name: "Delta Pension Plan", ein: "", amount: 9_000 }],
             hasHouseholdEmployee: "no",
             hasForeignAccounts: "no",
           },
@@ -224,6 +243,87 @@ describe("buildPriorYearTaxFacts", () => {
     expect((form1040?.value as { address?: unknown }).address).toBeUndefined();
     expect(byKey.has(PRIOR_YEAR_RETURN_KEYS.schedule2)).toBe(true);
     expect(byKey.has(PRIOR_YEAR_RETURN_KEYS.entityCarryovers)).toBe(true);
-    expect(byKey.has(PRIOR_YEAR_RETURN_KEYS.recurringSources)).toBe(true);
+    /*
+     * Each printed row stays with its amount: two accounts at one bank are two rows. An amount of 0
+     * was not printed. Two copies of one W-2 are one form.
+     */
+    expect(byKey.get(PRIOR_YEAR_RETURN_KEYS.recurringSources)?.value).toEqual({
+      returnYear: 2024,
+      interestPayers: [
+        { name: "Sierra Savings Bank", amount: 1_240 },
+        { name: "Sierra Savings Bank", amount: 310 },
+      ],
+      dividendPayers: [{ name: "Capitol Brokerage" }],
+      w2Employers: [{ name: "State of California", amount: 210_563.4, ein: "00-0000101" }],
+      retirementPayers: [{ name: "Delta Pension Plan", amount: 9_000 }],
+      formsPresent: ["form_1040", "schedule_2", "schedule_b", "schedule_e"],
+    });
+  });
+
+  it("takes the second copy of Schedule B or of a care provider once", () => {
+    const sourcesOf = (interest: number[], line2b: number, copies: number) => {
+      const part = {
+        interestPayers: interest.map((amount) => ({ name: "Elliott Bay Savings Bank", amount })),
+        dividendPayers: [],
+        childcareProviders: [{ name: "Little Oaks", amount: 9_600 }],
+        w2Employers: [],
+        retirementPayers: [],
+      };
+      const bundle = {
+        federalCore: { form1040Lines: [{ line: "line2b", amount: line2b }] },
+        federalEntities: Array.from({ length: copies }, () => part),
+      } as unknown as ExtractedGroupBundle;
+      const scope = { userId: "u1", filingId: "f1" };
+      const collector: FactCollector = {
+        scope,
+        filingTaxYear: 2025,
+        filename: "packet.pdf",
+        groups: [],
+        out: [],
+      };
+      addRecurringSources(collector, 2024, bundle, []);
+      const sources = collector.out[0]!.value as PriorYearRecurringSourcesFactValue;
+      const amountsOf = (payers: PriorYearPayer[] = []) => payers.map(({ amount }) => amount);
+      return [amountsOf(sources.interestPayers), amountsOf(sources.childcareProviders)];
+    };
+    expect(sourcesOf([12_000, 310], 12_310, 2)).toEqual([[12_000, 310], [9_600]]);
+    /* Two accounts at one bank can pay the same: the line says that both count. */
+    expect(sourcesOf([500, 500], 1_000, 1)[0]).toEqual([500, 500]);
+  });
+});
+
+describe("formsLeftBehind", () => {
+  const dorian = { firstName: "Dorian", lastName: "Chen", ssn: "400-00-0902" };
+  const marcus = { firstName: "Marcus", lastName: "Chen", ssn: "400-00-0901" };
+  const row = (key: string, value: unknown) => {
+    const rest = { userId: "u", filingId: "f", taxYear: 2025, category: "prior_year_return" };
+    return { ...rest, id: key, key, value, sourceNote: null, createdAt: "2026-02-01T00:00:00Z" };
+  };
+  const returnOf = (taxpayer: object, returnYear = 2024) =>
+    row(PRIOR_YEAR_RETURN_KEYS.form1040, { returnYear, taxpayer, lines: { line15: 60_000 } });
+  const lossesOf = (returnYear: number) =>
+    row(PRIOR_YEAR_RETURN_KEYS.scheduleD, { returnYear, line15: -30_000, line16: -30_000 });
+  const left = (onFile: ReturnType<typeof row>[], uploaded: ReturnType<typeof row>[]) =>
+    formsLeftBehind(
+      onFile,
+      uploaded.map((fact) => ({ ...fact, sourceNote: undefined })),
+    ).map(({ key, value }) => [key, value]);
+
+  it("empties the forms of another person's or another year's return that the right one lacks", () => {
+    const gone = [[PRIOR_YEAR_RETURN_KEYS.scheduleD, null]];
+    expect(left([returnOf(dorian), lossesOf(2024)], [returnOf(marcus)])).toEqual(gone);
+    /* His father, of the same name. */
+    const senior = { ...marcus, ssn: "300-12-4567" };
+    expect(left([returnOf(senior), lossesOf(2024)], [returnOf(marcus)])).toEqual(gone);
+    expect(left([returnOf(marcus, 2023), lossesOf(2023)], [returnOf(marcus)])).toEqual(gone);
+    const both = [returnOf(marcus), lossesOf(2024)];
+    expect(left([returnOf(dorian), lossesOf(2024)], both)).toEqual([]);
+  });
+
+  it("keeps the forms of the same return when another file of it comes in", () => {
+    const onFile = [returnOf(marcus), lossesOf(2024)];
+    expect(left(onFile, [returnOf(marcus)])).toEqual([]);
+    expect(left(onFile, [row(PRIOR_YEAR_RETURN_KEYS.form540, { returnYear: 2024 })])).toEqual([]);
+    expect(left([], [returnOf(marcus)])).toEqual([]);
   });
 });

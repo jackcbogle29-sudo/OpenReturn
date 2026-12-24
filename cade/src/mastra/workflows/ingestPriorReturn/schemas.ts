@@ -40,6 +40,8 @@ export const FORM_CODES = [
   "form_172",
   "form_2441",
   "schedule_h",
+  "form_w2",
+  "form_1099r",
   "form_540",
   "schedule_ca",
   "schedule_d_ca",
@@ -118,6 +120,7 @@ export const FORM_1040_LINE_KEYS = [
   "line3b",
   "line4b",
   "line5b",
+  "line6a",
   "line6b",
   "line7",
   "line8",
@@ -177,6 +180,8 @@ export const SCHEDULE_2_LINE_KEYS = [
 
 export const SCHEDULE_3_LINE_KEYS = [
   "line1",
+  "line2",
+  "line3",
   "line8",
   "line9",
   "line10",
@@ -200,6 +205,7 @@ export const SCHEDULE_1_LINE_KEYS = [
   "line15",
   "line16",
   "line17",
+  "line19a",
   "line20",
   "line21",
   "line26",
@@ -303,6 +309,10 @@ export const federalAmtCarryoversExtractSchema = z.object({
   ),
 });
 
+/* amount is 0 when the page prints none: a nullable field counts against the grammar limit above. */
+const payerSchema = z.object({ name: z.string(), amount: z.number() });
+const formCopySchema = payerSchema.extend({ ein: z.string() });
+
 export const federalEntitiesExtractSchema = z.object({
   k1s: z.array(
     z.object({
@@ -337,9 +347,11 @@ export const federalEntitiesExtractSchema = z.object({
       priorYearDepreciation: z.number().nullable(),
     }),
   ),
-  interestPayers: z.array(z.string()),
-  dividendPayers: z.array(z.string()),
-  childcareProviders: z.array(z.string()),
+  interestPayers: z.array(payerSchema),
+  dividendPayers: z.array(payerSchema),
+  childcareProviders: z.array(payerSchema),
+  w2Employers: z.array(formCopySchema),
+  retirementPayers: z.array(formCopySchema),
   hasHouseholdEmployee: triBoolSchema,
   hasForeignAccounts: triBoolSchema,
 });
