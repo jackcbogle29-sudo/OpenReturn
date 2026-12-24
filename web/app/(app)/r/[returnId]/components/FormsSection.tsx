@@ -50,8 +50,8 @@ export function FormsSection() {
             Tax forms
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Everything Cade is preparing for your 2025 return. Cade makes the PDFs when nothing is
-            left to ask.
+            Everything Cade is preparing for your 2025 return. Cade makes the PDFs when the return
+            is ready.
           </p>
         </div>
         <span className="text-[11px] tracking-wider text-ink-muted uppercase">
@@ -97,8 +97,8 @@ function FormRow({ item, inputsChangedAt }: { item: FormItem; inputsChangedAt: s
         {item.description && (
           <div className="mt-0.5 truncate text-[12px] text-ink-secondary">{item.description}</div>
         )}
-        {item.draft && FILE_NOTES[status] && (
-          <div className="mt-0.5 text-[12px] text-warn">{FILE_NOTES[status]}</div>
+        {item.draft && STALE_NOTES[status] && (
+          <div className="mt-0.5 text-[12px] text-warn">{STALE_NOTES[status]}</div>
         )}
         {fill && (status === "drafting" || status === "not_started") && (
           <div className="mt-2 flex items-center gap-2.5">
@@ -144,10 +144,8 @@ function FormRow({ item, inputsChangedAt }: { item: FormItem; inputsChangedAt: s
   );
 }
 
-/* Shown under a row whose file is not the finished, current return; the file stays reachable. */
-const FILE_NOTES: Partial<Record<FormStatus, string>> = {
-  unfinished:
-    "Do not file this draft. We do not handle something on your return yet; ask Cade what.",
+/* Shown under a row whose file is not the current return; the file stays reachable. */
+const STALE_NOTES: Partial<Record<FormStatus, string>> = {
   out_of_date: "Your answers changed after this file was made. Ask Cade to make the forms again.",
   not_filing: "This form is no longer on your return.",
 };
@@ -157,7 +155,6 @@ function StatusPill({ status }: { status: FormStatus }) {
     not_started: { label: "Not started", tone: "bg-bg-elevated text-ink-muted" },
     drafting: { label: "Drafting", tone: "bg-accent/15 text-accent" },
     generated: { label: "Generated", tone: "bg-ok/10 text-ok" },
-    unfinished: { label: "Unfinished", tone: "bg-warn/10 text-warn" },
     out_of_date: { label: "Out of date", tone: "bg-warn/10 text-warn" },
     not_filing: { label: "Not filing", tone: "bg-bg-elevated text-ink-muted" },
     pending_decision: { label: "Pending decision", tone: "bg-warn/10 text-warn" },

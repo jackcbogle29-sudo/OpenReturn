@@ -32,13 +32,7 @@ export interface FormItem {
 }
 
 export type FormStatus =
-  | "not_started"
-  | "drafting"
-  | "generated"
-  | "unfinished"
-  | "out_of_date"
-  | "not_filing"
-  | "pending_decision";
+  "not_started" | "drafting" | "generated" | "out_of_date" | "not_filing" | "pending_decision";
 
 /*
  * inputsChangedAt is the newest write of a fact, an assumption or a decision of the
@@ -54,16 +48,13 @@ export function isDraftOutOfDate(draft: DraftRow, inputsChangedAt: string | null
  * A form that no longer files is "Not filing", even with an old PDF. Form 1040 and Form 540
  * have a summary that says so; any other form no longer files when the last run did not
  * make it. An existing PDF wins over fill state: "Drafting · 36/39" beside a PDF misleads.
- * generate-tax-documents marks a draft "unfinished" when the engine could not figure the
- * return: it is for a CPA to finish, never to file.
  */
 export function computeStatus(item: FormItem, inputsChangedAt: string | null): FormStatus {
   const form = item.form;
   if (form && form.mustFile.ok && form.mustFile.value === false) return "not_filing";
   if (!form && item.draftFromEarlierRun) return "not_filing";
   if (item.draft) {
-    if (isDraftOutOfDate(item.draft, inputsChangedAt)) return "out_of_date";
-    return item.draft.metadata?.unfinished === true ? "unfinished" : "generated";
+    return isDraftOutOfDate(item.draft, inputsChangedAt) ? "out_of_date" : "generated";
   }
   if (form) {
     if (!form.mustFile.ok) return "pending_decision";
