@@ -63,6 +63,41 @@ describe("the case state asks about rent", () => {
     expect(caseStateOf(tomas).askAboutRent).toBe(true);
   });
 
+  // The child's income adds $1,000 to the couple's wages on line 17.
+  it.each([
+    [106_988, true],
+    [106_989, false],
+  ] as const)("uses the joint California limit at $%i of wages", (wages, askAboutRent) => {
+    const facts = tomas.facts.map((fact) =>
+      fact.category === "wages"
+        ? { ...fact, value: { ...(fact.value as object), box1: wages, box16: wages } }
+        : fact,
+    );
+    expect(caseStateOf({ ...tomas, facts })).toMatchObject({ askAboutRent, readyToFile: true });
+  });
+
+  it("takes the joint $120 credit only after the qualifying answers", () => {
+    const before = caseStateOf(tomas);
+    const facts = [
+      ...tomas.facts,
+      {
+        ...tomas.facts[0],
+        id: "rent",
+        category: "other",
+        key: CA_RENTERS_CREDIT_KEY,
+        value: {
+          paidRentHalfYear: true,
+          exemptPropertyHalfYear: false,
+          homeownersExemption: "none",
+        },
+        sourceNote: "Synthetic couple's qualification record",
+      },
+    ];
+    const after = caseStateOf({ ...tomas, facts });
+    expect(after).toMatchObject({ readyToFile: true, askAboutRent: false });
+    expect(after.money?.stateTax).toBe(before.money!.stateTax! - 120);
+  });
+
   it("not with no tax left for the credit to reduce", () => {
     const answers = [OCCUPATION, "identity.spouse.occupation", "identity.phone"].map((key) => ({
       ...lowIncome.facts[0],
@@ -166,6 +201,9 @@ describe("the rent answers, as Cade's instructions say to record them", () => {
 
   it("a no closes the question in one answer", async () => {
     expect(await stateNow()).toMatchObject({ askAboutRent: true, money: { stateTax: 1040 } });
+    // A follow-up answer alone does not say whether the taxpayer paid rent.
+    await record({ homeownersExemption: "none" });
+    expect(await stateNow()).toMatchObject({ askAboutRent: true, pendingFacts: [] });
     // The engine reads an object only: a bare yes is no answer.
     await record(true);
     expect(await stateNow()).toMatchObject({ askAboutRent: true });

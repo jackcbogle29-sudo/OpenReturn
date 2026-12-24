@@ -82,7 +82,8 @@ function rentCanLowerTax(
   const agi = numericField(form540.fields, "form-540.line.17_ca_agi");
   const taxLeft = numericField(form540.fields, "form-540.line.48_tax_after_credits");
   if (status === undefined || agi === null || taxLeft === null) return false;
-  const answered = filingInfo.form540Answers?.rentersRecord !== undefined;
+  // A follow-up such as the homeowner's exemption does not answer the rent question.
+  const answered = typeof filingInfo.form540Answers?.rentersRecord?.paidRentHalfYear === "boolean";
   return !answered && agi <= rentersCreditAgiLimit(status) && taxLeft > 0;
 }
 
