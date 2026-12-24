@@ -14,6 +14,7 @@ import {
   makeK1HoldingFactKey,
   makeOtherStateTaxFactKey,
   makePartnershipK1FactKey,
+  makeSelfEmployedHealthPlanFactKey,
   makeTrustK1FactKey,
   type K1HoldingFactValue,
 } from "../../src/facts/index.js";
@@ -130,6 +131,32 @@ describe("answers about the business income of a K-1", () => {
     expect(outdated(before, after, false)).toEqual([]);
     expect(outdated(before, after, true).length).toBeGreaterThan(0);
   });
+});
+
+it("a health plan goes with the partnership that it was set up under, or with its wrong form", () => {
+  const boxes = [{ box: "13", code: "M", amount: 900 }];
+  const birch = partnership("birch", ...boxes);
+  const planUnder = (id: string) =>
+    fact("health_coverage", makeSelfEmployedHealthPlanFactKey(id), {
+      description: "Birch LP",
+      establishedUnder: { kind: "partnership", factKey: makePartnershipK1FactKey(id) },
+      healthPremiums: 900,
+    });
+  const [plan, other] = [planUnder("birch"), planUnder("cedar")];
+  const off = { ...birch, value: null };
+  const right = fact(K1_CATEGORY, makeForeignPartnershipK1FactKey("birch"), {
+    ...(birch.value as object),
+    form: "8865",
+  });
+  for (const after of [
+    [off, plan, other],
+    [right, off, plan, other],
+    [partnership("birch", { box: "13", code: "M", amount: 1000 }), plan, other],
+  ]) {
+    expect(outdated([birch, plan, other], after)).toMatchObject([{ key: plan.key, value: null }]);
+  }
+  const amended = partnership("birch", ...boxes, { box: "5", amount: 40 });
+  expect(outdated([birch, plan, other], [amended, plan, other])).toEqual([]);
 });
 
 it("a K-1 read as the wrong form keeps the answers that the right form does not change", () => {

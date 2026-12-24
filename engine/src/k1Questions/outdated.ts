@@ -8,6 +8,7 @@
 
 import {
   caScheduleCaAdditionKey,
+  getSelfEmployedHealthPlanFacts,
   isOtherStateTaxFactKey,
   type OtherStateTaxFactValue,
 } from "../facts/index.js";
@@ -18,7 +19,7 @@ import {
   CALIFORNIA_SALE_BASIS_RULE,
 } from "./californiaRules.js";
 import { businessIncome, RETURN_RULES } from "./returnRules.js";
-import { itemsOfType, type CountedAnswer, type HeldK1 } from "./rule.js";
+import { itemsOfType, type CountedAnswer, type HeldK1, type K1Facts } from "./rule.js";
 
 /*
  * California's part of the tax-exempt interest on every other form (Schedule CA
@@ -40,22 +41,29 @@ const OTHER_STATE_AMOUNTS = [
   "otherStateAdjustedGrossIncome",
 ] as const satisfies ReadonlyArray<keyof OtherStateTaxFactValue>;
 const OTHER_STATE_TAX: CountedAnswer = {
-  keys: (_k1, recorded) => recorded.filter(isOtherStateTaxFactKey),
+  keys: (_k1, facts) => facts.map(({ key }) => key).filter(isOtherStateTaxFactKey),
   fields: OTHER_STATE_AMOUNTS,
   counts: businessIncome,
+};
+
+/* The plan names the partnership that it was set up under by the K-1's key. */
+const HEALTH_PLAN: CountedAnswer = {
+  keys: ({ entity }, facts) =>
+    getSelfEmployedHealthPlanFacts(facts)
+      .filter(({ value }) => value.establishedUnder?.factKey === entity.key)
+      .map(({ key }) => key),
+  counts: (k1) => [k1.entity.key, ...itemsOfType("medical_insurance")(k1)],
 };
 
 const ANSWERS: ReadonlyArray<CountedAnswer> = [
   ...CALIFORNIA_K1_ANSWERS,
   TAX_EXEMPT_INTEREST,
   OTHER_STATE_TAX,
+  HEALTH_PLAN,
   ...[...RETURN_RULES, CALIFORNIA_SALE_BASIS_RULE, ...CALIFORNIA_AMT_RULES].flatMap(
     ({ counted }) => counted ?? [],
   ),
 ];
-
-/* The current facts of a return, one for each key; a null is none. */
-type Facts = Parameters<typeof passThroughEntitiesOnReturn>[0];
 
 export interface TakenBackK1Answer {
   category: string;
@@ -66,23 +74,25 @@ export interface TakenBackK1Answer {
   answers: string[];
 }
 
+const withoutNulls = (facts: K1Facts) => facts.filter(({ value }) => value !== null);
+
 /* By holding: a K-1 that was read as the wrong form keeps it under the right one. */
-const k1sIn = (facts: Facts, joint: boolean): Map<string, HeldK1> =>
+const k1sIn = (facts: K1Facts, joint: boolean): Map<string, HeldK1> =>
   new Map(
-    passThroughEntitiesOnReturn(
-      facts.filter(({ value }) => value !== null),
-      joint,
-    ).entities.map((entity) => [entity.holdingKey, { entity, holding: entity.holding ?? {} }]),
+    passThroughEntitiesOnReturn(facts, joint).entities.map((entity) => [
+      entity.holdingKey,
+      { entity, holding: entity.holding ?? {} },
+    ]),
   );
 
-/* The facts that take back what `after` holds and a change from `before` made out of date. */
+/* The facts that take back what `after` holds and a change from `before` made out of date. A null is no fact. */
 export function outdatedK1Answers(
-  before: Facts,
-  after: Facts,
+  before: K1Facts,
+  after: K1Facts,
   { joint }: { joint: boolean },
 ): TakenBackK1Answer[] {
-  const [was, is] = [k1sIn(before, joint), k1sIn(after, joint)];
-  const recorded = after.map(({ key }) => key);
+  const recorded = withoutNulls(after);
+  const [was, is] = [k1sIn(withoutNulls(before), joint), k1sIn(recorded, joint)];
   /* By fact key: the fields that are out of date, or all of it. */
   const outdated = new Map<string, Set<string> | "all">();
   for (const key of new Set([...was.keys(), ...is.keys()])) {
@@ -90,21 +100,21 @@ export function outdatedK1Answers(
       const [old, now] = [was.get(key), is.get(key)];
       const counted = (k1: HeldK1 | undefined) => JSON.stringify(k1 ? answer.counts(k1) : []);
       if (counted(old) === counted(now)) continue;
-      for (const factKey of answer.keys((now ?? old)!, recorded)) {
+      for (const factKey of [old, now].flatMap((k1) => (k1 ? answer.keys(k1, recorded) : []))) {
         const fields = outdated.get(factKey) ?? new Set();
         if (answer.fields === undefined || fields === "all") outdated.set(factKey, "all");
         else outdated.set(factKey, new Set([...fields, ...answer.fields]));
       }
     }
   }
-  return after.flatMap((fact) => withoutOutdated(fact, outdated.get(fact.key)) ?? []);
+  return recorded.flatMap((fact) => withoutOutdated(fact, outdated.get(fact.key)) ?? []);
 }
 
 function withoutOutdated(
-  { category, key, value }: Facts[number],
+  { category, key, value }: K1Facts[number],
   outdated: Set<string> | "all" | undefined,
 ): TakenBackK1Answer | undefined {
-  if (outdated === undefined || value === null) return undefined;
+  if (outdated === undefined) return undefined;
   if (outdated === "all") return { category, key, value: null, answers: [key] };
   const [gone, kept] = [true, false].map((isOutdated) =>
     Object.entries(value as object).filter(

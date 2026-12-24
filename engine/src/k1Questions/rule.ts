@@ -11,7 +11,11 @@ import type {
 } from "../facts/index.js";
 import { makeAtRiskFactKey, makeStockBasisFactKey } from "../facts/index.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
-import type { PassThroughEntity, PassThroughItem } from "../federal/passThrough/items.js";
+import type {
+  passThroughEntitiesOnReturn,
+  PassThroughEntity,
+  PassThroughItem,
+} from "../federal/passThrough/items.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { LimitContext } from "../federal/passThrough/limits.js";
 import { routeOf, type Route } from "../federal/passThrough/routes.js";
@@ -73,6 +77,9 @@ export interface K1Case {
   onReturn: ReadonlyArray<HeldK1>;
 }
 
+/* The current facts of a return, one for each key. */
+export type K1Facts = Parameters<typeof passThroughEntitiesOnReturn>[0];
+
 /* What a K-1 and its owner's answers say, whatever else is on the return. */
 export type HeldK1 = Pick<K1Case, "entity" | "holding">;
 
@@ -82,8 +89,8 @@ export type HeldK1 = Pick<K1Case, "entity" | "holding">;
  * a K-1 has other amounts for it than when it was given (outdated.ts).
  */
 export interface CountedAnswer {
-  /* The facts that hold it; `recorded` are the keys of the return's facts. */
-  keys: (k1: HeldK1, recorded: ReadonlyArray<string>) => string[];
+  /* The facts that hold it, of those on the return when the K-1's id does not name them. */
+  keys: (k1: HeldK1, facts: K1Facts) => string[];
   /* The fields of the fact that are the answer; the whole fact when absent. */
   fields?: ReadonlyArray<string>;
   /* What it counts of a K-1, in one order; empty: nothing, so that K-1 cannot reach it. */
