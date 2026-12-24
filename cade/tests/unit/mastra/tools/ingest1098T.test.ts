@@ -1,6 +1,11 @@
-import { isForm1098TFactKey, type Form1098TFactValue } from "@openreturn/engine/facts";
+import {
+  isForm1098TFactKey,
+  makeEducationCreditStudentFactKey,
+  type Form1098TFactValue,
+} from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
+import { form1098TSkill } from "../../../../src/mastra/skills/form1098T.js";
 import {
   form1098TFact,
   type Form1098TInput,
@@ -75,4 +80,15 @@ describe("form1098TFact", () => {
     expect(key).toBe("payer.example-college.1098t.ana");
     expect(isForm1098TFactKey(key)).toBe(true);
   });
+});
+
+/*
+ * The engine asks under one key for a student's answers and for a student it
+ * finds no one on the return for (8863/studentsOnReturn.ts). Only the skill
+ * tells Cade the no of the second: the value false.
+ */
+it("the skill says how to record a student who is not on the return", () => {
+  const instructions = form1098TSkill.skill.instructions;
+  expect(instructions).toContain(makeEducationCreditStudentFactKey("<slug>"));
+  expect(instructions).toContain("record `false` under the key");
 });
