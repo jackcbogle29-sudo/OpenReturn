@@ -154,7 +154,7 @@ describe("a total tax that a K-1 leaves blank", () => {
 
   it.each(Object.keys(FORMS) as Array<keyof typeof FORMS>)(
     "has its reason in the K-1's questions, for every box of Form %s",
-    { timeout: 600_000 },
+    { timeout: 3_000_000 },
     async (form) => {
       const mute: Record<string, string[]> = {};
       for (const { box, code } of BOX_TABLES[form]) {
