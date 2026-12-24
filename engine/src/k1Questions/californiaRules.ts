@@ -74,7 +74,8 @@ const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   {
     field: "californiaTaxExemptInterestAdjustment",
     routes: ["form_1040_line_2a"],
-    text: () => "how much of the tax-exempt interest is from bonds of other states",
+    text: () =>
+      "how much of the tax-exempt interest is from bonds of other states (if column (c) of the interest line includes it, leave it out there, so that it counts once)",
   },
   {
     field: "californiaDividendAdjustment",
