@@ -59,6 +59,7 @@ import {
   type ItemType,
 } from "./itemTypes.js";
 import { PARTNERSHIP_BOXES, PARTNERSHIP_STATEMENT_BOX } from "./partnershipBoxes.js";
+import { withTradedMark } from "./publiclyTraded.js";
 import { S_CORPORATION_BOXES, S_CORPORATION_STATEMENT_BOX } from "./sCorporationBoxes.js";
 import { statementItem } from "./statementItems.js";
 import { TRUST_BOXES, TRUST_STATEMENT_BOX } from "./trustBoxes.js";
@@ -426,7 +427,7 @@ export function passThroughEntitiesOnReturn(
   const different = k1sReportedDifferently(facts);
   const { distributions } = readPropertyDistributionFacts(facts);
   const { answers: stockBasis, malformedKeys: malformedStockBasis } = readStockBasisFacts(facts);
-  const all = k1s.map(({ key, value }): PassThroughEntity => {
+  const read = k1s.map(({ key, value }): PassThroughEntity => {
     const holdingKey = makeK1HoldingFactKey(k1EntityIdOf(key) ?? key);
     const holding = holdings.get(holdingKey);
     const reported = k1AsReported(value, different.get(key));
@@ -451,6 +452,7 @@ export function passThroughEntitiesOnReturn(
       dispositionSaleBasis: recordedSaleBasis(facts, holding?.dispositionSaleKeys),
     };
   });
+  const all = read.map((entity) => withTradedMark(entity, read));
   const offReturn = (entity: PassThroughEntity) => !joint && entity.holding?.owner === "spouse";
   const entities = all.filter((entity) => !offReturn(entity));
   return {

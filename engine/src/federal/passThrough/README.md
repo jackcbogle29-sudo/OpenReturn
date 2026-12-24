@@ -371,10 +371,12 @@ item 15).
 ## What the publicly traded partnership step handles
 
 - Each partnership whose K-1 has item D checked is one pool: this year's passive
-  items, the gain on a sale of all its units and its carried passive losses
-  (`publiclyTraded.ts`, `passive.ts`). K-1s with one EIN (units in two accounts, or
-  each spouse's) are one pool, whatever box 23 says of its activities. It is not on Form 8582 and no other
-  activity's income frees its loss. No answer about active participation or the
+  items, the gain or loss on a sale of all of an account's units and its carried
+  passive losses. The rule is written once, in `publiclyTraded.ts`; `passive.ts`
+  applies it. K-1s with one EIN (units in two accounts, or each spouse's) are one
+  pool, whatever box 23 says of its activities, and item D on one of them marks them
+  all (`withTradedMark`). It is not on Form 8582 and no other activity's income frees
+  its loss. No answer about active participation or the
   source of its net income is asked.
 - Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row
   with line 27 Yes; the net gain portion of the
@@ -390,7 +392,9 @@ item 15).
   (`carriedPassiveQualifiedBusinessLoss`).
 - California: the same pool in California amounts, off FTB 3801 Side 1 and on its
   Schedule E worksheet (`state/ca/3801/californiaK1s.ts`).
-- Gap: a qualified PTP amount next to a loss held back in part.
+- Gap: a qualified PTP amount next to a loss held back in part. Another: an overall
+  loss with a loss on the units of one account and units left in another, because the
+  held-back part of that loss would come off Form 8949.
 
 ## What the next steps add
 
