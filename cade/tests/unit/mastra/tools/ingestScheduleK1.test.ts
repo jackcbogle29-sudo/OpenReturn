@@ -24,10 +24,8 @@ vi.mock("../../../../src/mastra/db/taxFacts", () => ({
   recordFact: async (_scope: unknown, fact: StoredFact) => {
     written.push({ key: fact.key, value: fact.value, category: fact.category });
   },
-  recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: StoredFact[] }>) => {
-    const planned = await plan();
-    written.push(...planned.facts.map(({ key, value, category }) => ({ key, value, category })));
-    return planned;
+  recordFacts: async (_scope: unknown, facts: StoredFact[]) => {
+    written.push(...facts.map(({ key, value, category }) => ({ key, value, category })));
   },
   listFacts: async () => [...written].reverse(),
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>

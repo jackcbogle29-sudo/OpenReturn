@@ -151,7 +151,8 @@ export const ingestW2 = createTool({
       keyOf: makeW2FactKey,
       isForm: isW2FactKey,
       changes: changesOf(name, w2, input),
-      alongside: () => identityFactsOf(w2),
+      /* A W-2c does not say whose it is: the W-2 that it corrects does. */
+      alongside: ({ value }) => identityFactsOf({ ...w2, owner: (value as W2FactValue).owner }),
     });
     return { factsWritten, employerSlug: idIn(factKey, makeW2FactKey), factKey, note };
   },

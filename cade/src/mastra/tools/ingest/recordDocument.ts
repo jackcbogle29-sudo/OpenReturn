@@ -1,6 +1,7 @@
 import type { TaxFactRow } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { inTurn } from "../../db/inTurn";
+import { listFacts, listFactsByKeys, recordFacts } from "../../db/taxFacts";
 import {
   amountsIn,
   areTwo,
@@ -8,6 +9,7 @@ import {
   isBlank,
   isMarkedCorrected,
   isObject,
+  isOfAnother,
   isOneCompany,
   isSame,
   type Fields,
@@ -31,7 +33,8 @@ import {
  *   - alike in every field, the CORRECTED mark too: one form read twice. It
  *     counts once;
  *   - neither marked CORRECTED, and of two accounts, persons or days, or with
- *     two ids and two first amounts: two forms. Both count;
+ *     two ids and two first amounts: two forms. Both count. So do two with
+ *     other numbers and other first amounts, CORRECTED or not;
  *   - anything else is a question: nothing is recorded, and the caller answers
  *     with `corrects` or `anotherForm`.
  */
@@ -260,6 +263,10 @@ function repeatForm(found: Search, rows: TaxFactRow[]): PlacedDocument | undefin
     };
   });
   if (again.length === 0 || again.length < facts.length) return undefined;
+  /* A corrected record with fewer bonds than the one on file drops the others. */
+  const form = found.forms.find((each) => each.some((row) => row.key === again[0].key));
+  const isWhole = !isMarkedCorrected(facts[0].value) || form?.length === facts.length;
+  if (found.document.isRecord && !isWhole) return undefined;
   const note = `Already recorded under ${again[0].key} with the same amounts, so it counts once. ${howToAdd(found, " with the same amounts")}`;
   return { facts: again, repeated: true, note };
 }
@@ -370,12 +377,12 @@ async function placeDocument(
   if (again && (again.facts.some(isOwn) || !maybeSame.flat().some(isOwn))) return again;
 
   /* A correction can change what tells two forms apart, and the form it corrected can be missing. */
+  const canCorrect = (row: TaxFactRow, fact: FactInput) =>
+    (isMarkedCorrected(fact.value) || valuesOf(row).every(isMarkedCorrected)) &&
+    valuesOf(row).some((value) => !isOfAnother(value, valueOver(found, fact, row)));
   const alike = pick(
     ofCompany,
-    (row, { value }) =>
-      maybeSame.flat().includes(row) ||
-      isMarkedCorrected(value) ||
-      valuesOf(row).every(isMarkedCorrected),
+    (row, fact) => maybeSame.flat().includes(row) || canCorrect(row, fact),
   );
   if (alike.length > 0) throw questionAbout(found, alike);
   return addForm(found, isFree(found, given) ? given : numbered(found, nextNumber(found)));
@@ -403,17 +410,15 @@ export async function recordDocument(
   input: FormInput,
   document: IngestedDocument,
 ): Promise<{ factKey: string; factKeys: string[]; note?: string; factsWritten: number }> {
-  const { facts, factKeys, note } = await recordPlannedFacts(ctx.scope, async () => {
+  return inTurn(async () => {
     const placed = await placeDocument(ctx, input, document);
     const given = (await document.alongside?.(placed.facts[0])) ?? [];
     const alongside = placed.repeated ? await stillHeld(ctx, given) : given;
-    return {
-      facts: [...placed.facts, ...alongside].map((fact) => factRow(ctx, fact)),
-      factKeys: placed.facts.filter((fact) => fact.value !== null).map((fact) => fact.key),
-      note: placed.note,
-    };
+    const rows = [...placed.facts, ...alongside].map((fact) => factRow(ctx, fact));
+    await recordFacts(ctx.scope, rows);
+    const factKeys = placed.facts.filter((fact) => fact.value !== null).map((fact) => fact.key);
+    return { factKey: factKeys[0], factKeys, note: placed.note, factsWritten: rows.length };
   });
-  return { factKey: factKeys[0], factKeys, note, factsWritten: facts.length };
 }
 
 /*
