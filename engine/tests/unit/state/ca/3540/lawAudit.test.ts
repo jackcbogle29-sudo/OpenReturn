@@ -156,7 +156,8 @@ describe("3540-F1: Schedule P filing exception keeps Part I repealed credit carr
   });
 
   it("reports unstated carryover keys in schedule-p missingInputs when Schedule P files without FTB 3540", () => {
-    const facts = replace3540(alviarin, [["240", null]]);
+    // A fact with no amount: a null would take the credit back.
+    const facts = replace3540(alviarin, [["240", {}]]);
     const no3540 = withDecision("decisions.scope.must_file_3540", false, alviarin);
     const run = evaluate(facts, no3540, alviarin);
     expect(run.files("form-3540")).toBe(false);

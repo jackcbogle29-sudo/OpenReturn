@@ -179,7 +179,8 @@ describe("FTB 3540 who files", () => {
     const run = evaluate(
       with3540(
         base,
-        [["196", null]],
+        // A fact with no amount: a null would take the credit back.
+        [["196", {}]],
         [[CA_CREDIT_RECAPTURE_KEYS.farmworkerHousing, { totalCreditClaimed: 9000 }]],
       ),
     );
