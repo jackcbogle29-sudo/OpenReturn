@@ -5,6 +5,7 @@ import { saveDocumentAs } from "../core/documentExport";
 import type { FilingRecord, FilingStore, RequestedActionRecord } from "../core/filingStore";
 import type { ModelConfig } from "../core/llm";
 import { ThreadMemoryStore, type PlanItem } from "../core/memory";
+import { valueShower } from "../core/readHere";
 import type { EngineEvaluationSummary } from "../engine/engineClient";
 import type { DesktopKernel } from "../kernel/types";
 import { DeductionReplies } from "./DeductionReplies";
@@ -63,6 +64,16 @@ export function ChatWorkspace(props: {
   } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  /* Cade writes [NAME-1] for a name that the model never saw. The person sees the name. */
+  const [shown, setShown] = useState<{ words: (text: string) => string }>({
+    words: (text) => text,
+  });
+
+  useEffect(() => {
+    void valueShower({ userId: filing.ownerId, filingId: filing.id }).then((words) =>
+      setShown({ words }),
+    );
+  }, [filing.ownerId, filing.id, messages.length, busy]);
 
   useEffect(() => {
     let active = true;
@@ -318,7 +329,7 @@ export function ChatWorkspace(props: {
                   Cade
                 </div>
                 <Markdown onOpenDocument={(id) => void saveDocumentAs(kernel, id)}>
-                  {msg.content || (busy ? "Thinking…" : "")}
+                  {shown.words(msg.content) || (busy ? "Thinking…" : "")}
                 </Markdown>
               </div>
             ),

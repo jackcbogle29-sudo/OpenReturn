@@ -14,6 +14,7 @@ import {
   type ShelfReading,
 } from "./documentShelf";
 import { streamModelTurn, type LlmMessage, type ModelConfig } from "./llm";
+import { stopIfReadHere } from "./readHere";
 
 /** The tax years this tool takes. */
 export const STUDY_YEARS = [2024, 2025];
@@ -156,6 +157,7 @@ export async function askAboutReturn(args: {
   signal?: AbortSignal;
 }): Promise<string> {
   const { kernel, shelf, model, document } = args;
+  stopIfReadHere("Analyze a Return");
   const canReadPdf = model.provider === "anthropic" && document.mimeType === "application/pdf";
   const attachment = canReadPdf
     ? await attachmentFor({

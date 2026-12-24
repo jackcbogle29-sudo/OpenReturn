@@ -63,9 +63,10 @@ export const valuesOfUser = (userId: string) =>
   entriesOf("FROM id_vault WHERE user_id = ?", [userId]);
 
 /* SQLite gives no zero byte back, and half an emoji would stop the process. */
+const asUtf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 const storable = (value: string) =>
   /[\0\ud800-\udfff]/.test(value)
-    ? Buffer.from(value.replaceAll("\0", "\ufffd")).toString()
+    ? asUtf8.decode(new TextEncoder().encode(value.replaceAll("\0", "\ufffd")))
     : value;
 
 /* A value as a text has it. `said` has the kinds it is called outright: none when its kind is a guess. */

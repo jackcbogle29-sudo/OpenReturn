@@ -11,6 +11,7 @@ import type { AIDecisionRow, TaxFactRow } from "../../../engine/src/facts/rows";
 import { alexScenario } from "../../../engine/tests/scenarios/alex/index";
 import type { DesktopKernel, ProviderId } from "../kernel/types";
 import { forgetFactDeletions } from "./draftStatus";
+import { followReadHere } from "./readHere";
 
 /* The person at this computer: Ask threads are theirs, not a return's. */
 export const LOCAL_USER_ID = "local";
@@ -140,6 +141,8 @@ export interface DesktopSettings {
   lawFederalOn: boolean;
   /** Search California's law library when a question asks for the statute. */
   lawCaOn: boolean;
+  /** Read documents on this computer, and send a model their text with tokens (readHere.ts). */
+  readHere: boolean;
   theme: "light" | "dark" | "system";
   /** The startup key screen was completed. */
   setupDone: boolean;
@@ -155,6 +158,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   reasoningEffort: "",
   lawFederalOn: true,
   lawCaOn: true,
+  readHere: false,
   theme: "system",
   setupDone: false,
 };
@@ -725,8 +729,9 @@ export class FilingStore {
     const saved = new Map(rows.map((row) => [String(row.key), String(row.value)]));
     const text = <K extends keyof DesktopSettings>(key: K): DesktopSettings[K] =>
       (saved.get(key) as DesktopSettings[K] | undefined) ?? DEFAULT_DESKTOP_SETTINGS[key];
-    const flag = (key: "lawFederalOn" | "lawCaOn" | "setupDone"): boolean =>
+    const flag = (key: "lawFederalOn" | "lawCaOn" | "readHere" | "setupDone"): boolean =>
       saved.has(key) ? saved.get(key) === "true" : DEFAULT_DESKTOP_SETTINGS[key];
+    followReadHere(flag("readHere"));
     return {
       provider: text("provider"),
       model: text("model"),
@@ -737,12 +742,14 @@ export class FilingStore {
       reasoningEffort: text("reasoningEffort"),
       lawFederalOn: flag("lawFederalOn"),
       lawCaOn: flag("lawCaOn"),
+      readHere: flag("readHere"),
       theme: text("theme"),
       setupDone: flag("setupDone"),
     };
   }
 
   async saveSettings(settings: DesktopSettings): Promise<void> {
+    followReadHere(settings.readHere);
     for (const [key, value] of Object.entries(settings)) {
       await this.kernel.db.execute(
         `INSERT INTO desktop_settings (key, value) VALUES (?, ?)

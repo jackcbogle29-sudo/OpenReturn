@@ -15,6 +15,7 @@ import type { FilingStore } from "./filingStore";
 import { generateStructured, type LlmAttachment, type ModelConfig } from "./llm";
 import { callOneTool } from "./oneToolCall";
 import { loadPdfjs, pageTextItems } from "./pdfjs";
+import { stopIfReadHere } from "./readHere";
 import { zodToParameters } from "./tools";
 
 const priorYearExtractSchema = z.object({
@@ -264,6 +265,7 @@ export async function extractPriorYearReturn(args: {
   attachment?: LlmAttachment;
   onStage?: (stage: string) => void;
 }): Promise<PriorYearExtract> {
+  stopIfReadHere("Reading last year's return");
   args.onStage?.("Reading the text of each page");
   const pageTexts = await extractPdfPageTexts(args.pdfBytes);
   if (pageTexts.length === 0) {

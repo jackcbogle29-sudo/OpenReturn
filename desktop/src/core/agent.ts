@@ -106,9 +106,7 @@ export async function runAgentTurn(args: RunAgentTurnArgs): Promise<{
       systemPrompt,
       registry.renderSkillIndex(),
       renderWorkingMemoryBlock(workingMemory),
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+    ].filter(Boolean);
 
     const activeTools = [
       ...Array.from(metaTools.values()).map((tool) => ({
@@ -124,6 +122,7 @@ export async function runAgentTurn(args: RunAgentTurnArgs): Promise<{
       config: model,
       system: dynamicSystem,
       messages: history,
+      userId: ctx.userId,
       tools: activeTools,
       onEvent: (event) => {
         if (event.type === "text-delta") {

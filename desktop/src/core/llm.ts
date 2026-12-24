@@ -14,6 +14,7 @@ import {
   refusesForcedToolUse,
   rememberForcedToolRefusal,
 } from "./forcedToolUse";
+import { isReadHere, stopIfReadHere } from "./readHere";
 import { zodToParameters, type ToolJsonSchema } from "./tools";
 
 export interface ModelConfig {
@@ -52,6 +53,8 @@ export interface LlmAttachment {
   /** Raw base64 (without data: prefix) — PDF for Anthropic, or PNG pages for OpenAI/Ollama. */
   base64Pages: string[];
   isPdfNative: boolean;
+  /** The file as it is, while documents are read on this computer: redactRequest.ts reads it. */
+  unread?: Uint8Array;
 }
 
 export interface LlmMessage {
@@ -192,19 +195,40 @@ function toOpenAiMessages(system: string, messages: LlmMessage[]): unknown[] {
   return out;
 }
 
+/** While documents are read on this computer, nothing goes out as it is (readHere.ts). */
+async function readyToSend(args: {
+  system: string | string[];
+  messages: LlmMessage[];
+  userId?: string;
+  signal?: AbortSignal;
+}): Promise<{ system: string[]; messages: LlmMessage[] }> {
+  const { messages, userId, signal } = args;
+  const system = [args.system].flat();
+  if (!isReadHere()) return { system, messages };
+  if (!userId) stopIfReadHere("This");
+  const { redacted } = await import("./redactRequest");
+  return redacted({ system, messages, userId: userId!, signal });
+}
+
 /** Streams a single LLM turn (text + tool calls) over LlmTransport. */
 export async function streamModelTurn(args: {
   transport: LlmTransport;
   config: ModelConfig;
-  system: string;
+  /** In parts, when an agent's own instructions are one of them: they are sent as written. */
+  system: string | string[];
   messages: LlmMessage[];
+  /** Who owns the return that this is about. */
+  userId?: string;
   tools: ToolJsonSchema[];
   /** The model must answer with this tool, not with words. */
   requiredTool?: string;
   onEvent?: (event: StreamEvent) => void;
   signal?: AbortSignal;
 }): Promise<LlmTurnResult> {
-  const { transport, config, system, messages, tools, requiredTool, onEvent, signal } = args;
+  const { transport, config, tools, requiredTool, onEvent, signal } = args;
+  const asked = await readyToSend(args);
+  const system = asked.system.join("\n\n");
+  const { messages } = asked;
   /*
    * The newer Claude models think before they answer, and the thinking counts toward this
    * limit. With 4096 a hard question used the whole limit on thinking and the answer came

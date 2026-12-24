@@ -8,6 +8,7 @@ import { z } from "zod";
 import { cadeInstructions } from "../../../cade/src/mastra/agents/cade.instructions";
 import { cadeDeductionsInstructions } from "../../../cade/src/mastra/agents/cadeDeductions.instructions";
 import { ensureAppSchema, setAppDbClient } from "../../../cade/src/mastra/db/appDb";
+import { withIdTokens } from "../../../cade/src/mastra/redact/withIdTokens";
 import { topicSkills } from "../../../cade/src/mastra/skills";
 import { listAIDecisions, recordAIDecision } from "../../../cade/src/mastra/tools/core/aiDecisions";
 import { recordAssumptions } from "../../../cade/src/mastra/tools/core/assumptions";
@@ -101,7 +102,8 @@ function returnRegistry(memory: ThreadMemoryStore, threadId: string): ToolAndSki
     resolveOpenQuestion,
     listAIDecisions,
   ] as unknown as MastraLikeTool[];
-  for (const tool of coreTools) registry.registerTool(fromCadeTool(tool, false));
+  /* Tokens in, real values to the tool, as cade.ts has it. The other tools come wrapped. */
+  for (const tool of coreTools) registry.registerTool(fromCadeTool(withIdTokens(tool), false));
   for (const tool of Object.values(ingestTools) as unknown as MastraLikeTool[]) {
     registry.registerTool(fromCadeTool(tool, true));
   }

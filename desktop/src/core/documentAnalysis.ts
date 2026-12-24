@@ -27,6 +27,7 @@ import {
   recordPriorYearExtract,
   type PriorYearExtract,
 } from "./priorYearIngest";
+import { stopIfReadHere } from "./readHere";
 import { zodToParameters, type AgentTool } from "./tools";
 
 const NO_READER = "none";
@@ -179,6 +180,7 @@ export async function analyzeDocument(args: {
   await shelf.setStatus(document.id, "reading", null);
   stage("Opening the file");
   try {
+    stopIfReadHere("The Documents page");
     const bytes = await shelf.readBytes(document);
     const attachment = await attachmentFor({
       bytes,
@@ -283,6 +285,7 @@ export async function analyzeAsFiledReturn(args: {
   await shelf.setStatus(document.id, "reading", null);
   stage("Opening the file");
   try {
+    stopIfReadHere("Analyze a Return");
     const bytes = await shelf.readBytes(document);
     const attachment = await attachmentFor({
       bytes,
