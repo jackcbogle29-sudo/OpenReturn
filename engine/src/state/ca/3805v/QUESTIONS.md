@@ -103,9 +103,9 @@ below, or the sentence says why not now.
     return.** Not now: each amount needs a split by California source and by
     the resident period, and Part II then reads Schedule CA (540NR) Part IV.
     See the proposal below. The form comes off when Form 540NR's own lines show
-    that a full-year nonresident's business loss of 2025 leaves nothing to carry over (`partsReads.ts`,
-    `nonresidentHasNone`), and only a carryover from 2024 is a gap on Schedule CA
-    (540NR) lines 9b1 and 9b2.
+    that a full-year nonresident's business loss of 2025 leaves nothing to
+    carry (`partsReads.ts`, `nonresidentHasNone`), and only a carryover from
+    2024 is a gap on Schedule CA (540NR) lines 8a, 9b1 and 9b2.
 16. **Part III line 3 and line 3b with line 3a negative.** Not now: it needs a
     new input and a rule with no text. See the proposal below.
 
@@ -143,20 +143,20 @@ below, or the sentence says why not now.
 
 ## Confidence by field group
 
-| Field group                                   | Confidence                                                                               |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Header (name, SSN, FEIN blank)                | stated rule                                                                              |
-| Section A lines 1 to 3c                       | stated rule                                                                              |
-| Section A lines 4 to 7, 13, 14 (capital sort) | own reading (items 1, 6)                                                                 |
-| Section A lines 8 to 12 (nonbusiness sort)    | own reading (items 2, 3)                                                                 |
-| Section A lines 15 to 22, 24, 25              | stated rule (the form's arithmetic)                                                      |
-| Section A line 23                             | decision A21                                                                             |
-| Section B                                     | unsupported                                                                              |
-| Part II lines 1 to 4, 6                       | stated rule                                                                              |
-| Part II line 5                                | own reading (item 7); a gap when a refigure is needed                                    |
-| Part III line 1, line 2 columns (a) to (h)    | published example with numbers (FTB 3807 Worksheet II, the same columns) and stated rule |
-| Part III suspension                           | stated rule; decision A22 for disaster rows                                              |
-| Part III line 3                               | blank with line 3a at 0 or more (item 13); else unsupported (proposal)                   |
-| Part III line 4                               | own reading (item 6)                                                                     |
-| Part III lines 5 and 6                        | stated rule                                                                              |
-| Schedule CA lines 9b1 and 9b2                 | stated rule                                                                              |
+| Field group | Confidence |
+| --- | --- |
+| Header (name, SSN, FEIN blank) | stated rule |
+| Section A lines 1 to 3c | stated rule |
+| Section A lines 4 to 7, 13, 14 (capital sort) | own reading (items 1, 6) |
+| Section A lines 8 to 12 (nonbusiness sort) | own reading (items 2, 3) |
+| Section A lines 15 to 22, 24, 25 | stated rule (the form's arithmetic) |
+| Section A line 23 | decision A21 |
+| Section B | unsupported |
+| Part II lines 1 to 4, 6 | stated rule |
+| Part II line 5 | own reading (item 7); a gap when a refigure is needed |
+| Part III line 1, line 2 columns (a) to (h) | published example with numbers (FTB 3807 Worksheet II, the same columns) and stated rule |
+| Part III suspension | stated rule; decision A22 for disaster rows |
+| Part III line 3 | blank with line 3a at 0 or more (item 13); else unsupported (proposal) |
+| Part III line 4 | own reading (item 6) |
+| Part III lines 5 and 6 | stated rule |
+| Schedule CA lines 9b1 and 9b2 | stated rule |
