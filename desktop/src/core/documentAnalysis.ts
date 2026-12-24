@@ -422,10 +422,11 @@ export async function recordReadingsInFiling(args: {
         userId,
       });
       await linkNewFacts(reading, before);
-      await shelf.markUsed(reading, filing.id);
       result.recorded.push(reading);
       const question = questionAboutCopy(reading, output as { note?: string });
+      /* Until it is answered the return still offers the reading: the question lives on the screen alone. */
       if (question) result.questions.push(question);
+      else await shelf.markUsed(reading, filing.id);
     } catch (err) {
       if (err instanceof IngestQuestion) {
         result.questions.push({ reading, question: err.question, answers: err.answers });

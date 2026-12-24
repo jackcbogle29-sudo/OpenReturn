@@ -8,10 +8,11 @@ import {
   type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { inTurn } from "../../db/inTurn";
+import { listFacts, listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { factRow, type FactInput, type IngestCtx } from "../ingest/ingestShared";
+import { recordIngestFact, type FactInput, type IngestCtx } from "../ingest/ingestShared";
 import { idIn, recordDocument, type FormInput } from "../ingest/recordDocument";
 
 /*
@@ -334,10 +335,9 @@ export const recordChildInvestmentAnswers = createTool({
     const ctx: IngestCtx = { scope, userId, filingId, year, sourceNote };
     await requireDependent(ctx, dependentSlug);
     const factKey = makeChildInvestmentIncomeFactKey(dependentSlug);
-    await recordPlannedFacts(scope, async () => {
+    await inTurn(async () => {
       const { previous } = await childRows(ctx, dependentSlug);
-      const value = { ...previous, ...answers };
-      return { facts: [factRow(ctx, { category: CATEGORY, key: factKey, value })] };
+      await recordIngestFact(ctx, CATEGORY, factKey, { ...previous, ...answers });
     });
     return { factKey };
   },

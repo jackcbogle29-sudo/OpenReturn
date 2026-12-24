@@ -16,10 +16,8 @@ vi.mock("../../../../src/mastra/db/filings", () => ({
   resolveOwnerFilingForYear: async () => ({ id: "filing-test" }),
 }));
 vi.mock("../../../../src/mastra/db/taxFacts", () => ({
-  recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: typeof written }>) => {
-    const planned = await plan();
-    written.push(...planned.facts.map(({ category, key, value }) => ({ category, key, value })));
-    return planned;
+  recordFacts: async (_scope: unknown, facts: typeof written) => {
+    written.push(...facts.map(({ category, key, value }) => ({ category, key, value })));
   },
   listFacts: async () => [...written].reverse(),
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
@@ -33,7 +31,10 @@ const context = {
   ]),
 };
 
-const execute = ingest1099R.execute as (input: unknown, context: unknown) => Promise<{ factKey: string }>;
+const execute = ingest1099R.execute as (
+  input: unknown,
+  context: unknown,
+) => Promise<{ factKey: string }>;
 
 /* The call a reader of the printed form makes: payer, plan, owner, and every box. */
 function callFor(distributionId: string, form: RetirementDistributionFactValue) {
