@@ -197,15 +197,16 @@ export const dunmarrow = defineFamily(
           ],
         },
       }),
+      /* A certificate of three years at 4.25%, bought in 2023. Its interest stays in it. */
       source("1099-int", "juniper-flat", {
-        lastYear: { box1: 1731.55 },
+        lastYear: { box1: 1229.1 },
         thisYear: { box1: 1281.34 },
       }),
     ],
     answers: [
       ["self_employment", `business.${BUSINESS}`, business],
       ["health_coverage", "se_health_plan.silver-state-ppo", healthPlan],
-      /* A quarter of the 2024 tax each time: no penalty, whatever 2025 brings. */
+      /* A little over a quarter of the 2024 tax each time: no penalty, whatever 2025 brings. */
       ...["2025-04-15", "2025-06-16", "2025-09-15", "2026-01-15"].map(
         (date): [string, string, unknown] => [
           "estimated_payments",
@@ -217,21 +218,21 @@ export const dunmarrow = defineFamily(
     answersWhenAsked: [["adjustments", ADJUSTMENT_KEYS.selfEmployedPlanDeduction, 27_500]],
     lastYear: {
       form1040: {
-        line2b: 1732,
+        line2b: 1229,
         line8: 148_216,
-        line9: 149_948,
+        line9: 149_445,
         line10: 41_371,
-        line11: 108_577,
+        line11: 108_074,
         line12: 14_600,
-        line13: 18_795,
-        line15: 75_182,
-        line16: 11_592,
-        line22: 11_592,
+        line13: 18_695,
+        line15: 74_779,
+        line16: 11_504,
+        line22: 11_504,
         line23: 20_942,
-        line24: 32_534,
+        line24: 32_446,
         /* Four payments of $8,200. */
         line26: 32_800,
-        line34: 266,
+        line34: 354,
       },
       schedule1: {
         line3: 148_216,

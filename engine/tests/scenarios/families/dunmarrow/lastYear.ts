@@ -26,15 +26,11 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.interest",
-      why: "Interest fell from $1,732 to $1,281, or 26%, at one savings account: rates came down.",
+      why: "$1,281 after $1,229: a certificate of three years pays the same rate until it comes due, and its interest stays in it.",
     },
     {
       id: "form.investment.juniper-flat-bank",
       why: "Its 2025 form is in.",
-    },
-    {
-      id: "form.investment.juniper-flat-bank.interest_fell",
-      why: "A quarter less on the same savings is what the lower rate pays.",
     },
     {
       id: "line.withholding",
@@ -45,7 +41,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     {
       id: "note.result",
       because:
-        "$266 came back for 2024. He paid no more than last year's tax in advance, on a better year and before any SEP contribution, so a balance is due for 2025.",
+        "$354 came back for 2024. He paid little more than last year's tax in advance, on a better year and before any SEP contribution, so a balance is due for 2025.",
     },
   ],
 };
