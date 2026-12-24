@@ -121,7 +121,7 @@ describe("case-state Schedule K-1 questions", () => {
     expect(pendingFacts).toEqual([makeK1HoldingFactKey(k1s[0].entityId)]);
     expect(k1s).toHaveLength(1);
     expect(k1s[0].openQuestions.length).toBeGreaterThan(0);
-    expect(k1s[0].openQuestions[0].record).toBe("record-k1-holding: owner");
+    expect(k1s[0].openQuestions[0].record).toMatch(/^record-k1-holding: owner; .*notOnReturn/);
   });
 
   it("say why the return cannot take a K-1", async () => {
