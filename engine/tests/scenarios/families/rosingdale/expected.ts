@@ -80,11 +80,11 @@ export const expected: FamilyExpected = {
         work: "(187,400 - 28,100) / 27.5 = 5,792.73",
       },
     ],
-    "form-4562.0.line.19h_basis": [
+    "form-4562.0.line.19i_row1_basis": [
       8240,
       { cite: `${FORM_4562}iii::b01`, work: "the heat pump, part of the building" },
     ],
-    "form-4562.0.line.19h_deduction": [
+    "form-4562.0.line.19i_row1_deduction": [
       162,
       {
         cite: `${FORM_4562_INSTRUCTIONS}table-a-general-depreciation-system::b02`,
@@ -376,6 +376,8 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.9": [
       240_550,
+      "taxcalc",
+      "tenforty",
       { cite: `${FORM_1040}1::b04`, work: "190,154 + 2,551 + 73,505 - 25,660" },
     ],
     /*
@@ -384,9 +386,18 @@ export const expected: FamilyExpected = {
      */
     "form-1040.line.11a": [
       240_550,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}1::b04`, work: "line 9; nothing to take off" },
     ],
-    "form-1040.line.11b": [240_550, { cite: `${FORM_1040}2::b01`, work: "line 11a" }],
+    "form-1040.line.11b": [
+      240_550,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 11a" },
+    ],
     /*
      * Schedule A. Texas, three people, $225,000 to $250,000: $1,584 in the table, and 2% of
      * Abilene to 6.25% of the state.
@@ -401,6 +412,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.3_agi_multiplied": [
       18_041,
+      "tenforty",
       { cite: `${SCHEDULE_A}1`, work: "240,550 x 7.5% = 18,041.25" },
     ],
     "schedule-a.0.line.4_net_medical_dental": [
@@ -463,14 +475,33 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.17_total_itemized_deductions": [
       32_687,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: `${SCHEDULE_A}3`,
         work: "14,577 + 13,465 + 4,645, against a standard deduction of 31,500",
       },
     ],
-    "form-1040.line.12e": [32_687, { cite: `${FORM_1040}2::b01`, work: "Schedule A line 17" }],
-    "form-1040.line.14": [32_687, { cite: `${FORM_1040}2::b01`, work: "line 12e alone" }],
-    "form-1040.line.15": [207_863, { cite: `${FORM_1040}2::b01`, work: "240,550 - 32,687" }],
+    "form-1040.line.12e": [
+      32_687,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule A line 17" },
+    ],
+    "form-1040.line.14": [
+      32_687,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
+    ],
+    "form-1040.line.15": [
+      207_863,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "240,550 - 32,687" },
+    ],
     /*
      * Schedule D Tax Worksheet: 13 = 73,505 - 40,882 = 32,623; 14 and 21 = 207,863 - 32,623 =
      * 175,240; 17 and 16 = 96,700, so 22 = 0; 31 = 32,623 x 15% = 4,893; 39 = 40,882 - (73,505 +
@@ -479,12 +510,19 @@ export const expected: FamilyExpected = {
      */
     "form-1040.line.16": [
       33_274,
+      "taxcalc",
+      "policyengine",
       {
         cite: `${SCHEDULE_D_INSTRUCTIONS}schedule-d-tax-worksheet-continued-keep-for-your-records::b03`,
         work: "4,893 + 28,381 = 33,274, under 35,581; line 44 by the row over 100,000 to 206,700 of Section B",
       },
     ],
-    "form-1040.line.18": [33_274, { cite: `${FORM_1040}2::b01`, work: "line 16; no Schedule 2" }],
+    "form-1040.line.18": [
+      33_274,
+      "taxcalc",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 16; no Schedule 2" },
+    ],
     /* Schedule 8812: Petra is 15. */
     "schedule-8812.0.line.1_form_1040_line_11a": [
       240_550,
@@ -509,6 +547,8 @@ export const expected: FamilyExpected = {
     ],
     "schedule-8812.0.line.12_credit_after_phaseout": [
       2200,
+      "taxcalc",
+      "policyengine",
       { cite: `${SCHEDULE_8812}2`, work: "2,200 - 0" },
     ],
     "schedule-8812.0.line.13_credit_limit_worksheet_a": [
@@ -517,12 +557,21 @@ export const expected: FamilyExpected = {
     ],
     "schedule-8812.0.line.14_child_tax_credit_and_other_dependents": [
       2200,
+      "taxcalc",
       { cite: `${SCHEDULE_8812}2`, work: "the smaller of 2,200 and 33,274" },
     ],
-    "form-1040.line.19": [2200, { cite: `${FORM_1040}2::b01`, work: "Schedule 8812 line 14" }],
-    "form-1040.line.21": [2200, { cite: `${FORM_1040}2::b01`, work: "line 19" }],
-    "form-1040.line.22": [31_074, { cite: `${FORM_1040}2::b01`, work: "33,274 - 2,200" }],
-    "form-1040.line.24": [31_074, { cite: `${FORM_1040}2::b02`, work: "line 22" }],
+    "form-1040.line.19": [
+      2200,
+      "taxcalc",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule 8812 line 14" },
+    ],
+    "form-1040.line.21": [2200, "taxcalc", { cite: `${FORM_1040}2::b01`, work: "line 19" }],
+    "form-1040.line.22": [
+      31_074,
+      "taxcalc",
+      { cite: `${FORM_1040}2::b01`, work: "33,274 - 2,200" },
+    ],
+    "form-1040.line.24": [31_074, "taxcalc", { cite: `${FORM_1040}2::b02`, work: "line 22" }],
     "form-1040.line.25a": [
       24_810,
       { cite: `${INSTRUCTIONS}line-25a-form-s-w-2::b01`, work: "19,121.44 + 5,688.36 = 24,809.80" },
@@ -532,7 +581,11 @@ export const expected: FamilyExpected = {
       6000,
       { cite: `${INSTRUCTIONS}line-26::b01`, work: "paid on September 12, 2025" },
     ],
-    "form-1040.line.33": [30_810, { cite: `${FORM_1040}2::b02`, work: "24,810 + 6,000" }],
+    "form-1040.line.33": [
+      30_810,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "24,810 + 6,000" },
+    ],
     "form-1040.line.37": [264, { cite: `${FORM_1040}2::b03`, work: "31,074 - 30,810" }],
   },
 };
