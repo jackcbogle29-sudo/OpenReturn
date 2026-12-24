@@ -13,87 +13,35 @@ import {
   makeCaPassiveCarryoverKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
-  makeSCorporationK1FactKey,
-  makeTradeFactKey,
   SECTION_1231_KEYS,
-  type K1Box,
-  type K1HoldingFactValue,
 } from "../../../../../src/facts/index.js";
-import type { TaxFactRow } from "../../../../../src/facts/rows.js";
 import { passThroughEntitiesOnReturn } from "../../../../../src/federal/passThrough/items.js";
-import { k1OpenQuestions } from "../../../../../src/index.js";
 import { californiaK1s } from "../../../../../src/state/ca/3801/californiaK1s.js";
-import { scenarioHarness } from "../../../../helpers/scenarioHarness.js";
-import { tcbCa005Scenario as base } from "../../../../scenarios/tcb-ca-005/index.js";
+import {
+  agis,
+  box1,
+  CALIFORNIA,
+  californiaAgi,
+  factsOf,
+  FEDERAL,
+  LINE_3,
+  lineFiveGap,
+  questionsOf,
+  row,
+  side1,
+  withK1s,
+  worksheetRow,
+  type K1,
+  type Run,
+} from "../../../../helpers/californiaK1Return.js";
 
-const harness = scenarioHarness(base);
-/* The base return's own income, which no K-1 changes. */
-const FEDERAL = 264_765;
-const CALIFORNIA = 247_884;
-
-interface K1 {
-  boxes: K1Box[];
-  /* Column (c) of the California K-1. */
-  adjustment?: number;
-  /* California's loss carried from 2024; null leaves the question open. */
-  carried?: number | null;
-  holding?: Partial<K1HoldingFactValue>;
-  header?: object;
-  sCorporation?: boolean;
-}
-
-const box1 = (amount: number): K1Box[] => [{ box: "1", amount }];
-const k1KeyOf = (id: string, { sCorporation }: K1) =>
-  sCorporation ? makeSCorporationK1FactKey(id) : makePartnershipK1FactKey(id);
-
-function factsOf(id: string, k1: K1): TaxFactRow[] {
-  const { boxes, adjustment = 0, carried = 0, holding, header, sCorporation } = k1;
-  const key = k1KeyOf(id, k1);
-  return [
-    harness.row("k1", key, {
-      ...(sCorporation
-        ? { form: "1120-S", sharesAtStart: 100, sharesAtEnd: 100 }
-        : { form: "1065", partnerType: "limited" }),
-      entityName: `${id} Fund`,
-      entityEin: `00-000${id.length}065`,
-      boxes,
-      ...header,
-    }),
-    harness.row("k1", makeK1HoldingFactKey(id), {
-      owner: "taxpayer",
-      materiallyParticipated: false,
-      realEstateProfessional: false,
-      netIncomeSource: "none",
-      allInvestmentAtRisk: true,
-      ...(sCorporation ? { stockBasisAtStart: 90_000 } : { partnershipBasisAtStart: 90_000 }),
-      californiaScheduleEAdjustment: adjustment,
-      ...holding,
-    }),
-    ...(carried === null ? [] : [harness.row("rental", makeCaPassiveCarryoverKey(key), carried)]),
-  ];
-}
-
-const withK1s = (k1s: Record<string, K1>, extra: TaxFactRow[] = []) =>
-  harness.evaluate([
-    ...base.facts,
-    ...Object.entries(k1s).flatMap(([id, k1]) => factsOf(id, k1)),
-    ...extra,
-  ]);
-type Run = ReturnType<typeof withK1s>;
-
-const side1 = (run: Run, line: string) => run.value("form-3801", `0.line.${line}`);
 const LINE_2A = "2a_other_passive_net_income";
 const LINE_2B = "2b_other_passive_net_loss";
 const LINE_2C = "2c_other_passive_prior_unallowed_losses";
-const LINE_3 = "3_total_passive_income_or_loss";
 const LINE_11 = "11_total_losses_allowed";
-const worksheet = (run: Run, row: number, column: string) =>
-  run.value("form-3801", `1.adjustment_worksheet.schedule_e_row${row}_${column}`);
-const COL_C = "california_amount_col_c";
-const COL_D = "federal_amount_col_d";
+const worksheet = (run: Run, line: number, column: string) =>
+  run.value("form-3801", `1.adjustment_worksheet.schedule_e_row${line}_${column}`);
 const ADJUSTMENT = "1.adjustment_worksheet.2e_schedule_e_california_adjustment";
-const federalAgi = (run: Run) => run.value("form-1040", "line.11b");
-const californiaAgi = (run: Run) => run.value("form-540", "line.17_ca_agi");
 
 describe("passive K-1s on Parts IV to VIII", () => {
   /* Federal: 3,000 of the 10,000 is allowed. California: 3,000 of the 8,000. */
@@ -107,8 +55,8 @@ describe("passive K-1s on Parts IV to VIII", () => {
     ]);
     expect(run.value("form-3801", "2.part7.row1_col_c_unallowed_loss")).toBe(5_000);
     expect(run.value("form-3801", "2.part8.row1_form_or_schedule")).toBe("Sch E, line 28A");
-    expect([worksheet(run, 1, COL_C), worksheet(run, 1, COL_D)]).toEqual([-3_000, -3_000]);
-    expect([worksheet(run, 2, COL_C), worksheet(run, 2, COL_D)]).toEqual([3_000, 3_000]);
+    expect(worksheetRow(run, 1)).toEqual([-3_000, -3_000]);
+    expect(worksheetRow(run, 2)).toEqual([3_000, 3_000]);
     // The owner of a passive interest is told to "skip Step 1".
     expect(
       run.value("form-3801", "1.passive_worksheet.row1_activity_description_col_a"),
@@ -125,7 +73,7 @@ describe("passive K-1s on Parts IV to VIII", () => {
     });
     expect(side1(run, LINE_3)).toBe(1_000);
     expect(run.value("schedule-ca", "0.line.b5_additions")).toBe(1_000);
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL, CALIFORNIA + 1_000]);
+    expect(agis(run)).toEqual([FEDERAL, CALIFORNIA + 1_000]);
   });
 
   /* b-who-must-file::b01: "losses (including prior year unallowed losses)". Federal 6,000; California 6,000 less 4,000. */
@@ -142,7 +90,15 @@ describe("passive K-1s on Parts IV to VIII", () => {
   /* California takes no bonus depreciation: a federal loss of 10,000 is income of 2,000 there. */
   it("California income where the federal K-1 has a loss", () => {
     const run = withK1s({ Loss: { boxes: box1(-10_000), adjustment: 12_000 } });
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL, CALIFORNIA + 2_000]);
+    expect(agis(run)).toEqual([FEDERAL, CALIFORNIA + 2_000]);
+  });
+
+  /* b-who-must-file::b01. The 4,000 is held back. */
+  it("a loss that only California has files the form", () => {
+    const run = withK1s({ Income: { boxes: box1(1_000), adjustment: -5_000 } });
+    expect(run.files("form-8582")).toBe(false);
+    expect(side1(run, LINE_3)).toBe(-4_000);
+    expect(agis(run)).toEqual([FEDERAL + 1_000, CALIFORNIA]);
   });
 
   it("income on both returns files nothing, and column (c) goes on line 5", () => {
@@ -166,11 +122,11 @@ describe("passive K-1s on Parts IV to VIII", () => {
           holding: { californiaSection1231Gain: 9_500 },
         },
       },
-      [harness.row("business_property_sale", SECTION_1231_KEYS.nonrecapturedLosses, 0)],
+      [row("business_property_sale", SECTION_1231_KEYS.nonrecapturedLosses, 0)],
     );
     expect([LINE_2A, LINE_2B, LINE_3].map((line) => side1(run, line))).toEqual([9_500, 9_000, 500]);
-    expect([worksheet(run, 1, COL_C), worksheet(run, 1, COL_D)]).toEqual([-9_000, -9_000]);
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL, CALIFORNIA + 500]);
+    expect(worksheetRow(run, 1)).toEqual([-9_000, -9_000]);
+    expect(agis(run)).toEqual([FEDERAL, CALIFORNIA + 500]);
   });
 
   /* Sold at no gain: federal releases 2,000 and 3,000, California 2,500 and 4,000. */
@@ -188,8 +144,8 @@ describe("passive K-1s on Parts IV to VIII", () => {
       },
     });
     expect(side1(run, LINE_3)).toBeUndefined();
-    expect([worksheet(run, 1, COL_C), worksheet(run, 1, COL_D)]).toEqual([-6_500, -5_000]);
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL - 5_000, CALIFORNIA - 6_500]);
+    expect(worksheetRow(run, 1)).toEqual([-6_500, -5_000]);
+    expect(agis(run)).toEqual([FEDERAL - 5_000, CALIFORNIA - 6_500]);
   });
 });
 
@@ -207,8 +163,8 @@ describe("a K-1 that is not passive, next to one that is", () => {
     });
     expect(side1(run, LINE_3)).toBe(-1_000);
     expect(worksheet(run, 2, "passive_or_nonpassive_col_b")).toBe("Nonpassive");
-    expect([worksheet(run, 2, COL_C), worksheet(run, 2, COL_D)]).toEqual([20_700, 20_000]);
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL + 20_000, CALIFORNIA + 20_700]);
+    expect(worksheetRow(run, 2)).toEqual([20_700, 20_000]);
+    expect(agis(run)).toEqual([FEDERAL + 20_000, CALIFORNIA + 20_700]);
   });
 });
 
@@ -231,8 +187,8 @@ describe("publicly traded partnerships, each alone", () => {
     expect(side1(run, LINE_3)).toBeUndefined();
     expect(worksheet(run, 1, "activity_description_col_a")).toBe("From PTP: Units Fund");
     expect(worksheet(run, 1, "passive_or_nonpassive_col_b")).toBe("Nonpassive");
-    expect([worksheet(run, 1, COL_C), worksheet(run, 1, COL_D)]).toEqual([2_000, 4_500]);
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL + 4_500, CALIFORNIA + 2_000]);
+    expect(worksheetRow(run, 1)).toEqual([2_000, 4_500]);
+    expect(agis(run)).toEqual([FEDERAL + 4_500, CALIFORNIA + 2_000]);
   });
 
   /* ::b01 item 3: an overall loss "is disallowed and carried to the next year"; another K-1's income does not free it. */
@@ -242,18 +198,26 @@ describe("publicly traded partnerships, each alone", () => {
       Income: { boxes: box1(3_000) },
     });
     expect(side1(run, LINE_3)).toBe(3_000);
-    expect([federalAgi(run), californiaAgi(run)]).toEqual([FEDERAL + 3_000, CALIFORNIA + 3_000]);
+    expect(agis(run)).toEqual([FEDERAL + 3_000, CALIFORNIA + 3_000]);
   });
 });
 
-describe("what the form asks for", () => {
-  const CARRIED = makeCaPassiveCarryoverKey(makePartnershipK1FactKey("Income"));
+const CARRIED = makeCaPassiveCarryoverKey(makePartnershipK1FactKey("Income"));
 
+describe("what the form asks for", () => {
   it("asks for California's carried loss of a passive K-1 with income, and line 5 waits", () => {
     const run = withK1s({ Income: { boxes: box1(6_000), adjustment: -500, carried: null } });
     expect(run.missingOf("schedule-ca")).toContain(CARRIED);
     expect(californiaAgi(run)).toBeUndefined();
     expect(questionsOf(run)).toContain(CARRIED);
+  });
+
+  /* The user can state the loss, not whether a form files: the facts decide that. */
+  it("asks for the open answers and not for the decision to file", () => {
+    const { pending, files } = withK1s({ Income: { boxes: box1(6_000), carried: null } });
+    expect(files("form-3801")).toBeUndefined();
+    expect(pending.pendingFacts).toContain(CARRIED);
+    expect(pending.pendingDecisions).toEqual([]);
   });
 
   /* The federal loss is held back, so nothing asks where the income is from until California has income. */
@@ -286,9 +250,38 @@ describe("what the form asks for", () => {
   });
 });
 
+describe("a decision that FTB 3801 does not file", () => {
+  const no = { "decisions.scope.must_file_3801": false };
+  const decided = (k1s: Record<string, K1>) => withK1s(k1s, [], no);
+
+  it("is a gap on line 5 when a passive loss needs the form for a California amount", () => {
+    const run = decided({ Loss: { boxes: box1(-10_000), adjustment: 2_000 } });
+    expect(lineFiveGap(run)).toMatch(/K-1.*FTB 3801 is not filed/);
+    expect(californiaAgi(run)).toBeUndefined();
+    // Another K-1's loss needs it too.
+    const beside = {
+      Loss: { boxes: box1(-10_000) },
+      Income: { boxes: box1(3_000), adjustment: 1 },
+    };
+    expect(lineFiveGap(decided(beside))).toMatch(/FTB 3801 is not filed/);
+  });
+
+  it("changes nothing with the same amounts, or with income alone", () => {
+    expect(agis(decided({ Loss: { boxes: box1(-10_000) } }))).toEqual([FEDERAL, CALIFORNIA]);
+    const income = decided({ Income: { boxes: box1(6_000), adjustment: -500 } });
+    expect(agis(income)).toEqual([FEDERAL + 6_000, CALIFORNIA + 5_500]);
+  });
+
+  it("does not end the question about the carried loss", () => {
+    const run = decided({ Income: { boxes: box1(5_000), adjustment: -300, carried: null } });
+    expect(questionsOf(run)).toContain(CARRIED);
+    expect(californiaAgi(run)).toBeUndefined();
+  });
+});
+
 /* Without a whole return: what the K-1s give the form, on a return above every special allowance. */
-function figuresOf(k1: K1, extra: TaxFactRow[] = []) {
-  const facts = [...factsOf("Hard", k1), ...extra];
+function figuresOf(k1: K1) {
+  const facts = factsOf("Hard", k1);
   return californiaK1s(facts, passThroughEntitiesOnReturn(facts, false).entities, {
     filingStatus: "single",
     modifiedAgiFloor: 400_000,
@@ -315,16 +308,15 @@ describe("what the form cannot take is a gap that names the K-1", () => {
   /* c-coordination-with-other-limitations::b01: basis and at-risk come before this form. */
   it("a passive loss above the basis, and one that the basis held back earlier", () => {
     const tight = { partnershipBasisAtStart: 5_000 };
-    expect(figuresOf({ boxes: box1(-8_000), holding: tight }).gap).toMatch(
-      /California's own basis/,
-    );
     // The federal loss fits in the basis, and California's larger one does not.
     const larger = { boxes: box1(-4_000), adjustment: -3_000, holding: tight };
     expect(figuresOf(larger).gap).toMatch(/California's own basis/);
+    // Neither fits.
+    const both = { boxes: box1(-8_000), adjustment: 500, holding: tight };
+    expect(figuresOf(both).gap).toMatch(/California's own basis/);
     const earlier = { carriedLosses: { basis: { ordinaryBusinessLoss: 2_000 } } };
-    expect(figuresOf({ boxes: box1(-1_000), holding: earlier }).gap).toMatch(
-      /California's own basis/,
-    );
+    const later = { boxes: box1(-1_000), adjustment: 100, holding: earlier };
+    expect(figuresOf(later).gap).toMatch(/California's own basis/);
   });
 
   it("a section 1231 loss of California alone", () => {
@@ -335,40 +327,4 @@ describe("what the form cannot take is a gap that names the K-1", () => {
     const holding = { californiaSection1231Gain: -50 };
     expect(figuresOf({ boxes: gain, holding }).gap).toMatch(/section 1231 loss/);
   });
-
-  /* The basis at the sale is 90,000 and this year's income or loss. */
-  const soldFor = (amount: number, gain: number, more: Partial<K1>) => {
-    const sale = makeTradeFactKey("apex", "hard");
-    const costBasis = 90_000 + amount;
-    const trade = { tradeId: "hard", dateAcquired: "05/01/2018", dateSold: "11/14/2025" };
-    const holding = {
-      disposedOfEntirely: true,
-      gainOnDisposition: gain,
-      dispositionSaleKeys: [sale],
-    };
-    return figuresOf({ boxes: box1(amount), holding, ...more }, [
-      harness.row("investment_income", sale, { ...trade, proceeds: costBasis + gain, costBasis }),
-    ]);
-  };
-
-  it("a sale at an overall gain", () => {
-    expect(soldFor(5_000, 2_000, { carried: 1_000 }).gap).toMatch(/sold at an overall gain/);
-  });
-
-  it("not a sale at an overall loss, whose basis is the federal one", () => {
-    const { gap, waitingKeys, activities } = soldFor(-5_000, 1_000, { adjustment: -800 });
-    expect([gap, waitingKeys]).toEqual([undefined, []]);
-    expect(activities).toMatchObject([{ californiaNet: -5_800, federalNet: -5_000 }]);
-  });
 });
-
-/* The questions about the K-1s that the return waits for, by field, or by key for a fact of its own. */
-function questionsOf(run: Run): string[] {
-  const { filingInfo, facts, forms } = run.result;
-  const { pendingFacts } = run.pending;
-  return k1OpenQuestions({ filingInfo, facts, pendingFacts, forms })
-    .flatMap(({ questions }) => questions)
-    .map(({ factKey, fields }) =>
-      fields[0] === "whole_fact" ? factKey : `${factKey} ${fields.join()}`,
-    );
-}

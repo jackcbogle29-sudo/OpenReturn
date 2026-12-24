@@ -25,7 +25,7 @@ import { isLossOrDeduction } from "../federal/passThrough/itemTypes.js";
 import { limitContextFrom } from "../federal/passThrough/limits.js";
 import { routeEntities, type RoutedEntity } from "../federal/passThrough/routing.js";
 import type { FilingInfo } from "../filingInfo.js";
-import { californiaViewOf } from "../state/ca/3801/californiaK1s.js";
+import { californiaViewOf } from "../state/ca/3801/californiaView.js";
 import type { EvaluatedForm } from "../types.js";
 import { BASIS_RULES } from "./basisRules.js";
 import {

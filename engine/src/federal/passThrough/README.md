@@ -213,11 +213,12 @@ waits while one is missing (`state/ca/k1California.ts`).
 | `schedule_d_line_5`, `schedule_d_line_12`                        | `californiaCapitalGain`                 | Schedule D (540 or 540NR) line 2 (`k1CapitalGain.ts`); an amount that is not the federal K-1's files Schedule D (540) |
 
 A passive K-1 also needs California's own loss carried from last year, the fact
-`ca_passive.prior_year_unallowed_loss.<the K-1's key>`. `state/ca/3801/californiaK1s.ts`
-puts both amounts in the K-1 and runs the limits of this folder on it again, so
-California allows, holds back and releases its own losses. `k1Questions/` asks its
-rules of that California K-1 too: it can have a loss, or net income, that the
-federal one has not.
+`ca_passive.prior_year_unallowed_loss.<the K-1's key>`. `state/ca/3801/californiaView.ts`
+puts California's amounts in the K-1, and `californiaK1s.ts` runs the limits of this
+folder on it again, so California allows, holds back and releases its own losses. That
+goes for a business the owner works in too, on FTB 3801 and on Schedule CA line 5: column
+(c) is never added to a loss that a federal limit cut. `k1Questions/` asks its rules of
+that California K-1 too: it can have a loss, or net income, that the federal one has not.
 
 An interest sold needs California's basis on the day of the sale, the fact next to the
 recorded sale (`<sale key>.california_basis`): Schedule D (540 or 540NR) line 1, Schedule

@@ -192,8 +192,11 @@ deduct. No doubt changes a dollar amount.
   K-1's amount, California takes what the federal limits allow, since
   "California tax law conforms to federal tax law concerning basis
   limitations" (`::basis-rules::b01`). When it prints another amount and a
-  federal limit changed the loss, Schedule D (540) is a gap: no fact holds the
-  California basis.
+  limit changed the loss, Schedule D (540) is a gap: no fact holds the
+  California basis. That is the federal limit, or the same limits on
+  California's amounts with the federal basis at the start of the year
+  (`3801/californiaView.ts`; FTB 3801 QUESTIONS.md item 15). A section 1231 loss
+  on Schedule D-1 goes the same way.
 - Changes dollars: yes, for an owner whose California basis is not the federal one.
 - FTB 3526 line 4c needs the long-term part of a California difference, and
   the owner states one net gain. The difference takes the holding period of

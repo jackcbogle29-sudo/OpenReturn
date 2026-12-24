@@ -384,8 +384,14 @@ describe("a total tax that a K-1 leaves blank", () => {
   ])("asks California's own minimum tax amount for %s", { timeout: 60_000 }, (...each) => {
     const [, form, box, line] = each;
     const key = CA_AMT_ADJUSTMENT_KEYS[line as keyof typeof CA_AMT_ADJUSTMENT_KEYS];
-    const { open } = withK1(form, { amount: 1000, ...box });
+    const { open } = withK1(form, { amount: 1000, ...box }, { holding: PLAIN });
     const asked = open.flatMap(({ questions }) => questions.map(({ factKey }) => factKey));
     expect(asked).toEqual([key]);
+  });
+
+  it("asks for a business's credits when its gain on property is California's alone", () => {
+    const { open } = withK1("1065", { box: "17", code: "B", amount: 1000 });
+    const asked = open.flatMap(({ questions }) => questions.map(({ factKey }) => factKey));
+    expect(asked).toContain(makeCaPteElectiveCreditFactKey("ash"));
   });
 });

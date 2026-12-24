@@ -33,13 +33,27 @@ export function k1SaleBasesAsked(inputs: ResolverInputs): string[] {
     .filter((key) => num(inputs, key) === undefined);
 }
 
+const californiaBasisOf = (facts: FactRows, saleKey: string) =>
+  facts.find((fact) => fact.key === californiaBasisKeyOf(saleKey))?.value;
+
+/* The keys of those that one holding's recorded sales still need. */
+export function californiaBasesMissing(
+  facts: FactRows,
+  holding: K1HoldingFactValue | undefined,
+): string[] {
+  return [...new Set(holding?.dispositionSaleKeys)]
+    .filter((key) => recordedSaleBasis(facts, [key]) !== undefined)
+    .filter((key) => typeof californiaBasisOf(facts, key) !== "number")
+    .map(californiaBasisKeyOf);
+}
+
 /* What the stated California bases take off the gain of the sales that the holding names; 0 while one is missing. */
 export function californiaGainDifference(
   facts: FactRows,
   holding: K1HoldingFactValue | undefined,
 ): number {
   const differences = [...new Set(holding?.dispositionSaleKeys)].map((key) => {
-    const stated = facts.find((fact) => fact.key === californiaBasisKeyOf(key))?.value;
+    const stated = californiaBasisOf(facts, key);
     const federal = recordedSaleBasis(facts, [key]);
     return typeof stated === "number" && federal !== undefined ? sum(federal, -stated) : 0;
   });

@@ -48,6 +48,7 @@ function collectPending(forms: Iterable<EvaluatedForm<BaseFormField>>): {
   for (const form of forms) {
     if (!form.mustFile.ok) {
       if (form.mustFile.missingDecisionKey) add(form.mustFile.missingDecisionKey);
+      form.mustFile.missingFactKeys?.forEach(add);
       continue;
     }
     if (!form.mustFile.value) continue;

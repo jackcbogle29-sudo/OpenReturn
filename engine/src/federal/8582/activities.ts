@@ -67,13 +67,17 @@ export const factKeyOfRow = (row: PassiveActivity): string => row.k1?.key ?? row
 const lossOf = (entry: OtherFormAmount) => (entry.net < 0 ? -entry.net : 0);
 const incomeOf = (entry: OtherFormAmount) => (entry.net > 0 ? entry.net : 0);
 
-/* The row's own schedule: its columns (a) and (b) less the other forms' amounts. */
+/* The row's own schedule: its columns (a) and (b) less the other forms' amounts and a K-1 interest's sale. */
 export function scheduleIncome(row: PassiveActivity): number {
-  return row.netIncome - sum(...(row.otherForms ?? []).map(incomeOf));
+  return (
+    row.netIncome - sum(...(row.otherForms ?? []).map(incomeOf)) - Math.max(0, row.saleGain ?? 0)
+  );
 }
 
 export function scheduleLoss(row: PassiveActivity): number {
-  return row.netLoss - sum(...(row.otherForms ?? []).map(lossOf));
+  return (
+    row.netLoss - sum(...(row.otherForms ?? []).map(lossOf)) - Math.max(0, -(row.saleGain ?? 0))
+  );
 }
 
 /*

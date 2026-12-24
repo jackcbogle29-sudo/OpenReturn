@@ -10,7 +10,7 @@
  */
 
 import { entityTitle, type PassThroughEntity } from "../../federal/passThrough/items.js";
-import { routedOnReturn } from "../../federal/passThrough/receipts.js";
+import { limitContextOf, routedOnReturn } from "../../federal/passThrough/receipts.js";
 import type { Route } from "../../federal/passThrough/routes.js";
 import {
   allowedWithRoute,
@@ -19,6 +19,7 @@ import {
 } from "../../federal/passThrough/routing.js";
 import { roundDollars, sum } from "../../money.js";
 import type { ResolverInputs } from "../../resolverInputs.js";
+import { californiaLimitsOf } from "./3801/californiaView.js";
 import { k1sForCalifornia, type CaliforniaK1Amount } from "./k1California.js";
 
 const SHORT_TERM: Route = "schedule_d_line_5";
@@ -70,16 +71,17 @@ export interface K1GainOnReturns {
 }
 
 const limitedGap = (entity: PassThroughEntity) =>
-  `${entityTitle(entity)}: the federal basis or at-risk limit changes this K-1's capital loss, and the California Schedule K-1 has another amount. California's own limit on that loss is not figured.`;
+  `${entityTitle(entity)}: the basis or at-risk limit changes this K-1's capital loss on one of the returns, and the California Schedule K-1 has another amount than the federal one. California's own limit on that loss is not figured.`;
 
 /*
  * With the federal K-1's amount stated, California takes what the federal
  * limits allow, a loss carried from an earlier year included: "Generally,
  * California tax law conforms to federal tax law concerning basis limitations"
  * (ca-565-sched-k1-inst-2025::sec::basis-rules::b01). Another amount stands
- * only when no limit changed the federal one.
+ * only when no limit changed the federal one, and a loss only when none cuts
+ * California's own (3801/californiaView.ts).
  */
-function gainOnReturns(routed: RoutedEntity): K1GainOnReturns {
+function gainOnReturns(inputs: ResolverInputs, routed: RoutedEntity): K1GainOnReturns {
   const { entity } = routed;
   const stated = entity.holding?.californiaCapitalGain;
   if (stated === undefined) return { entity, waitsOn: [entity.holdingKey] };
@@ -93,7 +95,12 @@ function gainOnReturns(routed: RoutedEntity): K1GainOnReturns {
   if (roundDollars(federal) !== roundDollars(printedGain(entity))) {
     return { entity, waitsOn: [], gap: limitedGap(entity) };
   }
-  return { entity, federal, california: stated, waitsOn: [] };
+  if (stated >= 0) return { entity, federal, california: stated, waitsOn: [] };
+  const { cut, waitsOn } = californiaLimitsOf(inputs.facts, entity, limitContextOf(inputs));
+  if (cut) return { entity, waitsOn, gap: limitedGap(entity) };
+  return waitsOn.length > 0
+    ? { entity, waitsOn }
+    : { entity, federal, california: stated, waitsOn };
 }
 
 /* Every K-1 with a capital gain or loss on either return. */
@@ -102,7 +109,7 @@ export function k1GainsOnReturns(inputs: ResolverInputs): K1GainOnReturns[] {
   if (keys.size === 0) return [];
   return routedOnReturn(inputs)
     .filter(({ entity }) => keys.has(entity.key))
-    .map(gainOnReturns);
+    .map((routed) => gainOnReturns(inputs, routed));
 }
 
 /* Schedule D (540 or 540NR) line 2: every California K-1 gain combined. */
