@@ -1,11 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import type { BaseFormField, EngineDerivation, EvaluatedForm } from "@openreturn/engine";
-import {
-  getFormSpec,
-  readyToFile,
-  type EvaluatedScenario,
-  type JurisdictionComparison,
-} from "@openreturn/engine";
+import { getFormSpec, readyToFile, type EvaluatedScenario } from "@openreturn/engine";
 import { z } from "zod";
 import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
@@ -65,9 +60,6 @@ function extractMoney(
   };
 }
 
-const totalsOf = (side: JurisdictionComparison | undefined) =>
-  side ? { itemized: side.itemized, standard: side.standard } : null;
-
 export function buildCaseStateForScenario(scenario: EvaluatedScenario) {
   const { forms, facts, assumptionsInUse, decisions, filingInfo, authEmail } = scenario;
   const form1040 = forms.get("form-1040")!;
@@ -100,11 +92,6 @@ export function buildCaseStateForScenario(scenario: EvaluatedScenario) {
       pendingDecisions.length === 0 && pendingFacts.length === 0
         ? extractMoney(form1040, form540)
         : null,
-    /* What each choice is worth on the amounts so far: Cade states both before the taxpayer chooses. */
-    deductions: {
-      federal: totalsOf(scenario.deductions.comparison?.federal),
-      ca: totalsOf(scenario.deductions.comparison?.ca),
-    },
     factCount: facts.length,
     hasPriorYearReturn: facts.some((fact) => fact.key.startsWith("prior_year_return.")),
     decisionRows: decisions,
@@ -181,11 +168,6 @@ const moneyLine = z
   .nullable()
   .describe("null = blank on the form. Never read null as $0.");
 
-const deductionTotals = z
-  .object({ itemized: z.number(), standard: z.number() })
-  .nullable()
-  .describe("null until the return has income and a filing status, or when it does not file");
-
 export const getCaseState = createTool({
   id: "get-case-state",
   requestContextSchema: cadeRequestContextSchema,
@@ -228,11 +210,6 @@ export const getCaseState = createTool({
       .describe(
         "null while pendingDecisions or pendingFacts has entries: the values are not final. With assumptions in use, the values rest on the taxpayer's rough amounts.",
       ),
-    deductions: z
-      .object({ federal: deductionTotals, ca: deductionTotals })
-      .describe(
-        "The itemized and the standard deduction on the amounts recorded so far, for the decision decisions.itemize_vs_standard. The every-return skill says how to use them.",
-      ),
     factCount: z.number(),
     hasPriorYearReturn: z
       .boolean()
@@ -269,7 +246,6 @@ export const getCaseState = createTool({
       readyToFile: state.readyToFile,
       attachments: state.attachments,
       money,
-      deductions: state.deductions,
       factCount,
       hasPriorYearReturn: state.hasPriorYearReturn,
       authEmail: state.authEmail,

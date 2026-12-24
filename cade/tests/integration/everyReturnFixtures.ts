@@ -11,7 +11,6 @@ import {
   makeEstimatedTaxPaymentFactKey,
 } from "@openreturn/engine/facts";
 import type { loadScenario } from "@openreturn/engine/scenarios";
-import { ITEMIZE_KEY } from "../../src/mastra/deductions/closing";
 
 const none = (category: string, value: 0 | false, ...keys: string[]) =>
   keys.map((key) => ({ category, key, value }));
@@ -49,15 +48,12 @@ export const keysOf = (facts: ReadonlyArray<{ key: string }>) =>
 
 type Scenario = Awaited<ReturnType<typeof loadScenario>>;
 
-/* The scenario of a taxpayer who answered none to each, and takes the standard deduction. */
-export function withEveryAnswer({ facts, decisions, ...scenario }: Scenario): Scenario {
+/* The scenario of a taxpayer who answered none to each. */
+export function withEveryAnswer({ facts, ...scenario }: Scenario): Scenario {
   const stated = new Set(facts.map((fact) => fact.key));
   const none = EVERY_NONE.filter((fact) => !stated.has(fact.key));
-  const chosen = decisions.some(({ decisionKey }) => decisionKey === ITEMIZE_KEY);
-  const standard = { ...decisions[0]!, decisionKey: ITEMIZE_KEY, decision: "standard" };
   return {
     ...scenario,
     facts: [...facts, ...none.map((fact) => ({ ...facts[0]!, ...fact, id: `none-${fact.key}` }))],
-    decisions: chosen ? decisions : [...decisions, { ...standard, id: "standard" }],
   };
 }

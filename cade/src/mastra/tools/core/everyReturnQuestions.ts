@@ -12,7 +12,6 @@ import {
   pendingInputs,
   priorYearWorkpaper,
   type EvaluatedScenario,
-  type JurisdictionComparison,
   type PendingInputs,
 } from "@openreturn/engine";
 import {
@@ -28,7 +27,6 @@ import {
   type PriorYearScheduleDFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
-import { ITEMIZE_KEY } from "../../deductions/closing";
 
 /* False: no one is claimed. Cade's own fact, as deductions.life.<id> is: a person claimed has a dependent.<id>. */
 export const DEPENDENTS_CLAIMED_KEY = "dependents.claimed";
@@ -110,32 +108,6 @@ function lossCarryoverKnown({ facts }: Return): boolean {
   return scheduleD !== undefined && (line15 ?? scheduleD.printedCarryover) !== undefined;
 }
 
-/*
- * The deductions a recorded choice gives up: the larger federal total when the
- * choice took the smaller, and California's itemized total when Schedule A,
- * which it starts from, does not file.
- */
-function givenUp(on: Return, choice: "itemized" | "standard"): number[] {
-  const { federal: us, ca } = on.scenario.deductions.comparison ?? {};
-  const larger = (side: JurisdictionComparison) => Math.max(side.itemized, side.standard);
-  return [
-    ...(us && us[choice] < larger(us) ? [larger(us)] : []),
-    ...(ca?.recommendation === "itemize" && !files(on, "schedule-a") ? [ca.itemized] : []),
-  ];
-}
-
-/*
- * The choice must be the larger deduction on the amounts recorded so far, also
- * when a Form 1098 arrives after it. A taxpayer can still choose the smaller:
- * the decision's dissentingConsiderations then name what it gives up.
- */
-function itemizeChoiceSettled(on: Return): boolean {
-  const row = on.scenario.decisions.find(({ decisionKey }) => decisionKey === ITEMIZE_KEY);
-  if (row?.decision !== "itemized" && row?.decision !== "standard") return false;
-  const told = (row.dissentingConsiderations ?? "").replaceAll(",", "");
-  return givenUp(on, row.decision).every((total) => told.includes(String(total)));
-}
-
 const LOSS_KEYS = Object.values(CAPITAL_LOSS_CARRYOVER_KEYS);
 
 const QUESTIONS: readonly Question[] = [
@@ -161,7 +133,6 @@ const QUESTIONS: readonly Question[] = [
   amount(CA_PAYMENT_KEYS.estimatedTax, california),
   carried(CA_PAYMENT_KEYS.priorYearOverpaymentApplied, california, PRIOR_YEAR_RETURN_KEYS.form540),
   amount(CA_PAYMENT_KEYS.extensionPayment, california),
-  { key: ITEMIZE_KEY, asked: federal, answered: itemizeChoiceSettled },
 ];
 
 export const EVERY_RETURN_KEYS = QUESTIONS.map(({ key }) => key);
@@ -178,13 +149,6 @@ export function returnPendingInputs(scenario: EvaluatedScenario): PendingInputs 
     ),
   };
   const open = QUESTIONS.filter((each) => each.asked(on) && !each.answered(on));
-  const withOpen = (keys: string[], decisions: boolean) => {
-    const added = open.filter(({ key }) => key.startsWith("decisions.") === decisions);
-    return [...new Set([...keys, ...added.map(({ key }) => key)])].sort();
-  };
-  return {
-    ...pending,
-    pendingDecisions: withOpen(pending.pendingDecisions, true),
-    pendingFacts: withOpen(pending.pendingFacts, false),
-  };
+  const pendingFacts = new Set([...pending.pendingFacts, ...open.map(({ key }) => key)]);
+  return { ...pending, pendingFacts: [...pendingFacts].sort() };
 }
