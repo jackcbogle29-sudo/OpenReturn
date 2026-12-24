@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { uniqueTradeId } from "../../../../src/mastra/tools/ingest/ingestTrades.js";
+import {
+  TradeInputSchema,
+  uniqueTradeId,
+} from "../../../../src/mastra/tools/ingest/ingestTrades.js";
 
 describe("uniqueTradeId", () => {
   it("keeps an id no earlier lot used", () => {
@@ -12,5 +15,19 @@ describe("uniqueTradeId", () => {
     expect(uniqueTradeId(base, used)).toBe(`${base}-2`);
     used.add(`${base}-2`);
     expect(uniqueTradeId(base, used)).toBe(`${base}-3`);
+  });
+});
+
+describe("TradeInputSchema", () => {
+  it("refuses a sale date that is not MM/DD/YY, which the engine cannot read", () => {
+    const { dateSold } = TradeInputSchema.shape;
+    const others = ["2025-03-14", "2025/03/14", "20250314", "03-14-2025", "14/03/2025", "3/14/025"];
+    for (const date of others) {
+      const { error } = dateSold.safeParse(date);
+      expect(error?.issues[0]?.message, date).toContain("MM/DD/YY");
+    }
+    for (const date of ["03/14/25", "3/14/2025", "VARIOUS"]) {
+      expect(dateSold.safeParse(date).success, date).toBe(true);
+    }
   });
 });
