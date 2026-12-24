@@ -128,7 +128,7 @@ export const pellingrove = defineFamily(
         line37: 814,
       },
       /*
-       * Line 1: Medicare 2,096, the supplement plan 1,778, drugs 414, glasses 340, two implants 2,980.
+       * Line 1: Medicare 2,096, the supplement plan 1,778, drugs 414, glasses 341, two implants 2,980.
        * Line 5a: the 2024 table for Texas, one person, $50,000 to $60,000, is $710; San Antonio's 2% adds
        * 710 x 2 / 6.25 = $227.
        */

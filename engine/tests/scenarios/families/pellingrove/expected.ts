@@ -14,7 +14,7 @@ export const expected: FamilyExpected = {
    * Form 1040: income over the filing threshold, and a refund. Schedule B: "if the total is over
    * $1,500" (line 2b), and hers is $1,660. Schedule 1-A: born before January 2, 1961, and income
    * under $75,000. No Schedule A: medical 660 (5,010 less 7.5% of 57,996), property tax 5,204, gifts
-   * 6,740 and a sales tax of about 950 make 13,550, under the standard deduction of 17,750. No
+   * 6,740 and a sales tax of about 1,014 make 13,618, under the standard deduction of 17,750. No
    * Schedules 1 to 3: a pension, benefits and interest go on Form 1040 itself. No state return in Texas.
    */
   files: ["form-1040", "schedule-b", "schedule-1-a"],

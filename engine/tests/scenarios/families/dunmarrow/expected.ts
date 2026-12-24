@@ -32,7 +32,7 @@ export const expected: FamilyExpected = {
    * $102,814, under $197,300, so a consultant's income counts in full and Form 8995-A is not needed.
    * No Schedule B: interest of $1,500 or less. No Form 8959: earnings under $200,000. No Form 7206: one
    * business, no long-term care policy, so the worksheet of line 17 does. No Form 2210: each payment of
-   * $8,140 is more than a quarter of the 2024 tax of $32,534. No state return in Nevada.
+   * $8,140 is more than a quarter of the 2024 tax of $32,446. No state return in Nevada.
    */
   files: [
     "form-1040",

@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A retired couple near Galveston, 68 and 66, who sold his veterinary practice in 2022 and spread the money over nine banks to keep all of it insured. In February 2025 Beatrix's mother, 91, gave up her apartment in Victoria and moved in with them: she is a dependent whom last year's return does not know, and her Social Security form, which comes to their mailbox, is not their income. In March they took $101,000 out of a certificate that came due, for two accounts at a new bank and for their son's first house. With three funds, a broker and his IRA they have 14 payers and about 20 forms a year, and their interest needs a second page of Schedule B. Another bank took one of theirs over and put its own name on the certificate, one closed account paid $12.63 in 2024, and one bank's form has not come.
+A retired couple near Galveston, 68 and 66, who sold his veterinary practice in 2022 and spread the money over nine banks to keep all of it insured. In February 2025 Beatrix's mother, 91, gave up her apartment in Victoria and moved in with them. They pay for about two thirds of what she lives on: she is a dependent whom last year's return does not know, and her Social Security form, which comes to their mailbox, is not their income. In March they took $101,000 out of a certificate that came due, for two accounts at a new bank and for their son's first house. With three funds, a broker and his IRA they have 14 payers and about 20 forms a year, and their interest needs a second page of Schedule B. Another bank took one of theirs over and put its own name on the certificate, one closed account paid $12.63 in 2024, and one bank's form has not come.
 
 ## 2025 documents
 

@@ -237,7 +237,7 @@ export const osterhagen = defineFamily(
        * less 640 of fertilizer, 205 of insurance and 298 of tax.
        */
       schedule1: { line5: 54_091, line10: 54_091 },
-      /* Insulation blown into the attic in October 2024: 30% of $4,310, and $1,200 at most (Form 5695). */
+      /* Insulation of the attic, October 2024: 30% of $4,310 of material (its labor does not count), $1,200 at most (Form 5695). */
       schedule3: { line8: 1200 },
       /* Schedule E, Part I. The wheat farm is on Form 4835, whose name the app does not keep. */
       rentals: [
