@@ -3,6 +3,8 @@ import {
   CA_BUSINESS_LOSS_LIMIT_KEYS,
   CA_CAPITAL_LOSS_CARRYOVER_KEY,
   CA_NOL_KEYS,
+  CA_RESIDENCY,
+  CA_RESIDENCY_DECISION_KEY,
   NOL_KEYS,
   getBusinessCasualtyEventFacts,
   getCaNolCarryoverRows,
@@ -154,7 +156,10 @@ export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
       ...businessCapital,
       hasNonbusinessK1Rental: hasNonbusinessK1Rental(inputs),
       lossFromPassThrough: k1Losses > 0 || californiaK1LossAboveFederal(inputs) > 0,
-      businessLossAlone: priorRows.length === 0 && !hasCasualty(inputs),
+      nonresidentLossAlone:
+        inputs.decisionByKey.get(CA_RESIDENCY_DECISION_KEY) === CA_RESIDENCY.nonresident &&
+        priorRows.length === 0 &&
+        !hasCasualty(inputs),
       gap: inputs.decisionByKey.get(FILES_540NR_KEY) === true ? FORM_540NR_GAP : undefined,
     },
   };

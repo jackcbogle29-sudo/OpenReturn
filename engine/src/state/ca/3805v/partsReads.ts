@@ -69,17 +69,18 @@ export function currentNolOf(form: Read, info: Info): Amount | undefined {
 }
 
 /*
- * Form 540NR: the lines show that there is nothing to carry over. A nonresident's NOL is
- * Part I Section B's: line 3a, where "If positive, enter -0- here and on line 25", is Form
- * 540NR line 17 less line 18 in column (a), and California's part of both in column (b)
- * (ca-3805v-inst-2025::sec::section-b-nonresidents-and-part-year-residents::b01), whose
+ * Form 540NR: the lines show that a full-year nonresident has nothing to carry over. The
+ * NOL is Part I Section B's: line 3a, where "If positive, enter -0- here and on line 25",
+ * is Form 540NR line 17 less line 18 in column (a), and California's part of both in column
+ * (b) (ca-3805v-inst-2025::sec::section-b-nonresidents-and-part-year-residents::b01), whose
  * deductions are no more than its income unless line 32 is negative (Schedule CA (540NR)
- * Part IV line 3 prorates them by that income). Columns (c) and (d) are parts of the two.
+ * Part IV line 3 prorates them by that income). A part-year resident's columns (c) and (d)
+ * go by the dates (::b02), which no line shows.
  */
 const nonresidentHasNone = (form: Read, info: Info): boolean => {
   const [agi, deductions, californiaAgi] = FORM_540NR_LINES.map((line) => form[line]);
   return (
-    info.form3805v?.businessLossAlone === true &&
+    info.form3805v?.nonresidentLossAlone === true &&
     typeof agi === "number" &&
     typeof deductions === "number" &&
     typeof californiaAgi === "number" &&

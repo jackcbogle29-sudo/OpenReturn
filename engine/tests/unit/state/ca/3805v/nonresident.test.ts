@@ -14,10 +14,10 @@ import {
   makePartnershipK1FactKey,
 } from "../../../../../src/facts/index.js";
 import { k1OpenQuestions } from "../../../../../src/k1Questions/index.js";
-import { malenarin, run, stated } from "../schedule-ca-540nr/helpers.js";
+import { malenarin, run, stated, withDecisions } from "../schedule-ca-540nr/helpers.js";
 
 /* A fund that trades lost 2,000, and this much of it is California's. */
-function withFundLoss(californiaPart: number) {
+function withFundLoss(californiaPart: number, residency = "non_resident") {
   const facts = [
     ...malenarin.facts,
     stated(
@@ -47,7 +47,10 @@ function withFundLoss(californiaPart: number) {
     ),
     stated(caCaliforniaAmountKey("b5"), californiaPart),
   ];
-  const { value, pending, result } = run(facts);
+  const { value, pending, result } = run(
+    facts,
+    withDecisions(malenarin.decisions, { "decisions.scope.ca_residency": residency }),
+  );
   const open = k1OpenQuestions({ ...result, pendingFacts: pending() });
   return {
     value: (line: string) => value(`form-540nr.1.line.${line}`),
@@ -72,6 +75,14 @@ describe("a nonresident's loss of 2025", () => {
     const { value, files, partsNotHandled } = withFundLoss(-20000);
     expect(value("32_ca_agi")).toBeLessThan(0);
     expect(value("35_ca_taxable_income")).toBe(0);
+    expect(files).toMatchObject({ ok: true, value: true });
+    expect(partsNotHandled).toEqual([expect.stringContaining("FTB 3805V")]);
+  });
+
+  /* Columns (c) and (d) go by the dates: a loss in the months in California can stand alone. */
+  it("is named for a part-year resident, whatever the lines of the whole year show", () => {
+    const { value, files, partsNotHandled } = withFundLoss(0, "part_year");
+    expect(value("17_agi_all_sources")).toBe(42244);
     expect(files).toMatchObject({ ok: true, value: true });
     expect(partsNotHandled).toEqual([expect.stringContaining("FTB 3805V")]);
   });

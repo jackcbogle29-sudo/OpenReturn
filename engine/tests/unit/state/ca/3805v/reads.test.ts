@@ -67,7 +67,7 @@ const info = (
     priorRows: ROWS,
     capital: CAPITAL,
     lossFromPassThrough: false,
-    businessLossAlone: false,
+    nonresidentLossAlone: false,
     ...change,
   },
   ...extra,
