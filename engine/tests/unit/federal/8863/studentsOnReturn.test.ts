@@ -200,6 +200,36 @@ describe("the student's number, as shown on page 1 of the return (line 21)", () 
   });
 });
 
+describe("the student and the linked tuition statements", () => {
+  it("asks when the statement names a different taxpayer, even with matching last four", () => {
+    const run = evaluate({
+      [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin: "666-01-8873" },
+    });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toContain(DARA_STUDENT);
+
+    expect(evaluate().credits).toEqual(DARA_ALONE);
+  });
+
+  it("asks for one set of answers when two records name the same person", () => {
+    const second = makeEducationCreditStudentFactKey("dara-second");
+    const run = evaluate({ [second]: daraStudent });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toEqual(expect.arrayContaining([DARA_STUDENT, second]));
+
+    expect(evaluate({ [second]: false }).credits).toEqual(DARA_ALONE);
+  });
+
+  it("does not attach a masked number to either of two possible students", () => {
+    const run = evaluate({
+      "identity.ssn": "666-02-8873",
+      [DARA_STUDENT]: { ...daraStudent, studentSsn: "XXX-XX-8873" },
+    });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toContain(DARA_STUDENT);
+  });
+});
+
 describe("the spouse", () => {
   it("counts on a joint return", () => {
     expect(evaluate({}, { base: perrin }).ready).toBe(true);
@@ -210,6 +240,7 @@ describe("the spouse", () => {
       { "employer.tularosa-basin": undefined },
       { base: perrin, status: "head_of_household" },
     );
+    expect(run.credits).toEqual(WAITS);
     expect(run.pending).toContain(MARISOL_STUDENT);
   });
 

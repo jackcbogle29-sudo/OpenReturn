@@ -92,3 +92,10 @@ it("the skill says how to record a student who is not on the return", () => {
   expect(instructions).toContain(makeEducationCreditStudentFactKey("<slug>"));
   expect(instructions).toContain("record `false` under the key");
 });
+
+// Pub. 970, chapter 2: the student may claim the credit if the parent does not claim the student.
+it("asks whether someone actually claims the filer", () => {
+  const instructions = form1098TSkill.skill.instructions;
+  expect(instructions).toContain("someone claims the filer as a dependent");
+  expect(instructions).not.toContain("someone can claim the filer");
+});

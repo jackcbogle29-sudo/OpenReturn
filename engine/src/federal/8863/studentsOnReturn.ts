@@ -55,6 +55,22 @@ function numberOnReturn(numbers: ReadonlyArray<SSN>, stated: unknown): SSN | und
 }
 
 /*
+ * A corrected student answer must agree with the number the linked school printed.
+ * A school that printed no digits gives us nothing to compare.
+ */
+function conflictsWithStatement(
+  inputs: ResolverInputs,
+  fact: EducationCreditStudentFact,
+  ssn: SSN,
+): boolean {
+  return fact.value.institutions.some(({ form1098TKey }) => {
+    const printed = readForm1098TFact(inputs.factByKey, form1098TKey)?.studentTin;
+    const digits = String(printed ?? "").replace(/\D/g, "");
+    return digits.length >= PRINTED_DIGITS && !ssn.endsWith(digits);
+  });
+}
+
+/*
  * `onReturn` earns a credit. `unplaced` holds the student fact keys the return
  * still asks for, so a credit is neither given nor lost in silence: a student
  * whose number is not on page 1 (someone else's student, a dependent not
@@ -72,8 +88,17 @@ export function studentsOnReturn(
   const unplaced = new Set<string>();
   for (const fact of facts) {
     const ssn = numberOnReturn(numbers, fact.value.studentSsn);
-    if (ssn === undefined) unplaced.add(fact.key);
-    else onReturn.push({ fact, ssn });
+    // Form 8863 has one Part III per student, even with more than one school.
+    const previous = onReturn.find((student) => student.ssn === ssn);
+    if (ssn === undefined || conflictsWithStatement(inputs, fact, ssn)) {
+      unplaced.add(fact.key);
+    } else if (previous) {
+      // Database rows arrive newest first. Neither row's position tells us which one to keep.
+      unplaced.add(previous.fact.key);
+      unplaced.add(fact.key);
+    } else {
+      onReturn.push({ fact, ssn });
+    }
   }
   const named = new Set(
     facts.flatMap((fact) => fact.value.institutions.map((each) => each.form1098TKey)),
