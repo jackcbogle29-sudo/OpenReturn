@@ -10,6 +10,8 @@ A scenario is one fake taxpayer: their documents as facts, their answers as deci
 
 Arguments: `$ARGUMENTS`, the source. The request may also say which forms to check.
 
+**No outside example, and last year's return matters** (a form that went missing, a carryover, a change in the household): write a family instead, a made-up household with two linked years. `engine/tests/scenarios/families/README.md` is the whole guide: one recipe draws the documents and gives the facts, `npx tsx tests/scenarios/families/check.ts <name>` names what is missing, and the expected lines come from someone who has not seen the engine's numbers. The steps below do not apply.
+
 ## 1. Read the source
 
 1. Read every file the source has: the documents, the answers (a JSON file, a cover page) and the answer key (an e-file XML, a CPA's PDFs).
@@ -20,7 +22,7 @@ Arguments: `$ARGUMENTS`, the source. The request may also say which forms to che
 
 ## 2. Make the input documents
 
-Run `create-input-documents <scenario>`. It sorts the inputs into documents and answers, copies or makes the PDFs in `docs/`, and compares the first document of a type with 2 or 3 real examples found online. Last year's return is not supported (#79).
+Run `create-input-documents <scenario>`. It sorts the inputs into documents and answers, copies or makes the PDFs in `docs/`, and compares the first document of a type with 2 or 3 real examples found online.
 
 ## 3. Turn documents and answers into facts
 

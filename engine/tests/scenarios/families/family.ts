@@ -182,7 +182,7 @@ export interface LastYearReturn {
 
 export interface Family {
   name: string;
-  /** 1 to 24. It owns SSNs 400-00-(9100 + 20(n-1)) and up, and tax IDs 00-009nn00 to 00-009nn99. */
+  /** 1 to 45. It owns SSNs 400-00-(9100 + 20(n-1)) and up, and tax IDs 00-009nn00 to 00-009nn99. */
   number: number;
   /** Two or three sentences. The first is the scenario's description. */
   story: string;

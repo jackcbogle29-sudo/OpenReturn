@@ -88,6 +88,7 @@ function checkForm1040({ f1040, s1, s2, s3 }: Forms, { sources }: Family) {
 function checkSchedules({ s1, s2, s3 }: Forms) {
   s1.holds("10", "1", "2a", "3", "4", "5", "6", "7", "8a", "8z");
   s1.holds("26", "13", "15", "16", "17", "19a", "20", "21");
+  s1.is("15", s2.add("4") / 2, "half the self-employment tax on Schedule 2 line 4");
   s2.holds("21", "4", "8", "9", "11", "12");
   s3.holds("8", "1", "2", "3");
   s3.holds("15", "9", "10", "11");
@@ -102,6 +103,8 @@ const EARNED_INCOME_CREDIT = [
 ];
 /* The same, section 3.05: the most of the child tax credit that is paid out, for each child. */
 const MOST_CHILD_CREDIT_PAID = 1700;
+/* Schedule 8812 (2024) lines 5 and 7: for a child under 17, and for another dependent. */
+const CHILD_CREDIT = { child: 2000, other: 500 };
 /* The table of the earned income credit goes in steps of $50. */
 const CLOSE_EARNED_INCOME_CREDIT = 10;
 
@@ -118,7 +121,15 @@ function checkCreditsPaid({ f1040 }: Forms, family: Family, problems: string[]) 
       `2024 Form 1040 line 27 is ${f1040.add("27")}, but the most at that income is ${roundDollars(earned)}`,
     );
   }
-  const young = claimedIn("lastYear", family).filter((child) => ageIn(child, "lastYear") < 17);
+  const claimed = claimedIn("lastYear", family);
+  const young = claimed.filter((child) => ageIn(child, "lastYear") < 17);
+  const credit =
+    young.length * CHILD_CREDIT.child + (claimed.length - young.length) * CHILD_CREDIT.other;
+  if (f1040.add("19", "28") > credit) {
+    problems.push(
+      `2024 Form 1040 lines 19 and 28 are ${f1040.add("19", "28")}, but ${young.length} under 17 and ${claimed.length - young.length} others give ${credit}`,
+    );
+  }
   if (f1040.add("28") > young.length * MOST_CHILD_CREDIT_PAID) {
     problems.push(
       `2024 Form 1040 line 28 is ${f1040.add("28")}, but ${young.length} under 17 give ${young.length * MOST_CHILD_CREDIT_PAID} at most`,
