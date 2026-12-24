@@ -145,6 +145,8 @@ describe("a rental's facts hold the day its owner died", () => {
     expect(() => soldAs(inherited)).toThrow(/needs: dateAcquired\./);
     expect(() => soldAs(inherited, 0)).toThrow(/needs: dateAcquired\./);
     expect(() => soldAs({ ...inherited, dateAcquired: "2025-05-15" })).toThrow(/after the sale/);
+    // Told both ways: first how it is told right.
+    expect(() => soldAs({ ...LATE, ...inherited, lateSpouse })).toThrow(/how the couple got/);
   });
 
   it("a death after the sale changes nothing, the losses included", () => {

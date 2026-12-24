@@ -81,7 +81,8 @@ const isBusinessUse = (use: RealEstateSaleInput["use"]) => use === "rental" || u
 function figuredAnswers(input: RealEstateSaleInput): Figured {
   const { use, howAcquired, dateSold } = input;
   /* An inherited rental gives the date of death too, for its losses of earlier years (ownerDiedOn). */
-  const isDated = use !== "rental" || input.dateAcquired !== undefined;
+  const isDated =
+    use !== "rental" || input.lateSpouse !== undefined || input.dateAcquired !== undefined;
   const dateAcquired = howAcquired === "inherited" && isDated ? INHERITED : input.dateAcquired;
   const answers = { ...input, dateAcquired };
   const isPersonal = use === "main_home" || use === "personal";
