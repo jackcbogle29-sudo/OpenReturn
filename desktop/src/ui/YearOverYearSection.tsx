@@ -22,15 +22,16 @@ function sourceLabel({ family, name, amount }: ExpectedSource): string {
 export function comparisonParts(comparison: YearOverYear): Array<[string, string[]]> {
   const { whyNot, checklist, questions, answered, notes } = comparison;
   const waiting = checklist.filter(({ status }) => status === "waiting");
-  /* Past the six that are asked: worth reading, not explained. */
-  const isNotAsked = ({ id }: { id: string }) => id.startsWith("note.not_asked.");
+  /* Past the six that are asked, and the day that divides a couple's income: nothing explains them. */
+  const isForCpa = ({ id }: { id: string }) =>
+    id.startsWith("note.not_asked.") || id === "note.community_property";
   const parts: Array<[string, string[]]> = [
     ["Not compared", whyNot === null ? [] : [whyNot]],
     ["Not in yet", waiting.map(sourceLabel)],
     ["Cade will ask", questions.map(({ ask }) => ask)],
     ["Answered", answered.flatMap(({ note }) => note ?? [])],
-    ["Explained", notes.filter((note) => !isNotAsked(note)).map(({ text }) => text)],
-    ["For the CPA", notes.filter(isNotAsked).map(({ text }) => text)],
+    ["Explained", notes.filter((note) => !isForCpa(note)).map(({ text }) => text)],
+    ["For the CPA", notes.filter(isForCpa).map(({ text }) => text)],
   ];
   return parts.filter(([, items]) => items.length > 0);
 }
