@@ -18,15 +18,15 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.interest",
-      why: "Interest fell from $2,214 to $1,660, or 25%, at the same three accounts: rates came down.",
+      why: "$1,660 after $1,758, from two banks now: together they paid what one paid before.",
     },
     {
       id: "form.investment.chalk-hollow-teachers-credit-union",
-      why: "Its 2025 form is in, with the same three accounts.",
+      why: "Its 2025 form is in, with the same three accounts: the certificate for 39 days of it.",
     },
     {
       id: "form.investment.chalk-hollow-teachers-credit-union.interest_fell",
-      why: "A quarter less is what a renewed certificate pays, not a missing account.",
+      why: "It paid $498 after $1,758, or 72% less, which alone would look like an account that is missing. The certificate came due in February 2025, and she took it to Kestrel Row Bank, whose form is in with $1,162.",
     },
     {
       id: "line.real_estate_tax",
@@ -49,7 +49,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     {
       id: "note.deduction_method",
       because:
-        "$16,768 of deductions was $218 over the standard deduction for 2024. It rose to $17,750 for 2025, and without the dentist's bill her own deductions are about $13,500.",
+        "$16,802 of deductions was $252 over the standard deduction for 2024. It rose to $17,750 for 2025, and without the dentist's bill her own deductions are about $13,500.",
     },
   ],
 };

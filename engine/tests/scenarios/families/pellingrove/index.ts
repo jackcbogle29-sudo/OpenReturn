@@ -19,7 +19,7 @@ export const pellingrove = defineFamily(
     name: "pellingrove",
     number: 7,
     story:
-      "A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pension and on Social Security that began in June 2024. New teeth and her gifts to the church made it worth itemizing for 2024, by $218; for 2025 the standard deduction is far more. She keeps everything and has it all in hand: nothing here is worth a question.",
+      "A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pension and on Social Security that began in June 2024. New teeth and her gifts to the church made it worth itemizing for 2024, by $252; for 2025 the standard deduction is far more. In February 2025 her certificate at the teachers' credit union came due, and she took the $32,700 to a bank that paid better, so the credit union's form shows less than a third of last year's interest. The bank has sent its own. She keeps everything and has it all in hand: nothing here is worth a question.",
     taxpayer: {
       first: "Rosalind",
       last: "Pellingrove",
@@ -52,7 +52,7 @@ export const pellingrove = defineFamily(
       ),
       /*
        * Claimed at 67, from May 2024 on, and paid a month later: seven payments of $1,214.00, then
-       * twelve of $1,244.30 (2.5% more). She owed $874 in April 2025, so 7% is withheld since: nine
+       * twelve of $1,244.30 (2.5% more). She owed $814 in April 2025, so 7% is withheld since: nine
        * times $87.10. Medicare Part B comes out of each payment: seven of $174.70, then twelve of
        * $185.00. Before June 2024 she paid it herself.
        */
@@ -66,38 +66,42 @@ export const pellingrove = defineFamily(
         },
         { quality: "photo" },
       ),
-      /* The certificate came due in June 2025 and was renewed at a lower rate. */
+      /*
+       * A certificate of two years at 4.40%, bought with $30,000 on February 8, 2023. When it came due
+       * she took $32,700 of it to Kestrel Row on February 10, 2025: eleven months at 4.00%.
+       */
       source(
         "1099-int",
         CREDIT_UNION,
         {
           lastYear: {
-            box1: 2214.36,
+            box1: 1757.55,
             accounts: [
               {
                 accountNumber: "****6604",
                 description: "24-Month Share Certificate",
-                box1: 1548.9,
+                box1: 1375.76,
               },
-              { accountNumber: "****6620", description: "Money Market Shares", box1: 656.15 },
+              { accountNumber: "****6620", description: "Money Market Shares", box1: 372.48 },
               { accountNumber: "****6612", description: "Apple Checking", box1: 9.31 },
             ],
           },
           thisYear: {
-            box1: 1660.2,
+            box1: 498.06,
             accounts: [
               {
                 accountNumber: "****6604",
                 description: "24-Month Share Certificate",
-                box1: 1126.42,
+                box1: 146.27,
               },
-              { accountNumber: "****6620", description: "Money Market Shares", box1: 525.03 },
+              { accountNumber: "****6620", description: "Money Market Shares", box1: 343.04 },
               { accountNumber: "****6612", description: "Apple Checking", box1: 8.75 },
             ],
           },
         },
         { layout: "letter" },
       ),
+      source("1099-int", "kestrel-row", { thisYear: { box1: 1162.14 } }),
     ],
     answers: [
       /* Medicare $2,220.00, the supplement plan $1,938.00, drugs $440.40, and a dentist $412.00. */
@@ -109,19 +113,19 @@ export const pellingrove = defineFamily(
     ],
     lastYear: {
       form1040: {
-        line2b: 2214,
+        line2b: 1758,
         line5b: 43_644,
         line6a: 8498,
         line6b: 7223,
-        line9: 53_081,
-        line11: 53_081,
-        line12: 16_768,
-        line15: 36_313,
-        line16: 4127,
-        line22: 4127,
-        line24: 4127,
+        line9: 52_625,
+        line11: 52_625,
+        line12: 16_802,
+        line15: 35_823,
+        line16: 4067,
+        line22: 4067,
+        line24: 4067,
         line25d: 3253,
-        line37: 874,
+        line37: 814,
       },
       /*
        * Line 1: Medicare 2,096, the supplement plan 1,778, drugs 414, glasses 340, two implants 2,980.
@@ -131,7 +135,7 @@ export const pellingrove = defineFamily(
       scheduleA: {
         electedGeneralSalesTax: true,
         line1: 7609,
-        line4: 3628,
+        line4: 3662,
         line5a: 937,
         line5b: 5318,
         line5d: 6255,
@@ -139,9 +143,9 @@ export const pellingrove = defineFamily(
         line11: 6500,
         line12: 385,
         line14: 6885,
-        line17: 16_768,
+        line17: 16_802,
       },
-      packet: { lines: { scheduleA: { line2: 53_081, line3: 3981 } } },
+      packet: { lines: { scheduleA: { line2: 52_625, line3: 3947 } } },
     },
   },
   expected,

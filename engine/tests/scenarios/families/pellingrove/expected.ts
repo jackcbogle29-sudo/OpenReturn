@@ -1,7 +1,7 @@
 import type { FamilyExpected } from "../family.js";
 
 /*
- * Worked out from the three documents and the answers, without the engine.
+ * Worked out from the four documents and the answers, without the engine.
  * "taxcalc", "tenforty" and "policyengine" are outside calculators that agree.
  * { cite, work } is a hand calculation from the text it names.
  */
@@ -21,11 +21,22 @@ export const expected: FamilyExpected = {
   lines: {
     "form-1040.line.2b": [
       1660,
-      { cite: `${INSTRUCTIONS}line-2b::b01`, work: "1,660.20, one Form 1099-INT" },
+      {
+        cite: `${INSTRUCTIONS}line-2b::b01`,
+        work: "498.06 + 1,162.14 = 1,660.20, two Forms 1099-INT",
+      },
+    ],
+    "schedule-b.0.line.1_amount_1": [
+      498,
+      { cite: "irs-1040sb-face-2025::sec::face-part-i::b01", work: "Chalk Hollow: 498.06" },
+    ],
+    "schedule-b.0.line.1_amount_2": [
+      1162,
+      { cite: "irs-1040sb-face-2025::sec::face-part-i::b01", work: "Kestrel Row: 1,162.14" },
     ],
     "schedule-b.0.line.2_total_interest": [
       1660,
-      { cite: "irs-1040sb-face-2025::sec::face-part-i::b01", work: "1,660.20, one payer" },
+      { cite: "irs-1040sb-face-2025::sec::face-part-i::b01", work: "498 + 1,162" },
     ],
     "schedule-b.0.line.4_taxable_interest": [
       1660,
