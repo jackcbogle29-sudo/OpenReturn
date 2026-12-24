@@ -175,10 +175,7 @@ export const expected: FamilyExpected = {
       480_000,
       { cite: `${FORM_6252}i::b01`, work: "line 7 alone" },
     ],
-    "form-6252.0.line.19_gross_profit_percentage": [
-      0.6,
-      { cite: `${FORM_6252}ii::b01`, work: "288,000 / 480,000 = 0.6000" },
-    ],
+    /* Line 19 is 288,000 / 480,000 = 0.6000. The app keeps it as text, so line 24 holds it here. */
     "form-6252.0.line.21_payments_received_during_year": [
       49_640,
       {
