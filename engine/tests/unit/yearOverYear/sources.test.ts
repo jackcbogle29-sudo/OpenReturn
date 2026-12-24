@@ -359,7 +359,7 @@ describe("who paid the taxpayer", () => {
       "form.business.sample-tutoring",
     ]);
     expect(questions[0]!.ask).toMatch(
-      /For each one, did you sell it, close it or stop renting it out, and when\? Or is it still to be added\?$/,
+      /For each one, did you sell it, close it or stop getting income from it, and when\? Or is it still to be added\?$/,
     );
   });
 });
@@ -388,10 +388,34 @@ describe("a page that prints no name or address", () => {
     const { questions } = check({ last, facts: [rental("Tullis Draw Lease")] });
     expect(questions.map(({ ids }) => ids)).toEqual([["form.rental.ranger-flat"]]);
     expect(questions[0]!.ask).toContain("had the property Ranger Flat Unit, and");
+    expect(questions[0]!.ask).toMatch(/Did you sell it or stop getting income from it, and when\?/);
+  });
+
+  it.each([
+    ["a lease and a new house are two", "Tullis Draw Lease", "12 Oak St", false],
+    ["a lease and a new lease are two", "Tullis Draw Lease", "Ranger Draw Lease", false],
+    ["a house and a new lease are two", "12 Oak St", "Tullis Draw Lease", false],
+    ["a lease with its name cut short is one", "TULLIS DRAW LSE", "Tullis Draw Lease", true],
+    ["a lease with no name here can be the one", "Tullis Draw Lease", undefined, true],
+    ["a masked street can be the one", "Fresno, CA 93701", "12 Oak St", true],
+    ["a kind of property is no name", "Oil & Gas Royalties", "Tullis Draw Lease", true],
+    ["nor is a kind of house", "Single family residence, Fresno, CA 93701", "12 Oak St", true],
+  ])("%s", (_what, address, street, isOne) => {
+    const last = { entityCarryovers: { rentals: [{ description: "Property A", address }] } };
+    expect(asked({ last, facts: [rental(street)] })).toHaveLength(isOne ? 0 : 1);
+  });
+
+  it("takes the reader's own words for a property with no address as no name", () => {
+    const last = { entityCarryovers: { rentals: [{ description: "Duplex on Oak, unit 2" }] } };
+    expect(asked({ last, facts: [rental("12 Oak St")] })).toEqual([]);
   });
 
   it("takes a sale for the rental that it names, or for a building before a lease", () => {
-    const addresses = ["Tullis Draw Lease", "12 Oak St, Fresno, CA 93701", "9 Elm Ave"];
+    const addresses = [
+      "Tullis Draw Lease, Rankin, TX 79778",
+      "12 Oak St, Fresno, CA 93701",
+      "9 Elm Ave",
+    ];
     const last = {
       entityCarryovers: { rentals: addresses.map((address) => ({ description: "", address })) },
     };
