@@ -24,6 +24,8 @@ import type { DrawLayout } from "./layout.js";
 export type PrintedBenefits = SocialSecurityFactValue & {
   /* The part of box 3 that was due for the year before. */
   paidForLastYear?: number;
+  /* The part of box 3 that went to Medicare Part B. */
+  medicarePremiums?: number;
   /* On another person's record: a child's is the parent's number and C1. */
   claimNumber?: string;
 };
@@ -80,9 +82,10 @@ function drawHeader(ctx: Ctx, year: number) {
 type Row = [label: string, value: string, field?: string];
 
 function drawDescription(ctx: Ctx, xPos: number, yPos: number, rows: Row[]) {
+  const pitch = rows.length > 5 ? 11 : 13;
   rows.forEach(([label, value, field], i) => {
-    drawText(ctx, label, xPos + 8, yPos + 20 + i * 13, { size: 8 });
-    drawTextRight(ctx, value, xPos + HALF - 10, yPos + 20 + i * 13, { size: 8, field });
+    drawText(ctx, label, xPos + 8, yPos + 20 + i * pitch, { size: 8 });
+    drawTextRight(ctx, value, xPos + HALF - 10, yPos + 20 + i * pitch, { size: 8, field });
   });
 }
 
@@ -128,13 +131,22 @@ function drawForm(ctx: Ctx, value: PrintedBenefits, beneficiary: Ssa1099Benefici
     "box5",
   );
 
-  /* "Paid by check or direct deposit" is what the person received: Publication 915 adds the tax withheld to it. */
-  const { box3 = 0, box6: tax, paidForLastYear } = value;
+  /*
+   * "Paid by check or direct deposit" is what the person received: Publication 915 adds the premiums
+   * and the tax withheld to it.
+   */
+  const { box3 = 0, box6: tax = 0, medicarePremiums: premiums = 0, paidForLastYear } = value;
+  const taken: Row[] = [
+    ...(premiums
+      ? [["Medicare Part B premiums deducted", money(premiums), "medicarePremiums"] as Row]
+      : []),
+    ...(tax ? [["Voluntary federal income tax withheld", money(tax), "box6"] as Row] : []),
+  ];
   const received: Row[] =
-    box3 && tax
+    box3 && taken.length > 0
       ? [
-          ["Paid by check or direct deposit", money(box3 - tax), "printed.received"],
-          ["Voluntary federal income tax withheld", money(tax), "box6"],
+          ["Paid by check or direct deposit", money(box3 - premiums - tax), "printed.received"],
+          ...taken,
           ["Total additions", paid, "box3"],
         ]
       : [["Paid by check or direct deposit", paid, field("box3")]];

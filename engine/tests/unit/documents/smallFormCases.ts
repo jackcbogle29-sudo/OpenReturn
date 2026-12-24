@@ -276,6 +276,7 @@ export const CASES: FormCase[] = [
       box5: 48211.6,
       box6: 4821,
       paidForLastYear: 12_004.4,
+      medicarePremiums: 2220.1,
       claimNumber: "400-00-9102C1",
     },
     ["issuer.name", ...NO_PAYER],

@@ -177,7 +177,11 @@ export const FORM_TYPES = {
       payerName: "Social Security Administration",
       claimNumber: onRecordOf && `${ssnOf(onRecordOf)}C1`,
     }),
-    facts: ({ paidForLastYear, onRecordOf, claimNumber, ...value }, _slug, { owner }) =>
+    facts: (
+      { paidForLastYear, medicarePremiums, onRecordOf, claimNumber, ...value },
+      _slug,
+      { owner },
+    ) =>
       one(
         "retirement",
         makeSocialSecurityFactKey(owner === "spouse" ? "ssa-spouse" : "ssa"),

@@ -129,6 +129,7 @@ const PARTS: Partial<Record<string, Parts>> = {
   "ssa-1099": [
     ["box6", "box5"],
     ["paidForLastYear", "box3"],
+    ["medicarePremiums", "box3"],
   ],
   "w-2g": [["box4", "box1"]],
 };

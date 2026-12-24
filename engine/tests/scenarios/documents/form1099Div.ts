@@ -26,6 +26,7 @@ export interface Form1099DivParties {
   box8?: string;
   payerStreet: string;
   payerCityStateZip: string;
+  payerPhone?: string;
   recipientName: string;
   recipientTin: string;
   recipientStreet: string;
@@ -119,7 +120,7 @@ function drawAmounts(ctx: Ctx, form: DividendFactValue, parties: Form1099DivPart
   return Y_TOP + rows.length * ROW;
 }
 
-const LINES = ["name", "street", "cityStateZip"];
+const LINES = ["name", "street", "cityStateZip", "phone"];
 const PARTY_X: [number, number] = [X_LEFT + 6, X_MID - 6];
 
 function drawParties(ctx: Ctx, form: DividendFactValue, parties: Form1099DivParties) {
@@ -131,7 +132,8 @@ function drawParties(ctx: Ctx, form: DividendFactValue, parties: Form1099DivPart
     90,
     "PAYER’S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone no.",
   );
-  [form.payerName, parties.payerStreet, parties.payerCityStateZip].forEach((line, index) =>
+  const { payerStreet, payerCityStateZip, payerPhone = "" } = parties;
+  [form.payerName, payerStreet, payerCityStateZip, payerPhone].forEach((line, index) =>
     drawFitted(ctx, line, PARTY_X, Y_TOP + 28 + index * 12, `issuer.${LINES[index]}`),
   );
   const yTin = Y_TOP + 90;
@@ -196,6 +198,7 @@ export const form1099DivLayout: DrawLayout<PrintedDividends> = (ctx, form, parti
     box8: form.box8,
     payerStreet: issuer.street,
     payerCityStateZip: issuer.cityStateZip,
+    payerPhone: issuer.phone,
     recipientName: recipient.name,
     recipientTin: recipient.tin,
     recipientStreet: recipient.street,
