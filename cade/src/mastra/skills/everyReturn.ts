@@ -11,13 +11,7 @@ export const everyReturnSkill = topicSkill({
 
 **Not sure** is not a no either. First say where to look, and leave the key open. Payments: their online accounts at the IRS and the FTB, or bank statements. A loss or an overpayment from last year: last year's return, which they can upload on the **Last year's return** card. If they looked or cannot, and want to go on, record the 0 or false with "not sure, goes on without it" and their words in \`sourceNote\`. Tell them that it claims nothing, so it can cost them money, and name it again at the hand-off.
 
-**Last year's return on file** (\`get-prior-year-summary\` shows it) answers for a loss and an overpayment by itself. One of these keys is open all the same when it cannot:
-- It is not the 2024 return: ask for that one.
-- Its filing status could not be read: ask how they filed for 2024, and go by the next two.
-- Joint this year and not last year: it speaks for one spouse. Ask what the other one's return carried over, and record the two together.
-- Joint last year and not this year: a loss goes to the spouse who had it, and an overpayment is divided as the two agree, or else in proportion to each one's 2025 tax. Ask which part is this user's, and record that.
-- It shows a loss and no Schedule D: ask for the worksheet's amounts.
-- It came in after a 0 and shows an amount: tell them the amount, ask which is right, and record that.
+**Last year's return on file** (\`hasPriorYearReturn\`) answers for a loss and an overpayment by itself. When one of these keys is open all the same, the \`prior-year-return\` skill says what to ask.
 
 The questions:
 
@@ -35,6 +29,6 @@ The questions:
 - **Itemize or take the standard deduction** (\`decisions.itemize_vs_standard\`, \`"itemized"\` or \`"standard"\`, with \`record-ai-decision\`): ask whether they paid mortgage interest, property tax, state or local income tax besides withholding (with California it is in the question above), interest on money borrowed to invest or large medical bills, or gave to charity.
   - A yes: the **Deductions** tab on their return page asks the amounts, compares both and records the choice. Send them there.
   - A no, or they say that they take the standard deduction: read \`deductions\` in \`get-case-state\`, which counts the state income tax on their W-2s and every amount recorded, and record the one with the larger \`federal\` amount. When that is \`itemized\`, tell them both amounts first; the return then asks for the amounts it still needs. When \`federal\` takes the standard deduction and \`ca\` gains from itemizing, first record \`decisions.scope.must_file_schedule_a\` true: California starts from Schedule A.
-  - The tool refuses a choice that gives up a larger deduction and says which; the key comes back when an amount recorded later makes one larger. Tell them the amounts on each return. If they still want the smaller one, record it with \`taxpayerWasTold: true\`.
-  - \`gap\` says why the two cannot be compared. Tell them that a CPA has to figure it, and record their choice with \`taxpayerWasTold: true\`. When \`federal\` is null and \`gap\` is too, the comparison waits for the filing status or an answer in \`pendingFacts\`: get that first.`,
+  - The tool refuses a choice that gives up a larger deduction, and says what to tell them and how to record it if they still want it. The key comes back when an amount recorded later makes the other one larger.
+  - \`gap\` says why the two cannot be compared. Tell them that a CPA has to figure it, and record their choice. When \`federal\` is null and \`gap\` is too, the comparison waits for the filing status or an answer in \`pendingFacts\`: get that first.`,
 });

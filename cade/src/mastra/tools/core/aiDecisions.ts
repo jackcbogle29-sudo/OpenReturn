@@ -64,7 +64,7 @@ async function choiceGivesUp(
   const lost = givenUp(scenario, decision);
   if (!lost || taxpayerWasTold) return lost;
   throw new Error(
-    `Nothing was recorded. ${lost} Tell the user. If they still choose "${decision}", call again with taxpayerWasTold: true.${otherWay(scenario, lost)}`,
+    `Nothing was recorded. ${lost} Tell the user. If they still choose "${decision}", call again with taxpayerWasTold: true.${otherWay(scenario, decision)}`,
   );
 }
 

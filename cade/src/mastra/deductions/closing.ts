@@ -153,10 +153,14 @@ export function whyNotCompared(scenario: EvaluatedScenario): string {
   return "The comparison needs the return's income and filing status. They come from the return's conversation: the income documents and the filing status.";
 }
 
+/* California itemizes, and cannot when Schedule A, which it starts from, does not file. */
+const californiaLoses = (scenario: EvaluatedScenario, choice: Choice): boolean =>
+  itemizes(scenario.deductions.comparison?.ca) && !filesScheduleA(scenario, choice);
+
 /*
  * What a choice gives up on the amounts so far, in one sentence; undefined for
  * nothing. That is the larger federal deduction when it takes the smaller, and
- * California's itemized one when Schedule A, which it starts from, does not file.
+ * California's itemized one.
  */
 export function givenUp(scenario: EvaluatedScenario, choice: Choice): string | undefined {
   const { comparison, gap } = scenario.deductions;
@@ -168,18 +172,17 @@ export function givenUp(scenario: EvaluatedScenario, choice: Choice): string | u
     ...(federal[choice] < Math.max(federal.itemized, federal.standard)
       ? [amounts("federal", federal)]
       : []),
-    ...(ca && itemizes(ca) && !filesScheduleA(scenario, choice) ? [amounts("California", ca)] : []),
+    ...(ca && californiaLoses(scenario, choice) ? [amounts("California", ca)] : []),
   ];
   return lost.length > 0 ? `This gives up a larger deduction: ${lost.join("; ")}.` : undefined;
 }
 
 /* What can settle the choice instead: Schedule A for California's loss, or the answers a comparison waits for. */
-export function otherWay(scenario: EvaluatedScenario, lost: string): string {
-  if (lost.includes("California $")) {
-    return ` For California to itemize alone, record ${SCHEDULE_A_KEY} true first.`;
-  }
+export function otherWay(scenario: EvaluatedScenario, choice: Choice): string {
   const { comparison, gap } = scenario.deductions;
-  return comparison?.federal || gap ? "" : ` ${whyNotCompared(scenario)}`;
+  if (!comparison?.federal) return gap ? "" : ` ${whyNotCompared(scenario)}`;
+  if (!californiaLoses(scenario, choice)) return "";
+  return ` For California to itemize alone, record ${SCHEDULE_A_KEY} true first.`;
 }
 
 /*

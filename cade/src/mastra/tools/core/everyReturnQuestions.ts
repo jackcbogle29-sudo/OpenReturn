@@ -34,7 +34,7 @@ import { choiceStands, ITEMIZE_KEY, missingAmounts } from "../../deductions/clos
 import { countsTwice, TOTAL_KEY } from "./estimatedTaxFacts";
 
 /* False: no one is claimed. Cade's own fact, as deductions.life.<id> is: a person claimed has a dependent.<id>. */
-export const DEPENDENTS_CLAIMED_KEY = "dependents.claimed";
+const DEPENDENTS_CLAIMED_KEY = "dependents.claimed";
 
 interface Return {
   scenario: EvaluatedScenario;
