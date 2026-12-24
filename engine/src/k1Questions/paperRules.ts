@@ -108,6 +108,15 @@ const qbiPartsMissing = (k1: K1Case) =>
       trades(k1).some((trade) => trade[field] === undefined),
   );
 
+/* No statement is on file, or one with none of the amounts that it is for: a part of an answer took the place of the rest. */
+const statementMissing = ({ entity }: K1Case) =>
+  section199AStatementsOf(entity.k1).every(
+    (each) =>
+      each.qualifiedBusinessIncome === undefined &&
+      each.qualifiedPtpIncome === undefined &&
+      each.section199ADividends === undefined,
+  );
+
 const k3Attached = ({ entity }: K1Case) =>
   entity.k1.form !== "1041" && entity.k1.scheduleK3Attached === true;
 
@@ -168,8 +177,7 @@ export const PAPER_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofPaper(
     ["section199A"],
-    (k1) =>
-      has(k1, "section_199a_information") && section199AStatementsOf(k1.entity.k1).length === 0,
+    (k1) => has(k1, "section_199a_information") && statementMissing(k1),
     "The K-1 points to a section 199A (qualified business income) statement. Can you upload that page? If not, for each business on it: its name, the qualified business income or every income and deduction line, a section 1231 gain or loss apart, the W-2 wages, the property amount (UBIA), and whether it is marked as a specified service business.",
     { always: true },
   ),
