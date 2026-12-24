@@ -16,6 +16,7 @@ import type { EngineEvaluationSummary } from "../engine/engineClient";
 import type { DesktopKernel } from "../kernel/types";
 import { formatBytes, formatMoney, formatValuePreview, verdictMeta } from "./format";
 import { IconPlus } from "./Icons";
+import { YearOverYearSection } from "./YearOverYearSection";
 
 type LedgerTab = "facts" | "decisions" | "priorYear" | "questions" | "documents";
 
@@ -359,6 +360,7 @@ export function LedgerView(props: {
 
             {summary?.priorYear.hasPriorYearReturn ? (
               <>
+                <YearOverYearSection comparison={summary.yearOverYear} taxYear={filing.taxYear} />
                 <div>
                   <h4
                     className="mb-2.5 text-[12px] font-semibold tracking-wider uppercase"
