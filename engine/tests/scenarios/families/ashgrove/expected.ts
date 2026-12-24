@@ -95,6 +95,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-d.0.line.7_net_short_term_gain_loss": [
       -1205,
+      "tenforty",
       { cite: `${SCHEDULE_D}i::b02`, work: "line 1b alone" },
     ],
     "schedule-d.0.line.8b_gain_loss": [
@@ -107,10 +108,12 @@ export const expected: FamilyExpected = {
     ],
     "schedule-d.0.line.15_net_long_term_gain_loss": [
       12_733,
+      "tenforty",
       { cite: `${SCHEDULE_D}ii::b02`, work: "9,829 + 2,904" },
     ],
     "schedule-d.1.line.16_combined_gain_loss": [
       11_528,
+      "tenforty",
       { cite: `${SCHEDULE_D}iii::b01`, work: "-1,205 + 12,733" },
     ],
     /* Form 1040, to the tax. */
@@ -120,6 +123,7 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.1z": [
       354_553,
+      "tenforty",
       {
         cite: `${FORM_1040}1::b04`,
         work: "line 1a alone: the benefits of box 10 are not taxed (Form 2441 line 26)",
@@ -128,22 +132,51 @@ export const expected: FamilyExpected = {
     "form-1040.line.2b": [3979, { cite: `${INSTRUCTIONS}line-2b::b01`, work: "Schedule B line 4" }],
     "form-1040.line.3a": [7208, { cite: `${INSTRUCTIONS}line-3a::b01`, work: "box 1b: 7,208.31" }],
     "form-1040.line.3b": [9413, { cite: `${INSTRUCTIONS}line-3b::b01`, work: "box 1a: 9,412.66" }],
-    "form-1040.line.7a": [11_528, { cite: `${SCHEDULE_D}iii::b01`, work: "Schedule D line 16" }],
+    "form-1040.line.7a": [
+      11_528,
+      "taxcalc",
+      "tenforty",
+      { cite: `${SCHEDULE_D}iii::b01`, work: "Schedule D line 16" },
+    ],
     "form-1040.line.9": [
       379_473,
+      "taxcalc",
+      "tenforty",
       { cite: `${FORM_1040}1::b04`, work: "354,553 + 3,979 + 9,413 + 11,528" },
     ],
     "form-1040.line.11a": [
       379_473,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}1::b04`, work: "line 9; nothing to take off" },
     ],
-    "form-1040.line.11b": [379_473, { cite: `${FORM_1040}2::b01`, work: "line 11a" }],
+    "form-1040.line.11b": [
+      379_473,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 11a" },
+    ],
     "form-1040.line.12e": [
       31_500,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}2::b01`, work: "married filing jointly, both under 65: 31,500" },
     ],
-    "form-1040.line.14": [31_500, { cite: `${FORM_1040}2::b01`, work: "line 12e alone" }],
-    "form-1040.line.15": [347_973, { cite: `${FORM_1040}2::b01`, work: "379,473 - 31,500" }],
+    "form-1040.line.14": [
+      31_500,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
+    ],
+    "form-1040.line.15": [
+      347_973,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "379,473 - 31,500" },
+    ],
     /*
      * Qualified Dividends and Capital Gain Tax Worksheet: 4 = 7,208 + 11,528 = 18,736; 5 = 347,973
      * - 18,736 = 329,237; 9 = 0, as line 5 is over 96,700; 17 = 18,736, all of it under 600,050;
@@ -152,6 +185,9 @@ export const expected: FamilyExpected = {
      */
     "form-1040.line.16": [
       67_521,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: `${INSTRUCTIONS}qualified-dividends-and-capital-gain-tax-worksheet-line-16::b04`,
         work: "2,810 + 64,711 = 67,521, under 69,208; line 22 by the row over 206,700 to 394,600 of Section B",
@@ -159,6 +195,9 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.18": [
       67_521,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}2::b01`, work: "line 16; no Schedule 2 line 3" },
     ],
     /*
@@ -359,6 +398,14 @@ export const expected: FamilyExpected = {
       1000,
       { cite: `${FORM_2441}iii::b03`, work: "6,000 - 5,000" },
     ],
+    "form-2441.0.line.2_row_1_expenses": [
+      1810,
+      { cite: "irs-2441-inst-2025::sec::line-2::b03", work: "Linnea: 4,310 - 2,500 from the plan" },
+    ],
+    "form-2441.0.line.2_row_2_expenses": [
+      1440,
+      { cite: "irs-2441-inst-2025::sec::line-2::b03", work: "Tobias: 3,940 - 2,500 from the plan" },
+    ],
     "form-2441.1.line.30_line_2_col_d_total": [
       3250,
       {
@@ -391,18 +438,24 @@ export const expected: FamilyExpected = {
       200,
       { cite: `${FORM_2441}ii::b02`, work: "over 43,000: 1,000 x 0.20" },
     ],
-    "form-2441.0.line.9c_add_9a_9b": [200, { cite: `${FORM_2441}ii::b02`, work: "200 + 0" }],
+    "form-2441.0.line.9c_add_9a_9b": [
+      200,
+      "policyengine",
+      { cite: `${FORM_2441}ii::b02`, work: "200 + 0" },
+    ],
     "form-2441.0.line.10_tax_liability_limit": [
       67_103,
       { cite: "irs-2441-inst-2025::sec::line-10::b01", work: "67,521 - 418 of foreign tax credit" },
     ],
     "form-2441.0.line.11_dependent_care_credit": [
       200,
+      "taxcalc",
+      "policyengine",
       { cite: `${FORM_2441}ii::b02`, work: "the smaller of 200 and 67,103" },
     ],
     "schedule-3.0.line.1": [418, { cite: `${SCHEDULE_3}1`, work: "Form 1116 line 35" }],
-    "schedule-3.0.line.2": [200, { cite: `${SCHEDULE_3}1`, work: "Form 2441 line 11" }],
-    "schedule-3.0.line.8": [618, { cite: `${SCHEDULE_3}2`, work: "418 + 200" }],
+    "schedule-3.0.line.2": [200, "taxcalc", { cite: `${SCHEDULE_3}1`, work: "Form 2441 line 11" }],
+    "schedule-3.0.line.8": [618, "tenforty", { cite: `${SCHEDULE_3}2`, work: "418 + 200" }],
     /* Schedule 8812: Linnea is 9 and Tobias is 6. */
     "schedule-8812.0.line.1_form_1040_line_11a": [
       379_473,
@@ -430,6 +483,8 @@ export const expected: FamilyExpected = {
     ],
     "schedule-8812.0.line.12_credit_after_phaseout": [
       4400,
+      "taxcalc",
+      "policyengine",
       { cite: `${SCHEDULE_8812}2`, work: "4,400 - 0: 379,473 is under 400,000" },
     ],
     "schedule-8812.0.line.13_credit_limit_worksheet_a": [
@@ -438,12 +493,32 @@ export const expected: FamilyExpected = {
     ],
     "schedule-8812.0.line.14_child_tax_credit_and_other_dependents": [
       4400,
+      "taxcalc",
       { cite: `${SCHEDULE_8812}2`, work: "the smaller of 4,400 and 66,903" },
     ],
-    "form-1040.line.19": [4400, { cite: `${FORM_1040}2::b01`, work: "Schedule 8812 line 14" }],
-    "form-1040.line.20": [618, { cite: `${FORM_1040}2::b01`, work: "Schedule 3 line 8" }],
-    "form-1040.line.21": [5018, { cite: `${FORM_1040}2::b01`, work: "4,400 + 618" }],
-    "form-1040.line.22": [62_503, { cite: `${FORM_1040}2::b01`, work: "67,521 - 5,018" }],
+    "form-1040.line.19": [
+      4400,
+      "taxcalc",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule 8812 line 14" },
+    ],
+    "form-1040.line.20": [
+      618,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule 3 line 8" },
+    ],
+    "form-1040.line.21": [
+      5018,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "4,400 + 618" },
+    ],
+    "form-1040.line.22": [
+      62_503,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "67,521 - 5,018" },
+    ],
     /*
      * Form 8959: the wages of both are over $250,000, and her employer alone withheld the extra
      * 0.9%.
@@ -470,6 +545,8 @@ export const expected: FamilyExpected = {
     ],
     "form-8959.0.line.18_total_additional_medicare_tax": [
       1252,
+      "taxcalc",
+      "policyengine",
       { cite: `${FORM_8959}iv::b01`, work: "line 7 alone" },
     ],
     "form-8959.0.line.19_medicare_tax_withheld": [
@@ -518,25 +595,46 @@ export const expected: FamilyExpected = {
       24_920,
       { cite: `${FORM_8960}iii::b01`, work: "the smaller of 24,920 and 129,473" },
     ],
-    "form-8960.0.line.17": [947, { cite: `${FORM_8960}iii::b01`, work: "24,920 x 3.8% = 946.96" }],
+    "form-8960.0.line.17": [
+      947,
+      "taxcalc",
+      "policyengine",
+      { cite: `${FORM_8960}iii::b01`, work: "24,920 x 3.8% = 946.96" },
+    ],
     "schedule-2.0.line.11_additional_medicare_tax": [
       1252,
+      "taxcalc",
+      "policyengine",
       { cite: `${SCHEDULE_2}ii::b01`, work: "Form 8959 line 18" },
     ],
     "schedule-2.0.line.12_net_investment_income_tax": [
       947,
+      "taxcalc",
+      "policyengine",
       { cite: `${SCHEDULE_2}ii::b01`, work: "Form 8960 line 17" },
     ],
     "schedule-2.1.line.21_total_other_taxes": [
       2199,
+      "taxcalc",
+      "tenforty",
       {
         cite: `${SCHEDULE_2}ii-2::b02`,
         work: "1,252 + 947: no Schedule H, nobody worked at their house in 2025",
       },
     ],
     /* Form 1040, to the balance due. */
-    "form-1040.line.23": [2199, { cite: `${FORM_1040}2::b01`, work: "Schedule 2 line 21" }],
-    "form-1040.line.24": [64_702, { cite: `${FORM_1040}2::b02`, work: "62,503 + 2,199" }],
+    "form-1040.line.23": [
+      2199,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule 2 line 21" },
+    ],
+    "form-1040.line.24": [
+      64_702,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "62,503 + 2,199" },
+    ],
     "form-1040.line.25a": [
       63_813,
       {
@@ -548,10 +646,19 @@ export const expected: FamilyExpected = {
       329,
       { cite: `${INSTRUCTIONS}line-25c-other-forms::b01`, work: "Form 8959 line 24" },
     ],
-    "form-1040.line.25d": [64_142, { cite: `${FORM_1040}2::b02`, work: "63,813 + 329" }],
-    "form-1040.line.33": [64_142, { cite: `${FORM_1040}2::b02`, work: "line 25d alone" }],
+    "form-1040.line.25d": [
+      64_142,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "63,813 + 329" },
+    ],
+    "form-1040.line.33": [
+      64_142,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "line 25d alone" },
+    ],
     "form-1040.line.37": [
       560,
+      "tenforty",
       {
         cite: `${FORM_1040}2::b03`,
         work: "64,702 - 64,142: under $1,000, so no penalty for paying late",
@@ -582,14 +689,12 @@ export const expected: FamilyExpected = {
     ],
   },
   /*
-   * Form 1116 line 19 has no rule for rounding: 7,304 / 347,973 is 0.0209901, and line 21 is 1,417 or,
-   * with four places, 1,418. The credit is 418 either way. Form 2441 line 2: no text says whose care
-   * the $5,000 paid for, so only the sum of the two children is certain (line 30).
+   * Form 1116 line 19 has no rule for rounding: 7,304 / 347,973 is 0.0209901, and line 21 is
+   * 1,417 or, with four decimal places, 1,418. The credit is 418 either way.
    */
   notConfirmed: [
-    ...["19_foreign_income_ratio", "21_maximum_amount_of_credit", "23_add_lines_21_22"].map(
-      (line) => `form-1116.1.line.${line}`,
-    ),
-    ...["form-2441.0.line.2_row_1_expenses", "form-2441.0.line.2_row_2_expenses"],
-  ],
+    "19_foreign_income_ratio",
+    "21_maximum_amount_of_credit",
+    "23_add_lines_21_22",
+  ].map((line) => `form-1116.1.line.${line}`),
 };
