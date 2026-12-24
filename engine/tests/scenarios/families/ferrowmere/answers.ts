@@ -32,8 +32,11 @@ export const answers: FactDraft[] = [
   ["health_coverage", "health_coverage.full_year_mec", true],
   ["use_tax", "use_tax.owed_amount", 0],
   ["medical", "medical.expenses_total", 612.4],
-  /* The seller's share of the county's 2025 bill, January 1 to July 17. */
-  ["state_local_tax", "state_local_tax.real_estate", 2871.36],
+  /*
+   * The seller's share of the county's 2025 bill, January 1 to July 17. The lines of Schedule A
+   * add to the same whole dollars with these cents and without them.
+   */
+  ["state_local_tax", "state_local_tax.real_estate", 2870.64],
   ["state_local_tax", "state_local_tax.personal_property", 0],
   /* No tax was due to any state for 2024, and none was paid ahead. */
   ["state_local_tax", "state_local_tax.estimated_payments", 0],
