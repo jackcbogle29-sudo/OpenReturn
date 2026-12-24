@@ -84,6 +84,7 @@ const dependentFacts = (family: Family): FactDraft[] =>
 function usualDecisions(family: Family): Record<string, unknown> {
   const inCalifornia = inYear(family.address, "thisYear").state === "CA";
   const noUseTax = family.answers.some(([, key, value]) => key === USE_TAX && value === 0);
+  const itemizes = family.decisions?.["decisions.itemize_vs_standard"] === "itemized";
   return {
     "decisions.scope.must_file_federal": true,
     "decisions.scope.filing_status": inYear(family.filingStatus, "thisYear"),
@@ -93,6 +94,8 @@ function usualDecisions(family: Family): Record<string, unknown> {
     "decisions.scope.has_foreign_trust": false,
     "decisions.scope.must_file_8997": false,
     "decisions.itemize_vs_standard": "standard",
+    /* With Schedule A decided too, the return asks again when the choice above goes missing. */
+    ...(itemizes && { "decisions.scope.must_file_schedule_a": true }),
     "decisions.refund.refund_full_overpayment_federal": true,
     "decisions.scope.must_file_ca_540": inCalifornia,
     "decisions.scope.ca_residency": inCalifornia ? "full_year" : "non_resident",
