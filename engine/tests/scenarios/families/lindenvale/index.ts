@@ -247,11 +247,12 @@ export const lindenvale = defineFamily(
         line11: 126_319,
         line12: 19_506,
         line15: 106_813,
-        line16: 17_683,
-        line22: 17_683,
-        line24: 17_683,
+        /* Tax Table on 94,363: 15,816; 15% of 12,450 is 1,867.50. */
+        line16: 17_684,
+        line22: 17_684,
+        line24: 17_684,
         line25d: 17_814,
-        line34: 131,
+        line34: 130,
       },
       /*
        * Line 5a: the $8,393.84 withheld and $1,327.83 of California disability insurance. With the
