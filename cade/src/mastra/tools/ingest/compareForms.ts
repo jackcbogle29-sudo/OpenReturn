@@ -22,6 +22,10 @@ export const isTakenBack = (value: unknown): boolean => value === null || isRepl
 export const isMarkedCorrected = (value: unknown): boolean =>
   isObject(value) && Boolean(value.corrected || value.amendedK1);
 
+/* The call says whose form it is, on a joint return. */
+export const saysWhose = (forms: ReadonlyArray<{ value: unknown }>): boolean =>
+  forms.some(({ value }) => isObject(value) && value.owner !== undefined);
+
 /* By path: "employee.ssn", "donee.name". */
 const COMPANY_NUMBER = /(^|\.)(payer|filer|employer|entity)?(tin|ein)$/i;
 const COMPANY_NAME = /(^|\.)(payer|filer|employer|entity|lender|broker|vendor|issuer)?name$/i;

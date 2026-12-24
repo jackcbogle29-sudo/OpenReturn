@@ -250,7 +250,8 @@ export function realEstateSaleRecord(
   }
   const facts = newestFacts(rows);
   const sales = salesOnReturn(facts);
-  const saleId = saleIdOf(input, sales);
+  /* The rows are the newest first, so a sale's last answers come before the ones they replaced. */
+  const saleId = saleIdOf(input, sales, salesOnReturn(rows));
   const ofThisSale = sales.filter((sale) => sale.saleId === saleId);
   checkProperty(input, facts);
   const record = saleFacts(input, saleId, formsOf(input, facts));

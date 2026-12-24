@@ -152,6 +152,15 @@ describe("ingest-1099-s with a form on file", () => {
     expect(written()).toMatchObject([{ key: factKey, value: { owner: "spouse" } }]);
   });
 
+  it("names the other spouse's form first, when the first one was read as the couple's", async () => {
+    const half = { ...LAKESHORE, transferor: "spouse" } as const;
+    await expect(ingest(half)).rejects.toThrow(
+      /\nIf each spouse got a form, and the one on file is the other spouse's, this is another form: call again with anotherForm: 2\.\nIf this is one of these read again/,
+    );
+    expect(written()).toEqual([]);
+    expect((await ingest({ ...half, anotherForm: 2 })).factKey).toBe(`${KEY}-2`);
+  });
+
   it("records the form of another property that prints no other address on its own key", async () => {
     const other = { ...LAKESHORE, box2: 90_000, anotherForm: 2 };
     const { factKey } = await ingest(other);
@@ -199,6 +208,18 @@ describe("ingest-1099-s with a form on file", () => {
     );
     await ingest({ ...LAKESHORE, anotherForm: 2 });
     expect(written(2)).toMatchObject([{ key: `${KEY}-2`, value: { box2: LAKESHORE.box2 } }]);
+  });
+
+  it("leaves the sale of a form that a corrected copy does not change", async () => {
+    const sale = row("capital_gains", makeRealEstateSaleFactKey("lake-house"), {
+      form1099SKey: KEY,
+    });
+    for (const mark of [{}, { corrected: true }]) {
+      onFile(first, sale);
+      const again = await ingest({ ...LAKESHORE, ...mark, corrects: KEY });
+      expect(again.salesTakenBack).toEqual([]);
+      expect(written(2).map(({ key }) => key)).toEqual([KEY]);
+    }
   });
 
   it("takes back every sale recorded on the first copy: a rental's holds its price", async () => {

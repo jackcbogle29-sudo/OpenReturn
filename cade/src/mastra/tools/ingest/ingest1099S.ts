@@ -111,6 +111,11 @@ function refuseAnotherYear(
   );
 }
 
+/* A form marked CORRECTED can have every box of the first copy: its sale stays. */
+const isUnchanged = (first: Form1099SFactValue | undefined, { value }: FactInput) =>
+  first !== undefined &&
+  isSame({ ...first, corrected: undefined }, { ...(value as object), corrected: undefined });
+
 /* A copy that was first read as one more form of the same seller: the corrected form is it. */
 const copiesOf = ({ key, value }: FactInput, facts: readonly TaxFactRow[]) =>
   [...getForm1099SFacts(facts)]
@@ -130,7 +135,7 @@ export const ingest1099S = createTool({
     salesTakenBack: z
       .array(z.string())
       .describe(
-        "A corrected copy: the sales that were recorded on the first copy, now off the return. Record each one again with this factKey",
+        "A corrected copy with another box: the sales that were recorded on the first copy, now off the return. Record each one again, under the same saleId, with this factKey",
       ),
     ...noteField,
   }),
@@ -149,11 +154,15 @@ export const ingest1099S = createTool({
         facts: [{ category: CATEGORY, key, value }],
         keyOf: (id) => makeForm1099SFactKey(filerSlugOf(input), id),
         isForm: isForm1099SFactKey,
+        eachSpouse: true,
         alongside: async ([placed]) => {
           if (corrects === undefined) return [];
           const facts = await onFile();
           const copies = copiesOf(placed, facts);
-          const sales = [corrects, ...copies.map((copy) => copy.key)].flatMap((form) =>
+          const changed = isUnchanged(getForm1099SFacts(facts).get(corrects), placed)
+            ? []
+            : [corrects];
+          const sales = [...changed, ...copies.map((copy) => copy.key)].flatMap((form) =>
             salesOn(form, facts),
           );
           salesTakenBack = saleIdsOf(sales);

@@ -9,6 +9,7 @@ import {
   isOneCompany,
   isSame,
   isTakenBack,
+  saysWhose,
   type Fields,
 } from "./compareForms";
 import { howToAdd, questionAbout, questionAboutTakenBack, whatDiffers } from "./formQuestions";
@@ -56,6 +57,8 @@ export interface IngestedDocument {
   onlyOne?: string;
   /* True when a company sends one person one such form: any other one from it is asked about. */
   isOneOfAKind?: boolean;
+  /* True when each spouse can have a form with the same amounts: one that says whose it is can be next to one that does not. */
+  eachSpouse?: boolean;
   /* True when each fact is a form of its own: the bonds of one Form 1099-OID. */
   eachIsAForm?: boolean;
   /* One fact for each row of the document (savings bonds): a correction replaces them all. */
@@ -296,7 +299,12 @@ function placeForm(found: Search): Place {
     : pick(ofCompany, (row, fact) =>
         valuesOf(row).some((value) => !areTwo(value, fact.value, hasOneId(row, fact))),
       );
-  const again = readAgain(found, maybeSame.flat());
+  const ownerIsOpen = ({ value }: TaxFactRow) =>
+    document.eachSpouse === true && saysWhose(given) && !saysWhose([{ value }]);
+  const again = readAgain(
+    found,
+    maybeSame.flat().filter((row) => !ownerIsOpen(row)),
+  );
   /* With another form under its own id, it can be a correction that made the two alike. */
   if (again && (again.some(isOwn) || !maybeSame.flat().some(isOwn)))
     return { kind: "again", facts: again };

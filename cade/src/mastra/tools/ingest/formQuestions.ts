@@ -1,5 +1,12 @@
 import type { TaxFactRow } from "@openreturn/engine/facts";
-import { amountsIn, differences, isMarkedCorrected, isObject, isSame } from "./compareForms";
+import {
+  amountsIn,
+  differences,
+  isMarkedCorrected,
+  isObject,
+  isSame,
+  saysWhose,
+} from "./compareForms";
 import { IngestQuestion, ownNumber, type FactInput } from "./ingestShared";
 import type { IngestedDocument, Search } from "./placeDocument";
 
@@ -98,7 +105,12 @@ export function questionAbout(found: Search, number: number, doubts: Doubt[]): I
   const isOriginal =
     !given.some((fact) => isMarkedCorrected(fact.value)) &&
     rows.some((row) => keys.includes(row.key) && isMarkedCorrected(row.value));
+  const eachSpouse =
+    document.eachSpouse && saysWhose(given)
+      ? "If each spouse got a form, and the one on file is the other spouse's, this is another form"
+      : undefined;
   const hints = [
+    eachSpouse && `${eachSpouse}.`,
     `Leave it out if it is the same paper${isOriginal ? ", or the one that a corrected form replaced" : ""}.`,
     changes?.alone?.question ??
       (changes && "Where this one shows nothing, the form that it corrects stays as it is."),
@@ -118,6 +130,7 @@ export function questionAbout(found: Search, number: number, doubts: Doubt[]): I
         ({ key, source, looks: looksLike, differs }) =>
           `- ${key} (${source}; ${looksLike}). Different: ${differs.join(", ") || "nothing"}.`,
       ),
+      ...(eachSpouse ? [`${eachSpouse}: call again with anotherForm: ${number}.`] : []),
       `If this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${keys[0]}". ${howToAdd(document, number, "")} If you cannot tell, ask the user.`,
     ].join("\n"),
     `This form (${looks}) is like ${list.length === 1 ? "one" : list.length} on the return: ${[`${list.join("; ")}.`, ...hints].join(" ")}`,

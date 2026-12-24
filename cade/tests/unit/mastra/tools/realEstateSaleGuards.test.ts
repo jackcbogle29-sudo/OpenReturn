@@ -13,7 +13,10 @@ import {
   realEstateSaleInput,
   type RealEstateSaleInput,
 } from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
-import { realEstateSaleRecord } from "../../../../src/mastra/tools/entities/recordRealEstateSale";
+import {
+  realEstateSaleRecord,
+  type SaleRecord,
+} from "../../../../src/mastra/tools/entities/recordRealEstateSale";
 import { takeBackRows } from "../../../../src/mastra/tools/entities/takeBackRealEstateSale";
 import {
   BUILDING_KEY,
@@ -290,6 +293,36 @@ describe("which sale it is", () => {
     expect(realEstateSaleRecord(second, recorded).factKeys).toEqual([
       makeRealEstateSaleFactKey(saleIdOfForm(otherKey)),
     ]);
+  });
+});
+
+describe("a sale that a corrected form took back", () => {
+  const taken = (sale: SaleRecord) =>
+    sale.rows.map(({ category, key }) => row(category, key, { replacedBy: "nothing" }));
+  const saleId = "88-alder-ct";
+  const { form1099SKey: _key, ...other } = LAND;
+
+  it("is recorded again under its id, next to another sale with no form", () => {
+    const first = realEstateSaleRecord({ ...LAND, saleId }, [form()]);
+    const second = realEstateSaleRecord(
+      {
+        ...other,
+        description: "Lot 3, Heron Loop",
+        dateSold: "2025-09-01",
+        sellersPrice: 90_000,
+        startingBasis: 80_000,
+        sellingExpenses: [],
+        differentProperty: true,
+      },
+      after(first, [form()]),
+    );
+    const rows = after(second, after(first, [form()]));
+    /* The newest row comes first. */
+    const corrected = [...taken(first), ...rows];
+    expect(realEstateSaleRecord({ ...LAND, saleId }, corrected).saleId).toBe(saleId);
+    expect(() =>
+      realEstateSaleRecord({ ...LAND, saleId, description: "9 Elm Street" }, corrected),
+    ).toThrow(/is recorded as the sale of 88 Alder Ct/);
   });
 });
 

@@ -172,14 +172,21 @@ function refuseSecondRecord(call: SaleCall, id: string, recorded: readonly SaleO
 /*
  * The id of the sale a call is about. A call never lands on a recorded sale
  * unless it passes that sale's id, and then only with that sale's address: the
- * property next to it can be told with the id of the form that both share.
+ * property next to it can be told with the id of the form that both share. `earlier`:
+ * the sales as they were recorded before, so one that a corrected form took back is
+ * recorded again under its id.
  */
-export function saleIdOf(call: SaleCall, recorded: readonly SaleOnReturn[]): string {
+export function saleIdOf(
+  call: SaleCall,
+  recorded: readonly SaleOnReturn[],
+  earlier: readonly SaleOnReturn[] = [],
+): string {
   const { form1099SKey, description, differentProperty } = call;
   const given = givenSaleId(call.saleId ?? "");
   if (given === "" && differentProperty === true) return idOfDifferentProperty(call, recorded);
   const id = given || (form1099SKey ? saleIdOfForm(form1099SKey) : streetOf(description));
-  const named = given === "" ? undefined : recorded.find(({ saleId }) => saleId === given);
+  const named =
+    given === "" ? undefined : [...recorded, ...earlier].find(({ saleId }) => saleId === given);
   if (named === undefined) {
     if (differentProperty !== true) refuseSecondRecord(call, id, recorded);
     return id;
