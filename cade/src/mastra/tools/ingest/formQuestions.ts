@@ -60,9 +60,18 @@ interface RecordedForm {
   differs: string[];
 }
 
-/* Each recorded form in doubt once, the one that differs least first. */
-function recordedForms({ whose }: IngestedDocument, doubts: Doubt[]): RecordedForm[] {
-  const sorted = [...doubts].sort((one, other) => one.differs.length - other.differs.length);
+/*
+ * Each recorded form in doubt once, the one that differs least first. A bond's id
+ * is its CUSIP, so the one under an entry's own key comes before another with its amounts.
+ */
+function recordedForms({ document, given }: Search, doubts: Doubt[]): RecordedForm[] {
+  const { eachIsAForm, whose } = document;
+  const isOwn = ({ form }: Doubt) =>
+    eachIsAForm === true && given.some((fact) => fact.key === form[0].key);
+  const sorted = [...doubts].sort(
+    (one, other) =>
+      Number(isOwn(other)) - Number(isOwn(one)) || one.differs.length - other.differs.length,
+  );
   const keys = sorted.map(({ form }) => form[0].key);
   return sorted
     .filter((_, index) => keys.indexOf(keys[index]) === index)
@@ -80,14 +89,11 @@ function recordedForms({ whose }: IngestedDocument, doubts: Doubt[]): RecordedFo
 }
 
 /* Is it one of these forms, or does it correct one? */
-export function questionAbout(
-  { document, given, rows }: Search,
-  number: number,
-  doubts: Doubt[],
-): IngestQuestion {
+export function questionAbout(found: Search, number: number, doubts: Doubt[]): IngestQuestion {
+  const { document, given, rows } = found;
   const { changes, eachIsAForm, name, onlyOne } = document;
   const looks = looksOf(given.map((fact) => fact.value));
-  const recorded = recordedForms(document, doubts);
+  const recorded = recordedForms(found, doubts);
   const keys = recorded.map(({ key }) => key);
   const isOriginal =
     !given.some((fact) => isMarkedCorrected(fact.value)) &&

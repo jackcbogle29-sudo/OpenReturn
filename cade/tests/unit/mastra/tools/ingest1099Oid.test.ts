@@ -122,11 +122,19 @@ describe("ingest-1099-oid", () => {
     expect((await run(ingest1099Oid, small)).factKeys).toEqual([key("00077ald1-4")]);
     // One lot of two, alone: read again, or the first one corrected to the same amount.
     await expect(ingest(lot, { description: "Zero 2030", box1: 90 })).rejects.toThrow(
-      /00077ald1-2 .*Different: nothing\..*00077ald1 .*Different: box1\./s,
+      /00077ald1 .*Different: box1\..*00077ald1-2 .*Different: nothing\./s,
     );
     const { note } = await correct(key("00077ald1"), ...changed);
     expect(note).toMatch(/00077ald1\. Different: box1\./);
     expect(note).toMatch(/Also .*3-year-cd-2027\. Different: box1\./);
+  });
+
+  it("a correction names its own bond, not another one that has its new amounts", async () => {
+    const zero = { description: "Zero 2030", cusip: "00066ZER3" };
+    await ingest(NOTE, { ...zero, box1: 90, box4: 9 });
+    const { box1, box2 } = NOTE;
+    const corrected = { corrected: true, bonds: [{ ...zero, box1, box2 }] };
+    await expect(run(ingest1099Oid, corrected)).rejects.toThrow(/corrects: "\S+\.00066zer3"/);
   });
 
   it("names the account's other bonds, and one passed again with 0 is taken back", async () => {
