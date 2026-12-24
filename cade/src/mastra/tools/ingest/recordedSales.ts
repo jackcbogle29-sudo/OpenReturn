@@ -18,7 +18,7 @@ import {
 import { listDecisions } from "../../db/aiDecisions";
 import type { Scope } from "../../db/appDb";
 import { listFacts } from "../../db/taxFacts";
-import { dayOf, IngestQuestion, slugify } from "./ingestShared";
+import { dayOf, IngestQuestion, ownNumber, slugify } from "./ingestShared";
 
 /* A sale of the call. Its trade holds the base id until it gets one no other sale has. */
 export interface Sale {
@@ -196,6 +196,12 @@ interface AlikeSale {
   corrects?: RecordedSale;
 }
 
+/* The sales then match none on the return: an account has the same ones only once. */
+const anotherAccount = (slug: string) => ({
+  label: "It is another account",
+  input: { additionalLots: true, accountSlug: `${slug}-${ownNumber()}` },
+});
+
 function questionAbout(
   sales: Sale[],
   alike: AlikeSale[],
@@ -231,7 +237,7 @@ function questionAbout(
               input: lots,
             },
           ]),
-      { label: "It is another account", input: { ...lots, accountSlug: `${slug}-2` } },
+      anotherAccount(slug),
     ],
   );
 }
@@ -284,13 +290,16 @@ export function matchSales(
 }
 
 /*
- * Two readings of one statement can give its account two slugs. A sale to add
- * that looks like one of another account (isAlike) is most likely that sale:
- * two accounts seldom sell alike.
+ * Two readings of one statement can give its account two slugs. A sale that
+ * this account has none like, and another account has (isAlike), is most likely
+ * that one: two accounts seldom sell alike.
  */
 export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
-  const others = onReturn.filter((each) => slugify(each.accountSlug) !== slugify(slug));
+  const isInAccount = (each: SaleOnReturn) => slugify(each.accountSlug) === slugify(slug);
+  const own = onReturn.filter(isInAccount);
+  const others = onReturn.filter((each) => !isInAccount(each));
   const found = sales.flatMap((sale) => {
+    if (sale.correctsTradeId !== undefined || own.some((each) => isAlike(each, sale))) return [];
     const same = others.find((each) => isAlike(each, sale));
     if (same === undefined) return [];
     const { description, dateSold } = sale.trade;
@@ -309,7 +318,7 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
     `Another account on the return has sales like ${found.length} of these ${sales.length} (${namesOf(found.map(({ sale }) => sale))}).`,
     [
       { label: "It is the same account", input: { accountSlug: found[0].accountSlug } },
-      { label: "It is another account", input: { additionalLots: true } },
+      anotherAccount(slug),
     ],
   );
 }

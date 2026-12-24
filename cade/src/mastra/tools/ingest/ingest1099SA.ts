@@ -8,7 +8,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
-import { correctsField, noteField, otherSpouse, recordDocument } from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /*
  * "Paid qualified medical expenses" is a verbal fact (hsa.distributions_all_qualified).
@@ -106,7 +106,6 @@ export const ingest1099SA = createTool({
       facts: [{ category: "hsa", key, value }],
       keyOf,
       isForm: isHsaDistributionFactKey,
-      otherSpousesKey: keyOf(distributionIdOf({ ...input, owner: otherSpouse(input.owner) })),
     });
     return { factKey, note };
   },

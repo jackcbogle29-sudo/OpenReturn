@@ -138,6 +138,7 @@ export const ingestSavingsBondRecord = createTool({
       facts,
       keyOf: makeSavingsBondCashedFactKey,
       isForm: isSavingsBondCashedFactKey,
+      isRecord: true,
     });
     return { factKeys, note };
   },

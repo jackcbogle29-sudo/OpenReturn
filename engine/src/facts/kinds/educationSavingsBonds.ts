@@ -97,10 +97,11 @@ export function isSavingsBondExpenseFactKey(key: string): boolean {
   return isOneSlugUnder(key, EXPENSE_KEY_START);
 }
 
-/* Every bond cashed, in the order the facts arrive. */
+/* Every bond cashed, in the order the facts arrive. null: a corrected record no longer lists the bond. */
 export function getSavingsBondCashedFacts(facts: ReadonlyArray<FactRow>): SavingsBondCashedFact[] {
   return facts
     .filter((fact) => fact.category === EDUCATION_CATEGORY && isSavingsBondCashedFactKey(fact.key))
+    .filter((fact) => fact.value !== null)
     .map((fact) => ({ key: fact.key, value: fact.value as SavingsBondCashedFactValue }));
 }
 
