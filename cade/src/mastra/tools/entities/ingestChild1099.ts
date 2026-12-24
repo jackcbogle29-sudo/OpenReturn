@@ -292,7 +292,7 @@ export const recordChildInvestmentAnswers = createTool({
       .number()
       .optional()
       .describe(
-        "The part of the child's tax-exempt interest that California taxes: interest on another state's bonds, and a fund's exempt-interest dividends (box 12) whole, unless its statement says that at least 50% of its assets are in California and tax-exempt U.S. obligations",
+        "The part of the child's tax-exempt interest that California taxes: interest on another state's bonds, and a fund's exempt-interest dividends (box 12) whole, unless its statement says that at least 50% of its assets are in California and tax-exempt U.S. obligations: then only the part from other states' bonds",
       ),
     notElectedOnForm8814: z
       .boolean()
