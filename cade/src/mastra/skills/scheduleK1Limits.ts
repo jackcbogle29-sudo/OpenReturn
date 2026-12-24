@@ -40,6 +40,10 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "You can deduct the loss on these units only up to what the partnership earned you this year. A CPA must split it.",
   },
   {
+    item: "A part of the stock of an S corporation that the owner does not work in, sold at a loss, when there is not enough other passive income to cover it",
+    say: "You can deduct the loss on these shares only up to what your investments like this one earned this year. A CPA must split it.",
+  },
+  {
     item: "A partnership interest sold through a broker, when the owner's share of its debts is more than the basis",
     say: "The gain on this sale is more than the price on your Form 1099-B. A CPA must figure it.",
   },

@@ -683,6 +683,17 @@ Each question has its source and the default the code uses now.
     in another, overall loss: the allowed part goes on Form 8949 with "PAL" in column
     (a) (irs-8582-inst-2025::sec::how-to-report-allowed-losses::b05). Not modeled: a gap.
     Form 1040 line 7a still shows the whole loss while AGI is blank.
-64. **A gain on an interest with nothing in boxes 1 to 3** is asked about only while the
-    return has, or may have, a loss on Form 8582 (`soldActivity`). Without one the
-    answer changes no line.
+64. **A sale of an interest with nothing in boxes 1 to 3** is asked about (`soldActivity`)
+    while the answer changes a line: the return has, or may have, a loss on Form 8582, or
+    California alone has one (FTB 3801), or Form 8960 files. The gain of a business that
+    the owner works in is out of net investment income (usc-26-2025::sec::s1411::c-4), so
+    after "a business" the participation question follows, and then line 5c's. A publicly
+    traded partnership with nothing in these boxes is not asked: it is taken as an
+    investment.
+65. **A loss on a part of the stock** of an S corporation that the owner does not work in
+    is in the activity's net loss
+    (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01). With
+    enough passive income it counts in full. Else a part is held back and would come off
+    Form 8949, as in item 63: a gap. Schedule D still shows the whole loss while AGI is
+    blank. FTB 3801 has the gap whenever the corporation's own activity is a loss for
+    California: the engine does not know there what the form will allow.

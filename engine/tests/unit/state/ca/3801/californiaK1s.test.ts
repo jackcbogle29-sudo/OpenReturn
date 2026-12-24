@@ -202,6 +202,27 @@ describe("publicly traded partnerships, each alone", () => {
   });
 });
 
+/*
+ * Units in two accounts, one account sold. Federal: -1,500 - 6,000 + 14,000 - 200 is a net
+ * gain, so every loss counts. California: -1,000 - 10,000 + 10,000 - 200 is a loss with
+ * units left, so the losses count up to California's own gain of 10,000, not the federal one.
+ */
+it("a publicly traded partnership's sale counts in its pool with California's gain", () => {
+  const header = { publiclyTraded: true };
+  const run = withK1s({
+    UnitsA: {
+      boxes: box1(-1_500),
+      adjustment: 500,
+      carried: 10_000,
+      header,
+      holding: { carriedLosses: { passive: 6_000 } },
+      sold: { gain: 14_000, basis: 88_500, californiaBasis: 92_500 },
+    },
+    UnitsB: { boxes: box1(-200), header },
+  });
+  expect(agis(run)).toEqual([FEDERAL + 6_300, CALIFORNIA]);
+});
+
 const CARRIED = makeCaPassiveCarryoverKey(makePartnershipK1FactKey("Income"));
 
 describe("what the form asks for", () => {

@@ -199,3 +199,19 @@ describe("the units of one account sold at a loss", () => {
     expect(run.agi).toBe(397150);
   });
 });
+
+/* Its losses are on no row of Form 8582, so nobody can say which row a held-back one was on. */
+describe("a loss of earlier years told as one number, with nothing in boxes 1 to 3", () => {
+  const interest = [{ box: "5", amount: 20 }];
+  const carriedLosses = { passive: 6000 };
+
+  it("is released by the sale, and held back without one", () => {
+    // 20 + 9,000 - 6,000.
+    const sold = evaluate(account("first", interest, { sale: 9000, carriedLosses }));
+    expect(sold.pending.pendingFacts).toEqual([]);
+    expect(sold.agi).toBe(403020);
+    const held = evaluate(account("first", interest, { carriedLosses, capitalContributions: 0 }));
+    expect(held.pending.pendingFacts).toEqual([]);
+    expect(held.agi).toBe(400020);
+  });
+});

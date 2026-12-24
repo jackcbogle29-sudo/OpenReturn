@@ -386,9 +386,13 @@ item 15).
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
 
-- **A gain on an interest whose K-1 has nothing in boxes 1 to 3** is from an
-  activity that no box names: while the return has a passive loss the holding's
-  `soldActivity` is asked, and a passive one is a row with the gain in column (a).
+- **A sale of an interest whose K-1 has nothing in boxes 1 to 3** is of an
+  activity that no box names: the holding's `soldActivity` is asked while the return
+  has a passive loss, the federal or California's own, or Form 8960 files (QUESTIONS.md
+  item 64). A gain of a passive one is a row with the gain in column (a).
+- **A part of the stock sold** is in the activity's row like the sale of all of it
+  (`disposal.ts` saleGainOf), but releases nothing: a gain frees passive losses, and a
+  loss that Form 8582 holds back is a gap (item 65).
 
 - **A trust's boxes 6 to 8** are not on the form: income there frees no passive
   loss and counts on line 6 (decision passThrough-8); a loss there is a gap.

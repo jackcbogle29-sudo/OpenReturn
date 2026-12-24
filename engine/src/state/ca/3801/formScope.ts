@@ -81,9 +81,9 @@ const K1_WITHOUT_3801_GAP =
  * The return's K-1s (californiaK1s.ts). A nonresident's form is a gap whatever a
  * K-1 has, so nothing is asked for it.
  */
-function k1Scope(inputs: ResolverInputs, joint: boolean): CaliforniaK1s {
+function k1Scope(inputs: ResolverInputs, joint: boolean, rentalLoss: boolean): CaliforniaK1s {
   const entities = passThroughEntitiesOnReturn(inputs.facts, joint).entities;
-  const k1s = californiaK1s(inputs.facts, entities, limitContextOf(inputs));
+  const k1s = californiaK1s(inputs.facts, entities, limitContextOf(inputs), rentalLoss);
   if (inputs.decisionByKey.get(MUST_FILE_540NR_KEY) !== true) return k1s;
   const withoutForm = { ...k1s.withoutForm, waitingKeys: [] };
   return { ...k1s, waitingKeys: [], openKeys: [], withoutForm };
@@ -168,7 +168,8 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
       lateOwnerGaps: lateOwnerGaps(inputs.facts),
     }),
   );
-  const k1 = k1Scope(inputs, joint);
+  const rentalLoss = outcomes.some((outcome) => outcome.producesLoss === true);
+  const k1 = k1Scope(inputs, joint, rentalLoss);
   const passiveBusinesses = businessesOnReturn(inputs.facts, joint).businesses.filter(
     (business) => business.value.materiallyParticipated === false,
   );

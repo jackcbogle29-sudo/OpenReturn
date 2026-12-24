@@ -20,8 +20,26 @@
  *   transferee (usc-26-2025::sec::s1366::d-2, ::a-6-ii).
  */
 
-import type { K1PartialDisposal, StockBasisAdjustments } from "../../facts/index.js";
+import type {
+  K1HoldingFactValue,
+  K1PartialDisposal,
+  StockBasisAdjustments,
+} from "../../facts/index.js";
+import { roundDollars } from "../../money.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
+
+/*
+ * The gain (a loss below 0) on the sale of the interest, for the passive activity rules;
+ * 0 with no sale. It is a gain or loss of the entity's activities
+ * (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and so is that on a part of the stock:
+ * "Gains and losses from the disposition of less than an entire interest in an activity
+ * are treated as part of the net income or net loss from the activity for the current
+ * year" (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01).
+ */
+export function saleGainOf(holding: K1HoldingFactValue | undefined): number {
+  const sold = holding?.disposedOfEntirely === true || holding?.partialDisposal !== undefined;
+  return sold ? roundDollars(holding.gainOnDisposition ?? 0) : 0;
+}
 
 /*
  * A shareholder who disposed of stock checks column (e) and attaches the basis

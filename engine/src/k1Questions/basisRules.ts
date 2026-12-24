@@ -122,7 +122,7 @@ const activityCount = (k1: K1Case) =>
 function splitMissing(k1: K1Case): boolean {
   const { passive = 0, passiveByItem } = k1.holding.carriedLosses ?? {};
   if (passive <= 0) return false;
-  if (passiveByItem === undefined) return activityCount(k1) !== 1;
+  if (passiveByItem === undefined) return activityCount(k1) !== 1 && !isPubliclyTraded(k1.entity);
   return roundDollars(sum(...Object.values(passiveByItem))) !== roundDollars(passive);
 }
 

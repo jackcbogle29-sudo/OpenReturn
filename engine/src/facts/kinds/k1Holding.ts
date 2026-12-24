@@ -347,10 +347,12 @@ export interface K1HoldingFactValue {
    */
   gainOnDisposition?: number;
   /*
-   * What the entity did, for an interest sold at a gain whose K-1 has nothing in
-   * boxes 1 to 3 this year: the gain is from its business, its rentals or its
-   * investments (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and only the first two can
-   * be passive. Asked while the return has a passive loss, which passive income frees.
+   * What the entity did, for an interest or a part of the stock that was sold and whose
+   * K-1 has nothing in boxes 1 to 3 this year: the gain is from its business, its rentals
+   * or its investments (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). Only the first two can be
+   * passive, and only the first can be free of the tax on net investment income
+   * (usc-26-2025::sec::s1411::c-4). Asked while the return has a passive loss, the
+   * federal or California's own, or Form 8960 files.
    */
   soldActivity?: (typeof K1_SOLD_ACTIVITIES)[number];
   /*
