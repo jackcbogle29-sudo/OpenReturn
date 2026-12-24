@@ -34,7 +34,10 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     { id: "line.wages", why: "Her pay rose 3.2%, and she puts more of it in the plan." },
     { id: "line.pension", why: "The same $3,140 a month." },
-    { id: "line.interest", why: "$902 after $872: a three-year certificate at 3.5% pays the same until it ends." },
+    {
+      id: "line.interest",
+      why: "$902 after $872: a three-year certificate at 3.5% pays the same until it ends.",
+    },
     {
       id: "line.estimated_tax",
       why: "Four payments of $2,000 after four of $2,500: cut with the royalties.",
