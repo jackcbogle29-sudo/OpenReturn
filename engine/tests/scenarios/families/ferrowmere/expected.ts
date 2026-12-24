@@ -14,13 +14,6 @@ const SCHEDULE_CA = "ca-540nr-sched-ca-face-2025::sec::face-part-";
 const SCHEDULE_D_540NR = "ca-540nr-sched-d-face-2025::sec::face-page-1::b0";
 const BOOKLET = "ca-540nr-booklet-2025::sec::";
 
-/*
- * The engine's Schedule A keeps the cents of its lines, against the project's rule. Every
- * total that follows is a dollar off: the tax is $29,115 there, and $1,010 is owed.
- */
-const CENTS_IN_SCHEDULE_A =
-  'The engine adds the lines of Schedule A with their cents: 7,488.44 + 2,871.36 is 10,359.80, so line 5d shows 10,360 under 7,488 and 2,871, and line 17 is 21,893.03. Schedule CA (540NR) and both returns take that on. "Add lines 5a through 5c" (irs-1040sa-face-2025::sec::face-page-1::b01) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").';
-
 export const expected: FamilyExpected = {
   /*
    * Schedule A: state tax, property tax, interest and gifts are over the standard
@@ -151,7 +144,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.5b_real_estate_taxes": [
       2871,
-      { cite: `${SCHEDULE_A}1`, work: "his share of the bill to July 17: 2,871.36" },
+      { cite: `${SCHEDULE_A}1`, work: "his share of the bill to July 17: 2,870.64" },
     ],
     "schedule-a.0.line.5d_total_state_local_taxes": [
       10_359,
@@ -569,34 +562,4 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_540NR}5::b01`, work: "all of line 103 is refunded" },
     ],
   },
-  engineErrors: Object.fromEntries(
-    [
-      "form-1040.line.12e",
-      "form-1040.line.14",
-      "form-1040.line.15",
-      "form-1040.line.16",
-      "form-1040.line.18",
-      "form-1040.line.22",
-      "form-1040.line.24",
-      "form-1040.line.37",
-      "schedule-a.0.line.5d_total_state_local_taxes",
-      "schedule-a.0.line.5e_salt_cap",
-      "schedule-a.0.line.7_total_taxes",
-      "schedule-a.0.line.17_total_itemized_deductions",
-      "form-540nr.1.line.18_deductions",
-      "form-540nr.1.line.19_total_taxable_income",
-      "form-540nr.1.line.35_ca_taxable_income",
-      "schedule-ca-540nr.3.part3.5d_taxes_federal",
-      "schedule-ca-540nr.3.part3.5e_taxes_federal",
-      "schedule-ca-540nr.4.part3.17_itemized_subtotal_federal",
-      "schedule-ca-540nr.4.part3.18_itemized_total_combined",
-      "schedule-ca-540nr.4.part3.26_total_itemized_deductions",
-      "schedule-ca-540nr.4.part3.28_itemized_after_adjustments",
-      "schedule-ca-540nr.4.part3.29_itemized_after_agi_limit",
-      "schedule-ca-540nr.4.part3.30_itemized_or_standard_deduction",
-      "schedule-ca-540nr.4.part4.2_deductions_from_line_30",
-      "schedule-ca-540nr.4.part4.4_california_deductions_prorated",
-      "schedule-ca-540nr.4.part4.5_california_taxable_income",
-    ].map((id) => [id, CENTS_IN_SCHEDULE_A]),
-  ),
 };

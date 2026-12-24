@@ -25,4 +25,4 @@ None listed.
 
 ## Lines the engine gets wrong
 
-None listed.
+- `schedule-a.0.line.5d_total_state_local_taxes`, `schedule-ca.4.page2.taxes_5d_federal`, `schedule-ca.4.page2.taxes_5e_additions`, `schedule-ca.4.page2.taxes_7_additions`, `schedule-ca.5.page2.total_itemized_17_additions`: The engine adds the lines of Schedule A with their cents: 24,367.64 + 9,970.82 + 438 is 34,776.46, so line 5d shows 34,776 under 24,368, 9,971 and 438, and Schedule CA takes that on. "Add lines 5a through 5c" (irs-1040sa-face-2025::sec::face-page-1::b01) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").
