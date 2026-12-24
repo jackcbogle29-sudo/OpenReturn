@@ -205,7 +205,6 @@ export function printsShareCount(description: string): boolean {
 export const printedShareCount = (description: string): number | undefined =>
   printsShareCount(description) ? parseFloat(description.replaceAll(",", "")) : undefined;
 
-
 const isCountCharacter = (char: string): boolean =>
   (char >= "0" && char <= "9") || char === "," || char === ".";
 
