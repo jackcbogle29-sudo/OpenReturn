@@ -99,17 +99,13 @@ export function resolve540Info(inputs: ResolverInputs): Form540FilingInfo {
   };
 }
 
-/* Line 72: the California payments the taxpayer states, blank when none is recorded. */
+/*
+ * Line 72: the California payments the taxpayer states. Each one is asked of
+ * every filer (the K-1 payments of every K-1 holder): a 0 answer leaves the line blank.
+ */
 function caPayments(
   inputs: ResolverInputs,
 ): Pick<Form540FilingInfo, "caEstimatedAndOtherPayments"> {
-  return {
-    caEstimatedAndOtherPayments: sumOrBlank(
-      num(inputs, CA_PAYMENT_KEYS.estimatedTax),
-      num(inputs, CA_PAYMENT_KEYS.priorYearOverpaymentApplied),
-      num(inputs, CA_PAYMENT_KEYS.extensionPayment),
-      // Asked of every K-1 holder: a 0 answer leaves the line blank.
-      num(inputs, CA_PAYMENT_KEYS.k1EstimatedTax) || undefined,
-    ) as Money | undefined,
-  };
+  const paid = Object.values(CA_PAYMENT_KEYS).map((key) => num(inputs, key) || undefined);
+  return { caEstimatedAndOtherPayments: sumOrBlank(...paid) as Money | undefined };
 }

@@ -1,9 +1,11 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey } from "@openreturn/engine/facts";
+import { isAttachmentFactKey, isEstimatedTaxPaymentFactKey } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
+import { paymentConflicts, paymentRefusal } from "./estimatedTaxFacts";
+import { answerRefusal } from "./everyReturnQuestions";
 import { requireUserContext } from "./userContext";
 
 export const CATEGORIES = [
@@ -45,6 +47,12 @@ const factInput = z.object({
   value: z
     .any()
     .describe("The value — number, string, or object. Numbers should be in dollars unless noted."),
+  corrects: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only for an estimated_tax.payment.<slug> already recorded: true when this is that payment, corrected or with its day added. It then replaces what the key holds.",
+    ),
   sourceNote: z.string().describe("Where this came from — document, statement, or conversation"),
 });
 
@@ -62,10 +70,17 @@ const SSN_KEYS = new Set([
 const isBadSsnFact = (fact: z.infer<typeof factInput>) =>
   SSN_KEYS.has(fact.key) && ssnOf(String(fact.value)) === undefined;
 
+function throwIfRefused(refusals: readonly string[]): void {
+  if (refusals.length > 0) throw new Error(`Nothing was recorded. ${refusals.join(" ")}`);
+}
+
+/* One payment call at a time: Cade can send two in one turn, and the second must see the first. */
+let queue: Promise<unknown> = Promise.resolve();
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
-  description: `Store 1 to ${MAX_FACTS_PER_CALL} confirmed tax facts for the current user/year in one call. Put every fact from the user's message in the same call; split more than ${MAX_FACTS_PER_CALL} facts into several calls. Only record a value the user has explicitly stated or confirmed — never invent or guess. Give each fact a sourceNote describing where the value came from (e.g. 'W-2 Box 1 from Stripe, 2025', 'verbal confirmation during 2026-04-19 intake'). The user is identified automatically via auth — you don't need to track an id.`,
+  description: `Store 1 to ${MAX_FACTS_PER_CALL} confirmed tax facts for the current user/year in one call. Put every fact from the user's message in the same call; split more than ${MAX_FACTS_PER_CALL} facts into several calls. Only record a value the user has explicitly stated or confirmed — never invent or guess. A 0 or false that means none is one too: record it only after the user said no, or chose to go on without knowing after you said where to look. Give each fact a sourceNote describing where the value came from (e.g. 'W-2 Box 1 from Stripe, 2025', 'verbal confirmation during 2026-04-19 intake'). The user is identified automatically via auth — you don't need to track an id.`,
   inputSchema: z.object({
     year: z.number().int().describe("Tax year (e.g. 2025)"),
     // No .max(): the cap is enforced in execute, with an error that says how to split.
@@ -81,6 +96,11 @@ export const recordTaxFacts = createTool({
         `record-tax-facts takes 1 to ${MAX_FACTS_PER_CALL} facts; got ${facts.length}. Nothing was recorded. Split the facts into calls of ${MAX_FACTS_PER_CALL} or fewer.`,
       );
     }
+    if (new Set(facts.map((fact) => fact.key)).size < facts.length) {
+      throw new Error(
+        "Two facts in this call have the same key. Nothing was recorded. A key holds one value: add up two amounts of one total, or give each item a key of its own.",
+      );
+    }
     const badSsnKeys = facts.filter(isBadSsnFact).map((fact) => fact.key);
     if (badSsnKeys.length > 0) {
       throw new Error(
@@ -94,7 +114,9 @@ export const recordTaxFacts = createTool({
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
       );
     }
+    throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? answerRefusal(fact) ?? []));
     const { scope, userId, filingId } = await requireUserContext(context);
+    const payments = facts.filter((fact) => isEstimatedTaxPaymentFactKey(fact.key));
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,
@@ -105,7 +127,16 @@ export const recordTaxFacts = createTool({
       value: fact.value,
       sourceNote: fact.sourceNote,
     }));
-    await recordFacts(scope, rows);
+    if (payments.length === 0) await recordFacts(scope, rows);
+    else {
+      const run = queue.then(async () => {
+        const recorded = await listFacts(scope, { taxYear: year, limit: 2000 });
+        throwIfRefused(paymentConflicts(payments, recorded));
+        await recordFacts(scope, rows);
+      });
+      queue = run.catch(() => undefined);
+      await run;
+    }
     return { recorded: rows.map(({ key, id }) => ({ key, id })) };
   },
 });

@@ -1,15 +1,11 @@
 import { createTool } from "@mastra/core/tools";
 import type { BaseFormField, EngineDerivation, EvaluatedForm } from "@openreturn/engine";
-import {
-  getFormSpec,
-  pendingInputs,
-  readyToFile,
-  type EvaluatedScenario,
-} from "@openreturn/engine";
+import { getFormSpec, readyToFile, type EvaluatedScenario } from "@openreturn/engine";
 import { z } from "zod";
 import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { attachmentForCade } from "./attachments";
+import { returnPendingInputs } from "./everyReturnQuestions";
 import { requireUserContext } from "./userContext";
 
 type EvaluatedFormSummary = {
@@ -71,7 +67,7 @@ export function buildCaseStateForScenario(scenario: EvaluatedScenario) {
 
   const summaries: EvaluatedFormSummary[] = [summarizeForm(form1040), summarizeForm(form540)];
 
-  const pending = pendingInputs(scenario);
+  const pending = returnPendingInputs(scenario);
   const { pendingDecisions, pendingFacts, pendingAssumptions } = pending;
 
   return {

@@ -13,7 +13,6 @@ ensureBufferShim();
 import {
   evaluateScenario,
   getFormSpec,
-  pendingInputs,
   priorYearWorkpaper,
   readyToFile,
   renderForm,
@@ -23,6 +22,7 @@ import {
   type ScenarioInputs,
 } from "@openreturn/engine";
 import { deductionsView } from "../../../cade/src/mastra/deductions/state";
+import { returnPendingInputs } from "../../../cade/src/mastra/tools/core/everyReturnQuestions";
 import {
   CALIFORNIA_PAYMENT_LINES,
   FEDERAL_PAYMENT_LINES,
@@ -141,7 +141,7 @@ export function serializeEvaluation(
   scenario: EvaluatedScenario,
   elapsedMs: number,
 ): EngineEvaluationSummary {
-  const pending = pendingInputs(scenario);
+  const pending = returnPendingInputs(scenario);
   const forms: SerializedFormSummary[] = [];
 
   for (const [formId, evaluated] of scenario.forms.entries()) {

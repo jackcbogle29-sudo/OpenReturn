@@ -4,6 +4,7 @@ import { cleanVehicleReportSkill } from "./cleanVehicleReport";
 import { creditQuestionsSkill } from "./creditQuestions";
 import { dependentsSkill } from "./dependents";
 import { energyInvoiceSkill } from "./energyInvoice";
+import { everyReturnSkill } from "./everyReturn";
 import { foreignIncomeStatementSkill } from "./foreignIncomeStatement";
 import { form1095ASkill } from "./form1095A";
 import { form1098Skill } from "./form1098";
@@ -59,6 +60,7 @@ export const topicSkills = [
   selfEmploymentSkill,
   rentalSkill,
   scheduleK1Skill,
+  everyReturnSkill,
   dependentsSkill,
   investmentsSkill,
   otherIncomeSkill,

@@ -1,7 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
   FORMS,
-  pendingInputs,
   readyToFile,
   renderForm,
   type AnyFormField,
@@ -22,6 +21,7 @@ import {
   handOffAttachments,
   type HandOffAttachment,
 } from "./attachments";
+import { returnPendingInputs } from "./everyReturnQuestions";
 import {
   CALIFORNIA_PAYMENT_LINES,
   FEDERAL_PAYMENT_LINES,
@@ -283,7 +283,7 @@ export const generateTaxDocuments = createTool({
 
     const scenario = await loadAndEvaluateScenario(scope, { id: filingId, taxYear }, authEmail);
     const { forms } = scenario;
-    const pending = pendingInputs(scenario);
+    const pending = returnPendingInputs(scenario);
     if (!readyToFile(pending)) return pendingInputsResult(pending);
 
     const { documents, blockers, sidecarForms, totalLinesPopulated, totalCounts } =
