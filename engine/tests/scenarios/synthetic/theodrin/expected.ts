@@ -61,7 +61,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-8582.0.line.1a_rental_net_income": 344000,
       // Line 1b — Rental real estate activities with active participation: activities with net los
       "form-8582.0.line.1b_rental_net_loss": 5000,
-      // Line 1c — Rental real estate activities with active participation: prior years' unallowed 
+      // Line 1c — Rental real estate activities with active participation: prior years' unallowed
       "form-8582.0.line.1c_rental_prior_unallowed": 20000,
       // Line 1d — Combine lines 1a, 1b, and 1c
       "form-8582.0.line.1d_rental_combined": 319000,
@@ -113,7 +113,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "schedule-e.0.line.23d_total_depreciation": 5000,
       // Line 23e — Total of all amounts reported on line 20 for all properties
       "schedule-e.0.line.23e_total_expenses": 17000,
-      // Line 25 — Losses. Add royalty losses from line 21 and rental real estate losses from line 
+      // Line 25 — Losses. Add royalty losses from line 21 and rental real estate losses from line
       "schedule-e.0.line.25_losses": 25000,
       // Line 26 — Total rental real estate and royalty income or (loss). Combine lines 24 and 25
       "schedule-e.0.line.26_total_income_or_loss": -25000,
@@ -123,7 +123,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
   },
   "schedule-1": {
     engineFields: {
-      // Line 5 — Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach 
+      // Line 5 — Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach
       "schedule-1.0.line.5": -25000,
       // Line 10 — Combine lines 1 through 7 and 9. This is your additional income
       "schedule-1.0.line.10": -25000,
@@ -267,9 +267,9 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
   },
   "form-540": {
     engineFields: {
-      // Exemptions. For line 7, line 8, line 9, and line 10: Multiply the number you enter in the 
+      // Exemptions. For line 7, line 8, line 9, and line 10: Multiply the number you enter in the
       "form-540.line.7_personal_exemption_count": 1,
-      // Multiply the number you put in the line 7 box by $153. Enter this number into this field. 
+      // Multiply the number you put in the line 7 box by $153. Enter this number into this field.
       "form-540.line.7_personal_exemption_amount": 153,
       // Line 11. Exemption amount: Add line 7 through line 10. Transfer this amount to line 32. Wh
       "form-540.line.11_total_exemption_amount": 153,
@@ -305,7 +305,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-540.line.78_total_payments": 45980,
       // Overpaid Tax or Tax Due. Line 93 Payments balance. If line 78 is more than line 91, subtra
       "form-540.line.93_payments_balance": 45980,
-      // Line 95. Payments after Individual Shared Responsibility penalty. If line 93 is more than 
+      // Line 95. Payments after Individual Shared Responsibility penalty. If line 93 is more than
       "form-540.line.95_payments_after_isr_penalty": 45980,
       // Line 100. Tax due. If line 95 is less than line 64, subtract line 95 from line 64.
       "form-540.line.100_tax_due": 288,
