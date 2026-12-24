@@ -12,7 +12,6 @@ import {
 import { uploadDocument } from "@/lib/uploads";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { WorkpaperDetails } from "./PriorYearWorkpaperDetails";
-import { YearOverYearSection } from "./YearOverYearSection";
 
 const POLL_MS = 3000;
 
@@ -50,9 +49,11 @@ export function PriorYearCard() {
     }
   }
 
-  function askCade(text: string) {
+  function handleReviewWithCade() {
     setMobilePane("chat");
-    void sendChat({ text });
+    void sendChat({
+      text: "I uploaded my prior-year tax return and it finished processing — can you review the prior-year workpaper with me?",
+    });
   }
 
   const statusText = isRunning
@@ -82,19 +83,12 @@ export function PriorYearCard() {
           </div>
         )}
 
-        {priorYear?.workpaper.hasPriorYearReturn ? (
-          <>
-            <WorkpaperSummary
-              workpaper={priorYear.workpaper}
-              expanded={expanded}
-              onToggle={() => setExpanded((prev) => !prev)}
-            />
-            <YearOverYearSection
-              comparison={priorYear.yearOverYear}
-              cadeBusy={cadeBusy}
-              onAnswer={() => askCade("Let's go through what changed since last year's return.")}
-            />
-          </>
+        {workpaper?.hasPriorYearReturn ? (
+          <WorkpaperSummary
+            workpaper={workpaper}
+            expanded={expanded}
+            onToggle={() => setExpanded((prev) => !prev)}
+          />
         ) : (
           !isRunning && (
             <p className="text-sm leading-relaxed text-ink-secondary">
@@ -112,11 +106,7 @@ export function PriorYearCard() {
           isRunning={isRunning}
           cadeBusy={cadeBusy}
           onSelect={(file) => void handleFileSelect(file)}
-          onReview={() =>
-            askCade(
-              "I uploaded my prior-year tax return and it finished processing — can you review the prior-year workpaper with me?",
-            )
-          }
+          onReview={handleReviewWithCade}
         />
       </div>
     </section>
@@ -214,6 +204,7 @@ function WorkpaperSummary({
   onToggle: () => void;
 }) {
   const { headline, derivedFacts, carryforwardCandidates, activitySignals, warnings } = workpaper;
+  const activeDerived = derivedFacts.filter((fact) => !fact.overriddenByCurrentYear);
   const formsCount = activitySignals?.formsPresent?.length ?? 0;
 
   return (
@@ -258,7 +249,7 @@ function WorkpaperSummary({
 
       <div className="flex items-center justify-between text-xs text-ink-secondary">
         <span>
-          {derivedFacts.length} fact{derivedFacts.length === 1 ? "" : "s"} feeding 2025
+          {activeDerived.length} fact{activeDerived.length === 1 ? "" : "s"} feeding 2025
           {formsCount > 0 ? ` · ${formsCount} forms detected` : ""}
           {carryforwardCandidates.length > 0
             ? ` · ${carryforwardCandidates.length} carryforward check${carryforwardCandidates.length === 1 ? "" : "s"}`

@@ -17,10 +17,12 @@ import {
   priorYearWorkpaper,
   readyToFile,
   renderForm,
+  yearOverYear,
   type EvaluatedScenario,
   type PriorYearWorkpaper,
   type RequiredAttachment,
   type ScenarioInputs,
+  type YearOverYear,
 } from "@openreturn/engine";
 import { deductionsView } from "../../../cade/src/mastra/deductions/state";
 import {
@@ -89,6 +91,7 @@ export interface EngineEvaluationSummary {
   deductions: SerializedDeductionsView;
   attachments: RequiredAttachment[];
   priorYear: PriorYearWorkpaper;
+  yearOverYear: YearOverYear;
   forms: SerializedFormSummary[];
 }
 
@@ -226,6 +229,7 @@ export function serializeEvaluation(
     deductions,
     attachments: scenario.attachments,
     priorYear,
+    yearOverYear: yearOverYear(scenario),
     forms,
   };
 }

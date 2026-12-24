@@ -76,20 +76,16 @@ function FormsAndSignalsSection({ workpaper }: { workpaper: PriorYearWorkpaper }
   );
 }
 
-const payerNames = (payers: PriorYearPayer[] | undefined): string[] =>
-  (payers ?? []).map(({ name, amount }) =>
-    amount === undefined ? name : `${name} (${formatWholeDollars(amount)})`,
-  );
+const namesOf = (payers: PriorYearPayer[] = []): string[] => payers.map(({ name }) => name);
 
 function RecurringAndEntitiesSection({ workpaper }: { workpaper: PriorYearWorkpaper }) {
   const sources = workpaper.recurringSources;
   const { k1s, rentals, businesses } = workpaper.entityCarryovers;
   const groups: Array<[string, string[]]> = [
-    ["Employers", payerNames(sources?.w2Employers)],
-    ["Interest payers", payerNames(sources?.interestPayers)],
-    ["Dividend payers", payerNames(sources?.dividendPayers)],
-    ["Retirement payers", payerNames(sources?.retirementPayers)],
-    ["Childcare providers", payerNames(sources?.childcareProviders)],
+    ["Employers", namesOf(sources?.w2Employers)],
+    ["Interest payers", namesOf(sources?.interestPayers)],
+    ["Dividend payers", namesOf(sources?.dividendPayers)],
+    ["Childcare providers", namesOf(sources?.childcareProviders)],
     ["Schedule C businesses", businesses.map((biz) => biz.name)],
     ["Rentals", rentals.map((rental) => rental.address || rental.description)],
     ["K-1 entities", k1s.map((k1) => k1.entityName)],
@@ -149,6 +145,7 @@ export function WorkpaperDetails({ workpaper }: { workpaper: PriorYearWorkpaper 
                 <span className="text-ink-secondary">{humanizeKey(fact.key)}</span>
                 <span className="font-medium text-ink-primary tabular-nums">
                   {briefValue(fact.value)}
+                  {fact.overriddenByCurrentYear ? " (2025 overrides)" : ""}
                 </span>
               </div>
             ))}

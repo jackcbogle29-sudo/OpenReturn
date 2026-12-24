@@ -151,6 +151,7 @@ describe("Protected @openreturn/engine in isolated Worker mode", () => {
     ).toBe(true);
     /* Derived 2025 facts (e.g., prior-year AGI, overpayment applied) automatically populate */
     expect(evalRes.summary.priorYear.derivedFacts.length).toBeGreaterThan(0);
+    expect(evalRes.summary.yearOverYear.compared).toBe("all");
     expect(Array.isArray(evalRes.summary.attachments)).toBe(true);
   }, 15_000);
 });
