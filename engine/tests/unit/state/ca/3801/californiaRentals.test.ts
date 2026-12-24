@@ -105,6 +105,13 @@ describe("californiaProperty", () => {
     expect(adjustmentFor()).toBe(0);
   });
 
+  it("column (e) takes the rental part, as line 18 does, when the owner also used the house", () => {
+    const used = house({ fairRentalDays: 60, personalUseDays: 14, californiaDepreciation: 5500 });
+    // 60/74 of 7,000 is 5,676, and of 5,500 is 4,459.
+    const activity = ready(californiaProperty(property(used), answers(0)));
+    expect(activity.californiaAdjustment).toBe(1217);
+  });
+
   const waitsForCarryover = {
     kind: "waits",
     keys: ["ca_passive.prior_year_unallowed_loss.elm"],

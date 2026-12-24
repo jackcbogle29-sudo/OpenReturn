@@ -198,6 +198,16 @@ describe("a child's 1099-INT and 1099-DIV", () => {
     expect(latest(childKey)).toEqual(await scenarioValue("verin", childKey));
   });
 
+  /* ftb-pub-1001-2025::sec::nontaxable-combat-pay-election::b04 */
+  it("asks for the other states' part of a fund that passes the 50% rule", () => {
+    const { shape } = recordChildInvestmentAnswers.inputSchema as unknown as {
+      shape: Record<string, { description?: string }>;
+    };
+    expect(shape.taxExemptInterestTaxedByCalifornia?.description).toMatch(
+      /at least 50% .*: then only the part from other states' bonds/,
+    );
+  });
+
   it("takes the California answer back when the child's tax-exempt interest changes", async () => {
     const ANSWER = "taxExemptInterestTaxedByCalifornia";
     seedDependent(LUCIA);

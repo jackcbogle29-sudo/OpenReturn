@@ -158,6 +158,13 @@ export interface BusinessPropertySaleFactValue {
   /* A rental property's sale: the rental (rental.ts propertyId). Never with a business's id. */
   rentalId?: string;
   /*
+   * A rental: the day before the sale, YYYY-MM-DD, on which an owner died and
+   * left their part to the seller (a spouse, or whoever the property is
+   * inherited from). A death takes away losses of earlier years
+   * (federal/rentals/lateOwner.ts). Absent: no owner died.
+   */
+  ownerDiedOn?: string;
+  /*
    * Real property (section_1250 or land) whose business names a home office:
    * true when the property is the part of the taxpayer's home used for the
    * business (an office in a separate building on the home's lot). The home
@@ -287,6 +294,7 @@ function isSale(value: unknown): value is BusinessPropertySaleFactValue {
     AMOUNT_FIELDS.every((field) => isAmount(fields[field])) &&
     isOptionalDate(fields.foreclosureBegan) &&
     isOptionalDate(fields.section126PaymentsReceived) &&
+    isOptionalDate(fields.ownerDiedOn) &&
     (fields.partialDisposition === undefined ||
       fields.partialDisposition === "elective" ||
       fields.partialDisposition === "required") &&

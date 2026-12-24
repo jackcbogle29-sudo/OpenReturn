@@ -156,7 +156,7 @@ export const recordRental = createTool({
     californiaDepreciation: amount
       .optional()
       .describe(
-        "California return, with line 18 given in expenses (not through depreciation): California's depreciation for the same property (FTB 3885A); the same amount when California's does not differ",
+        "California return, with line 18 given in expenses (not through depreciation): California's depreciation for the same property (FTB 3885A); the same amount when California's does not differ. The whole property's, as in expenses",
       ),
     activeParticipation: z
       .boolean()
@@ -175,7 +175,9 @@ export const recordRental = createTool({
     allInvestmentAtRisk: z.boolean().optional().describe("All of the investment is at risk"),
     priorYearUnallowedLoss: amount
       .optional()
-      .describe("Losses not allowed in earlier years (last year's Form 8582); 0 if none"),
+      .describe(
+        "Losses not allowed in earlier years (last year's Form 8582); 0 if none. Never the losses of someone who left them the property, unless that was a spouse",
+      ),
     priorYearHomeOperatingCarryover: amount
       .optional()
       .describe(

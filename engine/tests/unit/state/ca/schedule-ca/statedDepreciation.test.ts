@@ -119,6 +119,15 @@ describe("Schedule CA line 5: a rental's stated depreciation", () => {
     expect(value("schedule-ca.0.line.b5_additions")).toBe(1500);
   });
 
+  /* Schedule E line 18 is 60 of 74 days of 10,000: 8,108. California's is 60/74 of 4,000: 3,243. */
+  it("takes the rental part of both amounts when the owner also used the house", () => {
+    const used = { ...house(4000), fairRentalDays: 60, personalUseDays: 14 };
+    const expenses = { taxes: 3000, depreciationOrDepletion: 10000 };
+    const { value } = run(withActivity(RENTAL, { ...used, expenses }, "rental"));
+    expect(value("schedule-e.0.line.18_depreciation_or_depletion_a")).toBe(8108);
+    expect(value("schedule-ca.0.line.b5_additions")).toBe(4865);
+  });
+
   it("waits for California's amount and asks for it", () => {
     const facts = withActivity(RENTAL, house(), "rental");
     expect(missing(facts)).toContain(RENTAL);

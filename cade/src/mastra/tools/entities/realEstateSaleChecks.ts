@@ -108,7 +108,7 @@ const keysOf = (facts: readonly TaxFactRow[], isKey: (key: string) => boolean) =
 
 /* The rental or the business the sale names is on the return. */
 export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFactRow[]): void {
-  const { rentalId, businessId, buyer, notSupported, lateSpouse, year } = input;
+  const { rentalId, businessId, buyer, notSupported } = input;
   const refuseUnknown = (name: string, id: string, keys: string[]) =>
     refuse(
       `Nothing is recorded with the ${name} ${id} (recorded: ${keys.map((key) => key.split(".").at(-1)).join(", ") || "none"}): pass the id that record-rental or record-business returned, or record the property first.`,
@@ -130,16 +130,6 @@ export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFac
   if (priorYearUnallowedLoss === undefined) {
     return refuse(
       `The rental ${rentalId} does not say what losses were not allowed last year (last year's Form 8582), and the sale can free them: ask, and record the rental again with priorYearUnallowedLoss, 0 if none.`,
-    );
-  }
-  /*
-   * A death lowers the losses carried on the late spouse's share by the rise in its basis
-   * (usc-26-2025::sec::s469::g-2). Last year's Form 8582 has that for an earlier death only.
-   */
-  if (priorYearUnallowedLoss > 0 && Number(lateSpouse?.diedOn.slice(0, 4)) === year) {
-    notFigured(
-      "late_spouse_basis",
-      "The death takes away some of the losses not allowed on last year's Form 8582.",
     );
   }
   if (buyer !== undefined && buyer !== "unrelated" && disposedOfEntirely === true) {

@@ -170,7 +170,9 @@ default changes a dollar amount.
 - Done: a rental sold whole with an overall gain takes a loss on one part (the
   building) beside the gain on another (the land), since no loss of it is limited
   (`usc-26-2025::sec::s469::g-1`; `federal/rentals/entireSale.ts` isSoldWhole).
-- Not now, each a gap: a sale at a loss when a part of the rental was kept
+- Not now, each a gap: a sale in the year an owner died, with a California loss
+  carried from earlier years (`federal/rentals/lateOwner.ts`), a sale at a loss
+  when a part of the rental was kept
   (Schedule D-1 would take the allowed part from Part IX), and an entire
   disposition whose losses are more than its gain. That overall loss stays off
   the form and is allowed in full

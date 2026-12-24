@@ -20,6 +20,10 @@ import {
 } from "./recordedSales";
 import { adjustmentWithWashSale, washSaleRefusal } from "./washSale";
 
+/* The engine reads a sale date only as MM/DD/YY or MM/DD/YYYY. Words (VARIOUS) are kept as printed. */
+const MONTH_DAY_YEAR = /^\s*(0?[1-9]|1[0-2])\/(0?[1-9]|[12]\d|3[01])\/(\d{2}|\d{4})\s*$/;
+const isReadableDate = (date: string) => !/\d/.test(date) || MONTH_DAY_YEAR.test(date);
+
 export const TradeInputSchema = z.object({
   description: z.string().describe("Security or digital asset description, e.g. 'APPLE INC'"),
   cusip: z.string().optional(),
@@ -36,7 +40,7 @@ export const TradeInputSchema = z.object({
     .describe("MM/DD/YY as printed, or 'VARIOUS' when the form prints VARIOUS. Omit when blank."),
   dateSold: z
     .string()
-    .refine((date) => !/^\d{4}-/.test(date), "Write the date as MM/DD/YY")
+    .refine(isReadableDate, "Write the date as MM/DD/YY")
     .describe("MM/DD/YY as printed"),
   proceeds: z.number(),
   costBasis: z

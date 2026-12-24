@@ -221,6 +221,26 @@ deduct. No doubt changes a dollar amount.
   states them with the other investment fees
   (`misc_deductions.investment_fees`); the engine does not add them itself.
 
+### 16. A home's rental limit and stated depreciation (not done)
+
+- Lines 5 and FTB 3801 column (e) take the rental part of the two stated
+  amounts (`statedDepreciation.ts` statedRentalDepreciation). A unit used as a
+  home also limits line 18 to what the rents leave (Pub. 527 Worksheet 5-1,
+  `irs-pub-527-2025::sec::reporting-income-and::b02`). When that limit cuts line
+  18, the difference is less than the one the engine takes.
+- Not now: California would need the worksheet in its own amounts, last
+  year's California carryovers included, which no answer gives.
+- Changes dollars: yes, too much California income for that owner.
+
+### 17. California depreciation with none federal (not done)
+
+- After bonus depreciation in an earlier year, line 18 is 0 and California still
+  depreciates the property: a subtraction. `californiaDepreciation` is asked
+  and read only next to a federal amount above 0.
+- Not now: it needs a question to every California owner of an activity with no
+  depreciation.
+- Changes dollars: yes, too much California income for that owner.
+
 ## Pattern change: proposals for a discussion
 
 1. **Gaps that read as "nothing applies".** Before: several lines answer

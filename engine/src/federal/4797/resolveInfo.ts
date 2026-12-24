@@ -24,6 +24,7 @@ import { form4797Receipt, type Form4797Receipt } from "../8824/receivers.js";
 import { resolve8824Info } from "../8824/resolveInfo.js";
 import { qofSection1231GapOf } from "../8997/resolveInfo.js";
 import { isSoldWhole, rentalsWithOpenDisposal } from "../rentals/entireSale.js";
+import { lateOwnerGap } from "../rentals/lateOwner.js";
 import { booleanFact, isPassiveActivity, spousePropertiesOnReturn } from "../rentals/passive.js";
 import {
   NO_ACTIVITY,
@@ -480,10 +481,8 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const activities = [...sold.activities, ...k1.rows.map((row) => row.activity)];
   const exchanges = exchangeActivities(inputs, joint, receipt);
   const unanswered = [...sold.unanswered, ...exchanges.unanswered];
-  const openDisposals = rentalsWithOpenDisposal(
-    inputs.facts,
-    rentalsOnReturn(inputs.facts, joint).properties,
-  );
+  const rentals = rentalsOnReturn(inputs.facts, joint).properties;
+  const openDisposals = rentalsWithOpenDisposal(inputs.facts, rentals);
   const toCorrect = salesToCorrect(inputs.facts);
   const asks = {
     "form-4797": [...new Set([...unanswered, ...openDisposals, ...toCorrect.keys()])],
@@ -497,6 +496,7 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     (malformed.length > 0 ? `Malformed Form 4797 fact(s): ${malformed.join(", ")}.` : undefined) ??
     [...toCorrect.values()][0] ??
     sharedFormGap(sales.sales, shared) ??
+    lateOwnerGap(inputs.facts, rentals) ??
     sales.sales.map((sale) => saleGap(sale.value, priceOf(sale, forms, shared))).find(Boolean);
   if (gap) {
     return {
