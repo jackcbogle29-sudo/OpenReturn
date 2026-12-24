@@ -182,6 +182,8 @@ describe("a partial answer", () => {
 
   it.each([
     ["capital_gains", CAPITAL_LOSS_CARRYOVER_KEYS.longTerm, -5000, 5000],
+    ["estimated_payments", "estimated_tax.prior_year_overpayment_applied", null, 0],
+    ["estimated_payments", "ca_payments.estimated_tax", false, 0],
     ["capital_gains", CAPITAL_LOSS_CARRYOVER_KEYS.longTerm, "5,000", 5000],
     ["identity", "identity.blind", "yes", true],
     ["dependents", "dependents.claimed", true, false],
@@ -346,6 +348,26 @@ describe("the choice to itemize", () => {
     expect(await saved.pending()).toEqual([ITEMIZE]);
     await saved.decide("standard", "Itemizing gives $24,035; they still take the standard.");
     expect((await saved.state()).readyToFile).toBe(true);
+  });
+
+  it("names an amount to the cent or to the dollar, and no other amount counts for it", async () => {
+    const saved = await answered();
+    await saved.record({ ...PROPERTY_TAX, value: 20_000.6 });
+    const { itemized } = (await saved.state()).deductions.federal;
+    const cents = itemized.toLocaleString("en-US", { minimumFractionDigits: 2 });
+    for (const [told, stands] of [
+      [`Itemizing gives $1${Math.round(itemized)}.`, false],
+      [`Itemizing gives $${cents}.`, true],
+      [`Itemizing gives $${Math.round(itemized)}.`, true],
+    ] as const) {
+      await saved.decide("standard", told);
+      expect([told, (await saved.state()).readyToFile]).toEqual([told, stands]);
+    }
+  });
+
+  it("takes only its two words", async () => {
+    const saved = await answered();
+    await expect(saved.decide("itemize")).rejects.toThrow(/"itemized" or "standard"/);
   });
 
   it("waits for the rest of a deduction stated in part, which could be the larger one", async () => {

@@ -147,6 +147,10 @@ function givenUp(scenario: EvaluatedScenario, choice: Choice): number[] {
   ].map(Math.round);
 }
 
+/* The amounts a text names, in whole dollars: "$24,035.60" is 24036. */
+const amountsIn = (text: string): number[] =>
+  (text.replaceAll(",", "").match(/\d+(\.\d+)?/g) ?? []).map((each) => Math.round(Number(each)));
+
 /*
  * The recorded choice stands while it gives nothing up on the amounts so far. A
  * taxpayer can still keep the smaller deduction: the decision's
@@ -156,9 +160,10 @@ function givenUp(scenario: EvaluatedScenario, choice: Choice): number[] {
 export function choiceStands(scenario: EvaluatedScenario): boolean {
   const row = scenario.decisions.find(({ decisionKey }) => decisionKey === ITEMIZE_KEY);
   if (row?.decision !== "itemized" && row?.decision !== "standard") return false;
-  const told = (row.dissentingConsiderations ?? "").replaceAll(",", "");
+  const told = row.dissentingConsiderations ?? "";
   if (!scenario.deductions.comparison?.federal) return told !== "";
-  return givenUp(scenario, row.decision).every((total) => told.includes(String(total)));
+  const named = amountsIn(told);
+  return givenUp(scenario, row.decision).every((total) => named.includes(total));
 }
 
 /* The smaller deduction the taxpayer keeps on purpose, and what it gives up. */
