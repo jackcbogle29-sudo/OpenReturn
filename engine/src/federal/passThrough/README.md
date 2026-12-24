@@ -386,7 +386,7 @@ item 15).
   passive losses. The rule is written once, in `publiclyTraded.ts`; `passive.ts`
   applies it. K-1s with one EIN (units in two accounts, or each spouse's) are one
   pool, whatever box 23 says of its activities, and item D on one of them marks them
-  all (`withTradedMark`). It is not on Form 8582 and no other activity's income frees
+  all (`withTradedMarks`). It is not on Form 8582 and no other activity's income frees
   its loss. No answer about active participation or the
   source of its net income is asked.
 - Overall gain: every loss is allowed, column (g), a carried one on a "PYA" row

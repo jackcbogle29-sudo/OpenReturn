@@ -41,18 +41,19 @@ export const poolOf = ({ key, ein }: Pick<PassThroughEntity, "key" | "ein">): st
   ein.replace(/\D/g, "") || key;
 
 /*
- * The K-1 with item D ("Check if this is a publicly traded partnership (PTP)")
- * checked when another K-1 of the same partnership has it: the box says what the
+ * The K-1s with item D ("Check if this is a publicly traded partnership (PTP)")
+ * checked on each one whose partnership has it on another K-1: the box says what the
  * partnership is, not what the account holds.
  */
-export function withTradedMark(
-  entity: PassThroughEntity,
-  all: ReadonlyArray<PassThroughEntity>,
-): PassThroughEntity {
-  const { k1 } = entity;
-  if (k1.form !== "1065" || isPubliclyTraded(entity)) return entity;
-  const marked = all.some((other) => isPubliclyTraded(other) && poolOf(other) === poolOf(entity));
-  return marked ? { ...entity, k1: { ...k1, publiclyTraded: true } } : entity;
+export function withTradedMarks(entities: PassThroughEntity[]): PassThroughEntity[] {
+  const traded = new Set(entities.filter(isPubliclyTraded).map(poolOf));
+  if (traded.size === 0) return entities;
+  return entities.map((entity) => {
+    const { k1 } = entity;
+    return k1.form === "1065" && traded.has(poolOf(entity))
+      ? { ...entity, k1: { ...k1, publiclyTraded: true } }
+      : entity;
+  });
 }
 
 /*

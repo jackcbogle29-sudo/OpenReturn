@@ -23,6 +23,7 @@ type FactRows = Parameters<typeof recordedSaleBasis>[0];
 /* The keys of the California bases that nobody has stated, of the sales that a K-1's holding names. */
 export function k1SaleBasesAsked(inputs: ResolverInputs): string[] {
   const recorded = new Set(inputs.trades.factKeys);
+  if (recorded.size === 0) return [];
   const sold = entitiesOnReturn(inputs)
     .filter(({ form }) => form !== "1041")
     .flatMap(({ holding }) => holding?.dispositionSaleKeys ?? []);
