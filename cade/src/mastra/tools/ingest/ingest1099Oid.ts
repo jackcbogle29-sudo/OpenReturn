@@ -19,6 +19,7 @@ import {
   dependentSlugField,
   recordChildForms,
 } from "../entities/ingestChild1099";
+import { cusipOf } from "./compareForms";
 import { slugify, statementContext, statementFields, type IngestCtx } from "./ingestShared";
 import { uniqueTradeId } from "./ingestTrades";
 import {
@@ -29,7 +30,6 @@ import {
   recordDocument,
   type FormInput,
 } from "./recordDocument";
-import { cusipOf } from "./sameForm";
 
 const CATEGORY = "investment_income";
 /* As for the sales of a Form 1099-B: a longer list breaks the call's nesting on local models. */

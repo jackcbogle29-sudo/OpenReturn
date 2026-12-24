@@ -53,6 +53,13 @@ export const PayerSchema = z.object({
   address: AddressSchema.optional(),
 });
 
+/*
+ * A number that no other form has: for "It is another form". Two equal forms can
+ * wait for their answers side by side, so the next free number would be one form's twice.
+ */
+export const ownNumber = (): number =>
+  1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000);
+
 export const slugify = (text: string): string =>
   text
     .toLowerCase()

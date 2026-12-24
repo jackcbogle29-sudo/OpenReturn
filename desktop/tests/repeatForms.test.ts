@@ -8,7 +8,12 @@
 import { describe, expect, it } from "vitest";
 import { connectCade } from "../src/core/cade";
 import { recordReadingsInFiling, type ReadingQuestion } from "../src/core/documentAnalysis";
-import { DocumentShelf, type ShelfDocument, type ShelfReading } from "../src/core/documentShelf";
+import {
+  DocumentShelf,
+  readingsToUse,
+  type ShelfDocument,
+  type ShelfReading,
+} from "../src/core/documentShelf";
 import { FilingStore } from "../src/core/filingStore";
 import { createSqliteKernel } from "./support/sqliteKernel";
 
@@ -19,15 +24,15 @@ async function openShelf() {
   const filing = await store.createFiling(2025, "2025 Return");
   const shelf = new DocumentShelf(kernel);
   const documents = new Map<string, ShelfDocument>();
-  const use = async (readings: ShelfReading[]) => {
+  const use = async (readings: ShelfReading[], openQuestions?: ReadingQuestion[]) => {
     /* Two writes in one millisecond have no newest. */
     await new Promise((resolve) => setTimeout(resolve, 2));
     const filenameOf = (id: string) =>
       [...documents].find(([, document]) => document.id === id)?.[0] ?? id;
-    return recordReadingsInFiling({ shelf, store, filing, readings, filenameOf });
+    return recordReadingsInFiling({ shelf, store, filing, readings, openQuestions, filenameOf });
   };
-  /* A file with these forms, added to the return. */
-  const add = async (filename: string, ...forms: [toolName: string, input: object][]) => {
+  /* A file with these forms, on the shelf. */
+  const put = async (filename: string, ...forms: [toolName: string, input: object][]) => {
     const bytes = new TextEncoder().encode(filename);
     const { document } = await shelf.addFile({ profile: "you", filename, bytes });
     documents.set(filename, document);
@@ -43,12 +48,17 @@ async function openShelf() {
       })),
     );
     const readings = await shelf.listReadings("you");
-    return use(readings.filter(({ documentId }) => documentId === document.id));
+    return readings.filter(({ documentId }) => documentId === document.id);
   };
-  /* As DocumentsView records an answer that was pressed. */
-  const press = ({ reading, answers }: ReadingQuestion, label: string) => {
+  const add = async (...file: Parameters<typeof put>) => use(await put(...file));
+  /* As DocumentsView records an answer that was pressed, next to the other open questions. */
+  const press = (
+    { reading, answers }: ReadingQuestion,
+    label: string,
+    openQuestions?: ReadingQuestion[],
+  ) => {
     const { input } = answers.find((each) => each.label === label)!;
-    return use([{ ...reading, input: { ...reading.input, ...input } }]);
+    return use([{ ...reading, input: { ...reading.input, ...input } }], openQuestions);
   };
   const remove = (filename: string) => shelf.remove(documents.get(filename)!);
   /* What counts: the newest value of each key. */
@@ -57,8 +67,8 @@ async function openShelf() {
     return Object.fromEntries([...newestFirst].reverse().map(({ key, value }) => [key, value]));
   };
   const box = async (name: string) =>
-    Object.values(await facts()).map((value) => (value as Record<string, unknown>)[name]);
-  return { add, press, remove, facts, box };
+    Object.values(await facts()).map((value) => (value as Record<string, unknown> | null)?.[name]);
+  return { put, use, add, press, remove, facts, box };
 }
 
 const W2 = {
@@ -124,6 +134,17 @@ describe("a form that looks like one on the return", () => {
     expect(await box("box1")).toEqual([1250]);
   });
 
+  it("three with the same amounts: each one that the person calls another form counts", async () => {
+    const { add, press, box } = await openShelf();
+    const win: [string, object] = ["ingest-w2g", { payer, box1: 1250, box2: "03/14/2025" }];
+    await add("slip-1.pdf", win);
+    const { questions: second } = await add("slip-2.pdf", win);
+    const { questions: third } = await add("slip-3.pdf", win);
+    await press(second[0], "It is another form");
+    await press(third[0], "It is another form");
+    expect(await box("box1")).toEqual([1250, 1250, 1250]);
+  });
+
   it("with other amounts: is recorded only as the person answers", async () => {
     for (const [label, amounts] of [
       ["It corrects that one", [450]],
@@ -136,7 +157,9 @@ describe("a form that looks like one on the return", () => {
         { payer, box1: 450 },
       ]);
       expect(recorded).toEqual([]);
-      expect(questions[0].question).toMatch(/with other values \(.*the file one\.pdf\)/);
+      expect(questions[0].question).toBe(
+        "This form ($450.00) is like one on the return: ingest-1099-int read from the file one.pdf ($500.00; different: box 1). Leave it out if it is the same paper.",
+      );
       expect(await box("box1")).toEqual([500]);
       expect(await press(questions[0], label)).toMatchObject(RECORDED_ONCE);
       expect(await box("box1")).toEqual(amounts);
@@ -145,10 +168,14 @@ describe("a form that looks like one on the return", () => {
 
   it("a second Form 1098, of which the return holds one: is not offered as another form", async () => {
     const { add, facts } = await openShelf();
-    await add("one.pdf", ["ingest-1098", { lenderName: "River Mortgage", box1: 12000 }]);
+    const loan = { lenderName: "River Mortgage", box1: 12000, box2: 300000, box3: "05/01/2019" };
+    await add("one.pdf", ["ingest-1098", loan]);
     const { questions } = await add("two.pdf", ["ingest-1098", { lenderName: "Lake", box1: 900 }]);
     expect(questions[0].answers.map(({ label }) => label)).toEqual(["It corrects that one"]);
-    expect(await facts()).toEqual({ "mortgage.interest_form_1098": 12000 });
+    expect(questions[0].question).toMatch(
+      /^This form \(\$900\.00\) is like one on the return: .*from River Mortgage\) \(\$12,000\.00; .*a second one is not supported yet/,
+    );
+    expect(await facts()).toMatchObject({ "mortgage.interest_form_1098": 12000 });
   });
 });
 
@@ -160,7 +187,9 @@ describe("a form and its CORRECTED one", () => {
     const { add, box } = await openShelf();
     expect(await add("corrected.pdf", corrected)).toMatchObject(RECORDED_ONCE);
     const { questions } = await add("original.pdf", original);
-    expect(questions[0].question).toMatch(/corrected form like this one .*leave this one out/);
+    expect(questions[0].question).toMatch(
+      /\(\$61,000\.00, marked CORRECTED; .*Leave it out if it is .*the one that a corrected form replaced/,
+    );
     expect(await box("box1")).toEqual([61000]);
   });
 
@@ -172,6 +201,78 @@ describe("a form and its CORRECTED one", () => {
     expect(await box("box1")).toEqual([61000]);
     await remove("corrected.pdf");
     expect(await box("box1")).toEqual([60000]);
+  });
+
+  it("two corrections in one batch: the last answer replaces the one before", async () => {
+    const { put, use, press, box } = await openShelf();
+    const second: [string, object] = ["ingest-1099-r", { ...pension(62000), corrected: true }];
+    const { questions } = await use([
+      ...(await put("original.pdf", original)),
+      ...(await put("first.pdf", corrected)),
+      ...(await put("second.pdf", second)),
+    ]);
+    const next = await press(questions[1], "It corrects that one", questions);
+    expect(await box("box1")).toEqual([62000]);
+    /* The first correction is asked about again: the return now has the second one. */
+    expect(next.questions).toHaveLength(1);
+    expect(next.questions[0].question).toMatch(
+      /^This form \(\$61,000\.00, marked CORRECTED\) .*second\.pdf \(\$62,000\.00, marked CORRECTED/,
+    );
+  });
+
+  it("is offered after the form that it can correct", async () => {
+    const { put } = await openShelf();
+    const readings = [
+      ...(await put("corrected.pdf", corrected)),
+      ...(await put("a.pdf", original)),
+    ];
+    expect(readingsToUse(readings, [], 2025)).toEqual([readings[1], readings[0]]);
+  });
+
+  it("a W-2c with one box: waits for its W-2, then changes that box alone", async () => {
+    const { add, press, use, put, box, facts } = await openShelf();
+    const blank = { box1: 0, box3: 0, box4: 0, box5: 0, box6: 0, box16: 0, box17: 0 };
+    const { questions } = await add("w2c.pdf", [
+      "ingest-w2-structured",
+      { ...W2, ...blank, box2: 5500, corrected: true },
+    ]);
+    expect(questions[0].question).toMatch(/^It shows nothing in box 1, box 3, .*add that W-2 too/);
+    expect(await facts()).toEqual({});
+    const next = await use(await put("w2.pdf", ["ingest-w2-structured", W2]), questions);
+    expect(next.questions[0].question).toMatch(
+      /^This form \(\$5,500\.00, marked CORRECTED\) .*w2\.pdf \(\$52,000\.00; different: box 2\)/,
+    );
+    await press(next.questions[0], "It corrects that one");
+    expect((await box("box1")).filter(Boolean)).toEqual([52000]);
+    expect((await box("box2")).filter(Boolean)).toEqual([5500]);
+  });
+
+  it("a record of three savings bonds and its correction with two: one answer", async () => {
+    const { add, press, remove, box } = await openShelf();
+    const bonds = (...proceeds: number[]) => ({
+      bonds: proceeds.map((each, index) => ({
+        serialNumber: `L${index}00`,
+        series: "EE",
+        format: "paper",
+        issueDate: "03/2004",
+        faceValue: 10000,
+        proceeds: each,
+        ownerQualifies: true,
+      })),
+    });
+    await add("record.pdf", ["ingest-savings-bond-record", bonds(100, 200, 300)]);
+    const { questions } = await add("corrected.pdf", [
+      "ingest-savings-bond-record",
+      { ...bonds(100, 250), corrected: true },
+    ]);
+    expect(questions[0].answers.map(({ label }) => label)).toEqual([
+      "It corrects that one",
+      "It is another form",
+    ]);
+    await press(questions[0], "It corrects that one");
+    expect((await box("proceeds")).filter(Boolean).sort()).toEqual([100, 250]);
+    await remove("corrected.pdf");
+    expect((await box("proceeds")).sort()).toEqual([100, 200, 300]);
   });
 
   it("a corrected statement of several forms, alone, is added whole", async () => {
@@ -284,6 +385,30 @@ describe("a statement of sales like one on the return", () => {
     const next = await press(questions[0], "It is the same account");
     await press(next.questions[0], "This statement corrects them");
     expect(await box("costBasis")).toEqual([4500]);
+  });
+
+  it("a copy of the second account's statement: is asked about with that account", async () => {
+    const { add, press, box } = await openShelf();
+    const NEW = sale("NEW", 300);
+    await add("one.pdf", statement(undefined, ACME, OTHER));
+    const { questions } = await add("two.pdf", statement(undefined, ACME, NEW));
+    await press(questions[0], "It is another account");
+    const two = [4000, 100, 4000, 300];
+    expect(await box("costBasis")).toEqual(two);
+    const { questions: copy } = await add("two-again.pdf", statement(undefined, ACME, NEW));
+    expect(copy[0].question).toMatch(/^Another account on the return has sales like 1 of these 2/);
+    await press(copy[0], "It is the same account");
+    expect(await box("costBasis")).toEqual(two);
+  });
+
+  it("three accounts that sold alike: each one counts", async () => {
+    const { add, press, box } = await openShelf();
+    await add("one.pdf", statement(undefined, ACME));
+    const { questions: second } = await add("two.pdf", statement(undefined, ACME));
+    const { questions: third } = await add("three.pdf", statement(undefined, ACME));
+    await press(second[0], "It is another account");
+    await press(third[0], "It is another account");
+    expect(await box("costBasis")).toEqual([4000, 4000, 4000]);
   });
 
   it("with sales already recorded and new ones: only the new ones are added", async () => {

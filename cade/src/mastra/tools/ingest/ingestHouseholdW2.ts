@@ -9,6 +9,7 @@ import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { slugify, type IngestCtx } from "./ingestShared";
 import { correctsField, noteField, recordDocument } from "./recordDocument";
+import { changesOf, w2cField } from "./w2c";
 
 /* The user is the employer on this W-2 (Schedule H), so it is never a wages or identity fact. */
 
@@ -28,6 +29,7 @@ export const ingestHouseholdW2 = createTool({
     box5: z.number().describe("Medicare wages and tips"),
     box6: z.number().optional().describe("Medicare tax withheld"),
     ...correctsField,
+    ...w2cField,
     sourceNote: z.string().default("Household employee W-2 ingested via structured payload"),
   }),
   outputSchema: z.object({ factKey: z.string(), ...noteField }),
@@ -51,11 +53,13 @@ export const ingestHouseholdW2 = createTool({
       box6: input.box6,
     };
     const slug = slugify(input.employeeName) || "employee";
+    const name = `Household W-2 for ${input.employeeName}`;
     const { factKey, note } = await recordDocument(ctx, input, {
-      name: `Household W-2 for ${input.employeeName}`,
+      name,
       facts: [{ category: "household_employment", key: makeHouseholdEmployeeFactKey(slug), value }],
       keyOf: makeHouseholdEmployeeFactKey,
       isForm: isHouseholdEmployeeFactKey,
+      changes: changesOf(name, value, input),
     });
     return { factKey, note };
   },

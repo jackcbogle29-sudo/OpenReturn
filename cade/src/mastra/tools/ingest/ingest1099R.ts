@@ -8,7 +8,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
-import { correctsField, noteField, otherSpouse, recordDocument } from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 const BoxesSchema = z.object({
   box1: z.number().describe("Gross distribution"),
@@ -122,7 +122,6 @@ export const ingest1099R = createTool({
       facts: [{ category: "retirement", key: givenKey, value }],
       keyOf,
       isForm: isRetirementDistributionFactKey,
-      otherSpousesKey: keyOf(defaultDistributionId(input, otherSpouse(input.owner))),
     });
     /* The key that holds the form can spell the payer another way. */
     const [, recordedPayer, , distributionId] = factKey.split(".");

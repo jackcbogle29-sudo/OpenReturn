@@ -85,20 +85,24 @@ export function yearServed(reading: ShelfReading): number | null {
   return reading.toolName === FILED_RETURN_READER ? reading.taxYear + 1 : reading.taxYear;
 }
 
-/** The readings a return of this tax year has not taken yet. */
+/** The readings a return of this tax year has not taken yet. A corrected form goes after the one it corrects. */
 export function readingsToUse(
   readings: ShelfReading[],
   uses: ShelfUse[],
   taxYear: number,
 ): ShelfReading[] {
   const usedIds = new Set(uses.map((use) => use.readingId));
-  return readings.filter(
-    (reading) =>
-      reading.toolName !== null &&
-      reading.input !== null &&
-      yearServed(reading) === taxYear &&
-      !usedIds.has(reading.id),
-  );
+  const isCorrected = ({ input }: ShelfReading) =>
+    Number(Boolean(input?.corrected || input?.amendedK1));
+  return readings
+    .filter(
+      (reading) =>
+        reading.toolName !== null &&
+        reading.input !== null &&
+        yearServed(reading) === taxYear &&
+        !usedIds.has(reading.id),
+    )
+    .sort((one, other) => isCorrected(one) - isCorrected(other));
 }
 
 /** The tax years a document's readings name, newest first; empty when none is known. */

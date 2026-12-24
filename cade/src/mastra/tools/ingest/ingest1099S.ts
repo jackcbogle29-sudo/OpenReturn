@@ -17,9 +17,9 @@ import {
   streetOf,
   takenBack,
 } from "../entities/realEstateSaleIdentity";
+import { isSame } from "./compareForms";
 import { slugify, type FactInput } from "./ingestShared";
 import { correctsField, noteField, recordDocument } from "./recordDocument";
-import { isSame } from "./sameForm";
 
 /*
  * The form for 2026 (Rev. December 2026) numbers its boxes differently: gross

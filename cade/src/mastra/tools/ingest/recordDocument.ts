@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { isSame } from "./compareForms";
 import { factRow, idFor, type FactInput, type IngestCtx } from "./ingestShared";
 import {
   placeDocument,
@@ -7,15 +8,8 @@ import {
   type IngestedDocument,
   type TakenBack,
 } from "./placeDocument";
-import { isSame } from "./sameForm";
 
-export {
-  idIn,
-  otherSpouse,
-  type FormInput,
-  type IngestedDocument,
-  type TakenBack,
-} from "./placeDocument";
+export { idIn, type FormInput, type IngestedDocument, type TakenBack } from "./placeDocument";
 
 /* The one place an ingest tool writes a document: under the keys that placeDocument finds for it. */
 
@@ -31,10 +25,12 @@ export const correctsField = {
       "Only when this form corrects or completes a recorded one: the fact key of that one, as its call returned it. This form then replaces it.",
     ),
   anotherForm: z
-    .boolean()
+    .number()
+    .int()
+    .min(2)
     .optional()
     .describe(
-      "True only when a call said that a form like this one is recorded, and this is really another form.",
+      "Only when a call said that a form like this one is recorded, and this is really another form: the number that the call gave. Each more form takes a number of its own.",
     ),
 };
 

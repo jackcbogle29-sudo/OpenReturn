@@ -95,13 +95,14 @@ beforeEach(() => {
 describe("two K-1s from one entity", () => {
   it("adds both spouses' amounts, each under an id of its own", async () => {
     await ingest(his);
-    await expect(ingest(hers)).rejects.toThrow(/Nothing was recorded.*anotherForm: true/s);
+    await expect(ingest(hers)).rejects.toThrow(/Nothing was recorded.*anotherForm: 2/s);
     expect(recordedK1s()).toEqual([HIS_KEY]);
 
-    const second = await ingest({ ...hers, anotherForm: true, entityId: "smithson-spouse" });
+    const second = await ingest({ ...hers, anotherForm: 2, entityId: "smithson-spouse" });
+    expect(second).toMatchObject({ entityId: "smithson-spouse-2" });
     expect(second.note).toBeUndefined();
     await answer({ entityId: "smithson-family-partners-lp", owner: "taxpayer" });
-    await answer({ entityId: "smithson-spouse", owner: "spouse" });
+    await answer({ entityId: second.entityId, owner: "spouse" });
     expect(await line("2b")).toBe(36000);
   });
 
@@ -109,7 +110,7 @@ describe("two K-1s from one entity", () => {
     await ingest(his);
     const same = await ingest(his);
     expect(same.note).toMatch(/^Already recorded/);
-    await ingest({ ...his, anotherForm: true, entityId: "smithson-2" });
+    await ingest({ ...his, anotherForm: 2, entityId: "smithson-2" });
     expect(recordedK1s()).toHaveLength(2);
   });
 
@@ -124,12 +125,12 @@ describe("two K-1s from one entity", () => {
 
   it("names both with their owner when either could be the one that a third corrects", async () => {
     await ingest(his);
-    const { factKey, entityId } = await ingest({ ...hers, anotherForm: true });
+    const { factKey, entityId } = await ingest({ ...hers, anotherForm: 2 });
     await answer({ entityId: "smithson-family-partners-lp", owner: "taxpayer" });
     await answer({ entityId, owner: "spouse" });
     const amendedHers = { ...hers, amendedK1: true, boxes: [{ box: "5", amount: 30000 }] };
     const both = new RegExp(
-      `${HIS_KEY} \\(.*the taxpayer's\\).*${factKey} \\(.*the spouse's\\)`,
+      `${HIS_KEY} \\(.*the taxpayer's; .*${factKey} \\(.*the spouse's; `,
       "s",
     );
     const names = [family.entityName, "SMITHSON FAMILY PARTNERS"];
@@ -159,7 +160,7 @@ describe("two K-1s from one entity", () => {
       form: "1120-S",
       sCorporation: { allocationPercent: 50 },
       boxes: [{ box: "4", amount: 500 }],
-      anotherForm: true,
+      anotherForm: 2,
     };
     const { entityId } = await ingest(shares);
     expect(entityId).toBe("smithson-family-partners-lp-2");

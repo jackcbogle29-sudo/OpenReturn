@@ -133,13 +133,13 @@ describe("ingest-1099-s with a form on file", () => {
   it("counts the same form once, and names the way for another one", async () => {
     const again = await ingest({ ...LAKESHORE, box3: "4417 FREMONT AVE N, SEATTLE WA 98103" });
     expect(again).toMatchObject({ factKey: KEY, saleId: saleIdOfForm(KEY), salesTakenBack: [] });
-    expect(again.note).toMatch(/^Already recorded.*anotherForm: true/);
+    expect(again.note).toMatch(/^Already recorded.*anotherForm: 2/);
     expect(written()).toEqual([{ key: KEY, value: first.value }]);
   });
 
   it("never takes the place of a form in silence", async () => {
     await expect(ingest({ ...LAKESHORE, box2: 600_000 })).rejects.toThrow(
-      `Different: box2.\nIf this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${KEY}". If it is another form, call again with anotherForm: true.`,
+      `Different: box2.\nIf this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${KEY}". If it is another form, call again with anotherForm: 2.`,
     );
     expect(written()).toEqual([]);
   });
@@ -153,7 +153,7 @@ describe("ingest-1099-s with a form on file", () => {
   });
 
   it("records the form of another property that prints no other address on its own key", async () => {
-    const other = { ...LAKESHORE, box2: 90_000, anotherForm: true };
+    const other = { ...LAKESHORE, box2: 90_000, anotherForm: 2 };
     const { factKey } = await ingest(other);
     expect(factKey).toBe(`${KEY}-2`);
     expect(written().map((each) => each.key)).toEqual([factKey]);
@@ -195,10 +195,10 @@ describe("ingest-1099-s with a form on file", () => {
     const reason = { ...row("other", KEY, { replacedBy: "nothing" }), sourceNote: "An LLC's" };
     onFile(first, reason);
     await expect(ingest(LAKESHORE)).rejects.toThrow(
-      /taken off the return \(An LLC's\)\. Nothing was recorded\..*anotherForm: true/,
+      /taken off the return \(An LLC's\)\. Nothing was recorded\..*anotherForm: 2/,
     );
-    await ingest({ ...LAKESHORE, anotherForm: true });
-    expect(written(2)).toMatchObject([{ key: KEY, value: { box2: LAKESHORE.box2 } }]);
+    await ingest({ ...LAKESHORE, anotherForm: 2 });
+    expect(written(2)).toMatchObject([{ key: `${KEY}-2`, value: { box2: LAKESHORE.box2 } }]);
   });
 
   it("takes back every sale recorded on the first copy: a rental's holds its price", async () => {

@@ -335,38 +335,42 @@ export function DocumentsView(props: {
   const filenameOf = (documentId: string) =>
     documents.find((document) => document.id === documentId)?.filename ?? "a stored file";
 
-  const settle = (filing: FilingRecord, settled: ShelfReading[]) =>
-    setQuestions((open) =>
-      open.filter(
-        (each) => each.filing.id !== filing.id || !settled.some(({ id }) => id === each.reading.id),
-      ),
-    );
+  /* A file that is gone, or was read again, has no question any more. */
+  const openQuestions = questions.filter(({ reading }) =>
+    readings.some(({ id }) => id === reading.id),
+  );
 
   /* The person leaves a reading out: this return does not offer it again. */
   async function leaveOut(filing: FilingRecord, reading: ShelfReading) {
-    settle(filing, [reading]);
+    setQuestions((open) =>
+      open.filter((each) => each.filing.id !== filing.id || each.reading.id !== reading.id),
+    );
     await shelf.markUsed(reading, filing.id);
     await refresh();
   }
 
   async function useInFiling(filing: FilingRecord, toUse: ShelfReading[]) {
     setWorking(`Adding ${toUse.length} readings to ${filing.title}…`);
-    settle(filing, toUse);
     const result = await recordReadingsInFiling({
       shelf,
       store,
       filing,
       readings: toUse,
+      openQuestions: openQuestions.filter((each) => each.filing.id === filing.id),
       filenameOf,
     });
     setWorking(null);
-    setQuestions((open) => [...open, ...result.questions.map((each) => ({ ...each, filing }))]);
+    setQuestions((open) => [
+      ...open.filter((each) => each.filing.id !== filing.id),
+      ...result.questions.map((each) => ({ ...each, filing })),
+    ]);
+    const added = result.recorded.filter(({ id }) =>
+      result.questions.every(({ reading }) => reading.id !== id),
+    );
     const failures = result.failed.map(
       (failure) => `${readingTitle(failure.reading)}: ${failure.problem}`,
     );
-    setNotice(
-      [`${result.recorded.length} readings added to ${filing.title}.`, ...failures].join(" "),
-    );
+    setNotice([`${added.length} readings added to ${filing.title}.`, ...failures].join(" "));
     await refresh();
     props.onChanged(filing.id);
   }
@@ -513,41 +517,39 @@ export function DocumentsView(props: {
           </div>
         )}
 
-        {questions
-          .filter(({ reading }) => readings.some(({ id }) => id === reading.id))
-          .map(({ filing, reading, question, answers }) => (
-            <div
-              key={`${filing.id}-${reading.id}`}
-              className="rounded-xl border px-4 py-3 text-[14px]"
-              style={{ background: "var(--warning-bg)", color: "var(--warning-fg)" }}
-            >
-              <span className="font-semibold">{readingTitle(reading)}</span> (
-              {filenameOf(reading.documentId)}): {question}
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {answers.map(({ label, input }) => (
-                  <button
-                    key={label}
-                    onClick={() =>
-                      void useInFiling(filing, [
-                        { ...reading, input: { ...reading.input, ...input } },
-                      ])
-                    }
-                    disabled={working !== null}
-                    className="desktop-btn h-8 px-2.5 text-[12.5px]"
-                  >
-                    {label}
-                  </button>
-                ))}
+        {openQuestions.map(({ filing, reading, question, answers }) => (
+          <div
+            key={`${filing.id}-${reading.id}`}
+            className="rounded-xl border px-4 py-3 text-[14px]"
+            style={{ background: "var(--warning-bg)", color: "var(--warning-fg)" }}
+          >
+            <span className="font-semibold">{readingTitle(reading)}</span> (
+            {filenameOf(reading.documentId)}): {question}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {answers.map(({ label, input }, index) => (
                 <button
-                  onClick={() => void leaveOut(filing, reading)}
+                  key={index}
+                  onClick={() =>
+                    void useInFiling(filing, [
+                      { ...reading, input: { ...reading.input, ...input } },
+                    ])
+                  }
                   disabled={working !== null}
                   className="desktop-btn h-8 px-2.5 text-[12.5px]"
                 >
-                  Leave it out
+                  {label}
                 </button>
-              </div>
+              ))}
+              <button
+                onClick={() => void leaveOut(filing, reading)}
+                disabled={working !== null}
+                className="desktop-btn h-8 px-2.5 text-[12.5px]"
+              >
+                Leave it out
+              </button>
             </div>
-          ))}
+          </div>
+        ))}
 
         {!modelReady && documents.length > 0 && (
           <div

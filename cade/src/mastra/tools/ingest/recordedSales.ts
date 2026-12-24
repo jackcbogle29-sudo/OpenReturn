@@ -19,7 +19,7 @@ import {
 import { listDecisions } from "../../db/aiDecisions";
 import type { Scope } from "../../db/appDb";
 import { listFacts } from "../../db/taxFacts";
-import { dayOf, IngestQuestion, slugify } from "./ingestShared";
+import { dayOf, IngestQuestion, ownNumber, slugify } from "./ingestShared";
 
 /* A sale of the call. Its trade holds the base id until it gets one no other sale has. */
 export interface Sale {
@@ -197,6 +197,12 @@ interface AlikeSale {
   corrects?: RecordedSale;
 }
 
+/* The sales then match none on the return: an account has the same ones only once. */
+const anotherAccount = (slug: string) => ({
+  label: "It is another account",
+  input: { additionalLots: true, accountSlug: `${slug}-${ownNumber()}` },
+});
+
 function questionAbout(
   sales: Sale[],
   alike: AlikeSale[],
@@ -232,7 +238,7 @@ function questionAbout(
               input: lots,
             },
           ]),
-      { label: "It is another account", input: { ...lots, accountSlug: `${slug}-2` } },
+      anotherAccount(slug),
     ],
   );
 }
@@ -284,14 +290,23 @@ export function matchSales(
   throw questionAbout(sales, alike, additionalLots, slug);
 }
 
+const isInAccount = (each: SaleOnReturn, slug: string): boolean =>
+  slugify(each.accountSlug) === slugify(slug);
+
+/* A sale that corrects none of this account's, and this account has none like it. */
+const isNewTo = (sale: Sale, onReturn: SaleOnReturn[], slug: string): boolean =>
+  sale.correctsTradeId === undefined &&
+  !onReturn.some((each) => isInAccount(each, slug) && isAlike(each, sale));
+
 /*
- * Two readings of one statement can give its account two slugs. A sale to add
- * that looks like one of another account (isAlike) is most likely that sale:
- * two accounts seldom sell alike.
+ * Two readings of one statement can give its account two slugs. A sale that
+ * this account has none like, and another account has (isAlike), is most likely
+ * that one: two accounts seldom sell alike.
  */
 export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
-  const others = onReturn.filter((each) => slugify(each.accountSlug) !== slugify(slug));
+  const others = onReturn.filter((each) => !isInAccount(each, slug));
   const found = sales.flatMap((sale) => {
+    if (!isNewTo(sale, onReturn, slug)) return [];
     const same = others.find((each) => isAlike(each, sale));
     if (same === undefined) return [];
     const { description, dateSold } = sale.trade;
@@ -310,7 +325,7 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
     `Another account on the return has sales like ${found.length} of these ${sales.length} (${namesOf(found.map(({ sale }) => sale))}).`,
     [
       { label: "It is the same account", input: { accountSlug: found[0].accountSlug } },
-      { label: "It is another account", input: { additionalLots: true } },
+      anotherAccount(slug),
     ],
   );
 }
@@ -321,9 +336,11 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
  * the day and the proceeds alone show it. K1_INTEREST_ACCOUNT holds the sales that
  * record-k1-holding writes: those that no Form 1099-B reported.
  */
-export function throwIfK1Interest(sales: Sale[], onReturn: SaleOnReturn[]): void {
+export function throwIfK1Interest(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
   const told = onReturn.filter((each) => each.accountSlug === K1_INTEREST_ACCOUNT);
-  const found = sales.flatMap(({ trade }) => {
+  const found = sales.flatMap((sale) => {
+    if (!isNewTo(sale, onReturn, slug)) return [];
+    const { trade } = sale;
     const same = told.find(
       (each) =>
         dayOf(each.trade.dateSold) === dayOf(trade.dateSold) &&

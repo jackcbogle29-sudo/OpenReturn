@@ -109,7 +109,7 @@ describe("ingest-1099-oid", () => {
     await ingest(NOTE, cd);
     const changed = [lot, { ...cd, box1: 700 }];
     await expect(ingest(...changed)).rejects.toThrow(
-      /oid\.00077ald1 .*Different: box1\..*oid\.3-year-cd-2027 .*Different: box1\..*corrects: "\S+00077ald1".*anotherForm: true and only the entries that are/s,
+      /oid\.00077ald1 .*Different: box1\..*oid\.3-year-cd-2027 .*Different: box1\..*corrects: "\S+00077ald1".*anotherForm: 2 and only the entries that are/s,
     );
     expect(store.get(key("00077ald1"))?.value).toMatchObject({ box1: 1260 });
     // A second lot: sent beside the recorded one, in any order.
@@ -117,11 +117,12 @@ describe("ingest-1099-oid", () => {
     // Two lots with the same numbers: the call names both, so they are two.
     expect((await ingest(NOTE, lot, NOTE)).factKeys).toHaveLength(3);
     // Another lot alone, as the message says.
-    const small = { bonds: [{ ...NOTE, box1: 20 }], anotherForm: true };
+    await expect(ingest({ ...NOTE, box1: 20 })).rejects.toThrow(/anotherForm: 4 /);
+    const small = { bonds: [{ ...NOTE, box1: 20 }], anotherForm: 4 };
     expect((await run(ingest1099Oid, small)).factKeys).toEqual([key("00077ald1-4")]);
     // One lot of two, alone: read again, or the first one corrected to the same amount.
     await expect(ingest(lot, { description: "Zero 2030", box1: 90 })).rejects.toThrow(
-      /00077ald1 .*Different: box1\..*00077ald1-2 .*Different: nothing\./s,
+      /00077ald1-2 .*Different: nothing\..*00077ald1 .*Different: box1\./s,
     );
     const { note } = await correct(key("00077ald1"), ...changed);
     expect(note).toMatch(/00077ald1\. Different: box1\./);
@@ -132,8 +133,11 @@ describe("ingest-1099-oid", () => {
     const cd = { description: "3-YEAR CD 2027", box1: 640.15, box2: 5 };
     await ingest(cd);
     keep(factOf(makeTaxableOidKey(key("3-year-cd-2027")), "as_printed"));
-    // The same CD in other words: a second fact, which the result makes plain.
-    const { note, otherBonds } = await ingest({ ...cd, description: "3 YEAR CD DUE 2027" });
+    // The same CD in other words, or another one: the call says which.
+    const inOtherWords = { ...cd, description: "3 YEAR CD DUE 2027" };
+    await expect(ingest(inOtherWords)).rejects.toThrow(/Different: description/);
+    const another = { bonds: [inOtherWords], anotherForm: 2 };
+    const { note, otherBonds } = await run(ingest1099Oid, another);
     expect(note).toBeUndefined();
     expect(otherBonds).toEqual([
       { factKey: key("3-year-cd-2027"), description: "3-YEAR CD 2027", oid: 640.15 },
@@ -146,7 +150,7 @@ describe("ingest-1099-oid", () => {
       box1: 0,
     });
     expect((await ingest(NOTE)).otherBonds.map((bond) => bond.factKey)).toEqual([
-      key("3-year-cd-due-2027"),
+      key("3-year-cd-due-2027-2"),
     ]);
   });
 
@@ -168,17 +172,17 @@ describe("ingest-1099-oid", () => {
     const again = { ...NOTE, cusip: "00077-ALD1", description: "ALDER RAIL 2.000% 01/15/31" };
     expect(await ingest(again)).toMatchObject({
       factKeys: [KEY],
-      note: expect.stringMatching(/^Already recorded .*anotherForm: true/),
+      note: expect.stringMatching(/^Already recorded .*anotherForm: 2/),
     });
     /* Two accounts print two numbers, and another payer is another form: both count. */
-    const second = { bonds: [NOTE], accountNumber: "22", anotherForm: true };
-    expect((await run(ingest1099Oid, second)).factKeys).toEqual([key("00077ald1")]);
+    const second = { bonds: [NOTE], accountNumber: "22", anotherForm: 2 };
+    expect((await run(ingest1099Oid, second)).factKeys).toEqual([key("00077ald1-2")]);
     const cobalt = { payer: { name: "Cobalt", tin: "00-0000442" }, accountSlug: "cobalt" };
     const { otherBonds } = await run(ingest1099Oid, { ...cobalt, bonds: [NOTE] });
     /* The same bond and amount at both: the user says whether they hold it twice. */
-    expect(otherBonds.map((bond) => bond.factKey)).toEqual([KEY, key("00077ald1")]);
+    expect(otherBonds.map((bond) => bond.factKey)).toEqual([KEY, key("00077ald1-2")]);
     const none = { ...NOTE, box1: 0, box2: undefined };
-    await correct(key("00077ald1"), none);
+    await correct(key("00077ald1-2"), none);
     expect((await run(ingest1099Oid, { ...cobalt, bonds: [NOTE] })).otherBonds).toMatchObject([
       { factKey: KEY, cusip: NOTE.cusip, oid: 1260 },
     ]);
@@ -341,9 +345,10 @@ describe("a child's 1099-OID", () => {
 
   it("names the child's same bond under another account's slug, and not the user's", async () => {
     await ingest(NOTE);
-    const child = { dependentSlug: JUNE, bonds: [NOTE], anotherForm: true };
+    const child = { dependentSlug: JUNE, bonds: [NOTE] };
     expect((await run(ingest1099Oid, child)).otherBonds).toEqual([]);
-    const { otherBonds } = await run(ingest1099Oid, { ...child, accountSlug: "ugma" });
+    const ugma = { ...child, accountSlug: "ugma", anotherForm: 2 };
+    const { otherBonds } = await run(ingest1099Oid, ugma);
     expect(otherBonds.map((bond) => bond.factKey)).toEqual([formKey]);
   });
 

@@ -101,10 +101,10 @@ describe("ingest-3922", () => {
     const spouses = { ...FORM, employerSlug: "brightwater.sam" };
     /* The same boxes are one form read twice until the call says that they are not. */
     const { note } = await run<{ note?: string }>(ingest3922, spouses);
-    expect(note).toMatch(/^Already recorded .*brightwater-pat.*anotherForm: true/);
+    expect(note).toMatch(/^Already recorded .*brightwater-pat.*anotherForm: 2/);
     expect(new Set(slugs())).toEqual(new Set(["brightwater-pat"]));
-    await run(ingest3922, { ...spouses, anotherForm: true });
-    expect(slugs().at(-1)).toBe("brightwater-sam");
+    await run(ingest3922, { ...spouses, anotherForm: 2 });
+    expect(slugs().at(-1)).toBe("brightwater-sam-2");
   });
 
   it("replaces a form with other boxes only as a correction", async () => {
@@ -117,7 +117,7 @@ describe("ingest-3922", () => {
     expect(note).toMatch(/^Replaced the form/);
     expect(getEsppPurchases(store.slice(-1) as never)[0]!.form.box6).toBe(150);
     /* Another purchase of that day goes under a key of its own. */
-    const { factKey } = await run<{ factKey: string }>(ingest3922, { ...FORM, anotherForm: true });
+    const { factKey } = await run<{ factKey: string }>(ingest3922, { ...FORM, anotherForm: 2 });
     expect(getEsppPurchases(store as never).at(-1)!.key).toBe(factKey);
     expect(factKey).not.toBe(PURCHASE);
   });
@@ -131,15 +131,19 @@ describe("ingest-3922", () => {
     expect(await alike({})).toBeUndefined();
     expect(await alike({ box2: "12/31/2023", box5: 39, box6: 150 })).toBeUndefined();
 
-    expect(await alike({ box1: "01/08/2023" })).toContain(PURCHASE);
+    /* One digit of a date: the call itself is refused. */
+    await expect(alike({ box1: "01/08/2023" })).rejects.toThrow(/Different: box1/);
     /* Another name and no number of the employer. */
     expect(await alike({ employer: { name: "Brightwater Instruments" } })).toContain(PURCHASE);
     expect(await alike({ box2: "06/03/2023" })).toContain(PURCHASE);
-    const JANUARY_8 = PURCHASE.replace("2023-01-03", "2023-01-08");
-    expect(await alike({ box1: "01/08/2023", box6: 401, corrects: JANUARY_8 })).toContain(PURCHASE);
+    const JUNE_3 = PURCHASE.replace("2023-06-30", "2023-06-03");
+    expect(await alike({ box2: "06/03/2023", box7: undefined, corrects: JUNE_3 })).toContain(
+      PURCHASE,
+    );
 
     store.push({ key: PURCHASE, category: "other", value: null });
-    expect(await alike({ box1: "01/08/2023", box6: 401 })).not.toContain(PURCHASE);
+    const again = await alike({ box2: "06/03/2023", box7: undefined, corrects: JUNE_3 });
+    expect(again).not.toContain(PURCHASE);
   });
 
   it("takes every box of the engine's fact, and refuses a date of another shape or on no calendar", () => {
