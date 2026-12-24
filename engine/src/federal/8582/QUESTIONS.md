@@ -85,14 +85,13 @@ a change to how the engine works.
     (`schedule-1/bindings.ts`). Since Proposal A, mierin's line 4 is −785 and
     line 10 is 0.
 
-11. **A K-1 next to a rental that sold property.** The K-1 stage builds the
-    rentals' rows from the facts before Form 4797 is figured
-    (`rentalRows.ts`). With a Form 4797 sale of a rental, it cannot know the
-    rows, so a losing passive K-1 is a gap ("the return's other
-    passive activities are not known"). Not now: Form 4797 now takes its
-    allowed loss (Proposal A, done), but the K-1 stage still needs each
-    rental's Form 4797 amounts from the facts, which Form 4797's resolver
-    figures after it.
+11. **A K-1 next to a rental that sold property.** Done (2026-12-24). The K-1
+    stage runs before Form 4797 is figured, so it takes each rental's gain or
+    loss from the sale facts (`rentalRows.ts`, `4797/saleAmount.ts`), a loss in
+    full as Parts IV and V do. Still a gap ("the return's other passive
+    activities are not known"), for a losing passive K-1 only: a sale Form 4797
+    cannot figure, a basis raised by the Form 8582-CR election, and a like-kind
+    exchange of a rental.
 
 12. **Form 4797 takes the allowed loss (Proposal A, done 2026-12-02).**
     "Enter any allowed losses for Form 4797 ... on the appropriate line ...
@@ -114,17 +113,16 @@ A. **Form 4797 takes the allowed loss.** Done 2026-12-02: item 12.
 B. **Rows past five on more copies.** Done 2026-12-23: item 8.
 
 C. **More forms for Part IX.** Before: the engine puts a rental's own schedule
-   and Form 4797's two parts on the form; a passive Schedule C or F business,
-   a K-1's section 1231 item (box 10) and passive capital losses are gaps
-   before Form 8582. After: each becomes an `OtherForm`, as the instructions
-   keep apart Schedules C, E and F, Form 8949 Parts I and II (28% rate and
-   other losses), Forms 4684 (Section B), 4797 and 4835
-   (`part-ix-activities-with-losses-reported-on-two::b01`).
+and Form 4797's two parts on the form; a passive Schedule C or F business,
+a K-1's section 1231 item (box 10) and passive capital losses are gaps
+before Form 8582. After: each becomes an `OtherForm`, as the instructions
+keep apart Schedules C, E and F, Form 8949 Parts I and II (28% rate and
+other losses), Forms 4684 (Section B), 4797 and 4835
+(`part-ix-activities-with-losses-reported-on-two::b01`).
 
 ## Second opinions
 
-- **PolicyEngine-US 2.155.7 (commit edf32cac4b):** it does not model Form
-  8582. Its README of above-the-line deductions lists section 469, but no
+- **PolicyEngine-US 2.155.7 (commit edf32cac4b):** it does not model Form 8582. Its README of above-the-line deductions lists section 469, but no
   variable applies the passive limit: rental and partnership losses are bare
   inputs that go straight to the section 461(l) limit
   (`limited_business_loss.py`). Nothing to compare for Parts I to IX.
@@ -136,13 +134,13 @@ C. **More forms for Part IX.** Before: the engine puts a rental's own schedule
 
 ## Confidence
 
-| Field group | Confidence |
-| --- | --- |
-| Header, Part I, Parts II and III | stated rule (rules and tests from before this change) |
-| Parts IV and V with Form 4797 | published example (part-iv-2::b01–b02); DECISIONS.md 8582-2 |
-| Parts VI and VII | published example (Pub. 925 Terry; the Form 8949 example) |
-| Part VIII | stated rule; the Form 8949 example's $870 |
-| Part IX columns (a) to (e) and totals | published example (part-ix-2::b01), whole dollars (8582-1) |
-| Part IX form lines and carried-loss form | own reading (items 4, 5) |
-| Part IX copies | stated rule (b02) |
-| Rows past five | stated rule (line-3::b01); the totals on the first copy are our reading (item 8) |
+| Field group                              | Confidence                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| Header, Part I, Parts II and III         | stated rule (rules and tests from before this change)                            |
+| Parts IV and V with Form 4797            | published example (part-iv-2::b01–b02); DECISIONS.md 8582-2                      |
+| Parts VI and VII                         | published example (Pub. 925 Terry; the Form 8949 example)                        |
+| Part VIII                                | stated rule; the Form 8949 example's $870                                        |
+| Part IX columns (a) to (e) and totals    | published example (part-ix-2::b01), whole dollars (8582-1)                       |
+| Part IX form lines and carried-loss form | own reading (items 4, 5)                                                         |
+| Part IX copies                           | stated rule (b02)                                                                |
+| Rows past five                           | stated rule (line-3::b01); the totals on the first copy are our reading (item 8) |

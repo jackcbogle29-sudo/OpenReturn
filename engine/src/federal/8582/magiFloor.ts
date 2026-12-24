@@ -57,6 +57,7 @@ const TAKES_NOTHING_OFF = [
   "mortgage.",
   "payer.",
   "prior_year.",
+  "real_estate_sale.",
   "rental.",
   "state_local_tax.",
   "stock_basis.",

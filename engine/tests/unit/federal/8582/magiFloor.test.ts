@@ -10,6 +10,7 @@ import {
   isK1HoldingFactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
+  makeRealEstateSaleFactKey,
   makeRentalFactKey,
   RENTAL_KEYS,
   type K1Box,
@@ -72,6 +73,9 @@ describe("magiFloor", () => {
     expect(floorOf(k1([{ box: "1", amount: 90000 }], works))).toBe(START);
     expect(floorOf(k1([{ box: "1", amount: -20000 }], works))).toBe(START - 20000);
     expect(floorOf([row("other", "adjustments.student_loan_interest", 2500)])).toBe(START - 2500);
+    // A home or land sold: at a loss it is in the 3,000 of a net capital loss, or takes nothing off.
+    const home = { costOrOtherBasis: 500000, grossSalesPrice: 450000 };
+    expect(floorOf([row("capital_gains", makeRealEstateSaleFactKey("home"), home)])).toBe(START);
   });
 
   it("leaves a passive loss out, unless the interest is sold and the loss is released", () => {
