@@ -39,7 +39,7 @@ import { resolve3801Info } from "../3801/resolveInfo.js";
 import { resolve3803Info } from "../3803/resolveInfo.js";
 import { resolve3804CRInfo } from "../3804-cr/resolveInfo.js";
 import { resolve3805pInfo } from "../3805p/resolveInfo.js";
-import { resolve3805VInfo } from "../3805v/resolveInfo.js";
+import { deductsCaNolCarryover, resolve3805VInfo } from "../3805v/resolveInfo.js";
 import { resolve3805ZInfo } from "../3805z/resolveInfo.js";
 import { resolve3807Info } from "../3807/resolveInfo.js";
 import { resolve3808Info } from "../3808/resolveInfo.js";
@@ -143,7 +143,13 @@ export const FORMS_ONLY_WITH_540: ReadonlyArray<FormOnlyWith540> = [
     resolve: resolve3913Info,
     gap: "This return needs FTB 3913, which files with Form 540NR, but Schedule CA (540NR) does not yet carry its result.",
   },
-  { formId: "form-3805v", name: "FTB 3805V", resolve: resolve3805VInfo },
+  // Its deduction only: a loss of 2025 reaches no line of this return (3805v/partsReads.ts).
+  {
+    formId: "form-3805v",
+    name: "FTB 3805V",
+    resolve: resolve3805VInfo,
+    needed: deductsCaNolCarryover,
+  },
   { formId: "form-3526", name: "FTB 3526", resolve: resolve3526Info },
 ];
 

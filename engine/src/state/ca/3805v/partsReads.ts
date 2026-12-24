@@ -22,6 +22,12 @@ import { currentYearNol, partII, type Amount, type PartIILines } from "./lines.j
 import { carryoverTotals } from "./partIII.js";
 import { disasterLossOf, sectionALinesOf } from "./sectionAReads.js";
 
+const FORM_540NR_LINES = [
+  "form-540nr.1.line.17_agi_all_sources",
+  "form-540nr.1.line.18_deductions",
+  "form-540nr.1.line.32_ca_agi",
+];
+
 /* Part III line 3's 2025 disaster loss: 0 for none, or the gap (sectionAReads.ts). */
 export function currentDisasterOf(form: Read, info: Info): Amount | undefined {
   const deduction = deductionOf(form, info);
@@ -62,13 +68,36 @@ export function currentNolOf(form: Read, info: Info): Amount | undefined {
   return currentYearNol(lines.line25);
 }
 
+/*
+ * Form 540NR: the lines show that there is nothing to carry over. A nonresident's NOL is
+ * Part I Section B's: line 3a, where "If positive, enter -0- here and on line 25", is Form
+ * 540NR line 17 less line 18 in column (a), and California's part of both in column (b)
+ * (ca-3805v-inst-2025::sec::section-b-nonresidents-and-part-year-residents::b01), whose
+ * deductions are no more than its income unless line 32 is negative (Schedule CA (540NR)
+ * Part IV line 3 prorates them by that income). Columns (c) and (d) are parts of the two.
+ */
+const nonresidentHasNone = (form: Read, info: Info): boolean => {
+  const [agi, deductions, californiaAgi] = FORM_540NR_LINES.map((line) => form[line]);
+  return (
+    info.form3805v?.businessLossAlone === true &&
+    typeof agi === "number" &&
+    typeof deductions === "number" &&
+    typeof californiaAgi === "number" &&
+    agi >= deductions &&
+    californiaAgi >= 0
+  );
+};
+
 /* Part III lines 5 and 6; each the gap of what it adds. */
 export function totalsOf(
   form: Read,
   info: Info,
 ): { line5: Amount; line6: Amount } | Unsupported | undefined {
   const figures = figuresOf(info);
-  if (figures === undefined || isUnsupportedResult(figures)) return figures;
+  if (figures === undefined) return undefined;
+  if (isUnsupportedResult(figures)) {
+    return nonresidentHasNone(form, info) ? { line5: 0, line6: 0 } : figures;
+  }
   const carryovers = carryoverDeductions(form, info);
   const currentNol = currentNolOf(form, info);
   const disaster = currentDisasterOf(form, info);

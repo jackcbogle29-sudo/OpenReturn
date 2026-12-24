@@ -63,7 +63,13 @@ const info = (
   mustFile: {},
   filingStatus: "single",
   increasedStandardDeduction: false,
-  form3805v: { priorRows: ROWS, capital: CAPITAL, lossFromPassThrough: false, ...change },
+  form3805v: {
+    priorRows: ROWS,
+    capital: CAPITAL,
+    lossFromPassThrough: false,
+    businessLossAlone: false,
+    ...change,
+  },
   ...extra,
 });
 

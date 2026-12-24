@@ -21,6 +21,8 @@ export interface Form3805VFigures {
   hasNonbusinessK1Rental?: boolean;
   /* A business loss on the return comes from a K-1 (Part III line 4 column (b) names the entity). */
   lossFromPassThrough: boolean;
+  /* The form files for a business loss of 2025 alone: no carryover from 2024, and no casualty. */
+  businessLossAlone: boolean;
   /* Why the engine cannot fill the form on this return (Form 540NR), else undefined. */
   gap?: string;
 }

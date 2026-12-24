@@ -298,9 +298,10 @@ export function carryoverDeductions(
   form: Read,
   info: Info,
 ): PriorYearLines | Unsupported | undefined {
+  // With no carryover there is no deduction, on Form 540NR too.
+  if (info.form3805v?.priorRows.length === 0) return NO_CARRYOVERS;
   const figures = figuresOf(info);
   if (figures === undefined || isUnsupportedResult(figures)) return figures;
-  if (figures.priorRows.length === 0) return NO_CARRYOVERS;
   const rowGap = figures.priorRows.map(carryoverRowGap).find((gap) => gap !== undefined);
   if (rowGap) return unsupported(rowGap);
   const mti = mtiOf(form, info);

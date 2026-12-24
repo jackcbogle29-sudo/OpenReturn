@@ -29,9 +29,28 @@ const FILES_540_KEY = "decisions.scope.must_file_ca_540";
 const FILES_540NR_KEY = "decisions.scope.must_file_540nr";
 
 export const FORM_540NR_GAP =
-  "Form 540NR files: FTB 3805V then takes Part I Section B, whose columns split each business and nonbusiness amount by California source and by the part of the year as a resident (ca-3805v-inst-2025::sec::section-b-nonresidents-and-part-year-residents::b01, ::b02), and Part II reads Schedule CA (540NR) Part IV; the engine figures neither.";
+  "Form 540NR files: FTB 3805V then takes Part I Section B, whose columns split each business and nonbusiness amount by California source and by the part of the year as a resident (ca-3805v-inst-2025::sec::section-b-nonresidents-and-part-year-residents::b01, ::b02), and Part II reads Schedule CA (540NR) Part IV; the engine figures neither, so a loss that California lets you carry to 2026, a K-1's for example, is not on this return.";
 export const BUSINESS_CAPITAL_CA_GAP =
   "The return states a federal business capital gain or loss while Schedule D (540) differs from federal Schedule D, and no California business capital amount is stated (ca_business_loss_limit.business_capital_gain), so lines 4, 5, 13 and 14 cannot be sorted.";
+
+/* The California carryovers that 2025 can deduct. */
+const priorRowsOf = (inputs: ResolverInputs) =>
+  (getCaNolCarryoverRows(inputs.facts) ?? []).filter((row) => row.carryoverFrom2024 > 0);
+
+/* Form 540NR and Schedule CA (540NR) take the deduction of a carryover, and nothing of a loss of 2025. */
+export const deductsCaNolCarryover = (inputs: ResolverInputs): boolean =>
+  priorRowsOf(inputs).length > 0;
+
+const casualtyFactKeys = ({ facts }: ResolverInputs) =>
+  [
+    ...getCasualtyEventFacts(facts),
+    ...getBusinessCasualtyEventFacts(facts),
+    ...getPonziTheftFacts(facts),
+  ].map(({ factKey }) => factKey);
+
+const hasCasualty = (inputs: ResolverInputs) =>
+  casualtyFactKeys(inputs).length > 0 ||
+  (readCaScheduleCaStatedAmounts(inputs.facts).additions.p2_15 ?? 0) > 0;
 
 /*
  * Who files (ca-3805v-inst-2025::sec::a-purpose::b01): the form figures "the
@@ -48,22 +67,8 @@ function mustFileOf(inputs: ResolverInputs, hasCarryover: boolean) {
   const files540 = inputs.decisionByKey.get(FILES_540_KEY) === true;
   const files540NR = inputs.decisionByKey.get(FILES_540NR_KEY) === true;
   const business = californiaBusinessLosses(inputs);
-  const personalCasualties = getCasualtyEventFacts(inputs.facts);
-  const businessCasualties = getBusinessCasualtyEventFacts(inputs.facts);
-  const ponziThefts = getPonziTheftFacts(inputs.facts);
-  const statedCasualtyAddition = readCaScheduleCaStatedAmounts(inputs.facts).additions.p2_15 ?? 0;
-  const hasCasualty =
-    personalCasualties.length > 0 ||
-    businessCasualties.length > 0 ||
-    ponziThefts.length > 0 ||
-    statedCasualtyAddition > 0;
-  const hasCurrentYearLoss = (business?.losses ?? 0) > 0 || hasCasualty;
-  const lossFactKeys = [
-    ...(business?.entityKeys ?? []),
-    ...personalCasualties.map((fact) => fact.factKey),
-    ...businessCasualties.map((fact) => fact.factKey),
-    ...ponziThefts.map((fact) => fact.factKey),
-  ];
+  const hasCurrentYearLoss = (business?.losses ?? 0) > 0 || hasCasualty(inputs);
+  const lossFactKeys = [...(business?.entityKeys ?? []), ...casualtyFactKeys(inputs)];
   return resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_3805v",
     fallbacks: [
@@ -133,9 +138,7 @@ function hasNonbusinessK1Rental(inputs: ResolverInputs): boolean {
  * California carryover, or the federal one when no California amount differs.
  */
 export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
-  const priorRows = (getCaNolCarryoverRows(inputs.facts) ?? []).filter(
-    (row) => row.carryoverFrom2024 > 0,
-  );
+  const priorRows = priorRowsOf(inputs);
   const mustFile = mustFileOf(inputs, priorRows.length > 0);
   if (mustFile.value !== true) return { mustFile: { "form-3805v": mustFile } };
   const carryover =
@@ -151,6 +154,7 @@ export function resolve3805VInfo(inputs: ResolverInputs): Form3805VFilingInfo {
       ...businessCapital,
       hasNonbusinessK1Rental: hasNonbusinessK1Rental(inputs),
       lossFromPassThrough: k1Losses > 0 || californiaK1LossAboveFederal(inputs) > 0,
+      businessLossAlone: priorRows.length === 0 && !hasCasualty(inputs),
       gap: inputs.decisionByKey.get(FILES_540NR_KEY) === true ? FORM_540NR_GAP : undefined,
     },
   };
