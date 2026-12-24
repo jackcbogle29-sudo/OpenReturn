@@ -22,6 +22,7 @@ import {
 import {
   changeOf,
   dollars,
+  listed,
   type Change,
   type ExpectedSource,
   type Note,
@@ -220,27 +221,20 @@ const fellChanges = (
 const SMALL_ACCOUNT = 20;
 const CARE_ENDS_AT = 13;
 
-/* Why this year has no form from a source, when something on file explains it. */
-interface Reason {
-  why: string;
-  note?: string;
-}
-const SOLD: Reason = { why: "A sale is on file." };
-const SMALL: Reason = {
-  why: "A payer need not send a form under $10. Any interest is still income.",
-  note: "note.small_source",
-};
+const SOLD = "A sale is on file.";
+const SMALL = "A payer need not send a form under $10. Any interest is income, even with no form.";
 
-function explained(gone: Source, last: LastYear, now: ThisYear): Reason | undefined {
+/* Why this year has no form from a source, when something on file explains it. */
+function explained(gone: Source, last: LastYear, now: ThisYear): string | undefined {
   const { family } = gone;
   /* Nobody is asked about a job that may have been the late spouse's. */
   if (family === "wages" && last.filers === "widowed") {
-    return { why: `The ${last.year} return was joint, so it may have been your spouse's job.` };
+    return `The ${last.year} return was joint, so it may have been your late spouse's job.`;
   }
-  if (gone.endedLastYear) return { why: `The ${last.year} K-1 was the final one.` };
+  if (gone.endedLastYear) return `The ${last.year} K-1 was the final one.`;
   if (family === "investment" && (totalOf(gone) ?? SMALL_ACCOUNT) < SMALL_ACCOUNT) return SMALL;
   if (family === "retirement" && sum(last.lines.line4b, last.lines.line5b) < SMALL_ACCOUNT) {
-    return { why: `None of it was taxable in ${last.year}.` };
+    return `None of it was taxable in ${last.year}.`;
   }
   if (family === "childcare") {
     const dependents = getDependentFacts(now.scenario.facts).map(({ dependent }) => dependent);
@@ -250,7 +244,7 @@ function explained(gone: Source, last: LastYear, now: ThisYear): Reason | undefi
     );
     const hadSome = dependents.length > 0 || (last.form1040.dependents ?? []).length > 0;
     if (noneLeft && hadSome) {
-      return { why: `No dependent on this return was under ${CARE_ENDS_AT} in ${last.year + 1}.` };
+      return `No dependent on this return was under ${CARE_ENDS_AT} in ${last.year + 1}.`;
     }
   }
   return undefined;
@@ -301,7 +295,7 @@ export function compareSources(last: LastYear, now: ThisYear, isRead: boolean): 
   const checklist: ExpectedSource[] = [];
   const changes: Change[] = [];
   const gone = new Set<string>(last.filers === "widowed" ? ["wages"] : []);
-  const noted = new Map<string, string[]>();
+  const small: string[] = [];
   for (const pair of pairs) {
     const { family, name } = pair.last;
     const id = `form.${family}.${pair.slug}`;
@@ -316,23 +310,23 @@ export function compareSources(last: LastYear, now: ThisYear, isRead: boolean): 
       if (fell.length > 0) gone.add(`${family}.fell`);
       continue;
     }
-    const reason = sold.has(pair.last) ? SOLD : explained(pair.last, last, now);
-    if (reason !== SMALL) gone.add(family);
+    const why = sold.has(pair.last) ? SOLD : explained(pair.last, last, now);
+    if (why !== SMALL) gone.add(family);
     const ask = inWords(pair.last, prior);
-    if (reason) {
-      checklist.push({ ...entry, status: "not_expected", why: reason.why });
-      const { note, why } = reason;
-      if (note) noted.set(note, [...(noted.get(note) ?? []), `${ask}: ${why}`]);
+    if (why) {
+      checklist.push({ ...entry, status: "not_expected", why });
+      if (why === SMALL) small.push(ask);
       continue;
     }
     checklist.push({ ...entry, status: "waiting" });
     const group = family === "rental" || family === "business" ? "activities" : "forms";
     changes.push(changeOf(id, ask, { prior, group }));
   }
+  const text = `No ${last.year + 1} form is here from ${listed(small)}. ${SMALL}`;
   return {
     checklist,
     changes,
-    notes: [...noted].map(([id, texts]) => ({ id, text: texts.join(" ") })),
+    notes: small.length > 0 ? [{ id: "note.small_source", text }] : [],
     pairs,
     fresh,
     gone,

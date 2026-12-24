@@ -56,11 +56,12 @@ function askAboutForms(changes: readonly Change[], { year, fresh, filers }: Aski
         : `Did you pay ${care.length > 1 ? "any of them" : "them"} in ${year}?`,
     ],
     fell.length > 0 && [
-      `The ${year} forms from ${inWords(fell)} show less than last year.`,
+      `The ${year} forms from ${inWords(fell)} show less than in ${year - 1}.`,
       forEach(fell, "is there another form from them?"),
     ],
     isSplit(filers) && [
-      `That return was joint, so say if any of this was your spouse's and not yours.`,
+      "That return was joint, so say if any of this was " +
+        `${filers === "widowed" ? "your late spouse's" : "the other spouse's"} and not yours.`,
     ],
   ];
   return sentences.flatMap((part) => part || []).join(" ");
@@ -84,9 +85,9 @@ export function questionFor(changes: readonly Change[], asking: Asking): string 
       return askAboutForms(changes, asking);
     case "lines":
       return (
-        `${changes.length > 1 ? "These lines" : "This line"} of your joint ${asking.year - 1} return ` +
-        `${changes.length > 1 ? "are" : "is"} empty on this one: ${inWords(changes)}. ` +
-        `Did you have any of it in ${asking.year}, yourself${asking.filers === "widowed" ? " or as a survivor" : ""}?`
+        `${changes.length > 1 ? "These are" : "This is"} on your joint ${asking.year - 1} return and ` +
+        `not on this one: ${inWords(changes)}. Did you have any of it in ${asking.year}, ` +
+        `yourself${asking.filers === "widowed" ? " or as a surviving spouse" : ""}?`
       );
     case "activities":
       return (
@@ -99,7 +100,7 @@ export function questionFor(changes: readonly Change[], asking: Asking): string 
         "and this one does not. What changed? A child away at college can still count."
       );
     case "carryovers":
-      return `${lastReturn} and your answers differ on ${inWords(changes)}. ${forEach(changes, "which is right?")}`;
+      return `${lastReturn} and your answers give different amounts for ${inWords(changes)}. ${forEach(changes, "which is right?")}`;
     case undefined:
       return ask;
   }
