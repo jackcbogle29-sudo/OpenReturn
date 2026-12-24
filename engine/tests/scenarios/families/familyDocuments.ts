@@ -163,3 +163,7 @@ export function familyDocument(
 /** Every document of one year, in the recipe's order. */
 export const familyDocuments = (family: Family, year: Year): FamilyDocument[] =>
   family.sources.flatMap((source) => familyDocument(family, source, year) ?? []);
+
+/** Every document of 2024, then of 2025. */
+export const documentsOfBothYears = (family: Family): FamilyDocument[] =>
+  (["lastYear", "thisYear"] as const).flatMap((year) => familyDocuments(family, year));

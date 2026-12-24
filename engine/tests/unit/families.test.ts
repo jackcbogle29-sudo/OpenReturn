@@ -17,7 +17,7 @@ import {
   unaskedProblems,
 } from "../scenarios/families/checkResult.js";
 import type { FamilyScenario } from "../scenarios/families/family.js";
-import { familyDocuments, type FamilyDocument } from "../scenarios/families/familyDocuments.js";
+import { documentsOfBothYears, familyDocuments } from "../scenarios/families/familyDocuments.js";
 import { return2024Input } from "../scenarios/families/lastYearFacts.js";
 import { drawFamilyDocument, readmeOf } from "../scenarios/families/render.js";
 import { return2024Pdf } from "../scenarios/families/return2024.js";
@@ -32,9 +32,6 @@ import {
 const FOLDER = join(__dirname, "../scenarios", FAMILIES_FOLDER);
 const names = familyScenarioNames();
 const families = (await Promise.all(names.map(loadScenario))) as FamilyScenario[];
-
-const both = ({ family }: FamilyScenario): FamilyDocument[] =>
-  (["lastYear", "thisYear"] as const).flatMap((year) => familyDocuments(family, year));
 
 describe("the set of families", () => {
   it("is in the golden suite, each in its own folder", () => {
@@ -77,7 +74,7 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
 
     it("draws every value of every document, and nothing else", async () => {
       const problems = await Promise.all(
-        both(scenario).map(async (document) =>
+        documentsOfBothYears(scenario.family).map(async (document) =>
           documentProblems(document, (await drawFamilyDocument(document)).drawn),
         ),
       );

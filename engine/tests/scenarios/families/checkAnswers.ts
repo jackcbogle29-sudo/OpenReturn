@@ -4,16 +4,14 @@ import { yearOverYearSlug } from "../../../src/index.js";
 import { sum } from "../../../src/money.js";
 import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
 import type { Family, FamilyScenario } from "./family.js";
-import { familyDocument, familyDocuments } from "./familyDocuments.js";
+import { documentsOfBothYears } from "./familyDocuments.js";
 import { categoryOf, isKnownKey } from "./knownKeys.js";
-
-const YEARS = ["lastYear", "thisYear"] as const;
 
 const isWordOrNumber = (value: unknown): boolean =>
   typeof value === "string" && /^(yes|no|true|false|[\d,]*\.?\d+)$/i.test(value);
 
 function answerProblems(family: Family): string[] {
-  const { answers, answersWhenAsked = [], decisions = {}, lastYear, sources } = family;
+  const { answers, answersWhenAsked = [], decisions = {}, lastYear } = family;
   const typed = [...answers, ...answersWhenAsked, ...(lastYear.other ?? [])];
   const keys = typed.map(([, key]) => key);
   /*
@@ -22,10 +20,8 @@ function answerProblems(family: Family): string[] {
    */
   const kindOf = (key: string) => key.split(".")[0];
   const given = new Set(
-    sources.flatMap((source) =>
-      YEARS.flatMap((year) => familyDocument(family, source, year)?.facts ?? []).map(
-        ([, key]) => `${kindOf(key)} ${source.issuer.name}`,
-      ),
+    documentsOfBothYears(family).flatMap(({ facts, source: { issuer } }) =>
+      facts.map(([, key]) => `${kindOf(key)} ${issuer.name}`),
     ),
   );
   const payerOf = (value: unknown): string =>
@@ -143,9 +139,7 @@ function idProblem(family: Family, id: string): string | undefined {
       const others = [...rentals, ...businesses].flatMap((item) =>
         Object.values(item).filter((text): text is string => typeof text === "string"),
       );
-      const names = YEARS.flatMap((year) => familyDocuments(family, year)).map(
-        ({ printedName }) => printedName,
-      );
+      const names = documentsOfBothYears(family).map(({ printedName }) => printedName);
       const undocumented = Object.values(noDocument).flatMap(({ payer }) => payer ?? []);
       return isOf(group, [...names, ...others, ...undocumented], rest.join("."));
     }

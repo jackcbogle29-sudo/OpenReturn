@@ -80,7 +80,7 @@ export function filedProblems({ expected }: FamilyScenario, { all }: { all: Eval
           ? `${lines.slice(0, 8).join(", ")} and ${lines.length - 8} more`
           : lines.join(", ");
       const way = total
-        ? `The return has no ${total}: change what the story needs, and tell the lead`
+        ? `The return has no ${total}: the engine cannot do this yet, so change what the story needs`
         : "Give what it needs, or list the lines in notConfirmed";
       return `blank for want of ${root}: ${shown}. ${reason} ${way}`;
     }),

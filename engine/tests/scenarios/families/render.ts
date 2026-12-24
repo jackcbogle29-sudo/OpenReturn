@@ -21,9 +21,9 @@ import { drawDocument } from "../documents/layout.js";
 import { familyScenarioNames, loadScenario } from "../index.js";
 import type { FamilyScenario } from "./family.js";
 import {
+  documentsOfBothYears,
   familyDocuments,
   inYear,
-  TAX_YEARS,
   type FamilyDocument,
   type Year,
 } from "./familyDocuments.js";
@@ -152,11 +152,9 @@ async function renderFamily(name: string, out?: string) {
     write(join(folder, "docs", document.file), (await drawFamilyDocument(document)).pdf);
   }
   if (!out) return;
-  for (const year of ["lastYear", "thisYear"] as const) {
-    for (const document of familyDocuments(scenario.family, year)) {
-      const path = join(out, name, String(TAX_YEARS[year]), document.file);
-      writeDrawn(path, await drawFamilyDocument(document));
-    }
+  for (const document of documentsOfBothYears(scenario.family)) {
+    const path = join(out, name, String(document.taxYear), document.file);
+    writeDrawn(path, await drawFamilyDocument(document));
   }
   const packet = return2024Input(scenario.family);
   if (packet) writeDrawn(join(out, name, "2024", "return-2024.pdf"), await return2024Pdf(packet));
