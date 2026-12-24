@@ -140,6 +140,7 @@ describe("a return the engine could not figure", () => {
       federalRefundOrOwed: { kind: "unresolved", amount: null },
     });
     expect(result.markdownLinks).toContain("- [Form 1040 — 2025 (unfinished)](/documents/");
+    expect(result.markdownLinks).toContain("- [Forms data (JSON) (unfinished)](/documents/");
   });
 
   it("marks every document of the run: a form with no blank line can leave the item out", async () => {

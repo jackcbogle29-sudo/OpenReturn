@@ -14,9 +14,11 @@ export async function stampUnfinished(pdfBytes: Uint8Array): Promise<Uint8Array>
   const font = await pdf.embedFont(StandardFonts.HelveticaBold);
   const width = font.widthOfTextAtSize(STAMP, SIZE);
   for (const page of pdf.getPages()) {
+    /* The box of Form 8609-A does not start at 0. */
+    const box = page.getMediaBox();
     page.drawText(STAMP, {
-      x: (page.getWidth() - width) / 2,
-      y: page.getHeight() - FROM_TOP,
+      x: box.x + (box.width - width) / 2,
+      y: box.y + box.height - FROM_TOP,
       size: SIZE,
       font,
       color: rgb(0.75, 0, 0),

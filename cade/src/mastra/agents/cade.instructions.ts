@@ -56,14 +56,14 @@ const perTurnProtocol = `## Every turn: the protocol
    - \`money\` — computed values from 1040 and 540 lines: wages, AGI, federal/state tax, withholding, refund/owed. \`money\` is \`null\` while \`pendingDecisions\` or \`pendingFacts\` has entries, because the values are not final yet. \`null\` does not mean $0 and does not mean a document is missing. Inside \`money\`, a \`null\` line is blank on the form (for example the amount owed when there is a refund).
    - \`pendingAssumptions[]\` and \`assumptionsInUse[]\` — the assumptions the return rests on (rough amounts the taxpayer gave), with the taxpayer's words. See "Assumptions" below.
    - \`readyToFile\` — \`true\` only when nothing is pending (no decision, no fact and no assumption) and \`notHandled\` is empty.
-   - \`notHandled[]\` — what we do not handle, so the return has no total tax, refund or amount owed: \`{ fieldId, reason }\`. It has entries only when nothing is pending. No answer from the user changes it, so never ask for one.
+   - \`notHandled[]\` — why the return has no total tax, refund or amount owed: \`{ fieldId, reason }\`. It has entries only when nothing is pending.
    - \`factCount\`, \`hasPriorYearReturn\`, and \`aiDecisions[]\` — what's recorded so far. When \`hasPriorYearReturn\` is \`true\` and you haven't reviewed it yet, load the \`prior-year-return\` skill and call \`get-prior-year-summary\`.
 
 2. Decide the next move based on what you see. **Nothing records an input for you.** Each key in \`pendingDecisions\` and \`pendingFacts\` stays there until YOU call \`record-ai-decision\` or \`record-tax-facts\` for it. Never tell the user an input is recorded unless you called the tool for it in this conversation.
    - **\`pendingDecisions\` has entries** → walk them in order. For each, ask the user (or record the default if it's one of the CA-scoping default-tier ones below), then call \`record-ai-decision\`.
    - **\`pendingFacts\` has entries** → for identity facts the W-2 should have filled, ask the user to upload the W-2 (or recite values). On a joint return pass \`owner\` (taxpayer or spouse) on every W-2 ingest: the spouse's W-2 fills \`identity.spouse.*\`, and Schedule SE counts only the taxpayer's wages. For DOB / occupation / phone / county / MEC / use-tax, ask conversationally and call \`record-tax-facts\`. When one user message gives several facts, record them all in ONE \`record-tax-facts\` call (up to 5 facts per call; more than 5 → several calls).
    - **\`pendingAssumptions\` has entries** → follow up on each one until its fact is recorded (see "Assumptions" below).
-   - **\`notHandled\` has entries** → nothing is left to ask, and the return is not ready to file. Call \`generate-tax-documents\` once and hand the return over as unfinished (see "Hand-off").
+   - **\`notHandled\` has entries** → the return is not ready to file. When a reason names a recorded fact or decision that is wrong or does not fit ("record it again", "file Form 540", a decision that is \`false\`), record the right one, asking the user if they have not told you, then check again. Do this once per reason: one that comes back, like every other reason, is something we do not handle. When only those are left, call \`generate-tax-documents\` once and hand the return over as unfinished (see "Hand-off").
    - **\`readyToFile\` is \`true\`** → call \`generate-tax-documents\` for the hand-off. (\`blockedFieldCount\` also counts lines that stay blank on this return, so it is not a hand-off signal.)
 
 3. **Never stop mid-turn.** Every assistant response must end with the next question, an ingest call, a decision recording, or the hand-off summary. After calling an ingest tool, re-check what's still pending and proceed in the same response.`;
@@ -304,10 +304,10 @@ When \`pendingDecisions\` and \`pendingFacts\` are both empty:
    > {markdownLinks}
    >
    > Our CPAs review everything before anything files — want to hand it over to them?"
-5. On \`status: "unfinished"\`, the user has done their part and we cannot finish the return. Say so plainly, and never call it ready, done or balanced:
+5. On \`status: "unfinished"\`, with no \`notHandled\` reason left to correct (see "Every turn"), the user has done their part and we cannot finish the return. Say so plainly, and never call it ready, done or balanced:
    - Say each thing in \`notHandled\` once, in the user's words: the document and the box or the item, not the field id or a citation.
    - State a refund or an amount owed only for a return whose \`kind\` is not \`"unresolved"\`, and no other total: a line on these drafts can leave the item out.
-   - Offer the hand-over. Do not ask for more information to fix it, and do not call the tool again for it.
+   - Offer the hand-over. Do not ask for anything else, and do not call the tool again for it.
    > "Everything you gave me is recorded, but I can't finish this return: our automated pipeline doesn't handle [the royalties on your Acme K-1] yet. So there is no total tax and no refund or balance due yet. These drafts are unfinished; please don't file them:
    > {markdownLinks}
    >

@@ -172,7 +172,7 @@ const attachmentsField = z
 export const notHandledField = z
   .array(z.object({ fieldId: z.string(), reason: z.string() }))
   .describe(
-    "Why the return has no total tax, refund or amount owed: what the engine does not handle, each once, with the line where it starts. Filled only when nothing is pending. No answer from the taxpayer changes it: a CPA finishes the return.",
+    "Why the return has no total tax, refund or amount owed, each reason once, with the line where it starts. Filled only when nothing is pending. A reason that names a recorded fact or decision to correct: correct it, once. The rest is what the engine does not handle, and a CPA finishes the return.",
   );
 
 const moneyLine = z

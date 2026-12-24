@@ -46,9 +46,11 @@ interface RenderTarget {
  */
 const isUnfinished = ({ notHandled }: RenderTarget) => notHandled.length > 0;
 
-/* The name on the link in the chat, in the Forms list and on the downloaded file. */
+const unfinishedMark = (target: RenderTarget) => (isUnfinished(target) ? " (unfinished)" : "");
+
+/* The name on the link in the chat, in the list of documents and on the downloaded file. */
 const documentName = (title: string, target: RenderTarget) =>
-  `${title} — ${target.year}${isUnfinished(target) ? " (unfinished)" : ""}`;
+  `${title} — ${target.year}${unfinishedMark(target)}`;
 
 function serializeForm<F extends AnyFormField>(
   form: EvaluatedForm<F>,
@@ -204,13 +206,14 @@ async function returnAttachments(
 
 /* The ONLY link text the agent may paste: hand-composed links came out malformed or made up. */
 function handOffMarkdown(
+  target: RenderTarget,
   documents: ReadonlyArray<{ url: string; filename: string }>,
   sidecarUrl: string | null,
   attachments: readonly HandOffAttachment[],
 ): string {
   return [
     ...documents.map((document) => `- [${document.filename}](${document.url})`),
-    ...(sidecarUrl ? [`- [Forms data (JSON)](${sidecarUrl})`] : []),
+    ...(sidecarUrl ? [`- [Forms data (JSON)${unfinishedMark(target)}](${sidecarUrl})`] : []),
     ...attachmentLinks(attachments),
   ].join("\n");
 }
@@ -242,7 +245,7 @@ export const generateTaxDocuments = createTool({
   id: "generate-tax-documents",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Render the taxpayer's filed forms as PDFs using the form engine. Runs the multi-form evaluator against the current facts and decisions, looks up each catalog field's PDF widget, and writes the value. Returns a list of {formId, url} entries for each form whose mustFile predicate evaluates true, plus a JSON sidecar with the evaluated forms. Call at hand-off (no pending decisions, all required facts present). The tool refuses while any input is pending, including any assumption in use (pendingAssumptions): an assumption is a rough amount, never a number for the return. Marked draft / not-for-filing — a CPA reviews before submission. Lists the documents that are not forms and go with the return (attachments), with links to the taxpayer's uploads. Produces Form 1040, plus any of: Form 8949 / Schedule D when the taxpayer has reportable capital sales, Schedule CA (540) and Form 540 when the taxpayer is a CA filer. READ THE RESULT CAREFULLY: if status is 'pending_inputs', NO forms were generated — record each key in pendingDecisions (record-ai-decision) and pendingFacts (record-tax-facts, up to 5 per call; ask the user when you do not know the value; a key that starts with 'attachment.' is a document to upload and attach with attach-document, never a fact to record), and get the fact behind each key in pendingAssumptions (the document, or the exact amount), then call this tool again. If status is 'unfinished', the forms were generated but the return is NOT finished: notHandled says what the engine cannot figure. Tell the user what it is, call the documents unfinished drafts that nobody files, state no refund or amount owed whose kind is 'unresolved', and offer our CPAs; no answer from the user changes it, so do not ask for one. If status is 'no_forms_rendered', NO forms were generated — tell the user that, report the blockers (record any missingDecisionKey listed), and do NOT present any links or dollar amounts. When forms ARE generated, present them by pasting markdownLinks verbatim — never compose or alter document URLs yourself.",
+    "Render the taxpayer's filed forms as PDFs using the form engine. Runs the multi-form evaluator against the current facts and decisions, looks up each catalog field's PDF widget, and writes the value. Returns a list of {formId, url} entries for each form whose mustFile predicate evaluates true, plus a JSON sidecar with the evaluated forms. Call at hand-off (no pending decisions, all required facts present). The tool refuses while any input is pending, including any assumption in use (pendingAssumptions): an assumption is a rough amount, never a number for the return. Marked draft / not-for-filing — a CPA reviews before submission. Lists the documents that are not forms and go with the return (attachments), with links to the taxpayer's uploads. Produces Form 1040, plus any of: Form 8949 / Schedule D when the taxpayer has reportable capital sales, Schedule CA (540) and Form 540 when the taxpayer is a CA filer. READ THE RESULT CAREFULLY: if status is 'pending_inputs', NO forms were generated — record each key in pendingDecisions (record-ai-decision) and pendingFacts (record-tax-facts, up to 5 per call; ask the user when you do not know the value; a key that starts with 'attachment.' is a document to upload and attach with attach-document, never a fact to record), and get the fact behind each key in pendingAssumptions (the document, or the exact amount), then call this tool again. If status is 'unfinished', the forms were generated but the return is NOT finished: notHandled says why. If a reason names a recorded fact or decision to correct, correct it (ask the user when you do not know the value) and call this tool again, once per reason. For the rest, tell the user what it is, call the documents unfinished drafts that nobody files, state no refund or amount owed whose kind is 'unresolved', and offer our CPAs. If status is 'no_forms_rendered', NO forms were generated — tell the user that, report the blockers (record any missingDecisionKey listed), and do NOT present any links or dollar amounts. When forms ARE generated, present them by pasting markdownLinks verbatim — never compose or alter document URLs yourself.",
   inputSchema: z.object({
     year: z.number().int(),
   }),
@@ -306,7 +309,7 @@ export const generateTaxDocuments = createTool({
     const pending = pendingInputs(scenario);
     if (!nothingToAsk(pending)) return pendingInputsResult(pending);
 
-    /* A gap is no reason to refuse: no answer fills it, and a CPA finishes the return from these. */
+    /* A gap is no reason to refuse: a CPA finishes the return from these forms. */
     const target = { userId, filingId, year, notHandled: pending.notHandled };
     const { documents, blockers, sidecarForms, totalLinesPopulated, totalCounts } =
       await renderMustFileForms(scenario, target);
@@ -331,7 +334,7 @@ export const generateTaxDocuments = createTool({
     const url1040 = documents.find((document) => document.formId === "form-1040")?.url ?? "";
     const url540 = documents.find((document) => document.formId === "form-540")?.url ?? null;
 
-    const markdownLinks = handOffMarkdown(documents, sidecarUrl, attachments);
+    const markdownLinks = handOffMarkdown(target, documents, sidecarUrl, attachments);
 
     const generated = isUnfinished(target) ? ("unfinished" as const) : ("ok" as const);
     return {
