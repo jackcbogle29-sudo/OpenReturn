@@ -229,20 +229,6 @@ describe("a joint return last year, not a joint one this year", () => {
     expect(asked(years(8_000))).toEqual(["line.pension", "line.student_loan"]);
   });
 
-  it("asks a surviving spouse about no wages, and anyone else once", () => {
-    const wages = (filingStatus: string): TwoYears => ({
-      last: {
-        form1040: {
-          filingStatus: "married_filing_jointly",
-          lines: { line1z: 90_000, line25d: 9_000 },
-        },
-      },
-      info: { filingStatus } as TwoYears["info"],
-    });
-    expect(asked(wages("single"))).toEqual(["line.wages"]);
-    expect(asked(wages("qualifying_surviving_spouse"))).toEqual([]);
-  });
-
   it("asks for each share until it is stated, 0 included", () => {
     const gifts: [string, string, unknown] = ["charitable", "charitable.carryover", 0];
     const refund: typeof gifts = [

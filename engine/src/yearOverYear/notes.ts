@@ -56,7 +56,10 @@ function turned17({ form1040, year }: LastYear, now: ThisYear): Note[] {
  * for the CPA and not a question. Spouses who lived apart all year report their own pay
  * (irs-pub-555-2025::sec::community-property-laws::b04).
  */
-function communityEnded(last: LastYear, { scenario: { facts }, state: home, fact }: ThisYear): Note[] {
+function communityEnded(
+  last: LastYear,
+  { scenario: { facts }, state: home, fact }: ThisYear,
+): Note[] {
   const state = last.state || home;
   const inCalifornia = isCalifornia(state);
   const isKnown =
@@ -93,6 +96,10 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
   const before = sum(...paid.map(([, was]) => was)) - tax;
   const after = sum(...paid.map(([, , is]) => is)) - newTax;
   if (Math.abs(after - before) < RESULT_CHANGE) return [];
+  /* A payment that was not read: the lines do not give the refund or the amount owed that the page prints. */
+  const { line34: refund, line37: owed } = lines;
+  const isStated = refund !== undefined || owed !== undefined;
+  if (isStated && Math.abs(sum(refund) - sum(owed) - before) >= RESULT_CHANGE) return [];
   const inWords = (amount: number) =>
     amount < 0 ? `${dollars(-amount)} owed` : `a refund of ${dollars(amount)}`;
   const moved = [["total tax", tax, newTax] as const, ...paid]

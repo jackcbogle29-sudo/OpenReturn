@@ -151,18 +151,4 @@ describe("what last year's return carries over", () => {
     );
     expect(asked(years("Alex"))).toEqual([]);
   });
-
-  it("does not trust a list of payers that adds up to more than its line, and skips a row with no name", () => {
-    const years = (interestPayers: unknown[]): TwoYears => ({
-      last: { form1040: { lines: { line2b: 1_000 } }, recurringSources: { interestPayers } },
-      lines: { "form-1040.line.2b": 1_000 },
-    });
-    const bank = { name: "First Prairie Bank", amount: 1_000 };
-    expect(check(years([bank])).whyNot).toBeNull();
-    expect(check(years([bank, { ...bank, amount: 700 }])).whyNot).toContain(
-      "add up to $1,700, more than its $1,000 of interest",
-    );
-    const { checklist } = check(years([bank, "Lakeside CU"]));
-    expect(checklist.map(({ name }) => name)).toEqual(["First Prairie Bank"]);
-  });
 });

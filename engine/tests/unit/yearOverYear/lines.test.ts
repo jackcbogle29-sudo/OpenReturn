@@ -132,19 +132,7 @@ describe("a line that fell", () => {
     expect(asked({ last, facts: [...facts!, sale], info })).toEqual([]);
   });
 
-  it("asks about estimated payments until there is one for each quarter", () => {
-    const years = (count: number): TwoYears => ({
-      last: { form1040: { lines: { line26: 96_000 } } },
-      lines: { "form-1040.line.26": 10_000 * count },
-      facts: [1, 2, 3, 4]
-        .slice(0, count)
-        .map((quarter) => ["estimated_payments", `estimated_tax.payment.q${quarter}`, {}]),
-    });
-    expect(asked(years(1))).toEqual(["line.estimated_tax"]);
-    expect(asked(years(4))).toEqual([]);
-  });
-
-  it("asks for the January payment when one of four is missing", () => {
+  it("asks for the January payment until there is one payment for each quarter", () => {
     const years = (count: number, paid: number): TwoYears => ({
       last: { form1040: { lines: { line26: 100_000 } } },
       lines: { "form-1040.line.26": paid },

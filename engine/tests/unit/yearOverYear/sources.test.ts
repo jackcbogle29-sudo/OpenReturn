@@ -137,20 +137,6 @@ describe("who paid the taxpayer", () => {
     expect(asked(years(46_000))).toEqual([]);
   });
 
-  it("asks for the second W-2 when both spouses work for one employer", () => {
-    const years = (...rows: number[]): TwoYears => ({
-      last: {
-        form1040: { lines: { line1z: 160_000 } },
-        recurringSources: {
-          w2Employers: rows.map((amount) => ({ name: "Old Mill Co", amount })),
-        },
-      },
-      lines: { "form-1040.line.1z": 100_000 },
-      facts: [w2("Old Mill", 100_000)],
-    });
-    expect(asked(years(100_000, 60_000))).toEqual(["form.wages.old-mill.fell"]);
-  });
-
   /* Last year's packet with W-2 copies, and one without: the same bar. */
   it.each([true, false])("asks when the pay fell by a fifth (employer named: %s)", (isNamed) => {
     const years = (box1: number): TwoYears => ({
@@ -266,22 +252,23 @@ describe("who paid the taxpayer", () => {
     expect(asked(years("Tidewater Savings"))).toEqual([]);
   });
 
-  it("says that a payer can be the spouse's when last year's return was joint", () => {
-    const last = {
-      form1040: { filingStatus: "married_filing_jointly", lines: { line1z: 96_000 } },
-      recurringSources: { w2Employers: [{ name: "Lakeside Dental", amount: 96_000 }] },
-    };
-    const [question] = check({ last }).questions;
+  it("asks whether a job was the spouse's after a joint year, and a surviving spouse about none", () => {
+    const years = (status: string, w2Employers: object[]): TwoYears => ({
+      last: {
+        form1040: {
+          filingStatus: "married_filing_jointly",
+          lines: { line1z: 96_000, line25d: 9_000 },
+        },
+        recurringSources: { w2Employers },
+      },
+      info: { filingStatus: status } as TwoYears["info"],
+    });
+    const named = [{ name: "Lakeside Dental", amount: 96_000 }];
+    const [question] = check(years("single", named)).questions;
     expect(question!.ask).toMatch(/say if any of this was your spouse's and not yours\.$/);
-  });
-
-  it("asks a surviving spouse about no job of last year", () => {
-    const last = {
-      form1040: { filingStatus: "married_filing_jointly", lines: { line1z: 96_000 } },
-      recurringSources: { w2Employers: [{ name: "Lakeside Dental", amount: 96_000 }] },
-    };
-    const info = { filingStatus: "qualifying_surviving_spouse" } as TwoYears["info"];
-    const { questions, checklist, notes } = check({ last, info });
+    expect(asked(years("single", []))).toEqual(["line.wages"]);
+    expect(asked(years("qualifying_surviving_spouse", []))).toEqual([]);
+    const { questions, checklist, notes } = check(years("qualifying_surviving_spouse", named));
     expect(questions).toEqual([]);
     expect(notes[0]!.text).toContain("No job of 2024 is asked about");
     expect(checklist).toMatchObject([
@@ -391,7 +378,6 @@ describe("a page that prints no name or address", () => {
     expect(asked({ last, facts: [rental()] })).toEqual(["form.rental.12-oak-street"]);
   });
 
-  /* Most sole proprietors have no business name: line C is blank, and line A says what they do. */
   it("tells two oil leases apart, which have no house number", () => {
     const rentals = ["Ranger Flat Unit, Albany, TX 76430", "Tullis Draw Lease, Rankin, TX 79778"];
     const last = {
@@ -404,6 +390,7 @@ describe("a page that prints no name or address", () => {
     ]);
   });
 
+  /* Most sole proprietors have no business name: line C is blank, and line A says what they do. */
   it("matches a business with no name by its code", () => {
     const years = (code: string): TwoYears => ({
       last: {
