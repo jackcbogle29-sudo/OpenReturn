@@ -14,7 +14,7 @@ import {
   type K1HoldingFactValue,
   type TradeFactValue,
 } from "../facts/index.js";
-import type { ItemType } from "../federal/passThrough/itemTypes.js";
+import { roleOf, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
@@ -23,10 +23,14 @@ import { formatDollars, sum } from "../money.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import { californiaAmtLine } from "../state/ca/schedule-p/k1Adjustments.js";
 import {
+  amountsOf,
   entityWord,
   holdingKeyOf,
   isTrust,
+  itemsOnRoute,
   listed,
+  type CountedAnswer,
+  type Counts,
   type K1Case,
   type QuestionRule,
 } from "./rule.js";
@@ -53,7 +57,7 @@ const GAINS: LineOf = {
 interface CaliforniaAmount {
   field: Extract<keyof K1HoldingFactValue, `california${string}`>;
   /* The federal routes whose K-1 amounts California can take differently. */
-  routes: ReadonlyArray<string>;
+  routes: ReadonlyArray<Route>;
   text: (k1: K1Case) => string;
 }
 
@@ -65,7 +69,7 @@ const PLAIN: Readonly<Partial<Record<ItemType, string>>> = {
 };
 const scheduleEItems = ({ entity }: K1Case) =>
   listed(
-    SCHEDULE_E_ROUTES.flatMap((route) => itemsWithRoute(entity, route as Route)).map(
+    SCHEDULE_E_ROUTES.flatMap((route) => itemsWithRoute(entity, route)).map(
       ({ type }) => PLAIN[type] ?? type.replaceAll("_", " "),
     ),
   );
@@ -116,9 +120,18 @@ const amountsMissing = (k1: K1Case) =>
     ({ field, routes }) =>
       k1.holding[field] === undefined &&
       routes.some((route) =>
-        itemsWithRoute(k1.entity, route as Route).some((item) => (item.amount ?? 0) !== 0),
+        itemsWithRoute(k1.entity, route).some((item) => (item.amount ?? 0) !== 0),
       ),
   );
+
+/* An amended federal K-1 comes with an amended California one: each amount is about the boxes on its routes. */
+export const CALIFORNIA_K1_ANSWERS: ReadonlyArray<CountedAnswer> = AMOUNTS.map(
+  ({ field, routes }) => ({
+    keys: (k1) => [holdingKeyOf(k1)],
+    fields: [field],
+    counts: itemsOnRoute(...routes),
+  }),
+);
 
 /* One rule for each set of missing amounts, so that the question names only what this K-1 needs. */
 export const californiaRule = (k1: K1Case): QuestionRule[] => {
@@ -176,10 +189,25 @@ function basisWithThisYear(k1: K1Case): string {
     : "This year's California amounts already make it another one than the federal basis.";
 }
 
+/*
+ * What moves an owner's basis: income, deductions, distributions and credits
+ * taken back, and the federal basis of the sale, from which California's differs.
+ */
+const basisItems: Counts = ({ entity }) => [
+  ...amountsOf(
+    entity.items.filter(({ type }) => !["subset", "information", "payment"].includes(roleOf(type))),
+  ),
+  entity.dispositionSaleBasis,
+];
+
 /* Asked last: the federal basis of the sale is settled, and the California amounts of this year are read. */
 export const CALIFORNIA_SALE_BASIS_RULE: QuestionRule = {
   fields: ["whole_fact"],
   factKey: (k1) => californiaBasisKeyOf(nextSale(k1)),
+  counted: {
+    keys: ({ holding }) => (holding.dispositionSaleKeys ?? []).map(californiaBasisKeyOf),
+    counts: basisItems,
+  },
   open: (k1) =>
     k1.california &&
     !isTrust(k1) &&
@@ -217,15 +245,20 @@ export const CALIFORNIA_CARRIED_LOSS_RULE: QuestionRule = {
  * California's own minimum tax (Schedule P (540) and (540NR) Part I; state/ca/schedule-p/k1Adjustments.ts):
  * a line of the whole return, so each one is asked once with the total of every K-1.
  */
-const ofAmtLine = (line: CaAmtAdjustmentName, text: string): QuestionRule => ({
-  fields: ["whole_fact"],
-  factKey: () => CA_AMT_ADJUSTMENT_KEYS[line],
-  open: (k1) =>
-    k1.entity.items.some((item) => californiaAmtLine(k1.entity, item) === line) &&
-    // Whether the owner works in the business decides the line: that comes first.
-    !(k1.holding.materiallyParticipated === undefined && k1.waits(holdingKeyOf(k1))),
-  text,
-});
+const ofAmtLine = (line: CaAmtAdjustmentName, text: string): QuestionRule => {
+  const counts: Counts = ({ entity }) =>
+    amountsOf(entity.items.filter((item) => californiaAmtLine(entity, item) === line));
+  return {
+    fields: ["whole_fact"],
+    factKey: () => CA_AMT_ADJUSTMENT_KEYS[line],
+    open: (k1) =>
+      counts(k1).length > 0 &&
+      // Whether the owner works in the business decides the line: that comes first.
+      !(k1.holding.materiallyParticipated === undefined && k1.waits(holdingKeyOf(k1))),
+    counted: { keys: () => [CA_AMT_ADJUSTMENT_KEYS[line]], counts },
+    text,
+  };
+};
 
 /* ca-540-sched-p-inst-2025::sec::g-alternative-minimum-taxable-income-amti-exclusion::b01 to ::b04. */
 const ofBusinesses = (line: CaAmtAdjustmentName, places: string, which: string) =>

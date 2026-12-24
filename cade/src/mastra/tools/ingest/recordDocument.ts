@@ -1,10 +1,21 @@
 import { z } from "zod";
 import { listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
 import { factRow, idFor, type FactInput, type IngestCtx } from "./ingestShared";
-import { placeDocument, type FormInput, type IngestedDocument } from "./placeDocument";
+import {
+  placeDocument,
+  type FormInput,
+  type IngestedDocument,
+  type TakenBack,
+} from "./placeDocument";
 import { isSame } from "./sameForm";
 
-export { idIn, otherSpouse, type FormInput, type IngestedDocument } from "./placeDocument";
+export {
+  idIn,
+  otherSpouse,
+  type FormInput,
+  type IngestedDocument,
+  type TakenBack,
+} from "./placeDocument";
 
 /* The one place an ingest tool writes a document: under the keys that placeDocument finds for it. */
 
@@ -50,29 +61,31 @@ export function withoutAnswers<Input extends FormInput>(
 }
 
 /*
- * The answers that do not count the document, taken back: each is recorded as
- * null, so its key is pending again and the return waits for it. A false "as
- * printed" (interest.oid_as_printed) stands, because each bond then has a
- * question of its own.
+ * takesBack for a total that counts one kind of form: `answersAbout` gives the
+ * keys of the answers that do not count a form, whose key held `before`. Each is
+ * recorded as null, so its key is pending again and the return waits for it. A
+ * false "as printed" (interest.oid_as_printed) stands, because each bond then has
+ * a question of its own.
  */
 export async function answersTakenBack(
   ctx: IngestCtx,
-  { name, answersAbout }: Pick<IngestedDocument, "name" | "answersAbout">,
-  facts: FactInput[],
-): Promise<FactInput[]> {
-  if (!answersAbout) return [];
+  name: string,
+  forms: FactInput[],
+  answersAbout: (form: FactInput, before: unknown) => string[],
+): Promise<TakenBack> {
   const recorded = await listFactsByKeys(
     ctx.scope,
     ctx.year,
-    facts.map((fact) => fact.key),
+    forms.map((form) => form.key),
   );
   const valueOf = (key: string) => recorded.find((row) => row.key === key)?.value;
-  const keys = facts.flatMap((fact) => answersAbout(fact, valueOf(fact.key)));
+  const keys = forms.flatMap((form) => answersAbout(form, valueOf(form.key)));
   const given = await listFactsByKeys(ctx.scope, ctx.year, [...new Set(keys)]);
   const sourceNote = `Taken back: ${name} came in or changed after it`;
-  return given
+  const facts = given
     .filter((row) => row.value !== null && row.value !== false)
     .map(({ category, key }) => ({ category, key, value: null, sourceNote }));
+  return { facts, askAgain: facts.map((fact) => fact.key) };
 }
 
 /* The facts beside a form read again, as they stand now. A value stated since then stays. */
@@ -108,12 +121,12 @@ export async function recordDocument(
     const given = (await document.alongside?.(placed.facts)) ?? [];
     const alongside = placed.repeated ? await stillHeld(ctx, given) : given;
     const forms = [...placed.facts, ...(placed.emptied ?? [])];
-    const takenBack = await answersTakenBack(ctx, document, forms);
+    const takenBack = (await document.takesBack?.(forms)) ?? { facts: [], askAgain: [] };
     return {
-      facts: [...forms, ...alongside, ...takenBack].map((fact) => factRow(ctx, fact)),
+      facts: [...forms, ...alongside, ...takenBack.facts].map((fact) => factRow(ctx, fact)),
       factKeys: placed.facts.map((fact) => fact.key),
       note: placed.note,
-      askAgain: takenBack.map((fact) => fact.key),
+      askAgain: takenBack.askAgain,
     };
   });
   return {

@@ -4,6 +4,7 @@ import {
   isAttachmentFactKey,
   isEstimatedTaxPaymentFactKey,
   isForm1099SFactKey,
+  isK1FactKey,
   isOidFigure,
   isTaxableOid,
   isTaxableOidKey,
@@ -139,9 +140,15 @@ const realEstateRefusal = ({ key, value }: z.infer<typeof factInput>): string | 
     : undefined;
 };
 
+/* A K-1 written or taken off here would leave the answers that count it as they are. */
+const k1Refusal = ({ key }: z.infer<typeof factInput>): string | undefined =>
+  isK1FactKey(key)
+    ? `${key} is a Schedule K-1. Load the schedule-k1 skill: ingest-schedule-k1 records or corrects it, and record-k1-holding with notOnReturn takes it off the return.`
+    : undefined;
+
 /* Why no fact like this one is taken, whatever is on file. */
 const refusalOf = (fact: z.infer<typeof factInput>): string | undefined =>
-  paymentRefusal(fact) ?? oidRefusal(fact) ?? realEstateRefusal(fact);
+  paymentRefusal(fact) ?? oidRefusal(fact) ?? realEstateRefusal(fact) ?? k1Refusal(fact);
 
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",

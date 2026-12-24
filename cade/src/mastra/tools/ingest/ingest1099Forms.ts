@@ -21,6 +21,7 @@ import {
 } from "../entities/ingestChild1099";
 import { statementContext, statementFields } from "./ingestShared";
 import {
+  answersTakenBack,
   askAgainField,
   correctsField,
   idIn,
@@ -112,15 +113,18 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
         return { accountSlug: ids[0], ...child };
       }
       const givenSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
+      const name = `Form ${spec.form} from ${input.payer.name}`;
       const { factKey, note, askAgain } = await recordDocument(ctx, input, {
-        name: `Form ${spec.form} from ${input.payer.name}`,
+        name,
         facts: [{ category: spec.category, key: spec.factKey(givenSlug), value }],
         keyOf: spec.factKey,
         isForm: spec.isForm,
-        answersAbout: (form, before) =>
-          changesTaxExempt(spec, form.value as V, before as V | undefined)
-            ? [caScheduleCaAdditionKey("2b")]
-            : [],
+        takesBack: (forms) =>
+          answersTakenBack(ctx, name, forms, (form, before) =>
+            changesTaxExempt(spec, form.value as V, before as V | undefined)
+              ? [caScheduleCaAdditionKey("2b")]
+              : [],
+          ),
       });
       return { accountSlug: idIn(factKey, spec.factKey), factKey, note, askAgain };
     },

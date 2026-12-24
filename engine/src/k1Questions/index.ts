@@ -171,9 +171,11 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
   const joint = info.filingStatus === "married_filing_jointly";
   const files = (formId: string) => info.mustFile?.[formId]?.value === true;
   const limits = limitContextFrom(info);
+  const held = (entity: PassThroughEntity) => ({ entity, holding: entity.holding ?? {} });
+  const onThisReturn = entities.map(held);
   const caseOf = (entity: PassThroughEntity): K1Case => ({
-    entity,
-    holding: entity.holding ?? {},
+    ...held(entity),
+    onReturn: onThisReturn,
     joint,
     california: CALIFORNIA_FORMS.some(files),
     files,

@@ -349,6 +349,13 @@ export const recordK1HoldingInput = z.object({
   atRisk: atRiskInput
     .optional()
     .describe("Only when allInvestmentAtRisk is false: the amounts for Form 6198"),
+  notOnReturn: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Alone, and only after the user confirmed it: why this K-1 does not belong on this return, in the user's words. It is their IRA's, somebody else's, the spouse's on a separate return, or one K-1 recorded twice. The K-1 comes off the return with every answer about it. A corrected K-1 is not this: ingest-schedule-k1 takes it with corrects",
+    ),
   sourceNote: z.string().default("K-1 holding answers stated by the user"),
 });
 export type RecordK1HoldingInput = z.infer<typeof recordK1HoldingInput>;

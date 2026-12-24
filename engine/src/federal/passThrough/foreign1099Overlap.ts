@@ -56,6 +56,9 @@ const FORMS_OF_ROUTE: Partial<Record<Route, ReadonlyArray<Form1099>>> = {
   schedule_e_part_i: ["misc"],
 };
 
+/* The routes of the income that a Form 1099 can report too. */
+export const OVERLAP_ROUTES = Object.keys(FORMS_OF_ROUTE) as ReadonlyArray<Route>;
+
 /* Schedule K-1 (Form 8865), or a Form 1065 K-1 that says the partnership is foreign. */
 export const isForeignPartnership = (entity: PassThroughEntity) =>
   entity.k1.form === "8865" || (entity.k1.form === "1065" && entity.k1.foreignPartnership === true);
@@ -89,8 +92,7 @@ export function foreign1099OverlapAsked(
   inputs: ResolverInputs,
   routed: ReadonlyArray<RoutedEntity>,
 ): boolean {
-  const routes = Object.keys(FORMS_OF_ROUTE) as Route[];
-  return routes.some((route) => mayOverlap(inputs, routed, route));
+  return OVERLAP_ROUTES.some((route) => mayOverlap(inputs, routed, route));
 }
 
 /* What the answer does to a foreign partnership's items on one route: they wait, or are a gap. */

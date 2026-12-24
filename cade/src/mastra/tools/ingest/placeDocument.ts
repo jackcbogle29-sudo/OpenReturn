@@ -58,11 +58,15 @@ export interface IngestedDocument {
   onlyOne?: string;
   /* Facts that go in only with the document: the identity facts of a W-2. */
   alongside?: (forms: FactInput[]) => FactInput[] | Promise<FactInput[]>;
-  /*
-   * The keys of the answers about all the documents of one kind that do not
-   * count this new or changed fact; `before` is what its key held.
-   */
-  answersAbout?: (fact: FactInput, before: unknown) => string[];
+  /* The answers that these new or changed forms make out of date. */
+  takesBack?: (forms: FactInput[]) => Promise<TakenBack>;
+}
+
+export interface TakenBack {
+  /* The facts that take them back, stored with the document. */
+  facts: FactInput[];
+  /* Their names, for askAgainField. */
+  askAgain: string[];
 }
 
 /* A form with no owner is kept as the taxpayer's. */

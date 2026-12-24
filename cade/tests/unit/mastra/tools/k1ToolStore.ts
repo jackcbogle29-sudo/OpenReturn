@@ -36,17 +36,18 @@ export const taxFactsStub = {
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
     keys.flatMap((key) => store.facts.filter((fact) => fact.key === key).slice(0, 1)),
 };
-export const assumptionsStub = { listAssumptions: async () => [] };
+/* Only the engine's evaluation reads them: broken, the tools write and cannot read the questions. */
+export const assumptionsStub = {
+  listAssumptions: async () => {
+    if (store.broken) throw new Error("the database is away");
+    return [];
+  },
+};
 export const decisionsStub = {
   recordDecision: async (_scope: unknown, decision: AIDecisionRow) =>
     void store.decisions.unshift(decision),
-  /* Only the engine's evaluation reads them: broken, the tools write and cannot read the questions. */
-  listDecisions: async (_scope: unknown, { decisionKey }: { decisionKey?: string } = {}) => {
-    if (store.broken) throw new Error("the database is away");
-    return store.decisions.filter(
-      (each) => decisionKey === undefined || each.decisionKey === decisionKey,
-    );
-  },
+  listDecisions: async (_scope: unknown, { decisionKey }: { decisionKey?: string } = {}) =>
+    store.decisions.filter((each) => decisionKey === undefined || each.decisionKey === decisionKey),
 };
 export const filingsStub = {
   resolveOwnerFilingForYear: async () => ({ id: "filing-test", taxYear: 2025 }),

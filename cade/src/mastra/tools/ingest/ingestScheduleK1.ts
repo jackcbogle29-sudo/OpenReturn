@@ -1,7 +1,5 @@
 import { createTool } from "@mastra/core/tools";
-import { k1ItemsOf, sum } from "@openreturn/engine";
 import {
-  caScheduleCaAdditionKey,
   isK1FactKey,
   K1_CATEGORY,
   k1EntityIdOf,
@@ -28,8 +26,8 @@ import {
   type Section199AInput,
 } from "./ingestScheduleK1Schema";
 import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
-import { answersTakenBack, askAgainField, noteField, recordDocument } from "./recordDocument";
-import { K1_KEY_OF_FORM } from "./recordedK1";
+import { askAgainField, noteField, recordDocument } from "./recordDocument";
+import { K1_KEY_OF_FORM, k1AnswersTakenBack } from "./recordedK1";
 
 const BOX_WORD = "box";
 
@@ -173,27 +171,8 @@ interface Recorded {
 
 const documentName = ({ value }: NewK1) => `Schedule K-1 from ${value.entityName}`;
 
-const taxExemptInterestOf = (key: string, value: unknown): number =>
-  isK1Value(value)
-    ? sum(
-        ...k1ItemsOf(key, value)
-          .filter(({ type }) => type === "tax_exempt_interest")
-          .map(({ amount }) => amount),
-      )
-    : 0;
-
-const isK1Value = (value: unknown): value is K1FactValue =>
-  typeof value === "object" && value !== null && "boxes" in value;
-
-/*
- * California's part of a K-1's tax-exempt interest is an answer of its owner
- * (record-k1-holding). The answer about the interest of every other form (Schedule
- * CA line 2 column C) can have counted it too, so it is asked again.
- */
-const answersAbout = ({ key, value }: FactInput, before: unknown): string[] =>
-  taxExemptInterestOf(key, value) === taxExemptInterestOf(key, before)
-    ? []
-    : [caScheduleCaAdditionKey("2b")];
+const takesBack = (ctx: IngestCtx, k1: NewK1) => (facts: FactInput[]) =>
+  k1AnswersTakenBack(ctx, facts, `${documentName(k1)} came in or changed after it`);
 
 const OWNERS = { taxpayer: "the taxpayer's", spouse: "the spouse's" };
 
@@ -241,11 +220,10 @@ async function recordChanges(ctx: IngestCtx, k1: NewK1, isNamed: boolean): Promi
       );
     }
     const changed = { category: K1_CATEGORY, key, value: withChanges(recorded.value, value) };
-    const document = { name: documentName(k1), answersAbout };
-    const takenBack = await answersTakenBack(ctx, document, [changed]);
+    const takenBack = await takesBack(ctx, k1)([changed]);
     return {
-      facts: [changed, ...takenBack].map((fact) => factRow(ctx, fact)),
-      askAgain: takenBack.map((fact) => fact.key),
+      facts: [changed, ...takenBack.facts].map((fact) => factRow(ctx, fact)),
+      askAgain: takenBack.askAgain,
     };
   });
   return { key, ...(askAgain.length > 0 && { askAgain }) };
@@ -266,7 +244,7 @@ async function recordK1(
     idOf: k1EntityIdOf,
     isOneOfAKind: true,
     whose,
-    answersAbout,
+    takesBack: takesBack(ctx, k1),
   });
   return { key: factKey, note, askAgain };
 }

@@ -11,13 +11,14 @@ import {
   type StockBasisAnswers,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFactsByKeys, recordFacts, type TaxFactRow } from "../../db/taxFacts";
+import { listFactsByKeys, recordPlannedFacts, type TaxFactRow } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { added, type Amounts } from "../core/amounts";
 import { k1ProgressFields, k1ProgressOf } from "../core/k1Questions";
 import { requireUserContext } from "../core/userContext";
-import { idFor } from "../ingest/ingestShared";
-import { recordedK1 } from "../ingest/recordedK1";
+import { factRow, idFor, type FactInput, type IngestCtx } from "../ingest/ingestShared";
+import { askAgainField } from "../ingest/recordDocument";
+import { k1AnswersTakenBack, recordedK1 } from "../ingest/recordedK1";
 import type { AtRiskInput, StockBasisInput } from "./k1BasisSchema";
 import {
   correctBasesOf,
@@ -141,7 +142,12 @@ function factsOf(
   rows: ReadonlyArray<TaxFactRow>,
 ) {
   const { year: _year, entityId, sourceNote: _note, ...answered } = input;
-  const { interestSales: _sales, brokerSales: _brokerSales, ...parts } = answered;
+  const {
+    interestSales: _sales,
+    brokerSales: _brokerSales,
+    notOnReturn: _off,
+    ...parts
+  } = answered;
   const { stockBasis, atRisk, ...rest } = parts;
   const given = withTotals(rest);
   const holdingKey = makeK1HoldingFactKey(entityId);
@@ -180,52 +186,69 @@ function factsOf(
   return { facts, sales, holding };
 }
 
+type RecordedK1 = { key: string; value: K1FactValue };
+
+/* The facts that the tool writes about one K-1, as they are on file. */
+const rowsOf = (ctx: IngestCtx, { key }: RecordedK1, entityId: string, more: string[]) =>
+  listFactsByKeys(ctx.scope, ctx.year, [
+    makeK1HoldingFactKey(entityId),
+    makeStockBasisFactKey(key),
+    makeAtRiskFactKey(key),
+    ...saleKeysOf(entityId),
+    ...more,
+  ]);
+
+/* The K-1 and everything its owner said about it off the return: a fact has no delete, so each is a null. */
+async function offReturn(ctx: IngestCtx, k1: RecordedK1, entityId: string): Promise<FactInput[]> {
+  const rows = await rowsOf(ctx, k1, entityId, []);
+  const recorded = rows.filter(({ value }) => value !== null).map(({ key }) => key);
+  return [k1.key, ...recorded].map((key) => ({ category: "other", key, value: null }));
+}
+
 export const recordK1Holding = createTool({
   id: "record-k1-holding",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Record the owner's answers about one Schedule K-1 that no K-1 prints: whose it is, participation, basis, loans, amounts at risk, losses from earlier years, a sale of the interest, and the California amounts. Pass the entityId that ingest-schedule-k1 returned. Pass only the answers the user gave: a field you leave out keeps its earlier answer. A no, a 0 and an empty object are answers too: record them. Do no arithmetic. Returns the questions still open (openQuestions) what the return cannot take (notHandled), and the lines of other forms it leaves blank (partsNotHandled).",
+    "Record the owner's answers about one Schedule K-1 that no K-1 prints: whose it is, participation, basis, loans, amounts at risk, losses from earlier years, a sale of the interest, and the California amounts; or that the K-1 is not on this return (notOnReturn). Pass the entityId that ingest-schedule-k1 returned. Pass only the answers the user gave: a field you leave out keeps its earlier answer. A no, a 0 and an empty object are answers too: record them. Do no arithmetic. Returns the questions still open (openQuestions) what the return cannot take (notHandled), and the lines of other forms it leaves blank (partsNotHandled).",
   inputSchema: recordK1HoldingInput,
   outputSchema: z.object({
     factKey: z.string(),
     holding: z.record(z.string(), z.unknown()),
+    askAgain: askAgainField,
     ...k1ProgressFields,
   }),
   execute: async (given, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     /* As ingest-schedule-k1 spells the id, so the answers stay with their K-1. */
     const input = { ...given, entityId: idFor(given.entityId) };
-    const { year, sourceNote, entityId } = input;
+    const { year, entityId, notOnReturn } = input;
     const k1 = await recordedK1(scope, year, entityId);
     if (k1 === undefined) {
       throw notRecorded(
         `No K-1 is recorded under the entityId '${entityId}'. Use the entityId that ingest-schedule-k1 returned, or ingest the K-1 first.`,
       );
     }
-    const rows = await listFactsByKeys(scope, year, [
-      makeK1HoldingFactKey(entityId),
-      makeStockBasisFactKey(k1.key),
-      makeAtRiskFactKey(k1.key),
-      ...saleKeysOf(entityId),
-      ...brokerKeysOf(input),
-    ]);
+    const sourceNote = notOnReturn ?? input.sourceNote;
     const ctx = { scope, userId, filingId, year, sourceNote };
-    const { facts, sales, holding } = factsOf(input, k1, rows);
-    if (facts.length > 0) {
-      await recordFacts(
-        scope,
-        facts.map((fact) => ({
-          id: crypto.randomUUID(),
-          userId,
-          filingId,
-          taxYear: year,
-          sourceNote,
-          ...fact,
-        })),
+    const { sales, holding, askAgain } = await recordPlannedFacts(scope, async () => {
+      const planned = notOnReturn
+        ? { facts: await offReturn(ctx, k1, entityId), sales: [], holding: {} }
+        : factsOf(input, k1, await rowsOf(ctx, k1, entityId, brokerKeysOf(input)));
+      const { facts: outdated, askAgain } = await k1AnswersTakenBack(
+        ctx,
+        planned.facts,
+        notOnReturn ?? `the owner's answers about ${k1.value.entityName} changed after it`,
       );
-    }
+      const facts = [...planned.facts, ...outdated].map((fact) => factRow(ctx, fact));
+      return { ...planned, facts, askAgain };
+    });
     await recordSaleBoxes(ctx, sales ?? []);
     const progress = await k1ProgressOf(scope, { id: filingId, taxYear: year }, entityId);
-    return { factKey: makeK1HoldingFactKey(entityId), holding: { ...holding }, ...progress };
+    return {
+      factKey: notOnReturn ? k1.key : makeK1HoldingFactKey(entityId),
+      holding: { ...holding },
+      ...(askAgain.length > 0 && { askAgain }),
+      ...progress,
+    };
   },
 });

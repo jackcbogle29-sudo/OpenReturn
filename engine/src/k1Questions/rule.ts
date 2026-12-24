@@ -11,9 +11,10 @@ import type {
 } from "../facts/index.js";
 import { makeAtRiskFactKey, makeStockBasisFactKey } from "../facts/index.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
-import type { PassThroughEntity } from "../federal/passThrough/items.js";
+import type { PassThroughEntity, PassThroughItem } from "../federal/passThrough/items.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { LimitContext } from "../federal/passThrough/limits.js";
+import { routeOf, type Route } from "../federal/passThrough/routes.js";
 
 /*
  * What an answer fills in its fact:
@@ -68,7 +69,27 @@ export interface K1Case {
   valueOf: (factKey: string) => unknown;
   /* One of these forms waits for this fact. */
   formWaits: (formIds: ReadonlyArray<string>, factKey: string) => boolean;
+  /* Every K-1 on the return, for a question about several. */
+  onReturn: ReadonlyArray<HeldK1>;
 }
+
+/* What a K-1 and its owner's answers say, whatever else is on the return. */
+export type HeldK1 = Pick<K1Case, "entity" | "holding">;
+
+/*
+ * An answer about amounts of the K-1s: one K-1's (California's amount of its
+ * interest), or a total over all of them (Form 592-B). It is out of date once
+ * a K-1 has other amounts for it than when it was given (outdated.ts).
+ */
+export interface CountedAnswer {
+  /* The facts that hold it. */
+  keys: (k1: HeldK1) => string[];
+  /* The fields of the fact that are the answer; the whole fact when absent. */
+  fields?: ReadonlyArray<string>;
+  /* What it counts of a K-1, in one order; empty: nothing, so that K-1 cannot reach it. */
+  counts: Counts;
+}
+export type Counts = (k1: HeldK1) => ReadonlyArray<unknown>;
 
 export interface QuestionRule {
   fields: K1AnswerField[];
@@ -87,10 +108,12 @@ export interface QuestionRule {
   always?: true;
   /* Asked also while the engine cannot take the K-1: the answer may be what is in the way, or another form waits for it. */
   whenStopped?: true;
+  /* Set when the answer is about amounts of the K-1s. */
+  counted?: CountedAnswer;
   text: string | ((k1: K1Case) => string);
 }
 
-export const holdingKeyOf = (k1: K1Case) => k1.entity.holdingKey;
+export const holdingKeyOf = (k1: HeldK1) => k1.entity.holdingKey;
 export const k1KeyOf = (k1: K1Case) => k1.entity.key;
 export const stockBasisKeyOf = (k1: K1Case) => makeStockBasisFactKey(k1.entity.key);
 export const atRiskKeyOf = (k1: K1Case) => makeAtRiskFactKey(k1.entity.key);
@@ -100,7 +123,7 @@ export const ofHolding = (
   fields: K1AnswerField[],
   open: QuestionRule["open"],
   text: QuestionRule["text"],
-  more: Pick<QuestionRule, "always" | "whenStopped"> = {},
+  more: Pick<QuestionRule, "always" | "whenStopped" | "counted"> = {},
 ): QuestionRule => ({ fields, factKey: holdingKeyOf, open, text, ...more });
 
 /* A rule for what the K-1 or its statements print. */
@@ -112,8 +135,27 @@ export const ofPaper = (
 ): QuestionRule => ({ fields, factKey: k1KeyOf, open, text, ...more });
 
 /* An item of one of these types; an amount of 0 is no item (itemsOf), a STMT is one. */
-export const has = (k1: K1Case, ...types: ReadonlyArray<ItemType>) =>
+export const has = (k1: HeldK1, ...types: ReadonlyArray<ItemType>) =>
   k1.entity.items.some((item) => types.includes(item.type));
+
+/* The items as an answer counts them: the same amounts give the same list. */
+export const amountsOf = (items: ReadonlyArray<PassThroughItem>): string[] =>
+  items.map(({ type, detail = "", amount = "STMT" }) => `${type} ${detail} ${amount}`).sort();
+
+/* This year's amounts of these types, or on these routes. */
+export const itemsOfType =
+  (...types: ReadonlyArray<ItemType>): Counts =>
+  ({ entity }) =>
+    amountsOf(entity.items.filter(({ type }) => types.includes(type)));
+export const itemsOnRoute =
+  (...routes: ReadonlyArray<Route>): Counts =>
+  ({ entity }) =>
+    amountsOf(
+      entity.items.filter((item) => {
+        const route = routeOf(entity.form, item.type);
+        return route !== undefined && routes.includes(route);
+      }),
+    );
 
 /* An item of one of these activities, a section 1231 gain or loss included (activityType.ts). */
 export const hasActivity = (k1: K1Case, ...types: ReadonlyArray<ItemType>) =>
@@ -122,8 +164,8 @@ export const hasActivity = (k1: K1Case, ...types: ReadonlyArray<ItemType>) =>
     return type !== undefined && types.includes(type);
   });
 
-export const isTrust = (k1: K1Case) => k1.entity.form === "1041";
-export const isShareholder = (k1: K1Case) => k1.entity.form === "1120-S";
+export const isTrust = (k1: HeldK1) => k1.entity.form === "1041";
+export const isShareholder = (k1: HeldK1) => k1.entity.form === "1120-S";
 export const isPartner = (k1: K1Case) => k1.entity.form === "1065" || k1.entity.form === "8865";
 
 /* "the partnership", "the corporation", "the trust or estate". */

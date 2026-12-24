@@ -30,13 +30,13 @@ export type { ItemState, ItemStatus } from "./deductions/items.js";
 // Which Form 8949 column (f) codes let column (g) hold -0- (Cade's sale ingest nets a wash sale onto them).
 export { zeroAmountAllowed } from "./federal/8949/lines.js";
 export { termOfDates } from "./federal/8949/term.js";
-export { itemsOf as k1ItemsOf } from "./federal/passThrough/items.js";
 export {
   k1OpenQuestions,
   type K1AnswerField,
   type K1OpenQuestions,
   type K1Question,
 } from "./k1Questions/index.js";
+export { outdatedK1Answers, type TakenBackK1Answer } from "./k1Questions/outdated.js";
 export { sum } from "./money.js";
 export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
@@ -132,7 +132,8 @@ function supersede<T>(rows: T[], keyer: (row: T) => string): T[] {
 
 export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
   const { filing, authEmail = null } = inputs;
-  const facts = supersede(inputs.facts, (fact) => fact.key);
+  /* A fact has no delete: a null as the newest one of a key takes it back, and no form reads it. */
+  const facts = supersede(inputs.facts, (fact) => fact.key).filter(({ value }) => value !== null);
   const priorYear = resolvePriorYearFacts(facts);
   const assumptions = supersede(inputs.assumptions ?? [], (assumption) => assumption.key);
   const filled = fillGaps(priorYear.facts, assumptions);

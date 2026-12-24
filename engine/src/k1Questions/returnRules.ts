@@ -26,54 +26,90 @@ import {
   type BusinessInterestLimitFactValue,
   type CaStatedAmountLine,
 } from "../facts/index.js";
+import { isForeignPartnership, OVERLAP_ROUTES } from "../federal/passThrough/foreign1099Overlap.js";
 import { hasCapitalGain } from "../federal/passThrough/otherFormIncome.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import {
+  amountsOf,
   entityWord,
   has,
+  holdingKeyOf,
   isShareholder,
   isTrust,
+  itemsOfType,
+  listed,
   ofHolding,
+  type Counts,
+  type HeldK1,
   type K1Case,
   type QuestionRule,
 } from "./rule.js";
 
-/* A fact of the whole return: the first K-1 that raises it asks it. */
+type More = Pick<QuestionRule, "always">;
+
+/* A fact of the whole return that counts no amount of a K-1: the first K-1 that raises it asks it. */
 const ofReturn = (
   key: string,
   open: QuestionRule["open"],
-  text: string,
-  more: Pick<QuestionRule, "always"> = {},
+  text: QuestionRule["text"],
+  more: More = {},
 ): QuestionRule => ofK1Fact(() => key, open, text, more);
 
+/*
+ * An answer about an amount of every K-1 on the return, or about each such K-1:
+ * the first one that has it asks, and the answer goes out of date with any of
+ * them (rule.ts CountedAnswer). `part`: the field of the fact that is this answer.
+ */
+const ofTotal = (
+  key: string,
+  counts: Counts,
+  text: QuestionRule["text"],
+  {
+    open = () => true,
+    part,
+    ...more
+  }: More &
+    Partial<Pick<QuestionRule, "open">> & {
+      part?: string;
+    } = {},
+): QuestionRule => ({
+  ...ofReturn(key, (k1) => counts(k1).length > 0 && open(k1), text, more),
+  counted: { keys: () => [key], counts, ...(part && { fields: [part] }) },
+});
+
+/* A fact of one K-1. `counts`: what of the K-1 it is about, when it is about its amounts. */
 const ofK1Fact = (
-  factKey: QuestionRule["factKey"],
+  factKey: (k1: HeldK1) => string,
   open: QuestionRule["open"],
-  text: string,
-  more: Pick<QuestionRule, "always"> = {},
-): QuestionRule => ({ fields: ["whole_fact"], factKey, open, whenStopped: true, text, ...more });
+  text: QuestionRule["text"],
+  { counts, ...more }: More & { counts?: Counts } = {},
+): QuestionRule => ({
+  fields: ["whole_fact"],
+  factKey,
+  open,
+  whenStopped: true,
+  text,
+  ...more,
+  ...(counts && { counted: { keys: (k1: HeldK1) => [factKey(k1)], counts } }),
+});
 
-const isForeignPartnership = ({ entity: { k1 } }: K1Case) =>
-  k1.form === "8865" || (k1.form === "1065" && k1.foreignPartnership === true);
+const entityIdOf = ({ entity: { key } }: HeldK1) => k1EntityIdOf(key) ?? key;
 
-const recaptureKey = (kind: "section_42j5" | "other") => (k1: K1Case) =>
-  makeK1LowIncomeHousingRecaptureFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key, kind);
+const recaptureKey = (kind: "section_42j5" | "other") => (k1: HeldK1) =>
+  makeK1LowIncomeHousingRecaptureFactKey(entityIdOf(k1), kind);
 
-const healthPlanKey = (k1: K1Case) =>
-  makeSelfEmployedHealthPlanFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key);
+const healthPlanKey = (k1: HeldK1) => makeSelfEmployedHealthPlanFactKey(entityIdOf(k1));
 
 const RECAPTURE =
   "The K-1 takes back part of a low-income housing credit from earlier years. For the building it names: its address, its identification number (BIN) and the date it was placed in service, the credit you got from it in each earlier year, and any part of those credits that you could not use. The statement and your K-1s of those years show them.";
 
-const hasInterestAmounts = (k1: K1Case) =>
-  has(
-    k1,
-    "excess_business_interest_expense",
-    "excess_taxable_income",
-    "excess_business_interest_income",
-  );
+const interestLimitAmounts = itemsOfType(
+  "excess_business_interest_expense",
+  "excess_taxable_income",
+  "excess_business_interest_income",
+);
 
 /* The return's Form 8990 answers so far. */
 const limitAnswers = (k1: K1Case) =>
@@ -82,27 +118,52 @@ const receiptsKnown = (answers: BusinessInterestLimitFactValue) =>
   answers.averageAnnualGrossReceipts !== undefined && answers.taxShelter !== undefined;
 
 /* On the K-1 itself, or on its Schedule K-3 alone. */
-const hasForeignTax = (k1: K1Case) =>
-  has(k1, "foreign_tax_paid") ||
-  (scheduleK3Of(k1.entity.k1)?.foreignIncome ?? []).some(({ foreignTax = 0 }) => foreignTax > 0);
+const foreignTax: Counts = (k1) => [
+  ...itemsOfType("foreign_tax_paid")(k1),
+  ...(scheduleK3Of(k1.entity.k1)?.foreignIncome ?? []).flatMap(({ foreignTax: tax = 0 }) =>
+    tax > 0 ? [tax] : [],
+  ),
+];
 
 /* A business the owner works in, whose income is not net investment income. */
-const worksInBusiness = ({ holding }: K1Case) =>
+const worksInBusiness = ({ holding }: HeldK1) =>
   holding.materiallyParticipated === true && holding.tradesFinancialInstruments !== true;
+
+const capitalGains = itemsOfType("net_short_term_capital_gain", "net_long_term_capital_gain");
 
 /* A capital gain of such a business, a part of which Form 8960 may take out. */
 const mayFreeGainOfNiit = (k1: K1Case) =>
   k1.files("form-8960") && !isTrust(k1) && worksInBusiness(k1) && hasCapitalGain(k1.entity);
 
 /* A sale of a business the owner works in, for Form 8960 line 5c (8960/statedAnswers.ts). */
-const soldOwnBusiness = (k1: K1Case) =>
+const soldOwnBusiness = (k1: HeldK1) =>
   worksInBusiness(k1) &&
   (k1.holding.disposedOfEntirely === true || k1.holding.partialDisposal !== undefined);
+const saleOfOwnBusiness: Counts = (k1) =>
+  soldOwnBusiness(k1) ? [k1.entity.key, k1.holding.gainOnDisposition] : [];
+
+/* One answer for all such sales, so the question names each business. */
+const aboutSalesOfBusinesses = ({ onReturn }: K1Case) => {
+  const names = onReturn.filter(soldOwnBusiness).map(({ entity }) => entity.name);
+  const several = names.length > 1;
+  return `You worked in ${listed(names)} and sold your interest${several ? " in each" : ""}, and most of such a gain is free of the 3.8% tax on investment income. Suppose that ${several ? "each business" : "the business"} had sold everything it owns at market value just before your sale. How much of your gain or loss${several ? ", over all these sales," : ""} would come from its operating business, and how much from other things, such as stocks, bonds or property it rents out? The business or its accountant can tell you.`;
+};
+
+/* The K-1's amounts on these lines of the return, the losses carried from earlier years included. */
+const onLines =
+  (routes: ReadonlyArray<Route>): Counts =>
+  ({ entity }) =>
+    amountsOf(routes.flatMap((route) => itemsWithRoute(entity, route)));
+
+const mayBeOnA1099: Counts = (k1) =>
+  isForeignPartnership(k1.entity) ? onLines(OVERLAP_ROUTES)(k1) : [];
 
 /* A business, a rental or a royalty of the K-1: what California's elective tax and withholding are on. */
-const BUSINESS_ROUTES = [...SCHEDULE_E_ROUTES, "form_4797_line_2"] as const;
-const hasBusinessIncome = ({ entity }: K1Case) =>
-  BUSINESS_ROUTES.some((route) => itemsWithRoute(entity, route).length > 0);
+const businessIncome = onLines([...SCHEDULE_E_ROUTES, "form_4797_line_2"]);
+
+/* California's estimated tax that a trust, an estate or an S corporation paid can go with any amount. */
+const paidByEntity: Counts = (k1) =>
+  isTrust(k1) || isShareholder(k1) ? [k1.entity.key, ...amountsOf(k1.entity.items)] : [];
 
 /* A net gain goes on to Schedule D, line 11; the rest is ordinary (4797/lines.ts). */
 const BUSINESS_PROPERTY: ReadonlyArray<Route> = [
@@ -145,9 +206,9 @@ const NONRESIDENT_LINES: ReadonlyArray<
   ["c24k", ["schedule_1_line_24k"], "deductions that a trust or an estate passed on when it ended"],
 ];
 const nonresidentRules = NONRESIDENT_LINES.map(([line, routes, what]): QuestionRule =>
-  ofReturn(
+  ofTotal(
     caCaliforniaAmountKey(line),
-    ({ entity }) => routes.some((route) => itemsWithRoute(entity, route).length > 0),
+    onLines(routes),
     `You did not live in California for the whole year, so its tax counts only your income from California and what you got while you lived there. Of all the ${what} on your return, how much is that? Column (e) of the California Schedule K-1 shows this K-1's part. Give a loss as a negative amount; 0 if none.`,
   ),
 );
@@ -160,25 +221,24 @@ const nonresidentRules = NONRESIDENT_LINES.map(([line, routes, what]): QuestionR
  * a Form 592-B (ca-565-sched-k1-inst-2025::sec::line-15a-total-withholding::b01).
  * Each lowers the tax, and the return is complete without it: always asked.
  */
+const creditKeyOf = (k1: HeldK1) => makeCaPteElectiveCreditFactKey(entityIdOf(k1));
 const CALIFORNIA_CREDIT_RULES: ReadonlyArray<QuestionRule> = [
   ofK1Fact(
-    (k1) => makeCaPteElectiveCreditFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key),
+    creditKeyOf,
     (k1) =>
-      k1.california &&
-      hasBusinessIncome(k1) &&
-      k1.valueOf(makeCaPteElectiveCreditFactKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key)) ===
-        undefined,
+      k1.california && businessIncome(k1).length > 0 && k1.valueOf(creditKeyOf(k1)) === undefined,
     "Two things on the California Schedule K-1 or its statement can lower your California tax. Does it show a pass-through entity elective tax credit, and how much? 0 if none. And does it show income tax that was paid to another state for you: which state, how much tax, and on how much income?",
-    { always: true },
+    { always: true, counts: businessIncome },
   ),
-  ofReturn(
+  ofTotal(
     CA_RETURN_AMOUNT_KEYS.withholding592B,
-    (k1) =>
-      k1.california &&
-      hasBusinessIncome(k1) &&
-      k1.valueOf(CA_RETURN_AMOUNT_KEYS.withholding592B) === undefined,
+    businessIncome,
     "Did you get a Form 592-B for 2025? It shows California tax that was withheld for you, by a partnership for example. How much in total, over all of them? 0 if you got none.",
-    { always: true },
+    {
+      always: true,
+      open: (k1) =>
+        k1.california && k1.valueOf(CA_RETURN_AMOUNT_KEYS.withholding592B) === undefined,
+    },
   ),
 ];
 
@@ -200,47 +260,46 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => has(k1, "medical_insurance"),
     "Box 13 code M says that the partnership paid for your health insurance. Take the premiums for 2025, and leave out each month in which you could have joined a health plan that an employer helps to pay for: yours, your spouse's, or that of a covered child or dependent. What is left? 0 if you could all year. Was the insurance bought on the Marketplace (Form 1095-A)?",
   ),
-  ofReturn(
+  ofTotal(
     FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
-    isForeignPartnership,
-    "Does a Form 1099-INT, 1099-DIV, 1099-B or 1099-MISC that you received report income that this foreign partnership's K-1 also reports?",
+    mayBeOnA1099,
+    "Does a Form 1099-INT, 1099-DIV, 1099-B or 1099-MISC that you received report income that this foreign partnership's K-1, or another one's, also reports?",
   ),
   /* Pub. 514's general rules, which no K-1 or Schedule K-3 answers (1116/creditable.ts). */
-  ofReturn(
+  ofTotal(
     FOREIGN_TAX_CREDIT_KEYS.someTaxNotCreditable,
-    hasForeignTax,
+    foreignTax,
     "Your return takes a credit for the foreign tax on this K-1 and on your other forms. Is a part of that tax not allowed for the credit? That is rare. It is a tax that you can get back from the other country, a tax above the rate in a treaty, or a tax on dividends or interest from something you held for 15 days or less. If you know of none, the answer is no.",
   ),
   ofK1Fact(
     (k1) => makeTaxNotCreditableKey(k1.entity.key),
-    hasForeignTax,
+    (k1) => foreignTax(k1).length > 0,
     "How much of the foreign tax on this K-1 is not allowed for the credit? 0 if all of it is allowed.",
+    { counts: foreignTax },
   ),
   ofReturn(
     SECTION_1231_KEYS.nonrecapturedLosses,
     (k1) => has(k1, "net_section_1231_gain", "involuntary_conversion_gain"),
     "This K-1 has a gain on business property. In 2020 to 2024, did any of your returns have a loss on line 7 of Form 4797? How much of those losses have later gains on that line not used up yet? 0 if you had no such loss, or never had a Form 4797.",
   ),
-  ofReturn(
+  ofTotal(
     NET_INVESTMENT_INCOME_KEYS.trustMagiAdjustment,
-    (k1) => isTrust(k1) && has(k1, "net_investment_income"),
-    "Box 14 code H of the K-1 is negative. Does the statement also say that your modified adjusted gross income changes, and by how much? Give a decrease as a negative amount; 0 if it says nothing.",
+    (k1) => (isTrust(k1) ? itemsOfType("net_investment_income")(k1) : []),
+    "Box 14 code H of a trust's or an estate's K-1 is negative. Does its statement also say that your modified adjusted gross income changes, and by how much, over all such K-1s? Give a decrease as a negative amount; 0 if it says nothing.",
   ),
-  ofReturn(
+  ofTotal(
     NET_INVESTMENT_INCOME_KEYS.additionalModifications,
-    (k1) =>
-      has(
-        k1,
-        "estate_tax_deduction",
-        "section_67e_termination_deduction",
-        "listed_itemized_deduction",
-      ),
+    itemsOfType(
+      "estate_tax_deduction",
+      "section_67e_termination_deduction",
+      "listed_itemized_deduction",
+    ),
     "Your deductions have an amount from a K-1: the estate tax deduction in box 10 or the excess deductions in box 11 code A of a trust's or an estate's K-1, or an expense that a fund's statement lists, such as bond premium. Over all of your K-1s, how much of these amounts is for investment income, such as interest or dividends? The statements or the trustee say. Leave out what box 14 code H of a trust's K-1 already counts; 0 if none.",
   ),
-  ofReturn(
+  ofTotal(
     NET_INVESTMENT_INCOME_KEYS.partnershipDispositionAdjustment,
-    soldOwnBusiness,
-    "You worked in this business and sold your interest, and most of such a gain is free of the 3.8% tax on investment income. Suppose that the business had sold everything it owns at market value just before your sale. How much of your gain or loss would come from its operating business, and how much from other things, such as stocks, bonds or property it rents out? The business or its accountant can tell you.",
+    saleOfOwnBusiness,
+    aboutSalesOfBusinesses,
   ),
   ofReturn(
     NET_INVESTMENT_INCOME_KEYS.excludedLossCarriedIn,
@@ -248,7 +307,7 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     "You have a capital loss carried over from 2024. Did a part of it come from selling a business you worked in, or that business's property, so that your 2024 Form 8960 left it out of investment income? Its worksheet for lines 5a to 5d shows the part on line 2(i). How much was it, as a positive amount? 0 if you had no such loss or no Form 8960.",
   ),
   ofK1Fact(
-    (k1) => makeK1RentalTradeOrBusinessKey(k1EntityIdOf(k1.entity.key) ?? k1.entity.key),
+    (k1) => makeK1RentalTradeOrBusinessKey(entityIdOf(k1)),
     () => true,
     "Does this K-1's entity run its rentals as a business, with regular work and to make a profit, and not as an investment? A section 199A statement that lists the rental is a sign of a yes. The entity can tell you.",
   ),
@@ -258,36 +317,46 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => mayFreeGainOfNiit(k1) && k1.holding.businessCapitalGain === undefined,
     (k1) =>
       `This K-1 has a capital gain or loss, and you work in this business. A gain on something that the business itself owned or used, such as goodwill, is free of the 3.8% tax on investment income. How much of the gain is that, and not from investments such as stocks? The statement with the K-1 or ${entityWord(k1)} can tell you. Give a loss as a negative amount; 0 if none.`,
-    { always: true },
+    {
+      always: true,
+      counted: {
+        keys: (k1) => [holdingKeyOf(k1)],
+        fields: ["businessCapitalGain"],
+        counts: capitalGains,
+      },
+    },
   ),
   /* No fund that trades and no business property has a gain (461/businessGain.ts), so 0 and no answer are the same. The question above asks it of an owner who works there. */
-  ofReturn(
+  ofTotal(
     BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain,
-    (k1) =>
-      k1.files("form-461") &&
-      k1.businessCapitalGain === 0 &&
-      !mayFreeGainOfNiit(k1) &&
-      has(k1, "net_short_term_capital_gain", "net_long_term_capital_gain") &&
-      k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
+    capitalGains,
     "Your business losses are above the yearly limit, and a gain that comes from a business makes room for more of them. Did any of your capital gains or losses of 2025 come from something that a business owned or used, such as goodwill, and not from investments? How much in total, a loss as a negative amount? 0 if none.",
-    { always: true },
+    {
+      always: true,
+      open: (k1) =>
+        k1.files("form-461") &&
+        k1.businessCapitalGain === 0 &&
+        !mayFreeGainOfNiit(k1) &&
+        k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
+    },
   ),
-  ofReturn(
+  ofTotal(
     SECTION_1256_CARRYBACK_KEY,
-    (k1) => has(k1, "section_1256_gain"),
+    itemsOfType("section_1256_gain"),
     "Your section 1256 contracts, such as futures and index options, ended 2025 with a loss, over this K-1 and everything else. You may carry the loss back to 2022, 2023 and 2024, but only against gains from such contracts in those years. If you had no such gains, the answer is no. I can't figure how much may go back, so with a yes a CPA must finish this return. Do you want to carry the loss back, and how much of it?",
   ),
-  ofReturn(
+  ofTotal(
     CA_PAYMENT_KEYS.k1EstimatedTax,
-    (k1) => isTrust(k1) || isShareholder(k1),
+    paidByEntity,
     "Did a trust, an estate or an S corporation pay California estimated tax for you for 2025? The California Schedule K-1 shows it. How much in total, over all of them? 0 if none did.",
   ),
   ...nonresidentRules,
   ...CALIFORNIA_CREDIT_RULES,
-  ofReturn(
+  ofTotal(
     BUSINESS_INTEREST_LIMIT_KEY,
-    (k1) => hasInterestAmounts(k1) && !receiptsKnown(limitAnswers(k1)),
+    interestLimitAmounts,
     "This K-1 has business interest that Form 8990 limits, and a small business is free of that limit. For your own businesses together, with your share of the sales that each partnership and S corporation reports to you: what were the average yearly sales for 2022 to 2024? Is one of these businesses a tax shelter? And did last year's Form 8990 carry interest of a partnership to 2025 (Schedule A, line 43, column (i)): which partnership, and how much?",
+    { part: "averageAnnualGrossReceipts", open: (k1) => !receiptsKnown(limitAnswers(k1)) },
   ),
   ofK1Fact(
     () => BUSINESS_INTEREST_LIMIT_KEY,
@@ -296,12 +365,15 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
       entity.excessBusinessInterestPartnershipExempt === undefined,
     "Last year's Form 8990 carried business interest of this partnership to 2025, and this K-1 shows none. Is the partnership itself free of the limit on business interest in 2025, for example as a small business? The partnership can tell you.",
   ),
-  ofReturn(
+  ofTotal(
     BUSINESS_INTEREST_LIMIT_KEY,
-    (k1) =>
-      !isTrust(k1) &&
-      receiptsKnown(limitAnswers(k1)) &&
-      limitAnswers(k1).passThroughsSubjectToLimit === undefined,
+    (k1) => (isTrust(k1) ? [] : [k1.entity.key]),
     "Does the limit on business interest (section 163(j)) apply to every partnership and S corporation on your return itself? Its K-1 statement says so, or you can ask it. A small business is free of the limit.",
+    {
+      part: "passThroughsSubjectToLimit",
+      open: (k1) =>
+        receiptsKnown(limitAnswers(k1)) &&
+        limitAnswers(k1).passThroughsSubjectToLimit === undefined,
+    },
   ),
 ];

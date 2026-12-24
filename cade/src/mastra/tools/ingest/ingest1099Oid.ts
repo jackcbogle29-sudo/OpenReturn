@@ -22,6 +22,7 @@ import {
 import { slugify, statementContext, statementFields, type IngestCtx } from "./ingestShared";
 import { uniqueTradeId } from "./ingestTrades";
 import {
+  answersTakenBack,
   askAgainField,
   correctsField,
   noteField,
@@ -183,8 +184,10 @@ async function recordBonds(ctx: IngestCtx, input: FormInput, { name, forms, slug
     facts: forms.map(({ id, value }) => ({ category: CATEGORY, key: keyOf(id), value })),
     keyOf,
     isForm: isOidFactKey,
-    answersAbout: ({ value }, before) =>
-      answersAbout(value as OidFactValue, before as OidFactValue | undefined),
+    takesBack: (bonds) =>
+      answersTakenBack(ctx, name, bonds, ({ value }, before) =>
+        answersAbout(value as OidFactValue, before as OidFactValue | undefined),
+      ),
   });
   return { factKeys, bondKeys: factKeys, note, askAgain };
 }
