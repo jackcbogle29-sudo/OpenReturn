@@ -6,13 +6,13 @@ A single mother in Fresno who stocks shelves on weekday mornings and works the g
 
 ## 2025 documents
 
-| Document | File | In hand |
-| --- | --- | --- |
-| Form W-2, Marrowfield Supply Co. | [marrowfield-w-2.pdf](docs/marrowfield-w-2.pdf) | from the start |
-| Form W-2, Basil Heron Lunch Counter LLC | [late/basil-heron-w-2.pdf](docs/late/basil-heron-w-2.pdf) | after the first check |
-| Form 1099-INT, Tallowfield Federal Credit Union | [tallowfield-1099-int.pdf](docs/tallowfield-1099-int.pdf) | from the start |
-| Form 1095-A, Meadowfern Health Plan | [meadowfern-1095-a.pdf](docs/meadowfern-1095-a.pdf) | from the start |
-| Child care statement, Pebblewick Preschool Inc. | [pebblewick-care-statement.pdf](docs/pebblewick-care-statement.pdf) | from the start |
+| Document                                        | File                                                                | In hand               |
+| ----------------------------------------------- | ------------------------------------------------------------------- | --------------------- |
+| Form W-2, Marrowfield Supply Co.                | [marrowfield-w-2.pdf](docs/marrowfield-w-2.pdf)                     | from the start        |
+| Form W-2, Basil Heron Lunch Counter LLC         | [late/basil-heron-w-2.pdf](docs/late/basil-heron-w-2.pdf)           | after the first check |
+| Form 1099-INT, Tallowfield Federal Credit Union | [tallowfield-1099-int.pdf](docs/tallowfield-1099-int.pdf)           | from the start        |
+| Form 1095-A, Meadowfern Health Plan             | [meadowfern-1095-a.pdf](docs/meadowfern-1095-a.pdf)                 | from the start        |
+| Child care statement, Pebblewick Preschool Inc. | [pebblewick-care-statement.pdf](docs/pebblewick-care-statement.pdf) | from the start        |
 
 ## Lines not confirmed outside the engine
 

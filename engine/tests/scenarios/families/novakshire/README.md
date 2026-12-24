@@ -6,15 +6,15 @@ The manager of a roof truss plant and a branch librarian in Bartow, Florida, wit
 
 ## 2025 documents
 
-| Document | File | In hand |
-| --- | --- | --- |
-| Form W-2, Gannetfall Truss & Panel Inc. | [gannetfall-w-2.pdf](docs/gannetfall-w-2.pdf) | from the start |
-| Form W-2, Heron Lakes Library District | [heron-lakes-w-2.pdf](docs/heron-lakes-w-2.pdf) | from the start |
-| Form 1099-INT, Tangelo Lantern Credit Union | [tangelo-lantern-1099-int.pdf](docs/tangelo-lantern-1099-int.pdf) | from the start |
-| Form 1098-T, Wexcombe College | [wexcombe-dashiell-1098-t.pdf](docs/wexcombe-dashiell-1098-t.pdf) | from the start |
-| Form 1098-T, Wexcombe College | [wexcombe-1098-t.pdf](docs/wexcombe-1098-t.pdf) | from the start |
+| Document                                      | File                                                                    | In hand        |
+| --------------------------------------------- | ----------------------------------------------------------------------- | -------------- |
+| Form W-2, Gannetfall Truss & Panel Inc.       | [gannetfall-w-2.pdf](docs/gannetfall-w-2.pdf)                           | from the start |
+| Form W-2, Heron Lakes Library District        | [heron-lakes-w-2.pdf](docs/heron-lakes-w-2.pdf)                         | from the start |
+| Form 1099-INT, Tangelo Lantern Credit Union   | [tangelo-lantern-1099-int.pdf](docs/tangelo-lantern-1099-int.pdf)       | from the start |
+| Form 1098-T, Wexcombe College                 | [wexcombe-dashiell-1098-t.pdf](docs/wexcombe-dashiell-1098-t.pdf)       | from the start |
+| Form 1098-T, Wexcombe College                 | [wexcombe-1098-t.pdf](docs/wexcombe-1098-t.pdf)                         | from the start |
 | Form 1099-Q, Beacon Acre College Savings Plan | [beacon-acre-dashiell-1099-q.pdf](docs/beacon-acre-dashiell-1099-q.pdf) | from the start |
-| Form 1099-Q, Beacon Acre College Savings Plan | [beacon-acre-annika-1099-q.pdf](docs/beacon-acre-annika-1099-q.pdf) | from the start |
+| Form 1099-Q, Beacon Acre College Savings Plan | [beacon-acre-annika-1099-q.pdf](docs/beacon-acre-annika-1099-q.pdf)     | from the start |
 
 ## Lines not confirmed outside the engine
 
