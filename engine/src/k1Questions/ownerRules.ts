@@ -147,17 +147,21 @@ const passiveBusinessIncome = (k1: K1Case) =>
 const sourceMissing = (k1: K1Case) =>
   !isTrust(k1) && !isPubliclyTraded(k1.entity) && k1.holding.netIncomeSource === undefined;
 
+/* The Form 1065 K-1 has a box for a partner that is a retirement plan (`retirementPlan`), which is easy to miss. */
+const orAnIra = (k1: K1Case) =>
+  isPartner(k1) ? " If it names an IRA or another retirement account, tell me that." : "";
+
 export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
     ["owner"],
     (k1) => k1.joint && k1.holding.owner === undefined,
-    "Whose K-1 is this, yours or your spouse's? Part II prints the name.",
+    (k1) => `Whose K-1 is this, yours or your spouse's? Part II prints the name.${orAnIra(k1)}`,
     { whenStopped: true },
   ),
   ofHolding(
     ["owner"],
     (k1) => !k1.joint && k1.entity.holding === undefined,
-    "Is this K-1 in your own name? Part II prints it.",
+    (k1) => `Is this K-1 in your own name? Part II prints it.${orAnIra(k1)}`,
     { whenStopped: true },
   ),
   ofHolding(

@@ -338,6 +338,12 @@ export interface PartnershipK1FactValue extends PartnerK1Header {
   /* Part II item G: general partner or LLC member-manager, or limited partner or other LLC member. */
   partnerType?: "general" | "limited";
   /*
+   * Part II item I2: "If this partner is a retirement plan (IRA/SEP/Keogh/etc.), check
+   * here" (Schedule K-1 (Form 1065) 2025; the corpus has its instructions only,
+   * passThrough/QUESTIONS.md item 1). Such a K-1 is not its owner's (passThrough/routing.ts).
+   */
+  retirementPlan?: boolean;
+  /*
    * Item K1, at the beginning and the end of the year (::item-k1::b01): the
    * Partner's Basis Worksheet lines 3b and 3a (irs-1065k1-inst-2025::sec::line-3a::b01,
    * ::line-3b::b01). Both absent: the K-1 shows no share of liabilities.

@@ -10,7 +10,8 @@ Each question has its source and the default the code uses now.
    describes. It was read on irs.gov on 2026-12-23 (Schedule K-1 (Form 1041)
    2025, page 2), and `trustBoxes.ts` names the rows that rest on it. The
    page is not in the corpus yet: once it is, each of those rows gets its
-   block id.
+   block id. The same goes for item I2 of the Form 1065 K-1's page 1, the box for a
+   retirement plan (`retirementPlan`), which no instruction text describes.
 2. **Trust box 9 codes.** Answered by page 2 (item 1): code A is depreciation,
    B depletion, C amortization. The items still have no route.
 3. **A final K-1.** "If the 'Final K-1' box ... is checked, this is the final
@@ -225,9 +226,9 @@ Each question has its source and the default the code uses now.
       must file the form is "determined by you and the partnership";
     - codes AO, AX and AY, for a partner that is a publicly traded
       partnership, a corporation or a foreign person (part-xiii::b07, ::b10, ::b11).
-    Code AR is not one of them. It gives "an IRA partner's unique EIN"
-    (part-xiii::b09): the partner is the IRA and the income is not its owner's,
-    so the K-1 is a gap that says to take it off the return.
+      Code AR is not one of them. It gives "an IRA partner's unique EIN"
+      (part-xiii::b09): the partner is the IRA and the income is not its owner's,
+      so the K-1 is a gap that says to take it off the return.
 25. **Splitting an allowed amount between this year's item and a carried one.**
     Form 7203 Part III prorates each line's columns (a) plus (b) together
     (irs-7203-inst-2025::sec::part-iii::b01, ::b02). The routes need the two

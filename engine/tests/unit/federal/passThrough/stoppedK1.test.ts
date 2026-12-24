@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { K1Box } from "../../../../src/facts/index.js";
+import { k1OpenQuestions } from "../../../../src/index.js";
 import { evaluateK1s, limitedPartner, LP_NAME } from "./k1Return.js";
 
 /* Box 23 with a box 1 profit: the engine has no statement of each activity. */
@@ -16,6 +17,29 @@ const stopped = (boxes: K1Box[]) =>
       { moreThanOnePassiveActivity: true },
     ),
   );
+
+/* Such a K-1 prints code AR only next to an amount in code V, and its own box in Part II always. */
+describe("a retirement plan's K-1", () => {
+  const boxes = [
+    { box: "1", amount: 900 },
+    { box: "5", amount: 20 },
+  ];
+
+  it("stops when Part II says that the partner is one", () => {
+    const run = evaluateK1s(limitedPartner(boxes, {}, { retirementPlan: true }));
+    const reason = run.gapOf("schedule-e", "1.line.41_total_income_or_loss");
+    expect(reason).toContain("take this K-1 off the return");
+    expect(run.value("form-1040", "line.11a")).toBeUndefined();
+  });
+
+  it("is asked about with the owner's name", () => {
+    const [k1] = limitedPartner(boxes);
+    const { result, pending } = evaluateK1s([k1!]);
+    const [open] = k1OpenQuestions({ ...result, pendingFacts: pending.pendingFacts });
+    const owner = open?.questions.find(({ fields }) => fields.includes("owner"));
+    expect(owner?.question).toMatch(/your own name.*IRA/);
+  });
+});
 
 describe("a K-1 that the passive limit stops", () => {
   it("sends its portfolio income, and only its business income is a gap", () => {

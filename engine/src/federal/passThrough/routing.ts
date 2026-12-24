@@ -50,16 +50,20 @@ const everyItem = (entity: PassThroughEntity) => [...entity.items, ...entity.pri
 
 /*
  * Box 20 code AR gives "an IRA partner's unique EIN"
- * (irs-1065k1-inst-2025::sec::part-xiii::b09): the partner is an IRA, and the
- * K-1's income is not its owner's.
+ * (irs-1065k1-inst-2025::sec::part-xiii::b09), next to an amount in code V, and Part
+ * II has a box for a partner that is a retirement plan: the K-1's income is not its
+ * owner's.
  */
 const namesAnIra = (item: PassThroughItem) => item.detail === "ira_disclosure";
 
 function iraPartnerReason(entity: PassThroughEntity): string | undefined {
   const named = entity.items.find(namesAnIra);
-  return named === undefined
-    ? undefined
-    : `${entityTitle(entity)}: ${describeItem(named)} says that the partner is an IRA. An IRA's K-1 does not go on its owner's return: take this K-1 off the return.`;
+  const checked = entity.k1.form === "1065" && entity.k1.retirementPlan === true;
+  if (named === undefined && !checked) return undefined;
+  const says = named
+    ? `${describeItem(named)} says that the partner is an IRA. An IRA's K-1`
+    : "Part II says that the partner is a retirement plan, such as an IRA. Its K-1";
+  return `${entityTitle(entity)}: ${says} does not go on its owner's return: take this K-1 off the return.`;
 }
 
 /*

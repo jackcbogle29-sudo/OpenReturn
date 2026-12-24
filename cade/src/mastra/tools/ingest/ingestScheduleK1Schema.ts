@@ -212,6 +212,12 @@ const partnership: PartShape<PartnershipK1FactValue> = {
     .describe(
       "Part II item G: general partner or LLC member-manager (general), or limited partner or other LLC member (limited)",
     ),
+  retirementPlan: z
+    .boolean()
+    .optional()
+    .describe(
+      "Part II item I2: checked, the partner is a retirement plan (IRA, SEP, Keogh). Look for it on every partnership K-1",
+    ),
   profitPercent: percent.optional().describe("Item J: profit share at the end of the year, %"),
   lossPercent: percent.optional().describe("Item J: loss share at the end of the year, %"),
   capitalPercent: percent.optional().describe("Item J: capital share at the end of the year, %"),
