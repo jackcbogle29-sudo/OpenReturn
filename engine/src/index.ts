@@ -41,7 +41,7 @@ export {
   computeCapitalLossCarryoverFrom2024,
   computePriorYearCaTax,
   computePriorYearFederalTax,
-  isSamePerson,
+  formsLeftBehind,
   priorYearWorkpaper,
   resolvePriorYearFacts,
   type CapitalLossCarryoverResult,
