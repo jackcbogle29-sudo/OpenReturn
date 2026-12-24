@@ -290,7 +290,7 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
   californiaCapitalGain: amountsOf(z.number())
     .optional()
     .describe(
-      "California return: column (d) of the capital gain lines of the entity's California Schedule K-1 (100S, 541, 565 or 568), one amount for each line, signed: a loss is negative. Only when the federal K-1 has a capital gain or loss",
+      "California return: column (d) of the capital gain lines of the entity's California Schedule K-1 (100S, 541, 565 or 568), and California's amount of a capital gain that is in another box of the federal K-1, such as box 11 code ZZ; one amount for each, signed: a loss is negative. Only when the federal K-1 has a capital gain or loss",
     ),
   californiaSection1231Gain: amountsOf(z.number())
     .optional()

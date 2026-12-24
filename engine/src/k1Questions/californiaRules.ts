@@ -29,6 +29,7 @@ import {
   isTrust,
   itemsOnRoute,
   listed,
+  placeOf,
   type CountedAnswer,
   type Counts,
   type K1Case,
@@ -54,10 +55,31 @@ const GAINS: LineOf = {
   "1041": "line 3",
 };
 
+/*
+ * A gain that only the statement names is on another line, by its federal box
+ * (ca-565-sched-k1-inst-2025::sec::line-11a-other-portfolio-income-loss::b01,
+ * ::line-11b-and-line-11c-total-other-income-and-total-other-loss::b01;
+ * ca-100s-sched-k1-inst-2025::sec::line-10b-other-income-loss::b03,
+ * ::line-17d-other-information::b01).
+ */
+const STATEMENT_LINE: Readonly<Record<string, string>> = {
+  "10": "line 10a or 10b",
+  "11": "line 11a, 11b or 11c",
+  "17": "line 17d",
+  "20": "line 20c",
+};
+const CAPITAL_GAIN_ROUTES: ReadonlyArray<Route> = ["schedule_d_line_5", "schedule_d_line_12"];
+const statementGains = ({ entity }: K1Case) =>
+  CAPITAL_GAIN_ROUTES.flatMap((route) => itemsWithRoute(entity, route))
+    .filter(({ box }) => box in STATEMENT_LINE)
+    .map((item) => `${STATEMENT_LINE[item.box]}, the capital gain in ${placeOf(item)}`);
+
 interface CaliforniaAmount {
   field: Extract<keyof K1HoldingFactValue, `california${string}`>;
   /* The federal routes whose K-1 amounts California can take differently. */
   routes: ReadonlyArray<Route>;
+  /* California's own amount, column (d), and not its difference from the federal one, column (c). */
+  whole?: true;
   text: (k1: K1Case) => string;
 }
 
@@ -99,18 +121,25 @@ const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   },
   {
     field: "californiaCapitalGain",
-    routes: ["schedule_d_line_5", "schedule_d_line_12"],
-    text: ({ entity }) => `column (d) of ${GAINS[entity.form]}, capital gains`,
+    routes: CAPITAL_GAIN_ROUTES,
+    whole: true,
+    text: (k1) => {
+      const others = statementGains(k1);
+      const lines = `column (d) of ${GAINS[k1.entity.form]}, capital gains`;
+      return others.length === 0 ? lines : `${lines}, and of ${listed(others)} of the federal K-1`;
+    },
   },
   {
     field: "californiaSection1231Gain",
     routes: ["form_4797_line_2"],
+    whole: true,
     text: ({ entity }) =>
       `column (d) of ${entity.form === "1120-S" ? "line 9" : "lines 10a and 10b"}, gains and losses on business property (section 1231)`,
   },
   {
     field: "californiaCapitalLossCarryover",
     routes: ["schedule_d_line_5_carryover", "schedule_d_line_12_carryover"],
+    whole: true,
     text: () => "column (d) of line 11b, the capital loss carryover",
   },
 ];
@@ -133,6 +162,14 @@ export const CALIFORNIA_K1_ANSWERS: ReadonlyArray<CountedAnswer> = AMOUNTS.map(
   }),
 );
 
+/* The answer when California counts nothing differently: its own amount of a gain is then the federal one, not 0. */
+function whenNothingDiffers(missing: ReadonlyArray<CaliforniaAmount>): string {
+  const whole = missing.filter((each) => each.whole === true).length;
+  if (whole === 0) return "the answer is 0";
+  if (whole === missing.length) return "the answer is the federal amount";
+  return "column (d) is the federal amount, and the rest is 0";
+}
+
 /* One rule for each set of missing amounts, so that the question names only what this K-1 needs. */
 export const californiaRule = (k1: K1Case): QuestionRule[] => {
   const missing = k1.california ? amountsMissing(k1) : [];
@@ -144,7 +181,7 @@ export const californiaRule = (k1: K1Case): QuestionRule[] => {
       factKey: holdingKeyOf,
       open: () => true,
       whenStopped: true,
-      text: `California has its own Schedule K-1 for this (${PAPER[form]}). Can you upload it, or read me these: ${missing.map(({ text }) => text(k1)).join("; ")}. Read each amount as printed, with its minus sign; a blank is 0. If you got no such form, ask ${entityWord(k1)} what California counts differently, and say 0 only when it says that nothing is different.`,
+      text: `California has its own Schedule K-1 for this (${PAPER[form]}). Can you upload it, or read me these: ${missing.map(({ text }) => text(k1)).join("; ")}. Read each amount as printed, with its minus sign; a blank is 0. If you got no such form, ask ${entityWord(k1)} what California counts differently. Only if it says that nothing is different, ${whenNothingDiffers(missing)}.`,
     },
   ];
 };
