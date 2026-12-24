@@ -1,5 +1,4 @@
 import type { TaxFactRow } from "@openreturn/engine/facts";
-import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
 import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
@@ -57,14 +56,16 @@ export interface IngestedDocument {
   alongside?: () => FactInput[] | Promise<FactInput[]>;
 }
 
-/* A value as the database gives it back: no undefined fields. */
-const asStored = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null));
-
-const sameValue = (left: unknown, right: unknown): boolean =>
-  isDeepStrictEqual(asStored(left), asStored(right));
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/* The value as the database keeps it (no undefined fields), with its fields in one order. */
+const asText = (value: unknown): string =>
+  JSON.stringify(value ?? null, (_, field: unknown) =>
+    isRecord(field) ? Object.fromEntries(Object.entries(field).sort()) : field,
+  );
+
+const sameValue = (left: unknown, right: unknown): boolean => asText(left) === asText(right);
 
 /* "box1, box2": the fields that differ. Names only: a value can hold an SSN. */
 function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string {
