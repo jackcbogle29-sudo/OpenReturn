@@ -8,7 +8,14 @@
 
 import type { Route } from "../federal/passThrough/routes.js";
 
-const SCHEDULE_D = ["schedule-d", "schedule-d-ca", "schedule-d-540nr"];
+/* Schedule CA line 7 has the gap of a Schedule D (540) or (540NR) that does not file. */
+const SCHEDULE_D = [
+  "schedule-d",
+  "schedule-d-ca",
+  "schedule-d-540nr",
+  "schedule-ca",
+  "schedule-ca-540nr",
+];
 const SCHEDULE_E = [
   "schedule-e",
   "form-461",

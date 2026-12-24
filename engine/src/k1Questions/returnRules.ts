@@ -133,6 +133,9 @@ const NONRESIDENT_LINES: ReadonlyArray<
     "gains and losses on business property that are taxed as ordinary income (line 4 of Schedule 1, with no gain that is on Schedule D)",
   ],
   ["b5", SCHEDULE_E_ROUTES, "rental, royalty, partnership, S corporation, trust and estate income"],
+  ["b8c", ["schedule_1_line_8c"], "canceled debt"],
+  ["b8z", ["schedule_1_line_8z"], "other income (line 8z of Schedule 1)"],
+  ["c24k", ["schedule_1_line_24k"], "deductions that a trust or an estate passed on when it ended"],
 ];
 const nonresidentRules = NONRESIDENT_LINES.map(([line, routes, what]): QuestionRule =>
   ofReturn(

@@ -321,6 +321,13 @@ describe("a total tax that a K-1 leaves blank", () => {
       { scope: NONRESIDENT },
     ],
     [
+      "a nonresident's section 1256 gain",
+      "Schedule D (540NR): Form 6781",
+      "1065",
+      { box: "11", code: "C", amount: 1000 },
+      { scope: NONRESIDENT },
+    ],
+    [
       "a nonresident's elective tax credit",
       "FTB 3804-CR",
       "1065",
@@ -334,6 +341,18 @@ describe("a total tax that a K-1 leaves blank", () => {
     const { result, open } = withK1(form, box, on);
     expect(totalsOf(result, on.scope).some(({ line }) => line?.ok !== true)).toBe(true);
     expect(open.flatMap(({ partsNotHandled }) => partsNotHandled).join()).toContain(words);
+  });
+
+  /* Schedule CA (540NR) column E of Schedule 1 lines 8c, 8z and 24k. */
+  it.each<[line: string, form: keyof typeof FORMS, box: K1Box]>([
+    ["b8c", "1065", { box: "11", code: "E" }],
+    ["b8z", "1065", { box: "11", code: "A", kind: "ordinary_portfolio" }],
+    ["c24k", "1041", { box: "11", code: "A" }],
+  ])("asks a nonresident's California amount on line %s", (line, form, box) => {
+    const { pendingFacts, open } = withK1(form, { amount: 1000, ...box }, { scope: NONRESIDENT });
+    const key = `ca_540nr.california_amount.${line}`;
+    expect(pendingFacts).toContain(key);
+    expect(open.flatMap(({ questions }) => questions.map(({ factKey }) => factKey))).toContain(key);
   });
 
   it("does not name another document's gap on a form that no item of the K-1 reaches", () => {
