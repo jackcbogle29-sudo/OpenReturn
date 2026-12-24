@@ -62,7 +62,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "line.real_estate_tax",
       why: "$12,706 after $11,394: the yearly 2%, and a supplemental bill for the new room.",
     },
-    { id: "line.gifts_cash", why: "$5,340 after $6,180." },
+    { id: "line.gifts_cash", why: "$5,350 after $6,180." },
     {
       id: "line.gifts_property",
       why: "$420 of clothes in 2024. They said that they gave none in 2025: an answer, not a gap.",
