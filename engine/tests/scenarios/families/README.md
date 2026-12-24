@@ -88,12 +88,12 @@ A value that the chosen layout does not print fails the test: `accounts` needs `
 
 ## Issuers
 
-Pick one by its id: two families can share a payer. `issuers.ts` has their towns, spellings and near misses. An issuer of one family only is `ownIssuer(familyNumber, 1, { id, name, street, city, state, zip, phone })`.
+Pick one by its id: two families can share a payer. `issuers.ts` has their towns, spellings and near misses. An issuer of one family only is `ownIssuer(familyNumber, 1, { id, name, street, city, state, zip, phone })`. A person who is paid, such as a nanny, also has `isPerson: true`, and a trust or an estate can have a `fiduciary`: `"Ada Moss, Trustee"`.
 
 | Group              | Ids                                                                                                                                                                                                                                             |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Employers, clients | TX `larkmoor` `pecan-bend` `thornwick` `brackenhall` `sorrel-fork` `dunmere`; CA `marrowfield` `delverton` `quarrowby` `tarnbrook` `cinderbrook`; `halvergate` (FL) `norringham` (WA) `ellerbeck` `salt-hollow` (TN) `wexcombe` (a college, FL) |
-| Banks              | `first-prairie` `tallowfield` `alderstone` `alderstone-prairie-city` (another bank) `marshgate`, renamed `kestrel-row` in 2025, `copperline` `mossgate` `juniper-flat` `fjellvik` (Norway)                                                      |
+| Banks              | `first-prairie` `tallowfield` `alderstone` `alderstone-prairie-city` (another bank) `marshgate`, taken over by `kestrel-row` in 2025, `copperline` `mossgate` `juniper-flat` `fjellvik` (Norway)                                                |
 | Brokers, funds     | `harrowick` `stonequay` `vellacott` `coinhollow` (crypto) `thornlake-i` `thornlake-ii` `harrowick-equity` (another payer than `harrowick`)                                                                                                      |
 | Lenders, plans     | `cedar-gate` `winterbourne` (mortgages) `penwick` (student loans) `ashlarton` `caprock-educators` (retirement) `clearfern` (HSA) `beacon-acre` (529) `meadowfern` (health)                                                                      |
 | Others             | `ssa` `state-benefits` `swiftlark` (cards) `keystile` (title) `silver-juniper` (casino) `pebblewick` (preschool)                                                                                                                                |

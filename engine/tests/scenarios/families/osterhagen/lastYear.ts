@@ -34,7 +34,10 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     { id: "line.wages", why: "Her pay rose 3.2%, and she puts more of it in the plan." },
     { id: "line.pension", why: "The same $3,140 a month." },
-    { id: "line.interest", why: "$902 after $1,186 at the same bank: rates fell." },
+    {
+      id: "line.interest",
+      why: "$902 after $1,052: the insulation of October 2024 was paid out of that account.",
+    },
     {
       id: "line.estimated_tax",
       why: "Four payments of $2,000 after four of $2,500: cut with the royalties.",

@@ -26,7 +26,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "form.investment.stonequay-securities.dividends_fell",
-      why: "Dividends fell 30%, from $1,412 to $989: he sold the fund in November 2024.",
+      why: "Dividends fell 34%, from $1,498 to $989: he sold the fund in November 2024.",
     },
     {
       id: "line.wages",
@@ -38,7 +38,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.interest",
-      why: "Interest fell 24% on the cash at the broker, as rates did.",
+      why: "$238 after $226 on the cash at the broker: he saves for a down payment there, which made up for the lower rate.",
     },
     {
       id: "line.withholding",

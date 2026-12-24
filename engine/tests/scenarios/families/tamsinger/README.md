@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A single man in Reno who closed his restaurant in 2022 and sold 24 acres to pay its debts. He lives on the buyer's monthly payments, trades futures and plays the slots. His best year of trading became his worst, and he says that nothing is left of the restaurant's loss, which last year's return carries on.
+A single man in Reno who cooked for the Navy at Fallon, opened a restaurant, closed it in 2022 and sold 24 acres to pay its debts. He lives on the buyer's monthly payments, trades futures and plays the slots; the VA looks after his health. He won $24,950 in two jackpots, and the casino's own statement counts $12,319 of losses on his other visits: less than the standard deduction, so it saves him nothing. His best year of trading became his worst, and he says that nothing is left of the restaurant's loss, which last year's return carries on.
 
 ## 2025 documents
 

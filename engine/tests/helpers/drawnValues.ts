@@ -106,7 +106,7 @@ const plain = (text: string): string =>
 
 /** Whether a text is the value as a document prints it: "$1,688.41", "XXX-XX-9101", "X". */
 export function prints(text: string, value: Leaf, path = ""): boolean {
-  if (value === true) return /^\[?X\]?$|^YES$|CORRECTED|^TAX-EXEMPT|^EXECUTOR$/i.test(text);
+  if (value === true) return /^\[?X\]?$|^YES$|CORRECTED|^TAX-EXEMPT|\bEXECUTOR$/i.test(text);
   if (typeof value === "number") {
     return amountIn(text) === (TAKEN_AWAY.includes(path) ? -value : value);
   }
@@ -185,7 +185,7 @@ export function drawnProblems(
   const isFalse = (path: string) =>
     path.split(".").reduce<unknown>((at, key) => (isObject(at) ? at[key] : at), value) === false;
   const saysNo = (field: string, found: string[]) =>
-    isFalse(field) && found.every((text) => /^(NO|X|TRUSTEE)$/i.test(text));
+    isFalse(field) && found.every((text) => /^(NO|X)$|\bTRUSTEE$/i.test(text));
   const wrong = [...texts].flatMap(([field, found]) => {
     if (saysNo(field, found)) return [];
     const leaf = expected.get(field);

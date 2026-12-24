@@ -1,8 +1,9 @@
 /*
  * Where the money of the practice sits. The two sold it in 2022 and keep each
  * bank under the $250,000 that is insured for each owner, so there are many
- * banks, and accounts in his name, in hers and in both. Certificates paid about
- * 5% in 2024 and 4.1% in 2025.
+ * banks, and accounts in his name, in hers and in both. A one-year certificate paid
+ * about 5% in 2024 and 4.1% in 2025. A longer one, his at First Prairie and both at
+ * Sandhopper, keeps its rate and earns a little more each year.
  */
 
 import { roundToPlaces, sum } from "../../../../src/money.js";
@@ -62,14 +63,14 @@ export const BANKS: Source[] = [
     lettersOf([
       ["3302", "12-Month Certificate", 7574.88, 6460.11],
       ["3319", "9-Month Certificate", 1951.2, 1612.05],
-      ["0047", "Interest Checking", 22.46, 19.83],
+      ["0047", "Interest Checking", 17.92, 19.83],
     ]),
     { layout: "letter", to: "joint", printedAs: { lastYear: "FIRST PRAIRIE BANK, N.A." } },
   ),
   source(
     "1099-int",
     "first-prairie",
-    { lastYear: { box1: 2104.77 }, thisYear: { box1: 1688.3 } },
+    { lastYear: { box1: 1623.37 }, thisYear: { box1: 1688.3 } },
     {
       id: "first-prairie-conrad",
       layout: "irs",
@@ -98,11 +99,14 @@ export const BANKS: Source[] = [
       printedAs: { thisYear: "ALDERSTONE NATIONAL BANK, N.A." },
     },
   ),
-  /* Another bank with nearly the same name. */
+  /*
+   * Another bank with nearly the same name. $181,240 at 5% came due on March 3, 2025. They took
+   * $101,000 out: $71,000 for Juniper Flat and the rest for their son's first house.
+   */
   source(
     "1099-int",
     "alderstone-prairie-city",
-    { lastYear: { box1: 4976.21 }, thisYear: { box1: 4120.88 } },
+    { lastYear: { box1: 8630.48 }, thisYear: { box1: 4120.88 } },
     { layout: "irs", to: "joint", quality: "scan" },
   ),
   source(
@@ -110,7 +114,7 @@ export const BANKS: Source[] = [
     "copperline",
     lettersOf([
       ["8811", "Money Market", 5012.44, 3987.2],
-      ["8829", "Statement Savings", 376.46, 303.55],
+      ["8829", "Statement Savings", 301.14, 303.55],
     ]),
     { layout: "letter", to: "joint" },
   ),
@@ -177,15 +181,15 @@ export const BANKS: Source[] = [
     "1099-int",
     SANDHOPPER,
     lettersOf([
-      ["6120", "Share Savings", 41.37, 33.08],
-      ["6138", "24-Month Share Certificate", 1780.72, 1464.52],
+      ["6120", "Share Savings", 32.41, 33.08],
+      ["6138", "24-Month Share Certificate", 1409.55, 1464.52],
     ]),
     { layout: "letter", printedAs: { thisYear: "SANDHOPPER FCU" } },
   ),
   source(
     "1099-int",
     SANDHOPPER,
-    { lastYear: { box1: 1640.55 }, thisYear: { box1: 1352.71 } },
+    { lastYear: { box1: 1301.93 }, thisYear: { box1: 1352.71 } },
     {
       id: "sandhopper-beatrix",
       layout: "letter",
@@ -195,7 +199,7 @@ export const BANKS: Source[] = [
   ),
   /* The savings account beside a health savings account, closed on January 8, 2025. */
   source("1099-int", "clearfern", { lastYear: { box1: 12.63 } }, { layout: "irs" }),
-  /* Two new accounts of April 2025, each with $250 for opening it. */
+  /* Two new accounts of March 2025, $35,500 each, with $250 for opening it. */
   source(
     "1099-int",
     "juniper-flat",

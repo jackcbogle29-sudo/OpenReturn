@@ -38,9 +38,20 @@ export const zellmarch = defineFamily(
     name: "zellmarch",
     number: 24,
     story:
-      "A retired couple near Galveston, 68 and 66, who sold his veterinary practice in 2022 and spread the money over nine banks to keep all of it insured. With three funds, a broker and his IRA that makes 14 payers and about 20 forms a year, and their interest needs a second page of Schedule B. Another bank took one of them over and put its own name on the certificate, one closed account paid $12.63 in 2024, two accounts are new, and one bank's form has not come.",
+      "A retired couple near Galveston, 68 and 66, who sold his veterinary practice in 2022 and spread the money over nine banks to keep all of it insured. In February 2025 Beatrix's mother, 91, gave up her apartment in Victoria and moved in with them: she is a dependent whom last year's return does not know, and her Social Security form, which comes to their mailbox, is not their income. In March they took $101,000 out of a certificate that came due, for two accounts at a new bank and for their son's first house. With three funds, a broker and his IRA they have 14 payers and about 20 forms a year, and their interest needs a second page of Schedule B. Another bank took one of theirs over and put its own name on the certificate, one closed account paid $12.63 in 2024, and one bank's form has not come.",
     taxpayer: { first: "Conrad", last: "Zellmarch", dob: "05/21/1957", occupation: "Retired" },
     spouse: { first: "Beatrix", last: "Zellmarch", dob: "02/11/1959", occupation: "Retired" },
+    dependents: [
+      {
+        first: "Leonora",
+        last: "Bramwithy",
+        dob: "06/30/1934",
+        relationship: "Parent",
+        onReturn: { lastYear: false },
+        /* She moved in on February 1. Her benefits are not taxable, so they are no gross income. */
+        answers: { monthsLivedWithYou: 11, daysLivedWithYou: 334, grossIncome: 0 },
+      },
+    ],
     phone: "281-555-0187",
     address: {
       street: "1427 Pelican Trellis Lane",
@@ -86,7 +97,7 @@ export const zellmarch = defineFamily(
         {
           lastYear: {
             dividends: { box1a: 9884.52, box1b: 9120.04, box2a: 1220.75 },
-            interest: { box1: 214.36, box3: 4125 },
+            interest: { box1: 188.17, box3: 4125 },
             sales: [
               {
                 box: "partII.boxD",
@@ -148,6 +159,17 @@ export const zellmarch = defineFamily(
         },
         { layout: "ledger", to: "joint", printedAs: { lastYear: "VELLACOTT" } },
       ),
+      /*
+       * Beatrix's mother: twelve of $1,254.00, less the premium of Medicare. She puts more than half
+       * of it in the bank, and money that is saved is not support, so they pay for most of hers
+       * (Pub. 501, "Support Test").
+       */
+      source(
+        "ssa-1099",
+        "ssa",
+        { thisYear: { box3: 15_048, box4: 0, box5: 15_048, box6: 0, medicarePremiums: 2220 } },
+        { id: "ssa-leonora", to: "Leonora", noFacts: true },
+      ),
       /* $8,000 a month from his IRA, 15% withheld. They wait for Social Security until he is 70. */
       source(
         "1099-r",
@@ -179,23 +201,23 @@ export const zellmarch = defineFamily(
     lastYear: {
       form1040: {
         line2a: 5618,
-        line2b: 58_835,
+        line2b: 61_183,
         line3a: 21_834,
         line3b: 24_579,
         line4b: 96_000,
         line7: 23_367,
-        line9: 202_781,
-        line11: 202_781,
+        line9: 205_129,
+        line11: 205_129,
         /* $29,200, and $1,550 for each of the two over 65. */
         line12: 32_300,
-        line15: 170_481,
-        line16: 24_448,
+        line15: 172_829,
+        line16: 24_964,
         line20: 412,
-        line22: 24_036,
-        line24: 24_036,
+        line22: 24_552,
+        line24: 24_552,
         line25d: 14_400,
-        line26: 10_000,
-        line34: 364,
+        line26: 10_400,
+        line34: 248,
       },
       schedule3: { line1: 412, line8: 412 },
       scheduleD: { line15: 23_367, line16: 23_367 },

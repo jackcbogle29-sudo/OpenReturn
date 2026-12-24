@@ -106,8 +106,8 @@ export const lindenvale = defineFamily(
         "stonequay",
         {
           lastYear: {
-            dividends: { box1a: 1412.36, box1b: 1187.05 },
-            interest: { box1: 312.44 },
+            dividends: { box1a: 1498.39, box1b: 1187.05 },
+            interest: { box1: 226.41 },
             /* Sold to buy Ether. */
             sales: [
               {
@@ -240,9 +240,9 @@ export const lindenvale = defineFamily(
     lastYear: {
       form1040: {
         line1z: 113_332,
-        line2b: 312,
+        line2b: 226,
         line3a: 1187,
-        line3b: 1412,
+        line3b: 1498,
         line7: 11_263,
         line9: 126_319,
         line11: 126_319,

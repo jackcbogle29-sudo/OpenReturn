@@ -20,6 +20,7 @@ const NANNY = ownIssuer(18, 2, {
   ...HOUSTON,
   id: "nanny",
   name: "Hattie Brindlemoor",
+  isPerson: true,
   street: "815 Cricket Ferry Lane, Unit 3",
   zip: "77022",
   phone: "713-555-0172",

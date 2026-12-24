@@ -32,8 +32,8 @@ import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
 
 /* What the K-1 prints that the fact does not hold. */
 export interface TrustK1Parties {
-  /* Item C: the fiduciary (trustee or executor). */
-  fiduciary: K1Party;
+  /* Item C: the fiduciary (trustee or executor). A person's name is recorded as nameField. */
+  fiduciary: K1Party & { nameField?: string };
   beneficiary: K1Owner;
 }
 
@@ -64,7 +64,7 @@ const GRID: K1Grid = [
   ],
 ];
 
-function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
+function partI(value: TrustK1FactValue, fiduciary: TrustK1Parties["fiduciary"]): K1LeftItem[] {
   return [
     { part: "Part I", title: "Information About the Estate or Trust" },
     {
@@ -86,9 +86,9 @@ function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
       label: "Fiduciary’s name, address, city, state, and ZIP code",
       height: 60,
       lines: partyLines(fiduciary),
-      /* The layout names the office, which says whether it is an estate or a trust. */
+      /* The office in it says whether this is an estate or a trust. */
       lineFields: [
-        value.isEstate === undefined ? undefined : "isEstate",
+        value.isEstate === undefined ? fiduciary.nameField : "isEstate",
         ...ENTITY_FIELDS.slice(1),
       ],
     },
@@ -166,14 +166,17 @@ function drawForm(ctx: Ctx, value: TrustK1FactValue, parties: TrustK1Parties, ye
   drawStatementPages(ctx, value, parties.beneficiary, year, STATEMENT);
 }
 
-/* A layout's parties name no fiduciary: item C prints the office, not a person. */
+/* Item C prints the office alone when nobody is named. */
 export const scheduleK1Form1041Layout: DrawLayout<PrintedK1<TrustK1FactValue>> = (
   ctx,
   value,
   parties,
   year,
 ) => {
-  const fiduciary = { name: value.isEstate ? "Executor" : "Trustee", ...parties.issuer };
+  const { fiduciary: person, ...address } = parties.issuer;
+  const fiduciary = person
+    ? { name: person, nameField: "issuer.fiduciary", ...address }
+    : { name: value.isEstate ? "Executor" : "Trustee", ...address };
   drawForm(ctx, value, { fiduciary, beneficiary: ownerOf(parties) }, year);
 };
 
