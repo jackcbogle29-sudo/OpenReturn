@@ -8,9 +8,14 @@
 import {
   makeRentalFactKey,
   readBusinessPropertySaleFacts,
+  readLikeKindExchangeFacts,
   SPOUSE_KEYS,
 } from "../../facts/index.js";
+import { sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
+import type { Form4797Activities } from "../4797/activities.js";
+import { saleAmounts } from "../4797/saleAmount.js";
+import { basisIncreasesBySale } from "../8582-cr/basisIncrease.js";
 import { booleanFact } from "../rentals/passive.js";
 import { rentalColumnsOf } from "../schedule-e/columns.js";
 import { line21Amount } from "../schedule-e/lines.js";
@@ -27,18 +32,43 @@ export interface PassiveRentals {
 }
 
 /*
- * Undefined when a property on the return sold property on Form 4797: its row
- * takes the Form 4797 amounts (activities.ts), which Form 4797's resolver
- * figures after this one, so the K-1 stage cannot know the rows.
+ * The properties' gains and losses on property sold, each loss in full as Parts IV
+ * and V take it (activities.ts). Form 4797's resolver runs after the K-1 stage, so
+ * they come from the sale facts (4797/saleAmount.ts). The stage reads each row's
+ * overall amount alone, so the parts of Form 4797 are one amount here. Undefined
+ * while the sales alone do not give one: a sale Form 4797 cannot figure, a raised
+ * basis (8582-cr/basisIncrease.ts), or a like-kind exchange.
  */
+function soldPropertyOf(
+  facts: ResolverInputs["facts"],
+  propertyKeys: ReadonlySet<string>,
+): Form4797Activities | undefined {
+  const isHere = ({ rentalId }: { rentalId?: string }) =>
+    rentalId !== undefined && propertyKeys.has(makeRentalFactKey(rentalId));
+  const exchanges = readLikeKindExchangeFacts(facts).facts;
+  if (exchanges.some(({ value }) => isHere(value.givenUp))) return undefined;
+  const amounts = saleAmounts(facts);
+  const raised = basisIncreasesBySale(facts);
+  const totals = new Map<string, number>();
+  for (const { key, value } of readBusinessPropertySaleFacts(facts).sales) {
+    if (!isHere(value)) continue;
+    const amount = amounts.get(key);
+    if (amount === undefined || "gap" in amount || raised.has(key)) return undefined;
+    const property = makeRentalFactKey(value.rentalId ?? "");
+    totals.set(property, sum(totals.get(property), amount.gainOrLoss));
+  }
+  return {
+    amounts: [...totals].map(([key, total]) => ({ key, ordinary: 0, total })),
+    waiting: false,
+  };
+}
+
+/* Undefined while a property's gain or loss on property sold is not known. */
 export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undefined {
   const columns = rentalColumnsOf(inputs);
-  const sold = new Set(
-    readBusinessPropertySaleFacts(inputs.facts).sales.flatMap((sale) =>
-      sale.value.rentalId === undefined ? [] : [makeRentalFactKey(sale.value.rentalId)],
-    ),
-  );
-  if ((columns.properties ?? []).some((property) => sold.has(property.factKey))) return undefined;
+  const propertyKeys = new Set((columns.properties ?? []).map((property) => property.factKey));
+  const form4797Activities = soldPropertyOf(inputs.facts, propertyKeys);
+  if (form4797Activities === undefined) return undefined;
   const filingStatus = filingStatusOf(inputs);
   const livedApart = booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear));
   const parts = activitiesByPart(
@@ -47,6 +77,7 @@ export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undef
       rentalPropertiesOverflow: columns.overflow,
       filingStatus,
       livedApartFromSpouseAllYear: livedApart,
+      form4797Activities,
     },
     (_, property) => line21Amount(property.value),
   );

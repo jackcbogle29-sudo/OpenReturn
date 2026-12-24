@@ -1,4 +1,5 @@
 import {
+  caScheduleCaAdditionKey,
   isK1HoldingFactKey,
   makePartnershipK1FactKey,
   readK1Facts,
@@ -232,5 +233,31 @@ describe("ingest-schedule-k1 with onlyChanges", () => {
     const asTrust = { ...again, ...names, form: "1041", boxes: [] };
     await expect(ingest(asTrust)).rejects.toThrow(/no Form 1041 K-1/);
     expect(written()).toHaveLength(1);
+  });
+});
+
+describe("California's answer about tax-exempt interest", () => {
+  const ANSWER = caScheduleCaAdditionKey("2b");
+  const answered = () =>
+    store.facts.unshift({ key: ANSWER, category: "state_local_tax", value: 500 } as never);
+  const k1 = { year: 2025, form: "1065", entityName: "Amador LP", entityEin: "00-0001066" };
+  const exempt = (amount: number) => ({ ...k1, boxes: [{ box: "18", code: "A", amount }] });
+
+  it("is asked again when a K-1 brings such interest or changes it, and not for another K-1", async () => {
+    answered();
+    expect(await ingest({ ...k1, boxes: [{ box: "5", amount: 90 }] })).not.toHaveProperty(
+      "askAgain",
+    );
+    expect(valueOf(ANSWER)).toBe(500);
+    expect(await ingest({ ...exempt(300), onlyChanges: true })).toMatchObject({
+      askAgain: [ANSWER],
+    });
+    expect(valueOf(ANSWER)).toBeNull();
+
+    answered();
+    const same = await ingest({ ...exempt(300), onlyChanges: true });
+    expect(same).not.toHaveProperty("askAgain");
+    expect(await ingest({ ...exempt(400), corrects: true })).toMatchObject({ askAgain: [ANSWER] });
+    expect(valueOf(ANSWER)).toBeNull();
   });
 });
