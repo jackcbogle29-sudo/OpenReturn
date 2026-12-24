@@ -30,7 +30,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.interest",
-      why: "It rose from $268 to $2,551. First Prairie Bank paid less, as rates fell, and a new account at Alderstone National Bank has its form. It holds the money of the sale.",
+      why: "It rose from $203 to $2,551. First Prairie Bank pays the same small rate as ever, and a new account at Alderstone National Bank has its form. It holds the money of the sale.",
     },
     {
       id: "form.rental.2216-and-2218-sandplum-trace",

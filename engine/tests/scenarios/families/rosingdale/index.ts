@@ -95,10 +95,11 @@ export const rosingdale = defineFamily(
         },
         { to: "spouse" },
       ),
+      /* Their savings account of always: 0.40%, whatever other banks pay. */
       source(
         "1099-int",
         "first-prairie",
-        { lastYear: { box1: 268.14 }, thisYear: { box1: 201.77 } },
+        { lastYear: { box1: 203.46 }, thisYear: { box1: 201.77 } },
         { to: "joint" },
       ),
       /* $165,000 of the sale, put away on August 19 at 3.85%. */
@@ -174,17 +175,17 @@ export const rosingdale = defineFamily(
     lastYear: {
       form1040: {
         line1z: 184_573,
-        line2b: 268,
-        line9: 184_841,
-        line11: 184_841,
+        line2b: 203,
+        line9: 184_776,
+        line11: 184_776,
         line12: 29_200,
-        line15: 155_641,
-        line16: 24_347,
+        line15: 155_576,
+        line16: 24_333,
         line19: 2000,
-        line22: 22_347,
-        line24: 22_347,
+        line22: 22_333,
+        line24: 22_333,
         line25d: 22_460,
-        line34: 113,
+        line34: 127,
       },
       /* Both lost money in 2024, and none of it was allowed: the income was over $150,000. */
       rentals: [
