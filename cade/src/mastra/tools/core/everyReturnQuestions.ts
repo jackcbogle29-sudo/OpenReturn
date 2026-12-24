@@ -30,7 +30,7 @@ import {
   type PriorYearScheduleDFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
-import { choiceStands, ITEMIZE_KEY } from "../../deductions/closing";
+import { choiceStands, ITEMIZE_KEY, missingAmounts } from "../../deductions/closing";
 import { countsTwice, TOTAL_KEY } from "./estimatedTaxFacts";
 
 /* False: no one is claimed. Cade's own fact, as deductions.life.<id> is: a person claimed has a dependent.<id>. */
@@ -211,12 +211,9 @@ export function returnPendingInputs(scenario: EvaluatedScenario): PendingInputs 
   };
   const questions = QUESTIONS.filter((each) => each.asked(on) && !each.answered(on));
   /* A deduction with one amount stated and another missing (a Form 1098 without its loan balance) could be the larger one. */
-  const deductions = scenario.deductions.items.filter(
-    ({ status }) => federal(on) && status === "open",
-  );
   const open = [
     ...questions.map(({ key }) => key),
-    ...deductions.flatMap(({ missing }) => missing),
+    ...(federal(on) ? missingAmounts(scenario) : []),
   ];
   const withOpen = (keys: string[], decisions: boolean) => {
     const added = open.filter((key) => key.startsWith("decisions.") === decisions);

@@ -8,7 +8,7 @@ import {
   type AIDecision,
 } from "../../db/aiDecisions";
 import type { Scope } from "../../db/appDb";
-import { givenUp, isChoice, ITEMIZE_KEY, SCHEDULE_A_KEY } from "../../deductions/closing";
+import { givenUp, isChoice, ITEMIZE_KEY, otherWay } from "../../deductions/closing";
 import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { enqueueReview, retryAfter } from "../../workflows/reviewDecision";
@@ -63,11 +63,8 @@ async function choiceGivesUp(
   const scenario = await loadAndEvaluateScenario(scope, { id: filingId, taxYear }, authEmail);
   const lost = givenUp(scenario, decision);
   if (!lost || taxpayerWasTold) return lost;
-  const california = scenario.deductions.comparison?.ca
-    ? ` For California to itemize alone, record ${SCHEDULE_A_KEY} true first.`
-    : "";
   throw new Error(
-    `Nothing was recorded. ${lost} Tell the user. If they still choose "${decision}", call again with taxpayerWasTold: true.${california}`,
+    `Nothing was recorded. ${lost} Tell the user. If they still choose "${decision}", call again with taxpayerWasTold: true.${otherWay(scenario, lost)}`,
   );
 }
 

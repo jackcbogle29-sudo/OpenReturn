@@ -5,6 +5,7 @@
  * alike (evaluate.ts runs the passes).
  */
 
+import { roundDollars } from "../money.js";
 import type { ItemId } from "./catalog.js";
 
 /** The itemized totals of one pass; undefined while a line waits. */
@@ -41,12 +42,13 @@ export interface DeductionsComparison {
   ca?: JurisdictionComparison;
 }
 
+/* In whole dollars, as the forms print the two: under half a dollar is no difference. */
 function judge(
   input: ComparisonInput,
   jurisdiction: keyof Totals,
-  standard: number | undefined,
 ): JurisdictionComparison | undefined {
-  const itemized = input.totals[jurisdiction];
+  const itemized = roundDollars(input.totals[jurisdiction]);
+  const standard = roundDollars(input.standards[jurisdiction]);
   if (itemized === undefined || standard === undefined) return undefined;
   const margin = itemized - standard;
   const itemizes = margin > 0;
@@ -55,7 +57,7 @@ function judge(
    * received them). It is then the larger total, so only a standard result can flip.
    */
   const flips = (totals: Totals) => {
-    const changed = totals[jurisdiction];
+    const changed = roundDollars(totals[jurisdiction]);
     return changed === undefined ? !itemizes : changed > standard !== itemizes;
   };
   return {
@@ -70,7 +72,7 @@ function judge(
 }
 
 export function compareDeductions(input: ComparisonInput): DeductionsComparison {
-  const federal = judge(input, "federal", input.standards.federal);
-  const ca = judge(input, "ca", input.standards.ca);
+  const federal = judge(input, "federal");
+  const ca = judge(input, "ca");
   return { ...(federal && { federal }), ...(ca && { ca }) };
 }

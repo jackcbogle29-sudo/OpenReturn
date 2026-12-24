@@ -6,6 +6,7 @@
 
 import {
   DEDUCTION_ITEMS,
+  pendingInputs,
   roundDollars,
   type EvaluatedScenario,
   type ItemId,
@@ -138,10 +139,19 @@ export const isChoice = (value: unknown): value is Choice =>
 const filesScheduleA = (scenario: EvaluatedScenario, choice: Choice): boolean =>
   choice === "itemized" || recorded(scenario, SCHEDULE_A_KEY) === true;
 
-/* Why there is no comparison: a gap on Schedule A, or a return with no income yet. */
-export const whyNotCompared = (scenario: EvaluatedScenario): string =>
-  scenario.deductions.gap ??
-  "The comparison needs the return's income and filing status. They come from the return's conversation: the income documents and the filing status.";
+/* What a deduction stated in part still misses: a Form 1098 without its loan balance. */
+export const missingAmounts = ({ deductions }: EvaluatedScenario): string[] =>
+  deductions.items.filter(({ status }) => status === "open").flatMap(({ missing }) => missing);
+
+/* Why there is no comparison: a gap on Schedule A, an answer still open, or a return that has just begun. */
+export function whyNotCompared(scenario: EvaluatedScenario): string {
+  if (scenario.deductions.gap) return scenario.deductions.gap;
+  const open = new Set([...pendingInputs(scenario).pendingFacts, ...missingAmounts(scenario)]);
+  if (scenario.filingInfo.filingStatus && open.size > 0) {
+    return `The return still waits for: ${[...open].join(", ")}.`;
+  }
+  return "The comparison needs the return's income and filing status. They come from the return's conversation: the income documents and the filing status.";
+}
 
 /*
  * What a choice gives up on the amounts so far, in one sentence; undefined for
@@ -149,8 +159,9 @@ export const whyNotCompared = (scenario: EvaluatedScenario): string =>
  * California's itemized one when Schedule A, which it starts from, does not file.
  */
 export function givenUp(scenario: EvaluatedScenario, choice: Choice): string | undefined {
-  const { federal, ca } = scenario.deductions.comparison ?? {};
-  if (!federal) return `The two deductions cannot be compared. ${whyNotCompared(scenario)}`;
+  const { comparison, gap } = scenario.deductions;
+  const { federal, ca } = comparison ?? {};
+  if (!federal) return `The two deductions cannot be compared${gap ? `. ${gap}` : " yet."}`;
   const amounts = (name: string, side: JurisdictionComparison) =>
     `${name} ${dollars(side.itemized)} itemized, ${dollars(side.standard)} standard`;
   const lost = [
@@ -160,6 +171,15 @@ export function givenUp(scenario: EvaluatedScenario, choice: Choice): string | u
     ...(ca && itemizes(ca) && !filesScheduleA(scenario, choice) ? [amounts("California", ca)] : []),
   ];
   return lost.length > 0 ? `This gives up a larger deduction: ${lost.join("; ")}.` : undefined;
+}
+
+/* What can settle the choice instead: Schedule A for California's loss, or the answers a comparison waits for. */
+export function otherWay(scenario: EvaluatedScenario, lost: string): string {
+  if (lost.includes("California $")) {
+    return ` For California to itemize alone, record ${SCHEDULE_A_KEY} true first.`;
+  }
+  const { comparison, gap } = scenario.deductions;
+  return comparison?.federal || gap ? "" : ` ${whyNotCompared(scenario)}`;
 }
 
 /*

@@ -179,4 +179,16 @@ describe("a payment saved before the tool checked it", () => {
     await record(payment("q1", { date: "2025-04-15", amount: 1000 }));
     expect(await refund()).toBe(without + 1000);
   });
+
+  it("a total no form can read is taken back with a 0: the payment beside it still counts", async () => {
+    await save([payment("total", "4,000"), payment("q1", 1000)]);
+    expect((await caseState()).pendingFacts).toEqual(["estimated_tax.payment.total"]);
+    await record(payment("total", 0));
+    expect(await refund()).toBe(without + 1000);
+  });
+
+  it.each([0, null])("a total of %j beside a payment: another 0 is refused", async (value) => {
+    await save([payment("total", value), payment("q1", 1000)]);
+    await expect(record(payment("total", 0))).rejects.toThrow(/count: estimated_tax\.payment\.q1/);
+  });
 });

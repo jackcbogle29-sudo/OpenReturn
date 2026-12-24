@@ -128,6 +128,13 @@ const without = (scenario: Scenario, ...keys: string[]) => ({
   decisions: scenario.decisions.filter(({ decisionKey }) => !keys.includes(decisionKey)),
 });
 
+const filedAs = <T extends Pick<Scenario, "decisions">>(scenario: T, decision: string): T => ({
+  ...scenario,
+  decisions: scenario.decisions.map((row) =>
+    row.decisionKey === "decisions.scope.filing_status" ? { ...row, decision } : row,
+  ),
+});
+
 describe("a finished return that never got the questions", () => {
   it("is not ready, says what to ask, and makes no forms", async () => {
     const saved = await savedReturn(without(alex, ITEMIZE));
@@ -289,12 +296,6 @@ describe("last year's return on file", () => {
   });
 
   const SEPARATE = "married_filing_separately";
-  const filedAs = (scenario: Scenario, decision: string): Scenario => ({
-    ...scenario,
-    decisions: scenario.decisions.map((row) =>
-      row.decisionKey === "decisions.scope.filing_status" ? { ...row, decision } : row,
-    ),
-  });
   it.each([
     ["joint, then joint", wren, { filingStatus: JOINT }, false],
     ["separate, then separate", filedAs(wren, SEPARATE), { filingStatus: SEPARATE }, false],
@@ -343,6 +344,8 @@ describe("the choice to itemize", () => {
   it("opens again when amounts arrive that beat the standard deduction", async () => {
     const saved = await answered();
     await saved.decide("standard");
+    // $15,750.40 itemized prints as the $15,750 of the standard deduction.
+    await saved.record({ ...PROPERTY_TAX, value: 11_715.4 });
     expect((await saved.state()).readyToFile).toBe(true);
 
     await saved.record(PROPERTY_TAX);
@@ -420,6 +423,9 @@ describe("the choice to itemize", () => {
     await saved.record({ category: "charitable", key: "charitable.cash", value: 20_000 });
     const WHO = "charitable.all_to_fifty_percent_organizations";
     expect(await saved.pending()).toEqual([ITEMIZE, WHO]);
+    await expect(saved.decide("standard")).rejects.toThrow(
+      `true. The return still waits for: ${WHO}.`,
+    );
     await saved.record({ category: "charitable", key: WHO, value: true });
     expect(await saved.pending()).toEqual([ITEMIZE]);
   });
@@ -438,6 +444,29 @@ describe("the choice to itemize", () => {
     expect(await saved.state()).toMatchObject({
       pendingDecisions: [ITEMIZE],
       deductions: { federal: { itemized: 24_035 } },
+    });
+  });
+
+  it("names the answers the comparison waits for, and stands while they come in", async () => {
+    const saved = await answered(filedAs(without(alex, ITEMIZE), "married_filing_separately"));
+    const waits = [
+      { category: "identity", key: "identity.spouse.dob", value: "02/02/1985" },
+      { category: "other", key: "filing_status.spouse_itemizes", value: false },
+    ];
+    for (const fact of waits) {
+      await expect(saved.decide("standard")).rejects.toThrow(fact.key);
+    }
+    await saved.decide("standard", TOLD);
+    for (const fact of waits) {
+      expect(await saved.state()).toMatchObject({
+        pendingDecisions: [],
+        deductions: { federal: null },
+      });
+      await saved.record(fact);
+    }
+    expect(await saved.state()).toMatchObject({
+      pendingDecisions: [],
+      deductions: { federal: { itemized: 4_035, standard: 15_750 } },
     });
   });
 
@@ -500,6 +529,30 @@ describe("the choice to itemize", () => {
     await saved.decide(true, { decisionKey: SCHEDULE_A });
     await saved.decide("standard");
     expect((await saved.state()).pendingDecisions).toEqual([]);
+  });
+
+  it("offers Schedule A for California only when California loses by the choice", async () => {
+    const saved = await answered(without(alex, ITEMIZE, "decisions.scope.must_file_schedule_ca"));
+    const refusal = async (choice: string) =>
+      saved.decide(choice).then(
+        () => "",
+        (error: Error) => error.message,
+      );
+    // California deducts no state income tax, and an itemized federal return files Schedule A.
+    await saved.record({ ...PROPERTY_TAX, key: "state_local_tax.estimated_payments" });
+    expect(await refusal("standard")).toMatch(
+      /\$24,035 itemized, \$15,750 standard\. .*Told: true\.$/,
+    );
+    await saved.record(PROPERTY_TAX, {
+      ...PROPERTY_TAX,
+      key: "state_local_tax.estimated_payments",
+      value: 0,
+    });
+    expect(await refusal("standard")).toContain(`record ${SCHEDULE_A} true first`);
+    await saved.decide(true, { decisionKey: SCHEDULE_A });
+    expect(await refusal("standard")).toMatch(
+      /\$24,035 itemized, \$15,750 standard\. .*Told: true\.$/,
+    );
   });
 
   it("waits when California alone gains, until the deductions conversation closes", async () => {
