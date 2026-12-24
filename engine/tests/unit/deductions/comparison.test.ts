@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  CA_MISC_DEDUCTION_KEYS,
   makeNoncashGiftFactKey,
   MORTGAGE_KEYS,
   type NoncashGiftFactValue,
@@ -15,6 +16,7 @@ import { evaluateScenario } from "../../../src/index.js";
 import { decisionRow } from "../../helpers/fixtureBuilders.js";
 import { alexScenario as base } from "../../scenarios/alex/index.js";
 import { bairScenario } from "../../scenarios/synthetic/bair/index.js";
+import { olmiraScenario } from "../../scenarios/synthetic/olmira/index.js";
 
 const ITEMIZE = "decisions.itemize_vs_standard";
 const SCHEDULE_A = "decisions.scope.must_file_schedule_a";
@@ -142,6 +144,37 @@ it("names the gap Schedule A's total is blank behind", () => {
   }).deductions;
   expect(comparison?.federal).toBeUndefined();
   expect(gap).toContain("State and local taxes with Form 2555");
+});
+
+it("compares California on a Form 540NR too, whose Schedule CA has the same line 29", () => {
+  // olmira, a nonresident with $700 of state tax withheld, and $9,000 of property tax.
+  const olmira = (mustFile: Record<string, boolean>) =>
+    evaluateScenario({
+      filing: { id: "olmira", taxYear: olmiraScenario.taxYear },
+      facts: [
+        row("state_local_tax.real_estate", 9_000, "state_local_tax"),
+        row(CA_MISC_DEDUCTION_KEYS.investmentFees, 100, "misc_deductions"),
+        ...olmiraScenario.facts,
+      ],
+      decisions: [
+        ...Object.entries(mustFile).map(([key, decision]) => decide(key, decision)),
+        ...olmiraScenario.decisions,
+      ],
+      authEmail: null,
+    });
+  const { deductions } = olmira({});
+  expect(deductions.comparison).toMatchObject({
+    federal: { itemized: 9_700, standard: 15_750, recommendation: "standard" },
+    ca: { itemized: 9_000, standard: 5_706, recommendation: "itemize" },
+  });
+  // The fees are under California's 2% floor.
+  expect(deductions.items.find(({ id }) => id === "ca_investment_fees")?.status).toBe(
+    "below_floor",
+  );
+  const line18 = olmira({ [SCHEDULE_A]: true })
+    .forms.get("form-540nr")
+    ?.fields.find(({ fieldId }) => fieldId === "form-540nr.1.line.18_deductions");
+  expect(line18?.result).toMatchObject({ ok: true, value: 9_000 });
 });
 
 describe("the standard side is the standard deduction the return would take", () => {

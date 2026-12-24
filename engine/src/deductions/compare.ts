@@ -10,7 +10,7 @@ import type { ItemId } from "./catalog.js";
 /** The itemized totals of one pass; undefined while a line waits. */
 export interface Totals {
   federal?: number;
-  /** Undefined when the return has no California 540. */
+  /** Undefined when no Form 540 or 540NR files. */
   ca?: number;
 }
 
