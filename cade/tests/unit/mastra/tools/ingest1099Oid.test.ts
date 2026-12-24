@@ -1,6 +1,7 @@
 import { RequestContext } from "@mastra/core/request-context";
 import {
   AMT_KEYS,
+  caCaliforniaAmountKey,
   caScheduleCaAdditionKey,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
@@ -215,6 +216,17 @@ describe("ingest-1099-oid", () => {
 });
 
 describe("an answer for the whole return given before a bond came in", () => {
+  it("asks again for Schedule CA (540NR) line 2b, column E, after new taxable interest", async () => {
+    // FTB 2025 Schedule CA (540NR), column E, line 2: the total can include this bond.
+    const interest = caCaliforniaAmountKey("2b");
+    const dividends = caCaliforniaAmountKey("3b");
+    keep(factOf(interest, 500, "state_local_tax"));
+    keep(factOf(dividends, 0, "state_local_tax"));
+    expect((await ingest(NOTE)).askAgain).toContain(interest);
+    expect(store.get(interest)?.value).toBeNull();
+    expect(store.get(dividends)?.value).toBe(0);
+  });
+
   const CALIFORNIA = caScheduleCaAdditionKey("2b");
   const PRIVATE_ACTIVITY = AMT_KEYS.privateActivityBondOid;
   const NEW_YORK = { description: "Harlow Water zero 2040", box11: 6000 };
