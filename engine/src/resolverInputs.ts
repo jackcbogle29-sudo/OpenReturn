@@ -8,7 +8,7 @@ import { partitionTrades, type PartitionedTrades } from "./federal/8949/partitio
 import { qofForm8949FactKeys } from "./federal/8997/lines.js";
 import { documentSales } from "./federal/schedule-d/saleDocuments.js";
 import type { MustFileResolution } from "./filingInfo.js";
-import { incomeInDollars } from "./incomeInDollars.js";
+import { incomeForForms } from "./incomeForForms.js";
 import { sum } from "./money.js";
 import { ssnOf, type FilingStatus } from "./values.js";
 
@@ -23,8 +23,8 @@ export function makeResolverInputs(opts: {
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   decisions: ReadonlyArray<{ decisionKey: string; decision: unknown }>;
 }): ResolverInputs {
-  // Foreign-currency income in dollars, kept to the cent (incomeInDollars.ts).
-  const { facts } = incomeInDollars(opts.facts);
+  // Foreign-currency income in dollars, and each Form 1099-OID as interest.
+  const { facts } = incomeForForms(opts.facts);
   const factByKey = new Map<string, unknown>();
   for (const fact of facts) factByKey.set(fact.key, fact.value);
   const decisionByKey = new Map<string, unknown>();

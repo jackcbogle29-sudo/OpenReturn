@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  caScheduleCaAdditionKey,
   makeDividendFactKey,
   makeInterestFactKey,
   makeMiscIncomeFactKey,
@@ -9,9 +10,16 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
-import { dependentSlugField, recordChildForm, type ChildForm } from "../entities/ingestChild1099";
+import {
+  boxesNotOnChildFactField,
+  childFormFactKey,
+  dependentSlugField,
+  recordChildForms,
+  type ChildForm,
+} from "../entities/ingestChild1099";
 import { statementContext, statementFields } from "./ingestShared";
 import {
+  askAgainField,
   correctsField,
   NEW_ACCOUNT_SLUG,
   noteField,
@@ -43,15 +51,15 @@ interface FormSpec<V> {
   description: string;
   /* Set for a form a child may receive: the tool then takes dependentSlug (ingestChild1099.ts). */
   child?: ChildForm;
+  /* The boxes of its tax-exempt interest, which California's answer about that interest counts. */
+  taxExemptBoxes?: Array<keyof V>;
 }
 
 const outputSchema = z.object({
   accountSlug: z.string(),
   factKey: z.string(),
-  boxesNotOnChildFact: z
-    .array(z.string())
-    .optional()
-    .describe("A child's form only: boxes with an amount that Form 8814 does not take"),
+  askAgain: askAgainField,
+  boxesNotOnChildFact: boxesNotOnChildFactField,
   ...noteField,
 });
 
@@ -68,6 +76,13 @@ export function formValueOf<V>(
     ...Object.fromEntries(boxes),
   } as V;
 }
+
+/* California's answer (Schedule CA line 2 column C) is about all the tax-exempt interest. */
+const changesTaxExempt = <V>(
+  { taxExemptBoxes = [] }: Pick<FormSpec<V>, "taxExemptBoxes">,
+  value: V,
+  before: V | undefined,
+): boolean => taxExemptBoxes.some((box) => (before?.[box] ?? 0) !== (value[box] ?? 0));
 
 function formTool<V extends { payerName: string; payerTin?: string }>(spec: FormSpec<V>) {
   return createTool({
@@ -86,24 +101,28 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
       const value = formValueOf(spec, input);
       const { dependentSlug, corrects } = input as { dependentSlug?: string; corrects?: boolean };
       if (spec.child && dependentSlug) {
-        const child = {
-          dependentSlug,
-          payerSlug: slug,
-          form: spec.child,
-          value,
+        const formKey = childFormFactKey(dependentSlug, spec.child, slug);
+        const child = await recordChildForms(ctx, dependentSlug, {
+          name: `Form ${spec.form} from ${input.payer.name}`,
+          forms: [{ formKey, form: spec.child, value }],
+          ifAnother: NEW_ACCOUNT_SLUG,
           corrects,
-        } as const;
-        return { accountSlug: slug, ...(await recordChildForm(ctx, child)) };
+        });
+        return { accountSlug: slug, ...child };
       }
       const accountSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
       const factKey = spec.factKey(accountSlug);
-      const { note } = await recordDocument(ctx, {
+      const { note, askAgain } = await recordDocument(ctx, {
         name: `Form ${spec.form} from ${input.payer.name}`,
         facts: [{ category: spec.category, key: factKey, value }],
         ifAnother: NEW_ACCOUNT_SLUG,
         corrects,
+        answersAbout: (_, before) =>
+          changesTaxExempt(spec, value, before as V | undefined)
+            ? [caScheduleCaAdditionKey("2b")]
+            : [],
       });
-      return { accountSlug, factKey, note };
+      return { accountSlug, factKey, note, askAgain };
     },
   });
 }
@@ -114,6 +133,7 @@ export const ingest1099Int = formTool<InterestFactValue>({
   category: "investment_income",
   factKey: makeInterestFactKey,
   child: "1099-INT",
+  taxExemptBoxes: ["box8", "box13"],
   description:
     "Ingest one 1099-INT: a standalone form, or the 1099-INT section of a consolidated statement.",
   boxes: {
@@ -142,6 +162,7 @@ export const ingest1099Div = formTool<DividendFactValue>({
   category: "investment_income",
   factKey: makeDividendFactKey,
   child: "1099-DIV",
+  taxExemptBoxes: ["box12"],
   description:
     "Ingest one 1099-DIV: a standalone form, or the 1099-DIV section of a consolidated statement.",
   boxes: {

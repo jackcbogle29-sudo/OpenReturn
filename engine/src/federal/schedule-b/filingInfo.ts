@@ -11,11 +11,11 @@ export interface PayerAmount {
   /* A foreign-currency fact that cannot be converted (incomeInDollars.ts): the row and the total are unsupported. */
   gap?: string;
   /*
-   * A line 1 adjustment the instructions subtract below a subtotal (the ABP
-   * Adjustment, bondPremium.ts): its amount is negative, so the rows add to
-   * line 2. The form prints it as a positive amount under the subtotal.
+   * A line 1 adjustment below the subtotal (the OID Adjustment, oidRows.ts, and
+   * the ABP Adjustment, bondPremium.ts). An amount that comes off is negative,
+   * so the rows add to line 2; the form prints it with no sign.
    */
-  subtracted?: boolean;
+  belowSubtotal?: boolean;
 }
 
 /**
@@ -47,7 +47,7 @@ export interface ScheduleBFilingInfo
     Pick<Form8814FilingInfo, "form8814Totals">,
     Pick<Form8621FilingInfo, "form8621Totals">,
     Pick<Form8815FilingInfo, "savingsBondExclusion"> {
-  /** 1099-INT box 1 + box 3 + box 10, then each K-1's interest (passThroughInterest), each held tax credit bond's credit no 1099-INT reports, then the ABP Adjustment (bondPremium.ts). */
+  /** 1099-INT box 1 + box 3 + box 10, each account's Forms 1099-OID, each K-1's interest (passThroughInterest), each held tax credit bond's credit no 1099-INT reports, then the OID and ABP Adjustments (oidRows.ts, bondPremium.ts). */
   interestPayers?: PayerAmount[];
   /** 1099-DIV box 1a, each K-1's dividends, a "Form 8814" row for each Form 8814 line 9, then each PFIC's dividends. */
   dividendPayers?: PayerAmount[];

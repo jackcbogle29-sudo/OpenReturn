@@ -6,9 +6,8 @@
  * (ca-540-inst-2025::sec::line-71-california-income-tax-withheld::b01).
  * The state taxes of the one list of tax withheld (federal/schedule-a/stateIncomeTax.ts)
  * whose state box names California, or is blank: W-2 box 17, W-2G box 15,
- * 1099-G box 11, 1099-DIV box 16, 1099-INT box 17, 1099-K box 8, 1099-MISC
- * box 16, 1099-NEC box 5 and 1099-R box 14. The engine has no Form 1099-OID
- * (its box 14), so none is read.
+ * 1099-G box 11, 1099-DIV box 16, 1099-INT box 17, 1099-OID box 14, 1099-K box
+ * 8, 1099-MISC box 16, 1099-NEC box 5 and 1099-R box 14.
  */
 
 import { taxWithheld, type TaxWithheld } from "../../../federal/schedule-a/stateIncomeTax.js";

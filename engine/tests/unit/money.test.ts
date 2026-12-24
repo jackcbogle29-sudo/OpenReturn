@@ -3,6 +3,7 @@ import {
   atLeast,
   atMost,
   formatDollars,
+  formatWithCents,
   roundDollars,
   roundRatio,
   roundToPlaces,
@@ -131,5 +132,13 @@ describe("formatDollars", () => {
     expect(formatDollars(0)).toBe("0");
     expect(formatDollars(undefined)).toBe("");
     expect(formatDollars(null)).toBe("");
+  });
+});
+
+describe("formatWithCents", () => {
+  it("prints the cents an amount has, and none for whole dollars", () => {
+    expect(formatWithCents(1231.5)).toBe("1,231.50");
+    expect(formatWithCents(500)).toBe("500");
+    expect(formatWithCents(0.1 + 0.2)).toBe("0.30");
   });
 });

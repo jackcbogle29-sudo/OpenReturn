@@ -26,14 +26,17 @@ import {
 } from "../../../federal/passThrough/receipts.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { netIncomeOrLoss, rentalDepreciationGap } from "../../../federal/schedule-e/lines.js";
+import { boxNotKnown, exchangeRateGap } from "../../../incomeInDollars.js";
 import { roundDollars, sum } from "../../../money.js";
 import {
   factsInCategory,
   filingStatusOf,
+  missingInputs,
   num,
   sumInvestmentBox,
   type ResolverInputs,
 } from "../../../resolverInputs.js";
+import { exemptOidAnswer } from "../schedule-ca/statedAdjustments.js";
 
 /* An amount, or the keys it waits on, or why the engine cannot figure it. */
 export interface Figured {
@@ -116,11 +119,24 @@ export const portfolioRoyaltyExpenses = (inputs: ResolverInputs): Figured =>
  * obligations other than 1099-INT box 3 (a K-1's Treasury interest); column C,
  * the interest California taxes and federal law does not (another state's
  * bonds, ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03). The
- * 1099-INT box 3 interest is left out of line 4a from the start.
+ * 1099-INT box 3 interest is left out of line 4a from the start. Column C
+ * waits for its answer when the return has tax-exempt OID.
  */
-function statedInterestDifference(inputs: ResolverInputs): number {
+function statedInterestDifference(inputs: ResolverInputs): Figured {
+  const waitsOn = missingInputs(exemptOidAnswer(inputs));
+  if (waitsOn.length > 0) return { waitsOn };
   const stated = readCaScheduleCaStatedAmounts(inputs.facts);
-  return sum(stated?.additions["2b"]) - sum(stated?.subtractions["2b"]);
+  return known(sum(stated?.additions["2b"]) - sum(stated?.subtractions["2b"]));
+}
+
+/* Form 1099-INT box 1 and the OID of taxable bonds, with a form whose amount is not known (incomeForForms.ts). */
+function taxableInterest(inputs: ResolverInputs): Figured {
+  const unknown = factsInCategory(inputs, "investment_income").filter(
+    (row) => isInterestFactKey(row.key) && boxNotKnown(row.value, "box1"),
+  );
+  if (unknown.length === 0) return known(sumInvestmentBox(inputs, "box1", isInterestFactKey));
+  const gap = unknown.map((row) => exchangeRateGap(row.value)).find((each) => each !== undefined);
+  return { waitsOn: [], gap };
 }
 
 /*
@@ -131,7 +147,7 @@ function statedInterestDifference(inputs: ResolverInputs): number {
  */
 export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured {
   return addFigured(
-    known(sumInvestmentBox(inputs, "box1", isInterestFactKey)),
+    taxableInterest(inputs),
     known(sumInvestmentBox(inputs, "box1a", isDividendFactKey)),
     fromReceipt(receivedOnReturn(inputs, "interest_list")),
     fromReceipt(receivedOnReturn(inputs, "dividend_list")),
@@ -140,7 +156,7 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
     portfolioRoyalties(inputs),
-    known(statedInterestDifference(inputs)),
+    statedInterestDifference(inputs),
   );
 }
 

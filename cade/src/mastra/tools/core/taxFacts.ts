@@ -1,8 +1,23 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey, isEstimatedTaxPaymentFactKey } from "@openreturn/engine/facts";
+import {
+  isAttachmentFactKey,
+  isEstimatedTaxPaymentFactKey,
+  isOidFigure,
+  isTaxableOid,
+  isTaxableOidKey,
+  printedOid,
+  type OidBoxes,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
+import type { Scope } from "../../db/appDb";
+import {
+  listFacts,
+  listFactsByKeys,
+  listOpenQuestions,
+  recordPlannedFacts,
+  resolveQuestion,
+} from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { paymentConflicts, paymentRefusal } from "./estimatedTaxFacts";
 import { requireUserContext } from "./userContext";
@@ -73,8 +88,39 @@ function throwIfRefused(refusals: readonly string[]): void {
   if (refusals.length > 0) throw new Error(`Nothing was recorded. ${refusals.join(" ")}`);
 }
 
-/* One payment call at a time: Cade can send two in one turn, and the second must see the first. */
-let queue: Promise<unknown> = Promise.resolve();
+/* A bond's right OID in another shape would stay pending with no reason that Cade can see. */
+const oidRefusal = ({ key, value }: z.infer<typeof factInput>): string | undefined =>
+  isTaxableOidKey(key) && !isTaxableOid(value)
+    ? `${key} takes "as_printed", or { oid, printedOid }: the bond's right OID for the year and the OID its form prints, both numbers.`
+    : undefined;
+
+/* The same for a figure given for another OID than the form on file prints (makeTaxableOidKey). */
+async function otherPrintedOid(
+  scope: Scope,
+  year: number,
+  { key, value }: z.infer<typeof factInput>,
+): Promise<string[]> {
+  if (!isTaxableOidKey(key) || !isOidFigure(value)) return [];
+  const [form] = await listFactsByKeys(scope, year, [key.slice(0, key.lastIndexOf("."))]);
+  const printed = form && printedOid(form.value as OidBoxes);
+  if (printed === undefined || printed === value.printedOid) return [];
+  return [
+    `${key}: the form on file prints an OID of ${printed}, not ${value.printedOid}. printedOid is box 1 or box 8 as printed, with no premium taken off. If the user gave the figure for another printed amount, ask for the new figure.`,
+  ];
+}
+
+/* What the facts already recorded refuse. */
+async function refusalsOnFile(
+  scope: Scope,
+  year: number,
+  facts: z.infer<typeof factInput>[],
+): Promise<string[]> {
+  const oid = await Promise.all(facts.map((fact) => otherPrintedOid(scope, year, fact)));
+  const payments = facts.filter((fact) => isEstimatedTaxPaymentFactKey(fact.key));
+  if (payments.length === 0) return oid.flat();
+  const recorded = await listFacts(scope, { taxYear: year, limit: null });
+  return [...oid.flat(), ...paymentConflicts(payments, recorded)];
+}
 
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
@@ -113,9 +159,8 @@ export const recordTaxFacts = createTool({
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
       );
     }
-    throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? []));
+    throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? oidRefusal(fact) ?? []));
     const { scope, userId, filingId } = await requireUserContext(context);
-    const payments = facts.filter((fact) => isEstimatedTaxPaymentFactKey(fact.key));
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,
@@ -126,16 +171,11 @@ export const recordTaxFacts = createTool({
       value: fact.value,
       sourceNote: fact.sourceNote,
     }));
-    if (payments.length === 0) await recordFacts(scope, rows);
-    else {
-      const run = queue.then(async () => {
-        const recorded = await listFacts(scope, { taxYear: year, limit: null });
-        throwIfRefused(paymentConflicts(payments, recorded));
-        await recordFacts(scope, rows);
-      });
-      queue = run.catch(() => undefined);
-      await run;
-    }
+    /* Cade can send two calls in one turn, and the second must see the payments of the first. */
+    await recordPlannedFacts(scope, async () => {
+      throwIfRefused(await refusalsOnFile(scope, year, facts));
+      return { facts: rows };
+    });
     return { recorded: rows.map(({ key, id }) => ({ key, id })) };
   },
 });

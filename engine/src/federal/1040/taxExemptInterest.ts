@@ -12,14 +12,16 @@
  * election to taxable bonds), and premium above the interest "is a
  * nondeductible loss" (cfr-26-2025::sec::s1.171-2::a-4-ii), so each Form
  * 1099-INT nets to 0 at least. Schedule B's ABP Adjustment (boxes 11 and 12,
- * schedule-b/bondPremium.ts) is the taxable side of the same rule.
+ * schedule-b/bondPremium.ts) is the taxable side of the same rule. A Form
+ * 1099-OID's tax-exempt amounts are in box 8 with the premium off
+ * (incomeForForms.ts).
  *
  * Undefined with no Form 1099-INT and no Form 1099-DIV box 12 (the line stays
  * blank), or while a document waits for its exchange rate.
  */
 
 import { isDividendFactKey, isInterestFactKey } from "../../facts/index.js";
-import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
+import { boxNotKnown } from "../../incomeInDollars.js";
 import { atLeast, sum } from "../../money.js";
 import { factsInCategory, type ResolverInputs } from "../../resolverInputs.js";
 
@@ -31,9 +33,6 @@ interface ExemptBoxes {
 
 const documentsOf = (inputs: ResolverInputs, isKind: (key: string) => boolean) =>
   factsInCategory(inputs, "investment_income").filter((fact) => isKind(fact.key));
-
-const notConverted = (value: unknown) =>
-  waitsForExchangeRate(value) || exchangeRateGap(value) !== undefined;
 
 /* A Form 1099-INT's box 8 less its box 13, never below 0. */
 const netOfPremium = (boxes: ExemptBoxes) => atLeast(0, sum(boxes.box8) - sum(boxes.box13));
@@ -48,7 +47,7 @@ export function documentTaxExemptInterest(inputs: ResolverInputs): number | unde
   const interest = documentsOf(inputs, isInterestFactKey);
   const dividends = exemptInterestDividends(inputs);
   if (interest.length === 0 && dividends.length === 0) return undefined;
-  if ([...interest, ...dividends].some((fact) => notConverted(fact.value))) return undefined;
+  if (interest.some((fact) => boxNotKnown(fact.value, "box8"))) return undefined;
   const fromInterest = interest.map((fact) => netOfPremium((fact.value ?? {}) as ExemptBoxes));
   const fromDividends = dividends.map((fact) => sum((fact.value as ExemptBoxes).box12));
   return sum(...fromInterest, ...fromDividends);

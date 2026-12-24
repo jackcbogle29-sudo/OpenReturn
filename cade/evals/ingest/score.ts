@@ -25,10 +25,11 @@ const kindOf = (fact: TaxFactRow) =>
       /^(account|payer|employer|employee|vendor|dependent_care\.provider|k1\.s_corporation|k1\.trust)\.[^.]+/,
       "$1",
     )
-    .replace(/\.(trades|distributions|hsa_distributions|ltc_benefits|w2g|1099k)\..*$/, ".$1")}`;
+    .replace(/\.(oid|trades|distributions|hsa_distributions|ltc_benefits|w2g|1099k)\..*$/, ".$1")}`;
 
 const FORM_BY_SUFFIX: [RegExp, string][] = [
   [/\.interest$/, "1099-INT"],
+  [/\.oid\./, "1099-OID"],
   [/\.dividends$/, "1099-DIV"],
   [/\.misc$/, "1099-MISC"],
   [/\.trades\.[^.]+/, "1099-B"],

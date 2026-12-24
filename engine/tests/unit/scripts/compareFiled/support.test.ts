@@ -6,9 +6,15 @@ import {
   SIMPLE_FACT_KEYS,
 } from "../../../../scripts/compareFiled/support.js";
 import {
+  AMT_KEYS,
+  BOND_PREMIUM_ELECTION_KEY,
+  caScheduleCaAdditionKey,
   isTradeFact,
   makeEducationCreditStudentFactKey,
   makeForm1098TFactKey,
+  makeOidFactKey,
+  makeTaxableOidKey,
+  OID_AS_PRINTED_KEY,
 } from "../../../../src/facts/index.js";
 import { jordanScenario } from "../../../scenarios/jordan/index.js";
 import type { Scenario } from "../../../types.js";
@@ -69,8 +75,26 @@ describe("checkSupport", () => {
     expect(checkSupport(scenario, MODELED)).toEqual([]);
   });
 
+  it("accepts a Form 1099-OID and the answers it needs", () => {
+    const form = makeOidFactKey("big-broker", "99900ta12");
+    const keys = [
+      form,
+      makeTaxableOidKey(form),
+      OID_AS_PRINTED_KEY,
+      BOND_PREMIUM_ELECTION_KEY,
+      caScheduleCaAdditionKey("2b"),
+      AMT_KEYS.privateActivityBondOid,
+    ];
+    const facts = keys.map((key) => ({ ...jordanScenario.facts[0], key }));
+    const scenario = { ...jordanScenario, facts: [...jordanScenario.facts, ...facts] };
+    expect(checkSupport(scenario, MODELED)).toEqual([]);
+  });
+
   it("masks names in keys", () => {
     expect(maskKey("account.big-broker.trades.bb-d-01")).toBe("account.<name>.trades.<id>");
+    expect(maskKey("account.big-broker.oid.99900ta12.taxable_oid")).toBe(
+      "account.<name>.oid.<id>.taxable_oid",
+    );
     expect(maskKey("decisions.trade.bb-d-01.form_8949_box")).toBe(
       "decisions.trade.<id>.form_8949_box",
     );

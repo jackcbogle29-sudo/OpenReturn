@@ -14,7 +14,7 @@
 
 import type { FormAccessor, FormSpec } from "../../../defineForm.js";
 import { hasBenefits } from "../../../federal/2441/lines.js";
-import { atLeast, numberOrBlank, sum, sumOrBlank } from "../../../money.js";
+import { atLeast, atMost, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
 import { assumedNone } from "../../../types.js";
 import type { Form3805pFilingInfo } from "../3805p/filingInfo.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
@@ -113,16 +113,21 @@ function copiedSchedule1Lines(): Bindings {
  * series EE U.S. savings bonds issued after 1989 that qualified for the
  * Education Savings Bond Program exclusion). U.S. Treasury bills, notes, and
  * bonds" (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b01). Form
- * 1099-INT box 3 holds that interest; the part Form 8815 excludes (Schedule B
- * line 3) is not in column A, so it comes off. The taxpayer states the other
- * U.S. obligations (a K-1's Treasury interest). Blank while a 1099-INT waits.
+ * 1099-INT box 3 holds that interest, less its bond premium (statedAdjustments.ts);
+ * the part Form 8815 excludes (Schedule B line 3) is not in column A, so it
+ * comes off too. The taxpayer states the other U.S. obligations (a K-1's
+ * Treasury interest). Blank while a 1099-INT or the premium's answer waits.
+ * Never more than column A: Schedule B rounds the interest and each adjustment
+ * apart, so its total can be a dollar less than this amount rounded once.
  */
 export function treasuryInterestColumnB(input: {
   treasuryInterest: number;
   educationExclusion: number;
   statedOther: number | undefined;
+  columnA?: number;
 }): number | undefined {
-  const taxedTreasury = atLeast(0, input.treasuryInterest - input.educationExclusion);
+  const interest = roundDollars(atLeast(0, input.treasuryInterest - input.educationExclusion));
+  const taxedTreasury = atMost(input.columnA ?? interest, interest);
   return sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther);
 }
 
@@ -133,16 +138,18 @@ function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
     treasuryInterest: treasury ?? 0,
     educationExclusion: sum(form["schedule-b.0.line.3_excludable_savings_bond_interest"]),
     statedOther: statedSubtraction(info, "2b"),
+    columnA: form["0.line.2b_federal"],
   });
 }
 
 /*
  * Lines 2b and 3b column C: the stated addition and the HSA's interest or
  * dividends (hsaEarnings.ts, decision schedule-ca-5). Blank while the HSA
- * answer waits. Line 3 with neither keeps its earlier gap (see above).
+ * answer, or line 2b's for tax-exempt OID, waits. Line 3 with neither keeps
+ * its earlier gap (see above).
  */
 function line2bAddition(_: Form, info: ScheduleCaFilingInfo) {
-  if (info.caHsaEarnings === "waits") return undefined;
+  if (info.caHsaEarnings === "waits" || info.caExemptOidWaits === true) return undefined;
   return sumOrBlank(statedAddition(info, "2b"), hsaInterestAddition(info.caHsaEarnings));
 }
 

@@ -179,6 +179,7 @@ function inferType(doc: UploadRow): string {
   const name = doc.filename.toLowerCase();
   if (name.includes("w-2") || name.includes("w2")) return "W-2";
   if (name.includes("1099-int")) return "1099-INT";
+  if (name.includes("1099-oid")) return "1099-OID";
   if (name.includes("1099-div")) return "1099-DIV";
   if (name.includes("1099-misc")) return "1099-MISC";
   if (name.includes("1099-nec")) return "1099-NEC";

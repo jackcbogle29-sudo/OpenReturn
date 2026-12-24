@@ -10,7 +10,7 @@ import { bindingKind as registeredBindingKind } from "./engine.js";
 import { evaluateForms } from "./evaluateForms.js";
 import type { AIDecisionRow, TaxFactRow } from "./facts/rows.js";
 import type { FilingInfo } from "./filingInfo.js";
-import { incomeInDollars } from "./incomeInDollars.js";
+import { incomeForForms } from "./incomeForForms.js";
 import { catalog as bundledCatalog, getFormSpec, registerAllForms } from "./registry.js";
 import { type RenderedWidget } from "./render/fillFromCatalog.js";
 import { renderFormCopies } from "./render/renderCopies.js";
@@ -82,8 +82,8 @@ export interface EvaluatedScenario {
   facts: TaxFactRow[];
   /** Assumptions whose key has no fact: while any is here, the return is not ready to file. */
   assumptionsInUse: TaxFactRow[];
-  /** Foreign-currency income facts that lack a rate (incomeInDollars.ts): each is a pending fact. */
-  factsWaitingForRate: string[];
+  /** What the income facts wait for (incomeForForms.ts): each is a pending fact. */
+  incomeWaitingFor: string[];
   decisions: AIDecisionRow[];
   filingInfo: FilingInfo;
   authEmail: string | null;
@@ -125,8 +125,7 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
   const assumptions = supersede(inputs.assumptions ?? [], (assumption) => assumption.key);
   const filled = fillGaps(priorYear.facts, assumptions);
   const decisions = supersede(inputs.decisions, (decision) => decision.decisionKey);
-  // The forms read foreign-currency income in dollars; a fact that lacks a date waits (incomeInDollars.ts).
-  const { waitingForRate } = incomeInDollars(filled.facts);
+  const { waitingFor } = incomeForForms(filled.facts);
 
   const { filingInfo, ctx, forms, attachments } = evaluateForms(
     filing.taxYear,
@@ -145,7 +144,7 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
     filing,
     facts,
     assumptionsInUse,
-    factsWaitingForRate: waitingForRate,
+    incomeWaitingFor: waitingFor,
     decisions,
     filingInfo,
     authEmail,

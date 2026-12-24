@@ -1,30 +1,42 @@
 /*
  * The Schedule CA (540) answers the taxpayer states (facts/kinds/caScheduleCaAdjustments.ts,
- * the line 19 and 20 amounts of caMiscellaneousDeductions.ts), and the 1099-INT
- * box 3 total that line 2 column B starts from. Each is optional: absent means
- * no California difference, so none is a missing input
- * (tests/integration/optionalInputs/ca-schedule-ca.ts).
+ * the line 19 and 20 amounts of caMiscellaneousDeductions.ts), and the Treasury
+ * interest that line 2 column B starts from. Each stated answer is optional:
+ * absent means no California difference, so none is a missing input
+ * (tests/integration/optionalInputs/ca-schedule-ca.ts), but for line 2 column
+ * C beside a tax-exempt Form 1099-OID.
  */
 
 import {
+  BOND_PREMIUM_ELECTION_KEY,
   CA_MISC_DEDUCTION_KEYS,
   CA_SCHEDULE_CA_TEXT_KEYS,
+  caScheduleCaAdditionKey,
   isInterestFactKey,
+  isOidFactKey,
   readCaScheduleCaLine27,
   readCaScheduleCaStatedAmounts,
   type CaScheduleCaAdditionLine,
   type CaScheduleCaStatedAmounts,
   type CaScheduleCaSubtractionLine,
 } from "../../../facts/index.js";
-import { exchangeRateGap, waitsForExchangeRate } from "../../../incomeInDollars.js";
+import { boxNotKnown } from "../../../incomeInDollars.js";
 import { roundDollars, sum } from "../../../money.js";
-import { factsInCategory, num, text, type ResolverInputs } from "../../../resolverInputs.js";
+import {
+  factsInCategory,
+  missingInputs,
+  num,
+  text,
+  type ResolverInputs,
+} from "../../../resolverInputs.js";
 
 export interface ScheduleCaStatedInfo {
   /** Columns B and C as stated, by line; absent lines have no California difference. */
   caStatedAmounts?: CaScheduleCaStatedAmounts;
-  /** Line 2 column B: 1099-INT box 3 in total; "waits" while a 1099-INT waits for its exchange rate. */
+  /** Line 2 column B: the Treasury interest in federal income; "waits" while an amount or the premium's answer is not known. */
   caTreasuryInterest?: number | "waits";
+  /** Line 2 column C waits: no answer says how much tax-exempt OID is from bonds California taxes. */
+  caExemptOidWaits?: boolean;
   /** Line 19b: the last name of the person paid alimony. */
   caAlimonyRecipientLastName?: string;
   /** Lines 1h and 24z: the type of a stated item. */
@@ -40,22 +52,55 @@ export interface ScheduleCaStatedInfo {
   caOtherExpenses?: number;
 }
 
-/* The box 3 total of every 1099-INT, in dollars. */
+const interestForms = (inputs: ResolverInputs) =>
+  factsInCategory(inputs, "investment_income").filter((row) => isInterestFactKey(row.key));
+
+const boxTotal = (rows: ReadonlyArray<{ value: unknown }>, box: "box3" | "box12") =>
+  sum(...rows.map((row) => (row.value as Record<string, unknown>)[box]));
+
+/*
+ * The Treasury interest "included in federal income"
+ * (ftb-pub-1001-2025::sec::nontaxable-combat-pay-election::b02), in dollars:
+ * box 3 of every 1099-INT, less the premium of box 12 when Schedule B takes it
+ * off (the section 171 election, federal/schedule-b/bondPremium.ts).
+ */
 function treasuryInterest(inputs: ResolverInputs): number | "waits" {
-  const rows = factsInCategory(inputs, "investment_income").filter((row) =>
-    isInterestFactKey(row.key),
+  const rows = interestForms(inputs);
+  if (rows.some((row) => boxNotKnown(row.value, "box3"))) return "waits";
+  const premium = boxTotal(rows, "box12");
+  if (premium === 0) return boxTotal(rows, "box3");
+  const election = inputs.factByKey.get(BOND_PREMIUM_ELECTION_KEY);
+  if (typeof election !== "boolean") return "waits";
+  return sum(boxTotal(rows, "box3"), election ? -premium : 0);
+}
+
+/* The section 171 answer line 2 column B reads, on a return with Treasury bond premium. */
+export const treasuryPremiumAnswer = (inputs: ResolverInputs): Record<string, unknown> =>
+  boxTotal(interestForms(inputs), "box12") > 0
+    ? { [BOND_PREMIUM_ELECTION_KEY]: inputs.factByKey.get(BOND_PREMIUM_ELECTION_KEY) }
+    : {};
+
+/*
+ * The line 2 column C answer, asked when a Form 1099-OID has tax-exempt
+ * interest: California taxes the interest of another state's bonds
+ * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03), and no box of
+ * the form names the bond's state. 0 is an answer. An answer that was taken back
+ * (null), because a Form 1099-OID, 1099-INT or 1099-DIV changed the tax-exempt
+ * interest it counts, is asked again, also when no Form 1099-OID is on file.
+ */
+export function exemptOidAnswer(inputs: ResolverInputs): Record<string, unknown> {
+  const key = caScheduleCaAdditionKey("2b");
+  const hasExemptOid = interestForms(inputs).some(
+    (row) => isOidFactKey(row.key) && sum((row.value as { box8?: unknown }).box8) > 0,
   );
-  const waits = rows.some(
-    (row) => waitsForExchangeRate(row.value) || exchangeRateGap(row.value) !== undefined,
-  );
-  if (waits) return "waits";
-  return sum(...rows.map((row) => (row.value as { box3?: unknown }).box3));
+  return hasExemptOid || inputs.factByKey.get(key) === null ? { [key]: num(inputs, key) } : {};
 }
 
 export function resolveStatedAdjustments(inputs: ResolverInputs): ScheduleCaStatedInfo {
   return {
     caStatedAmounts: readCaScheduleCaStatedAmounts(inputs.facts),
     caTreasuryInterest: treasuryInterest(inputs),
+    caExemptOidWaits: missingInputs(exemptOidAnswer(inputs)).length > 0,
     caAlimonyRecipientLastName: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.alimonyRecipientLastName),
     caLine1hDescription: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.line1hDescription),
     caLine24zDescription: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.line24zDescription),

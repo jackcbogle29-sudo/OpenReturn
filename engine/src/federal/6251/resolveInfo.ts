@@ -3,9 +3,11 @@ import {
   INVESTMENT_INTEREST_KEYS,
   isDividendFactKey,
   isInterestFactKey,
+  isOidFactKey,
 } from "../../facts/index.js";
+import type { OidAsInterest } from "../../incomeForForms.js";
 import { resolveIsoSpread } from "../../isoSpread.js";
-import { sum } from "../../money.js";
+import { roundDollars, sum } from "../../money.js";
 import {
   filesByItsLinesFallback,
   missingInputs,
@@ -94,6 +96,7 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
   const amtAdjustments = statedAdjustments(inputs);
   const trust = trustAmtItems(inputs);
   const amtCarryovers = amtForeignTaxCarryovers(inputs);
+  const privateActivityInterest = privateActivityBondInterest(inputs);
   return {
     mustFile: { "form-6251": resolution },
     /*
@@ -104,7 +107,8 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
      * for an exercise, so a return that files for another reason (Form 8801, the
      * decision) does not wait on it, and line 2i is blank.
      * Line 2t needs the independent producer answer for stated oil and gas
-     * wells. Line 2j waits with a trust K-1 that waits. Line 8 needs the AMT
+     * wells. Line 2g needs the private activity bond part of the tax-exempt
+     * OID. Line 2j waits with a trust K-1 that waits. Line 8 needs the AMT
      * foreign tax credit carryover of a category whose regular one is above 0. The other stated
      * adjustments are not asked: absent means none (QUESTIONS.md).
      */
@@ -118,13 +122,14 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
         }),
         ...(iso.hasExercise ? iso.missing : []),
         ...missingAdjustmentAnswers(amtAdjustments),
+        ...(privateActivityInterest === "waits" ? [AMT_KEYS.privateActivityBondOid] : []),
         ...(trust?.kind === "waiting" ? trust.factKeys : []),
         ...amtCarryovers.missing,
       ],
     },
     itemizesDeductions,
     amtDisallowedInterestCarryover,
-    privateActivityBondInterest: privateActivityBondInterest(inputs),
+    privateActivityBondInterest: privateActivityInterest,
     isoExerciseSpread: iso.spread,
     isoSharesSoldInYear: iso.soldInYear,
     amtAdjustments,
@@ -133,16 +138,42 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
   };
 }
 
-/* Line 2g: 1099-INT box 9 and 1099-DIV box 13; undefined when neither form is on file. */
-function privateActivityBondInterest(inputs: ResolverInputs): number | undefined {
+/*
+ * The part of the tax-exempt OID that is from private activity bonds, as
+ * stated. It is asked for when a tax-exempt Form 1099-OID has no box 2
+ * (AMT_KEYS.privateActivityBondOid). The answer can count a bond with a box 2
+ * too, if its payer put the interest there. An answer that ingest-1099-oid took
+ * back (null), or that is more than all the interest on those forms, is asked
+ * for again.
+ */
+function statedPrivateActivityOid(inputs: ResolverInputs): number | undefined {
+  const forms = inputs.facts
+    .filter((fact) => isOidFactKey(fact.key))
+    .map((fact) => fact.value as OidAsInterest)
+    .filter(({ box8 }) => sum(box8) > 0);
+  const stated = num(inputs, AMT_KEYS.privateActivityBondOid);
+  const all = roundDollars(sum(...forms.map(({ box8 }) => box8)));
+  if (stated !== undefined && roundDollars(stated) <= all) return stated;
+  const askedBefore = inputs.factByKey.has(AMT_KEYS.privateActivityBondOid);
+  return forms.some(({ oid }) => askedBefore || oid.statedInterest === 0) ? undefined : 0;
+}
+
+/*
+ * Line 2g: 1099-INT box 9, 1099-DIV box 13, and the stated part of the
+ * tax-exempt OID; undefined when no such form is on file.
+ */
+function privateActivityBondInterest(inputs: ResolverInputs): number | "waits" | undefined {
   const has1099 = inputs.facts.some(
     (fact) =>
       fact.category === "investment_income" &&
       (isInterestFactKey(fact.key) || isDividendFactKey(fact.key)),
   );
   if (!has1099) return undefined;
+  const oid = statedPrivateActivityOid(inputs);
+  if (oid === undefined) return "waits";
   return sum(
     sumInvestmentBox(inputs, "box9", isInterestFactKey),
     sumInvestmentBox(inputs, "box13", isDividendFactKey),
+    oid,
   );
 }

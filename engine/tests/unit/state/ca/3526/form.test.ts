@@ -12,13 +12,17 @@ import {
   CA_CAPITAL_LOSS_CARRYOVER_KEY,
   CA_MISC_DEDUCTION_KEYS,
   INVESTMENT_INTEREST_KEYS,
+  OID_AS_PRINTED_KEY,
   caScheduleCaAdditionKey,
   californiaBasisKeyOf,
   makeK1HoldingFactKey,
+  makeOidFactKey,
   makeRentalFactKey,
   makeTrustK1FactKey,
+  type OidBoxes,
 } from "../../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../../src/facts/rows.js";
+import { OID_PREMIUM_GAP } from "../../../../../src/incomeForForms.js";
 import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
 import { tcbCa005Scenario as base } from "../../../../scenarios/tcb-ca-005/index.js";
 
@@ -112,6 +116,28 @@ const royalty = (royaltyActivity: string | undefined) => ({
   royaltiesReceived: 10000,
   expenses: { depreciationOrDepletion: 1000 },
   royaltyActivity,
+});
+
+describe("line 4a and a Form 1099-OID", () => {
+  const LINE_4A = line("4a_gross_investment_income");
+  const oid = (boxes: OidBoxes) => ({
+    [makeOidFactKey("granite", "bond")]: { payerName: "Granite Peak Brokerage", ...boxes },
+  });
+
+  it("adds a taxable bond's OID, and is a gap or waits with it", () => {
+    const answered = { [OID_AS_PRINTED_KEY]: true };
+    expect(evaluate({ ...oid({ box1: 100 }), ...answered }).value(LINE_4A)).toBe(5300);
+    expect(evaluate({ ...oid({ box1: 100, box6: 200 }), ...answered }).gap(LINE_4A)).toBe(
+      OID_PREMIUM_GAP,
+    );
+    expect(evaluate(oid({ box1: 100 })).value(LINE_4A)).toBeUndefined();
+  });
+
+  it("waits for the part of tax-exempt OID that California taxes", () => {
+    const key = caScheduleCaAdditionKey("2b");
+    expect(evaluate(oid({ box11: 100 })).value(LINE_4A)).toBeUndefined();
+    expect(evaluate({ ...oid({ box11: 100 }), [key]: 60 }).value(LINE_4A)).toBe(5260);
+  });
 });
 
 describe("3526-F5: line 4a takes portfolio royalties and California-taxed interest", () => {

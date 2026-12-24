@@ -16,6 +16,7 @@ import {
   CA_RETURN_AMOUNT_KEYS,
   isDividendFactKey,
   isInterestFactKey,
+  isOidFactKey,
   isStatutoryEmployeeW2,
   isW2FactKey,
   readCaScheduleCaStatedAmounts,
@@ -179,7 +180,8 @@ function scheduleCaAdjustmentsReason(inputs: ResolverInputs): string | undefined
 }
 
 /*
- * Line 10 takes 1099-INT box 1 only (line-10-total-interest-income::b01).
+ * Line 10 takes "federal Form 1099-INT ... box 1" (line-10-total-interest-income::b01),
+ * so interest on a Form 1099-OID has no line here.
  * Federally exempt interest (box 8) from non-California bonds is taxed by
  * California: Form 540 adds it on Schedule CA line 2 column C
  * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03), and the 2EZ
@@ -188,10 +190,13 @@ function scheduleCaAdjustmentsReason(inputs: ResolverInputs): string | undefined
  * form out, as an exempt-interest dividend does.
  */
 function interestReason(inputs: ResolverInputs): string | undefined {
-  const exempt = factsInCategory(inputs, "investment_income")
-    .filter((row) => isInterestFactKey(row.key))
-    .some((row) => sum((row.value as InterestFactValue).box8) > 0);
-  return exempt
+  const forms = factsInCategory(inputs, "investment_income").filter((row) =>
+    isInterestFactKey(row.key),
+  );
+  if (forms.some((row) => isOidFactKey(row.key))) {
+    return "Interest on a Form 1099-OID cannot go on Form 540 2EZ, whose line 10 takes Form 1099-INT box 1 (line-10-total-interest-income::b01); file Form 540.";
+  }
+  return forms.some((row) => sum((row.value as InterestFactValue).box8) > 0)
     ? "Tax-exempt interest (1099-INT box 8) from non-California bonds is taxed by California, an addition Form 540 2EZ has no line for (line-10-total-interest-income::b01); file Form 540."
     : undefined;
 }

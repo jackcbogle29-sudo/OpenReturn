@@ -15,7 +15,11 @@ import { files540TwoEZ } from "../540-2ez/mustFile.js";
 import { resolveActivityAdjustments } from "./activities.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
 import { hsaEarningsAnswers, resolveHsaEarnings } from "./hsaEarnings.js";
-import { resolveStatedAdjustments } from "./statedAdjustments.js";
+import {
+  exemptOidAnswer,
+  resolveStatedAdjustments,
+  treasuryPremiumAnswer,
+} from "./statedAdjustments.js";
 import { treatyMissingInputs } from "./treatyAnswers.js";
 
 /*
@@ -54,6 +58,10 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
         ...(files540 ? treatyMissingInputs(inputs) : []),
         // Lines 2b and 3b column C: each HSA's interest and dividends; 0 is an answer.
         ...(files540 ? missingInputs(hsaEarningsAnswers(inputs)) : []),
+        // Line 2b column B: whether the Treasury bond premium comes off the interest.
+        ...(files540 ? missingInputs(treasuryPremiumAnswer(inputs)) : []),
+        // Line 2b column C: how much tax-exempt OID is from bonds California taxes; 0 is an answer.
+        ...(files540 ? missingInputs(exemptOidAnswer(inputs)) : []),
       ],
     },
     caInvestmentFees,

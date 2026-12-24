@@ -238,6 +238,7 @@ export * from "./kinds/newMarketsInvestment.js";
 export * from "./kinds/noncashGifts.js";
 export * from "./kinds/nonemployeeCompensation.js";
 export * from "./kinds/nuclearFacility.js";
+export * from "./kinds/originalIssueDiscount.js";
 export * from "./kinds/orphanDrugCredit.js";
 export * from "./kinds/otherIncome.js";
 export * from "./kinds/otherStateTax.js";

@@ -41,6 +41,13 @@ export const noteField = {
     .describe("Set when the call did not simply record a new form: read it before going on"),
 };
 
+export const askAgainField = z
+  .array(z.string())
+  .optional()
+  .describe(
+    "Answers that did not count this form. They are taken back, and `pendingFacts` lists them: ask each again, about all the forms on file. For a child's form it names a field of `record-child-investment-answers`, about all the child's forms.",
+  );
+
 /* The ifAnother of a tool whose id is the account's (statementFields). */
 export const NEW_ACCOUNT_SLUG =
   "call again with a new accountSlug, and use it for every form of that account";
@@ -49,11 +56,18 @@ export interface IngestedDocument {
   /* The document as a message names it: "Form 1098-E from Loan Servicer". */
   name: string;
   facts: FactInput[];
+  /* True when each fact is a form of its own: the bonds of one call of ingest-1099-oid. */
+  eachIsAForm?: boolean;
   /* What to do when it is another form, after "If it is another form, ": "call again with a new formId". */
   ifAnother: string;
   corrects?: boolean;
   /* Facts that go in only with the document, over what they held: the identity facts of a W-2. */
   alongside?: () => FactInput[] | Promise<FactInput[]>;
+  /*
+   * The keys of the answers about all the documents of one kind that do not
+   * count this new or changed fact; `before` is what its key held.
+   */
+  answersAbout?: (fact: FactInput, before: unknown) => string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -81,35 +95,49 @@ const nothingToCorrect = (document: IngestedDocument): Error =>
     `${document.name}: corrects is true, but nothing is recorded under ${document.facts[0].key}. Nothing was recorded. If the form is recorded under another key (list-tax-facts shows them), pass the id in that key. If it was never recorded, call again without corrects.`,
   );
 
-const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =>
-  new Error(
-    `${document.name}: ${recorded.key} already holds other values (${recorded.sourceNote ?? "no source note"}). Different: ${differencesOf(document, recorded)}. Nothing was recorded. If this is the same form, corrected or completed, call again with corrects: true. If it is another form, ${document.ifAnother}. If you cannot tell, ask the user.`,
+function wouldReplace(document: IngestedDocument, recorded: TaxFactRow[]): Error {
+  const held = recorded.map(
+    (row) =>
+      `${row.key} already holds other values (${row.sourceNote ?? "no source note"}). Different: ${differencesOf(document, row)}.`,
   );
+  return new Error(
+    `${document.name}: ${held.join(" ")} Nothing was recorded. If this is the same form, corrected or completed, call again with corrects: true. If it is another form, ${document.ifAnother}. If you cannot tell, ask the user.`,
+  );
+}
 
 /*
  * A form whose key holds other values can still be on file: under another id
  * (the second account at a bank), or replaced since by its correction. A second
  * read of it must not count twice, or undo the correction.
  */
-async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
-  const [{ category, key, value }] = document.facts;
+async function throwIfOnFile(
+  ctx: IngestCtx,
+  document: IngestedDocument,
+  { category, key, value }: FactInput,
+): Promise<void> {
   const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: null });
   const same = rows.find((row) => sameValue(row.value, value));
   if (same === undefined) return;
   const isLatest = rows.find((row) => row.key === same.key) === same;
+  const form = document.eachIsAForm ? `the form for ${key}` : "this form";
   const found = isLatest
-    ? `this form is already recorded under ${same.key}`
+    ? `${form} is already recorded under ${same.key}`
     : `${same.key} held these values until a correction replaced them`;
+  const leaveOut = document.eachIsAForm
+    ? `Leave ${form} out and send the others`
+    : `Leave ${form} out`;
   throw new Error(
-    `${document.name}: ${found}. Nothing was recorded. Leave this form out, unless it corrects the form that ${key} holds (call again with corrects: true) or is another form with the same numbers (${document.ifAnother}).`,
+    `${document.name}: ${found}. Nothing was recorded. ${leaveOut}, unless it corrects the form that ${key} holds (call again with corrects: true) or is another form with the same numbers (${document.ifAnother}).`,
   );
 }
 
 const sameAgain = (document: IngestedDocument): string =>
   `Already recorded under ${document.facts[0].key} with the same values, so nothing was written. If it is another form with the same numbers, ${document.ifAnother}.`;
 
-const replacedForm = (document: IngestedDocument, recorded: TaxFactRow): string =>
-  `Replaced the form recorded under ${recorded.key}. Different: ${differencesOf(document, recorded)}. If that was another form, record that one again with corrects: true, then this one under its own id, if the tool takes one.`;
+function replacedForm(document: IngestedDocument, recorded: TaxFactRow[]): string {
+  const replaced = recorded.map((row) => `${row.key}. Different: ${differencesOf(document, row)}.`);
+  return `Replaced the form recorded under ${replaced.join(" Also ")} If that was another form, record that one again with corrects: true, then this one under its own id, if the tool takes one.`;
+}
 
 const holds = (recorded: TaxFactRow[], fact: FactInput): boolean =>
   recorded.some(
@@ -125,31 +153,55 @@ function planFor(
   if (document.corrects && recorded.length === 0) throw nothingToCorrect(document);
   const changed = document.facts.filter((fact) => !holds(recorded, fact));
   if (changed.length === 0) return { changed, note: sameAgain(document) };
-  const replaced = recorded.find((row) =>
+  const replaced = recorded.filter((row) =>
     changed.some((fact) => fact.key === row.key && !sameValue(row.value, fact.value)),
   );
-  if (replaced === undefined) return { changed };
+  if (replaced.length === 0) return { changed };
   if (!document.corrects) throw wouldReplace(document, replaced);
   return { changed, note: replacedForm(document, replaced) };
+}
+
+/*
+ * The answers that do not count the document, taken back: each is recorded as
+ * null, so its key is pending again and the return waits for it. A false "as
+ * printed" (interest.oid_as_printed) stands, because each bond then has a
+ * question of its own.
+ */
+async function answersTakenBack(
+  ctx: IngestCtx,
+  { name, answersAbout }: IngestedDocument,
+  changed: FactInput[],
+  recorded: TaxFactRow[],
+): Promise<FactInput[]> {
+  const valueOf = (key: string) => recorded.find((row) => row.key === key)?.value;
+  const keys = changed.flatMap((fact) => answersAbout?.(fact, valueOf(fact.key)) ?? []);
+  const given = await listFactsByKeys(ctx.scope, ctx.year, [...new Set(keys)]);
+  const sourceNote = `Taken back: ${name} came in or changed after it`;
+  return given
+    .filter((row) => row.value !== null && row.value !== false)
+    .map(({ category, key }) => ({ category, key, value: null, sourceNote }));
 }
 
 /* Records the document with every fact of it, or throws with nothing written. */
 export async function recordDocument(
   ctx: IngestCtx,
   document: IngestedDocument,
-): Promise<{ note?: string; factsWritten: number }> {
+): Promise<{ note?: string; factsWritten: number; askAgain?: string[] }> {
   const keys = document.facts.map((fact) => fact.key);
-  const { facts, note } = await recordPlannedFacts(ctx.scope, async () => {
+  const { facts, note, askAgain } = await recordPlannedFacts(ctx.scope, async () => {
     const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
-    if (!document.corrects && recorded.length > 0 && !holds(recorded, document.facts[0])) {
-      await throwIfOnFile(ctx, document);
+    const forms = document.eachIsAForm ? document.facts : document.facts.slice(0, 1);
+    for (const form of document.corrects ? [] : forms) {
+      const isHeld = recorded.some((row) => row.key === form.key) && !holds(recorded, form);
+      if (isHeld) await throwIfOnFile(ctx, document, form);
     }
     const plan = planFor(document, recorded);
     const alongside = plan.changed.length > 0 ? ((await document.alongside?.()) ?? []) : [];
-    const rows = [...plan.changed, ...alongside].map((fact) => factRow(ctx, fact));
-    return { facts: rows, note: plan.note };
+    const takenBack = await answersTakenBack(ctx, document, plan.changed, recorded);
+    const rows = [...plan.changed, ...alongside, ...takenBack].map((fact) => factRow(ctx, fact));
+    return { facts: rows, note: plan.note, askAgain: takenBack.map((fact) => fact.key) };
   });
-  return { note, factsWritten: facts.length };
+  return { note, factsWritten: facts.length, ...(askAgain.length > 0 && { askAgain }) };
 }
 
 type Owner = "taxpayer" | "spouse";

@@ -25,6 +25,7 @@ import {
   isMiscIncomeFactKey,
   isNoncashGiftFactKey,
   isNonemployeeCompensationFactKey,
+  isOidFactKey,
   isPaymentTransactionsFactKey,
   isRetirementDistributionFactKey,
   isSavingsBondCashedFactKey,
@@ -158,6 +159,7 @@ const bond = {
   proceeds: 10420,
   ownerQualifies: true,
 };
+const zeroBond = { description: "Alder Rail zero 2031", cusip: "00077ALD1", box1: 1260 };
 const certificate = { issuerName: "Fresno Housing Agency", creditRatePercent: 20 };
 
 /*
@@ -201,6 +203,13 @@ const cases: RepeatCase[] = [
     other: { box3: 900 },
     ownId: { accountSlug: "river.2" },
     isRead: isMiscIncomeFactKey,
+  },
+  {
+    tool: "ingest-1099-oid",
+    form: { payer, bonds: [zeroBond] },
+    other: { bonds: [{ ...zeroBond, box1: 300 }] },
+    ownId: { accountSlug: "river.2" },
+    isRead: isOidFactKey,
   },
   {
     tool: "ingest-1099-b-futures",

@@ -45,7 +45,7 @@ describe("record-tax-facts", () => {
     await expect(run(MAX_FACTS_PER_CALL)).rejects.toThrow(/filing lookup reached/);
   });
 
-  const recordSsn = (key: string, value: unknown) =>
+  const recordOne = (key: string, value: unknown) =>
     (
       recordTaxFacts as unknown as {
         execute: (input: unknown, context: unknown) => Promise<unknown>;
@@ -58,20 +58,37 @@ describe("record-tax-facts", () => {
   it.each(["###-##-####", "123-45-678", ""])(
     "refuses the SSN %j and records nothing",
     async (value) => {
-      await expect(recordSsn("identity.ssn", value)).rejects.toThrow(
+      await expect(recordOne("identity.ssn", value)).rejects.toThrow(
         /9 digits.*Nothing was recorded/,
       );
     },
   );
 
   it("refuses a spouse SSN that is not 9 digits", async () => {
-    await expect(recordSsn("identity.spouse.ssn", "XXX-XX-1234")).rejects.toThrow(/9 digits/);
+    await expect(recordOne("identity.spouse.ssn", "XXX-XX-1234")).rejects.toThrow(/9 digits/);
   });
 
   it.each(["123-45-6789", "123456789"])("accepts the SSN %j", async (value) => {
     /* Past the SSN check, the next step is the filing lookup (stubbed above). */
-    await expect(recordSsn("identity.ssn", value)).rejects.toThrow(/filing lookup reached/);
+    await expect(recordOne("identity.ssn", value)).rejects.toThrow(/filing lookup reached/);
   });
+
+  /* A bond's OID as a bare number is no answer for the engine, which would go on waiting for it. */
+  const TAXABLE_OID = "account.cobalt.oid.99900ts40.taxable_oid";
+  it.each([1105.6, { oid: "1105.60", printedOid: 1480 }, null])(
+    "refuses %j as the OID to report on a bond",
+    async (value) => {
+      await expect(recordOne(TAXABLE_OID, value)).rejects.toThrow(
+        /^Nothing was recorded.*printedOid/,
+      );
+    },
+  );
+  it.each(["as_printed", { oid: 1105.6, printedOid: 1480 }])(
+    "accepts %j as the OID to report on a bond",
+    async (value) => {
+      await expect(recordOne(TAXABLE_OID, value)).rejects.toThrow(/filing lookup reached/);
+    },
+  );
 
   /* A document id written by the model could be made up: only attach-document records one. */
   it("refuses an attachment key and names attach-document", async () => {

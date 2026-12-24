@@ -1,5 +1,6 @@
 import { RequestContext } from "@mastra/core/request-context";
 import {
+  caScheduleCaAdditionKey,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeDividendFactKey,
@@ -95,6 +96,63 @@ describe("ingest-1099-div", () => {
   });
 });
 
+/*
+ * California's answer is about all the tax-exempt interest (Schedule CA line 2
+ * column C), so a form with more of it, or less, makes the answer stale.
+ */
+describe("California's answer about tax-exempt interest, given before a form came in", () => {
+  const CALIFORNIA = caScheduleCaAdditionKey("2b");
+  const payer = { name: "Cobalt Direct", tin: "00-0000442" };
+  const answer = (value: unknown) =>
+    store.push(
+      toRow({
+        id: "ca",
+        userId: "u",
+        filingId: "f",
+        taxYear: 2025,
+        category: "state_local_tax",
+        key: CALIFORNIA,
+        value,
+      }),
+    );
+
+  it.each([
+    [ingest1099Int, { box1: 40, box8: 6000 }, { box8: 6100 }],
+    [ingest1099Int, { box8: 6000 }, { box8: 6000, box13: 200 }],
+    [ingest1099Div, { box1a: 100, box12: 9000 }, { box12: 0 }],
+  ])(
+    "is taken back and asked again, for a new form and a corrected one",
+    async (tool, ...forms) => {
+      for (const [index, boxes] of forms.entries()) {
+        answer(0);
+        const corrects = index > 0;
+        const { askAgain } = await run(tool, { payer, ...boxes, corrects });
+        expect(askAgain).toEqual([CALIFORNIA]);
+        expect(latest(CALIFORNIA)).toBeNull();
+      }
+      expect(store.filter((row) => row.key === CALIFORNIA).at(-1)?.category).toBe(
+        "state_local_tax",
+      );
+    },
+  );
+
+  it("stands when the form has none, or is read again with the same amount", async () => {
+    await run(ingest1099Int, { payer, box8: 6000 });
+    answer(6000);
+    const unchanged = [
+      await run(ingest1099Int, { payer, box1: 12, box8: 6000, corrects: true }),
+      await run(ingest1099Div, { payer, box1a: 100, box12: 0 }),
+    ];
+    expect(unchanged.map((result) => result.askAgain)).toEqual([undefined, undefined]);
+    expect(latest(CALIFORNIA)).toBe(6000);
+  });
+
+  it("is not recorded when no one gave it", async () => {
+    expect((await run(ingest1099Int, { payer, box8: 6000 })).askAgain).toBeUndefined();
+    expect(store.map((row) => row.key)).not.toContain(CALIFORNIA);
+  });
+});
+
 /* verin's docs/01-1099-int-lucia.pdf and docs/02-1099-div-lucia.pdf, as printed. */
 const LUCIA = "lucia-castellanos";
 const luciaInterest = {
@@ -132,11 +190,30 @@ describe("a child's 1099-INT and 1099-DIV", () => {
 
   it("gives the same fact in another order, and a form read twice counts once", async () => {
     seedDependent(LUCIA);
-    await run(recordChildInvestmentAnswers, luciaAnswers);
     await run(ingest1099Div, luciaDividends);
     await run(ingest1099Int, luciaInterest);
+    await run(recordChildInvestmentAnswers, luciaAnswers);
     await run(ingest1099Int, luciaInterest);
     expect(latest(childKey)).toEqual(await scenarioValue("verin", childKey));
+  });
+
+  it("takes the California answer back when the child's tax-exempt interest changes", async () => {
+    const ANSWER = "taxExemptInterestTaxedByCalifornia";
+    seedDependent(LUCIA);
+    await run(recordChildInvestmentAnswers, { ...luciaAnswers, [ANSWER]: 0 });
+    // Given before any form: 0 does not count the 900 of this one.
+    expect((await run(ingest1099Int, luciaInterest)).askAgain).toEqual([ANSWER]);
+    expect(latest(childKey)).not.toHaveProperty(ANSWER);
+    expect(latest(childKey)).toMatchObject({ hadOtherIncome: false, taxExemptInterest: 900 });
+    await run(recordChildInvestmentAnswers, luciaAnswers);
+    expect((await run(ingest1099Div, luciaDividends)).askAgain).toBeUndefined();
+    expect(latest(childKey)).toEqual(await scenarioValue("verin", childKey));
+    // A second form, a corrected one: each changes the total.
+    const corrected = { ...luciaDividends, box12: 50, corrects: true };
+    expect((await run(ingest1099Div, corrected)).askAgain).toEqual([ANSWER]);
+    await run(recordChildInvestmentAnswers, { ...luciaAnswers, [ANSWER]: 650 });
+    const first = { ...luciaDividends, corrects: true };
+    expect((await run(ingest1099Div, first)).askAgain).toEqual([ANSWER]);
   });
 
   it("records nothing on the parents' accounts", async () => {

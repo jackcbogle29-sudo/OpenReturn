@@ -8,12 +8,15 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  BOND_PREMIUM_ELECTION_KEY,
   CA_HSA_EARNINGS_KEYS,
   CA_SCHEDULE_CA_STATED_ADDITIONS,
   CA_SCHEDULE_CA_STATED_SUBTRACTIONS,
   CA_SCHEDULE_CA_TEXT_KEYS,
   caScheduleCaAdditionKey,
   caScheduleCaSubtractionKey,
+  isInterestFactKey,
+  type InterestFactValue,
 } from "../../../../../src/facts/index.js";
 import type { ScheduleCaFilingInfo } from "../../../../../src/state/ca/schedule-ca/filingInfo.js";
 import {
@@ -134,8 +137,48 @@ describe("line 2 column B: U.S. obligations", () => {
     ).toBeUndefined();
   });
 
+  it("is not more than column A when the cents round apart", () => {
+    const treasury = { treasuryInterest: 699.8, educationExclusion: 0, statedOther: undefined };
+    expect(treasuryInterestColumnB({ ...treasury, columnA: 699 })).toBe(699);
+    expect(treasuryInterestColumnB({ ...treasury, columnA: 5000 })).toBe(700);
+  });
+
   it("waits while a 1099-INT waits for its exchange rate", () => {
     expect(bind("0.line.2b_subtractions", {}, { caTreasuryInterest: "waits" })).toBeUndefined();
+  });
+});
+
+describe("line 2 column B: Treasury bond premium (Form 1099-INT box 12)", () => {
+  const COLUMN_B = "schedule-ca.0.line.2b_subtractions";
+  const CA_AGI = "form-540.line.17_ca_agi";
+  // jisao's Treasury notes: box 3 of $1,800, here with $300.40 of premium.
+  const withPremium = jisao.facts.map((fact) => {
+    const value = fact.value as InterestFactValue;
+    return isInterestFactKey(fact.key) && value.box3 !== undefined
+      ? { ...fact, value: { ...value, box12: 300.4 } }
+      : fact;
+  });
+  const election = (elects: boolean) => stated(BOND_PREMIUM_ELECTION_KEY, elects);
+
+  it("comes off with the election, as it does on Schedule B, so California income is unchanged", () => {
+    const { value } = run([...withPremium, election(true)]);
+    expect(value("form-1040.line.2b")).toBe(
+      Number(run(jisao.facts).value("form-1040.line.2b")) - 300,
+    );
+    expect(value(COLUMN_B)).toBe(1500);
+    expect(value(CA_AGI)).toBe(run(jisao.facts).value(CA_AGI));
+  });
+
+  it("stays in without the election", () => {
+    expect(run([...withPremium, election(false)]).value(COLUMN_B)).toBe(1800);
+  });
+
+  it("waits with no answer, asks for it, and so do the totals", () => {
+    const { value, missing } = run(withPremium);
+    expect(missing("schedule-ca")).toContain(BOND_PREMIUM_ELECTION_KEY);
+    expect(value(COLUMN_B)).toBeUndefined();
+    expect(value(LINE_14)).toBeUndefined();
+    expect(run(jisao.facts).missing("schedule-ca")).not.toContain(BOND_PREMIUM_ELECTION_KEY);
   });
 });
 
