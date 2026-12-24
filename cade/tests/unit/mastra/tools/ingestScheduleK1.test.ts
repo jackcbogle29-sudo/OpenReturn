@@ -134,7 +134,9 @@ describe("ingest-schedule-k1", () => {
         ...partnershipK1,
         boxes: [...partnershipK1.boxes, { box: "18", code: "A", amount }],
       });
-    written.push(answer);
+    // A K-1 fact that no reader takes stands under the key already.
+    const key = makePartnershipK1FactKey("cairhien-builders");
+    written.push(answer, { key, value: { boxes: "18A 700" }, category: "k1" });
     expect((await ingest(withInterest(700))).askAgain).toEqual([california]);
     expect(written.at(-1)).toEqual({ ...answer, value: null });
     written.push(answer);

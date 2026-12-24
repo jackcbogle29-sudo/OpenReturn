@@ -8,6 +8,7 @@ import {
   makePartnershipK1FactKey,
   makeSCorporationK1FactKey,
   makeTrustK1FactKey,
+  readK1Facts,
   type K1Box,
   type K1FactValue,
   type K1Form,
@@ -100,8 +101,9 @@ export function k1FactOf(input: IngestScheduleK1Input): {
 }
 
 /* The K-1's tax-exempt interest, which California's answer about it counts (Schedule CA line 2 column C). */
-const taxExemptInterestOf = (key: string, k1: K1FactValue): number =>
-  k1ItemsOf(key, k1)
+const taxExemptInterestOf = (key: string, value: unknown): number =>
+  readK1Facts([{ category: K1_CATEGORY, key, value }])
+    .k1s.flatMap((k1) => k1ItemsOf(k1.key, k1.value))
     .filter(({ type }) => type === "tax_exempt_interest")
     .reduce((total, { amount }) => total + (amount ?? 0), 0);
 
@@ -133,10 +135,10 @@ export const ingestScheduleK1 = createTool({
       K1_CATEGORY,
       key,
       value,
-      (before) => {
-        const earlier = before ? taxExemptInterestOf(key, before as K1FactValue) : 0;
-        return taxExemptInterestOf(key, value) === earlier ? [] : [caScheduleCaAdditionKey("2b")];
-      },
+      (before) =>
+        taxExemptInterestOf(key, value) === taxExemptInterestOf(key, before)
+          ? []
+          : [caScheduleCaAdditionKey("2b")],
     );
     return { factKey: key, entityId, holdingKey: makeK1HoldingFactKey(entityId), askAgain };
   },
