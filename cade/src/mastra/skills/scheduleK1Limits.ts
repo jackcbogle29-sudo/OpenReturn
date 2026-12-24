@@ -138,7 +138,7 @@ export const K1_PARTS: ReadonlyArray<K1Part> = [
     say: "This credit needs a form that a CPA must fill in.",
   },
   {
-    item: "A California return with a loss from a rental or a business the user does not work in, this year's or an earlier year's, when the K-1 has more than one such activity and California's amounts differ, when the basis or the amount at risk limits the loss, or when the user sold the interest at a gain",
+    item: "A California return whose amounts for this K-1 differ from the federal ones, when the K-1 has a loss, this year's or an earlier year's, and more than one rental or business the user does not work in, or a loss that the basis or the amount at risk limits, also of a business the user works in",
     say: "California figures this loss on its own form, and the K-1 does not show all that the form needs. A CPA must do that part.",
   },
   {

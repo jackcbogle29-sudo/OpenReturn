@@ -196,36 +196,62 @@ default changes a dollar amount.
   that residents "are subject to tax on their entire taxable income shown in
   column (d)" (`ca-565-sched-k1-inst-2025::sec::schedule-k-1-565::b02`).
 - Default: column (d), the federal amount with the stated column (c)
-  (`californiaK1s.ts`). Column (e) is for a nonresident, who is a gap here.
+  (`californiaView.ts`). Column (e) is for a nonresident, who is a gap here.
 - Changes dollars: no for a resident.
 
-## 15. Schedules K-1: what California does not have an answer for
+## 15. Schedules K-1: California's basis, and what still has no answer
 
-Each of these is a gap that names the K-1 (`californiaK1s.ts`):
+- Source: "you must first apply the basis, at-risk, and the passive activity loss
+  limitations before such losses/deductions can be deducted on your California
+  return" (`ca-565-sched-k1-inst-2025::sec::schedule-k-1-565::b01`), "using
+  California amounts" (`ca-3801-inst-2025::sec::c-coordination-with-other-limitations::b01`).
+  "California tax law conforms to federal tax law concerning basis limitations"
+  (`ca-565-sched-k1-inst-2025::sec::basis-rules::b01`).
+- The gap: California's basis at the start of the year is its own, and nobody is
+  asked for it.
+- Default, for a business the owner works in as for a passive K-1
+  (`californiaView.ts`, `californiaK1s.ts`), on this form and on Schedule CA line 5:
+  - No California difference at all (column (c), the section 1231 amount, the capital
+    gain, the carried passive loss, the basis of a sale): what the federal limits
+    allowed.
+  - A difference: the limits run on the California amounts with the federal basis at
+    the start of the year. When California's carried passive loss is the larger one,
+    its earlier losses may have used up more basis, so the basis is lower by the
+    difference. When the limits hold nothing back, the loss counts; when they do, or
+    did in an earlier year, it is a gap.
+- Without a California difference in earlier years this is exact. In real life
+  California's basis is mostly the higher one (no bonus depreciation), so a loss that
+  fits in the federal basis fits in California's; the other way round, a loss could
+  count that California's basis does not cover.
+- Gaps that stay, each names the K-1:
+  - **More than one passive activity.** Column (c) and the carried loss are stated in
+    one amount for the whole K-1. With 0 for both, several activities are fine; so
+    they are while the K-1 has income at the least that California can have (every
+    loss is allowed then, item 10); and in a publicly traded partnership, one pool.
+  - **A California amount where the federal K-1 has nothing in boxes 1 to 3**, for an
+    owner who works in the business: it can be a rental's. For an owner who does not,
+    every activity is passive, and the engine takes it as the business's (Part V).
+  - **A passive section 1231 loss**: Schedule D-1 takes it as this form allows it. A
+    publicly traded partnership's counts when California allows the part of it that
+    the federal return does.
+- Changes dollars: yes, each gap; nothing is printed.
 
-- **More than one activity.** Column (c) and the carried loss are stated in one
-  amount for the whole K-1. With 0 for both, several activities are fine.
-- **Basis and at-risk.** They come first, "using California amounts"
-  (`ca-3801-inst-2025::sec::c-coordination-with-other-limitations::b01`). The
-  engine runs them on the California amounts with the owner's federal basis at
-  the start of the year. When they hold nothing back, the California basis
-  matters no more; when they do, or did in an earlier year, it is a gap,
-  because California's own basis is not asked for.
-- **A sale of the interest at an overall gain** while a passive loss is on either
-  return: California's own gain on the sale would be in column (a).
-- **A passive section 1231 loss**: Schedule D-1 takes it as this form allows it.
-- Changes dollars: yes, each one; nothing is printed.
+## 16. A sale of the whole interest
 
-## 16. A sale of the interest at an overall loss
-
-- Source: every loss is allowed in full, off the form
-  (`irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01`).
-- Default: California releases its own loss of the year and its own carried loss.
-  Whether the sale is at an overall gain or loss is judged with the federal gain
-  on it, since California's is not asked for.
-- Changes dollars: only when California's gain on the sale is so much larger that
-  the interest has an overall gain there: the losses are allowed all the same,
-  and the rest of the gain could free another activity's loss.
+- Source: an entire disposition with an overall loss is off the form with every loss
+  allowed, and the gain is the activity's income of the year when it has an overall
+  gain (`irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01`).
+  California's gain takes "the cost or adjusted basis of the asset for California
+  purposes" (`ca-540-sched-d-inst-2025::sec::line-1::b02`).
+- Default: the form waits for California's basis of the sale (`k1SaleBasis.ts`) and
+  judges the overall gain or loss with California's own amounts. The gain is in
+  column (a) of Part IV or V and not on the Schedule E worksheet: Schedule D (540)
+  has it. The question about the basis states what this year's amounts and the
+  carried losses make of the federal one.
+- Not now: an interest sold at a gain with nothing in boxes 1 to 3, while only
+  California has a passive loss. Nobody is asked what the entity did, so the gain
+  frees no loss there; what is held back carries to 2026.
+- Changes dollars: yes for the last item, Schedule CA line 5 can be too high.
 
 ## 17. A publicly traded partnership on the adjustment worksheet
 

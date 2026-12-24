@@ -128,7 +128,7 @@ const BEFORE_PASSIVE = LIMIT_STAGES.filter(([name]) => name === "basis" || name 
 /*
  * The activities of a passive K-1 on Parts IV and V, and what passes the passive
  * limit as it is: nonpassive items, net income treated as nonpassive, and the
- * losses that a sale of the interest releases (judged by the federal gain).
+ * losses that a sale of the interest releases (judged by California's gain on it).
  */
 function onPartsIVAndV(
   view: PassThroughEntity,
