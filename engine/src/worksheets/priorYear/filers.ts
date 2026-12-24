@@ -4,6 +4,7 @@ import type { BaseFilingInfo } from "../../baseFilingInfo.js";
 import {
   ANOTHER_PERSON_ITEM_ID,
   makeYearOverYearAnswerKey,
+  PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
   type PriorYearPersonInfo,
   type YearOverYearAnswerFactValue,
@@ -108,6 +109,38 @@ export function isAnotherPersons(
     filers.flatMap(marksOf).length >= 2 &&
     last?.taxpayer !== undefined &&
     couple.every(isOther)
+  );
+}
+
+type StoredForm = { key: string; value: unknown };
+
+/*
+ * The forms on file that a newly read return leaves behind. A return of another person
+ * or another year is replaced whole: a form that the right one does not have would still
+ * give this return its carryovers. Another file of the same return, such as the
+ * California one, adds to it. onFile has the newest first.
+ */
+export function formsLeftBehind(
+  onFile: readonly StoredForm[],
+  read: readonly StoredForm[],
+): string[] {
+  const valueOf = (rows: readonly StoredForm[], key: string) =>
+    rows.find((row) => row.key === key)?.value;
+  const [before, after] = [onFile, read].map(
+    (rows) => valueOf(rows, PRIOR_YEAR_RETURN_KEYS.form1040) as PriorYearForm1040FactValue | null,
+  );
+  if (!before || !after) return [];
+  const filersIn = ({ taxpayer, spouse }: PriorYearForm1040FactValue) =>
+    [taxpayer, spouse].filter((person) => person !== undefined);
+  const [theirs, ours] = [filersIn(before), filersIn(after)];
+  /* A name that was not read decides nothing. */
+  const isOther =
+    theirs.length > 0 &&
+    ours.length > 0 &&
+    !theirs.some((one) => ours.some((other) => isSamePerson(one, other)));
+  if (!isOther && before.returnYear === after.returnYear) return [];
+  return Object.values(PRIOR_YEAR_RETURN_KEYS).filter(
+    (key) => (valueOf(onFile, key) ?? null) !== null && !read.some((row) => row.key === key),
   );
 }
 

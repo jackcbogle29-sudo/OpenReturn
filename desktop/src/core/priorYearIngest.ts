@@ -8,6 +8,7 @@
  * `resolvePriorYearFacts` & `priorYearWorkpaper` consume automatically.
  */
 
+import { formsLeftBehind } from "@openreturn/engine";
 import { PRIOR_YEAR_RETURN_CATEGORY, PRIOR_YEAR_RETURN_KEYS } from "@openreturn/engine/facts";
 import { z } from "zod";
 import type { DesktopKernel } from "../kernel/types";
@@ -178,6 +179,34 @@ const priorYearExtractSchema = z.object({
     })
     .nullable()
     .optional(),
+  entityCarryovers: z
+    .object({
+      k1s: z
+        .array(
+          z.object({
+            entityName: z.string(),
+            ein: z.string().optional(),
+            entityType: z.enum(["1065", "1120-S", "1041"]).optional(),
+            finalInPriorYear: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+      rentals: z
+        .array(z.object({ description: z.string(), address: z.string().optional() }))
+        .optional(),
+      businesses: z
+        .array(
+          z.object({
+            name: z.string(),
+            principalBusiness: z.string().optional(),
+            businessCode: z.string().optional(),
+            ein: z.string().optional(),
+          }),
+        )
+        .optional(),
+    })
+    .nullable()
+    .optional(),
   warnings: z.array(z.string()).default([]),
 });
 
@@ -227,6 +256,7 @@ const EXTRACTOR_RULES = [
   "Extract ONLY numbers clearly printed on the return. Omit blank lines instead of guessing 0.",
   "Pay special attention to: 1040 lines 1z–37 (including line 36 overpayment applied to next year), Schedule 1 Part I lines 1–8z and Part II lines 13–21, Schedule A lines 5b/5e/8a/11/12/14/17, Schedule D lines 7/15/16/21 (for capital loss carryover), and CA 540 lines 17/18/19/64/78/97/98/111/115.",
   "List who paid, one entry for each row or form, with the amount printed on it and no subtotals: Form W-2 (box 1), Schedule B Part I (interest) and Part II (dividends), Form 1099-R (box 1), and the care providers of Form 2441 line 1.",
+  "List what paid with no form of its own on the return: each property of Schedule E line 1a, by its address as printed; each partnership, S corporation, estate or trust of Schedule E lines 28 and 33, by its name and EIN, and as final when its Schedule K-1 says so; and each Schedule C business, with the name on line C (empty when that line is blank), what it does on line A and the code on line B.",
 ].join("\n");
 
 const SCAN_TOOL = "record_filed_return";
@@ -313,98 +343,42 @@ export async function recordPriorYearExtract(args: {
   extracted: PriorYearExtract;
 }): Promise<{ formsDetected: string[]; factsWritten: string[] }> {
   const { store, filingId, filingTaxYear, filename, extracted } = args;
-  const sourceNote = `Prior-year return PDF: ${filename} (${extracted.returnYear})`;
-  const factsWritten: string[] = [];
-  const formsDetected: string[] = [];
-
-  if (extracted.federalForm1040) {
-    formsDetected.push("Form 1040");
-    await store.recordFact(filingId, filingTaxYear, {
+  const { returnYear, caForm540 } = extracted;
+  const sourceNote = `Prior-year return PDF: ${filename} (${returnYear})`;
+  const isRead = (form: object) => Object.values(form).some((value) => value !== undefined);
+  const forms: Array<[key: string, label: string | null, form: object | null | undefined]> = [
+    [PRIOR_YEAR_RETURN_KEYS.form1040, "Form 1040", extracted.federalForm1040],
+    [PRIOR_YEAR_RETURN_KEYS.schedule1, "Schedule 1", extracted.schedule1],
+    [PRIOR_YEAR_RETURN_KEYS.scheduleA, "Schedule A", extracted.scheduleA],
+    [PRIOR_YEAR_RETURN_KEYS.scheduleD, "Schedule D", extracted.scheduleD],
+    [
+      PRIOR_YEAR_RETURN_KEYS.form540,
+      `CA Form ${caForm540?.returnForm}`,
+      caForm540 && isRead(caForm540.lines) ? caForm540 : null,
+    ],
+    [PRIOR_YEAR_RETURN_KEYS.recurringSources, null, extracted.recurringSources],
+    [PRIOR_YEAR_RETURN_KEYS.entityCarryovers, null, extracted.entityCarryovers],
+  ];
+  const read = forms.flatMap(([key, label, form]) =>
+    form && isRead(form) ? [{ key, label, value: { returnYear, ...form } }] : [],
+  );
+  const emptied = formsLeftBehind(await store.listFacts(filingId), read);
+  const record = (key: string, value: unknown, note: string) =>
+    store.recordFact(filingId, filingTaxYear, {
       category: PRIOR_YEAR_RETURN_CATEGORY,
-      key: PRIOR_YEAR_RETURN_KEYS.form1040,
-      value: {
-        returnYear: extracted.returnYear,
-        ...extracted.federalForm1040,
-      },
-      sourceNote,
+      key,
+      value,
+      sourceNote: note,
     });
-    factsWritten.push(PRIOR_YEAR_RETURN_KEYS.form1040);
-  }
 
-  if (
-    extracted.schedule1 &&
-    Object.values(extracted.schedule1).some((value) => value !== undefined)
-  ) {
-    formsDetected.push("Schedule 1");
-    await store.recordFact(filingId, filingTaxYear, {
-      category: PRIOR_YEAR_RETURN_CATEGORY,
-      key: PRIOR_YEAR_RETURN_KEYS.schedule1,
-      value: { returnYear: extracted.returnYear, ...extracted.schedule1 },
-      sourceNote,
-    });
-    factsWritten.push(PRIOR_YEAR_RETURN_KEYS.schedule1);
+  for (const { key, value } of read) await record(key, value, sourceNote);
+  for (const key of emptied) {
+    await record(key, null, "The return that replaced it does not have this form.");
   }
-
-  if (
-    extracted.scheduleA &&
-    Object.values(extracted.scheduleA).some((value) => value !== undefined)
-  ) {
-    formsDetected.push("Schedule A");
-    await store.recordFact(filingId, filingTaxYear, {
-      category: PRIOR_YEAR_RETURN_CATEGORY,
-      key: PRIOR_YEAR_RETURN_KEYS.scheduleA,
-      value: { returnYear: extracted.returnYear, ...extracted.scheduleA },
-      sourceNote,
-    });
-    factsWritten.push(PRIOR_YEAR_RETURN_KEYS.scheduleA);
-  }
-
-  if (
-    extracted.scheduleD &&
-    Object.values(extracted.scheduleD).some((value) => value !== undefined)
-  ) {
-    formsDetected.push("Schedule D");
-    await store.recordFact(filingId, filingTaxYear, {
-      category: PRIOR_YEAR_RETURN_CATEGORY,
-      key: PRIOR_YEAR_RETURN_KEYS.scheduleD,
-      value: { returnYear: extracted.returnYear, ...extracted.scheduleD },
-      sourceNote,
-    });
-    factsWritten.push(PRIOR_YEAR_RETURN_KEYS.scheduleD);
-  }
-
-  if (
-    extracted.caForm540 &&
-    Object.values(extracted.caForm540.lines).some((value) => value !== undefined)
-  ) {
-    formsDetected.push(`CA Form ${extracted.caForm540.returnForm}`);
-    await store.recordFact(filingId, filingTaxYear, {
-      category: PRIOR_YEAR_RETURN_CATEGORY,
-      key: PRIOR_YEAR_RETURN_KEYS.form540,
-      value: {
-        returnYear: extracted.returnYear,
-        returnForm: extracted.caForm540.returnForm,
-        lines: extracted.caForm540.lines,
-      },
-      sourceNote,
-    });
-    factsWritten.push(PRIOR_YEAR_RETURN_KEYS.form540);
-  }
-
-  if (extracted.recurringSources) {
-    await store.recordFact(filingId, filingTaxYear, {
-      category: PRIOR_YEAR_RETURN_CATEGORY,
-      key: PRIOR_YEAR_RETURN_KEYS.recurringSources,
-      value: {
-        returnYear: extracted.returnYear,
-        ...extracted.recurringSources,
-      },
-      sourceNote,
-    });
-    factsWritten.push(PRIOR_YEAR_RETURN_KEYS.recurringSources);
-  }
-
-  return { formsDetected, factsWritten };
+  return {
+    formsDetected: read.flatMap(({ label }) => label ?? []),
+    factsWritten: read.map(({ key }) => key),
+  };
 }
 
 export async function ingestPriorYearReturnPdf(args: {

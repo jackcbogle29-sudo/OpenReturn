@@ -6,6 +6,7 @@
  */
 
 import { createStep, createWorkflow } from "@mastra/core/workflows";
+import { formsLeftBehind } from "@openreturn/engine";
 import { PRIOR_YEAR_RETURN_KEYS } from "@openreturn/engine/facts";
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
@@ -16,11 +17,11 @@ import {
   failPriorYearRun,
   updatePriorYearProgress,
 } from "../../db/priorYearIngestRuns";
-import { listFactsByKeys, recordFacts } from "../../db/taxFacts";
+import { listFactsByKeys, recordFacts, type TaxFact } from "../../db/taxFacts";
 import { getDocumentById } from "../../db/userDocuments";
 import { extractAllGroups } from "./extractors";
 import { inspectPdf } from "./pdfPages";
-import { buildPriorYearTaxFacts, formsLeftBehind } from "./toFacts";
+import { buildPriorYearTaxFacts } from "./toFacts";
 import { triagePriorReturnPdf } from "./triage";
 
 export const ingestPriorReturnInputSchema = z.object({
@@ -44,6 +45,21 @@ export const ingestPriorReturnOutputSchema = z.object({
 });
 export type IngestPriorReturnOutput = z.infer<typeof ingestPriorReturnOutputSchema>;
 
+/* Records the return that was read. A wrong one that it replaces leaves no form behind. */
+async function recordReturn(scope: Scope, taxYear: number, facts: TaxFact[]): Promise<void> {
+  const [first] = facts;
+  if (!first) return;
+  const onFile = await listFactsByKeys(scope, taxYear, Object.values(PRIOR_YEAR_RETURN_KEYS));
+  const emptied = formsLeftBehind(onFile, facts).map((key) => ({
+    ...first,
+    id: crypto.randomUUID(),
+    key,
+    value: null,
+    sourceNote: "The return that replaced it does not have this form.",
+  }));
+  await recordFacts(scope, [...facts, ...emptied]);
+}
+
 async function saveRunResult(params: {
   scope: Scope;
   runId: string;
@@ -64,9 +80,7 @@ async function saveRunResult(params: {
     plan.groups,
     plan.formsDetected,
   );
-  const keys = Object.values(PRIOR_YEAR_RETURN_KEYS);
-  const onFile = await listFactsByKeys(scope, filingTaxYear, keys);
-  if (facts.length > 0) await recordFacts(scope, [...facts, ...formsLeftBehind(onFile, facts)]);
+  await recordReturn(scope, filingTaxYear, facts);
   const factsWritten = facts.map((fact) => fact.key);
   const durationMs = Date.now() - started;
   await completePriorYearRun(scope, runId, {
