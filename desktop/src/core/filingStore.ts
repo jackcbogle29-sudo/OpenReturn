@@ -7,6 +7,11 @@
 import { deleteFilingBlobs } from "../../../cade/src/mastra/db/blobStore";
 import { createOwnerFiling, deleteFilingCascade } from "../../../cade/src/mastra/db/filings";
 import { createDocument } from "../../../cade/src/mastra/db/userDocuments";
+import {
+  NO_CALIFORNIA_PAYMENTS,
+  NO_FEDERAL_PAYMENTS,
+  NO_PERSONAL,
+} from "../../../cade/tests/integration/everyReturnFixtures";
 import type { AIDecisionRow, TaxFactRow } from "../../../engine/src/facts/rows";
 import { alexScenario } from "../../../engine/tests/scenarios/alex/index";
 import type { DesktopKernel, ProviderId } from "../kernel/types";
@@ -241,10 +246,14 @@ export class FilingStore {
     this.owners.delete(filingId);
   }
 
-  /** Seeds the real Alex Morales 2025 golden scenario into app.db for immediate desktop exploration. */
+  /**
+   * Seeds the real Alex Morales 2025 golden scenario into app.db for immediate desktop exploration,
+   * finished: with a none to each question every return gets.
+   */
   async seedAlexDemoFiling(): Promise<FilingRecord> {
     const filing = await this.createFiling(2025, `${DEMO_RETURN_TITLE} 2025 Return`, true);
-    for (const fact of alexScenario.facts) {
+    const none = [...NO_PERSONAL, ...NO_FEDERAL_PAYMENTS, ...NO_CALIFORNIA_PAYMENTS];
+    for (const fact of [...alexScenario.facts, ...none]) {
       await this.recordFact(filing.id, filing.taxYear, {
         category: fact.category,
         key: fact.key,

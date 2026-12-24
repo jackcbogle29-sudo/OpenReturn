@@ -1,6 +1,6 @@
 /*
  * "None" to every question that every return gets (tools/core/everyReturnQuestions.ts),
- * as Cade records it: a fact of 0 or false for each.
+ * as Cade records it: a fact of 0 or false for each. The desktop's sample return has them too.
  */
 
 import {
@@ -13,7 +13,7 @@ import {
 import type { loadScenario } from "@openreturn/engine/scenarios";
 
 const none = (category: string, value: 0 | false, ...keys: string[]) =>
-  keys.map((key) => ({ category, key, value }));
+  keys.map((key) => ({ category, key, value, sourceNote: "The taxpayer said none" }));
 
 export const NO_PERSONAL = [
   ...none("capital_gains", 0, ...Object.values(CAPITAL_LOSS_CARRYOVER_KEYS)),
