@@ -348,10 +348,12 @@ export interface K1HoldingFactValue {
    */
   gainOnDisposition?: number;
   /*
-   * What the entity did, for an interest sold at a gain whose K-1 has nothing in
-   * boxes 1 to 3 this year: the gain is from its business, its rentals or its
-   * investments (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and only the first two can
-   * be passive. Asked while the return has a passive loss, which passive income frees.
+   * What the entity did, for an interest or a part of the stock that was sold and whose
+   * K-1 has nothing in boxes 1 to 3 this year: the gain is from its business, its rentals
+   * or its investments (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). Only the first two can be
+   * passive, and only the first can be free of the tax on net investment income
+   * (usc-26-2025::sec::s1411::c-4). Asked while the return has a passive loss, the
+   * federal or California's own, or Form 8960 files.
    */
   soldActivity?: (typeof K1_SOLD_ACTIVITIES)[number];
   /*
@@ -374,6 +376,20 @@ export interface K1HoldingFactValue {
    * a loss; with 0 there is no row to name.
    */
   dispositionSaleKeys?: string[];
+  /*
+   * The owner's own sale of a partnership interest: the price and the basis recorded for it
+   * leave out the partner's share of the partnership's debts, or none was left on the day
+   * of the sale. Absent or false: both have it in them, as the owner is asked to tell the
+   * sale. The gain is the same (usc-26-2025::sec::s752::d). Asked when the basis is the
+   * worksheet's without that share (federal/passThrough/saleBasis.ts).
+   */
+  priceLeavesOutDebts?: boolean;
+  /*
+   * The fact keys of recorded sales that are not of this interest, though the day or the
+   * security's name is that of one: the owner's answer when the return holds such a sale
+   * and dispositionSaleKeys does not name it (federal/passThrough/brokerSales.ts).
+   */
+  unrelatedSaleKeys?: string[];
   /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
@@ -590,6 +606,7 @@ const BOOLEAN_FIELDS = [
   "allInvestmentAtRisk",
   "disposedOfEntirely",
   "paidOverTime",
+  "priceLeavesOutDebts",
 ] as const;
 
 const isPartialDisposal = (value: unknown): boolean =>
@@ -608,6 +625,7 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     AMOUNT_FIELDS.every((field) => isOptionalAmount(value[field])) &&
     SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
     isOptionalFactKeys(value.dispositionSaleKeys) &&
+    isOptionalFactKeys(value.unrelatedSaleKeys) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.soldActivity === undefined ||

@@ -21,6 +21,7 @@
 
 import type { K1HoldingFactValue, K1NetIncomeSource } from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
+import { saleGainOf } from "./disposal.js";
 import type { PassThroughItem } from "./items.js";
 
 export type Recharacterization =
@@ -65,12 +66,8 @@ export interface NetIncomeOf {
   carried: number;
 }
 
-/* The gain on the sale of the entire interest. */
-const gainOf = (holding: K1HoldingFactValue | undefined) =>
-  holding?.disposedOfEntirely === true ? (roundDollars(holding.gainOnDisposition) ?? 0) : 0;
-
 const hasNetIncome = (holding: K1HoldingFactValue | undefined, activity: NetIncomeOf) =>
-  roundDollars(sum(...activity.items.map((item) => item.amount))) + gainOf(holding) >
+  roundDollars(sum(...activity.items.map((item) => item.amount))) + saleGainOf(holding) >
   activity.carried;
 
 /*
@@ -95,7 +92,7 @@ export function recharacterizationsOf(
     if (!fits.includes(source)) {
       return { kind: "unsupported", reason: mismatchGap(source, activity.rental) };
     }
-    if (activity.carried > 0 || gainOf(holding) !== 0) {
+    if (activity.carried > 0 || saleGainOf(holding) !== 0) {
       return { kind: "unsupported", reason: SPLIT_GAP };
     }
     return { kind: "nonpassive" };

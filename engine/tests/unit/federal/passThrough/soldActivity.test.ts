@@ -11,6 +11,7 @@ import {
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   makeTradeFactKey,
+  NET_INVESTMENT_INCOME_KEYS,
   type K1HoldingFactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
@@ -59,6 +60,52 @@ function evaluate(wages: number, ...facts: TaxFactRow[][]) {
     asked: open.flatMap(({ questions }) => questions.flatMap(({ fields }) => fields)),
   };
 }
+
+describe("the tax on net investment income of such a sale", () => {
+  const LINE_8 = "0.line.8";
+  const ADJUSTMENT = NET_INVESTMENT_INCOME_KEYS.partnershipDispositionAdjustment;
+  const unanswered = { materiallyParticipated: undefined };
+
+  it("asks what the entity did, and then whether the owner worked in it", () => {
+    const run = evaluate(400000, soldFund(unanswered));
+    expect(run.missingOf("form-8960")).toContain(LP_HOLDING_KEY);
+    expect(run.asked).toContain("soldActivity");
+    expect(run.value("form-8960", LINE_8)).toBeUndefined();
+
+    const business = { ...unanswered, soldActivity: "business" } as const;
+    const asked = evaluate(400000, soldFund(business));
+    expect(asked.missingOf("form-8960")).toContain(LP_HOLDING_KEY);
+    expect(asked.asked).toContain("materiallyParticipated");
+
+    const works = evaluate(400000, soldFund({ ...business, materiallyParticipated: true }));
+    expect(works.missingOf("form-8960")).toEqual([ADJUSTMENT]);
+  });
+
+  it("takes all of it from investments, a rental or a business that the owner did not work in", () => {
+    const passive = { soldActivity: "business", materiallyParticipated: false } as const;
+    for (const answers of [
+      { ...unanswered, soldActivity: "investments" } as const,
+      { ...unanswered, soldActivity: "rental_real_estate" } as const,
+      passive,
+    ]) {
+      const run = evaluate(400000, soldFund(answers));
+      expect(run.missingOf("form-8960")).toEqual([]);
+      // 200 of interest and the 30,000.
+      expect(run.value("form-8960", LINE_8)).toBe(30200);
+    }
+  });
+
+  it("asks of a loss too: it would come off other investment income", () => {
+    const loss = soldFund({ ...unanswered, gainOnDisposition: -4000 }).map((fact) =>
+      fact.key === SALE_KEY
+        ? { ...fact, value: { ...(fact.value as object), proceeds: 6000 } }
+        : fact,
+    );
+    const run = evaluate(400000, loss);
+    expect(run.asked).toContain("soldActivity");
+    expect(run.missingOf("form-8960")).toContain(LP_HOLDING_KEY);
+  });
+});
 
 describe("a gain on an interest whose K-1 has nothing in boxes 1 to 3", () => {
   it("asks what the entity did, while the return has a passive loss", () => {

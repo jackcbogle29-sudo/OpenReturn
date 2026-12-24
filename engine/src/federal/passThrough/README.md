@@ -62,7 +62,10 @@ layers, and each layer reads only the one before it.
    recorded sale's basis is not the worksheet's (`saleBasis.ts`): a Form 1099-B shows
    what the interest cost, not what is left of it. The right basis is one amount,
    with the partner's share of the debts in it when the price counts them (the owner's
-   own sale) and without it for a broker's sale. The passive stage
+   own sale) and without it for a broker's sale. The K-1 waits too while the return holds
+   a broker's sale that may be the one the owner told of, or a sale of the interest that
+   nobody told of: the day or the security's name is enough, whatever the amounts
+   (`brokerSales.ts`; `unrelatedSaleKeys` is the answer that it is another one). The passive stage
    puts each passive activity of a partnership or an S corporation K-1 on
    Form 8582 Part IV or V with the return's rentals and allows what Part VIII
    allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes
@@ -387,9 +390,13 @@ item 15).
   releases, without the gain on an interest sold at an overall gain. Forms
   8582-CR and FTB 3801 read the same amount.
 
-- **A gain on an interest whose K-1 has nothing in boxes 1 to 3** is from an
-  activity that no box names: while the return has a passive loss the holding's
-  `soldActivity` is asked, and a passive one is a row with the gain in column (a).
+- **A sale of an interest whose K-1 has nothing in boxes 1 to 3** is of an
+  activity that no box names: the holding's `soldActivity` is asked while the return
+  has a passive loss, the federal or California's own, or Form 8960 files (QUESTIONS.md
+  item 64). A gain of a passive one is a row with the gain in column (a).
+- **A part of the stock sold** is in the activity's row like the sale of all of it
+  (`disposal.ts` saleGainOf), but releases nothing: a gain frees passive losses, and a
+  loss that Form 8582 holds back is a gap (item 65).
 
 - **A trust's boxes 6 to 8** are not on the form: income there frees no passive
   loss and counts on line 6 (decision passThrough-8); a loss there is a gap.

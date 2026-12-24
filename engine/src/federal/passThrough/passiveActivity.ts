@@ -13,7 +13,7 @@ import { roundDollars, sum } from "../../money.js";
 import type { ActivityPart, PassiveActivity } from "../8582/activities.js";
 import { allowanceThreshold } from "../8582/specialAllowance.js";
 import { activityKey, isSection1231 } from "./activityType.js";
-import { disposedOfAllStock } from "./disposal.js";
+import { disposedOfAllStock, saleGainOf } from "./disposal.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { labelOf, RENTAL_DESCRIPTION, RENTAL_TYPES, type ItemType } from "./itemTypes.js";
 import type { EntityItems, LimitContext, StoppedOutcome } from "./limits.js";
@@ -70,21 +70,30 @@ const isRentalType = (type: ItemType | undefined) =>
   type !== undefined && RENTAL_TYPES.includes(type);
 
 /*
- * An interest sold at a gain while the K-1 has nothing in boxes 1 to 3 and no passive
- * loss is carried: the gain is from the entity's activities
- * (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), passive activity income when the
- * activity is passive, and the K-1 does not say what the entity did. A publicly
- * traded partnership's is in its own pool.
+ * An interest, or a part of the stock, sold at a gain or a loss while the K-1 has nothing
+ * in boxes 1 to 3 and no passive loss is carried: the gain is from the entity's
+ * activities (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and the K-1 does not say what the
+ * entity did. A publicly traded partnership's is in its own pool.
  */
-export const isGainOfUnknownActivity = (
+export const isSaleOfUnknownActivity = (
   entity: PassThroughEntity,
   items: ReadonlyArray<PassThroughItem>,
 ): boolean =>
   entity.form !== "1041" &&
   !isPubliclyTraded(entity) &&
-  saleGainOf(entity) > 0 &&
+  saleGainOf(entity.holding) !== 0 &&
   carriedPassiveLoss(entity) === 0 &&
   !items.some((item) => activityWithAmount(item));
+
+/* A sale of all of the interest at a loss counts in full, whatever the entity did (isReleased). */
+const soldEntirelyAtALoss = ({ holding }: PassThroughEntity) =>
+  holding?.disposedOfEntirely === true && saleGainOf(holding) < 0;
+
+/* Such a sale that Form 8582 takes when the activity is passive: income, or a loss on a part of the stock. */
+export const isUnplacedOnForm8582 = (
+  entity: PassThroughEntity,
+  items: ReadonlyArray<PassThroughItem>,
+): boolean => isSaleOfUnknownActivity(entity, items) && !soldEntirelyAtALoss(entity);
 
 const SOLD_ACTIVITY_TYPES: Partial<Record<string, ItemType>> = {
   business: "ordinary_business_income",
@@ -178,10 +187,6 @@ function recharacterizationStop(
   return undefined;
 }
 
-/* The gain (a loss negative) on the sale of the entire interest; 0 with no sale. */
-export const saleGainOf = ({ holding }: PassThroughEntity) =>
-  holding?.disposedOfEntirely === true ? roundDollars(holding.gainOnDisposition ?? 0) : 0;
-
 const totalOf = (items: ReadonlyArray<PassThroughItem>) =>
   roundDollars(sum(...items.map((item) => item.amount)));
 
@@ -195,7 +200,7 @@ const netOf = (group: PassiveGroup) => totalOf(group.items);
  */
 function isReleased(entity: PassThroughEntity, group: PassiveGroup): boolean {
   if (entity.holding?.disposedOfEntirely !== true || isPubliclyTraded(entity)) return false;
-  return netOf(group) - group.carried + saleGainOf(entity) < 0;
+  return netOf(group) - group.carried + saleGainOf(entity.holding) < 0;
 }
 
 /* The losses that an entire disposition allows in full. */
@@ -208,31 +213,40 @@ const SHARED_GAIN_GAP =
 const NOT_TAXABLE_GAP =
   "all of the stock is gone with no gain or loss (a gift, or a transfer to a spouse): only a sale that is fully taxed releases its passive losses (usc-26-2025::sec::s469::g-1), and after a gift they go to the basis of the stock (usc-26-2025::sec::s469::j-6), which is not modeled.";
 
-/* An interest that ended: the answer that is missing, or a disposition the engine cannot place. */
-function dispositionStop(
-  entity: PassThroughEntity,
-  groups: ReadonlyArray<PassiveGroup>,
-): StoppedOutcome | undefined {
-  const { holding, form, k1 } = entity;
-  const sCorporation = form === "1120-S";
-  if (holding?.disposedOfEntirely !== true) {
-    const ended = sCorporation && (disposedOfAllStock(entity) || k1.finalK1 === true);
-    const losses = groups.some((group) => netOf(group) < 0 || group.carried > 0);
-    const unexplained = ended && losses && holding?.disposedOfEntirely === undefined;
-    return unexplained ? waitingFor(entity.holdingKey) : undefined;
-  }
-  const toSpouse = sCorporation && holding.disposedToSpouse === true;
-  if (holding.gainOnDisposition === undefined && !toSpouse) return waitingFor(entity.holdingKey);
-  const gain = saleGainOf(entity);
+/* The gain on a sale is in part each activity's, and the K-1 does not say how much. */
+function gainIsShared(entity: PassThroughEntity, groups: ReadonlyArray<PassiveGroup>): boolean {
   const activities = new Set(
     [...entity.items.map(activityWithAmount), ...groups.map((group) => group.type)].filter(
       (type) => type !== undefined,
     ),
   );
-  if (gain !== 0 && activities.size > 1 && !isPubliclyTraded(entity)) {
-    return unsupportedFor(entity, [], SHARED_GAIN_GAP);
+  return saleGainOf(entity.holding) !== 0 && activities.size > 1 && !isPubliclyTraded(entity);
+}
+
+/* An interest that ended or got smaller: the answer that is missing, or a disposition the engine cannot place. */
+function dispositionStop(
+  entity: PassThroughEntity,
+  groups: ReadonlyArray<PassiveGroup>,
+  context: LimitContext,
+): StoppedOutcome | undefined {
+  const { holding, form, k1 } = entity;
+  const sCorporation = form === "1120-S";
+  const shared = gainIsShared(entity, groups)
+    ? unsupportedFor(entity, [], SHARED_GAIN_GAP)
+    : undefined;
+  if (holding?.disposedOfEntirely !== true) {
+    const ended = sCorporation && (disposedOfAllStock(entity) || k1.finalK1 === true);
+    const losses = groups.some((group) => netOf(group) < 0 || group.carried > 0);
+    const unexplained = ended && losses && holding?.disposedOfEntirely === undefined;
+    if (unexplained) return waitingFor(entity.holdingKey);
+    // With no passive loss on the return a gain on a part of the stock frees nothing, whosever it is.
+    return context.passiveLosses === true ? shared : undefined;
   }
-  return sCorporation && gain === 0 && groups.some((group) => isReleased(entity, group))
+  const toSpouse = sCorporation && holding.disposedToSpouse === true;
+  if (holding.gainOnDisposition === undefined && !toSpouse) return waitingFor(entity.holdingKey);
+  if (shared) return shared;
+  const noGain = saleGainOf(holding) === 0;
+  return sCorporation && noGain && groups.some((group) => isReleased(entity, group))
     ? unsupportedFor(entity, [], NOT_TAXABLE_GAP)
     : undefined;
 }
@@ -320,8 +334,8 @@ function placementOf(
  * The activity's rows, columns (a) to (c). Apart from this year's net on Schedule
  * E are the section 1231 gain on Form 4797 ("If an activity has net income on one
  * form or schedule and a net loss on another form or schedule, report the net
- * amounts separately", irs-8582-inst-2025::sec::part-iv-2::b02) and the gain on
- * an entire disposition. A publicly traded partnership's gain on its sale belongs
+ * amounts separately", irs-8582-inst-2025::sec::part-iv-2::b02) and the gain or loss on
+ * the sale of the interest or a part of it. A publicly traded partnership's gain on its sale belongs
  * to all of its activities, so its pool adds it once (passive.ts).
  */
 function rowsOf(
@@ -332,7 +346,7 @@ function rowsOf(
 ): PassiveActivity[] {
   const net = totalOf(group.items.filter((item) => !isSection1231(item)));
   const section1231 = totalOf(group.items.filter(isSection1231));
-  const gain = isPubliclyTraded(entity) ? 0 : saleGainOf(entity);
+  const gain = isPubliclyTraded(entity) ? 0 : saleGainOf(entity.holding);
   const amounts = [net, section1231, gain];
   const base = {
     factKey: activityKey(entity, group.type),
@@ -377,8 +391,8 @@ export function sortPassiveK1(
   context: LimitContext,
 ): SortedPassiveK1 {
   const stopped = (outcome: StoppedOutcome): SortedPassiveK1 => ({ kind: "stopped", outcome });
-  // The gain frees a passive loss, or changes nothing.
-  const asks = context.passiveLosses === true && isGainOfUnknownActivity(entity, items);
+  // The gain frees a passive loss, or changes nothing; a loss on a part is itself one.
+  const asks = context.passiveLosses === true && isUnplacedOnForm8582(entity, items);
   if (asks && entity.holding?.soldActivity === undefined) {
     return stopped(waitingFor(entity.holdingKey));
   }
@@ -391,7 +405,7 @@ export function sortPassiveK1(
   if (early) return stopped(early);
   const groups = sold === undefined ? passiveGroupsOf(entity, items) : soldGroup(entity, sold);
   if (!Array.isArray(groups)) return stopped(groups);
-  const stop = recharacterizationStop(entity, groups) ?? dispositionStop(entity, groups);
+  const stop = recharacterizationStop(entity, groups) ?? dispositionStop(entity, groups, context);
   if (stop) return stopped(stop);
   // Net income recharacterized as nonpassive stays off Form 8582 (irs-pub-925-2025::sec::disclosure-requirement::b05).
   const decisions = recharacterizationsIn(entity, groups);

@@ -18,11 +18,14 @@ import type { FarmRentalSummary } from "../../../federal/4835/filingInfo.js";
 import { isGap } from "../../../federal/4835/lines.js";
 import { resolve4835Info } from "../../../federal/4835/resolveInfo.js";
 import { buildingDeductionsByActivity } from "../../../federal/7205/figures.js";
+import { overallOf } from "../../../federal/8582/activities.js";
 import { passThroughEntitiesOnReturn } from "../../../federal/passThrough/items.js";
+import { hasSaleLoss, PART_SOLD_AT_A_LOSS_GAP } from "../../../federal/passThrough/passive.js";
 import { limitContextOf } from "../../../federal/passThrough/receipts.js";
 import { lateOwnersOf } from "../../../federal/rentals/lateOwner.js";
 import { booleanFact, spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { rentalColumnsOf } from "../../../federal/schedule-e/columns.js";
+import { sum } from "../../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../../resolverInputs.js";
 import {
   californiaK1s,
@@ -81,9 +84,9 @@ const K1_WITHOUT_3801_GAP =
  * The return's K-1s (californiaK1s.ts). A nonresident's form is a gap whatever a
  * K-1 has, so nothing is asked for it.
  */
-function k1Scope(inputs: ResolverInputs, joint: boolean): CaliforniaK1s {
+function k1Scope(inputs: ResolverInputs, joint: boolean, rentalLoss: boolean): CaliforniaK1s {
   const entities = passThroughEntitiesOnReturn(inputs.facts, joint).entities;
-  const k1s = californiaK1s(inputs.facts, entities, limitContextOf(inputs));
+  const k1s = californiaK1s(inputs.facts, entities, limitContextOf(inputs), rentalLoss);
   if (inputs.decisionByKey.get(MUST_FILE_540NR_KEY) !== true) return k1s;
   const withoutForm = { ...k1s.withoutForm, waitingKeys: [] };
   return { ...k1s, waitingKeys: [], openKeys: [], withoutForm };
@@ -149,6 +152,20 @@ function propertiesOf(outcomes: PropertyOutcome[]) {
   };
 }
 
+/*
+ * A part of an S corporation's stock sold at a loss is in its activity, and the part of
+ * the loss that the form holds back would come off Schedule D (540). It holds back none
+ * when line 3 is income, "all of your losses are allowed"
+ * (ca-3801-inst-2025::sec::part-i::b01), or when the activity's own income covers it.
+ */
+function partSoldGap(properties: CaScheduleEActivity[], k1s: CaK1Activity[]): string | undefined {
+  const netOf = (activities: ReadonlyArray<Pick<CaK1Activity, "rows">>) =>
+    sum(...activities.flatMap(({ rows }) => rows.map(overallOf)));
+  if (netOf([...properties, ...k1s]) >= 0) return undefined;
+  const sold = k1s.find((activity) => hasSaleLoss(activity) && netOf([activity]) < 0);
+  return sold && `${sold.worksheetName} on FTB 3801: ${PART_SOLD_AT_A_LOSS_GAP}`;
+}
+
 export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
   const status = filingStatusOf(inputs);
   const joint = spousePropertiesOnReturn(status);
@@ -170,14 +187,16 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
       lateOwners,
     }),
   );
-  const k1 = k1Scope(inputs, joint);
+  const rentalLoss = outcomes.some((outcome) => outcome.producesLoss === true);
+  const k1 = k1Scope(inputs, joint, rentalLoss);
   const passiveBusinesses = businessesOnReturn(inputs.facts, joint).businesses.filter(
     (business) => business.value.materiallyParticipated === false,
   );
   const properties = propertiesOf(outcomes);
   const gap =
     formGapOf(inputs, k1.gap, passiveBusinesses.length > 0) ??
-    (columns.overflow ? OVERFLOW_GAP : properties.gap);
+    (columns.overflow ? OVERFLOW_GAP : properties.gap) ??
+    partSoldGap(properties.activities ?? [], k1.activities);
   const farmRental = farmRentalScope(inputs);
   const others = [...malformedKeys, ...properties.waitingKeys, ...farmRental.waitingKeys];
   const waitingKeys = [...others, ...k1.waitingKeys];

@@ -19,6 +19,7 @@ import {
 } from "../../resolverInputs.js";
 import { rowTaxable } from "../1040/rowTaxable.js";
 import { form8621Totals } from "../8621/totals.js";
+import { isSaleOfUnknownActivity } from "../passThrough/passiveActivity.js";
 import { entitiesOnReturn, k1EntitiesWithRoute } from "../passThrough/receipts.js";
 import type { Form8960FilingInfo } from "./filingInfo.js";
 import { NIIT_THRESHOLDS } from "./lines.js";
@@ -101,10 +102,39 @@ export const soldBusinessWorkedIn = (inputs: ResolverInputs): boolean =>
     return soldAll || holding.partialDisposal !== undefined;
   });
 
+/*
+ * The holdings of the interests sold that may be such a business: nobody has said if the
+ * owner worked in it, and the K-1 has nothing in boxes 1 to 3 that would make another
+ * form ask. Line 5a has the whole gain or loss until then. An owner of investments or of
+ * a rental has no adjustment.
+ */
+const mayHaveWorkedInSold = (inputs: ResolverInputs): string[] =>
+  entitiesOnReturn(inputs)
+    .filter((entity) => {
+      const { materiallyParticipated, soldActivity, tradesFinancialInstruments } =
+        entity.holding ?? {};
+      return (
+        isSaleOfUnknownActivity(entity, entity.items) &&
+        materiallyParticipated === undefined &&
+        tradesFinancialInstruments !== true &&
+        (soldActivity ?? "business") === "business"
+      );
+    })
+    .map(({ holdingKey }) => holdingKey);
+
+/* What line 5c waits on. */
+function dispositionAnswersMissing(inputs: ResolverInputs, stated: StatedAnswers): string[] {
+  const unstated = stated.partnershipDispositionAdjustment === undefined;
+  return [
+    ...(unstated && soldBusinessWorkedIn(inputs) ? [KEYS.partnershipDispositionAdjustment] : []),
+    ...mayHaveWorkedInSold(inputs),
+  ];
+}
+
 export const dispositionAdjustmentWaits = (
   inputs: ResolverInputs,
   stated: StatedAnswers,
-): boolean => stated.partnershipDispositionAdjustment === undefined && soldBusinessWorkedIn(inputs);
+): boolean => dispositionAnswersMissing(inputs, stated).length > 0;
 
 /*
  * The answers Form 8960 asks for while it files: whether a couple's section
@@ -134,7 +164,7 @@ export function statedAnswersMissing(inputs: ResolverInputs, stated: StatedAnswe
           [KEYS.qefEarlierInclusionDistributions]: stated.qefEarlierInclusionDistributions,
         })
       : []),
-    ...(dispositionAdjustmentWaits(inputs, stated) ? [KEYS.partnershipDispositionAdjustment] : []),
+    ...dispositionAnswersMissing(inputs, stated),
   ];
 }
 

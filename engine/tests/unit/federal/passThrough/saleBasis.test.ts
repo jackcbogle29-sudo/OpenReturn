@@ -97,7 +97,8 @@ describe("the partner's share of the debts in the basis of the sale", () => {
    * immediately before the total disposition", and many a K-1 prints the 0 after it.
    */
   const LOSS = [{ box: "1", amount: -2000 }];
-  const partner = (sale: Sale, end: number) => sell(sale, LOSS, {}, nonrecourse(8000, end));
+  const partner = (sale: Sale, end: number, answers: K1HoldingFactValue = {}) =>
+    sell(sale, LOSS, answers, nonrecourse(8000, end));
 
   it.each([0, 8000])("counts them when the owner's price does (item K1 ends at %i)", (end) => {
     expect(partner({ account: OWN_SALE, price: 53000, basis: 48000 }, end).agi).toBe(403000);
@@ -105,7 +106,31 @@ describe("the partner's share of the debts in the basis of the sale", () => {
     expect(short.waits).toBe(true);
     expect(short.agi).toBeUndefined();
     expect(short.worksheet).toBe(48000);
-    expect(short.question).toMatch(/gives \$48,000\. .*\$8,000 share of the partnership's debts/);
+    expect(short.question).toMatch(/have that share in it\?.*must have them too: \$48,000/);
+  });
+
+  /*
+   * 45,000 less 40,000, the debts in neither: the right gain. The question about the
+   * basis alone would have made it 45,000 less 48,000, 8,000 of the gain gone.
+   */
+  it("asks if the owner's price has them, and takes a sale that leaves them out of both", () => {
+    const cash = { account: OWN_SALE, price: 45000, basis: 40000 };
+    const asked = partner(cash, 0);
+    expect(asked.waits).toBe(true);
+    expect(asked.question).toMatch(/a price of \$45,000 .* leaves out your \$8,000 share/);
+    expect(asked.question).toMatch(/Does the \$45,000 have that share in it\?/);
+    expect(asked.question).not.toMatch(/Which one is right/);
+    expect(partner(cash, 0, { priceLeavesOutDebts: true }).agi).toBe(403000);
+    // The price has them after all, so the basis is short.
+    const inPrice = partner({ ...cash, price: 53000 }, 0, { priceLeavesOutDebts: false });
+    expect(inPrice.agi).toBeUndefined();
+    expect(inPrice.question).toMatch(/gives \$48,000\. .*\$8,000 share .* Which one is right/);
+    // Another basis is asked about as before, and next to a price without debts it is 40,000.
+    const cost = partner({ ...cash, basis: 70000 }, 0);
+    expect(cost.question).toMatch(/gives \$48,000\. .*Which one is right/);
+    expect(partner({ ...cash, basis: 70000 }, 0, { priceLeavesOutDebts: true }).worksheet).toBe(
+      40000,
+    );
   });
 
   it.each([0, 8000])("leaves them out of a broker's sale (item K1 ends at %i)", (end) => {

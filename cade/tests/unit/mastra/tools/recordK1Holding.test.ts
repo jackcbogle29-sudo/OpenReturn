@@ -176,7 +176,7 @@ describe("the sale of an interest with no Form 1099-B", () => {
     costBasis: 1500,
   };
 
-  const sell = (interestSales: object[]) =>
+  const sell = (interestSales: object[], more: object = {}) =>
     record("amador", {
       owner: "taxpayer",
       materiallyParticipated: true,
@@ -187,6 +187,7 @@ describe("the sale of an interest with no Form 1099-B", () => {
       disposedOfEntirely: true,
       paidOverTime: false,
       interestSales,
+      ...more,
     });
 
   it("puts each purchase on Form 8949 and figures the gain", async () => {
@@ -254,6 +255,47 @@ describe("the sale of an interest with no Form 1099-B", () => {
     ]);
   });
 
+  /* The partnership owes 2,000 for the partner on January 1, and the K-1 prints the 0 after the sale. */
+  const DEBTS = {
+    finalK1: true,
+    liabilitiesAtStart: { recourse: 2000 },
+    liabilitiesAtEnd: { recourse: 0 },
+  };
+  const inBoth = {
+    ...long,
+    proceeds: [long.proceeds, 2000],
+    costBasis: [long.costBasis, 2000],
+  };
+
+  it("takes a price and a basis that both leave the partnership's debts out", async () => {
+    putFund(undefined, DEBTS);
+    const { openQuestions } = await sell([long, short], { partnershipBasisAtStart: 2500 });
+    expect(openQuestions).toEqual([
+      {
+        question: expect.stringContaining("Does the $10,000 have that share in it?"),
+        record: expect.stringMatching(/priceLeavesOutDebts true .* added to costBasis/),
+      },
+    ]);
+    const out = await record("amador", { priceLeavesOutDebts: true });
+    expect(out.openQuestions).toEqual([]);
+    /* The answer was about those amounts. */
+    const again = await sell([inBoth, short], { partnershipBasisAtStart: 2500 });
+    expect(again.openQuestions).toEqual([]);
+    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: 4500 });
+    expect(valueOf(HOLDING)).toHaveProperty("priceLeavesOutDebts", undefined);
+  });
+
+  it("names the fields that the tool has when the basis of January 1 leaves the debts out", async () => {
+    putFund(undefined, DEBTS);
+    const { openQuestions } = await sell([inBoth, short]);
+    const [{ question, record: how }] = openQuestions as { question: string; record: string }[];
+    expect(question).toContain("Does the $500 that you gave for January 1 have those debts in it?");
+    expect(how).toMatch(
+      /^record-k1-holding: interestSales or brokerSales.*partnershipBasisAtStart/,
+    );
+    expect(how).not.toContain("dispositionSaleKeys");
+  });
+
   /* A broker's row: units bought for 45,000 and sold for 34,000. */
   const UNITS = "account.apex.trades.amador-units";
   const putBrokerSale = (box: string, more: object = {}) => {
@@ -310,6 +352,62 @@ describe("the sale of an interest with no Form 1099-B", () => {
     expect(valueOf(HOLDING)).toMatchObject({
       gainOnDisposition: 14000,
       dispositionSaleKeys: [UNITS],
+    });
+  });
+
+  /* The same sale as the broker reports it: another price, lot and basis. */
+  const AS_BROKER = { description: "AMADOR PARTNERS L P", dateSold: "11/14/25", proceeds: 8400 };
+  const asked = { question: expect.stringContaining("Is this that same sale?") };
+
+  it.each(["before", "after"])(
+    "asks about a Form 1099-B that comes %s the owner tells",
+    async (when) => {
+      putFund(undefined, { finalK1: true });
+      if (when === "before") putBrokerSale("partII.boxD", AS_BROKER);
+      const told = await sell([long, short]);
+      expect(told.openQuestions).toEqual(when === "before" ? [expect.objectContaining(asked)] : []);
+      if (when === "after") putBrokerSale("partII.boxD", AS_BROKER);
+      const { openQuestions } = await record("amador", {});
+      const forTheTool = expect.stringMatching(
+        /brokerSales with its key.* The keys: account\.apex/s,
+      );
+      expect(openQuestions).toEqual([{ ...asked, record: forTheTool }]);
+      // The K-1's basis at the sale is 5,500.
+      const one = await record("amador", { brokerSales: [{ saleKey: UNITS, taxBasis: 5500 }] });
+      expect(one.openQuestions).toEqual([]);
+      expect([LOT_1, LOT_2].map(valueOf)).toEqual([null, null]);
+      expect(valueOf(HOLDING)).toMatchObject({
+        gainOnDisposition: 2900,
+        dispositionSaleKeys: [UNITS],
+      });
+    },
+  );
+
+  it("keeps a sale of something else beside it, until the owner says otherwise", async () => {
+    putFund(undefined, { finalK1: true });
+    putBrokerSale("partII.boxD", AS_BROKER);
+    await sell([long, short]);
+    const other = await record("amador", { unrelatedSaleKeys: [UNITS] });
+    expect(other.openQuestions).toEqual([]);
+    expect(valueOf(HOLDING)).toMatchObject({ dispositionSaleKeys: [LOT_1, LOT_2] });
+    await record("amador", { unrelatedSaleKeys: [LOT_1] });
+    expect(valueOf(HOLDING)).toMatchObject({ unrelatedSaleKeys: [UNITS, LOT_1] });
+    await expect(
+      record("amador", { unrelatedSaleKeys: ["account.apex.trades.x"] }),
+    ).rejects.toThrow(/no sale is recorded under account.apex.trades.x. Nothing was recorded/);
+  });
+
+  it("counts a part sold without a broker and a part sold through one", async () => {
+    putFund(undefined, { finalK1: true });
+    putBrokerSale("partII.boxD", AS_BROKER);
+    await sell([long, short]);
+    const parts = { interestSales: [long], brokerSales: [{ saleKey: UNITS, taxBasis: 1500 }] };
+    const { openQuestions } = await record("amador", parts);
+    expect(openQuestions).toEqual([]);
+    expect(valueOf(LOT_2)).toBeNull();
+    expect(valueOf(HOLDING)).toMatchObject({
+      gainOnDisposition: 11900,
+      dispositionSaleKeys: [LOT_1, UNITS],
     });
   });
 

@@ -669,16 +669,31 @@ Each question has its source and the default the code uses now.
     before the total disposition" (irs-1065k1-inst-2025::sec::item-k1::b01), and many
     K-1s print 0. Default (`partnerBasis.ts` shareAtTheEnd): a printed 0 next to a
     sale is read as the share after it, so the share of January 1 went with the
-    interest. If the partnership paid its debts off before the sale the owner counts
-    that share in the price and in the basis: the gain is the same.
+    interest. If the partnership paid its debts off before the sale, the owner's price
+    and basis have no debts in them (item 62): the gain is the same.
 62. **The price of a sale and the debts.** The owner's own sale counts the share of the
     debts in the price (the question asks for it so), a Form 1099-B's price is money.
-    The basis follows the price (`saleBasis.ts`). A broker's sale with debts above
+    The basis follows the price (`saleBasis.ts`). When only the owner's basis leaves
+    them out, the price is asked about, and an answer that it has none takes the sale as
+    it is (`priceLeavesOutDebts`): "in both or in neither" gives the same gain
+    (usc-26-2025::sec::s752::d). California's basis is asked for with the debts or
+    without them, as the price is. A part sold through a broker and a part without one,
+    next to debts, is a gap: nothing says how much of them goes with each. A broker's sale with debts above
     the basis needs an amount realized above the form's proceeds: a gap.
 63. **A loss on the units of one account** of a publicly traded partnership, units left
     in another, overall loss: the allowed part goes on Form 8949 with "PAL" in column
     (a) (irs-8582-inst-2025::sec::how-to-report-allowed-losses::b05). Not modeled: a gap.
     Form 1040 line 7a still shows the whole loss while AGI is blank.
-64. **A gain on an interest with nothing in boxes 1 to 3** is asked about only while the
-    return has, or may have, a loss on Form 8582 (`soldActivity`). Without one the
-    answer changes no line.
+64. **A sale of an interest with nothing in boxes 1 to 3** is asked about (`soldActivity`)
+    while the answer changes a line: the return has, or may have, a loss on Form 8582, or
+    California alone has one (FTB 3801), or Form 8960 files. The gain of a business that
+    the owner works in is out of net investment income (usc-26-2025::sec::s1411::c-4), so
+    after "a business" the participation question follows, and then line 5c's. A publicly
+    traded partnership with nothing in these boxes is not asked: it is taken as an
+    investment.
+65. **A loss on a part of the stock** of an S corporation that the owner does not work in
+    is in the activity's net loss
+    (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01). With
+    enough passive income it counts in full. Else a part is held back and would come off
+    Form 8949, as in item 63: a gap. Schedule D still shows the whole loss while AGI is
+    blank. FTB 3801 decides the same with California's amounts (`3801/formScope.ts`).

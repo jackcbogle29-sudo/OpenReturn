@@ -248,10 +248,10 @@ default changes a dollar amount.
   column (a) of Part IV or V and not on the Schedule E worksheet: Schedule D (540)
   has it. The question about the basis states what this year's amounts and the
   carried losses make of the federal one.
-- Not now: an interest sold at a gain with nothing in boxes 1 to 3, while only
-  California has a passive loss. Nobody is asked what the entity did, so the gain
-  frees no loss there; what is held back carries to 2026.
-- Changes dollars: yes for the last item, Schedule CA line 5 can be too high.
+- An interest sold at a gain with nothing in boxes 1 to 3: the form waits for what
+  the entity did (`soldActivity`) also when only California has a passive loss, a
+  rental's or a K-1's (`californiaK1s.ts`).
+- Changes dollars: yes, Schedule CA line 5 and Schedule D (540).
 
 ## 17. A publicly traded partnership on the adjustment worksheet
 

@@ -199,6 +199,29 @@ describe("the credit and the sale of one K-1 on a California return", () => {
     );
     expect(valueOf(BASIS)).toBeNull();
   });
+
+  it("California's basis of each purchase is asked again when the federal one is another", async () => {
+    await ingest(partnership(1000, { finalK1: true }));
+    const purchase = (dateAcquired: string, costBasis: number) => ({
+      dateAcquired,
+      dateSold: "10/01/2025",
+      proceeds: 15000,
+      costBasis,
+    });
+    const sales = [purchase("05/01/2018", 12000), purchase("06/01/2019", 8100)];
+    const sell = (interestSales: object[]) =>
+      answer(BIRCH, { owner: "taxpayer", disposedOfEntirely: true, interestSales });
+    await sell(sales);
+    const keys = [1, 2].map((index) =>
+      californiaBasisKeyOf(`account.k1-interests.trades.k1-${BIRCH}-${index}`),
+    );
+    keys.forEach((key) => state(key, 14000, "capital_gains"));
+    expect((await sell(sales)).askAgain).toBeUndefined();
+    /* The same 20,100 in all. */
+    const moved = await sell([purchase("05/01/2018", 11000), purchase("06/01/2019", 9100)]);
+    expect(new Set(moved.askAgain)).toEqual(new Set(keys));
+    expect(keys.map(valueOf)).toEqual([null, null]);
+  });
 });
 
 describe("an answer that is a total over all K-1s", () => {

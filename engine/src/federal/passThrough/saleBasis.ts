@@ -12,17 +12,23 @@
  * shall be treated in the same manner as liabilities in connection with the sale or
  * exchange of property not associated with partnerships" (usc-26-2025::sec::s752::d).
  * One with the debts and one without is wrong by all of them. Which it is follows
- * from the price, so the right basis is one amount and nobody is asked for it: the
- * owner gives a price with the debts in it (K1_INTEREST_ACCOUNT), and a broker's
- * price on Form 1099-B is the money alone.
+ * from the price, so the right basis is one amount: the owner gives a price with the
+ * debts in it (K1_INTEREST_ACCOUNT), and a broker's price on Form 1099-B is the money
+ * alone. An owner whose basis is the worksheet's without the debts may have left them
+ * out of the price too: that is asked (priceLeavesOutDebts), since the basis does not say.
  */
 
-import { K1_INTEREST_ACCOUNT, makeTradeFactKey } from "../../facts/kinds/trade.js";
+import { isOwnersSaleKey } from "../../facts/kinds/trade.js";
 import { atLeast, sum } from "../../money.js";
 import { figureBasis, figureDisposalBasis } from "./basis.js";
 import { disposedOfPart } from "./disposal.js";
 import type { PassThroughEntity } from "./items.js";
 import { BASIS_ROUNDING, figurePartnerBasis, partnerDebtsOf } from "./partnerBasis.js";
+
+/* The price of the recorded sale has the partner's share of the debts in it. */
+export const priceCountsDebts = ({ holding }: PassThroughEntity): boolean =>
+  holding?.priceLeavesOutDebts !== true &&
+  (holding?.dispositionSaleKeys ?? []).some(isOwnersSaleKey);
 
 /* The worksheet's basis at the sale, as this sale's price has it. */
 interface BasisAtSale {
@@ -32,8 +38,6 @@ interface BasisAtSale {
   debts: number;
   countsDebts: boolean;
 }
-
-const OWNERS_SALE = makeTradeFactKey(K1_INTEREST_ACCOUNT, "");
 
 /*
  * A partner's is line 18, with the share of the debts at the sale in it (line 3a;
@@ -55,8 +59,7 @@ function basisAtSale(entity: PassThroughEntity): BasisAtSale | undefined {
   const worksheet = figurePartnerBasis(entity);
   if (worksheet.kind !== "figured") return undefined;
   const { line18, line3a } = worksheet.figures.lines;
-  const keys = entity.holding?.dispositionSaleKeys ?? [];
-  const countsDebts = keys.some((key) => key.startsWith(OWNERS_SALE));
+  const countsDebts = priceCountsDebts(entity);
   return { basis: countsDebts ? line18 : line18 - line3a, debts: line3a, countsDebts };
 }
 
@@ -76,6 +79,8 @@ export interface SaleBasisDifference extends BasisAtSale {
    * with them in it.
    */
   startWithDebts?: number;
+  /* The basis is right for a price without the debts, and nobody has said if the owner's price has them. */
+  priceUnclear?: boolean;
 }
 
 /*
@@ -84,15 +89,20 @@ export interface SaleBasisDifference extends BasisAtSale {
  * right, and the higher one would hide a gain or allow a loss.
  */
 export function saleBasisDifference(entity: PassThroughEntity): SaleBasisDifference | undefined {
-  const { holding, dispositionSaleBasis: sale } = entity;
-  if (sale === undefined || !isSold(entity)) return undefined;
+  const { holding, dispositionSaleBases: bases } = entity;
+  if (bases === undefined || !isSold(entity)) return undefined;
+  const sale = sum(...bases);
   const worksheet = basisAtSale(entity);
   if (worksheet === undefined || agree(sale, atLeast(0, worksheet.basis))) return undefined;
   const start = partnerDebtsOf(entity)?.start ?? 0;
   const leftOut = start > 0 && agree(sale, worksheet.basis + start);
+  const { basis, debts, countsDebts } = worksheet;
+  const priceUnclear =
+    countsDebts && debts > 0 && !leftOut && holding?.priceLeavesOutDebts === undefined;
   return {
     ...worksheet,
     sale,
+    ...(priceUnclear && agree(sale, atLeast(0, basis - debts)) && { priceUnclear }),
     ...(leftOut ? { startWithDebts: (holding?.partnershipBasisAtStart ?? 0) + start } : {}),
   };
 }
@@ -104,6 +114,10 @@ export function saleBasisDifference(entity: PassThroughEntity): SaleBasisDiffere
 export function saleBasisGap(entity: PassThroughEntity): string | undefined {
   if (entity.holding?.disposedOfEntirely !== true) return undefined;
   const { basis, debts } = basisAtSale(entity) ?? { basis: 0, debts: 0 };
+  const keys = entity.holding.dispositionSaleKeys ?? [];
+  if (debts > 0 && keys.some(isOwnersSaleKey) && !keys.every(isOwnersSaleKey)) {
+    return `a part of the interest was sold through a broker and a part without one. The broker's price leaves out your share of the partnership's debts, $${debts} in all (item K1), the other price has it, and nothing says how much of it goes with each part.`;
+  }
   if (basis >= -BASIS_ROUNDING || saleBasisDifference(entity)?.startWithDebts !== undefined) {
     return undefined;
   }

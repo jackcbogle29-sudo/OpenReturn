@@ -12,13 +12,13 @@ import { prorateDollars, roundDollars, sum } from "../../money.js";
 import { overallOf, type PassiveActivity } from "../8582/activities.js";
 import { shareLosses } from "../8582/allocation.js";
 import { withAmount } from "./basis.js";
+import { saleGainOf } from "./disposal.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { isLossOrDeduction, isPortfolio, TRUST_OWN_DEDUCTIONS } from "./itemTypes.js";
 import type { EntityItems, LimitContext, LimitStage, StageOutcome } from "./limits.js";
 import {
   noSpecialAllowance,
   released,
-  saleGainOf,
   sortPassiveK1,
   type PassiveK1Activity,
   type SortedPassiveK1,
@@ -135,6 +135,13 @@ function onForm8582(activities: PassiveK1Activity[], context: LimitContext): Dec
 
 const combined = (rows: ReadonlyArray<PassiveActivity>) => sum(...rows.map(overallOf));
 
+export const PART_SOLD_AT_A_LOSS_GAP =
+  "a part of the stock was sold at a loss, and that is a loss of the corporation's passive activity (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01). Form 8582 holds back some of the activity's losses, and the part of this one would come off Form 8949, which is not modeled.";
+
+/* The loss on the sale of all of an interest is never on a row that is limited (passiveActivity.ts isReleased). */
+export const hasSaleLoss = ({ rows }: Pick<PassiveK1Activity, "rows">) =>
+  rows.some((row) => (row.saleGain ?? 0) < 0);
+
 /* Parts VII and VIII for a loss on line 3 with no special allowance. */
 function limitedBy(
   parts: { part4: PassiveActivity[]; part5: PassiveActivity[] },
@@ -143,7 +150,10 @@ function limitedBy(
   const { part8 } = shareLosses(parts, line3, 0);
   return (activity) => {
     const row = part8.find((entry) => entry.factKey === activity.rows[0].factKey);
-    return row ? allowedParts(activity, row.unallowed) : allowedInFull(activity);
+    if (row === undefined) return allowedInFull(activity);
+    return hasSaleLoss(activity) && row.unallowed > 0
+      ? unsupportedFor(activity.entity, [], PART_SOLD_AT_A_LOSS_GAP)
+      : allowedParts(activity, row.unallowed);
   };
 }
 
@@ -179,7 +189,7 @@ type Pool = { decide: Decide } | { gap: string };
 function inOwnPool(members: ReadonlyArray<SortedEntity>): Pool {
   const activities = members.flatMap((member) => member.activities);
   const rows = activities.flatMap((activity) => activity.rows);
-  const sales = members.map(({ entity }) => saleGainOf(entity));
+  const sales = members.map(({ entity }) => saleGainOf(entity.holding));
   const overall = combined(rows) + sum(...sales);
   const sold = members.every(({ entity }) => entity.holding?.disposedOfEntirely === true);
   if (overall < 0 && sold) {

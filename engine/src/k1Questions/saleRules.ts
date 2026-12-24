@@ -4,11 +4,12 @@
  * (federal/passThrough/openFacts.ts, disposal.ts).
  */
 
+import { isOwnersSaleKey } from "../facts/index.js";
 import { disposedOfAllStock, disposedOfPart } from "../federal/passThrough/disposal.js";
 import { endsInLiquidation, partnerDebtsOf } from "../federal/passThrough/partnerBasis.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
-import { atLeast, formatDollars, roundDollars } from "../money.js";
+import { atLeast, formatDollars, roundDollars, sum } from "../money.js";
 import {
   isPartner,
   isShareholder,
@@ -88,9 +89,24 @@ function debtsAtTheStart({ entity, holding }: K1Case): string {
   return `The sale is recorded with a tax basis of $${formatDollars(sale)}. Your basis on January 1 with this year's K-1 gives another amount, and the difference is your share of the partnership's debts on January 1, $${formatDollars(startWithDebts - start)} by item K1. Does the $${formatDollars(start)} that you gave for January 1 have those debts in it? If it leaves them out, as a sales schedule does, your basis that day was $${formatDollars(startWithDebts)}, and the sale is right. ${itHasThem}`;
 }
 
+/*
+ * The debts alone explain the difference, and the price decides: a basis without them
+ * is right next to a price without them, also when the partnership had paid them back
+ * before the sale and the K-1 prints the 0 that was left.
+ */
+function debtsInThePrice({ entity }: K1Case): string {
+  const { sale = 0, basis = 0, debts = 0 } = saleBasisDifference(entity) ?? {};
+  const price = formatDollars(sum(entity.dispositionSaleGain, sale));
+  return `The sale is recorded with a price of $${price} and a tax basis of $${formatDollars(sale)}. That basis leaves out your $${formatDollars(debts)} share of the partnership's debts (item K1). Does the $${price} have that share in it? If it is only the money that you got, or if the debts were paid back before the sale, the answer is no, and the sale is right as it is. If it has the debts in it, the tax basis must have them too: $${formatDollars(basis)}.`;
+}
+
 function basesDiffer({ entity }: K1Case): boolean {
   const difference = saleBasisDifference(entity);
-  return difference !== undefined && difference.startWithDebts === undefined;
+  return (
+    difference !== undefined &&
+    difference.startWithDebts === undefined &&
+    difference.priceUnclear !== true
+  );
 }
 
 function whichBasis({ entity }: K1Case): string {
@@ -101,6 +117,43 @@ function whichBasis({ entity }: K1Case): string {
     : ` That is without ${share}, because the broker's price leaves it out.`;
   const start = disposedOfPart(entity) ? "the basis of those shares" : "your basis";
   return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but ${start} on January 1 with this year's K-1 gives $${formatDollars(atLeast(0, basis))}.${debts > 0 ? withDebts : ""} Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
+}
+
+const possibleSales = ({ entity }: K1Case) => entity.possibleSales ?? [];
+
+/*
+ * A recorded sale may be this interest's (brokerSales.ts), and no other question asks
+ * how the interest was sold.
+ */
+function saleUnplaced(k1: K1Case): boolean {
+  const { entity, holding } = k1;
+  const askedOfSale =
+    saleUnknown(k1) ||
+    (holding.disposedOfEntirely === undefined && mayHaveEnded(k1)) ||
+    (disposedOfPart(entity) && holding.partialDisposal === undefined);
+  return !askedOfSale && possibleSales(k1).length > 0;
+}
+
+/* A day with many sales: enough of them to know the statement by. */
+const NAMED_SALES = 3;
+
+/* The two seldom have the same amounts, so the question says why. */
+function whichSale(k1: K1Case): string {
+  const sales = possibleSales(k1);
+  const named = sales
+    .slice(0, NAMED_SALES)
+    .map(
+      ({ description, dateSold, proceeds }) =>
+        `"${description}", sold ${dateSold} for $${formatDollars(proceeds)}`,
+    );
+  const more = sales.length - named.length;
+  const all = [...named, ...(more > 0 ? [`${more} more`] : [])].join("; ");
+  const which = sales.length > 1 ? "one of these" : "this";
+  const interest = `your interest in ${k1.entity.name}`;
+  const recorded = `The return has a sale from a Form 1099-B that may be of ${interest}: ${all}.`;
+  return k1.holding.dispositionSaleKeys?.some(isOwnersSaleKey) === true
+    ? `${recorded} You also told me about a sale of it yourself. Is ${which} that same sale? The amounts can differ, because a broker can split a sale${isPartner(k1) ? " and leaves out the partnership's debts" : ""}. Or did you sell one part through the broker and another part without one? Or is it something else that you sold?`
+    : `${recorded} Is ${which} a sale of it? If so, did you sell all of the interest or a part, and what was your tax basis in what you sold on that day? A broker shows what you paid, and your tax basis changes each year.`;
 }
 
 /* Asked first: an interest that ended without a sale can be more than the return takes. */
@@ -132,10 +185,18 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
     { always: true },
   ),
   ofHolding(["gainOnDisposition", "dispositionSaleKeys"], saleUnknown, aboutTheSale),
+  ofHolding(["unrelatedSaleKeys"], saleUnplaced, whichSale, {
+    saleKeys: (k1) => possibleSales(k1).map(({ key }) => key),
+  }),
   ofHolding(
-    ["partnershipBasisAtStart", "dispositionSaleKeys"],
+    ["dispositionSaleKeys", "partnershipBasisAtStart"],
     (k1) => saleBasisDifference(k1.entity)?.startWithDebts !== undefined,
     debtsAtTheStart,
+  ),
+  ofHolding(
+    ["priceLeavesOutDebts"],
+    (k1) => saleBasisDifference(k1.entity)?.priceUnclear === true,
+    debtsInThePrice,
   ),
   ofHolding(["dispositionSaleKeys"], basesDiffer, whichBasis),
   /* A part of the stock is gone, and nothing says that it was sold: a gain that nobody records is on no line. */

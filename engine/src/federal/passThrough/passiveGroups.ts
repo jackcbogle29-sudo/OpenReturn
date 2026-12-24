@@ -64,7 +64,8 @@ const FORMER_PASSIVE_GAP =
  * The carried passive loss of each activity. With one passive activity the
  * holding's amount is its own; with more, or with none that has an amount this
  * year, last year's Form 8582 says whose it is, and the holding splits the
- * amount (passiveByItem). Waiting while the split is missing or does not add up.
+ * amount (passiveByItem). Waiting while the split is missing or does not add up; a
+ * publicly traded partnership is not on that form and needs none.
  */
 function carriedByActivity(
   entity: PassThroughEntity,
@@ -76,6 +77,10 @@ function carriedByActivity(
   if (split === undefined && passiveTypes.length === 1) return new Map([[passiveTypes[0], total]]);
   const formerPassive = passiveTypes.length === 0 && businessIsPassive(entity.holding) === false;
   if (split === undefined && formerPassive) return unsupportedFor(entity, [], FORMER_PASSIVE_GAP);
+  // A publicly traded partnership's activities are one pool: whose loss it is changes no line.
+  if (split === undefined && isPubliclyTraded(entity)) {
+    return new Map([[passiveTypes[0] ?? K1_ACTIVITIES[0].type, total]]);
+  }
   if (split === undefined || roundDollars(sum(...Object.values(split))) !== total) {
     return { kind: "waiting", factKeys: [entity.holdingKey] };
   }

@@ -7,12 +7,14 @@
 import { businessIsPassive, type K1CarriedPassiveLosses } from "../facts/kinds/k1Holding.js";
 import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
+import { saleGainOf } from "../federal/passThrough/disposal.js";
 import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { carriedInterestInformation } from "../federal/passThrough/openFacts.js";
 import { hasCapitalGain } from "../federal/passThrough/otherFormIncome.js";
 import {
   activeParticipationAsked,
-  isGainOfUnknownActivity,
+  isSaleOfUnknownActivity,
+  isUnplacedOnForm8582,
   soldActivityType,
 } from "../federal/passThrough/passiveActivity.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
@@ -21,6 +23,7 @@ import {
   entityWord,
   has,
   hasActivity,
+  holdingKeyOf,
   isPartner,
   isTrust,
   ofHolding,
@@ -90,13 +93,24 @@ const credits = (k1: K1Case) =>
 const isLimitedPartner = ({ entity: { k1 } }: K1Case) =>
   k1.form === "1065" && k1.partnerType === "limited";
 
-/* The gain on the sale decides something, and no K-1 box says what it is from (passiveActivity.ts). */
-const gainUnplaced = ({ entity, limits }: K1Case) =>
-  limits.passiveLosses === true && isGainOfUnknownActivity(entity, entity.items);
+/*
+ * The gain or loss on the sale decides something, and no K-1 box says what it is from
+ * (passiveActivity.ts): a passive loss on Form 8582, or on FTB 3801 alone, or what Form
+ * 8960 taxes of it.
+ */
+const SALE_FORMS = ["form-8960", "form-3801"];
+const saleUnplaced = (k1: K1Case) => {
+  const { entity, limits } = k1;
+  const onForm8582 = limits.passiveLosses === true && isUnplacedOnForm8582(entity, entity.items);
+  return (
+    onForm8582 ||
+    (isSaleOfUnknownActivity(entity, entity.items) && k1.formWaits(SALE_FORMS, holdingKeyOf(k1)))
+  );
+};
 
-/* An amount from one of these activities this year, or the gain that the owner gives one of them. */
+/* An amount from one of these activities this year, or the sale that the owner gives one of them. */
 const hasResult = (k1: K1Case, ...types: ReadonlyArray<ItemType>) => {
-  const sold = gainUnplaced(k1) ? soldActivityType(k1.entity) : undefined;
+  const sold = saleUnplaced(k1) ? soldActivityType(k1.entity) : undefined;
   return hasActivity(k1, ...types) || (sold !== undefined && types.includes(sold));
 };
 
@@ -155,10 +169,9 @@ const LOW_INCOME_HOUSING_LINE = "4d";
 function hasNetIncome(k1: K1Case, type: ItemType, carried: ActivityLoss): boolean {
   if (!hasResult(k1, type)) return false;
   const items = k1.entity.items.filter((item) => activityTypeOf(item) === type);
-  const { carriedLosses, disposedOfEntirely, gainOnDisposition } = k1.holding;
+  const { carriedLosses } = k1.holding;
   const loss = carriedLosses?.passiveByItem?.[carried] ?? carriedLosses?.passive ?? 0;
-  const gain = disposedOfEntirely === true ? (gainOnDisposition ?? 0) : 0;
-  return sum(gain, ...items.map(({ amount }) => amount)) > loss;
+  return sum(saleGainOf(k1.holding), ...items.map(({ amount }) => amount)) > loss;
 }
 
 type ActivityLoss = keyof K1CarriedPassiveLosses;
@@ -214,9 +227,9 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
   ),
   ofHolding(
     ["soldActivity"],
-    (k1) => gainUnplaced(k1) && k1.holding.soldActivity === undefined,
+    (k1) => saleUnplaced(k1) && k1.holding.soldActivity === undefined,
     (k1) =>
-      `You sold this interest at a gain, and the K-1 shows no business or rental income for 2025. What did ${entityWord(k1)} do: run a business, rent out real estate, rent out something else, or only hold investments such as stocks, bonds or loans? It decides whether the gain lets you deduct other losses that are held back.`,
+      `You sold ${k1.holding.disposedOfEntirely === true ? "this interest" : "a part of this stock"} at a ${saleGainOf(k1.holding) < 0 ? "loss" : "gain"}, and the K-1 shows no business or rental income for 2025. What did ${entityWord(k1)} do: run a business, rent out real estate, rent out something else, or only hold investments such as stocks, bonds or loans? It decides how the sale counts next to losses that are held back, and next to the 3.8% tax on investment income.`,
   ),
   ofHolding(
     ["materiallyParticipated"],

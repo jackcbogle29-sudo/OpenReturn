@@ -31,6 +31,7 @@ import { roundDollars } from "../../money.js";
 import type { PassiveActivity, PassiveK1Activities } from "../8582/activities.js";
 import type { PassiveRentals } from "../8582/rentalRows.js";
 import { activityTypeOf } from "./activityType.js";
+import { saleGainOf } from "./disposal.js";
 import { entityTitle, type PassThroughEntity, type PassThroughItem } from "./items.js";
 import { RENTAL_TYPES } from "./itemTypes.js";
 import {
@@ -41,7 +42,7 @@ import {
   type StoppedOutcome,
 } from "./limits.js";
 import {
-  isGainOfUnknownActivity,
+  isUnplacedOnForm8582,
   soldActivityType,
   sortPassiveK1,
   type SortedPassiveK1,
@@ -70,14 +71,14 @@ function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boo
   return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
 }
 
-/* A K-1 that may add a passive activity: such an item, a carried passive loss, or the gain on a sale that the owner gives an activity. */
+/* A K-1 that may add a passive activity: such an item, a carried passive loss, or a sale that the owner gives an activity. */
 export const mayBePassive = (entity: PassThroughEntity) =>
   carriedPassive(entity) ||
   entity.items.some((item) => mayBePassiveItem(entity, item)) ||
   saleMayBePassive(entity);
 
 function saleMayBePassive(entity: PassThroughEntity): boolean {
-  if (!isGainOfUnknownActivity(entity, entity.items)) return false;
+  if (!isUnplacedOnForm8582(entity, entity.items)) return false;
   const type = soldActivityType(entity);
   return (
     type !== undefined &&
@@ -85,13 +86,21 @@ function saleMayBePassive(entity: PassThroughEntity): boolean {
   );
 }
 
+/* A part of the stock sold at a loss, which is or may be a passive activity's. */
+const partMayBePassiveLoss = (entity: PassThroughEntity) =>
+  entity.holding?.disposedOfEntirely !== true &&
+  saleGainOf(entity.holding) < 0 &&
+  (mayBePassive(entity) ||
+    (isUnplacedOnForm8582(entity, entity.items) && entity.holding?.soldActivity === undefined));
+
 /*
  * A K-1 with a passive loss or deduction, or one that may be: for one that is
  * not a publicly traded partnership, Form 8582 must file for it (who-must-file::b01).
  */
 export const withPassiveDeductions = (entity: PassThroughEntity) =>
   carriedPassive(entity) ||
-  entity.items.some((item) => mayBePassiveItem(entity, item) && (item.amount ?? 0) < 0);
+  entity.items.some((item) => mayBePassiveItem(entity, item) && (item.amount ?? 0) < 0) ||
+  partMayBePassiveLoss(entity);
 
 const TRUST_GAP = (entity: PassThroughEntity) =>
   `${entityTitle(entity)}: a loss in boxes 6 to 8, or a passive loss carried from an earlier year, may be passive, and Form 8582 does not take a beneficiary's in the engine.`;

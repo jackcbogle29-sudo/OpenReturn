@@ -45,9 +45,15 @@ const HOLDING_KEY = makeK1HoldingFactKey("birch");
 
 /*
  * Basis 19,000 on January 1 and 1,000 of box 1: 20,000 at the sale, sold for 30,000.
- * California counts 8,000 more of income this year.
+ * California counts 8,000 more of income this year. `debts`: the partner's share of the
+ * debts in the basis of January 1; the K-1 prints the 0 that is left after the sale.
  */
-function sell(account: string, trade: Partial<TradeFactValue>, californiaBasis?: number) {
+function sell(
+  account: string,
+  trade: Partial<TradeFactValue>,
+  californiaBasis?: number,
+  debts = 0,
+) {
   const saleKey = makeTradeFactKey(account, "birch-1");
   return [
     fact(K1_CATEGORY, K1_KEY, {
@@ -57,13 +63,17 @@ function sell(account: string, trade: Partial<TradeFactValue>, californiaBasis?:
       partnerType: "limited",
       finalK1: true,
       boxes: [{ box: "1", amount: 1000 }],
+      ...(debts > 0 && {
+        liabilitiesAtStart: { nonrecourse: debts },
+        liabilitiesAtEnd: { nonrecourse: 0 },
+      }),
     }),
     fact(K1_CATEGORY, HOLDING_KEY, {
       owner: "taxpayer",
       materiallyParticipated: false,
       netIncomeSource: "none",
       allInvestmentAtRisk: true,
-      partnershipBasisAtStart: 19000,
+      partnershipBasisAtStart: 19000 + debts,
       disposedOfEntirely: true,
       gainOnDisposition: 10000,
       dispositionSaleKeys: [saleKey],
@@ -138,6 +148,21 @@ describe("the California basis of an interest sold", () => {
     const question = run.questions.find(({ factKey }) => factKey === OWN_KEY);
     // 20,000 and this year's 8,000.
     expect(question?.question).toMatch(/\$20,000.*\$28,000/);
+  });
+
+  it("is asked for with the partnership's debts in it, or without them, as the price is", () => {
+    const questionOf = (account: string, trade: Partial<TradeFactValue>) =>
+      evaluate(sell(account, trade, undefined, 10000)).questions.find(
+        ({ factKey }) => factKey === californiaBasisKeyOf(makeTradeFactKey(account, "birch-1")),
+      )?.question;
+    const withDebts = { proceeds: 40000, costBasis: 30000 };
+    expect(questionOf(K1_INTEREST_ACCOUNT, withDebts)).toMatch(
+      /Give it with your \$10,000 share of .* in it.* The federal basis is \$30,000\. .*\$38,000/,
+    );
+    // The broker's price is the 30,000 of money.
+    expect(questionOf("harbor-brokerage", {})).toMatch(
+      /Give it without your \$10,000 share of .* The federal basis is \$20,000\. .*\$28,000/,
+    );
   });
 
   it("gives California's own gain", () => {
