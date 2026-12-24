@@ -61,12 +61,6 @@ const RETURN_ANSWERS: Array<[RegExp, string]> = [
   ],
   [/shares|quantity/i, "The 1099-B does not show the number of shares, and I do not know it."],
   [/\bhsa\b|health savings/i, "We have no HSA."],
-  [
-    /estimated tax|extension|overpayment/i,
-    "We paid no estimated tax, applied no 2024 overpayment and paid nothing with an extension, federal or California. We paid no other state tax in 2025.",
-  ],
-  [/capital loss|carr(y|ied)/i, "No capital loss carried over from last year."],
-  [/vision|visual|blind/i, "Neither of us is visually impaired."],
   [/last year's|prior.year|2024/i, "I do not have last year's return at hand."],
   [/deduction|itemiz|mortgage|charit|medical/i, "I will do deductions in the Deductions tab."],
 ];
