@@ -19,16 +19,16 @@ const FORM_4835 = "irs-4835-inst-2025::sec::face-part-i";
 
 export const expected: FamilyExpected = {
   /*
-   * Form 1040; Schedule 1 (the gambling win, and what Schedule E carries);
-   * Schedule E (three royalty properties, the grass rent on a second page 1, and
-   * the net of Form 4835 on line 40); Form 4835 (the crop share). No Schedule B:
-   * interest of $1,500 or less. No Form 8582: no activity has a loss. No Form 4562:
-   * depletion is not on it, and nothing was placed in service in 2025. No Form
-   * 8995: a royalty is no business, and by their answers neither is the land they
-   * let. No Form 8960: the income is under $250,000. No Form 6251: the minimum tax, 9,512, is
-   * under the regular one. No Form 2210: a quarter of 90% of the tax is 4,744, and
-   * each quarter had 2,812 of withholding and a payment of 2,000. No state return:
-   * Texas has no income tax.
+   * Form 1040; Schedule 1 (the gambling win, and what Schedule E carries); Schedule
+   * E (three royalty properties, the grass rent on a second page 1, and the net of
+   * Form 4835 on line 40); Form 4835 (the crop share). No Schedule B: interest of
+   * $1,500 or less. No Form 8582: no activity has a loss. No Form 4562: depletion is
+   * not on it, and nothing was placed in service in 2025. No Form 8995: a royalty is
+   * no business, and by their answers neither is the land they let. No Form 8960:
+   * the income is under $250,000. No Form 6251: the minimum tax, 9,512, is under the
+   * regular one. No Form 2210: a quarter of 90% of the tax is 4,744, and each
+   * quarter had 2,812 of withholding and a payment of 2,000. No state return: Texas
+   * has no income tax.
    */
   files: ["form-1040", "schedule-1", "schedule-e", "form-4835"],
   lines: {
@@ -45,7 +45,10 @@ export const expected: FamilyExpected = {
       902,
       { cite: "irs-1040-inst-2025::sec::line-2b::b01", work: "902.17, one Form 1099-INT" },
     ],
-    /* Line 5a stays blank: "If your payments are fully taxable, ... don't make an entry on line 5a". */
+    /*
+     * Fully taxable, so line 5a stays blank: "enter the total pension or annuity payments ... on line
+     * 5b; don't make an entry on line 5a". The app fills it, as for oldacre.
+     */
     "form-1040.line.5b": [
       37_680,
       {

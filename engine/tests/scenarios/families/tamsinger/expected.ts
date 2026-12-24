@@ -23,8 +23,9 @@ export const expected: FamilyExpected = {
    * (the futures); Form 6252 (the year's payments for the land). No Form 8949:
    * neither sale is reported on it. No Schedule C: a trader's futures are gains and
    * losses. No Schedule A: he takes the standard deduction, so what he lost at the
-   * slots counts for nothing. No Form 2210: he owes less than $1,000. No state
-   * return: Nevada has no income tax.
+   * slots counts for nothing. No Form 2210: he owes less than $1,000. No Form 6251:
+   * with the old loss added back his income is 43,637, under the exemption of
+   * 88,100. No state return: Nevada has no income tax.
    *
    * Two papers go with this return, and the engine names neither. "Attach a Form 172
    * for each NOL to your Form 1040 or Form 1041 if it applies"
