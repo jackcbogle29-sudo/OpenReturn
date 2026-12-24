@@ -19,15 +19,17 @@ import {
   CA_PAYMENT_KEYS,
   CAPITAL_LOSS_CARRYOVER_KEYS,
   ESTIMATED_TAX_KEYS,
+  getEstimatedTaxPaymentFacts,
   isDependentFactKey,
+  isDollars,
   isEstimatedTaxPaymentFactKey,
-  makeEstimatedTaxPaymentFactKey,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
   type PriorYearForm540FactValue,
   type PriorYearScheduleDFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
+import { countsTwice, TOTAL_KEY } from "./estimatedTaxFacts";
 
 /* False: no one is claimed. Cade's own fact, as deductions.life.<id> is: a person claimed has a dependent.<id>. */
 export const DEPENDENTS_CLAIMED_KEY = "dependents.claimed";
@@ -66,12 +68,10 @@ const joint = (on: Return) => {
 };
 
 /* A value of another shape ("5,000", -5000, "yes") reads as none on the forms, so it is no answer. */
-const isAmount = (value: unknown): value is number => typeof value === "number" && value >= 0;
-
 const amount = (key: string, asked: Question["asked"]): Question => ({
   key,
   asked,
-  answered: ({ facts }) => isAmount(facts.get(key)?.value),
+  answered: ({ facts }) => isDollars(facts.get(key)?.value),
 });
 const yesOrNo = (key: string, asked: Question["asked"]): Question => ({
   key,
@@ -114,7 +114,7 @@ const carried = (
   asked,
   answered: (on) => {
     const stated = on.facts.get(key);
-    if (!stated || !isAmount(stated.value)) return sameFilers(on, form) && settles(on);
+    if (!stated || !isDollars(stated.value)) return sameFilers(on, form) && settles(on);
     const pages = [...on.lastYear.facts.values()];
     const newest = pages.every(({ createdAt }) => stated.createdAt >= createdAt);
     return stated.value > 0 || newest || !on.lastYear.carriedOver.has(key);
@@ -132,13 +132,6 @@ function lossCarryoverKnown({ lastYear: { facts } }: Return): boolean {
 }
 
 const LOSS_KEYS = Object.values(CAPITAL_LOSS_CARRYOVER_KEYS);
-const PAYMENT_TOTALS: string[] = [
-  ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied,
-  ESTIMATED_TAX_KEYS.extensionPayment,
-  CA_PAYMENT_KEYS.estimatedTax,
-  CA_PAYMENT_KEYS.priorYearOverpaymentApplied,
-  CA_PAYMENT_KEYS.extensionPayment,
-];
 
 const QUESTIONS: readonly Question[] = [
   ...LOSS_KEYS.map((key) =>
@@ -153,10 +146,15 @@ const QUESTIONS: readonly Question[] = [
       on.facts.get(DEPENDENTS_CLAIMED_KEY)?.value === false || someKey(on, isDependentFactKey),
   },
   {
-    /* Any payment answers it; one no form can read is pending under its own key. */
-    key: makeEstimatedTaxPaymentFactKey("total"),
+    /*
+     * Any payment answers it; one no form can read is pending under its own key.
+     * A total saved beside the payments in it, before record-tax-facts refused that, does not.
+     */
+    key: TOTAL_KEY,
     asked: federal,
-    answered: (on) => someKey(on, isEstimatedTaxPaymentFactKey),
+    answered: (on) =>
+      someKey(on, isEstimatedTaxPaymentFactKey) &&
+      !countsTwice(getEstimatedTaxPaymentFacts(on.scenario.facts).map(({ key }) => key)),
   },
   carried(ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied, federal, PRIOR_YEAR_RETURN_KEYS.form1040),
   amount(ESTIMATED_TAX_KEYS.extensionPayment, federal),
@@ -170,11 +168,8 @@ export const EVERY_RETURN_KEYS = QUESTIONS.map(({ key }) => key);
 /* Why record-tax-facts does not take a value that is no answer. The payments have theirs in estimatedTaxFacts.ts. */
 export function answerRefusal({ key, value }: { key: string; value?: unknown }) {
   const refuse = (holds: string) => `"${key}" holds ${holds}. Got ${JSON.stringify(value)}.`;
-  if (LOSS_KEYS.some((loss) => loss === key) && !isAmount(value)) {
+  if (LOSS_KEYS.some((loss) => loss === key) && !isDollars(value)) {
     return refuse("the loss carried over as a positive number in dollars, 0 for none");
-  }
-  if (PAYMENT_TOTALS.includes(key) && !isAmount(value)) {
-    return refuse("one total, a number in dollars, 0 for none");
   }
   if (Object.values<string>(BLINDNESS_KEYS).includes(key) && typeof value !== "boolean") {
     return refuse("true or false");

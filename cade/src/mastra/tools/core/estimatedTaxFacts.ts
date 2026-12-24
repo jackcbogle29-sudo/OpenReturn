@@ -56,7 +56,11 @@ export function paymentRefusal({ key, value }: StatedFact): string | undefined {
 }
 
 /* The slug of the one payment that stands for all of them, when the user knows only the year's total. */
-const TOTAL_KEY = makeEstimatedTaxPaymentFactKey("total");
+export const TOTAL_KEY = makeEstimatedTaxPaymentFactKey("total");
+
+/* The year's total beside a payment in it: the forms would add the two. */
+export const countsTwice = (paid: readonly string[]): boolean =>
+  paid.length > 1 && paid.includes(TOTAL_KEY);
 
 const inWords = ({ amount, date }: EstimatedTaxPaymentFactValue) =>
   `$${amount}${date === undefined ? "" : ` on ${date}`}`;
@@ -93,13 +97,14 @@ export function paymentConflicts(
     return `"${key}" already holds a payment of ${inWords(before)}. The same payment needs no second call. To correct it or add its day, call again with this key and corrects: true. Another payment, such as the spouse's, gets a key of its own.`;
   });
   const counted = [...new Map([...held, ...given])].filter(([, payment]) => payment?.amount);
-  const keys = counted.map(([key]) => key).join(", ");
+  const paid = counted.map(([key]) => key);
+  const keys = paid.join(", ");
   if (given.get(TOTAL_KEY)?.amount === 0 && !held.get(TOTAL_KEY)?.amount && counted.length > 0) {
     conflicts.push(
       `"${TOTAL_KEY}" is 0, no payment in the year, but these count: ${keys}. If the user paid them, leave out the total. If not, record 0 under each of those keys instead.`,
     );
   }
-  if (counted.length > 1 && counted.some(([key]) => key === TOTAL_KEY)) {
+  if (countsTwice(paid)) {
     conflicts.push(
       `"${TOTAL_KEY}" is the year's total, so these would count twice: ${keys}. Keep the total or the payments in it: record 0 under each key to leave out, in the same call or one before it. A total that leaves some of them out, such as one spouse's, is one payment: give it another slug.`,
     );
