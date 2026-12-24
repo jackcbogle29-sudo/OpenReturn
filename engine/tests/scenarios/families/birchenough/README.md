@@ -16,7 +16,9 @@ A single mother in Fresno who stocks shelves on weekday mornings and works the g
 
 ## Lines not confirmed outside the engine
 
-None listed.
+- `form-540.line.40_child_dependent_care_credit`
+- `form-540.line.46_renters_credit`
+- `form-540.line.47_total_credits`
 
 ## Lines the engine gets wrong
 

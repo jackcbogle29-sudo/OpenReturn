@@ -122,13 +122,12 @@ export const expected: FamilyExpected = {
         work: "Form 1040 line 11a: no tax-exempt interest, no Social Security",
       },
     ],
-    "form-8962.0.line.2b_dependents_modified_agi": [
-      0,
-      { cite: `${FORM_8962_INSTRUCTIONS}line-2b::b01`, work: "Wren has no income" },
-    ],
     "form-8962.0.line.3_household_income": [
       31_600,
-      { cite: `${FORM_8962}i::b01`, work: "31,600 + 0" },
+      {
+        cite: `${FORM_8962_INSTRUCTIONS}line-2b-2::b01`,
+        work: "line 2a alone: line 2b is only for a dependent who has to file a return, and Wren has no income",
+      },
     ],
     "form-8962.0.line.4_federal_poverty_line": [
       20_440,
