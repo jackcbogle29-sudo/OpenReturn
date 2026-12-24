@@ -175,7 +175,9 @@ export const recordRental = createTool({
     allInvestmentAtRisk: z.boolean().optional().describe("All of the investment is at risk"),
     priorYearUnallowedLoss: amount
       .optional()
-      .describe("Losses not allowed in earlier years (last year's Form 8582); 0 if none"),
+      .describe(
+        "Losses not allowed in earlier years (last year's Form 8582); 0 if none. Never the losses of someone who left them the property, unless that was a spouse",
+      ),
     priorYearHomeOperatingCarryover: amount
       .optional()
       .describe(

@@ -1,6 +1,6 @@
 /* The basis of a property owned with a spouse who has died, on the publications' own examples and by hand. */
 
-import { readBusinessPropertySaleFacts } from "@openreturn/engine/facts";
+import { INHERITED, readBusinessPropertySaleFacts } from "@openreturn/engine/facts";
 import { describe, expect, it } from "vitest";
 import type { RealEstateSaleInput } from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
 import { realEstateSaleRecord } from "../../../../src/mastra/tools/entities/recordRealEstateSale";
@@ -120,25 +120,36 @@ describe("what came before the death and what came after it", () => {
   });
 });
 
-/* usc-26-2025::sec::s469::g-2: the death takes away losses that last year's Form 8582 still shows. */
-describe("a rental with losses not allowed last year", () => {
-  const sellAfter = (diedOn: string, priorYearUnallowedLoss: number) => () =>
-    realEstateSaleRecord(
-      {
-        ...RENTAL,
-        ...LATE,
-        lateSpouse: { ...COMMUNITY, diedOn, landValueAtDeath: 20_000, depreciationAfterDeath: 0 },
-      },
-      [form(), rentalFact({ priorYearUnallowedLoss })],
-    );
+/* The engine decides with it what a death does to the losses of earlier years (rentals/lateOwner.ts). */
+describe("a rental's facts hold the day its owner died", () => {
+  const soldAs = (answers: Partial<RealEstateSaleInput>, carried = 60_000) => {
+    const facts = [form(), rentalFact({ priorYearUnallowedLoss: carried })];
+    const sale = realEstateSaleRecord({ ...RENTAL, ...answers }, facts);
+    return readBusinessPropertySaleFacts(after(sale, facts)).sales.map(({ value }) => value);
+  };
+  const lateSpouse = { ...COMMUNITY, landValueAtDeath: 20_000, depreciationAfterDeath: 0 };
+  const inherited = { howAcquired: "inherited", dateAcquired: undefined } as const;
 
-  it("a death in the year of the sale is for a CPA", () => {
-    expect(sellAfter("2025-02-01", 60_000)).toThrow(/notSupported "late_spouse_basis"/);
+  it("a late spouse, or whoever it is inherited from", () => {
+    const diedOn = "2025-02-01";
+    const owned = soldAs({ ...LATE, lateSpouse: { ...lateSpouse, diedOn } });
+    expect(owned.map(({ ownerDiedOn }) => ownerDiedOn)).toEqual([diedOn, diedOn]);
+    expect(soldAs({ ...inherited, dateAcquired: diedOn })).toMatchObject([
+      { dateAcquired: INHERITED, ownerDiedOn: diedOn },
+      { dateAcquired: INHERITED, ownerDiedOn: diedOn },
+    ]);
+    expect(soldAs({})[0]?.ownerDiedOn).toBeUndefined();
   });
 
-  it("no such losses, or an earlier death, which last year's form has, are figured", () => {
-    expect(sellAfter("2025-02-01", 0)().factKeys).toHaveLength(2);
-    expect(sellAfter("2024-12-31", 60_000)().factKeys).toHaveLength(2);
+  it("is asked for when it is inherited, whatever losses the rental says it carries", () => {
+    expect(() => soldAs(inherited)).toThrow(/needs: dateAcquired\./);
+    expect(() => soldAs(inherited, 0)).toThrow(/needs: dateAcquired\./);
+    expect(() => soldAs({ ...inherited, dateAcquired: "2025-05-15" })).toThrow(/after the sale/);
+  });
+
+  it("a death after the sale changes nothing, the losses included", () => {
+    const answers = { ...LATE, lateSpouse: { ...lateSpouse, diedOn: "2025-10-01" } };
+    expect(() => soldAs(answers)).toThrow(/pass ownedWithLateSpouse false/);
   });
 });
 

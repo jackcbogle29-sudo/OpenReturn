@@ -78,6 +78,8 @@ export interface PlacementAnswers {
   buildingDeduction?: (factKey: string) => number;
   /* The rentals' gains on property sold, in California amounts (rentalSales.ts). */
   form4797Activities?: Form4797Activities;
+  /* Why the losses a rental carries cannot be figured, by fact key: an owner died this year (federal/rentals/lateOwner.ts). */
+  lateOwnerGaps?: ReadonlyMap<string, string>;
 }
 
 export type PropertyOutcome =
@@ -273,6 +275,8 @@ export function californiaProperty(
   const { federalNet, adjustment, passive, carryover } = amounts;
   const californiaNet = federalNet + adjustment;
   const producesLoss = needsForm(property, passive, californiaNet, carryover);
+  const lateOwnerGap = carryover > 0 ? answers.lateOwnerGaps?.get(property.factKey) : undefined;
+  if (lateOwnerGap) return { kind: "gap", reason: lateOwnerGap, producesLoss };
   const view: RentalProperty = {
     ...property,
     value: { ...property.value, priorYearUnallowedLoss: carryover },

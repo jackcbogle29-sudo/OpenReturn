@@ -80,7 +80,9 @@ const isBusinessUse = (use: RealEstateSaleInput["use"]) => use === "rental" || u
 /* The answers that a sale the return figures needs; 0, false and an empty list are answers. */
 function figuredAnswers(input: RealEstateSaleInput): Figured {
   const { use, howAcquired, dateSold } = input;
-  const dateAcquired = howAcquired === "inherited" ? INHERITED : input.dateAcquired;
+  /* An inherited rental gives the date of death too, for its losses of earlier years (ownerDiedOn). */
+  const isDated = use !== "rental" || input.dateAcquired !== undefined;
+  const dateAcquired = howAcquired === "inherited" && isDated ? INHERITED : input.dateAcquired;
   const answers = { ...input, dateAcquired };
   const isPersonal = use === "main_home" || use === "personal";
   const wasRented = !isBusinessUse(use) && (input.depreciation ?? 0) > 0;
@@ -97,8 +99,10 @@ function figuredAnswers(input: RealEstateSaleInput): Figured {
     ...missingAboutLateSpouse(input),
   ];
   if (missing.length > 0) refuse(`The sale still needs: ${missing.join(", ")}.`);
-  if (dateAcquired !== INHERITED && dateAcquired !== undefined && dateAcquired > dateSold) {
-    refuse(`dateAcquired ${dateAcquired} is after the sale, ${dateSold}: ask for the right date.`);
+  if (input.dateAcquired !== undefined && input.dateAcquired > dateSold) {
+    refuse(
+      `dateAcquired ${input.dateAcquired} is after the sale, ${dateSold}: ask for the right date.`,
+    );
   }
   checkLateSpouse(input);
   return answers as Figured;
@@ -199,6 +203,9 @@ function businessPropertyRows(
     ...namedForms(input),
     ...restOfForm(input),
     ...propertyOnReturn(input),
+    /* Losses carried from earlier years end with an owner who died: the engine says when (rentals/lateOwner.ts). */
+    ownerDiedOn:
+      answers.howAcquired === "inherited" ? input.dateAcquired : answers.lateSpouse?.diedOn,
     partOfHome,
   };
   const building: BusinessPropertySaleFactValue = {

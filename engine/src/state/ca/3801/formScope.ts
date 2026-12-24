@@ -23,6 +23,7 @@ import {
 } from "../../../federal/passThrough/form8582Rows.js";
 import { passThroughEntitiesOnReturn } from "../../../federal/passThrough/items.js";
 import { limitContextOf } from "../../../federal/passThrough/receipts.js";
+import { lateOwnerGaps } from "../../../federal/rentals/lateOwner.js";
 import { booleanFact, spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { rentalColumnsOf } from "../../../federal/schedule-e/columns.js";
 import { filingStatusOf, type ResolverInputs } from "../../../resolverInputs.js";
@@ -164,6 +165,7 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
       carryoverKey: makeCaPassiveCarryoverKey,
       buildingDeduction: (factKey) => buildings.get(factKey)?.deduction ?? 0,
       form4797Activities: rentalGains,
+      lateOwnerGaps: lateOwnerGaps(inputs.facts),
     }),
   );
   const k1 = k1Scope(inputs, joint);

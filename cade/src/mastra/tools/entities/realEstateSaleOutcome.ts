@@ -10,13 +10,18 @@ import { salesOnReturn } from "./realEstateSaleIdentity";
 
 /* What the return says about its real estate sales once a sale is recorded. */
 
-/* Why lines of the forms that file cannot be figured. A line the return counts as nothing is no reason. */
+/*
+ * Why lines of the forms that file cannot be figured. A line the return counts as
+ * nothing is no reason. Form 8582 repeats Form 4797's reason with its name in front.
+ */
 function gapReasons({ forms }: EvaluatedScenario): string[] {
   const results = [...forms.values()]
     .filter(({ mustFile }) => mustFile.ok && mustFile.value)
     .flatMap(({ fields }) => fields.map(({ result }) => result));
   return results.flatMap((result) =>
-    !result.ok && result.unsupported && !result.assumedNone ? [result.reason] : [],
+    !result.ok && result.unsupported && !result.assumedNone
+      ? [result.reason.replace(/^Form 4797: /, "")]
+      : [],
   );
 }
 
