@@ -221,6 +221,7 @@ export const zellmarch = defineFamily(
       },
       schedule3: { line1: 412, line8: 412 },
       scheduleD: { line15: 23_367, line16: 23_367 },
+      packet: {},
     },
   },
   expected,

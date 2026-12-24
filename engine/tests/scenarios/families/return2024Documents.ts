@@ -1,6 +1,7 @@
-/* What last year's return takes from its documents: the payers and the sums. */
+/* What last year's return takes from its documents: the payers, the sales and the sums. */
 
 import {
+  basisOf,
   getDependentCareProviderFacts,
   getDividendFacts,
   getGamblingWinningsFacts,
@@ -11,11 +12,14 @@ import {
   getPaymentTransactionsFacts,
   getRetirementDistributionFacts,
   getSocialSecurityFacts,
+  getTradeFacts,
   getW2Facts,
   isEmployerPlanDistribution,
   readK1Facts,
   type K1FactValue,
   type RetirementDistributionFactValue,
+  type TradeFact,
+  type TradeFactValue,
   type W2FactValue,
 } from "../../../src/facts/index.js";
 import { roundDollars, sum } from "../../../src/money.js";
@@ -31,14 +35,26 @@ export interface Payer2024 {
   ein?: string;
 }
 
+/* A box of Form 8949, or the Schedule D line for sales that need no Form 8949. */
+export type SaleBox = "A" | "B" | "C" | "D" | "E" | "F" | "1a" | "8a";
+
+/* A sale, with the cents of its document. */
+export interface Sale2024 {
+  trade: TradeFactValue;
+  cost: number;
+}
+
 export interface Documents2024 {
   w2s: W2FactValue[];
   retirement: RetirementDistributionFactValue[];
   interest: Payer2024[];
   dividends: Payer2024[];
   childcare: Payer2024[];
+  trades: TradeFact[];
   /* The lines of the prior-year facts that add up documents. An amount may also have none. */
   sums: Record<DocumentLine, number>;
+  /* "form.line" → the amount that the documents make, for every line that prints it as it is. */
+  totals: Map<string, number>;
 }
 
 /* Form 1040 lines that add up documents, and Form 540 line 71. */
@@ -54,11 +70,40 @@ export type DocumentLine =
   | "line25d"
   | "caLine71";
 
+export type Sales2024 = Map<SaleBox, Sale2024[]>;
+
+/* The author names each sale's box by trade id, as a preparer decides it. */
+export function groupSales(
+  trades: TradeFact[],
+  saleBoxes: Partial<Record<string, SaleBox>>,
+): Sales2024 {
+  const sales: Sales2024 = new Map();
+  for (const fact of trades) {
+    const { trade, tradeId } = fact;
+    const box = saleBoxes[tradeId];
+    if (box === undefined) throw new Error(`2024 sale ${tradeId} has no box in saleBoxes`);
+    if (box.endsWith("a") && trade.adjustmentCode !== undefined) {
+      throw new Error(`2024 sale ${tradeId} is adjusted: it goes on Form 8949, not on line ${box}`);
+    }
+    const sale = { trade, cost: basisOf(fact) ?? 0 };
+    sales.set(box, [...(sales.get(box) ?? []), sale]);
+  }
+  return sales;
+}
+
 /*
  * "Include cents when adding the amounts and round off only the total" (Form 1040
  * instructions, Rounding Off to Whole Dollars): a total can be a dollar off its printed rows.
  */
 const total = (...amounts: unknown[]): number => roundDollars(sum(...amounts));
+
+/* Form 8949 columns (d), (e), (g) and (h) of one sale, or of several added up. */
+export function columnsOf(sales: Sale2024[]) {
+  const proceeds = total(...sales.map(({ trade }) => trade.proceeds));
+  const cost = total(...sales.map((sale) => sale.cost));
+  const adjustment = total(...sales.map(({ trade }) => trade.adjustmentAmount));
+  return { proceeds, cost, adjustment, gain: proceeds - cost + adjustment };
+}
 
 /* The boxes of a Schedule K-1 for interest, ordinary dividends and qualified dividends. */
 const K1_BOXES: Partial<Record<K1FactValue["form"], [string, string, string]>> = {
@@ -132,6 +177,7 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
         amount: amountPaid ?? 0,
       })),
     ),
+    trades: getTradeFacts(facts),
     sums: {
       line1z: line1a,
       line2a,
@@ -153,6 +199,17 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
         ...winnings.map((row) => inCalifornia(row.box13, row.box15)),
       ),
     },
+    totals: new Map([
+      ["form1040.line1a", line1a],
+      ["form1040.line2a", line2a],
+      ["form1040.line3a", line3a],
+      ["form1040.line6a", line6a],
+      ["form1040.line25a", line25a],
+      ["form1040.line25b", line25b],
+      ["scheduleD.line13", total(...dividends.map((row) => row.box2a))],
+      ["form8959.line1", total(...w2s.map((row) => row.box5))],
+      ["form8959.line19", total(...w2s.map((row) => row.box6))],
+    ]),
   };
 }
 

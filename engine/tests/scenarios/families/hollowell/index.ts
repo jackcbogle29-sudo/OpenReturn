@@ -275,6 +275,22 @@ export const hollowell = defineFamily(
         line17: 39_963,
       },
       scheduleD: { line7: 593, line15: 978, line16: 1571 },
+      packet: {
+        lines: {
+          schedule8812: {
+            line4: 2,
+            line5: 4000,
+            line9: 400_000,
+            line10: 0,
+            line11: 0,
+            line13: 48_681,
+            line14: 4000,
+            line27: 0,
+          },
+          form8959: { line5: 250_000, line7: 650, line21: 4672 },
+          form8960: { line5a: 1571, line14: 250_000, line16: 8464, line17: 322 },
+        },
+      },
     },
   },
   expected,

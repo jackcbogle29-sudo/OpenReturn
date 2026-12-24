@@ -1,12 +1,18 @@
-/* Last year's return as facts: what it takes from the 2024 documents. */
+/* Last year's return as facts and as a PDF: both come from the 2024 documents. */
 
 import { describe, expect, it } from "vitest";
 import { PRIOR_YEAR_RETURN_KEYS } from "../../src/facts/index.js";
 import { lastYearProblems } from "../scenarios/families/checkLastYear.js";
 import { defineFamily } from "../scenarios/families/defineFamily.js";
 import { source, type Family, type FamilyScenario } from "../scenarios/families/family.js";
+import { return2024Input } from "../scenarios/families/lastYearFacts.js";
 import { pay } from "../scenarios/families/pay.js";
-import { payers2024, readDocuments } from "../scenarios/families/return2024Documents.js";
+import { return2024Pdf } from "../scenarios/families/return2024.js";
+import {
+  payers2024,
+  readDocuments,
+  type Payer2024,
+} from "../scenarios/families/return2024Documents.js";
 
 const loan = (box1: number) => ({ box1, box2: 200_000, box3: "05/01/2019" });
 
@@ -95,6 +101,40 @@ describe("the 2024 return of a family", () => {
       { name: "a", amount: 900 },
       { name: "b", amount: 601 },
     ]);
+  });
+});
+
+describe("the 2024 return as a PDF", () => {
+  const PACKET: Family = { ...FAMILY, lastYear: { ...FAMILY.lastYear, packet: {} } };
+  async function printed(): Promise<Map<string, string>> {
+    const { drawn } = await return2024Pdf(return2024Input(PACKET)!);
+    return new Map(drawn.map(({ field, text }) => [field, text]));
+  }
+
+  it("adds with the cents and rounds the total", async () => {
+    const page = await printed();
+    const rows = [0, 1, 2].map((row) => page.get(`recurring_sources.interestPayers.${row}.amount`));
+    expect([...rows, page.get("schedule_b.line2")]).toEqual(["941", "211", "318", "1,469"]);
+  });
+
+  it("prints the payers that the facts name", async () => {
+    const page = await printed();
+    const recurring = recurringIn(scenario) as Record<string, Payer2024[]>;
+    for (const list of ["interestPayers", "dividendPayers"]) {
+      for (const [index, { name, amount }] of recurring[list]!.entries()) {
+        const row = `recurring_sources.${list}.${index}`;
+        expect(page.get(`${row}.name`)).toBe(name);
+        expect(page.get(`${row}.amount`)).toBe(amount.toLocaleString("en-US"));
+      }
+    }
+    expect(page.get("schedule_b.line7b")).toBe("Norway");
+  });
+
+  it("puts a sale in the box that its broker's statement gave it", async () => {
+    const page = await printed();
+    expect(page.get("schedule_d.line9.h")).toBe("1,800");
+    /* The broker's description has the count already. */
+    expect(page.get("form_8949.q-1.description")).toBe("40 sh QUARRY PEAK");
   });
 });
 

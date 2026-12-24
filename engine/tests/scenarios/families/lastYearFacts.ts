@@ -15,6 +15,7 @@ import {
   type SCorporationK1FactValue,
   type TrustK1FactValue,
 } from "../../../src/facts/index.js";
+import type { ConsolidatedValue } from "../documents/consolidated1099.js";
 import type { Dependent, Family, OtherLines540, Person } from "./family.js";
 import {
   familyDocuments,
@@ -25,7 +26,8 @@ import {
   type Year,
 } from "./familyDocuments.js";
 import type { FactDraft } from "./formTypeSpec.js";
-import { filesScheduleB, payers2024, readDocuments } from "./return2024Documents.js";
+import type { Return2024 } from "./return2024.js";
+import { filesScheduleB, payers2024, readDocuments, type SaleBox } from "./return2024Documents.js";
 
 const RETURN_YEAR = TAX_YEARS.lastYear;
 const OTHER_LINES_540: Array<keyof OtherLines540> = [
@@ -183,4 +185,40 @@ export function lastYearFacts(family: Family): FactDraft[] {
       .map(([key, value]): FactDraft => [PRIOR_YEAR_RETURN_CATEGORY, key, value]),
     ...(lastYear.other ?? []),
   ];
+}
+
+/* A sale's box on Form 8949 for 2024, by trade id: "partII.boxD" → "D". */
+const saleBoxesOf = (documents: FamilyDocument[]): Record<string, SaleBox> =>
+  Object.fromEntries(
+    documents
+      .flatMap(({ value }) => (value as Partial<ConsolidatedValue>).sales ?? [])
+      .map(({ trade, box }) => [trade.tradeId, box.slice(-1) as SaleBox]),
+  );
+
+/** What return2024Pdf() takes to draw the 2024 return, or nothing for a family with no packet. */
+export function return2024Input(family: Family): Return2024 | undefined {
+  const { taxpayer, spouse, lastYear } = family;
+  const { packet, foreignAccount } = lastYear;
+  if (!packet) return undefined;
+  const { form1040, schedule1, schedule2, schedule3, scheduleA, scheduleD, form540, other } =
+    lastYear;
+  const documents = familyDocuments(family, "lastYear");
+  const withSsn = <Item extends object>(person: Item, who: string) => ({
+    ...person,
+    ssn: ssnOf(family, who),
+  });
+  return {
+    filingStatus: inYear(family.filingStatus, "lastYear"),
+    taxpayer: withSsn(taxpayer, "taxpayer"),
+    ...(spouse && { spouse: withSsn(spouse, "spouse") }),
+    dependents: claimedIn("lastYear", family).map((person) => withSsn(person, person.first)),
+    address: inYear(family.address, "lastYear"),
+    lastYear: { form1040, schedule1, schedule2, schedule3, scheduleA, scheduleD, form540, other },
+    documents: documents.flatMap(({ facts }) => facts),
+    print: {
+      ...packet,
+      saleBoxes: { ...saleBoxesOf(documents), ...packet.saleBoxes },
+      foreignAccount,
+    },
+  };
 }

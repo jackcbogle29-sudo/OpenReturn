@@ -1,19 +1,25 @@
 /*
  * Draws the documents of the families. From engine/:
  *
- *   npx tsx tests/scenarios/families/render.ts [<family> ...]
+ *   npx tsx tests/scenarios/families/render.ts [--out=<dir>] [<family> ...]
  *
  * Writes each family's docs/ (the 2025 documents) and README.md. The same recipe
- * gives the same bytes.
+ * gives the same bytes. With --out it also writes to <dir>/<family>/; give a
+ * folder outside the repo:
+ *
+ *   2024/ and 2025/   that year's documents, and 2024/return-2024.pdf of a family with a packet
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { format } from "prettier";
 import { drawDocument } from "../documents/layout.js";
 import { familyScenarioNames, loadScenario } from "../index.js";
 import type { FamilyScenario, Source } from "./family.js";
-import { familyDocuments, type FamilyDocument } from "./familyDocuments.js";
+import { documentsOfBothYears, familyDocuments, type FamilyDocument } from "./familyDocuments.js";
+import { return2024Input } from "./lastYearFacts.js";
+import { return2024Pdf } from "./return2024.js";
 
 export const drawFamilyDocument = ({ layout, value, parties, taxYear }: FamilyDocument) =>
   drawDocument(layout, value, parties, taxYear);
@@ -76,20 +82,32 @@ function write(path: string, content: string | Uint8Array) {
   writeFileSync(path, content);
 }
 
-async function renderFamily(name: string) {
+async function renderFamily(name: string, out?: string) {
   const scenario = (await loadScenario(name)) as FamilyScenario;
   const folder = join(__dirname, name);
   write(join(folder, "README.md"), await readmeOf(scenario));
   for (const document of familyDocuments(scenario.family, "thisYear")) {
     write(join(folder, "docs", document.file), (await drawFamilyDocument(document)).pdf);
   }
+  if (!out) return;
+  for (const document of documentsOfBothYears(scenario.family)) {
+    const path = join(out, name, String(document.taxYear), document.file);
+    write(path, (await drawFamilyDocument(document)).pdf);
+  }
+  const packet = return2024Input(scenario.family);
+  if (packet) {
+    write(join(out, name, "2024", "return-2024.pdf"), (await return2024Pdf(packet)).pdf);
+  }
 }
 
 async function main() {
-  const asked = process.argv.slice(2);
-  const names = asked.length > 0 ? asked : familyScenarioNames();
+  const { values, positionals } = parseArgs({
+    options: { out: { type: "string" } },
+    allowPositionals: true,
+  });
+  const names = positionals.length > 0 ? positionals : familyScenarioNames();
   for (const name of names) {
-    await renderFamily(name);
+    await renderFamily(name, values.out && resolve(values.out));
     console.log(`${name}: drawn`);
   }
 }

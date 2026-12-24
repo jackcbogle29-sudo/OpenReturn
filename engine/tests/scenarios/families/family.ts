@@ -23,6 +23,7 @@ import type { Scenario } from "../../types.js";
 import type { LayoutName } from "./formTypes.js";
 import type { Authored, FactDraft, FormType } from "./formTypeSpec.js";
 import { ISSUERS, type Issuer, type IssuerId } from "./issuers.js";
+import type { Print2024 } from "./return2024.js";
 import type { DocumentLine } from "./return2024Documents.js";
 
 export type ByYear<Item> = { lastYear: Item; thisYear: Item };
@@ -158,6 +159,11 @@ export interface LastYearReturn {
   businesses?: PriorYearBusinessCarryover[];
   /** The other `prior_year_return.*` facts: form_8606.*, nol, charitable_carryover, ... */
   other?: FactDraft[];
+  /**
+   * Draws this return as a PDF (render.ts --out), with no copies of W-2s and 1099-Rs. {} when no
+   * line has to be added. There is none for California.
+   */
+  packet?: Omit<Print2024, "foreignAccount">;
   /** Why the tax is not that of the tables: Form 8615, the Schedule D Tax Worksheet, Schedule J. */
   otherTaxMethod?: string;
   /**

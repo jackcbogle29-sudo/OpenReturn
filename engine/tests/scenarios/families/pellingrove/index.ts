@@ -140,6 +140,7 @@ export const pellingrove = defineFamily(
         line14: 6885,
         line17: 16_802,
       },
+      packet: { lines: { scheduleA: { line2: 52_625, line3: 3947 } } },
     },
   },
   expected,
