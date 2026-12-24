@@ -6,13 +6,13 @@ An electrician and a restaurant server in Smyrna, Tennessee, with three children
 
 ## 2025 documents
 
-| Document | File | In hand |
-| --- | --- | --- |
-| Form W-2, Quillhammer Electric LLC | [quillhammer-w-2.pdf](docs/quillhammer-w-2.pdf) | from the start |
-| Form W-2, Salt Hollow Supper House LLC | [salt-hollow-w-2.pdf](docs/salt-hollow-w-2.pdf) | from the start |
-| Form 1099-G, Cedar Bluff Unemployment Claims Office | [claims-office-1099-g.pdf](docs/claims-office-1099-g.pdf) | from the start |
-| Form 1099-INT, Larkspindle Credit Union | [larkspindle-1099-int.pdf](docs/larkspindle-1099-int.pdf) | from the start |
-| Form 1099-SA, Clearfern Health Savings Bank | [late/clearfern-1099-sa.pdf](docs/late/clearfern-1099-sa.pdf) | after the first check |
+| Document                                            | File                                                          | In hand               |
+| --------------------------------------------------- | ------------------------------------------------------------- | --------------------- |
+| Form W-2, Quillhammer Electric LLC                  | [quillhammer-w-2.pdf](docs/quillhammer-w-2.pdf)               | from the start        |
+| Form W-2, Salt Hollow Supper House LLC              | [salt-hollow-w-2.pdf](docs/salt-hollow-w-2.pdf)               | from the start        |
+| Form 1099-G, Cedar Bluff Unemployment Claims Office | [claims-office-1099-g.pdf](docs/claims-office-1099-g.pdf)     | from the start        |
+| Form 1099-INT, Larkspindle Credit Union             | [larkspindle-1099-int.pdf](docs/larkspindle-1099-int.pdf)     | from the start        |
+| Form 1099-SA, Clearfern Health Savings Bank         | [late/clearfern-1099-sa.pdf](docs/late/clearfern-1099-sa.pdf) | after the first check |
 
 ## Lines not confirmed outside the engine
 

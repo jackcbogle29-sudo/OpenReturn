@@ -6,13 +6,13 @@ A single engineer whose company moved him from its Austin office to San Jose on 
 
 ## 2025 documents
 
-| Document | File | In hand |
-| --- | --- | --- |
-| Form W-2, Quarrowby Systems Inc. | [quarrowby-w-2.pdf](docs/quarrowby-w-2.pdf) | from the start |
+| Document                                         | File                                                                    | In hand               |
+| ------------------------------------------------ | ----------------------------------------------------------------------- | --------------------- |
+| Form W-2, Quarrowby Systems Inc.                 | [quarrowby-w-2.pdf](docs/quarrowby-w-2.pdf)                             | from the start        |
 | Consolidated Form 1099, Stonequay Securities LLC | [late/stonequay-consolidated.pdf](docs/late/stonequay-consolidated.pdf) | after the first check |
-| Form 1099-INT, First Prairie Bank | [first-prairie-1099-int.pdf](docs/first-prairie-1099-int.pdf) | from the start |
-| Form 1099-INT, Copperline Savings Bank | [copperline-1099-int.pdf](docs/copperline-1099-int.pdf) | from the start |
-| Form 1098, Cedar Gate Mortgage Co. | [cedar-gate-1098.pdf](docs/cedar-gate-1098.pdf) | from the start |
+| Form 1099-INT, First Prairie Bank                | [first-prairie-1099-int.pdf](docs/first-prairie-1099-int.pdf)           | from the start        |
+| Form 1099-INT, Copperline Savings Bank           | [copperline-1099-int.pdf](docs/copperline-1099-int.pdf)                 | from the start        |
+| Form 1098, Cedar Gate Mortgage Co.               | [cedar-gate-1098.pdf](docs/cedar-gate-1098.pdf)                         | from the start        |
 
 ## Lines not confirmed outside the engine
 

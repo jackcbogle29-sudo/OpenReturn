@@ -6,13 +6,13 @@ A firmware engineer in Long Beach sold most of his Bitcoin and Ether in 2025, on
 
 ## 2025 documents
 
-| Document | File | In hand |
-| --- | --- | --- |
-| Form W-2, Marlpit Robotics Inc. | [marlpit-w-2.pdf](docs/marlpit-w-2.pdf) | from the start |
-| Consolidated Form 1099, Stonequay Securities LLC | [stonequay-consolidated.pdf](docs/stonequay-consolidated.pdf) | from the start |
-| Form 1099-DA, Coinhollow Exchange Inc. | [coinhollow-1099-da.pdf](docs/coinhollow-1099-da.pdf) | from the start |
-| Form 1099-MISC, Coinhollow Exchange Inc. | [coinhollow-1099-misc.pdf](docs/coinhollow-1099-misc.pdf) | from the start |
-| Form 1099-G, State Income Tax Refund Office | [late/state-refunds-1099-g.pdf](docs/late/state-refunds-1099-g.pdf) | after the first check |
+| Document                                         | File                                                                | In hand               |
+| ------------------------------------------------ | ------------------------------------------------------------------- | --------------------- |
+| Form W-2, Marlpit Robotics Inc.                  | [marlpit-w-2.pdf](docs/marlpit-w-2.pdf)                             | from the start        |
+| Consolidated Form 1099, Stonequay Securities LLC | [stonequay-consolidated.pdf](docs/stonequay-consolidated.pdf)       | from the start        |
+| Form 1099-DA, Coinhollow Exchange Inc.           | [coinhollow-1099-da.pdf](docs/coinhollow-1099-da.pdf)               | from the start        |
+| Form 1099-MISC, Coinhollow Exchange Inc.         | [coinhollow-1099-misc.pdf](docs/coinhollow-1099-misc.pdf)           | from the start        |
+| Form 1099-G, State Income Tax Refund Office      | [late/state-refunds-1099-g.pdf](docs/late/state-refunds-1099-g.pdf) | after the first check |
 
 ## Lines not confirmed outside the engine
 

@@ -6,11 +6,11 @@ A retired teacher in San Antonio, 68 and a widow since 2016, lives on her pensio
 
 ## 2025 documents
 
-| Document | File | In hand |
-| --- | --- | --- |
-| Form 1099-R, CAPROCK EDUCATORS RET PLAN | [caprock-educators-1099-r.pdf](docs/caprock-educators-1099-r.pdf) | from the start |
-| Form SSA-1099, Social Security Administration | [ssa-ssa-1099.pdf](docs/ssa-ssa-1099.pdf) | from the start |
-| Form 1099-INT, Chalk Hollow Teachers Credit Union | [chalk-hollow-1099-int.pdf](docs/chalk-hollow-1099-int.pdf) | from the start |
+| Document                                          | File                                                              | In hand        |
+| ------------------------------------------------- | ----------------------------------------------------------------- | -------------- |
+| Form 1099-R, CAPROCK EDUCATORS RET PLAN           | [caprock-educators-1099-r.pdf](docs/caprock-educators-1099-r.pdf) | from the start |
+| Form SSA-1099, Social Security Administration     | [ssa-ssa-1099.pdf](docs/ssa-ssa-1099.pdf)                         | from the start |
+| Form 1099-INT, Chalk Hollow Teachers Credit Union | [chalk-hollow-1099-int.pdf](docs/chalk-hollow-1099-int.pdf)       | from the start |
 
 ## Lines not confirmed outside the engine
 
