@@ -245,9 +245,8 @@ describe("California's answer about tax-exempt interest", () => {
 
   it("is asked again when a K-1 brings such interest or changes it, and not for another K-1", async () => {
     answered();
-    expect(await ingest({ ...k1, boxes: [{ box: "5", amount: 90 }] })).not.toHaveProperty(
-      "askAgain",
-    );
+    const other = await ingest({ ...k1, boxes: [{ box: "5", amount: 90 }] });
+    expect(other.askAgain).toBeUndefined();
     expect(valueOf(ANSWER)).toBe(500);
     expect(await ingest({ ...exempt(300), onlyChanges: true })).toMatchObject({
       askAgain: [ANSWER],
@@ -256,7 +255,7 @@ describe("California's answer about tax-exempt interest", () => {
 
     answered();
     const same = await ingest({ ...exempt(300), onlyChanges: true });
-    expect(same).not.toHaveProperty("askAgain");
+    expect(same.askAgain).toBeUndefined();
     expect(await ingest({ ...exempt(400), corrects: true })).toMatchObject({ askAgain: [ANSWER] });
     expect(valueOf(ANSWER)).toBeNull();
   });

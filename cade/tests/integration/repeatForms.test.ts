@@ -487,7 +487,8 @@ describe("a second form with the first one's key", () => {
       expect(added).toHaveLength(1);
       expect(added.filter((key) => !isRead!(key))).toEqual([]);
       /* The id of a recorded form is no leave to replace it. */
-      await expect(call(filing, tool, { ...form, ...ownId })).rejects.toThrow(
+      const again = { ...form, ...ownId, anotherForm: undefined };
+      await expect(call(filing, tool, again)).rejects.toThrow(
         /already recorded under .*Nothing was recorded/,
       );
       expect(await factsOf(filing)).toEqual(both);
