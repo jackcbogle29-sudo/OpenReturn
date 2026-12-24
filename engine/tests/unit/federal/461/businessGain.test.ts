@@ -86,8 +86,10 @@ describe("a section 1231 gain on a K-1", () => {
   });
 
   it("is only the part on Schedule D, next to the filer's own stock gain", () => {
-    // 20,000 of the 50,000 is ordinary, so 30,000 is a business's capital gain. Of the
-    // 45,000 on Schedule D the 15,000 of stock is no business's: -500,000 + 20,000 + 30,000.
+    /*
+     * 20,000 of the 50,000 is ordinary, so 30,000 is a business's capital gain. Of the
+     * 45,000 on Schedule D the 15,000 of stock is no business's: -500,000 + 20,000 + 30,000.
+     */
     const result = sCorporation([{ box: "9", amount: 50000 }], {
       facts: [
         earlierLosses(20000),
