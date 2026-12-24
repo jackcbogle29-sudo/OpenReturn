@@ -102,6 +102,7 @@ export const ingestMortgageCreditCertificate = createTool({
       facts: [{ category: "mortgage", key, value }],
       ifAnother: "do not record it: tell the user that a second certificate is not supported yet",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: key, note };
   },

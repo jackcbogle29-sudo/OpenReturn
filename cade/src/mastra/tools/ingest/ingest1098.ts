@@ -55,6 +55,7 @@ export const ingest1098 = createTool({
       facts: form1098Facts(input),
       ifAnother: "do not record it: tell the user that a second Form 1098 is not supported yet",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: MORTGAGE_KEYS.interestForm1098, note };
   },

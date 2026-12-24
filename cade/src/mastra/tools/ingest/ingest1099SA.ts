@@ -113,6 +113,7 @@ export const ingest1099SA = createTool({
       facts: [{ category: "hsa", key, value }],
       ifAnother: "set owner when it is the spouse's, or call again with a new distributionId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: key, note };
   },

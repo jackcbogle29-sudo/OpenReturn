@@ -106,6 +106,7 @@ export const ingestForeignIncomeStatement = createTool({
       facts: [{ category: CATEGORY, key, value }],
       ifAnother: `call again with the accountSlug that the ${input.form} call for that account returned`,
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: key, note };
   },

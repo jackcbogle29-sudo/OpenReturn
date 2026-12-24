@@ -37,7 +37,7 @@ export const ingestW2G = createTool({
   outputSchema: z.object({ factKey: z.string(), winId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, payer, winId: givenWinId, corrects, sourceNote, ...boxes } = input;
+    const { year, payer, winId: givenWinId, corrects, anotherForm, sourceNote, ...boxes } = input;
     const value: GamblingWinningsFactValue = {
       payerName: payer.name,
       payerTin: payer.tin,
@@ -54,6 +54,7 @@ export const ingestW2G = createTool({
         facts: [{ category: "other", key: factKey, value }],
         ifAnother: "call again with a new winId",
         corrects,
+        anotherForm,
       },
     );
     return { factKey, winId, note };

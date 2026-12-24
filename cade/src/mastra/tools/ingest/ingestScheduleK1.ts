@@ -129,6 +129,7 @@ export const ingestScheduleK1 = createTool({
         ifAnother:
           "such as the other spouse's from the same entity, call again with a new entityId, and use it for record-k1-holding too",
         corrects: input.corrects,
+        anotherForm: input.anotherForm,
       },
     );
     return { factKey: key, entityId, holdingKey: makeK1HoldingFactKey(entityId), note };

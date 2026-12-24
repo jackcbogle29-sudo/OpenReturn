@@ -21,6 +21,7 @@ vi.mock("../../../../src/mastra/db/taxFacts", () => ({
     written.push(...planned.facts.map(({ category, key, value }) => ({ category, key, value })));
     return planned;
   },
+  listFacts: async () => [],
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
     keys.flatMap((key) => written.filter((row) => row.key === key).slice(-1)),
 }));

@@ -74,6 +74,7 @@ export const ingest1099BFutures = createTool({
       facts: [fact],
       ifAnother: NEW_ACCOUNT_SLUG,
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: fact.key, note };
   },

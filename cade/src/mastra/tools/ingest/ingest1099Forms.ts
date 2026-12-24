@@ -84,7 +84,11 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
     execute: async (input, context) => {
       const { ctx, slug } = await statementContext(input, context, spec.form);
       const value = formValueOf(spec, input);
-      const { dependentSlug, corrects } = input as { dependentSlug?: string; corrects?: boolean };
+      const { dependentSlug, corrects, anotherForm } = input as {
+        dependentSlug?: string;
+        corrects?: boolean;
+        anotherForm?: boolean;
+      };
       if (spec.child && dependentSlug) {
         const child = {
           dependentSlug,
@@ -92,6 +96,7 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
           form: spec.child,
           value,
           corrects,
+          anotherForm,
         } as const;
         return { accountSlug: slug, ...(await recordChildForm(ctx, child)) };
       }
@@ -102,6 +107,7 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
         facts: [{ category: spec.category, key: factKey, value }],
         ifAnother: NEW_ACCOUNT_SLUG,
         corrects,
+        anotherForm,
       });
       return { accountSlug, factKey, note };
     },
