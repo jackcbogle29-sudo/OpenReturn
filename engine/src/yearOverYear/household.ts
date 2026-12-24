@@ -5,10 +5,8 @@ import {
   getDependentFacts,
   getMarketplaceCoverageFacts,
   isNewSpouseUnknown,
-  isRealEstateSaleFactKey,
   JOINT_SPLIT_ITEM_ID,
   makeYearOverYearAnswerKey,
-  MORTGAGE_KEYS,
   NEW_SPOUSE_ITEM_ID,
   PRIOR_YEAR_KEYS,
   PRIOR_YEAR_RETURN_KEYS,
@@ -25,6 +23,7 @@ import {
   marksOf,
   resolvePriorYearFacts,
 } from "../worksheets/priorYear/index.js";
+import { paysForNoHome, soldAHome } from "./lines.js";
 import { yearOverYearSlug } from "./payerNames.js";
 import { changeOf, dollars, listed, RANK, type Change } from "./types.js";
 import type { LastYear, ThisYear } from "./views.js";
@@ -109,8 +108,8 @@ export const isCalifornia = (state: string): boolean => /^CA(LIFORNIA)?$/.test(s
  * home then. A move into or out of California makes a part-year return.
  */
 function moved(last: LastYear, now: ThisYear): Change[] {
-  const { homeAddressState, caResidencyStatus } = now.scenario.filingInfo;
-  const [from, to] = [last.state, (homeAddressState ?? "").trim().toUpperCase()];
+  const { caResidencyStatus } = now.scenario.filingInfo;
+  const [from, to] = [last.state, now.state];
   const [year, id, rest] = [last.year + 1, "household.state", { when: "now" } as const];
   if (from && !isCalifornia(from) && caResidencyStatus === "full_year") {
     const ask =
@@ -143,9 +142,7 @@ function marketplaceInsurance(last: LastYear, now: ThisYear): Change[] {
 
 function homeGone(last: LastYear, now: ThisYear, isRead: boolean): Change[] {
   const prior = sum(last.scheduleA.line8a, last.scheduleA.line5b);
-  const paid = [MORTGAGE_KEYS.interestForm1098, "state_local_tax.real_estate"].map(now.amount);
-  const isSold = now.scenario.facts.some(({ key }) => isRealEstateSaleFactKey(key));
-  if (prior < 500 || isSold || paid.some((amount) => amount !== 0)) return [];
+  if (prior < 500 || soldAHome(now) || !paysForNoHome(now)) return [];
   const ask =
     `You paid ${isRead ? `${dollars(prior)} of ` : ""}mortgage interest and property tax in ${last.year} and none in ` +
     `${last.year + 1}. Did you sell the home?`;

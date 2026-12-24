@@ -73,6 +73,8 @@ export interface LastYear {
 
 export interface ThisYear {
   scenario: ComparedScenario;
+  /* Where they live: "NV". */
+  state: string;
   sources: Source[];
   fact(key: string): unknown;
   /* The number stated for a fact. */
@@ -264,10 +266,11 @@ export function readLastYear({ facts, filingInfo }: ComparedScenario): LastYear 
 }
 
 export function readThisYear(scenario: ComparedScenario): ThisYear {
-  const { facts, forms } = scenario;
+  const { facts, forms, filingInfo } = scenario;
   const byKey = new Map(facts.map((fact) => [fact.key, fact.value]));
   return {
     scenario,
+    state: (filingInfo.homeAddressState ?? "").trim().toUpperCase(),
     sources: thisYearsSources(scenario),
     fact: (key) => byKey.get(key),
     amount: (key) => numberOrBlank(byKey.get(key)),

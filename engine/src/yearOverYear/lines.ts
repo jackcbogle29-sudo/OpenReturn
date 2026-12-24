@@ -91,13 +91,13 @@ const statesIraContribution = (now: ThisYear): boolean =>
   });
 
 /* Interest and property tax belong to one home: a 0 for one contradicts a payment of the other. */
-const homeIsGone = ({ amount, scenario }: ThisYear): boolean => {
-  const paid = [amount(MORTGAGE_KEYS.interestForm1098), amount(REAL_ESTATE_TAX)];
-  return (
-    paid.every((dollarsPaid) => dollarsPaid === 0) ||
-    scenario.facts.some(({ key }) => isRealEstateSaleFactKey(key))
-  );
-};
+export const paysForNoHome = ({ amount }: ThisYear): boolean =>
+  [MORTGAGE_KEYS.interestForm1098, REAL_ESTATE_TAX].every((key) => amount(key) === 0);
+
+export const soldAHome = ({ scenario }: ThisYear): boolean =>
+  scenario.facts.some(({ key }) => isRealEstateSaleFactKey(key));
+
+const homeIsGone = (now: ThisYear): boolean => paysForNoHome(now) || soldAHome(now);
 
 /* A K-1 shows its own income. The rent of a property is on no form. */
 const hasNoRental = ({ sources }: LastYear): boolean =>

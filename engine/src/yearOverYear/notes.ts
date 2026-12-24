@@ -56,9 +56,8 @@ function turned17({ form1040, year }: LastYear, now: ThisYear): Note[] {
  * for the CPA and not a question. Spouses who lived apart all year report their own pay
  * (irs-pub-555-2025::sec::community-property-laws::b04).
  */
-function communityEnded(last: LastYear, { scenario, fact }: ThisYear): Note[] {
-  const { facts, filingInfo } = scenario;
-  const state = last.state || (filingInfo.homeAddressState ?? "").trim().toUpperCase();
+function communityEnded(last: LastYear, { scenario: { facts }, state: home, fact }: ThisYear): Note[] {
+  const state = last.state || home;
   const inCalifornia = isCalifornia(state);
   const isKnown =
     getCommunityPropertyItemFacts(facts).length > 0 ||
