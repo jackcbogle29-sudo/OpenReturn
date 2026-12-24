@@ -132,6 +132,13 @@ function lossCarryoverKnown({ lastYear: { facts } }: Return): boolean {
 }
 
 const LOSS_KEYS = Object.values(CAPITAL_LOSS_CARRYOVER_KEYS);
+const PAYMENT_TOTALS: string[] = [
+  ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied,
+  ESTIMATED_TAX_KEYS.extensionPayment,
+  CA_PAYMENT_KEYS.estimatedTax,
+  CA_PAYMENT_KEYS.priorYearOverpaymentApplied,
+  CA_PAYMENT_KEYS.extensionPayment,
+];
 
 const QUESTIONS: readonly Question[] = [
   ...LOSS_KEYS.map((key) =>
@@ -165,6 +172,9 @@ export function answerRefusal({ key, value }: { key: string; value?: unknown }) 
   const refuse = (holds: string) => `"${key}" holds ${holds}. Got ${JSON.stringify(value)}.`;
   if (LOSS_KEYS.some((loss) => loss === key) && !isAmount(value)) {
     return refuse("the loss carried over as a positive number in dollars, 0 for none");
+  }
+  if (PAYMENT_TOTALS.includes(key) && !isAmount(value)) {
+    return refuse("one total, a number in dollars, 0 for none");
   }
   if (Object.values<string>(BLINDNESS_KEYS).includes(key) && typeof value !== "boolean") {
     return refuse("true or false");

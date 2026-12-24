@@ -155,6 +155,8 @@ describe("a partial answer", () => {
 
   it.each([
     ["capital_gains", CAPITAL_LOSS_CARRYOVER_KEYS.longTerm, -5000, 5000],
+    ["estimated_payments", "estimated_tax.prior_year_overpayment_applied", null, 0],
+    ["estimated_payments", "ca_payments.estimated_tax", false, 0],
     ["capital_gains", CAPITAL_LOSS_CARRYOVER_KEYS.longTerm, "5,000", 5000],
     ["identity", "identity.blind", "yes", true],
     ["dependents", "dependents.claimed", true, false],
