@@ -49,7 +49,7 @@ export const wyndlemoor = defineFamily(
     name: "wyndlemoor",
     number: 14,
     story:
-      "A college registrar in Gainesville lost his wife in September 2024 and is raising their daughter of 12: a joint return last year, a qualifying surviving spouse this year. Her disability benefits ended with her, and what Social Security pays now is the daughter's. Two estates closed, his mother's in 2024 and his wife's in 2025, and he draws on an IRA that he inherited from his mother.",
+      "A college registrar in Gainesville lost his wife in September 2024 and is raising their daughter of 12: a joint return last year, a qualifying surviving spouse this year. Her disability benefits ended with her, and what Social Security pays now is the daughter's, and he saves it for her. Two estates closed, his mother's in 2024 and his wife's in 2025, and he draws on an IRA that he inherited from his mother.",
     taxpayer: {
       first: "Emeric",
       last: "Wyndlemoor",
@@ -109,7 +109,11 @@ export const wyndlemoor = defineFamily(
         { lastYear: { box3: 18_936, box4: 0, box5: 18_936, box6: 1893.6 } },
         { to: "spouse", quality: "fax" },
       ),
-      /* A surviving child has 75% of the parent's benefit: twelve of $1,617.00. It is the child's own income. */
+      /*
+       * A surviving child has 75% of the parent's benefit: twelve of $1,617.00. It is the child's own
+       * income. Money that is saved is not support, so she does not pay for half of her own, and he
+       * can claim her (Pub. 501, "Support Test").
+       */
       source(
         "ssa-1099",
         "ssa",
@@ -173,7 +177,7 @@ export const wyndlemoor = defineFamily(
             finalK1: true,
             boxes: [
               { box: "1", amount: 118 },
-              { box: "5", amount: 4260 },
+              { box: "5", amount: 4270 },
             ],
           },
         },
