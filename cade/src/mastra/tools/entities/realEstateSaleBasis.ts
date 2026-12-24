@@ -98,6 +98,9 @@ export function checkLateSpouse(input: RealEstateSaleInput): void {
       `The spouse died on ${diedOn}, after the sale, so the basis does not change: pass ownedWithLateSpouse false.`,
     );
   }
+  if ((lateSpouse.landValueAtDeath ?? 0) > lateSpouse.valueAtDeath) {
+    refuse("landValueAtDeath is the land's part of valueAtDeath, so it cannot be more: ask again.");
+  }
   if (mainHome?.survivingSpouseWithinTwoYears === true && !isWithinTwoYears(diedOn, dateSold)) {
     refuse(
       `The spouse died on ${diedOn}, more than 2 years before the sale: pass survivingSpouseWithinTwoYears false.`,

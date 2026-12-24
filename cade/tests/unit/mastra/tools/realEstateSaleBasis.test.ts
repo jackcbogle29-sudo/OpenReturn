@@ -120,6 +120,28 @@ describe("what came before the death and what came after it", () => {
   });
 });
 
+/* usc-26-2025::sec::s469::g-2: the death takes away losses that last year's Form 8582 still shows. */
+describe("a rental with losses not allowed last year", () => {
+  const sellAfter = (diedOn: string, priorYearUnallowedLoss: number) => () =>
+    realEstateSaleRecord(
+      {
+        ...RENTAL,
+        ...LATE,
+        lateSpouse: { ...COMMUNITY, diedOn, landValueAtDeath: 20_000, depreciationAfterDeath: 0 },
+      },
+      [form(), rentalFact({ priorYearUnallowedLoss })],
+    );
+
+  it("a death in the year of the sale is for a CPA", () => {
+    expect(sellAfter("2025-02-01", 60_000)).toThrow(/notSupported "late_spouse_basis"/);
+  });
+
+  it("no such losses, or an earlier death, which last year's form has, are figured", () => {
+    expect(sellAfter("2025-02-01", 0)().factKeys).toHaveLength(2);
+    expect(sellAfter("2024-12-31", 60_000)().factKeys).toHaveLength(2);
+  });
+});
+
 describe("it records nothing", () => {
   const { ownedWithLateSpouse: _asked, ...unasked } = LAND;
   const undated = { ...HISTORY, improvements: [{ what: "roof", amount: 25_000 }] };
@@ -190,6 +212,15 @@ describe("it records nothing", () => {
         lateSpouse: { ...HALF_EACH, diedOn: "1996-01-01" },
       },
       /notSupported "late_spouse_basis"/,
+    ],
+    [
+      "the land was worth more than the whole",
+      {
+        ...RENTAL,
+        ...LATE,
+        lateSpouse: { ...HALF_EACH, landValueAtDeath: 100_001, depreciationAfterDeath: 0 },
+      },
+      /the land's part of valueAtDeath/,
     ],
     [
       "more depreciation came after the death than in all",
