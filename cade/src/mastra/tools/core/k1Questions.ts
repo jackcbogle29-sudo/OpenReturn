@@ -22,6 +22,7 @@ import {
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
   GENERAL_BUSINESS_CREDIT_KEYS,
   isK1FactKey,
+  makeCaPassiveCarryoverKey,
   makeCaPteElectiveCreditFactKey,
   makeK1BiodieselCreditKey,
   makeK1RentalTradeOrBusinessKey,
@@ -114,6 +115,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, "other", "the amount"],
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
   ["ca_amt.adjustment.", CA_AMT_ADJUSTMENT_CATEGORY, "the amount, 0 for none"],
+  [makeCaPassiveCarryoverKey(""), "rental", "the amount, positive, 0 for none"],
   [
     BUSINESS_INTEREST_LIMIT_KEY,
     "other",

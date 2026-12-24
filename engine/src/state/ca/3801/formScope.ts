@@ -1,8 +1,8 @@
 /*
  * What FTB 3801 holds for this return, figured from the facts: the Schedule E
- * properties in California amounts (californiaRentals.ts), the passive
- * activities the engine cannot put on the form, and the facts that make the
- * form file. The bindings read the figures from the filing info.
+ * properties and the K-1s in California amounts (californiaRentals.ts,
+ * californiaK1s.ts), the passive activities the engine cannot put on the form,
+ * and the facts that make the form file. The bindings read the figures from the filing info.
  */
 
 import {
@@ -16,21 +16,12 @@ import type { FarmRentalSummary } from "../../../federal/4835/filingInfo.js";
 import { isGap } from "../../../federal/4835/lines.js";
 import { resolve4835Info } from "../../../federal/4835/resolveInfo.js";
 import { buildingDeductionsByActivity } from "../../../federal/7205/figures.js";
-import { factKeyOfRow } from "../../../federal/8582/activities.js";
-import {
-  form8582K1Activities,
-  hasPassiveDeductions,
-  withPassiveDeductions,
-} from "../../../federal/passThrough/form8582Rows.js";
-import {
-  passThroughEntitiesOnReturn,
-  type PassThroughEntity,
-} from "../../../federal/passThrough/items.js";
-import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
+import { passThroughEntitiesOnReturn } from "../../../federal/passThrough/items.js";
 import { limitContextOf } from "../../../federal/passThrough/receipts.js";
 import { booleanFact, spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { rentalColumnsOf } from "../../../federal/schedule-e/columns.js";
 import { filingStatusOf, type ResolverInputs } from "../../../resolverInputs.js";
+import { californiaK1s, type CaK1Activity, type CaliforniaK1s } from "./californiaK1s.js";
 import {
   californiaProperty,
   type CaScheduleEActivity,
@@ -43,7 +34,9 @@ export interface Form3801Figures {
   gap?: string;
   /* Every Schedule E Part I property, in column order; undefined while an answer is missing. */
   activities?: CaScheduleEActivity[];
-  /* A K-1 is on Schedule E: the Schedule E adjustment worksheet needs its California amounts. */
+  /* Every K-1 activity on Schedule E, set with activities. */
+  k1Activities?: CaK1Activity[];
+  /* A K-1 that is not passive has a gap: only the Schedule E adjustment worksheet needs it. */
   scheduleEWorksheetGap?: string;
 }
 
@@ -55,6 +48,8 @@ export interface Form3801Scope {
   open: boolean;
   /* The answers the form waits on. */
   waitingKeys: string[];
+  /* The answers of these that could file the form for a passive K-1. */
+  openK1Keys: string[];
   /* The Schedule E properties whose need for the form is not known yet. */
   undecidedPropertyKeys: string[];
 }
@@ -65,47 +60,22 @@ export const MUST_FILE_SCHEDULE_F_KEY = "decisions.scope.must_file_schedule_f";
 
 export const NONRESIDENT_GAP =
   "Nonresidents and part-year residents complete FTB 3801 twice, once for all sources and once for California sources (ca-3801-inst-2025::sec::nonresident-and-part-year-resident-instructions::b01); the engine does not model it.";
-export const PASSIVE_K1_GAP =
-  "A Schedule K-1 that is or may be passive is on the return: FTB 3801 takes its California amount from Schedule K-1 (565, 568 or 100S) column (d) (ca-3801-inst-2025::sec::step-1-figuring-your-california-passive-activity-income-loss::b01), which the engine does not read.";
 export const PASSIVE_BUSINESS_GAP =
   "A Schedule C business the owner did not materially participate in is a passive activity; its net income or loss before the PAL rules is not modeled, so FTB 3801 cannot list it.";
 export const FARM_GAP =
   "A farm (Schedule F) or a farm rental (Form 4835) is on the return; FTB 3801 does not take a farm or farm rental activity yet, so it cannot place it.";
 export const OVERFLOW_GAP =
   "More than three Schedule E properties: a second Schedule E is not modeled, so FTB 3801 cannot list them.";
-export const K1_WORKSHEET_GAP =
-  "The California Adjustment Worksheet for Schedule E includes each Schedule K-1 activity on federal Schedule E with its California amount (ca-3801-inst-2025::sec::step-4-figuring-the-california-adjustment::b02); the engine does not read California K-1 amounts.";
-
 /*
- * The return's K-1s and what they add: a passive one is a gap; one with a passive
- * loss files the form. A publicly traded partnership with a loss or a carried
- * loss is a gap too: California limits it alone, on its own amounts and its own
- * carryover (ca-3801-inst-2025::sec::passive-activity-loss-rules-for-partners-in-ptps::b01, ::b03).
- * So is an interest sold this year that releases a loss carried from an earlier
- * year: California releases its own prior year unallowed loss, which differs from
- * the federal one where its depreciation did
- * (ca-3801-inst-2025::sec::a-purpose::b01, ::b-who-must-file::b01), and no answer
- * gives it.
+ * The return's K-1s (californiaK1s.ts). A nonresident's form is a gap whatever a
+ * K-1 has, so nothing is asked for it.
  */
-function k1Scope(inputs: ResolverInputs, joint: boolean) {
+function k1Scope(inputs: ResolverInputs, joint: boolean): CaliforniaK1s {
   const entities = passThroughEntitiesOnReturn(inputs.facts, joint).entities;
-  const k1 = form8582K1Activities(entities, limitContextOf(inputs));
-  const onForm = k1 !== undefined && (k1.rows.length > 0 || k1.gap !== undefined || !k1.settled);
-  const releasesCarriedLoss = ({ holding }: PassThroughEntity) =>
-    holding?.disposedOfEntirely === true && (holding.carriedLosses?.passive ?? 0) > 0;
-  const ownAmounts = entities.filter((entity) =>
-    isPubliclyTraded(entity) ? withPassiveDeductions(entity) : releasesCarriedLoss(entity),
-  );
-  return {
-    any: entities.length > 0,
-    passive: onForm || ownAmounts.length > 0,
-    settled: k1?.settled ?? true,
-    triggers: [
-      ...new Set((k1?.rows ?? []).filter(hasPassiveDeductions).map(factKeyOfRow)),
-      ...(k1?.unmodeledWithDeductions ?? []),
-      ...ownAmounts.map((entity) => entity.key),
-    ],
-  };
+  const k1s = californiaK1s(inputs.facts, entities, limitContextOf(inputs));
+  return inputs.decisionByKey.get(MUST_FILE_540NR_KEY) === true
+    ? { ...k1s, waitingKeys: [], openKeys: [] }
+    : k1s;
 }
 
 /* Form 4835 files: by its decision (MUST_FILE_4835_KEY) or by a farm rental fact. */
@@ -146,10 +116,10 @@ function farmRentalScope(inputs: ResolverInputs): { triggers: string[]; waitingK
 }
 
 /* The first gap that covers the whole form, or undefined. */
-function formGapOf(inputs: ResolverInputs, k1Passive: boolean, passiveBusiness: boolean) {
+function formGapOf(inputs: ResolverInputs, k1Gap: string | undefined, passiveBusiness: boolean) {
   const decided = (key: string) => inputs.decisionByKey.get(key) === true;
   if (decided(MUST_FILE_540NR_KEY)) return NONRESIDENT_GAP;
-  if (k1Passive) return PASSIVE_K1_GAP;
+  if (k1Gap !== undefined) return k1Gap;
   if (passiveBusiness) return PASSIVE_BUSINESS_GAP;
   return farmRentalFiles(inputs) || decided(MUST_FILE_SCHEDULE_F_KEY) ? FARM_GAP : undefined;
 }
@@ -190,11 +160,12 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
   );
   const properties = propertiesOf(outcomes);
   const gap =
-    formGapOf(inputs, k1.passive && k1.settled, passiveBusinesses.length > 0) ??
+    formGapOf(inputs, k1.gap, passiveBusinesses.length > 0) ??
     (columns.overflow ? OVERFLOW_GAP : properties.gap);
   const farmRental = farmRentalScope(inputs);
-  const waitingKeys = [...malformedKeys, ...properties.waitingKeys, ...farmRental.waitingKeys];
-  const waits = waitingKeys.length > 0 || !k1.settled;
+  const others = [...malformedKeys, ...properties.waitingKeys, ...farmRental.waitingKeys];
+  const waitingKeys = [...others, ...k1.waitingKeys];
+  const ready = gap === undefined && waitingKeys.length === 0;
   const triggeredBy = [
     ...outcomes.flatMap((outcome, index) =>
       outcome.producesLoss ? [columns.properties?.[index]?.factKey ?? ""] : [],
@@ -206,12 +177,15 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
   return {
     figures: {
       gap,
-      activities: gap || waits ? undefined : properties.activities,
-      scheduleEWorksheetGap: k1.any ? K1_WORKSHEET_GAP : undefined,
+      activities: ready ? properties.activities : undefined,
+      k1Activities: ready ? k1.activities : undefined,
+      scheduleEWorksheetGap: k1.worksheetGap,
     },
     triggeredBy,
-    open: waits,
+    // A nonpassive K-1 that waits holds the worksheet, and cannot file the form.
+    open: others.length > 0 || k1.openKeys.length > 0,
     waitingKeys: [...new Set(waitingKeys)],
+    openK1Keys: k1.openKeys,
     undecidedPropertyKeys: outcomes.flatMap((outcome, index) =>
       outcome.producesLoss === undefined ? [columns.properties?.[index]?.factKey ?? ""] : [],
     ),

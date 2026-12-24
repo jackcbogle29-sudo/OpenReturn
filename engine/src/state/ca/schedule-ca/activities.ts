@@ -196,17 +196,21 @@ function employeeDepreciation(
 /*
  * Line 5: the California adjustment of each K-1 whose federal items go on
  * Schedule E, column (c) of its California Schedule K-1 (k1California.ts).
- * With FTB 3801 filed, line 5 takes FTB 3801's worksheet instead, so the
- * answer is not asked and nothing waits on it: undefined, so Part I's totals
- * (partIWaits.ts) do not wait with nothing to ask. "waits" while a K-1 does
- * not state it and FTB 3801 does not file.
+ * With FTB 3801 filed, line 5 takes FTB 3801's worksheet instead, and FTB 3801
+ * asks for the answer: undefined, so Part I's totals (partIWaits.ts) do not wait
+ * with nothing to ask. "waits" while a K-1 does not state it, and while an answer
+ * about a passive K-1 is missing that could file FTB 3801: line 5 asks for that
+ * one, since a form that is not decided asks for nothing.
  */
 function k1ScheduleEAdjustment(inputs: ResolverInputs) {
   const k1 = californiaK1Amount(inputs, SCHEDULE_E_ROUTES, "californiaScheduleEAdjustment");
-  if (k1.waitingKeys.length === 0) return { amount: k1.amount, waitingKeys: [] };
-  const files3801 = resolve3801Info(inputs).mustFile?.["form-3801"]?.value === true;
-  if (files3801) return { amount: undefined, waitingKeys: [] };
-  return { amount: "waits" as const, waitingKeys: k1.waitingKeys };
+  const files3801 = resolve3801Info(inputs).mustFile?.["form-3801"]?.value;
+  if (files3801 === true) return { amount: undefined, waitingKeys: [] };
+  const undecided = files3801 === undefined ? form3801Scope(inputs).openK1Keys : [];
+  const waitingKeys = [...new Set([...k1.waitingKeys, ...undecided])];
+  return waitingKeys.length === 0
+    ? { amount: k1.amount, waitingKeys }
+    : { amount: "waits" as const, waitingKeys };
 }
 
 /*

@@ -15,8 +15,9 @@
  *   depreciation, or the larger stated California depreciation of an activity
  *   whose depreciation is one amount (schedule-ca-F3), the expenses the federal credits took off, the federal
  *   research credit, the farm labor credits and the farm's Form 8881 credit, Schedule D-1's larger California
- *   loss (line 21a) and its recapture difference;
- * - a California passive loss carried from 2024 above the federal one (FTB
+ *   loss (line 21a) and its recapture difference, and what column (c) of a California Schedule K-1
+ *   takes off (californiaScheduleEAdjustment);
+ * - a California passive loss of a rental or a K-1 carried from 2024 above the federal one (FTB
  *   3801), "included in figuring the amount, if any, of your excess business
  *   loss" (::e-transition-rules::b01);
  * - California's line 8 loss when it is larger than the federal one.
@@ -37,6 +38,7 @@ import { businessCapitalGain } from "../../../federal/461/businessGain.js";
 import { form461OtherLosses } from "../../../federal/461/otherLosses.js";
 import { businessLossesWithoutIncome } from "../../../federal/461/resolveInfo.js";
 import { totalBusinessLosses } from "../../../federal/passThrough/excessBusinessLoss.js";
+import { entitiesOnReturn } from "../../../federal/passThrough/receipts.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { atLeast, roundDollars, sum } from "../../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../../resolverInputs.js";
@@ -89,18 +91,23 @@ function columnBAmounts(inputs: ResolverInputs, joint: boolean): number {
     farmPlanCreditReduction(inputs.facts, joint),
     scheduleD1.scheduleD1?.line21a,
     scheduleD1.scheduleD1Recapture?.subtraction,
+    ...entitiesOnReturn(inputs).map(({ holding }) =>
+      lossOf(holding?.californiaScheduleEAdjustment),
+    ),
   );
 }
 
-/* Line 5: each rental's California carried passive loss above its federal one (FTB 3801). */
+/* Line 5: the California carried passive loss of each rental and K-1 above its federal one (FTB 3801). */
 function carriedPassiveLosses(inputs: ResolverInputs, joint: boolean): number {
-  const { properties } = rentalsOnReturn(inputs.facts, joint);
+  const rentals = rentalsOnReturn(inputs.facts, joint).properties.map(
+    ({ key, value }) => [key, value.priorYearUnallowedLoss] as const,
+  );
+  const k1s = entitiesOnReturn(inputs).map(
+    ({ key, holding }) => [key, holding?.carriedLosses?.passive] as const,
+  );
   return sum(
-    ...properties.map(({ key, value }) =>
-      atLeast(
-        0,
-        (caPassiveCarryoverOf(inputs.facts, key) ?? 0) - (value.priorYearUnallowedLoss ?? 0),
-      ),
+    ...[...rentals, ...k1s].map(([key, federal]) =>
+      atLeast(0, (caPassiveCarryoverOf(inputs.facts, key) ?? 0) - (federal ?? 0)),
     ),
   );
 }

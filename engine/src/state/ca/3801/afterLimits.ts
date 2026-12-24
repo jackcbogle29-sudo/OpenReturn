@@ -4,7 +4,11 @@
  * and in federal amounts (ca-3801-inst-2025::sec::step-4-figuring-the-california-adjustment::b02–b03).
  */
 
-import type { PassiveActivities } from "../../../federal/8582/activities.js";
+import {
+  scheduleIncome,
+  scheduleLoss,
+  type PassiveActivities,
+} from "../../../federal/8582/activities.js";
 import {
   allowedLossForProperty,
   type FieldReader,
@@ -13,7 +17,7 @@ import {
 import { line21OfProperty } from "../../../federal/schedule-e/lines.js";
 import { line22OfProperty } from "../../../federal/schedule-e/totals.js";
 import { atLeast, sum } from "../../../money.js";
-import type { CaScheduleEActivity } from "./californiaRentals.js";
+import type { CaActivity, CaScheduleEActivity } from "./californiaRentals.js";
 import type { Form3801FilingInfo } from "./filingInfo.js";
 
 /*
@@ -22,21 +26,19 @@ import type { Form3801FilingInfo } from "./filingInfo.js";
  * A passive activity keeps its income (column (a)) less the part of its
  * losses (columns (b) and (c)) that the form allows: Part VIII column (c) when
  * it is listed there, all of them otherwise (an overall gain, or line 3 income
- * or zero). A nonpassive activity keeps its California net income or loss.
+ * or zero). A gain that Schedule D-1 reports is not in it. An activity with no row (a nonpassive one, or a K-1's that is limited
+ * off the form) keeps its California net income or loss.
  */
-export function californiaAfterLimits(
-  activity: CaScheduleEActivity,
-  allocation: LossAllocation,
-): number {
-  if (!activity.passive) return activity.californiaNet;
-  const income = sum(...activity.rows.map((row) => row.netIncome));
-  const losses = sum(...activity.rows.map((row) => row.netLoss + row.priorUnallowedLoss));
+export function californiaAfterLimits(activity: CaActivity, allocation: LossAllocation): number {
+  if (activity.rows.length === 0) return activity.californiaNet;
+  const income = sum(...activity.rows.map(scheduleIncome));
+  const losses = sum(...activity.rows.map((row) => scheduleLoss(row) + row.priorUnallowedLoss));
   const listed = allocation.part8.find((row) => row.factKey === activity.factKey);
   return income - (listed ? listed.allowed : losses);
 }
 
 /* The activities and parts as the federal 8582 allocation reads them. */
-export function partsOf(activities: CaScheduleEActivity[]): PassiveActivities {
+export function partsOf(activities: CaActivity[]): PassiveActivities {
   const rows = activities.flatMap((activity) => activity.rows);
   return {
     part4: rows.filter((row) => row.part === "part4"),

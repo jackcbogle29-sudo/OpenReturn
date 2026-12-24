@@ -20,6 +20,7 @@ import type {
   Part8Row,
 } from "../../../federal/8582/allocation.js";
 import type { MagiFields } from "../../../federal/8582/magi.js";
+import { passiveActivityLine } from "../../../federal/schedule-e/partII.js";
 import { sumOrBlank } from "../../../money.js";
 import { fromContext, type Form3801Context } from "./context.js";
 import { rowOnCopy } from "./copies.js";
@@ -32,15 +33,23 @@ const PART_ROWS = { part4: 5, part5: 5, part6: 5, part7: 6, part8: 5 } as const;
 
 /*
  * "Form or schedule to be reported on", with its line number
- * (irs-8582-inst-2025::sec::part-vi::b01): every activity on this form is a
- * federal Schedule E property, written as federal Form 8582 writes it. A
- * rental's loss is on Schedule E line 22; a royalty has no line 22, so its
- * loss is on line 21 (irs-1040se-inst-2025::sec::line-22::b01). The California
+ * (irs-8582-inst-2025::sec::part-vi::b01): every activity on this form is on
+ * federal Schedule E, written as federal Form 8582 writes it. A rental's loss is
+ * on Schedule E line 22; a royalty has no line 22, so its loss is on line 21
+ * (irs-1040se-inst-2025::sec::line-22::b01); a K-1's is on line 28. The California
  * amount then goes to the Schedule E adjustment worksheet on Side 2
  * (ca-3801-inst-2025::sec::step-4-figuring-the-california-adjustment::b01).
  * QUESTIONS.md item 4.
  */
-export function reportedOn(context: Form3801Context, factKey: string): string | undefined {
+export function reportedOn(
+  context: Form3801Context,
+  factKey: string,
+  info: Form3801FilingInfo,
+): string | undefined {
+  const k1 = [...context.parts.part4, ...context.parts.part5].find(
+    (row) => row.factKey === factKey,
+  )?.k1;
+  if (k1) return `Sch E, line ${passiveActivityLine(info, k1)}`;
   const activity = context.activities.find((entry) => entry.factKey === factKey);
   if (!activity) return undefined;
   return activity.royalty ? "Sch E, line 21" : "Sch E, line 22";
@@ -99,14 +108,22 @@ function allocationPartBindings<R extends { name: string; factKey: string }>(
 ): Record<string, Fn> {
   const out: Record<string, Fn> = {};
   for (let rowNumber = 1; rowNumber <= spec.rows; rowNumber++) {
-    const cell = (value: (row: R, context: Form3801Context) => number | string | undefined) =>
+    const cell = (
+      value: (
+        row: R,
+        context: Form3801Context,
+        info: Form3801FilingInfo,
+      ) => number | string | undefined,
+    ) =>
       fromContext((context, info) => {
         const row = allocated(context, spec)?.[rowOnCopy(info, rowNumber, spec.rows)];
-        return row ? value(row, context) : undefined;
+        return row ? value(row, context, info) : undefined;
       }, true);
     const key = `${spec.prefix}.row${rowNumber}`;
     out[`${key}_activity_name`] = cell((row) => row.name);
-    out[`${key}_form_or_schedule`] = cell((row, context) => reportedOn(context, row.factKey));
+    out[`${key}_form_or_schedule`] = cell((row, context, info) =>
+      reportedOn(context, row.factKey, info),
+    );
     for (const [suffix, value] of spec.columns) out[`${key}_${suffix}`] = cell(value);
   }
   for (const [suffix, value] of spec.totals) {
@@ -181,10 +198,10 @@ const PART_9_BLOCK_FIELDS = [
 
 /*
  * Part IX is for an activity with losses on two or more forms or schedules
- * (irs-8582-inst-2025::sec::parts-viii-and-ix::b01). Every activity on this
- * form is one Schedule E property reported on Schedule E only (an entire
- * disposition, which adds Form 4797 or 8949, is a gap in californiaRentals.ts),
- * so Part VIII holds each one and Part IX stays blank.
+ * (irs-8582-inst-2025::sec::parts-viii-and-ix::b01). Every loss on this form is
+ * reported on Schedule E only (an entire disposition, which adds Form 4797 or
+ * 8949, is a gap in californiaRentals.ts, and so is a K-1's section 1231 loss in
+ * californiaK1s.ts), so Part VIII holds each one and Part IX stays blank.
  */
 function part9Bindings(): Record<string, Fn> {
   const blank = fromContext(() => undefined);

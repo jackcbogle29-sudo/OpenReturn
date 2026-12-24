@@ -54,7 +54,7 @@ export const CREDITS_USED_GAP =
   "The credits claimed or used this year are what Schedule P (540) takes (ca-4197-inst-2025::sec::column-a::b03), and the California credit forms of a business are not in the engine, so the amount is not known.";
 
 export const PASSIVE_WORKSHEET_GAP =
-  "Worksheet I line 7 is the allowed passive loss from form FTB 3801, Part VIII, column (c) (ca-4197-inst-2025::sec::worksheet-i::b01), and FTB 3801 does not take a Schedule K-1 activity's California amounts.";
+  "Worksheet I line 7 is the allowed passive loss from form FTB 3801, Part VIII, column (c) (ca-4197-inst-2025::sec::worksheet-i::b01), and the engine does not take one Schedule K-1 activity's amount from there to this form.";
 
 export const BASIS_OR_AT_RISK_GAP =
   "The instructions give a worksheet only for a loss suspended by the passive activity loss rules (ca-4197-inst-2025::sec::column-a-2::b01); they do not say what column (c) holds for a loss limited by basis or the amount at risk.";
@@ -125,7 +125,8 @@ export function worksheetI(inputs: WorksheetIInputs) {
  * Part II column (c): "the deductions claimed this year for the deductions
  * that you received from the PTE" (::column-a-2::b01). With no suspended loss
  * every deduction is claimed, so column (c) is column (b). A passive loss goes
- * through Worksheet I, whose line 7 FTB 3801 cannot give for a K-1 activity.
+ * through Worksheet I, whose line 7 is the K-1 activity's amount on FTB 3801; the
+ * engine does not take it from there.
  */
 export function partIIDeductionsClaimed(
   deductionsFromPte: number,

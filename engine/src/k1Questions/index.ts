@@ -25,9 +25,14 @@ import { isLossOrDeduction } from "../federal/passThrough/itemTypes.js";
 import { limitContextFrom } from "../federal/passThrough/limits.js";
 import { routeEntities, type RoutedEntity } from "../federal/passThrough/routing.js";
 import type { FilingInfo } from "../filingInfo.js";
+import { californiaViewOf } from "../state/ca/3801/californiaK1s.js";
 import type { EvaluatedForm } from "../types.js";
 import { BASIS_RULES } from "./basisRules.js";
-import { CALIFORNIA_AMT_RULES, californiaRule } from "./californiaRules.js";
+import {
+  CALIFORNIA_AMT_RULES,
+  CALIFORNIA_CARRIED_LOSS_RULE,
+  californiaRule,
+} from "./californiaRules.js";
 import { OWNER_RULES } from "./ownerRules.js";
 import { amountsUnread, PAPER_RULES, statementTotal } from "./paperRules.js";
 import { k1GapReasons, reasonsAbout } from "./partGaps.js";
@@ -73,6 +78,7 @@ const rulesFor = (k1: K1Case): QuestionRule[] => [
   ...SALE_RULES,
   ...BASIS_RULES,
   ...californiaRule(k1),
+  CALIFORNIA_CARRIED_LOSS_RULE,
   ...CALIFORNIA_AMT_RULES,
   ...RETURN_RULES,
 ];
@@ -120,22 +126,24 @@ function questionOf(rule: QuestionRule, k1: K1Case): K1Question {
  * One K-1's questions. A rule counts while its answer is missing and either
  * the return waits for the fact or the rule is asked always. A K-1 the engine cannot
  * take asks first what may be in the way or what another form needs of it; its
- * other answers change nothing, so they are asked only to end a wait.
+ * other answers change nothing, so they are asked only to end a wait. A passive
+ * K-1 on a California return can need an answer for its California amounts alone:
+ * a loss, or net income, that the federal K-1 does not have.
  */
-function questionsOf(k1: K1Case, stopped: boolean): K1Question[] {
+function questionsOf(k1: K1Case, stopped: boolean, facts: K1QuestionInputs["facts"]): K1Question[] {
   const waits = (rule: QuestionRule) => k1.waits(waitKeyOf(rule, k1));
-  const open = rulesFor(k1).filter(
-    (rule) => rule.open(k1) && (rule.always === true || waits(rule)),
-  );
+  const entity = k1.files("form-540") ? californiaViewOf(facts, k1.entity) : undefined;
+  const california = entity && { ...k1, entity, holding: entity.holding ?? {} };
+  const isOpen = (rule: QuestionRule) =>
+    rule.open(k1) || (california !== undefined && rule.open(california));
+  const open = rulesFor(k1).filter((rule) => isOpen(rule) && (rule.always === true || waits(rule)));
   const first = open.filter((rule) => rule.whenStopped === true);
   const asked = !stopped ? open : first.length > 0 ? first : open.filter(waits);
   const explained = new Set(asked.map((rule) => waitKeyOf(rule, k1)));
   const unexplained = [k1KeyOf, holdingKeyOf, stockBasisKeyOf, atRiskKeyOf]
     .map((keyOf) => keyOf(k1))
     .filter((key) => k1.waits(key) && !explained.has(key));
-  const more = LAST_RESORT.filter(
-    (rule) => unexplained.includes(rule.factKey(k1)) && rule.open(k1),
-  );
+  const more = LAST_RESORT.filter((rule) => unexplained.includes(rule.factKey(k1)) && isOpen(rule));
   return [...asked, ...more].map((rule) => questionOf(rule, k1));
 }
 
@@ -188,7 +196,9 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     entityId: k1EntityIdOf(routed.entity.key) ?? routed.entity.key,
     entityName: routed.entity.name,
     form: routed.entity.form,
-    questions: questionsOf(caseOf(routed.entity), routed.kind === "unsupported").filter(once),
+    questions: questionsOf(caseOf(routed.entity), routed.kind === "unsupported", facts).filter(
+      once,
+    ),
     notHandled: reasonsOf(routed),
     partsNotHandled:
       routed.kind === "unsupported" ? [] : reasonsAbout(gaps, routed.entity, entities),

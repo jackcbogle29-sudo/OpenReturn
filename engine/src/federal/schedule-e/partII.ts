@@ -213,7 +213,7 @@ const GUARANTEED_PARTS: ReadonlyArray<string> = [
  * (irs-1065k1-inst-2025::sec::box-4c-total-guaranteed-payments::b01): only the
  * part of it above them is more income (a K-1 that prints the total alone).
  */
-function guaranteedPaymentsOnce(items: PassThroughItem[]): PassThroughItem[] {
+export function guaranteedPaymentsOnce(items: PassThroughItem[]): PassThroughItem[] {
   const parts = sum(
     ...items.filter((item) => GUARANTEED_PARTS.includes(item.type)).map((item) => item.amount),
   );

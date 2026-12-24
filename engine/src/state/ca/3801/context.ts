@@ -11,6 +11,7 @@ import { allocateLosses, type LossAllocation } from "../../../federal/8582/alloc
 import type { MagiFields } from "../../../federal/8582/magi.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { partsOf } from "./afterLimits.js";
+import type { CaK1Activity } from "./californiaK1s.js";
 import type { CaScheduleEActivity } from "./californiaRentals.js";
 import type { Form3801FilingInfo } from "./filingInfo.js";
 import { line6Magi } from "./lineSix.js";
@@ -20,7 +21,9 @@ export const ADOPTION_GAP =
   "Federal modified AGI (Form 8582 line 6, which FTB 3801 line 6 takes) adds back excluded employer adoption benefits, which need Form 8839; not modeled.";
 
 export interface Form3801Context {
+  /* The Schedule E properties, and the K-1s' activities. */
   activities: CaScheduleEActivity[];
+  k1Activities: CaK1Activity[];
   parts: PassiveActivities;
   lines: Form3801Lines;
   /* Line 6 is needed (Part II is open) and the engine cannot figure it. */
@@ -53,8 +56,8 @@ export function contextOf(form: MagiFields, info: Form3801FilingInfo): ContextRe
   const figures = info.form3801Figures;
   if (figures?.gap) return unsupported(figures.gap);
   if (!figures?.activities) return undefined;
-  const activities = figures.activities;
-  const parts = partsOf(activities);
+  const { activities, k1Activities = [] } = figures;
+  const parts = partsOf([...activities, ...k1Activities]);
   const filer = filerOf(info);
   const before = form3801Lines(parts, filer, undefined);
   const open = partIIOpen(before, filer);
@@ -62,7 +65,7 @@ export function contextOf(form: MagiFields, info: Form3801FilingInfo): ContextRe
   const magi = open && !magiGap ? line6Magi(form, info) : undefined;
   const lines = open ? form3801Lines(parts, filer, magi) : before;
   const allocation = magiGap ? undefined : allocateLosses(parts, lines.line3, lines.line9);
-  return { activities, parts, lines, magiGap, allocation };
+  return { activities, k1Activities, parts, lines, magiGap, allocation };
 }
 
 type Reader<T> = (context: Form3801Context, info: Form3801FilingInfo) => T;

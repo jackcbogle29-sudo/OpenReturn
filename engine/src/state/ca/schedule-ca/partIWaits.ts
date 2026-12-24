@@ -12,6 +12,13 @@ import { treatyAnswerMissing } from "./treatyAnswers.js";
 const waitsFor = (answer: unknown) =>
   typeof answer === "object" && answer !== null && "waits" in answer;
 
+/* Line 5: FTB 3801 files and asks for an answer, so its Schedule E adjustment is not known yet. */
+const passiveLossWaits = ({ mustFile, form3801Figures: figures }: ScheduleCaFilingInfo): boolean =>
+  mustFile?.["form-3801"]?.value === true &&
+  figures !== undefined &&
+  figures.gap === undefined &&
+  figures.activities === undefined;
+
 /* Lines 3, 5 and 6: depreciation, a K-1's adjustment, a California credit that lowers a deduction. */
 function activityWaits(info: ScheduleCaFilingInfo): boolean {
   return (
@@ -70,5 +77,10 @@ function excessBusinessLossWaits(info: ScheduleCaFilingInfo): boolean {
 }
 
 export function partIWaits(info: ScheduleCaFilingInfo): boolean {
-  return activityWaits(info) || incomeWaits(info) || excessBusinessLossWaits(info);
+  return (
+    activityWaits(info) ||
+    passiveLossWaits(info) ||
+    incomeWaits(info) ||
+    excessBusinessLossWaits(info)
+  );
 }

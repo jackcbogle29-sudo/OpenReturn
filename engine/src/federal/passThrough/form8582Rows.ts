@@ -65,7 +65,7 @@ function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boo
 }
 
 /* A K-1 that may add a passive activity: such an item, or a carried passive loss. */
-const mayBePassive = (entity: PassThroughEntity) =>
+export const mayBePassive = (entity: PassThroughEntity) =>
   carriedPassive(entity) || entity.items.some((item) => mayBePassiveItem(entity, item));
 
 /*

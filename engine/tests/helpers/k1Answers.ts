@@ -114,6 +114,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
   ["ca_pte_elective_credit.", "state_local_tax", { entityName: "Acme", entityId: "1", credit: 0 }],
   ["ca_withholding.", "estimated_payments", 0],
   ["ca_amt.adjustment.", "other", 0],
+  ["ca_passive.prior_year_unallowed_loss.", "rental", 0],
   ["business_loss_limit.k1_rental_trade_or_business.", "other", false],
   ["business_loss_limit.business_capital_gain", "other", 0],
   ["ca_540nr.california_amount.", "state_local_tax", 0],

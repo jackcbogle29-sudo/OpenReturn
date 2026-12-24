@@ -22,8 +22,11 @@ import { form6781AmountKeys } from "../../../federal/6781/resolveInfo.js";
 import { investmentIncomeAboveBoxes } from "../../../federal/passThrough/investmentIncome.js";
 import { entityTitle, type PassThroughEntity } from "../../../federal/passThrough/items.js";
 import { ptpNetIncome } from "../../../federal/passThrough/ptpInvestmentIncome.js";
+import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
 import {
+  entitiesOnReturn,
   k1ItemsWithRoute,
+  limitContextOf,
   receivedAmounts,
   receivedOnReturn,
   type Receipt,
@@ -48,6 +51,7 @@ import {
   sumInvestmentBox,
   type ResolverInputs,
 } from "../../../resolverInputs.js";
+import { californiaK1s } from "../3801/californiaK1s.js";
 import { k1PortfolioDifferences } from "../schedule-ca/k1Differences.js";
 
 /* An amount, or the keys it waits on, or why the engine cannot figure it. */
@@ -187,18 +191,17 @@ function k1Difference(inputs: ResolverInputs): Figured {
 
 /*
  * "Also, include on line 4a ... net passive income from a passive activity of a
- * publicly traded partnership" (ca-3526-inst-2025::sec::line-4a::b01): the
- * federal amount with the difference the K-1's California schedule shows for
- * Schedule E. One with a loss is a gap on FTB 3801 (3801/formScope.ts).
+ * publicly traded partnership" (ca-3526-inst-2025::sec::line-4a::b01): the net gain
+ * portion in California amounts, after California's own carried loss
+ * (3801/californiaK1s.ts).
  */
 function publiclyTradedIncome(inputs: ResolverInputs): Figured {
-  const receipt = ptpNetIncome(inputs);
-  const entities = new Set(receivedAmounts(receipt).map(({ entity }) => entity));
-  const differences = [...entities].map(({ holding, holdingKey }): Figured => {
-    const difference = holding?.californiaScheduleEAdjustment;
-    return difference === undefined ? { waitsOn: [holdingKey] } : known(difference);
-  });
-  return addFigured(fromReceipt(receipt), ...differences);
+  const traded = entitiesOnReturn(inputs).filter(isPubliclyTraded);
+  const k1s = californiaK1s(inputs.facts, traded, limitContextOf(inputs));
+  const gap = k1s.gap ?? k1s.worksheetGap;
+  if (gap !== undefined || k1s.waitingKeys.length > 0) return { waitsOn: k1s.waitingKeys, gap };
+  const netGains = k1s.activities.filter((activity) => activity.ptpNetGain === true);
+  return known(sum(...netGains.map((activity) => activity.californiaNet)));
 }
 
 /*

@@ -19,8 +19,10 @@ export const rowOnCopy = (info: Form3801FilingInfo, rowNumber: number, perCopy: 
   (info.form3801CopyIndex ?? 0) * perCopy + rowNumber - 1;
 
 /* Every part lists some of the activities, once each; a copy no row reaches appends no page. */
-export const form3801CopyCount = (info: Form3801FilingInfo | undefined): number =>
-  Math.max(1, stepsOf(info?.form3801Figures?.activities?.length ?? 0, FEWEST_ROWS));
+export function form3801CopyCount(info: Form3801FilingInfo | undefined): number {
+  const { activities = [], k1Activities = [] } = info?.form3801Figures ?? {};
+  return Math.max(1, stepsOf(activities.length + k1Activities.length, FEWEST_ROWS));
+}
 
 /* A row field's id: "2.part4.row1_activity_name", "1.adjustment_worksheet.schedule_e_row1_...". */
 export const printsOnLaterCopy = (fieldId: string): boolean => /[._]row\d+_/.test(fieldId);

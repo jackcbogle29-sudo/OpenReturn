@@ -8,7 +8,7 @@ import type { MagiFields } from "../../../federal/8582/magi.js";
 import { sum } from "../../../money.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { californiaAfterLimits, federalAfterLimits } from "./afterLimits.js";
-import type { CaScheduleEActivity } from "./californiaRentals.js";
+import type { CaActivity, CaScheduleEActivity } from "./californiaRentals.js";
 import { contextOf, fromContext, isUnsupportedResult } from "./context.js";
 import { rowOnCopy } from "./copies.js";
 import type { Form3801FilingInfo } from "./filingInfo.js";
@@ -28,7 +28,8 @@ const nonZeroOrBlank = (value: number) => (value === 0 ? undefined : value);
  * California Passive Activity Worksheet
  * (ca-3801-inst-2025::sec::step-1-figuring-your-california-passive-activity-income-loss::b01):
  * one row per passive activity, before the PAL rules. Column (d) is Schedule E
- * line 21, column (e) the FTB 3885A difference, column (f) their sum.
+ * line 21, column (e) the FTB 3885A difference, column (f) their sum. A K-1 has no
+ * row: its owner is told to "skip Step 1" (the same block).
  */
 function passiveWorksheetBindings(): Record<string, Fn> {
   const out: Record<string, Fn> = {};
@@ -56,7 +57,7 @@ function passiveWorksheetBindings(): Record<string, Fn> {
 
 /* One Schedule E row of the adjustment worksheet: columns (c) and (d), or why they are blank. */
 interface AdjustmentRow {
-  activity: CaScheduleEActivity;
+  activity: CaActivity;
   california?: number;
   federal?: number;
 }
@@ -75,13 +76,19 @@ function scheduleERows(form: MagiFields, info: Form3801FilingInfo): RowsResult {
   if (gap) return unsupported(gap);
   if (context.magiGap) return unsupported(context.magiGap);
   const read: FieldReader = (fieldId) => form[fieldId];
-  return context.activities.map((activity) => ({
+  const row = (activity: CaActivity, federal: number | undefined): AdjustmentRow => ({
     activity,
     california: context.allocation
       ? californiaAfterLimits(activity, context.allocation)
       : undefined,
-    federal: federalAfterLimits(read, info, activity),
-  }));
+    federal,
+  });
+  return [
+    ...context.activities.map((activity) =>
+      row(activity, federalAfterLimits(read, info, activity)),
+    ),
+    ...context.k1Activities.map((activity) => row(activity, activity.federalNet)),
+  ];
 }
 
 /* A column total; undefined while a row's amount waits. */

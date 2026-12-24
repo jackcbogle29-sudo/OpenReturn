@@ -45,7 +45,7 @@ const LIMITED =
   "the federal basis or at-risk limit changes this K-1's section 1231 loss, and the California Schedule K-1 has another amount. California's own limit on that loss is not figured.";
 
 const PASSIVE_LOSS =
-  "a passive section 1231 loss on the California Schedule K-1 goes through form FTB 3801 before Schedule D-1 (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07), and FTB 3801 does not take a K-1.";
+  "a passive section 1231 loss on the California Schedule K-1 goes through form FTB 3801 before Schedule D-1 (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07), and FTB 3801 takes no section 1231 loss of a K-1.";
 
 const totalOf = (items: PassThroughItem[]) =>
   roundDollars(sum(...items.map((item) => item.amount)));

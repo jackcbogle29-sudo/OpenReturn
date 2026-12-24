@@ -7,11 +7,13 @@
 
 import {
   CA_AMT_ADJUSTMENT_KEYS,
+  makeCaPassiveCarryoverKey,
   type CaAmtAdjustmentName,
   type K1Form,
   type K1HoldingFactValue,
 } from "../facts/index.js";
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
+import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
@@ -97,15 +99,10 @@ const AMOUNTS: ReadonlyArray<CaliforniaAmount> = [
   },
 ];
 
-/* Schedule CA line 5 is a gap while FTB 3801 files, whatever column (c) says (schedule-ca/answerLines.ts). */
-const isUnread = ({ files }: K1Case, field: CaliforniaAmount["field"]) =>
-  field === "californiaScheduleEAdjustment" && files("form-3801");
-
 const amountsMissing = (k1: K1Case) =>
   AMOUNTS.filter(
     ({ field, routes }) =>
       k1.holding[field] === undefined &&
-      !isUnread(k1, field) &&
       routes.some((route) =>
         itemsWithRoute(k1.entity, route as Route).some((item) => (item.amount ?? 0) !== 0),
       ),
@@ -125,6 +122,25 @@ export const californiaRule = (k1: K1Case): QuestionRule[] => {
       text: `California has its own Schedule K-1 for this (${PAPER[form]}). Can you upload it, or read me these: ${missing.map(({ text }) => text(k1)).join("; ")}. Read each amount as printed, with its minus sign; a blank is 0. If you got no such form, ask ${entityWord(k1)} what California counts differently, and say 0 only when it says that nothing is different.`,
     },
   ];
+};
+
+/*
+ * California's own passive loss carried from last year, FTB 3801 Parts IV and V
+ * column (c) (facts/kinds/caPassiveCarryover.ts). A publicly traded partnership is on
+ * no part of that form (3801/californiaK1s.ts), so no line of last year's shows it.
+ */
+const carriedLossKeyOf = ({ entity }: K1Case) => makeCaPassiveCarryoverKey(entity.key);
+
+export const CALIFORNIA_CARRIED_LOSS_RULE: QuestionRule = {
+  fields: ["whole_fact"],
+  factKey: carriedLossKeyOf,
+  open: (k1) => k1.valueOf(carriedLossKeyOf(k1)) === undefined,
+  text: ({ entity }) =>
+    `California keeps its own count of the losses from this K-1 that you could not deduct in earlier years, and it can differ from the federal one. How much was left at the end of 2024? ${
+      isPubliclyTraded(entity)
+        ? "Look in last year's California papers, or in your tax program, for the loss carried over for this partnership"
+        : "It is in column (c) of Part VII of last year's California form FTB 3801, on the line for this K-1"
+    }. If you had no such loss, or did not own this then, the answer is 0.`,
 };
 
 /*
