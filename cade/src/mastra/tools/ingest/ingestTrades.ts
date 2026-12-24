@@ -16,6 +16,7 @@ import {
   type Sale,
   type SaleOnReturn,
 } from "./recordedSales";
+import { adjustmentWithWashSale, washSaleRefusal } from "./washSale";
 
 export const TradeInputSchema = z.object({
   description: z.string().describe("Security or digital asset description, e.g. 'APPLE INC'"),
@@ -122,6 +123,7 @@ const termLabel = (term: TradeInput["term"]): string =>
 
 /* The sale as the return keeps it, with its base id. */
 function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
+  const box = boxFor(input.term, input.basisReported, digitalAsset);
   const trade: TradeFactValue = {
     tradeId: baseTradeId(input),
     description: input.description,
@@ -132,12 +134,12 @@ function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
     dateSold: input.dateSold,
     proceeds: input.proceeds,
     costBasis: input.costBasis,
-    adjustmentCode: input.adjustmentCode,
-    adjustmentAmount: input.adjustmentAmount,
+    /* placeSales refuses a sale whose wash sale cannot be netted. */
+    ...adjustmentWithWashSale(input, box),
+    federalIncomeTaxWithheld: input.federalIncomeTaxWithheld,
     ...(input.notStock === true && { noShareCount: true }),
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
   };
-  const box = boxFor(input.term, input.basisReported, digitalAsset);
   return { trade, box, correctsTradeId: input.correctsTradeId || undefined };
 }
 
@@ -214,6 +216,8 @@ async function placeSales(
   { digitalAsset, additionalLots }: IngestTradesOptions,
 ): Promise<PlacedSale[]> {
   const sales = trades.map((trade) => saleOf(trade, digitalAsset));
+  const refusals = trades.flatMap((trade, i) => washSaleRefusal(trade, sales[i].box) ?? []);
+  if (refusals.length > 0) throw new Error(["Nothing was recorded.", ...refusals].join("\n"));
   const onReturn = await salesOnReturn(ctx.scope);
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
   const matches = matchSales(sales, recorded, additionalLots === true);

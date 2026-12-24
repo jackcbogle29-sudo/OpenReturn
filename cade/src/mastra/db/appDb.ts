@@ -39,6 +39,15 @@ export const NO_LIMIT = -1;
 let cached: Client | null = null;
 let schemaReady: Promise<void> | null = null;
 
+/*
+ * The desktop app (desktop/) runs these db modules in its WebView and hands in
+ * a client over its own SQLite file. Call before the first getAppDb().
+ */
+export function setAppDbClient(client: Client): void {
+  cached = client;
+  schemaReady = null;
+}
+
 export function getAppDb(): Client {
   if (cached) return cached;
   const path = appDbPath();
