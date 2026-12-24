@@ -22,6 +22,7 @@ import {
   NO_FEDERAL_PAYMENTS,
   NO_PERSONAL,
   NO_SPOUSE_BLIND,
+  TAKES_STANDARD,
 } from "./everyReturnFixtures";
 
 /* Set before the db modules load: they read the paths when they first open. */
@@ -50,6 +51,8 @@ const { answerLifeQuestions, closeDeductions, recordNamedExpenses } =
 const { recordDependent } = await import("../../src/mastra/tools/entities/recordDependent");
 
 const ITEMIZE = "decisions.itemize_vs_standard";
+const SCHEDULE_A = "decisions.scope.must_file_schedule_a";
+const TOLD = { taxpayerWasTold: true };
 const YEAR = 2025;
 const JOINT = "married_filing_jointly";
 const alex = await loadScenario("alex");
@@ -73,7 +76,7 @@ async function savedReturn({ facts, decisions }: Pick<Scenario, "facts" | "decis
       rows.map(({ category, key, value }) => ({ ...row(), category, key, value })),
     );
   await save(facts);
-  for (const { decisionKey, decision, rationale } of decisions) {
+  for (const { decisionKey, decision, rationale, dissentingConsiderations } of decisions) {
     const confidence = "high" as const;
     const supportingFactKeys: string[] = [];
     await recordDecision(scope, {
@@ -83,6 +86,7 @@ async function savedReturn({ facts, decisions }: Pick<Scenario, "facts" | "decis
       rationale,
       supportingFactKeys,
       confidence,
+      dissentingConsiderations: dissentingConsiderations ?? undefined,
     });
   }
   const call = (tool: unknown, input: unknown) =>
@@ -99,20 +103,16 @@ async function savedReturn({ facts, decisions }: Pick<Scenario, "facts" | "decis
       await call(recordTaxFacts, { year: YEAR, facts: batch });
     }
   };
-  const decide = (
-    decision: string | boolean,
-    dissentingConsiderations?: string,
-    decisionKey = ITEMIZE,
-  ) =>
+  const decide = (decision: string | boolean, more: object = {}) =>
     call(recordAIDecision, {
       year: YEAR,
-      decisionKey,
+      decisionKey: ITEMIZE,
       decision,
       rationale: "The taxpayer said so.",
       supportingFactKeys: [],
       confidence: "high",
-      dissentingConsiderations,
       sourceNote: "verbal",
+      ...more,
     });
   const state = () => call(getCaseState, { year: YEAR });
   const pending = async () => {
@@ -201,6 +201,20 @@ describe("a partial answer", () => {
       expect(await saved.pending()).not.toContain(key);
     },
   );
+
+  it("a year's total saved beside a payment in it is asked again: the return counts both", async () => {
+    const saved = await savedReturn(wren);
+    await saved.record(...NO_PERSONAL, ...NO_SPOUSE_BLIND, ...NO_FEDERAL_PAYMENTS);
+    const payment = (slug: string, value: number) => ({
+      category: "estimated_payments",
+      key: `estimated_tax.payment.${slug}`,
+      value,
+    });
+    await saved.save([payment("q1", 1_000), payment("total", 4_000)]);
+    expect(await saved.pending()).toEqual(["estimated_tax.payment.total"]);
+    await saved.record(payment("q1", 0));
+    expect((await saved.state()).money.federalRefund).toBe(5_250);
+  });
 
   it("a recorded dependent answers for the dependents", async () => {
     const saved = await savedReturn(wren);
@@ -341,28 +355,41 @@ describe("the choice to itemize", () => {
     expect((await saved.state()).pendingDecisions).toEqual([]);
   });
 
-  it("is the taxpayer's: the smaller deduction stands once the record says what it gives up", async () => {
+  it("is the taxpayer's: the smaller deduction stands once they were told, on those amounts", async () => {
     const saved = await answered();
     await saved.record(PROPERTY_TAX);
-    await saved.decide("standard", "They might itemize one day.");
+    const refused = saved.decide("standard", { dissentingConsiderations: "Itemizing is $24,035." });
+    await expect(refused).rejects.toThrow("federal $24,035 itemized, $15,750 standard");
+    await expect(refused).rejects.toThrow("call again with taxpayerWasTold: true");
     expect(await saved.pending()).toEqual([ITEMIZE]);
-    await saved.decide("standard", "Itemizing gives $24,035; they still take the standard.");
+    await saved.decide("standard", TOLD);
     expect((await saved.state()).readyToFile).toBe(true);
+    await saved.record({ ...PROPERTY_TAX, value: 21_000 });
+    expect(await saved.pending()).toEqual([ITEMIZE]);
   });
 
-  it("names an amount to the cent or to the dollar, and no other amount counts for it", async () => {
+  it("asks again when a correction makes the itemized deductions the smaller ones", async () => {
     const saved = await answered();
-    await saved.record({ ...PROPERTY_TAX, value: 20_000.6 });
-    const { itemized } = (await saved.state()).deductions.federal;
-    const cents = itemized.toLocaleString("en-US", { minimumFractionDigits: 2 });
-    for (const [told, stands] of [
-      [`Itemizing gives $1${Math.round(itemized)}.`, false],
-      [`Itemizing gives $${cents}.`, true],
-      [`Itemizing gives $${Math.round(itemized)}.`, true],
-    ] as const) {
-      await saved.decide("standard", told);
-      expect([told, (await saved.state()).readyToFile]).toEqual([told, stands]);
-    }
+    await saved.record(PROPERTY_TAX);
+    // A text on itemizing names the standard deduction, which no correction changes.
+    const text = "The standard deduction is $15,750; itemizing is larger by $8,285.";
+    await saved.decide("itemized", { dissentingConsiderations: text });
+    expect((await saved.state()).pendingDecisions).toEqual([]);
+    await saved.record({ ...PROPERTY_TAX, value: 2_000 });
+    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
+  });
+
+  it("asks again about a smaller choice saved before the tool said what it gives up", async () => {
+    const base = without(alex, ITEMIZE);
+    const kept = {
+      ...base.decisions[0]!,
+      ...TAKES_STANDARD,
+      dissentingConsiderations: "Itemizing gives $24,035; they still take the $15,750.",
+    };
+    const saved = await answered({ ...base, decisions: [...base.decisions, kept] });
+    expect(await saved.pending()).toEqual([]);
+    await saved.record(PROPERTY_TAX);
+    expect(await saved.pending()).toEqual([ITEMIZE]);
   });
 
   it("takes only its two words", async () => {
@@ -414,14 +441,14 @@ describe("the choice to itemize", () => {
     });
   });
 
-  it("stands with a reason when a gap leaves nothing to compare", async () => {
+  it("stands once they were told why when a gap leaves nothing to compare", async () => {
     const saved = await answered();
     await saved.record({ category: "charitable", key: "charitable.noncash", value: 20_000 });
-    await saved.decide("standard");
+    await expect(saved.decide("standard")).rejects.toThrow(/cannot be compared.*20% of AGI/);
     const { pendingDecisions, deductions } = await saved.state();
     expect(pendingDecisions).toEqual([ITEMIZE]);
     expect(deductions).toMatchObject({ federal: null, gap: expect.stringContaining("20% of AGI") });
-    await saved.decide("standard", "The gifts of property need their own Form 8283 facts.");
+    await saved.decide("standard", TOLD);
     expect((await saved.state()).readyToFile).toBe(true);
   });
 
@@ -432,25 +459,20 @@ describe("the choice to itemize", () => {
       key: "federal_return.dual_status_alien",
       value: true,
     });
-    await saved.decide("standard");
-    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
+    await expect(saved.decide("standard")).rejects.toThrow("$4,035 itemized, $0 standard");
     await saved.decide("itemized");
     expect((await saved.state()).pendingDecisions).toEqual([]);
-  });
-
-  it("waits when only the standard deduction is worth more than the itemized one chosen", async () => {
-    const saved = await answered();
-    await saved.decide("itemized");
-    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
   });
 
   it("a smaller choice names what it gives up on both returns, and the deductions conversation keeps it", async () => {
     const saved = await answered(without(alex, ITEMIZE, "decisions.scope.must_file_schedule_ca"));
     await saved.record(PROPERTY_TAX);
-    await saved.decide("standard", "Itemizing gives $24,035; they still take the standard.");
-    expect(await saved.pending()).toEqual([ITEMIZE]);
-    const told = "Itemizing gives $24,035 federal and $20,000 California; still the standard.";
-    await saved.decide("standard", told);
+    // Schedule A files with this choice, and would not with the next.
+    await saved.decide("itemized");
+    const both =
+      "federal $24,035 itemized, $15,750 standard; California $20,000 itemized, $5,706 standard.";
+    await expect(saved.decide("standard")).rejects.toThrow(both);
+    await saved.decide("standard", TOLD);
     expect((await saved.state()).readyToFile).toBe(true);
 
     const no = (id: string) => ({ id, answer: false, sourceNote: "No" });
@@ -462,7 +484,9 @@ describe("the choice to itemize", () => {
     expect(await saved.call(closeDeductions, {})).toMatchObject({
       closed: true,
       recorded: [],
-      summary: expect.stringContaining("You keep the standard deduction, as you asked"),
+      summary: expect.stringContaining(
+        `You keep the standard deduction, as you asked. This gives up a larger deduction: ${both}`,
+      ),
     });
     expect((await saved.state()).readyToFile).toBe(true);
   });
@@ -470,9 +494,11 @@ describe("the choice to itemize", () => {
   it("settles without the deductions conversation when California alone gains", async () => {
     const saved = await answered(without(alex, ITEMIZE, "decisions.scope.must_file_schedule_ca"));
     await saved.record({ category: "charitable", key: "charitable.cash", value: 9_000 });
+    const refused = saved.decide("standard");
+    await expect(refused).rejects.toThrow("deduction: California $9,000 itemized, $5,706 standard");
+    await expect(refused).rejects.toThrow(`record ${SCHEDULE_A} true first`);
+    await saved.decide(true, { decisionKey: SCHEDULE_A });
     await saved.decide("standard");
-    expect((await saved.state()).pendingDecisions).toEqual([ITEMIZE]);
-    await saved.decide(true, undefined, "decisions.scope.must_file_schedule_a");
     expect((await saved.state()).pendingDecisions).toEqual([]);
   });
 

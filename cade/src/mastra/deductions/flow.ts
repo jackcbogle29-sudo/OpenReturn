@@ -13,7 +13,7 @@ import {
   type ItemState,
 } from "@openreturn/engine";
 import { categoryOf } from "./categories";
-import { planClosing } from "./closing";
+import { planClosing, whyNotCompared } from "./closing";
 import {
   LIFE_QUESTIONS,
   lifeFactKey,
@@ -156,12 +156,7 @@ function nextStep(scenario: EvaluatedScenario, questions: LifeQuestionState[]): 
   if (toAsk.length > 0) return { step: "ask_amounts", items: toAsk };
   const closing = planClosing(scenario);
   if (!closing) {
-    return {
-      step: "wait_for_return",
-      why:
-        scenario.deductions.gap ??
-        "The comparison needs the return's income and filing status. They come from the return's conversation: the income documents and the filing status.",
-    };
+    return { step: "wait_for_return", why: whyNotCompared(scenario) };
   }
   const toMakeExact = itemsToMakeExact(scenario);
   if (toMakeExact.length > 0) {

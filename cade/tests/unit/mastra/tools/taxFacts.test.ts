@@ -175,6 +175,9 @@ describe("record-tax-facts: tax payments", () => {
 
   it.each([
     ["estimated_tax.extension_payment", "2,000"],
+    ["estimated_tax.prior_year_overpayment_applied", null],
+    ["ca_payments.extension_payment", false],
+    ["state_local_tax.estimated_payments", -5],
     ["ca_payments.estimated_tax", { date: "2025-04-15", amount: 1000 }],
   ])("refuses %s = %j", async (key, value) => {
     const result = record({ ...payment(value), key });

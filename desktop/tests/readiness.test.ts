@@ -53,8 +53,11 @@ it("a smaller deduction that the taxpayer keeps on purpose is ready here as in C
   };
 
   const key = "state_local_tax.real_estate";
-  const tax = { category: "state_local_tax", key, value: 20_000, sourceNote: "verbal" };
-  await call("record-tax-facts", { facts: [tax] });
+  const paid = (value: number) =>
+    call("record-tax-facts", {
+      facts: [{ category: "state_local_tax", key, value, sourceNote: "verbal" }],
+    });
+  await paid(20_000);
   expect((await summary()).pendingDecisions).toEqual(["decisions.itemize_vs_standard"]);
   await call("record-ai-decision", {
     decisionKey: "decisions.itemize_vs_standard",
@@ -62,9 +65,11 @@ it("a smaller deduction that the taxpayer keeps on purpose is ready here as in C
     rationale: "The taxpayer keeps the standard deduction.",
     supportingFactKeys: [key],
     confidence: "high",
-    dissentingConsiderations: "Itemizing gives $24,035 federal and $20,000 California.",
+    taxpayerWasTold: true,
     sourceNote: "verbal",
   });
   expect(await call("get-case-state", {})).toMatchObject({ readyToFile: true });
   expect(await summary()).toMatchObject({ readyToFile: true, pendingDecisions: [] });
+  await paid(21_000);
+  expect((await summary()).pendingDecisions).toEqual(["decisions.itemize_vs_standard"]);
 }, 30_000);

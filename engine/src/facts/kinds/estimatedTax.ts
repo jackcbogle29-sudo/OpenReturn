@@ -10,6 +10,7 @@
  */
 
 import { CA_PAYMENT_KEYS } from "./caPayments.js";
+import { STATE_INCOME_TAX_KEYS } from "./stateIncomeTaxPaid.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -174,7 +175,8 @@ function hasPrefix(key: string, prefix: string): boolean {
 export const isEstimatedTaxPaymentFactKey = (key: string): boolean =>
   hasPrefix(key, PAYMENT_PREFIX);
 
-const isDollars = (value: unknown): value is number =>
+/* An amount as the forms read it: 0 is one, "1,000" is not. */
+export const isDollars = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 /* A payment as the forms read it, the amount 0 for none; undefined when the value states no 2025 amount. */
@@ -209,16 +211,18 @@ const PAYMENT_TOTAL_KEYS = new Set<string>([
   ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied,
   ESTIMATED_TAX_KEYS.extensionPayment,
   ...Object.values(CA_PAYMENT_KEYS),
+  ...Object.values(STATE_INCOME_TAX_KEYS),
 ]);
+export const isPaymentTotalKey = (key: string): boolean => PAYMENT_TOTAL_KEYS.has(key);
 
 /*
  * A payment stated in a way no form can read ("1,000"). The forms would count it
  * as none with no word, so record-tax-facts refuses it and a saved one is a
- * pending fact. null and false state none.
+ * pending fact. A saved null or false states none.
  */
 export function isUnreadablePayment({ key, value }: { key: string; value?: unknown }): boolean {
   if (isEstimatedTaxPaymentFactKey(key)) return estimatedTaxPaymentOf(value) === undefined;
-  return PAYMENT_TOTAL_KEYS.has(key) && !isDollars(value || 0);
+  return isPaymentTotalKey(key) && !isDollars(value || 0);
 }
 
 export function getDatedWithholdingFacts(facts: ReadonlyArray<FactRow>): DatedAmountFact[] {
