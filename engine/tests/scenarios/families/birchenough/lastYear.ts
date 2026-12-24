@@ -32,8 +32,9 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     },
     {
       id: "line.withholding",
-      why: "$608 after $623, and 3% of the pay from the store in both years. Nothing was ever withheld at the lunch counter.",
+      why: "$608 after $624, and 3% of the pay from the store in both years. Nothing was ever withheld at the lunch counter.",
     },
+    { id: "household.marketplace", why: "Form 1095-A of the same plan is in, for twelve months." },
     { id: "household.dependent.wren-birchenough", why: "She is 4, and on both returns." },
     {
       id: "carry.state_refund",

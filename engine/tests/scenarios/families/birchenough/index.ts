@@ -93,8 +93,8 @@ export const birchenough = defineFamily(
         { quality: "photo" },
       ),
       /*
-       * 13 hours a weekend at the minimum wage: 50 weekends at $16.00, then 49 at $16.50. Too
-       * little for any income tax to be taken.
+       * The minimum wage: 650 hours at $16.00 from March 2, 2024, about 15 a weekend, then 49
+       * weekends of 13 hours at $16.50. Too little for any income tax to be taken.
        */
       source(
         "w-2",
@@ -105,15 +105,19 @@ export const birchenough = defineFamily(
         },
         { late: true },
       ),
-      /* Six weeks of $298 in January and February 2024, with 10% withheld as she asked. */
+      /*
+       * Six weeks of $298 in January and February 2024, before both jobs, with 10% withheld as she
+       * asked. Her pay at the shop was about $600 a week.
+       */
       source("1099-g", "state-benefits", {
         lastYear: { box1: 1788, box4: 178.8, box10a: "CA" },
       }),
       source("1099-int", "tallowfield", { lastYear: { box1: 11.62 }, thisYear: { box1: 10.18 } }),
       /*
        * In 2024 the marketplace expected an income of $31,500, 159% of the poverty line: 0.36% of
-       * it, $9.45 a month, was hers to pay. For 2025 it took the lower income of the return
-       * before, and paid the whole price of the second lowest silver plan.
+       * it, $9.45 a month, was hers to pay. In October 2024 it renewed the plan on an income of
+       * $29,000, 142% of the line of that year, and paid the whole price of the second lowest
+       * silver plan in 2025. She never told it of the raise.
        */
       source(
         "1095-a",
@@ -185,11 +189,11 @@ export const birchenough = defineFamily(
         line15: 7099,
         line16: 708,
         line20: 708,
-        line25d: 623,
+        line25d: 624,
         line27: 3213,
         line28: 1700,
         line31: 113,
-        line34: 5649,
+        line34: 5650,
       },
       schedule1: { line7: 1788, line10: 1788 },
       /*
@@ -199,8 +203,9 @@ export const birchenough = defineFamily(
       schedule3: { line2: 708, line8: 708, line9: 113, line15: 113 },
       /*
        * California does not tax the benefits. Form FTB 3514, by the 2024 booklet: its table gives
-       * $89 at the federal income of $28,999 ($143 at her pay), and the young child credit is
-       * 1,154 less 21.67 for each $100 of pay over $26,626.
+       * $89 at the federal income of $28,999 ($143 at her pay), and the smaller one counts. The
+       * young child credit is 1,154 less 21.67 for each $100 of pay over $26,626:
+       * 5.73 x 21.67 = 124.16, so 1,029.84.
        */
       form540: {
         line17: 27_211,
