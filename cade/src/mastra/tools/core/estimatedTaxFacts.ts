@@ -2,8 +2,9 @@ import {
   CA_PAYMENT_KEYS,
   ESTIMATED_TAX_KEYS,
   estimatedTaxPaymentOf,
+  isDollars,
   isEstimatedTaxPaymentFactKey,
-  isUnreadablePayment,
+  isPaymentTotalKey,
   makeEstimatedTaxPaymentFactKey,
   type EstimatedTaxPaymentFactValue,
 } from "@openreturn/engine/facts";
@@ -36,10 +37,11 @@ const LAST_DUE_DAY_FOR_2025 = "2026-01-15";
 /* Why record-tax-facts does not take a payment: the return would leave it out, or count another year's. */
 export function paymentRefusal({ key, value }: StatedFact): string | undefined {
   const got = `Got ${JSON.stringify(value)}.`;
+  if (isPaymentTotalKey(key)) {
+    if (isDollars(value)) return undefined;
+    return `"${key}" holds one total, a number in dollars, 0 for none. ${got}`;
+  }
   if (!isEstimatedTaxPaymentFactKey(key)) {
-    if (isUnreadablePayment({ key, value })) {
-      return `"${key}" holds one total, a number in dollars (0 for none). ${got}`;
-    }
     if (!PAYMENT_FAMILY.test(key) || PAYMENT_KEYS.includes(key)) return undefined;
     return `No form reads "${key}". The payment keys are ${PAYMENT_KEYS.join(", ")}.`;
   }
