@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
 import { isAttachmentFactKey, isEstimatedTaxPaymentFactKey } from "@openreturn/engine/facts";
 import { z } from "zod";
+import { inTurn } from "../../db/inTurn";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { paymentConflicts, paymentRefusal } from "./estimatedTaxFacts";
@@ -74,9 +75,6 @@ function throwIfRefused(refusals: readonly string[]): void {
   if (refusals.length > 0) throw new Error(`Nothing was recorded. ${refusals.join(" ")}`);
 }
 
-/* One payment call at a time: Cade can send two in one turn, and the second must see the first. */
-let queue: Promise<unknown> = Promise.resolve();
-
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -127,16 +125,13 @@ export const recordTaxFacts = createTool({
       value: fact.value,
       sourceNote: fact.sourceNote,
     }));
-    if (payments.length === 0) await recordFacts(scope, rows);
-    else {
-      const run = queue.then(async () => {
+    await inTurn(async () => {
+      if (payments.length > 0) {
         const recorded = await listFacts(scope, { taxYear: year, limit: null });
         throwIfRefused(paymentConflicts(payments, recorded));
-        await recordFacts(scope, rows);
-      });
-      queue = run.catch(() => undefined);
-      await run;
-    }
+      }
+      await recordFacts(scope, rows);
+    });
     return { recorded: rows.map(({ key, id }) => ({ key, id })) };
   },
 });
