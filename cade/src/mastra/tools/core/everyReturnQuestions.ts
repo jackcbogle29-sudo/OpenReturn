@@ -221,5 +221,7 @@ export function returnPendingInputs(scenario: EvaluatedScenario): PendingInputs 
     ...pending,
     pendingDecisions: withOpen(pending.pendingDecisions, true),
     pendingFacts: withOpen(pending.pendingFacts, false),
+    /* As for the engine's own inputs: an answer can still settle a gap. */
+    notHandled: open.length > 0 ? [] : pending.notHandled,
   };
 }
