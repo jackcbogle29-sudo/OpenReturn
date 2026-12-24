@@ -31,7 +31,6 @@ import {
 } from "../../../federal/passThrough/items.js";
 import {
   applyLossLimits,
-  LIMIT_STAGES,
   type LimitContext,
   type LimitedEntity,
 } from "../../../federal/passThrough/limits.js";
@@ -44,6 +43,7 @@ import { californiaBasesMissing } from "../k1SaleBasis.js";
 import type { CaActivity } from "./californiaRentals.js";
 import {
   adjustmentOf,
+  BEFORE_PASSIVE,
   californiaAmountsOf,
   leastPassiveNet,
   LIMITS,
@@ -122,8 +122,6 @@ const restOf = (
 /* A section 1231 gain is in the row's column (a), and Schedule D-1 reports it (b-special-rules::b07). */
 const withScheduleD1Gain = (row: PassiveActivity, gain: number): PassiveActivity =>
   gain === 0 ? row : { ...row, otherForms: [{ form: "form4797_part_i", net: gain }] };
-
-const BEFORE_PASSIVE = LIMIT_STAGES.filter(([name]) => name === "basis" || name === "atRisk");
 
 /*
  * The activities of a passive K-1 on Parts IV and V, and what passes the passive

@@ -3,7 +3,8 @@
  * run on it (californiaK1s.ts). The owner states what the California Schedule K-1 (565,
  * 568 or 100S) counts otherwise, on the K-1's holding and in facts of their own:
  * - column (c) of what goes on Schedule E, one amount (californiaScheduleEAdjustment);
- * - the section 1231 amount, column (d) (californiaSection1231Gain);
+ * - the section 1231 amount and the capital gain, column (d) (californiaSection1231Gain,
+ *   californiaCapitalGain): their own schedules take them, and they move the basis;
  * - California's own prior year unallowed passive loss (caPassiveCarryover.ts);
  * - California's basis of an interest that was sold (k1SaleBasis.ts).
  * California's basis at the start of the year, and what its basis and at-risk limits
@@ -26,6 +27,11 @@ import { mayBePassive } from "../../../federal/passThrough/form8582Rows.js";
 import type { PassThroughEntity, PassThroughItem } from "../../../federal/passThrough/items.js";
 import { labelOf, roleOf, type ItemType } from "../../../federal/passThrough/itemTypes.js";
 import {
+  applyLossLimits,
+  LIMIT_STAGES,
+  type LimitContext,
+} from "../../../federal/passThrough/limits.js";
+import {
   carriedPassiveLoss,
   isPassiveType,
   K1_ACTIVITIES,
@@ -36,7 +42,6 @@ import { routeOf } from "../../../federal/passThrough/routes.js";
 import { guaranteedPaymentsOnce } from "../../../federal/schedule-e/partII.js";
 import { atLeast, roundDollars, sum } from "../../../money.js";
 import { SCHEDULE_E_ROUTES } from "../k1California.js";
-import { statesOtherCapitalGain } from "../k1CapitalGain.js";
 import { californiaBasesMissing, californiaGainDifference } from "../k1SaleBasis.js";
 
 export type Facts = Parameters<typeof caPassiveCarryoverOf>[0];
@@ -86,11 +91,16 @@ export const adjustmentOf = ({ holding }: PassThroughEntity) =>
 const isPassive1231 = (entity: PassThroughEntity) =>
   entity.items.filter(isSection1231).every((item) => isPassiveType(entity, activityTypeOf(item)));
 
-/* What California's section 1231 amount is above the federal one; 0 while it is not stated. */
-function section1231Difference({ holding, items }: PassThroughEntity): number {
-  const stated = holding?.californiaSection1231Gain;
-  return stated === undefined ? 0 : roundDollars(stated) - netOf(items.filter(isSection1231));
-}
+const isCapitalGain = ({ type }: PassThroughItem) =>
+  type === "net_short_term_capital_gain" || type === "net_long_term_capital_gain";
+
+/* What a stated California amount is above the federal K-1's items of its kind; 0 while it is not stated. */
+const above = (stated: number | undefined, items: PassThroughItem[]) =>
+  stated === undefined ? 0 : roundDollars(stated) - netOf(items);
+const section1231Difference = ({ holding, items }: PassThroughEntity) =>
+  above(holding?.californiaSection1231Gain, items.filter(isSection1231));
+const capitalGainDifference = ({ holding, items }: PassThroughEntity) =>
+  above(holding?.californiaCapitalGain, items.filter(isCapitalGain));
 
 /*
  * Income less losses of the K-1's passive activities at the least that California can
@@ -143,21 +153,31 @@ function placeOf(entity: PassThroughEntity): PassThroughItem | undefined {
 }
 
 /* The items with an amount added to one of them, which can be a new one. */
-const withAdded = (items: PassThroughItem[], to: PassThroughItem, amount: number) =>
-  (items.includes(to) ? items : [...items, to]).map((item) =>
+function withAdded(items: PassThroughItem[], to: PassThroughItem, amount: number) {
+  if (amount === 0) return items;
+  return (items.includes(to) ? items : [...items, to]).map((item) =>
     item === to ? { ...item, amount: sum(item.amount, amount) } : item,
   );
-
-/* The passive K-1's section 1231 item in California's amount, or undefined when FTB 3801 cannot take it. */
-function withCalifornia1231(entity: PassThroughEntity, items: PassThroughItem[]) {
-  const difference = section1231Difference(entity);
-  if (difference === 0 || !isPassive1231(entity)) return items;
-  const printed = entity.items.filter(isSection1231);
-  if (printed.length > 1 || (entity.holding?.californiaSection1231Gain ?? 0) < 0) return undefined;
-  const box = entity.form === "1120-S" ? "9" : "10";
-  const [own] = withSection1231Kind([newItem(entity, "net_section_1231_gain", box)], items);
-  return withAdded(items, items.find(isSection1231) ?? own, difference);
 }
+
+/* The items with California's capital gain and section 1231 amount. */
+function withCaliforniaGains(entity: PassThroughEntity, items: PassThroughItem[]) {
+  const [capital, business] = entity.form === "1120-S" ? ["8a", "9"] : ["9a", "10"];
+  const gain = items.find(isCapitalGain) ?? newItem(entity, "net_long_term_capital_gain", capital);
+  const [section1231] = withSection1231Kind(
+    [newItem(entity, "net_section_1231_gain", business)],
+    items,
+  );
+  const added = withAdded(items, gain, capitalGainDifference(entity));
+  return withAdded(added, items.find(isSection1231) ?? section1231, section1231Difference(entity));
+}
+
+/* FTB 3801 cannot take the passive section 1231 amount: a loss of California's own, or several with one stated amount. */
+const has1231Gap = (entity: PassThroughEntity) =>
+  section1231Difference(entity) !== 0 &&
+  isPassive1231(entity) &&
+  (entity.items.filter(isSection1231).length > 1 ||
+    (entity.holding?.californiaSection1231Gain ?? 0) < 0);
 
 /*
  * California's carried loss as the holding has the federal one, with the activity it
@@ -249,7 +269,7 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
     moreCarried !== 0 ||
     gainDifference !== 0 ||
     section1231Difference(entity) !== 0 ||
-    statesOtherCapitalGain(entity);
+    capitalGainDifference(entity) !== 0;
   if (!differs || beneficiary) return { kind: "ready", passive, view: entity, differs };
 
   const gap = (reason: string): CaliforniaAmounts => ({ kind: "unsupported", passive, reason });
@@ -257,11 +277,11 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
     return gap(onScheduleE(entity, entity.items).length > 0 ? SPLIT : NO_ITEM);
   }
   if (entity.priorYearItems.length + carriedAtRiskItems(entity).length > 0) return gap(LIMITS);
+  const items = withCaliforniaGains(entity, adjusted);
   // The recorded sale has the federal basis: the two are not compared (saleBasis.ts).
-  const own = { ...entity, items: adjusted, dispositionSaleBasis: undefined };
+  const own = { ...entity, items, dispositionSaleBasis: undefined };
   if (!passive) return { kind: "ready", passive, view: own, differs };
-  const items = withCalifornia1231(entity, adjusted);
-  if (items === undefined) return gap(SECTION_1231);
+  if (has1231Gap(entity)) return gap(SECTION_1231);
   const carriedLosses = californiaCarriedLosses(entity, items, californiaCarried);
   if (carriedLosses === undefined) return gap(SPLIT);
   const lowerBasis = atLeast(0, moreCarried);
@@ -270,7 +290,6 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   }
   const view = {
     ...own,
-    items,
     holding: californiaHolding(entity, carriedLosses, lowerBasis, gainDifference),
     dispositionSaleGain:
       entity.dispositionSaleGain === undefined
@@ -278,6 +297,29 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
         : sum(entity.dispositionSaleGain, gainDifference),
   };
   return { kind: "ready", passive, view, differs };
+}
+
+export const BEFORE_PASSIVE = LIMIT_STAGES.filter(
+  ([name]) => name === "basis" || name === "atRisk",
+);
+
+/*
+ * For the K-1's capital loss and its section 1231 loss, whose own schedules take
+ * California's amount before any limit: whether California's basis or at-risk limit holds
+ * back a part of the K-1's losses, or the answers that these limits wait for.
+ */
+export function californiaLimitsOf(
+  facts: Facts,
+  entity: PassThroughEntity,
+  context: LimitContext,
+): { cut: boolean; waitsOn: string[] } {
+  const amounts = californiaAmountsOf(facts, entity);
+  if (amounts.kind !== "ready" || !amounts.differs) return { cut: false, waitsOn: [] };
+  const [limited] = applyLossLimits([amounts.view], context, BEFORE_PASSIVE);
+  if (limited.kind === "waiting") return { cut: false, waitsOn: limited.factKeys };
+  const { basis, atRisk } =
+    limited.kind === "allowed" ? limited.carried : { basis: [], atRisk: [] };
+  return { cut: basis.length + atRisk.length > 0, waitsOn: [] };
 }
 
 /*

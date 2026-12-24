@@ -17,7 +17,7 @@ import {
   type PassThroughItem,
 } from "../../../federal/passThrough/items.js";
 import { isPassiveItem } from "../../../federal/passThrough/passiveGroups.js";
-import { routedOnReturn } from "../../../federal/passThrough/receipts.js";
+import { limitContextOf, routedOnReturn } from "../../../federal/passThrough/receipts.js";
 import type { Route } from "../../../federal/passThrough/routes.js";
 import {
   allowedWithRoute,
@@ -26,6 +26,7 @@ import {
 } from "../../../federal/passThrough/routing.js";
 import { roundDollars, sum } from "../../../money.js";
 import type { ResolverInputs } from "../../../resolverInputs.js";
+import { californiaLimitsOf } from "../3801/californiaView.js";
 import { k1sForCalifornia } from "../k1California.js";
 
 const ROUTE: Route = "form_4797_line_2";
@@ -42,7 +43,7 @@ export interface CaliforniaK1Rows {
 const NONE: CaliforniaK1Rows = { rows: [], waitingKeys: [], differingKeys: [], gaps: [] };
 
 const LIMITED =
-  "the federal basis or at-risk limit changes this K-1's section 1231 loss, and the California Schedule K-1 has another amount. California's own limit on that loss is not figured.";
+  "the basis or at-risk limit changes this K-1's section 1231 loss on one of the returns, and the California Schedule K-1 has another amount than the federal one. California's own limit on that loss is not figured.";
 
 const PASSIVE_LOSS =
   "a passive section 1231 loss on the California Schedule K-1 goes through form FTB 3801 before Schedule D-1 (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07), and FTB 3801 takes no section 1231 loss of a K-1.";
@@ -63,7 +64,7 @@ const isNonpassive = (entity: PassThroughEntity, items: PassThroughItem[]) =>
   !items.some((item) => isPassiveItem(entity, item));
 
 /* One K-1's rows: the allowed federal ones, or this year's at the California amount. */
-function rowsOf(routed: RoutedEntity): CaliforniaK1Rows {
+function rowsOf(inputs: ResolverInputs, routed: RoutedEntity): CaliforniaK1Rows {
   const { entity } = routed;
   const california = roundDollars(entity.holding?.californiaSection1231Gain);
   if (california === undefined) return { ...NONE, waitingKeys: [entity.holdingKey] };
@@ -76,7 +77,12 @@ function rowsOf(routed: RoutedEntity): CaliforniaK1Rows {
   const differs = { ...NONE, differingKeys: [entity.holdingKey] };
   const gapOf = (reason: string) => ({ ...differs, gaps: [`${entityTitle(entity)}: ${reason}`] });
   if (totalOf(allowed.filter(isThisYear)) !== totalOf(printed)) return gapOf(LIMITED);
-  if (california < 0 && !isNonpassive(entity, printed)) return gapOf(PASSIVE_LOSS);
+  if (california < 0) {
+    if (!isNonpassive(entity, printed)) return gapOf(PASSIVE_LOSS);
+    const { cut, waitsOn } = californiaLimitsOf(inputs.facts, entity, limitContextOf(inputs));
+    if (cut) return gapOf(LIMITED);
+    if (waitsOn.length > 0) return { ...differs, waitingKeys: waitsOn };
+  }
   const carried = allowed.filter((item) => !isThisYear(item));
   const own = california === 0 ? [] : [k1Row(describe(entity), california)];
   return { ...differs, rows: [...own, ...asFederal(carried)] };
@@ -89,7 +95,7 @@ export function californiaK1Rows(inputs: ResolverInputs): CaliforniaK1Rows {
   const keys = new Set(asked.map((entity) => entity.key));
   const each = routedOnReturn(inputs)
     .filter(({ entity }) => keys.has(entity.key))
-    .map(rowsOf);
+    .map((routed) => rowsOf(inputs, routed));
   return {
     rows: each.flatMap(({ rows }) => rows),
     waitingKeys: [...new Set(each.flatMap(({ waitingKeys }) => waitingKeys))],

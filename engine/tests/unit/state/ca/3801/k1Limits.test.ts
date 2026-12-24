@@ -30,6 +30,8 @@ import {
 } from "../../../../helpers/californiaK1Return.js";
 
 const OWN_BASIS = /Shop Fund.*California's own basis/;
+const LINE_7 = "0.line.7_net_section_1231_gain_loss";
+const NO_EARLIER_LOSS = row("business_property_sale", SECTION_1231_KEYS.nonrecapturedLosses, 0);
 
 describe("a business the owner works in", () => {
   /* No bonus depreciation in California: 60,000 less 50,000. The basis of 20,000 cuts the federal loss alone. */
@@ -115,6 +117,31 @@ describe("a business the owner works in", () => {
     expect(lineFiveGap(withGain(5_000))).toBeUndefined();
   });
 
+  /* Schedule D (540) and Schedule D-1 take California's whole amount, 3,000 for a federal 1,000. */
+  it.each([
+    ["capital", "9a", "californiaCapitalGain", "schedule-d-ca", "3.line.11"],
+    ["section 1231", "10", "californiaSection1231Gain", "schedule-d-1", LINE_7],
+  ])(
+    "a %s loss that only California's K-1 has above the basis is a gap",
+    (...[, box, field, form, id]) => {
+      const withBasis = (partnershipBasisAtStart: number) =>
+        withK1s(
+          {
+            Shop: {
+              boxes: [{ box, amount: -1_000, kind: "business" }],
+              carried: null,
+              holding: { ...WORKS, partnershipBasisAtStart, [field]: -3_000 },
+            },
+          },
+          [NO_EARLIER_LOSS],
+        );
+      const short = withBasis(1_500);
+      expect(gapOn(short, form, id)).toMatch(/Shop Fund.*California's own limit/);
+      expect(agis(short)).toEqual([FEDERAL - 1_000, undefined]);
+      expect(agis(withBasis(5_000))).toEqual([FEDERAL - 1_000, CALIFORNIA - 3_000]);
+    },
+  );
+
   it("asks for the basis when only California has a loss", () => {
     const run = withK1s({
       Shop: {
@@ -179,7 +206,6 @@ describe("a section 1231 loss of a publicly traded partnership", () => {
     header: { publiclyTraded: true },
     holding: { californiaSection1231Gain: -50 },
   });
-  const NO_EARLIER_LOSS = row("business_property_sale", SECTION_1231_KEYS.nonrecapturedLosses, 0);
 
   it("counts in full with an overall gain, on Schedule D-1 as on Form 4797", () => {
     const same = withK1s({ Pipe: pipeline(0) }, [NO_EARLIER_LOSS]);
