@@ -64,6 +64,7 @@ describe("two years that are not compared", () => {
 
   describe("a return of somebody else", () => {
     const delphine = { firstName: "Delphine", lastName: "Okoro", ssn: "400-00-0999" };
+    const unread = (rest: object = {}) => ({ ...delphine, ssn: undefined, ...rest });
     const years = (taxpayer: object, rest: object = {}, facts: TwoYears["facts"] = []) => ({
       last: {
         form1040: { taxpayer, ...rest, address: { state: "OH" }, lines: { line1z: 90_000 } },
@@ -80,8 +81,8 @@ describe("two years that are not compared", () => {
         {
           ids: ["household.another_person"],
           ask:
-            "The 2024 return on file is for Delphine Okoro: neither the name nor the number is " +
-            "yours. Is it the right file?",
+            "The 2024 return on file is for Delphine Okoro, who is not on this one. Is it the " +
+            "right file?",
         },
       ]);
     });
@@ -89,7 +90,9 @@ describe("two years that are not compared", () => {
     it.each<[string, object, object]>([
       ["the number is the same", { ...delphine, ssn: "XXX-XX-0001" }, {}],
       ["the first name is the same", { ...delphine, firstName: "ROBIN", ssn: "XXX-XX-0999" }, {}],
-      ["the page masks the number", { ...delphine, ssn: undefined }, {}],
+      ["no number is read and the last name is the same", unread({ lastName: "SAMPLE" }), {}],
+      ["no number is read and a marriage added a name", unread({ lastName: "Okoro-Sample" }), {}],
+      ["no number and no last name are read", unread({ lastName: undefined }), {}],
       [
         "the filer was the spouse",
         delphine,
@@ -98,6 +101,18 @@ describe("two years that are not compared", () => {
       ["the spouse's number is masked", delphine, { spouse: { firstName: "Ari" } }],
     ])("compares when %s", (_what, taxpayer, rest) => {
       expect(check(years(taxpayer, rest)).compared).toBe("all");
+    });
+
+    /* The desktop reader leaves the number out. */
+    it("asks when no number is read and both names are another's", () => {
+      expect(check(years(unread())).questions.map(({ ids }) => ids)).toEqual([
+        ["household.another_person"],
+      ]);
+      const ari = { firstName: "Ari", lastName: "Okoro" };
+      expect(check(years(unread(), { spouse: ari })).compared).toBe("nothing");
+      expect(check(years(unread(), { spouse: { ...ari, firstName: "Robin" } })).compared).toBe(
+        "all",
+      );
     });
 
     it.each<[string, string, string, string]>([
