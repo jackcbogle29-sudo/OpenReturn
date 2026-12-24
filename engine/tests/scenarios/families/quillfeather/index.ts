@@ -33,6 +33,7 @@ const familyTrust = ownIssuer(20, 2, {
   state: "CA",
   zip: "94952",
   phone: "707-555-0172",
+  fiduciary: "Perpetua Quillfeather, Trustee",
 });
 
 export const quillfeather = defineFamily(
