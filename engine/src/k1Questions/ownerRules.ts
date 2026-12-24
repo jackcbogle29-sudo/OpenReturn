@@ -10,6 +10,7 @@ import { activityTypeOf } from "../federal/passThrough/activityType.js";
 import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { carriedInterestInformation } from "../federal/passThrough/openFacts.js";
 import { activeParticipationAsked } from "../federal/passThrough/passiveActivity.js";
+import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { sum } from "../money.js";
 import {
   has,
@@ -105,10 +106,6 @@ const carriedRentalLoss = ({ holding: { carriedLosses } }: K1Case) =>
 /* The line of the low-income housing credit on Form 3800 (3800/k1Credits.ts). */
 const LOW_INCOME_HOUSING_LINE = "4d";
 
-/* A publicly traded partnership's overall gain is not passive, whatever its source. */
-const isPubliclyTraded = ({ entity: { k1 } }: K1Case) =>
-  k1.form === "1065" && k1.publiclyTraded === true;
-
 /*
  * One activity of the K-1 has net income, with the gain on the sale of the
  * interest and after its passive loss from earlier years (recharacterization.ts);
@@ -131,8 +128,9 @@ const passiveRentalIncome = (k1: K1Case) =>
 const passiveBusinessIncome = (k1: K1Case) =>
   businessIsPassive(k1.holding) === true &&
   hasNetIncome(k1, "ordinary_business_income", "ordinaryBusinessLoss");
+/* A publicly traded partnership's overall gain is not passive, whatever its source. */
 const sourceMissing = (k1: K1Case) =>
-  !isTrust(k1) && !isPubliclyTraded(k1) && k1.holding.netIncomeSource === undefined;
+  !isTrust(k1) && !isPubliclyTraded(k1.entity) && k1.holding.netIncomeSource === undefined;
 
 export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(

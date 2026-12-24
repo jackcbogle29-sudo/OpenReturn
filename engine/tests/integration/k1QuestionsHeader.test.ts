@@ -120,6 +120,15 @@ const CASES: Case[] = [
     asks: ["carriedLosses", "carriedPassiveQualifiedBusinessLoss"],
   },
   {
+    name: "units of a publicly traded partnership with a loss held back last year",
+    form: "1065",
+    boxes: PROFIT,
+    // Such a partnership's statement prints its qualified PTP income and no QBI.
+    header: { publiclyTraded: true, section199A: { qualifiedPtpIncome: 1000 } },
+    owner: { carriedLosses: { passive: 400 } },
+    asks: ["carriedLosses", "carriedPassiveQualifiedBusinessLoss"],
+  },
+  {
     name: "a business and a rental with a passive loss held back last year",
     form: "1065",
     boxes: [...PROFIT, { box: "2", amount: 500 }],

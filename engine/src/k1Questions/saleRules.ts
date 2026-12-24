@@ -6,6 +6,7 @@
 
 import { disposedOfAllStock, disposedOfPart } from "../federal/passThrough/disposal.js";
 import { endsInLiquidation } from "../federal/passThrough/partnerBasis.js";
+import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
 import { formatDollars, roundDollars } from "../money.js";
 import {
@@ -45,13 +46,12 @@ function saleUnknown(k1: K1Case): boolean {
  * units of an established market have no installment method
  * (usc-26-2025::sec::s453::k), and a loss is this year's in any case.
  */
-function mayBePaidLater({ entity: { k1 }, holding }: K1Case): boolean {
+function mayBePaidLater({ entity, holding }: K1Case): boolean {
   const sold = holding.disposedOfEntirely === true || holding.partialDisposal !== undefined;
-  const isTraded = k1.form === "1065" && k1.publiclyTraded === true;
   return (
     sold &&
-    k1.form !== "1041" &&
-    !isTraded &&
+    entity.form !== "1041" &&
+    !isPubliclyTraded(entity) &&
     holding.disposedToSpouse !== true &&
     (holding.gainOnDisposition ?? 1) > 0 &&
     holding.paidOverTime === undefined

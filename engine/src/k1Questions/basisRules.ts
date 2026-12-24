@@ -19,6 +19,7 @@ import {
   isPartnerLossItem,
   liabilitiesDecreased,
 } from "../federal/passThrough/partnerBasis.js";
+import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { roundDollars, sum } from "../money.js";
 import {
   atRiskKeyOf,
@@ -113,8 +114,14 @@ function splitMissing(k1: K1Case): boolean {
   return roundDollars(sum(...Object.values(passiveByItem))) !== roundDollars(passive);
 }
 
+/* The statement gives QBI, or a publicly traded partnership's qualified PTP income, which is all that such a one prints. */
 const hasQbiStatement = ({ entity }: K1Case) =>
-  section199AStatementsOf(entity.k1).some((each) => each.qualifiedBusinessIncome !== undefined);
+  section199AStatementsOf(entity.k1).some(
+    (each) => each.qualifiedBusinessIncome !== undefined || each.qualifiedPtpIncome !== undefined,
+  );
+
+const PTP_LOSS_RECORD =
+  "this is a publicly traded partnership, so its passive loss is not on Form 8582 but on a worksheet of its own";
 
 const QBI_FORMS = ["form-8995", "form-8995-a"];
 const FORM_8990 = ["form-8990"];
@@ -227,7 +234,7 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
     /* Asked of every one: a sale, or the income of another activity, lets a loss of earlier years through with nothing on this K-1. */
     (k1) => !isTrust(k1) && k1.holding.carriedLosses === undefined,
     (k1) =>
-      `Did last year's return hold back a loss from this K-1? Look for its name on last year's Form 8582, Form 6198 and ${isShareholder(k1) ? "Form 7203" : "the partner's basis worksheet"}. How much was held back, on which form, and for which kind of loss? If you had no K-1 from it before 2025, or nothing was held back, say none.`,
+      `Did last year's return hold back a loss from this K-1? Look for its name on last year's Form 8582, Form 6198 and ${isShareholder(k1) ? "Form 7203" : "the partner's basis worksheet"}${isPubliclyTraded(k1.entity) ? ` (${PTP_LOSS_RECORD})` : ""}. How much was held back, on which form, and for which kind of loss? If you had no K-1 from it before 2025, or nothing was held back, say none.`,
     { always: true },
   ),
   ofHolding(
@@ -256,7 +263,10 @@ export const BASIS_RULES: ReadonlyArray<QuestionRule> = [
       k1.holding.carriedPassiveQualifiedBusinessLoss === undefined &&
       heldBack(k1) > 0 &&
       hasQbiStatement(k1),
-    "Of the loss that last year's Form 8582 or Form 6198 held back, how much is qualified business income (QBI)? The loss tracking worksheet of last year's Form 8995 shows it. A loss from before 2018 counts as 0.",
+    (k1) =>
+      isPubliclyTraded(k1.entity)
+        ? "Of the loss from this publicly traded partnership that earlier years held back, how much is qualified (section 199A)? The loss tracking worksheet of last year's Form 8995 shows it. A loss from before 2018 counts as 0."
+        : "Of the loss that last year's Form 8582 or Form 6198 held back, how much is qualified business income (QBI)? The loss tracking worksheet of last year's Form 8995 shows it. A loss from before 2018 counts as 0.",
     { always: true },
   ),
   interestLimit(
