@@ -142,6 +142,16 @@ describe("recorded estimated tax payments", () => {
     await expect(record(payment("total", 4000))).rejects.toThrow(/count twice/);
   });
 
+  it("a total of 0 beside a payment is refused: the payment would still count", async () => {
+    await record(payment("q1", 1000));
+    const none = record(payment("total", 0));
+    await expect(none).rejects.toThrow(/count: estimated_tax\.payment\.q1\. .*record 0 under each/);
+    expect(await refund()).toBe(without + 1000);
+    await record(payment("q1", 0));
+    await record(payment("total", 0));
+    expect(await refund()).toBe(without);
+  });
+
   it.each([
     ["the same key", "q1"],
     ["the total", "total"],

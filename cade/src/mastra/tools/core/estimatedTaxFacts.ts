@@ -71,7 +71,8 @@ const paymentsByKey = (facts: readonly StatedFact[]) =>
  * Why record-tax-facts does not take these payments beside the facts already
  * recorded (newest first). Two payments under one key would count as one, and
  * the year's total beside the payments in it would count twice. Code cannot tell
- * another payment from the first one corrected, so the call says which.
+ * another payment from the first one corrected, so the call says which. A total of
+ * 0 says that there was no payment, which a payment on file denies.
  */
 export function paymentConflicts(
   payments: readonly StatedFact[],
@@ -90,8 +91,13 @@ export function paymentConflicts(
     return `"${key}" already holds a payment of ${inWords(before)}. The same payment needs no second call. To correct it or add its day, call again with this key and corrects: true. Another payment, such as the spouse's, gets a key of its own.`;
   });
   const counted = [...new Map([...held, ...given])].filter(([, payment]) => payment?.amount);
+  const keys = counted.map(([key]) => key).join(", ");
+  if (given.get(TOTAL_KEY)?.amount === 0 && !held.get(TOTAL_KEY)?.amount && counted.length > 0) {
+    conflicts.push(
+      `"${TOTAL_KEY}" is 0, no payment in the year, but these count: ${keys}. If the user paid them, leave out the total. If not, record 0 under each of those keys instead.`,
+    );
+  }
   if (counted.length > 1 && counted.some(([key]) => key === TOTAL_KEY)) {
-    const keys = counted.map(([key]) => key).join(", ");
     conflicts.push(
       `"${TOTAL_KEY}" is the year's total, so these would count twice: ${keys}. Keep the total or the payments in it: record 0 under each key to leave out, in the same call. A total that leaves some of them out, such as one spouse's, is one payment: give it another slug.`,
     );

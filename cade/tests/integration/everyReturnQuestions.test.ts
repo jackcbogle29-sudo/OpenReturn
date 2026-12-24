@@ -45,6 +45,7 @@ const { recordTaxFacts } = await import("../../src/mastra/tools/core/taxFacts");
 const { recordDependent } = await import("../../src/mastra/tools/entities/recordDependent");
 
 const YEAR = 2025;
+const JOINT = "married_filing_jointly";
 const alex = await loadScenario("alex");
 const wren = await loadScenario("wren");
 
@@ -157,14 +158,20 @@ describe("a partial answer", () => {
     ["capital_gains", CAPITAL_LOSS_CARRYOVER_KEYS.longTerm, "5,000", 5000],
     ["identity", "identity.blind", "yes", true],
     ["dependents", "dependents.claimed", true, false],
-  ])("a value no form reads is not an answer: %s %s %j", async (category, key, wrong, right) => {
-    const saved = await savedReturn(wren);
-    await saved.record(...NO_PERSONAL, ...NO_SPOUSE_BLIND, ...NO_FEDERAL_PAYMENTS);
-    await saved.record({ category, key, value: wrong });
-    expect(await saved.pending()).toEqual([key]);
-    await saved.record({ category, key, value: right });
-    expect(await saved.pending()).not.toContain(key);
-  });
+  ])(
+    "a value no form reads is refused, and one saved before is asked again: %s %s %j",
+    async (category, key, wrong, right) => {
+      const saved = await savedReturn(wren);
+      await saved.record(...NO_PERSONAL, ...NO_SPOUSE_BLIND, ...NO_FEDERAL_PAYMENTS);
+      const refused = saved.record({ category, key, value: wrong });
+      await expect(refused).rejects.toThrow(`Nothing was recorded. "${key}" holds`);
+      expect(await saved.pending()).toEqual([]);
+      await saved.save([{ category, key, value: wrong }]);
+      expect(await saved.pending()).toEqual([key]);
+      await saved.record({ category, key, value: right });
+      expect(await saved.pending()).not.toContain(key);
+    },
+  );
 
   it("a recorded dependent answers for the dependents", async () => {
     const saved = await savedReturn(wren);
@@ -186,10 +193,10 @@ describe("a partial answer", () => {
 });
 
 describe("last year's return on file", () => {
-  const form1040 = (lines: Record<string, number>): Fact => ({
+  const form1040 = (lines: Record<string, number>, filed: object = {}): Fact => ({
     category: "prior_year_return",
     key: PRIOR_YEAR_RETURN_KEYS.form1040,
-    value: { returnYear: 2024, filingStatus: "single", lines },
+    value: { returnYear: 2024, filingStatus: "single", lines, ...filed },
   });
   const scheduleD: Fact = {
     category: "prior_year_return",
@@ -227,6 +234,45 @@ describe("last year's return on file", () => {
       { category: "estimated_payments", key: APPLIED, value: 0 },
     );
     expect((await saved.state()).pendingFacts).not.toContain(APPLIED);
+  });
+
+  it("asks again when the Schedule D comes in after the 1040 and the none", async () => {
+    const saved = await savedReturn(alex);
+    await saved.save([form1040({ line7: -3_000, line15: 75_000 })]);
+    await saved.record(...EVERY_NONE);
+    expect(await saved.pending()).toEqual([]);
+    await saved.save([scheduleD]);
+    expect(await saved.pending()).toEqual([CAPITAL_LOSS_CARRYOVER_KEYS.longTerm]);
+  });
+
+  const SEPARATE = "married_filing_separately";
+  const filedAs = (scenario: Scenario, decision: string): Scenario => ({
+    ...scenario,
+    decisions: scenario.decisions.map((row) =>
+      row.decisionKey === "decisions.scope.filing_status" ? { ...row, decision } : row,
+    ),
+  });
+  it.each([
+    ["joint, then joint", wren, { filingStatus: JOINT }, false],
+    ["separate, then separate", filedAs(wren, SEPARATE), { filingStatus: SEPARATE }, false],
+    ["single, then joint: the spouse's is missing", wren, {}, true],
+    ["joint, then separate: it is divided", filedAs(wren, SEPARATE), { filingStatus: JOINT }, true],
+    ["joint, then single: it is divided", alex, { filingStatus: JOINT }, true],
+    ["no status read", alex, { filingStatus: undefined }, true],
+    ["the 2023 return", alex, { returnYear: 2023 }, true],
+  ])("answers for the same filers and the year before only: %s", async (_, now, filed, asked) => {
+    const saved = await savedReturn(now);
+    await saved.save([form1040({ line11: 90_000, line15: 75_000, line36: 400 }, filed)]);
+    const open = await saved.pending();
+    const carried = [...CARRYOVERS, APPLIED];
+    expect(carried.filter((key) => open.includes(key))).toEqual(asked ? carried : []);
+  });
+
+  it("an older return does not open a none again", async () => {
+    const saved = await savedReturn(alex);
+    await saved.record(...EVERY_NONE);
+    await saved.save([form1040({ line11: 90_000, line36: 400 }, { returnYear: 2023 })]);
+    expect(await saved.pending()).toEqual([]);
   });
 
   it("does not answer for a 2024 loss whose Schedule D was not read", async () => {

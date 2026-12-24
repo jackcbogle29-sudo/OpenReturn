@@ -5,6 +5,7 @@ import { z } from "zod";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { paymentConflicts, paymentRefusal } from "./estimatedTaxFacts";
+import { answerRefusal } from "./everyReturnQuestions";
 import { requireUserContext } from "./userContext";
 
 export const CATEGORIES = [
@@ -113,7 +114,7 @@ export const recordTaxFacts = createTool({
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
       );
     }
-    throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? []));
+    throwIfRefused(facts.flatMap((fact) => paymentRefusal(fact) ?? answerRefusal(fact) ?? []));
     const { scope, userId, filingId } = await requireUserContext(context);
     const payments = facts.filter((fact) => isEstimatedTaxPaymentFactKey(fact.key));
     const rows = facts.map((fact) => ({

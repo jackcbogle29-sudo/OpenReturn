@@ -24,6 +24,7 @@ import {
   makeEstimatedTaxPaymentFactKey,
   PRIOR_YEAR_RETURN_KEYS,
   type PriorYearForm1040FactValue,
+  type PriorYearForm540FactValue,
   type PriorYearScheduleDFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
@@ -34,8 +35,12 @@ export const DEPENDENTS_CLAIMED_KEY = "dependents.claimed";
 interface Return {
   scenario: EvaluatedScenario;
   facts: ReadonlyMap<string, TaxFactRow>;
-  /** The keys that last year's return on file shows an amount for, whatever is stated. */
-  carriedOver: ReadonlySet<string>;
+  /** The return on file for the year before this one: an older one says nothing about what was carried here. */
+  lastYear: {
+    facts: ReadonlyMap<string, TaxFactRow>;
+    /** The keys it shows an amount for, whatever is stated. */
+    carriedOver: ReadonlySet<string>;
+  };
 }
 
 interface Question {
@@ -53,10 +58,11 @@ const files = ({ scenario }: Return, ...formIds: string[]): boolean =>
 const federal = (on: Return) => files(on, "form-1040");
 const california = (on: Return) => files(on, "form-540", "form-540nr", "form-540-2ez");
 const every = (on: Return) => federal(on) || california(on);
+const JOINT = "married_filing_jointly";
 /* California joins registered domestic partners who file separate federal returns. */
 const joint = (on: Return) => {
   const { filingStatus, californiaFilingStatus } = on.scenario.filingInfo;
-  return every(on) && [filingStatus, californiaFilingStatus].includes("married_filing_jointly");
+  return every(on) && [filingStatus, californiaFilingStatus].includes(JOINT);
 };
 
 /* A value of another shape ("5,000", -5000, "yes") reads as none on the forms, so it is no answer. */
@@ -76,10 +82,27 @@ const someKey = ({ facts }: Return, matches: (key: string) => boolean) =>
   [...facts.keys()].some(matches);
 
 /*
+ * Last year's return speaks for the filers of this one when both are joint or
+ * neither is. A joint return needs both spouses' amounts, and a joint amount is
+ * divided between separate returns: the loss goes to the spouse who had it
+ * (irs-pub-544-2025::sec::treatment-of-capital-losses::b04).
+ */
+type LastYearReturn = PriorYearForm1040FactValue | PriorYearForm540FactValue;
+function sameFilers({ scenario, lastYear }: Return, form: string): boolean {
+  const filed = lastYear.facts.get(form)?.value as LastYearReturn | undefined;
+  const form1040 = lastYear.facts.get(PRIOR_YEAR_RETURN_KEYS.form1040)?.value as
+    PriorYearForm1040FactValue | undefined;
+  const before = filed?.filingStatus ?? form1040?.filingStatus;
+  const { filingStatus, californiaFilingStatus } = scenario.filingInfo;
+  const now = form === PRIOR_YEAR_RETURN_KEYS.form540 ? californiaFilingStatus : filingStatus;
+  return filed !== undefined && before !== undefined && (before === JOINT) === (now === JOINT);
+}
+
+/*
  * An amount that last year's return carries into this one. With the return on
  * file the engine derives it, or there is none, so nothing is asked. A stated
- * amount replaces the derived one, so a 0 stated before the return came in is
- * asked again when the return shows an amount.
+ * amount replaces the derived one, so a 0 stated before any page of the return
+ * came in is asked again when the return shows an amount.
  */
 const carried = (
   key: string,
@@ -91,15 +114,15 @@ const carried = (
   asked,
   answered: (on) => {
     const stated = on.facts.get(key);
-    const onFile = on.facts.get(form);
-    if (!stated || !isAmount(stated.value)) return onFile !== undefined && settles(on);
-    const newest = onFile === undefined || stated.createdAt >= onFile.createdAt;
-    return stated.value > 0 || newest || !on.carriedOver.has(key);
+    if (!stated || !isAmount(stated.value)) return sameFilers(on, form) && settles(on);
+    const pages = [...on.lastYear.facts.values()];
+    const newest = pages.every(({ createdAt }) => stated.createdAt >= createdAt);
+    return stated.value > 0 || newest || !on.lastYear.carriedOver.has(key);
   },
 });
 
 /* A 2024 loss needs what its carryover is figured from: Schedule D with Form 1040 line 15, or the printed worksheet. */
-function lossCarryoverKnown({ facts }: Return): boolean {
+function lossCarryoverKnown({ lastYear: { facts } }: Return): boolean {
   const form1040 = facts.get(PRIOR_YEAR_RETURN_KEYS.form1040)!.value as PriorYearForm1040FactValue;
   const scheduleD = facts.get(PRIOR_YEAR_RETURN_KEYS.scheduleD)?.value as
     PriorYearScheduleDFactValue | undefined;
@@ -137,16 +160,38 @@ const QUESTIONS: readonly Question[] = [
 
 export const EVERY_RETURN_KEYS = QUESTIONS.map(({ key }) => key);
 
+/* Why record-tax-facts does not take a value that is no answer. The payments have theirs in estimatedTaxFacts.ts. */
+export function answerRefusal({ key, value }: { key: string; value?: unknown }) {
+  const refuse = (holds: string) => `"${key}" holds ${holds}. Got ${JSON.stringify(value)}.`;
+  if (LOSS_KEYS.some((loss) => loss === key) && !isAmount(value)) {
+    return refuse("the loss carried over as a positive number in dollars, 0 for none");
+  }
+  if (Object.values<string>(BLINDNESS_KEYS).includes(key) && typeof value !== "boolean") {
+    return refuse("true or false");
+  }
+  if (key === DEPENDENTS_CLAIMED_KEY && value !== false) {
+    return refuse("only false, for no one. Record each person they claim with record-dependent");
+  }
+  return undefined;
+}
+
 /* What the return waits for: the engine's pending inputs, and each of these questions still open. */
 export function returnPendingInputs(scenario: EvaluatedScenario): PendingInputs {
   const pending = pendingInputs(scenario);
-  const lastYear = scenario.facts.filter(({ key }) => key.startsWith("prior_year_return."));
+  const lastYear = scenario.facts.filter(
+    ({ key, value }) =>
+      key.startsWith("prior_year_return.") &&
+      (value as LastYearReturn | null)?.returnYear === scenario.filing.taxYear - 1,
+  );
+  const { derivedFacts } = priorYearWorkpaper({ ...scenario, facts: lastYear });
+  const byKey = (facts: TaxFactRow[]) => new Map(facts.map((fact) => [fact.key, fact]));
   const on: Return = {
     scenario,
-    facts: new Map(scenario.facts.map((fact) => [fact.key, fact])),
-    carriedOver: new Set(
-      priorYearWorkpaper({ ...scenario, facts: lastYear }).derivedFacts.map(({ key }) => key),
-    ),
+    facts: byKey(scenario.facts),
+    lastYear: {
+      facts: byKey(lastYear),
+      carriedOver: new Set(derivedFacts.map(({ key }) => key)),
+    },
   };
   const open = QUESTIONS.filter((each) => each.asked(on) && !each.answered(on));
   const pendingFacts = new Set([...pending.pendingFacts, ...open.map(({ key }) => key)]);
