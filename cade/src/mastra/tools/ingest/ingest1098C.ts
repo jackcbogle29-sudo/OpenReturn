@@ -1,17 +1,15 @@
 import { createTool } from "@mastra/core/tools";
-import { makeNoncashGiftFactKey, type NoncashGiftFactValue } from "@openreturn/engine/facts";
+import {
+  isNoncashGiftFactKey,
+  makeNoncashGiftFactKey,
+  type NoncashGiftFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
 import { slugify } from "./ingestShared";
-import {
-  correctsField,
-  formIdField,
-  noteField,
-  recordDocument,
-  withFormId,
-} from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /*
  * Form 1098-C prints the donee, the vehicle, the sale and the exception boxes.
@@ -131,7 +129,6 @@ export const ingest1098C = createTool({
     year: z.number().int(),
     form: formSchema,
     answers: answersSchema.default({}),
-    ...formIdField,
     ...correctsField,
     sourceNote: z.string().default("Form 1098-C ingested via structured payload"),
   }),
@@ -149,13 +146,17 @@ export const ingest1098C = createTool({
     if (result.kind === "unsupported") return { recorded: false, unsupported: result.reason };
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx = { scope, userId, filingId, year: input.year, sourceNote: input.sourceNote };
-    const factKey = makeNoncashGiftFactKey(withFormId(result.giftSlug, input.formId));
-    const { note } = await recordDocument(ctx, {
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1098-C from ${input.form.donee.name}`,
-      facts: [{ category: "charitable", key: factKey, value: result.gift }],
-      ifAnother: "call again with a new formId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [
+        {
+          category: "charitable",
+          key: makeNoncashGiftFactKey(result.giftSlug),
+          value: result.gift,
+        },
+      ],
+      keyOf: makeNoncashGiftFactKey,
+      isForm: isNoncashGiftFactKey,
     });
     return { recorded: true, factKey, note };
   },

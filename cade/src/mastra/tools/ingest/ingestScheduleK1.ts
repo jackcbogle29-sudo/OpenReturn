@@ -1,6 +1,8 @@
 import { createTool } from "@mastra/core/tools";
 import {
   K1_CATEGORY,
+  isK1FactKey,
+  k1EntityIdOf,
   makeForeignPartnershipK1FactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
@@ -118,20 +120,20 @@ export const ingestScheduleK1 = createTool({
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { entityId, key, value } = k1FactOf(input);
+    const { key, value } = k1FactOf(input);
     const sourceNote =
       input.sourceNote ?? `Schedule K-1 (Form ${input.form}) from ${input.entityName}`;
-    const { note } = await recordDocument(
+    const { factKey, note } = await recordDocument(
       { scope, userId, filingId, year: input.year, sourceNote },
+      input,
       {
         name: `Schedule K-1 from ${input.entityName}`,
         facts: [{ category: K1_CATEGORY, key, value }],
-        ifAnother:
-          "such as the other spouse's from the same entity, call again with a new entityId, and use it for record-k1-holding too",
-        corrects: input.corrects,
-        anotherForm: input.anotherForm,
+        keyOf: KEY_OF_FORM[input.form],
+        isForm: isK1FactKey,
       },
     );
-    return { factKey: key, entityId, holdingKey: makeK1HoldingFactKey(entityId), note };
+    const entityId = k1EntityIdOf(factKey)!;
+    return { factKey, entityId, holdingKey: makeK1HoldingFactKey(entityId), note };
   },
 });

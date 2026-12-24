@@ -1,6 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import {
   ENERGY_ITEM_KINDS,
+  isEnergyInvoiceFactKey,
   makeEnergyInvoiceFactKey,
   type EnergyInvoiceFactValue,
 } from "@openreturn/engine/facts";
@@ -8,13 +9,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { slugify, type IngestCtx } from "./ingestShared";
-import {
-  correctsField,
-  formIdField,
-  noteField,
-  recordDocument,
-  withFormId,
-} from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 const ItemSchema = z.object({
   kind: z.enum(ENERGY_ITEM_KINDS).describe("Form 5695 property type"),
@@ -76,7 +71,6 @@ export const ingestEnergyInvoice = createTool({
       .describe(
         "Joint return only: true when the spouses owned and lived apart in separate main homes and this invoice is for the spouse's main home. Leave it out otherwise.",
       ),
-    ...formIdField,
     ...correctsField,
     sourceNote: z.string().default("Energy improvement invoice ingested via structured payload"),
   }),
@@ -98,13 +92,12 @@ export const ingestEnergyInvoice = createTool({
       home: input.home,
       spouseMainHome: input.spouseMainHome,
     };
-    const factKey = makeEnergyInvoiceFactKey(withFormId(energyInvoiceSlug(input), input.formId));
-    const { note } = await recordDocument(ctx, {
+    const givenKey = makeEnergyInvoiceFactKey(energyInvoiceSlug(input));
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Invoice from ${input.vendorName}`,
-      facts: [{ category: "home_energy", key: factKey, value }],
-      ifAnother: "call again with a new formId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "home_energy", key: givenKey, value }],
+      keyOf: makeEnergyInvoiceFactKey,
+      isForm: isEnergyInvoiceFactKey,
     });
     return { factKey, note };
   },

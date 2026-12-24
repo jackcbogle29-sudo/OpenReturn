@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isForeignIncomeStatementKey,
   makeDividendFactKey,
   makeForeignIncomeStatementKey,
   makeInterestFactKey,
@@ -101,13 +102,12 @@ export const ingestForeignIncomeStatement = createTool({
       sourceNote: input.sourceNote,
     };
     const { key, value } = foreignIncomeStatementFact(input);
-    const { note } = await recordDocument(ctx, {
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Foreign income statement from ${input.payerName}`,
       facts: [{ category: CATEGORY, key, value }],
-      ifAnother: `call again with the accountSlug that the ${input.form} call for that account returned`,
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf: (slug) => makeForeignIncomeStatementKey(DOCUMENT_KEY[input.form](slug)),
+      isForm: isForeignIncomeStatementKey,
     });
-    return { factKey: key, note };
+    return { factKey, note };
   },
 });

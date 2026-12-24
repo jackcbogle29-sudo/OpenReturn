@@ -1,5 +1,9 @@
 import { createTool } from "@mastra/core/tools";
-import { makeForm1098TFactKey, type Form1098TFactValue } from "@openreturn/engine/facts";
+import {
+  isForm1098TFactKey,
+  makeForm1098TFactKey,
+  type Form1098TFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
@@ -97,14 +101,12 @@ export const ingest1098T = createTool({
       sourceNote: `${input.sourceNote} (Form 1098-T from ${input.filer.name})`,
     };
     const { key, value } = form1098TFact(input);
-    const { note } = await recordDocument(ctx, {
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1098-T from ${input.filer.name}`,
       facts: [{ category: "education", key, value }],
-      ifAnother:
-        "call again with a new studentSlug for another student, or a new institutionSlug for the same student",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf: (institutionSlug) => form1098TFact({ ...input, institutionSlug }).key,
+      isForm: isForm1098TFactKey,
     });
-    return { factKey: key, note };
+    return { factKey, note };
   },
 });
