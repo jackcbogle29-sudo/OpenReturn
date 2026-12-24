@@ -129,7 +129,10 @@ const isBelieved = ({ lines }: LastYear, { family, amounts }: Source): boolean =
 /* "First Prairie Bank ($1,840 of interest)", "the rental property 1200 Maple Ave". */
 function inWords({ family, name, amounts, isUnnamed }: Source, total: number | null): string {
   if (family === "k1") return isUnnamed ? "a K-1" : `${name} (a K-1)`;
-  if (family === "rental") return isUnnamed ? "a rental property" : `the rental property ${name}`;
+  /* Without a house number it may be a lease that pays royalties, which nobody rents out. */
+  if (family === "rental" && isUnnamed)
+    return name ? `the property "${name}"` : "a rental property";
+  if (family === "rental") return `the rental property ${name}`;
   if (family === "business") return name ? `the business ${name}` : "a business";
   const kinds = family === "investment" ? Object.keys(amounts).join(" and ") : PAID_FOR[family];
   return `${name} (${total === null ? kinds : `${dollars(total)} of ${kinds}`})`;
