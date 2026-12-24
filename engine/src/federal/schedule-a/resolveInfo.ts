@@ -202,10 +202,13 @@ function generalSalesTaxAnswers(inputs: ResolverInputs): Record<string, unknown>
 /* Lines 11 to 13: the stated gifts, the carryover line 13 takes (federal/172/charityCarryover.ts) and the limits' inputs. */
 function giftFigures(inputs: ResolverInputs) {
   const carryover = giftsCarryoverOnLine13(inputs);
+  const otherThanCash = giftsOtherThanCash(inputs);
   return {
     giftsCashCheck: num(inputs, "charitable.cash"),
     passThroughCharitable: receivedOnReturn(inputs, "schedule_a_line_11"),
-    giftsOtherThanCash: giftsOtherThanCash(inputs),
+    giftsOtherThanCash: otherThanCash,
+    giftsOtherThanCashWaits:
+      otherThanCash === undefined && giftsOfTheYear(getNoncashGiftFacts(inputs.facts)).length > 0,
     giftsCarryover: carryover.amount,
     giftsCarryoverWaits: carryover.waits,
     giftsCarryoverGap: carryover.gap,

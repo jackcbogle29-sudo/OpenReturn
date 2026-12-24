@@ -50,9 +50,10 @@ function judge(
   if (itemized === undefined || standard === undefined) return undefined;
   const margin = itemized - standard;
   const itemizes = margin > 0;
+  // A total that waits (a limit asks for an answer the changed amount needs) can land on either side.
   const flips = (totals: Totals) => {
     const changed = totals[jurisdiction];
-    return changed !== undefined && changed > standard !== itemizes;
+    return changed === undefined || changed > standard !== itemizes;
   };
   return {
     itemized,
