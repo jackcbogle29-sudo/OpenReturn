@@ -178,7 +178,10 @@ export const dunmarrow = defineFamily(
         lastYear: { box1: 45_260 },
         thisYear: { box1: 48_330 },
       }),
-      /* Twelve invoices of the engineers, all paid through a link: no card was swiped. */
+      /*
+       * Twelve invoices of the engineers, $4,027.50 a month and five laboratory bills, all paid
+       * through a link: no card was swiped.
+       */
       source("1099-k", "swiftlark", {
         thisYear: {
           businessId: BUSINESS,
@@ -188,6 +191,10 @@ export const dunmarrow = defineFamily(
           box1b: 52_830,
           box2: "8999",
           box3: 12,
+          months: [
+            4027.5, 4027.5, 4927.5, 4027.5, 5277.5, 4027.5, 4677.5, 4027.5, 5127.5, 4027.5, 4627.5,
+            4027.5,
+          ],
         },
       }),
       source("1099-int", "juniper-flat", {
