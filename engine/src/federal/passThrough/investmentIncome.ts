@@ -10,8 +10,8 @@
  *
  * DECISION (2026-12-23, by the author, passThrough-6): line 4a already holds the
  * K-1's own interest and ordinary dividends (Form 1040 lines 2b and 3b), its
- * royalties (Schedule E Part I) and a trust's box 5, and the stated amount
- * repeats them.
+ * royalties (Schedule E Part I), its other ordinary portfolio income (Schedule 1 line
+ * 8z) and a trust's box 5, and the stated amount repeats them.
  * - Text A: "Report this amount on Form 4952, line 4a"
  *   (irs-1065k1-inst-2025::sec::box-20-other-information::b01).
  * - Text B: line 4a is "Gross income from property held for investment ... from
@@ -40,16 +40,23 @@ import { ptpNetIncome } from "./ptpInvestmentIncome.js";
 import { receivedAmounts, receivedOnReturn, type Receipt } from "./receipts.js";
 import { tradingItemsOf } from "./tradingResults.js";
 
-/* The items line 4a takes by themselves; only a trust's other portfolio income is one (Schedule E Part III). */
-const ON_LINE_4A: ReadonlyArray<ItemType> = ["interest", "ordinary_dividends", "royalties"];
-const ON_LINE_4A_OF_A_TRUST: ReadonlyArray<ItemType> = [...ON_LINE_4A, "other_portfolio_income"];
+/*
+ * The items line 4a takes by themselves. The last is a trust's box 5 (Schedule E Part III),
+ * and the ordinary income that a fund's statement names (Schedule 1 line 8z): portfolio
+ * income is from "property held for investment" (usc-26-2025::sec::s163::d-5), and code A
+ * may hold it or not.
+ */
+const ON_LINE_4A: ReadonlyArray<ItemType> = [
+  "interest",
+  "ordinary_dividends",
+  "royalties",
+  "other_portfolio_income",
+];
 
 const totalOf = (items: ReadonlyArray<PassThroughItem>) => sum(...items.map((item) => item.amount));
 
-function onLine4a({ form, items }: PassThroughEntity): number {
-  const types = form === "1041" ? ON_LINE_4A_OF_A_TRUST : ON_LINE_4A;
-  return totalOf(items.filter((item) => types.includes(item.type)));
-}
+const onLine4a = ({ items }: PassThroughEntity): number =>
+  totalOf(items.filter((item) => ON_LINE_4A.includes(item.type)));
 
 const gainsOf = (items: ReadonlyArray<PassThroughItem>) =>
   sum(...items.map((item) => atLeast(0, item.amount)));

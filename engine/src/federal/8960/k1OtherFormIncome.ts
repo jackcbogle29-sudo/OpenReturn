@@ -10,23 +10,27 @@
  * the gains are on line 5a through Schedule 1 line 4 or Form 1040 line 7a.
  * Income of a business the owner works in is not: line 5b takes its gains out.
  * With a rental next to such a business the K-1 does not say which of the two
- * the item is from: a gap.
+ * the item is from: a gap. Line 5b also takes out the part of the K-1's capital gains
+ * that is from property of such a business, as the owner states it
+ * (passThrough/otherFormIncome.ts).
  */
 
 import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars, sum } from "../../money.js";
 import type { ResolverInputs } from "../../resolverInputs.js";
 import { describeItem, entityTitle, type PassThroughItem } from "../passThrough/items.js";
-import { hasRental } from "../passThrough/otherFormIncome.js";
+import { businessPropertyGain, hasRental } from "../passThrough/otherFormIncome.js";
 import { routedOnReturn } from "../passThrough/receipts.js";
 import { allowedWithRoute } from "../passThrough/routing.js";
 
-/* What line 7 adds and line 5b takes out, whole dollars; the holdings that wait; the gaps. */
+/* What line 7 adds and what line 5b takes out (a gain above 0), whole dollars; the holdings that wait; the gaps. */
 export interface K1OtherFormIncome {
   line7: number;
-  line5b: number;
-  /* Line 5b has a gain that Schedule D nets: with a capital loss carried in, its part is not known (line5b.ts). */
-  onScheduleD: boolean;
+  /* Form 4797 line 10, and Form 4684 line 34. */
+  ordinaryGains: number;
+  conversionGains: number;
+  /* Boxes 8 and 9a, or 7 and 8a, as far as the business's own property. */
+  capitalGains: number;
   waitsOn: string[];
   gaps: string[];
 }
@@ -41,8 +45,9 @@ const totalOf = (items: PassThroughItem[]): number =>
 export function k1OtherFormIncome(inputs: ResolverInputs): K1OtherFormIncome {
   const out: K1OtherFormIncome = {
     line7: 0,
-    line5b: 0,
-    onScheduleD: false,
+    ordinaryGains: 0,
+    conversionGains: 0,
+    capitalGains: 0,
     waitsOn: [],
     gaps: [],
   };
@@ -50,11 +55,16 @@ export function k1OtherFormIncome(inputs: ResolverInputs): K1OtherFormIncome {
     const { entity } = routed;
     const canceledDebt = allowedWithRoute(routed, "schedule_1_line_8c");
     const conversions = allowedWithRoute(routed, "form_4684_line_34");
-    const gains = [...allowedWithRoute(routed, "form_4797_line_10"), ...conversions];
-    const items = [...canceledDebt, ...gains].filter((item) => (item.amount ?? 0) !== 0);
-    if (items.length === 0) continue;
+    const ordinary = allowedWithRoute(routed, "form_4797_line_10");
+    const items = [...canceledDebt, ...ordinary, ...conversions].filter(
+      (item) => (item.amount ?? 0) !== 0,
+    );
     const trading = entity.holding?.tradesFinancialInstruments === true;
     const inNii = trading || businessIsPassive(entity.holding);
+    if (inNii === false && routed.kind !== "waiting") {
+      out.capitalGains += roundDollars(businessPropertyGain(entity, routed.allowed));
+    }
+    if (items.length === 0) continue;
     if (inNii === undefined) {
       out.waitsOn.push(entity.holdingKey);
     } else if (inNii) {
@@ -65,8 +75,8 @@ export function k1OtherFormIncome(inputs: ResolverInputs): K1OtherFormIncome {
         `${entityTitle(entity)}: the K-1 does not say whether ${names} is from its business or its rental, and only the rental's is net investment income, so the net investment income tax cannot be figured.`,
       );
     } else {
-      out.line5b -= totalOf(gains);
-      out.onScheduleD ||= conversions.length > 0;
+      out.ordinaryGains += totalOf(ordinary);
+      out.conversionGains += totalOf(conversions);
     }
   }
   return out;

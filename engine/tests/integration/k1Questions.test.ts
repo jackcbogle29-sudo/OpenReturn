@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  FOREIGN_TAX_CREDIT_KEYS,
   makeInterestFactKey,
   makeK1HoldingFactKey,
+  makeTaxNotCreditableKey,
   type K1Form,
 } from "../../src/facts";
 import { BOX_TABLES } from "../../src/federal/passThrough/items";
@@ -207,6 +209,24 @@ describe("what other facts of the return add", () => {
     const inside = { interest: 300, ordinaryDividends: 2000, qualifiedDividends: 4001 };
     expect(k3Question({ ...inside, foreignTax: 900 })).toEqual([]);
     expect(k3Question({ ordinaryDividends: 41200 }, { comparedWithK1: true })).toEqual([]);
+  });
+
+  /* $900 of tax is above the $300 that needs no Form 1116 (1116/creditable.ts). */
+  it("foreign tax on a Schedule K-3 that is not all allowed for the credit", async () => {
+    const [someTax, amount] = [
+      FOREIGN_TAX_CREDIT_KEYS.someTaxNotCreditable,
+      makeTaxNotCreditableKey(`${K1_PREFIX["1065"]}acme`),
+    ];
+    const k1 = k1Fact("acme", "1065", [{ box: "21", amount: 900 }]);
+    const askedOf = async (...facts: FactRow[]) => {
+      const { waits, asked } = await settle([k1, ...facts], {}, {});
+      expect(waits).toEqual([]);
+      return asked.map(({ fields }) => fields);
+    };
+    expect(await askedOf()).toContain(`${someTax} whole_fact`);
+    const yes = await askedOf({ key: someTax, category: "foreign", value: true });
+    expect(yes).toContain(`${amount} whole_fact`);
+    expect(yes).not.toContain(`${someTax} whole_fact`);
   });
 
   it("a K-1 the engine cannot read", () => {

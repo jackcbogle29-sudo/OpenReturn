@@ -12,6 +12,7 @@ import { section1231KindMissing } from "./activityType.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 import { routeOf, type Route } from "./routes.js";
 import { kindMissing } from "./statementItems.js";
+import { unrecaptured1250Unplaced } from "./unrecaptured1250.js";
 
 /*
  * The routes that do not read the K-1's amount, or that report a missing one
@@ -94,11 +95,13 @@ function saleMissing(entity: PassThroughEntity): boolean {
 
 /*
  * The K-1 does not say an amount, what one of its statement's amounts is
- * (statementItems.ts), or which activity a section 1231 amount is from (activityType.ts).
+ * (statementItems.ts), which activity a section 1231 amount is from (activityType.ts),
+ * or what an unrecaptured section 1250 gain is from (unrecaptured1250.ts).
  */
 const statementUnread = (entity: PassThroughEntity): boolean =>
   entity.items.some((item) => amountMissing(entity.form, item) || kindMissing(entity.form, item)) ||
-  section1231KindMissing(entity);
+  section1231KindMissing(entity) ||
+  unrecaptured1250Unplaced(entity).length > 0;
 
 /*
  * The statement calls a line trading, and the owner has not said that the

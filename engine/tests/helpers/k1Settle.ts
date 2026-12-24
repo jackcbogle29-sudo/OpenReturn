@@ -79,12 +79,12 @@ export function read({ facts, decisions }: Answers) {
 /*
  * What K-1s add to the return but is no question about a K-1: a document to
  * attach, the credits that a low income opens, and the other answers of a form
- * that a K-1 amount files: the foreign tax credit (Form 1116), investment
+ * that a K-1 amount files: last year's Form 1116, investment
  * interest (Form 4952), an itemizer's taxes on investment income (Form 8960 line
  * 9b) and Schedule E Part I. Other skills of Cade ask those.
  */
 const NOT_ABOUT_A_K1 =
-  /^(attachment|eic|ca_eitc|dependent_care|elderly_or_disabled|identity|foreign_tax_credit|prior_year|investment_interest|rental)\.|^state_local_tax\.allocable_to_investment_income$/;
+  /^(attachment|eic|ca_eitc|dependent_care|elderly_or_disabled|identity|prior_year|investment_interest|rental)\.|^state_local_tax\.allocable_to_investment_income$/;
 
 /* A name from the code, or a part of a question that is missing. */
 const NOT_PLAIN = /_|undefined|NaN|\[object|\.\.|: ;| {2}/;

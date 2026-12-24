@@ -207,6 +207,15 @@ export interface K1HoldingFactValue {
    */
   receivedForServices?: boolean;
   /*
+   * A partnership's or an S corporation's K-1: the part of its net capital gains (Form
+   * 1065 boxes 8 and 9a, Form 1120-S boxes 7 and 8a) that is from property of the
+   * business itself, such as goodwill, and not from investments; a loss below 0. Form
+   * 8960 takes it out for an owner who works in the business
+   * (irs-8960-inst-2025::sec::line-5b-net-gain-or-loss-from-disposition-of::b01), and Form
+   * 461 counts it as the business's. Absent: none of it is known to be.
+   */
+  businessCapitalGain?: number;
+  /*
    * A partnership's or an S corporation's passive activity whose net income is
    * recharacterized as nonpassive
    * (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
@@ -480,6 +489,7 @@ const AMOUNT_FIELDS = [
 
 const SIGNED_FIELDS = [
   "gainOnDisposition",
+  "businessCapitalGain",
   "californiaCapitalGain",
   "californiaSection1231Gain",
   "californiaScheduleEAdjustment",

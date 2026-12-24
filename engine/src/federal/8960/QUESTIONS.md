@@ -24,7 +24,7 @@ The numbered items below keep their numbers. Each one sits under one of three he
 
 - **Item A** (Proposals): today a joint return's items have no owner on Form 8960. After, each income fact names its spouse, so the U.S. spouse's NII and MAGI can be figured alone.
 - **Item B** (Proposals): today the engine writes no attached statement. After, a statement for the line 5c disposition and for each election would print with the return.
-- **Item C** (Proposals): today no fact holds last year's worksheet. After, a prior-year fact gives line 5b's worksheet line 2(h).
+- **Item C** (Proposals): the fact is there and a K-1's owner is asked. After, a business's or an installment sale asks for it too.
 
 ## Doubts
 
@@ -50,7 +50,7 @@ The numbered items below keep their numbers. Each one sits under one of three he
 - Line 3: a code D 1099-R with box 2a blank (item 6).
 - Line 4b: a partner's guaranteed payments for services with no self-employment earnings, or printed only as a total, and a passive partner's box 1 that such earnings hold only in part (passThrough QUESTIONS.md item 31).
 - Lines 7 and 13: a partnership's or an S corporation's net investment income statement (box 20 code Y, box 17 code U).
-- Line 5b: a rental sold while line 4b treats it as a nonpassive trade or business; a capital loss carried in (worksheet line 2(h)); a PFIC return with another worksheet item (pficLines.ts).
+- Line 5b: a rental sold while line 4b treats it as a nonpassive trade or business; a capital loss carried in next to a Schedule C business's or an installment sale (worksheet line 2(h): asked only for a K-1's); a capital loss carried out when no line shows how much of an excluded loss is a capital loss (line 2(i), `capitalLossAdjustment.ts`); a PFIC return with another worksheet item (pficLines.ts).
 - Line 6: a section 962 election with the section 1.1411-10(g) election. With the 962 election alone, lines 8n and 8o are blank, so line 13 takes nothing off for the inclusions.
 
 ## Proposals for a discussion
@@ -59,7 +59,7 @@ A. **Split a joint return's items by spouse.** A U.S. spouse married to a nonres
 
 B. **Attached statements.** Line 5c needs a statement for the year of the disposition (`::disposition-of-partnership-interest-or::b02`), and the section 1.1411-10(g) election needs one (`::b06`, `::b07`). The engine writes no statements.
 
-C. **Last year's worksheet line 2(i).** Line 5b's worksheet line 2(h) is last year's line 2(i) (`::line-5b-net-gain-or-loss-from-disposition-of::b06`). A prior-year fact would close the carryover gap.
+C. **Last year's worksheet line 2(i).** Line 5b's worksheet line 2(h) is last year's line 2(i) (`::line-5b-net-gain-or-loss-from-disposition-of::b06`), the fact `investment_income.niit_excluded_loss_carried_in`. The return waits for it while a K-1's amount comes out on line 5b or 5c next to a capital loss carried in (the K-1 questions ask it). With a Schedule C business's or an installment sale alone it is read when stated and is a gap when not: no question of Cade asks it there.
 
 
 ## Second opinions

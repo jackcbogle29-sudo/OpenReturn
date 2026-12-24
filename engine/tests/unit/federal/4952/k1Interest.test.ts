@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   INVESTMENT_INTEREST_KEYS as KEYS,
   makeInterestFactKey,
+  type K1Box,
 } from "../../../../src/facts/index.js";
 import {
   FUND_HOLDING_KEY,
@@ -95,19 +96,59 @@ describe("a fund that trades, in which the filer does not work", () => {
     expect(result.value(LINE.carried)).toBe(3000);
   });
 
-  it("is a gap when only part of both kinds is allowed: no text says which comes first", () => {
-    const result = fundReturn({
-      boxes: TRADING,
-      holding: TRADES,
-      facts: [stated(KEYS.expensePaid, 9000)],
-    });
+  /*
+   * Line 3 is 2,500 + 9,000 = 11,500 and line 8 4,000 (decision 4952-2): the fund's part is
+   * 4,000 x 2,500 / 11,500 = 870. Total income 450,000 + 8,000 - 4,000 - 870 = 453,130.
+   */
+  it("shares what is allowed by the interest of each kind", () => {
+    const given = { boxes: TRADING, holding: TRADES };
+    const own = stated(KEYS.expensePaid, 9000);
+    const result = fundReturn({ ...given, facts: [own] });
     expect(result.value(LINE.allowed)).toBe(4000);
-    expect(result.gap(LINE.rowB)).toContain("No instruction says which is allowed first");
-    expect(result.gap("schedule-e.1.line.32_total_partnership_s_corp_income")).toContain(
-      "No instruction says which is allowed first",
-    );
-    expect(result.value(LINE.scheduleE)).toBeUndefined();
-    expect(result.value("form-1040.line.9")).toBeUndefined();
+    expect(result.value(LINE.rowB)).toBe(870);
+    expect(result.value(LINE.scheduleE)).toBe(-4870);
+    expect(result.value("form-1040.line.9")).toBe(453130);
+    const facts = [...itemizedFacts(9000), own];
+    const itemized = fundReturn({ ...given, facts, decisions: ITEMIZED });
+    expect(itemized.value(LINE.rowB)).toBe(870);
+    expect(itemized.value(LINE.scheduleA)).toBe(3130);
+  });
+
+  /*
+   * "Allocate the investment interest expense allowed on line 8 of the AMT Form 4952 in the
+   * same way" (irs-6251-inst-2025::sec::line-2c-investment-interest::b03). $1,000 of private
+   * activity bond interest makes the AMT line 8 5,000: 870 - 5,000 x 2,500 / 11,500 = -217.
+   */
+  it("shares the AMT line 8 the same way for Form 6251 line 2c", () => {
+    const amtItem = { box: "17", code: "A", amount: 200000 };
+    const bond = fundFact("investment_income", makeInterestFactKey("bonds"), {
+      payerName: "Bond Fund",
+      box8: 1000,
+      box9: 1000,
+    });
+    const lineOf = (...facts: ReturnType<typeof stated>[]) => {
+      const own = stated(KEYS.expensePaid, 9000);
+      const boxes = [...TRADING, amtItem];
+      return fundReturn({ boxes, holding: TRADES, facts: [own, ...facts] });
+    };
+    const line2c = "form-6251.0.line.2c_investment_interest_expense";
+    expect(lineOf(bond).value(line2c)).toBe(-217);
+    expect(lineOf().value(line2c)).toBeUndefined();
+    expect(lineOf().gap(line2c)).toBeUndefined();
+  });
+
+  /* A bad year: the $30,000 trading loss is more than the $8,000 of interest, so line 6 and line 8 are 0. */
+  it("is no gap when nothing of either kind is allowed", () => {
+    const result = fundReturn({
+      boxes: [{ box: "1", amount: -30000 }, ...TRADING.slice(1)],
+      holding: TRADES,
+      facts: [...itemizedFacts(9000), stated(KEYS.expensePaid, 9000)],
+      decisions: ITEMIZED,
+    });
+    expect(result.value(LINE.allowed)).toBe(0);
+    expect(result.value(LINE.scheduleE)).toBe(-30000);
+    expect(result.value(LINE.scheduleA)).toBe(0);
+    expect(result.value("form-1040.line.11a")).toBe(428000);
   });
 
   it("asks how much of last year's disallowed interest came from such a fund", () => {
@@ -280,6 +321,18 @@ describe("codes A and B: the investment income and expenses the K-1 states", () 
     expect(result.value(LINE.expenses)).toBe(300);
   });
 
+  /* Code A is lines 5, 6, 7 and 11 of the K-1's own form: no gain of boxes 8 and 9a (decision passThrough-6). */
+  it("takes no gain of boxes 8 and 9a off code A", () => {
+    const boxes = [
+      { box: "5", amount: 6000 },
+      { box: "8", amount: 1500 },
+      { box: "9a", amount: 5000 },
+      { box: "20", code: "A", amount: 8000 },
+      interest,
+    ];
+    expect(fundReturn({ boxes, holding: INVESTS }).value(LINE.income)).toBe(8000);
+  });
+
   it("counts a box 11 gain that code A has too once: on line 4d", () => {
     const boxes = (investmentIncome: number) => [
       { box: "1", amount: -4000 },
@@ -313,6 +366,25 @@ describe("codes A and B: the investment income and expenses the K-1 states", () 
     const result = fundReturn({ boxes, holding: INVESTS });
     expect(result.value(LINE.income)).toBe(6500);
     expect(result.value(LINE.gains)).toBe(8000);
+  });
+
+  /* $1,000 of interest and $5,000 of ordinary income from a fund's investments, box 11 code A. */
+  it("counts ordinary portfolio income once, with or without code A", () => {
+    const boxes = [
+      { box: "5", amount: 1000 },
+      { box: "11", code: "A", amount: 5000, kind: "ordinary_portfolio" as const },
+      { box: "13", code: "H", amount: 4000 },
+    ];
+    const lineOf = (...more: K1Box[]) => {
+      const result = fundReturn({ boxes: [...boxes, ...more], holding: INVESTS });
+      return [result.value(LINE.income), result.value(LINE.allowed)];
+    };
+    expect(lineOf()).toEqual([6000, 4000]);
+    expect(lineOf({ box: "20", code: "A", amount: 6000 })).toEqual([6000, 4000]);
+    // Code A can hold the gain too: 13,000 less the 7,000 that is on line 4d.
+    const gain = { box: "11", code: "ZZ", amount: 7000, kind: "long_term_gain" as const };
+    expect(lineOf({ box: "20", code: "A", amount: 6000 }, gain)).toEqual([6000, 4000]);
+    expect(lineOf({ box: "20", code: "A", amount: 13000 }, gain)).toEqual([6000, 4000]);
   });
 
   it("asks for a statement's amounts only while Form 4952 files", () => {

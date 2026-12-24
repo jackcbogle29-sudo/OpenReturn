@@ -44,6 +44,15 @@ export const NET_INVESTMENT_INCOME_KEYS = {
    */
   nuaGain: "investment_income.niit_nua_gain",
   /*
+   * Line 5b, category "investment_income": the part of the capital loss carried in
+   * from 2024 that was not net investment income, a positive number: last year's
+   * Lines 5a–5d Worksheet line 2(i), this year's line 2(h)
+   * (irs-8960-inst-2025::sec::line-5b-net-gain-or-loss-from-disposition-of::b06).
+   * Asked while a capital loss is carried in and a K-1's gain or loss comes out of
+   * lines 5a to 5d; 0 when last year had no such loss.
+   */
+  excludedLossCarriedIn: "investment_income.niit_excluded_loss_carried_in",
+  /*
    * Line 7, category "investment_income": the other modifications the
    * taxpayer states, signed: a section 1411 NOL (negative), self-charged
    * interest (negative), section 404(k) dividends on line 2 (negative), a

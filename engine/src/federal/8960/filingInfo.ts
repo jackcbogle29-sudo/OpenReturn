@@ -36,8 +36,12 @@ export interface Form8960FilingInfo
   nonpassiveBusinessKeys?: string[];
   /** Lines 4b and 10: the Schedule C businesses of trading in financial instruments with line G "Yes" (traders.ts). */
   tradingBusinesses?: TradingBusiness[];
-  /** Line 5b: a capital loss carried into 2025 (worksheet line 2(h) is not known). */
+  /** Line 5b: a capital loss carried into 2025 (capitalLossAdjustment.ts). */
   capitalLossCarriedIn?: boolean;
+  /** Line 5b: the part of it that was not net investment income (worksheet line 2(h)), as stated. */
+  excludedLossCarriedIn?: number;
+  /** Line 5b: a K-1's amount is taken out next to such a loss, and that part is not stated. */
+  excludedLossCarriedInWaits?: boolean;
   /** Line 4b: the Schedule E Part I properties, when Schedule E files. */
   rentalProperties?: RentalProperty[];
   /** Line 9b: the part of the deducted Schedule A state and local taxes (line 5e, after the cap) allocated to NII (the taxpayer's answer). */

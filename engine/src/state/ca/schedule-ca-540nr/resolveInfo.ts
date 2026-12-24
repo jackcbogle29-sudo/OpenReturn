@@ -129,6 +129,13 @@ const STATED_OTHER_INCOME: ReadonlyArray<[CaStatedAmountLine, readonly string[]]
   ["b8v", [OTHER_INCOME_KEYS.digitalAssetIncome]],
 ];
 
+/* Schedule 1 lines 8c, 8z and 24k that a K-1 fills. */
+const K1_OTHER_LINES: ReadonlyArray<[CaStatedAmountLine, Route]> = [
+  ["b8c", "schedule_1_line_8c"],
+  ["b8z", "schedule_1_line_8z"],
+  ["c24k", "schedule_1_line_24k"],
+];
+
 const statedOtherIncome = (inputs: ResolverInputs): Array<[CaStatedAmountLine, boolean]> =>
   STATED_OTHER_INCOME.map(([line, keys]) => [
     line,
@@ -193,12 +200,16 @@ function linesAsked(inputs: ResolverInputs): CaStatedAmountLine[] {
      * from the grant to the exercise (ftb-pub-1004-2025::sec::qualifying-or-disqualifying-disposition-2::b01).
      */
     ["b8k", inputs.espp.unreportedIncome > 0],
+    ...K1_OTHER_LINES.map(([line, route]): [CaStatedAmountLine, boolean] => [
+      line,
+      k1KeysWithRoute(inputs, route).length > 0,
+    ]),
     // Section B line 8z: an untaxed trust accumulation distribution (FTB 5870A Purpose).
     ["b8z", !Array.isArray(untaxedTrust) && untaxedTrust.amount > 0],
     // Section C line 18: a 1099-INT box 2 penalty, charged while a resident or not.
     ["c18", !nonresident && sumInvestmentBox(inputs, "box2", isInterestFactKey) > 0],
   ];
-  return asked.filter(([, isAsked]) => isAsked).map(([line]) => line);
+  return [...new Set(asked.filter(([, isAsked]) => isAsked).map(([line]) => line))];
 }
 
 /*
