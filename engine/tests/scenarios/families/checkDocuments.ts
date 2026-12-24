@@ -104,6 +104,10 @@ function w2Problems(w2: PrintedW2, year: Year, family: Family, source: Source): 
         states.some((state) => !NO_WAGE_TAX.includes(state)),
       `boxes 15 to 17 name no state that taxes wages, and the family lives in ${homes[1]}`,
     ],
+    [
+      source.options.layout !== "stacked" || w2.earnings !== undefined,
+      "the stacked W-2 starts at gross pay: give it `earnings`, as pay() does",
+    ],
   ]);
 }
 

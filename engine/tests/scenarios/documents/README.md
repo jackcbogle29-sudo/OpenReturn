@@ -18,9 +18,10 @@ Each type has the IRS copy and one or two layouts of an issuer. They take the sa
 **What the paper holds and the fact does not** is optional in the value: `PrintedW2` (a second state, the state ID number, box 18, the control number, `corrected`, gross pay), `PrintedInterest` (accounts), `PrintedDistribution` (more distributions), `MortgageInterestValue` (escrow and principal). A plain fact value works in every layout.
 
 - **A W-2 that is too full** goes on a second form with the same names and no wages. The IRS copy and the four-up hold four codes in box 12 and two states, the stacked one eight codes and three states.
-- **The summary** ends each column at its box. Without `earnings`, gross pay is the least that explains the boxes, and it is not recorded, because the value does not hold it. What the details leave open is one line of other items.
+- **The summary** ends each column at its box. Without `earnings`, gross pay is the least that explains the boxes. What the details leave open is one line of other items.
 - **Accounts, escrow and principal must add up** to the boxes and balances beside them, or the layout throws.
 - **A value too long for its box** is set smaller, down to 4.5 points, then throws.
+- **What the layout adds of its own** (a total, a 0.00, the date of the statement) is recorded under a field that starts with `printed.`. So the record holds every amount, date and name on the page.
 - **A text in parts** (a long name on two lines, a first and last name in two cells) is recorded in parts under one field, in reading order.
 
 | Real example                                                                                                                                                                                                                                                                                | What matched                                                                                                                                                                                                                                         | What we changed                                                                                                                   |

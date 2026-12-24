@@ -110,7 +110,7 @@ describe("the rules pass", () => {
           source("k-1-1120-s", "brackenhall", { thisYear: { boxes: [{ box: "1", amount: 900 }] } }),
         );
         it.answers.push([
-          "other",
+          "state_local_tax",
           "ca_pte_elective_credit.brackenhall",
           { entityName: ISSUERS.brackenhall.name, creditAmount: 84 },
         ]);
@@ -119,10 +119,8 @@ describe("the rules pass", () => {
     [
       "a sale that no document shows",
       (it) => {
-        const [{ trade }] = sale("partI.boxA", ["03/14/2025", "06/14/2025"]).sales as [
-          { trade: object },
-        ];
-        it.answers.push(["investment_income", "account.wallet.trades.eth-1", trade]);
+        const [sold] = sale("partI.boxA", ["03/14/2025", "06/14/2025"]).sales;
+        it.answers.push(["investment_income", "account.wallet.trades.eth-1", sold!.trade]);
       },
     ],
     [

@@ -41,13 +41,13 @@ const FAMILY: Family = {
         ],
       },
     }),
-    source("k-1-1065", "thornlake-i", { lastYear: { boxes: [{ box: "5", amount: 318 }] } }),
+    source("k-1-1065", "thornlake-i", { lastYear: { boxes: [{ box: "5", amount: 317.6 }] } }),
     source("foreign-account", "fjellvik", {
       lastYear: {
         currency: "NOK",
         monthEnd: Array.from({ length: 12 }, () => 80_000),
         interest: [{ date: "12/31/2024", amount: 2250 }],
-        interestInDollars: 210.4,
+        interestInDollars: 210.6,
       },
     }),
     source("1098", "cedar-gate", { thisYear: loan(4000) }),
@@ -84,6 +84,12 @@ describe("the 2024 return of a family", () => {
     expect(lastYearProblems(FAMILY)).toEqual([]);
   });
 
+  it("adds with the cents and rounds the total", async () => {
+    const page = await printed2024();
+    const rows = [0, 1, 2].map((row) => page.get(`recurring_sources.interestPayers.${row}.amount`));
+    expect([...rows, page.get("schedule_b.line2")]).toEqual(["941", "211", "318", "1,469"]);
+  });
+
   it("names the payers in the facts as the PDF prints them", async () => {
     const recurring = scenario.facts.find(
       ({ key }) => key === PRIOR_YEAR_RETURN_KEYS.recurringSources,
@@ -91,7 +97,7 @@ describe("the 2024 return of a family", () => {
     expect(recurring).toMatchObject({
       interestPayers: [
         { name: "First Prairie Bank", amount: 941 },
-        { name: "Fjellvik Sparebank ASA", amount: 210 },
+        { name: "Fjellvik Sparebank ASA", amount: 211 },
         { name: "From K-1: Thornlake Partners Fund I LP", amount: 318 },
       ],
       dividendPayers: [{ name: "Harrowick Brokerage Services LLC", amount: 1205 }],

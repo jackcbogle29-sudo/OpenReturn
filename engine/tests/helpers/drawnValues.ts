@@ -219,14 +219,14 @@ export async function notRecorded(
   const found: Array<{ text: string; page: PDFPage; x: number; y: number; width: number }> = [];
   const { drawText } = PDFPage.prototype;
   PDFPage.prototype.drawText = function (whole, options) {
-    const { x = 0, y = 0, size = 0, font } = options ?? {};
+    const { x: left = 0, y: base = 0, size = 0, font } = options ?? {};
     const values = [...whole.matchAll(LOOKS_LIKE_A_VALUE)].map(([text]) => text);
     const names = parties.filter((name) => whole.toUpperCase().includes(name));
     for (const text of [...values, ...names]) {
       const start = whole.toUpperCase().indexOf(text.toUpperCase());
       const before = widthOf(font!, whole.slice(0, start), size);
       const width = widthOf(font!, whole.slice(start, start + text.length), size);
-      found.push({ text, page: this, x: x + before, y: PAGE_H - y, width });
+      found.push({ text, page: this, x: left + before, y: PAGE_H - base, width });
     }
     drawText.call(this, whole, options);
   };

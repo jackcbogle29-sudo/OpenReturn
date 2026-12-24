@@ -29,7 +29,7 @@ import { maskTin } from "../documents/printing.js";
 /* A fact of a 2024 document, keyed as the engine keys this year's. */
 export type DocumentFact = readonly [category: string, key: string, value: unknown];
 
-/* A payer as the return prints it. The amount is in whole dollars. */
+/* A payer and what it paid: with cents in a document, in whole dollars on the return. */
 export interface Payer2024 {
   name: string;
   amount: number;
@@ -39,13 +39,10 @@ export interface Payer2024 {
 /* A box of Form 8949, or the Schedule D line for sales that need no Form 8949. */
 export type SaleBox = "A" | "B" | "C" | "D" | "E" | "F" | "1a" | "8a";
 
-/* Form 8949 columns (d), (e), (g) and (h), in whole dollars. */
+/* A sale, with the cents of its document. */
 export interface Sale2024 {
   trade: TradeFactValue;
-  proceeds: number;
   cost: number;
-  adjustment: number;
-  gain: number;
 }
 
 export interface Documents2024 {
@@ -89,16 +86,25 @@ export function groupSales(
     if (box.endsWith("a") && trade.adjustmentCode !== undefined) {
       throw new Error(`2024 sale ${tradeId} is adjusted: it goes on Form 8949, not on line ${box}`);
     }
-    const proceeds = roundDollars(trade.proceeds);
-    const cost = roundDollars(basisOf(fact) ?? 0);
-    const adjustment = roundDollars(trade.adjustmentAmount ?? 0);
-    const sale = { trade, proceeds, cost, adjustment, gain: proceeds - cost + adjustment };
+    const sale = { trade, cost: basisOf(fact) ?? 0 };
     sales.set(box, [...(sales.get(box) ?? []), sale]);
   }
   return sales;
 }
 
+/*
+ * "Include cents when adding the amounts and round off only the total" (Form 1040
+ * instructions, Rounding Off to Whole Dollars): a total can be a dollar off its printed rows.
+ */
 const total = (...amounts: unknown[]): number => roundDollars(sum(...amounts));
+
+/* Form 8949 columns (d), (e), (g) and (h) of one sale, or of several added up. */
+export function columnsOf(sales: Sale2024[]) {
+  const proceeds = total(...sales.map(({ trade }) => trade.proceeds));
+  const cost = total(...sales.map((sale) => sale.cost));
+  const adjustment = total(...sales.map(({ trade }) => trade.adjustmentAmount));
+  return { proceeds, cost, adjustment, gain: proceeds - cost + adjustment };
+}
 
 /* The boxes of a Schedule K-1 for interest, ordinary dividends and qualified dividends. */
 const K1_BOXES: Partial<Record<K1FactValue["form"], [string, string, string]>> = {
@@ -138,12 +144,12 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
 
   const paid = (payers: Payer2024[]) => payers.filter((payer) => payer.amount > 0);
   const interestRows = paid([
-    ...interest.map((row) => ({ name: row.payerName, amount: total(row.box1, row.box3) })),
-    ...k1s.map((row) => ({ name: row.payerName, amount: total(row.interest) })),
+    ...interest.map((row) => ({ name: row.payerName, amount: sum(row.box1, row.box3) })),
+    ...k1s.map((row) => ({ name: row.payerName, amount: row.interest ?? 0 })),
   ]);
   const dividendRows = paid([
-    ...dividends.map((row) => ({ name: row.payerName, amount: total(row.box1a) })),
-    ...k1s.map((row) => ({ name: row.payerName, amount: total(row.dividends) })),
+    ...dividends.map((row) => ({ name: row.payerName, amount: row.box1a ?? 0 })),
+    ...k1s.map((row) => ({ name: row.payerName, amount: row.dividends ?? 0 })),
   ]);
   const taxable = (isPlan: boolean) =>
     total(
@@ -183,7 +189,7 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
     childcare: paid(
       getDependentCareProviderFacts(rows).map(({ provider: { name, amountPaid } }) => ({
         name,
-        amount: total(amountPaid),
+        amount: amountPaid ?? 0,
       })),
     ),
     trades: getTradeFacts(facts),
@@ -217,7 +223,7 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
 }
 
 export const sumOf = (payers: ReadonlyArray<{ amount: number }>): number =>
-  sum(...payers.map((payer) => payer.amount));
+  total(...payers.map((payer) => payer.amount));
 
 /*
  * Schedule B is filed for interest or dividends of more than $1,500, or for a
@@ -237,11 +243,13 @@ export function payers2024(
   { foreignAccount, copies }: { foreignAccount?: string; copies?: "plain" | "masked" } = {},
 ) {
   const listed = filesScheduleB(documents, foreignAccount);
+  const printed = (payers: Payer2024[]) =>
+    payers.map((payer) => ({ ...payer, amount: roundDollars(payer.amount) }));
   const number = (tin?: string) => (tin && copies === "masked" ? maskTin(tin) : tin);
   return {
-    interestPayers: listed ? documents.interest : [],
-    dividendPayers: listed ? documents.dividends : [],
-    childcareProviders: documents.childcare,
+    interestPayers: listed ? printed(documents.interest) : [],
+    dividendPayers: listed ? printed(documents.dividends) : [],
+    childcareProviders: printed(documents.childcare),
     w2Employers: (copies ? documents.w2s : []).map((row): Payer2024 => ({
       name: row.employerName,
       ein: number(row.employerEin),

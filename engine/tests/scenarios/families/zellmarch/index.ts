@@ -179,16 +179,16 @@ export const zellmarch = defineFamily(
     lastYear: {
       form1040: {
         line2a: 5618,
-        line2b: 58_836,
+        line2b: 58_835,
         line3a: 21_834,
         line3b: 24_579,
         line4b: 96_000,
         line7: 23_367,
-        line9: 202_782,
-        line11: 202_782,
+        line9: 202_781,
+        line11: 202_781,
         /* $29,200, and $1,550 for each of the two over 65. */
         line12: 32_300,
-        line15: 170_482,
+        line15: 170_481,
         line16: 24_448,
         line20: 412,
         line22: 24_036,

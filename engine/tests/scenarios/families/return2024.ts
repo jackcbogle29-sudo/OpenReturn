@@ -16,6 +16,7 @@ import type { DrawnValue } from "../documents/draw.js";
 import { maskTin } from "../documents/printing.js";
 import MAP from "./map2024.json" with { type: "json" };
 import {
+  columnsOf,
   groupSales,
   payers2024,
   readDocuments,
@@ -313,7 +314,9 @@ function writeScheduleD(sheet: Sheet<"scheduleD">, { lines }: Packet): void {
   else answer("line22", (line3a ?? 0) > 0);
 }
 
-function saleRow({ trade, proceeds, cost, adjustment, gain }: Sale2024): Cell[] {
+function saleRow(sale: Sale2024): Cell[] {
+  const { trade } = sale;
+  const { proceeds, cost, adjustment, gain } = columnsOf([sale]);
   const path = `form_8949.${trade.tradeId}`;
   const { quantity, description } = trade;
   const isCounted = quantity === undefined || printsShareCount(description);
@@ -324,7 +327,7 @@ function saleRow({ trade, proceeds, cost, adjustment, gain }: Sale2024): Cell[] 
     [proceeds, `${path}.proceeds`],
     [cost, `${path}.costBasis`],
     [trade.adjustmentCode, `${path}.adjustmentCode`],
-    [adjustment === 0 ? undefined : adjustment, `${path}.adjustmentAmount`],
+    [adjustment || undefined, `${path}.adjustmentAmount`],
     [gain, `${path}.gain`],
   ];
 }
@@ -343,15 +346,14 @@ async function drawForm8949(book: Book, packet: Packet): Promise<void> {
       writeName(sheet, packet, `${part}.recipient.name`, `${part}.recipient.tin`);
       sheet.check(box, "form_8949.box");
       shown.forEach((sale, i) => sheet.row(rows[i], saleRow(sale)));
-      const total = (column: "proceeds" | "cost" | "adjustment" | "gain") =>
-        shown.reduce((sum, sale) => sum + sale[column], 0);
+      const { proceeds, cost, adjustment, gain } = columnsOf(shown);
       const path = `form_8949.${box}.${first / rows.length + 1}`;
       sheet.row(totals[0], [
-        [total("proceeds"), `${path}.proceeds`],
-        [total("cost"), `${path}.costBasis`],
+        [proceeds, `${path}.proceeds`],
+        [cost, `${path}.costBasis`],
         undefined,
-        [total("adjustment") || undefined, `${path}.adjustmentAmount`],
-        [total("gain"), `${path}.gain`],
+        [adjustment || undefined, `${path}.adjustmentAmount`],
+        [gain, `${path}.gain`],
       ]);
     }
   }

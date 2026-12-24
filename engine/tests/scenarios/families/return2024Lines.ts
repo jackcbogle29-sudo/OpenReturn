@@ -9,6 +9,7 @@ import { isEmployerPlanDistribution } from "../../../src/facts/index.js";
 import { roundDollars, sum } from "../../../src/money.js";
 import MAP from "./map2024.json" with { type: "json" };
 import {
+  columnsOf,
   filesScheduleB,
   sumOf,
   type Documents2024,
@@ -184,13 +185,12 @@ const SALE_LINES: Record<SaleBox, string> = {
   ...{ "8a": "8a", D: "8b", E: "9", F: "10" },
 };
 
-const SALE_COLUMNS = { d: "proceeds", e: "cost", g: "adjustment", h: "gain" } as const;
-
 function settleSales(filled: Filled, sales: Sales2024): void {
   for (const [box, rows] of sales) {
-    for (const [letter, column] of Object.entries(SALE_COLUMNS)) {
-      if (letter === "g" && box.endsWith("a")) continue;
-      const amount = sum(...rows.map((sale) => sale[column]));
+    const { proceeds, cost, adjustment, gain } = columnsOf(rows);
+    /* Lines 1a and 8a have no column (g). */
+    const columns = { d: proceeds, e: cost, ...(!box.endsWith("a") && { g: adjustment }), h: gain };
+    for (const [letter, amount] of Object.entries(columns)) {
       settle(filled, `scheduleD.line${SALE_LINES[box]}.${letter}`, amount, `the sales of ${box}`);
     }
   }

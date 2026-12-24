@@ -15,7 +15,6 @@ import {
   type SCorporationK1FactValue,
   type TrustK1FactValue,
 } from "../../../src/facts/index.js";
-import { roundDollars } from "../../../src/money.js";
 import type { ConsolidatedValue } from "../documents/consolidated1099.js";
 import { maskTin } from "../documents/printing.js";
 import type { Dependent, Family, OtherLines540, Person } from "./family.js";
@@ -45,7 +44,7 @@ function listed2024(family: Family) {
   const read = documents2024(family);
   const { line2b, line3b } = family.lastYear.noDocument ?? {};
   const row = (item: typeof line2b) =>
-    item?.payer ? [{ name: item.payer, amount: roundDollars(item.amount) }] : [];
+    item?.payer ? [{ name: item.payer, amount: item.amount }] : [];
   return {
     ...read,
     interest: [...read.interest, ...row(line2b)],

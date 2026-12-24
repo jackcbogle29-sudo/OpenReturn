@@ -10,6 +10,7 @@ import { source, type Family, type Source } from "../scenarios/families/family.j
 import { familyDocuments } from "../scenarios/families/familyDocuments.js";
 import type { Authored } from "../scenarios/families/formTypeSpec.js";
 import { ownIssuer } from "../scenarios/families/issuers.js";
+import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
 const LOAN = { box1: 9000, box2: 300_000, box3: "08/12/2021", box7SameAddress: true };
 type PolicyYear = Authored<"1095-a">;
@@ -46,6 +47,14 @@ describe("the rules find", () => {
       "a dependent born after the year",
       (it) => (it.dependents = [{ ...ana, dob: "01/02/2026" }]),
       /born after 2025/,
+    ],
+    [
+      "a stacked W-2 with no gross pay",
+      (it) => {
+        it.sources.find(({ id }) => id === "delverton")!.options.layout = "stacked";
+        boxes(it, "delverton", { earnings: undefined });
+      },
+      /starts at gross pay/,
     ],
     [
       "a daughter older than her parent",
@@ -256,7 +265,10 @@ describe("the rules find", () => {
 
   it("no apartment left off a policy, which goes to the whole address", () => {
     const year = structuredClone(POLICY);
-    const it = { ...family, sources: [source("1095-a", "meadowfern", { thisYear: year })] };
+    const it = {
+      ...tillbrook.family,
+      sources: [source("1095-a", "meadowfern", { thisYear: year })],
+    };
     const [document] = familyDocuments(it, "thisYear");
     expect(document!.value).toMatchObject({
       address: { street: "3318 Magpie Orchard Street Apt 5" },
@@ -284,7 +296,7 @@ describe("the rules find", () => {
   });
 
   it("the phone of an issuer of its own", () => {
-    const own = { ...TEXAS, id: "own", name: "Quarrel Pines LLC", phone: family.phone };
+    const own = { ...TEXAS, id: "own", name: "Quarrel Pines LLC", phone: tillbrook.family.phone };
     const problems = recipe((it) =>
       it.sources.push(source("1099-int", ownIssuer(3, 1, own), { thisYear: { box1: 20 } })),
     );
