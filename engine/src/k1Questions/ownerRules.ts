@@ -9,6 +9,7 @@ import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
 import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
 import { carriedInterestInformation } from "../federal/passThrough/openFacts.js";
+import { hasCapitalGain } from "../federal/passThrough/otherFormIncome.js";
 import {
   activeParticipationAsked,
   isGainOfUnknownActivity,
@@ -43,21 +44,34 @@ const CAPITAL_GAINS: ReadonlyArray<ItemType> = [
   "net_long_term_capital_gain",
 ];
 
+const businessIncomeOf = ({ entity: { items } }: K1Case) =>
+  sum(
+    ...items.map(({ type, amount }) => (type === "ordinary_business_income" ? amount : undefined)),
+  );
+
 /*
  * Whether the K-1 may be a trading fund's: one of the signs, or a partnership's
  * business loss next to capital gains, as a trader without a section 475 election
- * reports its expenses and its trades. An unanswered question is read as "not a
- * trader", and a trader's business income is then passive in error.
+ * reports its expenses and its trades. With the election the trades are in box 1 too,
+ * and only interest and dividends are left as a sign, which any business can have. It
+ * is then asked of an owner who does no work there, where a yes moves a line: a loss is
+ * deducted at once, and income frees no passive loss and is investment income on Form
+ * 4952. (A publicly traded partnership is not on Form 8582, and one that trades has
+ * section 1256 contracts, a sign above.) An unanswered question is read as "not a trader".
  */
-const mayBeTrader = (k1: K1Case) =>
-  k1.entity.items.some((item) =>
-    TRADER_SIGNS[k1.entity.form]?.includes(`${item.box} ${item.code ?? ""}`),
-  ) ||
-  (isPartner(k1) &&
-    has(k1, ...CAPITAL_GAINS) &&
-    k1.entity.items.some(
-      ({ type, amount }) => type === "ordinary_business_income" && (amount ?? 0) < 0,
-    ));
+function mayBeTrader(k1: K1Case): boolean {
+  const signs = TRADER_SIGNS[k1.entity.form] ?? [];
+  if (k1.entity.items.some(({ box, code }) => signs.includes(`${box} ${code ?? ""}`))) return true;
+  const income = businessIncomeOf(k1);
+  if (!isPartner(k1) || income === 0) return false;
+  if (income < 0 && has(k1, ...CAPITAL_GAINS)) return true;
+  return (
+    k1.holding.materiallyParticipated === false &&
+    !isPubliclyTraded(k1.entity) &&
+    has(k1, "interest", "ordinary_dividends", ...CAPITAL_GAINS) &&
+    (income < 0 || k1.limits.passiveLosses === true || k1.files("form-4952"))
+  );
+}
 
 /* The statement calls a line trading: the engine waits until the owner's answer agrees (openFacts.ts). */
 const callsItTrading = (k1: K1Case) =>
@@ -86,14 +100,26 @@ const hasResult = (k1: K1Case, ...types: ReadonlyArray<ItemType>) => {
   return hasActivity(k1, ...types) || (sold !== undefined && types.includes(sold));
 };
 
-/* The participation answer decides something: the business, a loss held back, a credit, or a trading fund's interest. */
+/*
+ * A capital gain of a business's own property is free of the net investment income tax
+ * for an owner who works there (returnRules.ts businessCapitalGain), and a K-1 of a
+ * business that is sold can have that gain alone. A fund's limited partner is not asked.
+ */
+const gainMayBeFreeOfNiit = (k1: K1Case) =>
+  k1.files("form-8960") &&
+  hasCapitalGain(k1.entity) &&
+  !isLimitedPartner(k1) &&
+  k1.holding.tradesFinancialInstruments !== true;
+
+/* The participation answer decides something: the business, a loss held back, a credit, a trading fund's interest, or the tax on a gain. */
 const participationMatters = (k1: K1Case) =>
   !isTrust(k1) &&
   (hasResult(k1, "ordinary_business_income") ||
     carriedPassive(k1) ||
     credits(k1).some((credit) => credit.rental !== true) ||
     (k1.holding.tradesFinancialInstruments === true &&
-      has(k1, "investment_interest_expense", "trading_income")));
+      has(k1, "investment_interest_expense", "trading_income")) ||
+    gainMayBeFreeOfNiit(k1));
 
 /*
  * Tests 1 to 6 (irs-1065k1-inst-2025::sec::passive-activity-limitations::b05, ::b06);
@@ -192,6 +218,7 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     ["materiallyParticipated"],
     (k1) => k1.holding.materiallyParticipated === undefined && participationMatters(k1),
     (k1) => (isLimitedPartner(k1) ? PARTICIPATION + LIMITED_PARTNER : PARTICIPATION),
+    { always: true },
   ),
   ofHolding(
     ["realEstateProfessional"],
