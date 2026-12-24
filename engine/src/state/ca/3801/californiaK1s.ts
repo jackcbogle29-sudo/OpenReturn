@@ -35,11 +35,6 @@ import {
   type LimitedEntity,
 } from "../../../federal/passThrough/limits.js";
 import {
-  hasSaleLoss,
-  isLosing,
-  PART_SOLD_AT_A_LOSS_GAP,
-} from "../../../federal/passThrough/passive.js";
-import {
   isUnplacedOnForm8582,
   sortPassiveK1,
 } from "../../../federal/passThrough/passiveActivity.js";
@@ -145,10 +140,6 @@ function onPartsIVAndV(
 ): Outcome {
   const sorted = sortPassiveK1({ entity: view, items }, context);
   if (sorted.kind === "stopped") return sorted.outcome;
-  // Whether the form holds back a part of it is known only on the form.
-  if (sorted.activities.some((activity) => hasSaleLoss(activity) && isLosing(activity))) {
-    return gapOf(view, PART_SOLD_AT_A_LOSS_GAP);
-  }
   const activities = sorted.activities.map(({ rows: [current, ...prior], passive }) => ({
     factKey: current.factKey,
     worksheetName: current.name,

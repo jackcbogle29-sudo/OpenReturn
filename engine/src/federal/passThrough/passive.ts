@@ -88,8 +88,7 @@ const allowedInFull = (activity: PassiveK1Activity): StageOutcome => passAll(ite
 type Decide = (activity: PassiveK1Activity) => StageOutcome;
 
 /* An overall loss in Part IV or V, column (e): Parts VI to VIII limit it. */
-export const isLosing = (activity: PassiveK1Activity) =>
-  activity.rows.some((row) => overallOf(row) < 0);
+const isLosing = (activity: PassiveK1Activity) => activity.rows.some((row) => overallOf(row) < 0);
 
 /*
  * Part I and Parts VI to VIII with the rentals' rows: each K-1 activity's
@@ -140,7 +139,7 @@ export const PART_SOLD_AT_A_LOSS_GAP =
   "a part of the stock was sold at a loss, and that is a loss of the corporation's passive activity (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01). Form 8582 holds back some of the activity's losses, and the part of this one would come off Form 8949, which is not modeled.";
 
 /* The loss on the sale of all of an interest is never on a row that is limited (passiveActivity.ts isReleased). */
-export const hasSaleLoss = ({ rows }: PassiveK1Activity) =>
+export const hasSaleLoss = ({ rows }: Pick<PassiveK1Activity, "rows">) =>
   rows.some((row) => (row.saleGain ?? 0) < 0);
 
 /* Parts VII and VIII for a loss on line 3 with no special allowance. */

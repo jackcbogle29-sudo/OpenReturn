@@ -22,6 +22,8 @@ import {
   CALIFORNIA,
   californiaAgi,
   FEDERAL,
+  federalAgi,
+  gapOn,
   LINE_3,
   questionsOf,
   row,
@@ -143,6 +145,42 @@ describe("sold at a gain with nothing in boxes 1 to 3, when only California has 
     const none = withK1s({ Sold: sold({}), Income: { ...Income, carried: 0 } });
     expect(questionsOf(none)).not.toContain(`${HOLDING} soldActivity`);
     expect(agis(none)).toEqual([FEDERAL + 27_000, CALIFORNIA + 27_000]);
+  });
+});
+
+/*
+ * 40 of 100 shares sold on June 30: 8,000 of basis on January 1 and 248 of the 1,000 in
+ * box 1. The gain or loss is the activity's of the year
+ * (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01).
+ */
+describe("a part of the stock sold", () => {
+  const part = (gain: number): K1 => ({
+    boxes: box1(1_000),
+    sCorporation: true,
+    header: { sharesAtEnd: 60 },
+    holding: {
+      disposedOfEntirely: undefined,
+      partialDisposal: { date: "2025-06-30", basisAtStart: 8_000, distributions: 0 },
+    },
+    sold: { gain, basis: 8_248, californiaBasis: 8_248 },
+  });
+
+  it("frees another loss with its gain on both returns", () => {
+    const run = withK1s({ Sold: part(30_000), Loss: { boxes: box1(-20_000) } });
+    expect(side1(run, LINE_3)).toBe(11_000);
+    expect(agis(run)).toEqual([FEDERAL + 11_000, CALIFORNIA + 11_000]);
+  });
+
+  it("counts its loss while the passive income covers it, and else is a gap", () => {
+    const Income: K1 = { boxes: box1(20_000) };
+    const covered = withK1s({ Sold: part(-5_000), Income });
+    expect(side1(covered, LINE_3)).toBe(16_000);
+    // 1,000 + 20,000 - 5,000: the return's own gains of 37,109 take the whole loss.
+    expect(agis(covered)).toEqual([FEDERAL + 16_000, CALIFORNIA + 16_000]);
+    const more = withK1s({ Sold: part(-5_000), Income: { ...Income, carried: 30_000 } });
+    expect(federalAgi(more)).toBe(FEDERAL + 16_000);
+    expect(californiaAgi(more)).toBeUndefined();
+    expect(gapOn(more, "form-3801", `0.line.${LINE_3}`)).toMatch(/Sold Fund on FTB 3801.*loss/);
   });
 });
 

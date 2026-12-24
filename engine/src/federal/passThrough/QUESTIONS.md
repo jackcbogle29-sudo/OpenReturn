@@ -695,5 +695,4 @@ Each question has its source and the default the code uses now.
     (irs-8582-inst-2025::sec::disposition-of-less-than-an-entire-interest::b01). With
     enough passive income it counts in full. Else a part is held back and would come off
     Form 8949, as in item 63: a gap. Schedule D still shows the whole loss while AGI is
-    blank. FTB 3801 has the gap whenever the corporation's own activity is a loss for
-    California: the engine does not know there what the form will allow.
+    blank. FTB 3801 decides the same with California's amounts (`3801/formScope.ts`).
