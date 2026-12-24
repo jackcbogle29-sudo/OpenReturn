@@ -13,6 +13,7 @@ import {
   recordedSales,
   repeatedSalesNote,
   salesOnReturn,
+  throwIfInOtherAccount,
   type Sale,
   type SaleOnReturn,
 } from "./recordedSales";
@@ -94,7 +95,7 @@ interface IngestedTrades {
   tradeIds: string[];
   factsWritten: number;
   decisionsWritten: number;
-  /* What the call did not record again. */
+  /* The sales of the call that the return already had. */
   note?: string;
 }
 
@@ -132,8 +133,6 @@ const termLabel = (term: TradeInput["term"]): string =>
 /* The sale as the return keeps it, with its base id. */
 function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
   const box = boxFor(input.term, input.basisReported, digitalAsset);
-  const adjustment = adjustmentWithWashSale(input, box);
-  if (adjustment === undefined) throw new Error(washSaleRefusal(input, box));
   const trade: TradeFactValue = {
     tradeId: baseTradeId(input),
     description: input.description,
@@ -144,8 +143,8 @@ function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
     dateSold: input.dateSold,
     proceeds: input.proceeds,
     costBasis: input.costBasis,
-    adjustmentCode: adjustment.adjustmentCode,
-    adjustmentAmount: adjustment.adjustmentAmount,
+    /* placeSales refuses a sale whose wash sale cannot be netted. */
+    ...adjustmentWithWashSale(input, box),
     federalIncomeTaxWithheld: input.federalIncomeTaxWithheld,
     ...(input.notStock === true && { noShareCount: true }),
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
@@ -160,7 +159,7 @@ interface PlacedSale {
   /* Its own tradeId names the box decision (boxIdOf). */
   trade: TradeFactValue;
   box: Form8949Box;
-  /* The return already has it with the same figures: nothing to write. */
+  /* The return already has it with the same figures. */
   repeated: boolean;
 }
 
@@ -226,9 +225,13 @@ async function placeSales(
   { digitalAsset, additionalLots }: IngestTradesOptions,
 ): Promise<PlacedSale[]> {
   const sales = trades.map((trade) => saleOf(trade, digitalAsset));
+  const refusals = trades.flatMap((trade, i) => washSaleRefusal(trade, sales[i].box) ?? []);
+  if (refusals.length > 0) throw new Error(["Nothing was recorded.", ...refusals].join("\n"));
   const onReturn = await salesOnReturn(ctx.scope);
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
   const matches = matchSales(sales, recorded, additionalLots === true);
+  const added = sales.filter((_, i) => matches[i] === undefined);
+  if (!additionalLots) throwIfInOtherAccount(added, onReturn, slug);
   const used = new Set(onReturn.flatMap((sale) => [sale.tradeId, sale.trade.tradeId]));
   return sales.map(({ trade, box, correctsTradeId }, i) => {
     const match = matches[i];
@@ -253,21 +256,17 @@ async function ingestInTurn(
   payerName: string,
   opts: IngestTradesOptions,
 ): Promise<IngestedTrades> {
-  // Refuse before any write, and name every sale at once.
-  const refusals = trades.flatMap((trade) => {
-    const box = boxFor(trade.term, trade.basisReported, opts.digitalAsset);
-    return washSaleRefusal(trade, box) ?? [];
-  });
-  if (refusals.length > 0) throw new Error(refusals.join("\n"));
   const placed = await placeSales(ctx, slug, trades, opts);
   const tradeIds = placed.map((sale) => sale.tradeId);
   const repeatedIds = tradeIds.filter((_, i) => placed[i].repeated);
   const note = repeatedIds.length > 0 ? repeatedSalesNote(repeatedIds) : undefined;
-  const written = placed.filter((sale) => !sale.repeated);
-  if (written.length === 0) return { tradeIds, factsWritten: 0, decisionsWritten: 0, note };
-
   const form = opts.digitalAsset ? "1099-DA" : "1099-B";
-  const facts = written.map(({ factKey, trade }) => ({
+  /*
+   * A sale that the return already has is written again under its own key, and
+   * still counts once. The desktop removes a document with the rows that its
+   * reading wrote: a second copy of the statement then keeps the sales.
+   */
+  const facts = placed.map(({ factKey, trade }) => ({
     ...rowOf(ctx),
     category: "investment_income",
     key: factKey,
@@ -276,11 +275,11 @@ async function ingestInTurn(
   }));
   const factKeys = facts.map((fact) => fact.key);
   const decisions = [
-    ...written.map((sale) => boxDecision(ctx, sale, form)),
+    ...placed.map((sale) => boxDecision(ctx, sale, form)),
     scopeDecision(
       ctx,
       "decisions.scope.has_reportable_sales",
-      `${form} from ${payerName} reports ${written.length} sale(s).`,
+      `${form} from ${payerName} reports ${trades.length} sale(s).`,
       factKeys,
     ),
   ];
@@ -289,7 +288,7 @@ async function ingestInTurn(
       scopeDecision(
         ctx,
         "decisions.scope.has_digital_assets",
-        `1099-DA from ${payerName} reports ${written.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
+        `1099-DA from ${payerName} reports ${trades.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
         factKeys,
       ),
     );

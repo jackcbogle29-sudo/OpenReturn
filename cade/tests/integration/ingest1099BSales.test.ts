@@ -34,6 +34,7 @@ const decisions = await import("../../src/mastra/db/aiDecisions");
 const { loadAndEvaluateScenario } = await import("../../src/mastra/loadScenario");
 const { ingest1099B } = await import("../../src/mastra/tools/ingest/ingest1099B");
 const { ingest1099Int } = await import("../../src/mastra/tools/ingest/ingest1099Forms");
+const { listAIDecisions } = await import("../../src/mastra/tools/core/aiDecisions");
 const { confirmPriorYearCarryforward } =
   await import("../../src/mastra/tools/ingest/priorYearTools");
 
@@ -96,6 +97,9 @@ const run = <Output>(tool: { execute?: unknown }, input: object, { context }: Fi
     { year: YEAR, ...input },
     context,
   );
+
+/* The note of a call whose sale is already on the return. */
+const ALREADY = expect.stringContaining("still counts once");
 
 const ingest = async (
   filing: Filing,
@@ -203,7 +207,7 @@ describe("the same security, sale date and quantity at two brokers", () => {
     await ingest(filing, [second], atSecondBroker);
     expect(await gains(filing)).toEqual({ short: 5000, long: 20000 });
     /* The second statement again: still one sale at each broker. */
-    expect(await ingest(filing, [second], atSecondBroker)).toMatchObject({ factsWritten: 0 });
+    expect(await ingest(filing, [second], atSecondBroker)).toMatchObject({ note: ALREADY });
     expect(await gains(filing)).toEqual({ short: 5000, long: 20000 });
   });
 });
@@ -228,7 +232,7 @@ describe("a statement in several calls", () => {
     await ingest(filing, [second], { additionalLots: true });
     expect(await gains(filing)).toEqual({ short: 5000, long: 20000 });
     const again = await ingest(filing, [second], { additionalLots: true });
-    expect(again).toMatchObject({ factsWritten: 0, tradeIds: ["idxf-2025-09-09-q100-2"] });
+    expect(again).toMatchObject({ note: ALREADY, tradeIds: ["idxf-2025-09-09-q100-2"] });
     expect(await gains(filing)).toEqual({ short: 5000, long: 20000 });
   });
 
@@ -237,8 +241,8 @@ describe("a statement in several calls", () => {
     const first = await ingest(filing, [LONG, LONG]);
     expect(first.tradeIds).toEqual(["idxf-2025-09-09-q100", "idxf-2025-09-09-q100-2"]);
     const again = await ingest(filing, [LONG, LONG]);
-    expect(again).toMatchObject({ tradeIds: first.tradeIds, factsWritten: 0, decisionsWritten: 0 });
-    expect(again.note).toContain("so not recorded again: idxf-2025-09-09-q100, idxf-");
+    expect(again).toMatchObject({ tradeIds: first.tradeIds, note: ALREADY });
+    expect(again.note).toContain("counts once: idxf-2025-09-09-q100, idxf-2025-09-09-q100-2.");
     expect((await gains(filing)).long).toBe(40000);
   });
 
@@ -258,7 +262,7 @@ describe("a statement in several calls", () => {
     await ingest(filing, [LONG]);
     const reread = { ...LONG, dateSold: "9/9/2025", dateAcquired: "1/15/2021", cusip: "000000000" };
     const again = await ingest(filing, [{ ...reread, description: "Index Fund Admiral" }]);
-    expect(again).toMatchObject({ factsWritten: 0, tradeIds: ["idxf-2025-09-09-q100"] });
+    expect(again).toMatchObject({ note: ALREADY, tradeIds: ["idxf-2025-09-09-q100"] });
     expect((await gains(filing)).long).toBe(20000);
   });
 
@@ -268,18 +272,6 @@ describe("a statement in several calls", () => {
     const reread = { ...LONG, [field]: undefined };
     await expect(ingest(filing, [reread])).rejects.toThrow(/recorded as idxf-2025-09-09-q100 \(/);
     expect((await gains(filing)).long).toBe(20000);
-  });
-
-  it("keeps a wash sale once, and stops when it was left out the first time", async () => {
-    const filing = await alexFiling();
-    const wash = { ...SHORT, costBasis: SHORT.proceeds + 500, washSaleLossDisallowed: 200 };
-    await ingest(filing, [wash]);
-    expect(await ingest(filing, [wash])).toMatchObject({ factsWritten: 0 });
-    expect((await gains(filing)).short).toBe(-300);
-
-    const other = await alexFiling();
-    await ingest(other, [{ ...wash, washSaleLossDisallowed: undefined }]);
-    await expect(ingest(other, [wash])).rejects.toThrow("adjustmentCode blank recorded, W in this");
   });
 
   it("sees the sales of a call sent at the same time", async () => {
@@ -366,8 +358,14 @@ describe("a corrected sale", () => {
     const filing = await alexFiling();
     const { tradeIds } = await ingest(filing, [LONG]);
     await expect(ingest(filing, [{ ...SHORT, correctsTradeId: "idxf-1" }])).rejects.toThrow(
-      /Nothing was recorded.*idxf-1/s,
+      /Nothing was recorded.*idxf-1.*list-ai-decisions, decisionKey decisions.scope.has_repor/s,
     );
+    /* What the refusal tells Cade to look up. */
+    const decisionKey = "decisions.scope.has_reportable_sales";
+    const found = await run<{ decisions: object[] }>(listAIDecisions, { decisionKey }, filing);
+    expect(found.decisions[0]).toMatchObject({
+      supportingFactKeys: [`account.example-broker.trades.${tradeIds[0]}`],
+    });
     const twice = [LONG, SHORT].map((sale) => ({ ...sale, correctsTradeId: tradeIds[0] }));
     await expect(ingest(filing, twice)).rejects.toThrow(/Nothing was recorded/);
     expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
@@ -455,6 +453,71 @@ describe("a return with more than 2,000 facts and 500 decisions", () => {
   });
 });
 
+/* A $1,000 loss; washSale.ts turns its wash sale into code W, box 4 goes to Form 1040 line 25b. */
+describe("a sale with a wash sale or federal withholding", () => {
+  const LOSS = { ...SHORT, costBasis: 31000 };
+  const WASHED = { ...LOSS, washSaleLossDisallowed: 300 };
+  const WITHHELD = { ...LOSS, federalIncomeTaxWithheld: 200 };
+  const ID = "idxf-2025-09-09-q100";
+  const loss = async (filing: Filing) => {
+    const scenario = await evaluate(filing);
+    return {
+      gain: line(scenario, "schedule-d", "0.line.7_net_short_term_gain_loss"),
+      withheld: line(scenario, "form-1040", "line.25b") ?? 0,
+    };
+  };
+
+  it("counts once when its call comes twice, on a fraction of a share too", async () => {
+    const filing = await alexFiling();
+    const sale = { ...WASHED, federalIncomeTaxWithheld: 200, quantity: 10.5 };
+    await ingest(filing, [sale]);
+    expect(await loss(filing)).toEqual({ gain: -700, withheld: 200 });
+    expect(await ingest(filing, [sale])).toMatchObject({ note: ALREADY });
+    expect(await loss(filing)).toEqual({ gain: -700, withheld: 200 });
+  });
+
+  it("is the same sale when a blank box is read as 0", async () => {
+    const filing = await alexFiling();
+    const zeros = { washSaleLossDisallowed: 0, federalIncomeTaxWithheld: 0, adjustmentAmount: 0 };
+    await ingest(filing, [LOSS]);
+    expect(await ingest(filing, [{ ...LOSS, ...zeros }])).toMatchObject({ note: ALREADY });
+  });
+
+  /* A corrected statement, or a sale that a version without these amounts recorded. */
+  it.each([
+    ["the wash sale", WASHED, /adjustmentAmount blank recorded, 300/, { gain: -700, withheld: 0 }],
+    ["the withholding", WITHHELD, /Withheld blank recorded, 200/, { gain: -1000, withheld: 200 }],
+  ])("is corrected by a statement that adds only %s", async (_, sale, refusal, expected) => {
+    const filing = await alexFiling();
+    await saveSale(filing, "example-broker", LOSS, "partI.boxA");
+    await expect(ingest(filing, [sale])).rejects.toThrow(refusal);
+    await expect(ingest(filing, [sale], { additionalLots: true })).rejects.toThrow(refusal);
+    expect(await loss(filing)).toEqual({ gain: -1000, withheld: 0 });
+    await ingest(filing, [{ ...sale, correctsTradeId: ID }]);
+    expect(await loss(filing)).toEqual(expected);
+    expect(await ingest(filing, [sale])).toMatchObject({ note: ALREADY, tradeIds: [ID] });
+    expect(await loss(filing)).toEqual(expected);
+  });
+
+  it("is one of two lots when only one lot has a wash sale", async () => {
+    const filing = await alexFiling();
+    await ingest(filing, [LOSS]);
+    for (let call = 0; call < 2; call++) {
+      await ingest(filing, [LOSS, WASHED], { additionalLots: true });
+      expect((await loss(filing)).gain).toBe(-1700);
+    }
+  });
+
+  it("records nothing of a call with a wash sale that cannot be one", async () => {
+    const filing = await alexFiling();
+    const onGain = { ...OTHER, washSaleLossDisallowed: 300 };
+    await expect(ingest(filing, [LOSS, onGain])).rejects.toThrow(
+      /Nothing was recorded.*"BOND FUND".*no larger than the loss/s,
+    );
+    expect(await tradeKeys(filing)).toEqual([]);
+  });
+});
+
 describe("one account in two spellings", () => {
   it.each([
     ["j-p-morgan", "j.p.morgan"],
@@ -464,7 +527,7 @@ describe("one account in two spellings", () => {
     const filing = await alexFiling();
     const { tradeIds } = await ingest(filing, [LONG], { accountSlug: first });
     const again = await ingest(filing, [LONG], { accountSlug: second });
-    expect(again).toMatchObject({ factsWritten: 0, tradeIds });
+    expect(again).toMatchObject({ note: ALREADY, tradeIds });
     await ingest(filing, [{ ...SHORT, correctsTradeId: tradeIds[0] }], { accountSlug: second });
     expect(await gains(filing)).toEqual({ short: 5000, long: 0 });
   });
@@ -477,7 +540,7 @@ describe("a return saved by an earlier version", () => {
     const tradeId = await saveSale(filing, "j.p.example", sale, "partII.boxD");
     expect((await gains(filing)).long).toBe(20000);
     const again = await ingest(filing, [sale], { accountSlug: "j-p-example" });
-    expect(again).toMatchObject({ factsWritten: 0, tradeIds: [tradeId] });
+    expect(again).toMatchObject({ note: ALREADY, tradeIds: [tradeId] });
     expect((await gains(filing)).long).toBe(20000);
   });
 
@@ -488,9 +551,24 @@ describe("a return saved by an earlier version", () => {
     const tradeId = await saveSale(filing, "j-p-example", LONG, "partII.boxD");
     expect((await gains(filing)).long).toBe(20000);
     const call = { accountSlug: "j.p.example" };
-    expect(await ingest(filing, [LONG], call)).toMatchObject({ factsWritten: 0 });
+    expect(await ingest(filing, [LONG], call)).toMatchObject({ note: ALREADY });
     await ingest(filing, [{ ...SHORT, correctsTradeId: tradeId }], call);
     expect(await gains(filing)).toEqual({ short: 5000, long: 0 });
+  });
+
+  it("is refused when another account has it: one statement read with two slugs counts once", async () => {
+    const filing = await alexFiling();
+    await ingest(filing, [LONG], { accountSlug: "example-individual" });
+    await expect(ingest(filing, [LONG, OTHER])).rejects.toThrow(
+      /Nothing was recorded.*of the account example-individual/s,
+    );
+    expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
+    const both = { additionalLots: true };
+    await ingest(filing, [LONG], both);
+    expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
+    /* Both accounts have it now, so each statement can come again. */
+    expect(await ingest(filing, [LONG])).toMatchObject({ note: ALREADY });
+    expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
   });
 
   it("can be put right when two brokers' sales share an id, and so one box", async () => {
@@ -505,8 +583,8 @@ describe("a return saved by an earlier version", () => {
       expect(await ingest(filing, [corrected])).toMatchObject({ tradeIds: [tradeId] });
       expect(await gains(filing)).toEqual({ short: 5000, long: 20000 });
     }
-    expect(await ingest(filing, [LONG])).toMatchObject({ factsWritten: 0 });
-    expect(await ingest(filing, [SHORT], secondBroker)).toMatchObject({ factsWritten: 0 });
+    expect(await ingest(filing, [LONG])).toMatchObject({ note: ALREADY });
+    expect(await ingest(filing, [SHORT], secondBroker)).toMatchObject({ note: ALREADY });
     await ingest(filing, [{ ...SHORT, costBasis: 26000, correctsTradeId: tradeId }], secondBroker);
     expect(await gains(filing)).toEqual({ short: 4000, long: 20000 });
   });
