@@ -31,12 +31,21 @@ export const expected: FamilyExpected = {
       151_060,
       { cite: `${INSTRUCTIONS}line-1a::b01`, work: "86,476.00 + 64,584.00 = 151,060.00" },
     ],
-    "form-1040.line.1z": [151_060, { cite: `${FORM_1040}1::b04`, work: "line 1a alone" }],
+    "form-1040.line.1z": [
+      151_060,
+      "tenforty",
+      { cite: `${FORM_1040}1::b04`, work: "line 1a alone" },
+    ],
     "form-1040.line.2b": [
       298,
       { cite: `${INSTRUCTIONS}line-2b::b01`, work: "241.07 + 57.19 = 298.26" },
     ],
-    "form-1040.line.9": [151_358, { cite: `${FORM_1040}1::b04`, work: "151,060 + 298" }],
+    "form-1040.line.9": [
+      151_358,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}1::b04`, work: "151,060 + 298" },
+    ],
     /*
      * Form 8889, for his account. Covered by himself on the high-deductible plan every month: her
      * plan is from her own work and does not cover him, and the wedding changed nothing.
@@ -79,29 +88,74 @@ export const expected: FamilyExpected = {
      */
     "schedule-1.1.line.21": [
       2500,
+      "tenforty",
       {
         cite: `${INSTRUCTIONS}line-24e::b01`,
         work: "1,688.30 + 1,203.77 = 2,892.07, and 2,500 at most",
       },
     ],
-    "schedule-1.1.line.26": [6150, { cite: `${SCHEDULE_1}2`, work: "3,650 + 2,500" }],
-    "form-1040.line.10": [6150, { cite: `${FORM_1040}1::b04`, work: "Schedule 1 line 26" }],
-    "form-1040.line.11a": [145_208, { cite: `${FORM_1040}1::b04`, work: "151,358 - 6,150" }],
-    "form-1040.line.11b": [145_208, { cite: `${FORM_1040}2::b01`, work: "line 11a" }],
+    "schedule-1.1.line.26": [
+      6150,
+      "taxcalc",
+      "tenforty",
+      { cite: `${SCHEDULE_1}2`, work: "3,650 + 2,500" },
+    ],
+    "form-1040.line.10": [
+      6150,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}1::b04`, work: "Schedule 1 line 26" },
+    ],
+    "form-1040.line.11a": [
+      145_208,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}1::b04`, work: "151,358 - 6,150" },
+    ],
+    "form-1040.line.11b": [
+      145_208,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 11a" },
+    ],
     "form-1040.line.12e": [
       31_500,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}2::b01`, work: "married filing jointly, both under 65: 31,500" },
     ],
-    "form-1040.line.14": [31_500, { cite: `${FORM_1040}2::b01`, work: "line 12e alone" }],
-    "form-1040.line.15": [113_708, { cite: `${FORM_1040}2::b01`, work: "145,208 - 31,500" }],
+    "form-1040.line.14": [
+      31_500,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
+    ],
+    "form-1040.line.15": [
+      113_708,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "145,208 - 31,500" },
+    ],
     "form-1040.line.16": [
       14_844,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: `${INSTRUCTIONS}2025-tax-computation-worksheet-line-16::b02`,
         work: "Section B, 100,000 to 206,700: 113,708 x 22% - 10,172 = 14,843.76",
       },
     ],
-    "form-1040.line.18": [14_844, { cite: `${FORM_1040}2::b01`, work: "line 16 alone" }],
+    "form-1040.line.18": [
+      14_844,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 16 alone" },
+    ],
     /*
      * Form 8863, the lifetime learning credit alone. She has had a degree since 2016 (line 25) and
      * takes one evening course a term (line 24), so "Stop! Go to line 31 for this student".
@@ -150,11 +204,23 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_8863}ii::b02`, work: "1,288, under the tax of 14,844" },
     ],
     "schedule-3.0.line.3": [1288, { cite: `${SCHEDULE_3}1`, work: "Form 8863 line 19" }],
-    "schedule-3.0.line.8": [1288, { cite: `${SCHEDULE_3}2`, work: "line 3 alone" }],
-    "form-1040.line.20": [1288, { cite: `${FORM_1040}2::b01`, work: "Schedule 3 line 8" }],
-    "form-1040.line.21": [1288, { cite: `${FORM_1040}2::b01`, work: "0 + 1,288" }],
-    "form-1040.line.22": [13_556, { cite: `${FORM_1040}2::b01`, work: "14,844 - 1,288" }],
-    "form-1040.line.24": [13_556, { cite: `${FORM_1040}2::b02`, work: "13,556, and no other tax" }],
+    "schedule-3.0.line.8": [1288, "tenforty", { cite: `${SCHEDULE_3}2`, work: "line 3 alone" }],
+    "form-1040.line.20": [
+      1288,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule 3 line 8" },
+    ],
+    "form-1040.line.21": [1288, "tenforty", { cite: `${FORM_1040}2::b01`, work: "0 + 1,288" }],
+    "form-1040.line.22": [
+      13_556,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "14,844 - 1,288" },
+    ],
+    "form-1040.line.24": [
+      13_556,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "13,556, and no other tax" },
+    ],
     "form-1040.line.25a": [
       16_462,
       {
@@ -162,15 +228,24 @@ export const expected: FamilyExpected = {
         work: "10,638.94 + 5,822.70 = 16,461.64",
       },
     ],
-    "form-1040.line.25d": [16_462, { cite: `${FORM_1040}2::b02`, work: "line 25a alone" }],
+    "form-1040.line.25d": [
+      16_462,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "line 25a alone" },
+    ],
     "form-1040.line.33": [
       16_462,
+      "tenforty",
       {
         cite: `${FORM_1040}2::b02`,
         work: "line 25d alone: no refundable education credit without line 30 of Form 8863",
       },
     ],
-    "form-1040.line.34": [2906, { cite: `${FORM_1040}2::b02`, work: "16,462 - 13,556" }],
+    "form-1040.line.34": [
+      2906,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "16,462 - 13,556" },
+    ],
     "form-1040.line.35a": [
       2906,
       { cite: `${FORM_1040}2::b02`, work: "all of line 34 is refunded" },
