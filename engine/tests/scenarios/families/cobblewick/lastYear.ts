@@ -25,7 +25,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
       id: "form.investment.larkspindle-credit-union",
       why: "Its form is in. The 2024 return names no bank: the interest was far under $1,500.",
     },
-    { id: "household.dependent.ramona-teague", why: "She is 15, and on both returns." },
+    { id: "household.dependent.ramona-teagrove", why: "She is 15, and on both returns." },
     { id: "household.dependent.ezra-cobblewick", why: "He is 11, and on both returns." },
     { id: "household.dependent.mabel-cobblewick", why: "She is 6, and on both returns." },
   ],
