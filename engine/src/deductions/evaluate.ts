@@ -16,6 +16,7 @@ import {
 } from "../federal/schedule-a/giftCategories.js";
 import type { FilingInfo } from "../filingInfo.js";
 import { sumOrBlank } from "../money.js";
+import { lineOn540NR } from "../state/ca/schedule-ca-540nr/fromScheduleCa.js";
 import {
   californiaStandardDeduction,
   spouseItemizesSeparately,
@@ -65,6 +66,12 @@ function gapOn(forms: Forms, fieldId: string): string | undefined {
 
 const files = (info: FilingInfo, formId: string) => info.mustFile?.[formId]?.value === true;
 
+const filesCalifornia = (info: FilingInfo) => files(info, "form-540") || files(info, "form-540nr");
+
+/* A line's number on this return: a Form 540NR's Schedule CA is a form of its own, with the same rules. */
+const numberOn = ({ filingInfo, forms }: FormsPass, fieldId: string) =>
+  evaluatedNumber(forms, files(filingInfo, "form-540nr") ? lineOn540NR(fieldId) : fieldId);
+
 const AGI = "form-1040.line.11b";
 const TOTAL_GIFTS = "schedule-a.0.line.14_total_gifts";
 const FEDERAL_TOTAL = "schedule-a.0.line.17_total_itemized_deductions";
@@ -111,12 +118,12 @@ const asksOf = (info: FilingInfo, formId: string): readonly string[] =>
 /*
  * The item's answers on both returns: Form 4952's (the election, other
  * expenses) and, while a California return files, FTB 3526's (California's
- * own carryover). FTB 3526 can file with no Form 540, so the 540 decides.
+ * own carryover). FTB 3526 can file with no California return, so the return decides.
  */
 const investmentInterestAsks = (info: FilingInfo): string[] => [
   ...new Set([
     ...asksOf(info, "form-4952"),
-    ...(files(info, "form-540") ? asksOf(info, "form-3526") : []),
+    ...(filesCalifornia(info) ? asksOf(info, "form-3526") : []),
   ]),
 ];
 
@@ -217,12 +224,10 @@ function unstated(item: DeductionItem, info: FilingInfo, stated: Map<string, unk
 
 /* On every return the item counts on, its net line is 0: the amount is under the AGI floor. */
 function belowFloor(item: DeductionItem, pass: FormsPass): boolean {
-  const lines = countingLines(item, files(pass.filingInfo, "form-540"));
+  const lines = countingLines(item, filesCalifornia(pass.filingInfo));
   return (
     lines.length > 0 &&
-    lines.every(
-      (line) => line.netLine !== undefined && evaluatedNumber(pass.forms, line.netLine) === 0,
-    )
+    lines.every((line) => line.netLine !== undefined && numberOn(pass, line.netLine) === 0)
   );
 }
 
@@ -245,13 +250,13 @@ function stateOf(
     upperBound: forCpa && typeof statedInterest === "number" ? statedInterest : undefined,
     missingAmountKeys: gifts.length > 0 ? gifts : missingFor(item, input, info, stated),
     belowFloor: belowFloor(item, pass),
-    filesCa: files(info, "form-540"),
+    filesCa: filesCalifornia(info),
   });
 }
 
 const totalsOf = (pass: FormsPass): Totals => ({
   federal: evaluatedNumber(pass.forms, FEDERAL_TOTAL),
-  ca: files(pass.filingInfo, "form-540") ? evaluatedNumber(pass.forms, CA_TOTAL) : undefined,
+  ca: filesCalifornia(pass.filingInfo) ? numberOn(pass, CA_TOTAL) : undefined,
 });
 
 const itemById = (id: ItemId) => DEDUCTION_ITEMS.find((item) => item.id === id)!;
@@ -291,8 +296,9 @@ function whatIfs(
  * The standard deduction each return would take, by the rules of its own line
  * (Form 1040 line 12e, Schedule CA line 30): none for a dual-status alien or
  * when a separate spouse itemizes, the dependents' worksheet for a filer someone
- * can claim. On the federal return the increased standard deduction adds the net
- * qualified disaster loss
+ * can claim. California goes by its own filing status (an RDP couple files
+ * married/RDP there). On the federal return the increased standard deduction adds
+ * the net qualified disaster loss
  * (irs-1040sa-inst-2025::sec::other-itemized-deductions::b01), as the itemized
  * side does on line 16.
  */
@@ -302,10 +308,11 @@ function standardsOf({ filingInfo: info, forms }: FormsPass): Totals {
     { get: (_, fieldId) => evaluatedNumber(forms, String(fieldId)) },
   );
   const caStatus = info.californiaFilingStatus;
+  const answers = files(info, "form-540nr") ? info.form540NRAnswers : info.form540Answers;
   const california = () => {
-    if (!files(info, "form-540") || !caStatus) return undefined;
-    if (spouseItemizesSeparately(caStatus, info.form540Answers)) return 0;
-    return californiaStandardDeduction(lines, caStatus, info.form540Answers);
+    if (!filesCalifornia(info) || !caStatus) return undefined;
+    if (spouseItemizesSeparately(caStatus, answers)) return 0;
+    return californiaStandardDeduction(lines, caStatus, answers);
   };
   const federal = standardDeductionOnReturn(lines, info);
   const disasterLoss = info.netQualifiedDisasterLoss;
@@ -337,12 +344,6 @@ function comparisonOf(
         [MORTGAGE_KEYS.principalNotForm1098]: 0,
       }
     : {};
-  /*
-   * California's standard deduction takes the California filing status (an
-   * RDP couple files married/RDP there). On an RDP filing Schedule CA line 29
-   * is a named gap, so the California side has no itemized total and the
-   * comparison leaves it out, as it does for any gap.
-   */
   const comparison = compareDeductions({
     totals: totalsOf(Object.keys(bound).length > 0 ? run(bound) : pass),
     standards: { federal, ca },
