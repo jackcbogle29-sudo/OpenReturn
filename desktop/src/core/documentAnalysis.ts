@@ -8,6 +8,7 @@
  * Recording a reading in a return runs the reader's code and calls no model.
  */
 import { z } from "zod";
+import { IngestQuestion } from "../../../cade/src/mastra/tools/ingest/ingestShared";
 import type { DesktopKernel } from "../kernel/types";
 import { documentReaders, readerInstructions } from "./cade";
 import { attachmentFor } from "./documentAttachment";
@@ -108,6 +109,12 @@ async function readFiledReturn(args: {
   }
 }
 
+/* What a reader's schema asks besides the form: only the person can say it (ReadingQuestion). */
+const ANSWERS = ["corrects", "anotherForm", "additionalLots"];
+
+const withoutAnswers = (input: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(input).filter(([field]) => !ANSWERS.includes(field)));
+
 function problemOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -155,7 +162,7 @@ async function readOneForm(args: {
         problem: `The reading did not pass the reader's check: ${checked.error.message}`,
       };
     }
-    const input = checked.data as Record<string, unknown>;
+    const input = withoutAnswers(checked.data as Record<string, unknown>);
     return { ...base, taxYear: yearIn(input, form.taxYear), input, problem: null };
   } catch (err) {
     return { ...base, input: null, problem: problemOf(err) };
@@ -313,9 +320,39 @@ export async function analyzeAsFiledReturn(args: {
   }
 }
 
+/** What code cannot tell about a reading. An answer records the reading again with its input added. */
+export interface ReadingQuestion {
+  reading: ShelfReading;
+  question: string;
+  answers: Array<{ label: string; input: Record<string, unknown> }>;
+}
+
 export interface UseResult {
   recorded: ShelfReading[];
+  questions: ReadingQuestion[];
   failed: Array<{ reading: ShelfReading; problem: string }>;
+}
+
+/* A form with the amounts of a recorded one counts once. It can still be another form. */
+function questionAboutCopy(
+  reading: ShelfReading,
+  output: { note?: string; accountSlug?: string },
+): ReadingQuestion | undefined {
+  const isAnswered = ANSWERS.some((field) => reading.input?.[field] !== undefined);
+  if (output.note === undefined || isAnswered) return undefined;
+  const isSales = reading.toolName === "ingest-1099-b";
+  return {
+    reading,
+    question: `The return already has ${isSales ? "sales" : "a form"} with the same amounts, so this one is not counted again.`,
+    answers: [
+      isSales
+        ? {
+            label: "It is another account",
+            input: { accountSlug: `${output.accountSlug}-2`, additionalLots: true },
+          }
+        : { label: "It is another form", input: { anotherForm: true } },
+    ],
+  };
 }
 
 /**
@@ -332,7 +369,7 @@ export async function recordReadingsInFiling(args: {
   const { shelf, store, filing } = args;
   const readers = documentReaders();
   const userId = await store.owner(filing.id);
-  const result: UseResult = { recorded: [], failed: [] };
+  const result: UseResult = { recorded: [], questions: [], failed: [] };
 
   /*
    * A reader's own code writes the facts, so the facts of one reading are the facts that
@@ -349,6 +386,7 @@ export async function recordReadingsInFiling(args: {
   };
 
   for (const reading of args.readings) {
+    await shelf.withdraw(reading, filing.id);
     const before = await factIds();
     if (reading.toolName === FILED_RETURN_READER && reading.input !== null) {
       try {
@@ -370,14 +408,24 @@ export async function recordReadingsInFiling(args: {
     const reader = readers.find((candidate) => candidate.name === reading.toolName);
     if (!reader || reading.input === null) continue;
     const sourceNote = `${reading.label} read from the file ${args.filenameOf(reading.documentId)}`;
-    const input = "sourceNote" in reading.input ? { ...reading.input, sourceNote } : reading.input;
+    const input = { ...reading.input, sourceNote };
     try {
-      await reader.execute(input, { filingId: filing.id, taxYear: filing.taxYear, userId });
+      const output = await reader.execute(input, {
+        filingId: filing.id,
+        taxYear: filing.taxYear,
+        userId,
+      });
       await linkNewFacts(reading, before);
       await shelf.markUsed(reading, filing.id);
       result.recorded.push(reading);
+      const question = questionAboutCopy(reading, output as { note?: string });
+      if (question) result.questions.push(question);
     } catch (err) {
-      result.failed.push({ reading, problem: problemOf(err) });
+      if (err instanceof IngestQuestion) {
+        result.questions.push({ reading, question: err.question, answers: err.answers });
+      } else {
+        result.failed.push({ reading, problem: problemOf(err) });
+      }
     }
   }
   return result;
