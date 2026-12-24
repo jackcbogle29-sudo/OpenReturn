@@ -204,7 +204,8 @@ describe("the same security, sale date and quantity at two brokers", () => {
   ])("each sale keeps its own Form 8949 box: %s", async (_, first, second) => {
     const filing = await alexFiling();
     await ingest(filing, [first]);
-    await ingest(filing, [second], atSecondBroker);
+    await expect(ingest(filing, [second], atSecondBroker)).rejects.toThrow(/additionalLots: true/);
+    await ingest(filing, [second], { ...atSecondBroker, additionalLots: true });
     expect(await gains(filing)).toEqual({ short: 5000, long: 20000 });
     /* The second statement again: still one sale at each broker. */
     expect(await ingest(filing, [second], atSecondBroker)).toMatchObject({ note: ALREADY });
@@ -342,18 +343,6 @@ describe("a corrected sale", () => {
     expect(await gains(filing)).toEqual({ short: 5000, long: 0 });
   });
 
-  it.each([
-    ["the call", [{ ...LONG, quantity: 10 }], { corrects: true }],
-    ["a sale", [{ ...LONG, quantity: 10, corrects: true }], {}],
-  ])("is named by its id: corrects on %s is refused", async (_, trades, call) => {
-    const filing = await alexFiling();
-    await ingest(filing, [LONG]);
-    await expect(ingest(filing, trades, call)).rejects.toThrow(
-      /Nothing was recorded.*correctsTradeId/s,
-    );
-    expect((await gains(filing)).long).toBe(20000);
-  });
-
   it("names a sale of the account, once", async () => {
     const filing = await alexFiling();
     const { tradeIds } = await ingest(filing, [LONG]);
@@ -374,14 +363,14 @@ describe("a corrected sale", () => {
 
 /* Every sale adds a fact and a decision, so an active trader's return holds many rows. */
 describe("a return with more than 2,000 facts and 500 decisions", () => {
-  async function addRows({ scope }: Filing): Promise<void> {
+  async function addRows({ scope }: Filing, category = "investment_income"): Promise<void> {
     const row = { ...scope, taxYear: YEAR };
     await taxFacts.recordFacts(
       scope,
       Array.from({ length: 2001 }, (_, i) => ({
         ...row,
         id: crypto.randomUUID(),
-        category: "investment_income",
+        category,
         key: `test.row_${i}`,
         value: i,
       })),
@@ -445,7 +434,7 @@ describe("a return with more than 2,000 facts and 500 decisions", () => {
         filing,
       );
     await form("First Bank", 3000);
-    await addRows(filing);
+    await addRows(filing, "dependents");
     await form("Second Bank", 100);
     const key = makeChildInvestmentIncomeFactKey("kid");
     const [income] = await taxFacts.listFactsByKeys(filing.scope, YEAR, [key]);
@@ -533,6 +522,40 @@ describe("one account in two spellings", () => {
   });
 });
 
+/* The slug is Cade's own: two readings of one statement can give its account two. */
+describe("a sale like one of another account", () => {
+  const elsewhere = { accountSlug: "example-individual" };
+
+  it.each([
+    ["as it is", {}, /the same amounts/],
+    ["without its symbol", { symbol: undefined }, /security idxf recorded/],
+    ["without its quantity", { quantity: undefined }, /quantity 100 recorded, blank/],
+    ["with VARIOUS dates", { dateAcquired: "VARIOUS" }, /dateAcquired 2021-01-15 recorded/],
+    ["corrected", { costBasis: 12000 }, /costBasis 10000 recorded, 12000 in this call/],
+  ])("is refused, and counts once: read %s", async (_, change, differs) => {
+    const filing = await alexFiling();
+    await ingest(filing, [LONG], elsewhere);
+    const refused = ingest(filing, [{ ...LONG, ...change }, OTHER]);
+    await expect(refused).rejects.toThrow(/Nothing was recorded.*account example-individual \(/s);
+    await expect(refused).rejects.toThrow(differs);
+    expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
+  });
+
+  it("is added to the account the error names, or to its own", async () => {
+    const filing = await alexFiling();
+    const { tradeIds } = await ingest(filing, [LONG], elsewhere);
+    const corrected = { ...LONG, costBasis: 12000 };
+    await expect(ingest(filing, [corrected])).rejects.toThrow(tradeIds[0]);
+    await ingest(filing, [{ ...corrected, correctsTradeId: tradeIds[0] }, OTHER], elsewhere);
+    expect((await gains(filing)).long).toBe(19000);
+    await ingest(filing, [LONG], { additionalLots: true });
+    expect((await gains(filing)).long).toBe(39000);
+    /* Both accounts have it now, so each statement can come again. */
+    expect(await ingest(filing, [LONG])).toMatchObject({ note: ALREADY });
+    expect((await gains(filing)).long).toBe(39000);
+  });
+});
+
 describe("a return saved by an earlier version", () => {
   it("keeps the sale of an account with a dot in its slug, and does not add it again", async () => {
     const filing = await alexFiling();
@@ -554,21 +577,6 @@ describe("a return saved by an earlier version", () => {
     expect(await ingest(filing, [LONG], call)).toMatchObject({ note: ALREADY });
     await ingest(filing, [{ ...SHORT, correctsTradeId: tradeId }], call);
     expect(await gains(filing)).toEqual({ short: 5000, long: 0 });
-  });
-
-  it("is refused when another account has it: one statement read with two slugs counts once", async () => {
-    const filing = await alexFiling();
-    await ingest(filing, [LONG], { accountSlug: "example-individual" });
-    await expect(ingest(filing, [LONG, OTHER])).rejects.toThrow(
-      /Nothing was recorded.*of the account example-individual/s,
-    );
-    expect(await gains(filing)).toEqual({ short: 0, long: 20000 });
-    const both = { additionalLots: true };
-    await ingest(filing, [LONG], both);
-    expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
-    /* Both accounts have it now, so each statement can come again. */
-    expect(await ingest(filing, [LONG])).toMatchObject({ note: ALREADY });
-    expect(await gains(filing)).toEqual({ short: 0, long: 40000 });
   });
 
   it("can be put right when two brokers' sales share an id, and so one box", async () => {
