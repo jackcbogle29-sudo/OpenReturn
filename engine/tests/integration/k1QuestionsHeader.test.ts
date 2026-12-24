@@ -283,7 +283,8 @@ const CASES: Case[] = [
     },
     asks: [
       "business_loss_limit.k1_rental_trade_or_business.acme",
-      "business_loss_limit.business_capital_gain",
+      /* Of an owner who works there it is asked once, for Forms 461 and 8960. */
+      "businessCapitalGain",
     ],
   },
   {
