@@ -1,8 +1,8 @@
 import type { ExpectedLastYearCheck } from "../family.js";
 
 /*
- * Joint in 2024, the survivor alone in 2025: the check compares the payers of the two
- * returns and not their lines (src/yearOverYear/evaluate.ts, isSplitYear).
+ * Joint in 2024, the survivor alone in 2025: the check asks about a line only when nothing
+ * of it is left, and about no job (src/yearOverYear/lines.ts, compareLines).
  */
 export const lastYearCheck: ExpectedLastYearCheck = {
   mustAsk: [
@@ -14,12 +14,16 @@ export const lastYearCheck: ExpectedLastYearCheck = {
         outcome: "expected_change",
       },
     },
-  ],
-  mustNotAsk: [
     {
       id: "line.social_security",
-      why: "The $18,936 of 2024 was Lorelle's disability benefit, and it ended with her death. A preparer would still ask, because a parent of a child under 16 can have a benefit too. The check cannot: it compares no line once a joint return has become one person's.",
+      why: "The 2024 return had $18,936 of benefits and this one has none. It was Lorelle's disability benefit, and Tamsin's own benefit is not on her father's return. But a parent of a child under 16 can have one too.",
+      answer: {
+        says: "That was Lorelle's disability, and it stopped when she died. What Social Security pays now is Tamsin's, in her own name. I get nothing from them.",
+        outcome: "expected_change",
+      },
     },
+  ],
+  mustNotAsk: [
     {
       id: "form.k1.estate-hesper-wyndlemoor",
       why: "Its 2024 K-1 was the final one: his mother's estate is closed.",

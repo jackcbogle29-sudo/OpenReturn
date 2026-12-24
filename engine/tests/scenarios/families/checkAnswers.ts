@@ -1,8 +1,8 @@
 /* Whether what the author typed beside the documents has names that something reads. */
 
-import { yearOverYearSlug } from "../../../src/index.js";
 import { sum } from "../../../src/money.js";
 import { LINE_RULES } from "../../../src/yearOverYear/lines.js";
+import { yearOverYearSlug } from "../../../src/yearOverYear/payerNames.js";
 import type { Family, FamilyScenario } from "./family.js";
 import { documentsOfBothYears } from "./familyDocuments.js";
 import { categoryOf, isKnownKey } from "./knownKeys.js";
@@ -154,8 +154,11 @@ function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): strin
   const outcomes = new Set(mustAsk.map(({ answer }) => answer.outcome));
   const late = family.sources.filter(({ options }) => options.late);
   const isLate = late.some(({ thisYear }) => thisYear);
+  const misread = family.sources.filter(({ options }) => options.misread && !options.unnoticed);
   const isToldLater =
-    (family.answersWhenAsked ?? []).length > 0 || family.decisionsWhenAsked !== undefined;
+    (family.answersWhenAsked ?? []).length > 0 ||
+    family.decisionsWhenAsked !== undefined ||
+    misread.length > 0;
   return [
     ...ids.flatMap((id) => idProblem(family, id) ?? []),
     ...ids.filter((id, index) => ids.indexOf(id) < index).map((id) => `${id} is listed twice`),
@@ -172,7 +175,9 @@ function lastYearCheckProblems({ family, lastYearCheck }: FamilyScenario): strin
       ? ["lastYear.ts has the outcome document_arrives, and no 2025 document is late"]
       : []),
     ...(isToldLater && !outcomes.has("new_fact")
-      ? ["answersWhenAsked needs a question in lastYear.ts with the outcome new_fact"]
+      ? [
+          "answersWhenAsked, or a misread document, needs a question in lastYear.ts with the outcome new_fact",
+        ]
       : []),
     ...(!isToldLater && outcomes.has("new_fact")
       ? ["lastYear.ts has the outcome new_fact: its fact belongs in answersWhenAsked"]

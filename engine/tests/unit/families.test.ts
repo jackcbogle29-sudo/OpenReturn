@@ -13,6 +13,7 @@ import {
   evaluateBoth,
   expectedProblems,
   filedProblems,
+  misreadProblems,
   pendingProblems,
   unaskedProblems,
 } from "../scenarios/families/checkResult.js";
@@ -111,6 +112,10 @@ describe.each(families.map((scenario) => [scenario.name, scenario] as const))(
 
     it("is told nothing later that nobody asks for", () => {
       expect(unaskedProblems(scenario, results())).toEqual([]);
+    });
+
+    it("notices a misread document, or says that it does not", () => {
+      expect(misreadProblems(scenario, results())).toEqual([]);
     });
 
     it("expects lines of the declared forms, each confirmed outside the engine", () => {

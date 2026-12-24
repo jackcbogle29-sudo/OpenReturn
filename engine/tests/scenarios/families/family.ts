@@ -71,12 +71,22 @@ export interface SourceOptions<Form extends FormType> {
   id?: string;
   /** The app records nothing from it: `answers` hold what it says (the Form 1098 of a rental). */
   noFacts?: boolean;
+  /**
+   * What the app first reads in boxes of this year's document: `{ box2: 8412.16 }`. It changes the
+   * facts before the filer is asked and nothing else: the page and the return in the end are right.
+   */
+  misread?: Partial<Authored<Form>>;
+  /** Why the year-over-year check asks nothing about `misread`. Without it, it must ask. */
+  unnoticed?: string;
   /** Why boxes that look wrong together are right. It turns off the rules of checkDocuments.ts for this source. */
   unusual?: string;
   /** The image made of it outside the repo. */
   quality?: ImageQuality;
 }
-type AnyOptions = Omit<SourceOptions<FormType>, "layout"> & { layout?: string };
+type AnyOptions = Omit<SourceOptions<FormType>, "layout" | "misread"> & {
+  layout?: string;
+  misread?: object;
+};
 export interface Source {
   form: FormType;
   id: string;
@@ -231,7 +241,7 @@ export interface FamilyScenario extends Scenario {
   family: Family;
   expected: FamilyExpected;
   lastYearCheck: ExpectedLastYearCheck;
-  /** The facts before the late documents. `facts` holds every document. */
+  /** The facts before the late documents, a misread one as it was read. `facts` holds every document. */
   early: TaxFactRow[];
   /** The decisions before the filer is asked. `decisions` holds the right ones. */
   earlyDecisions: Scenario["decisions"];
