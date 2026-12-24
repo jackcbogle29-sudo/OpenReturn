@@ -19,7 +19,7 @@ import {
   type W2FactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
-import { evaluateScenario } from "../../../../src/index.js";
+import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
 import { garethScenario as base } from "../../../scenarios/synthetic/gareth/index.js";
 
 const W2_KEY = makeW2FactKey("kore-springs-stables");
@@ -91,6 +91,7 @@ function evaluate(...facts: TaxFactRow[]) {
   const fields = [...result.forms.values()].flatMap((form) => form.fields);
   const field = (id: string) => fields.find((each) => each.fieldId === id)?.result;
   return {
+    pending: pendingInputs(result),
     blankBehindGap: fields
       .filter(({ result: found }) => !found.ok && found.behindGap !== undefined)
       .map(({ fieldId }) => fieldId),
@@ -225,5 +226,218 @@ describe("which K-1 is the plan's: the EIN of the W-2 the plan names", () => {
     const run = evaluate(w2({ box5: undefined }), plan(), ...farrier());
     expect(run.reason(ROW_I)).toContain("no Medicare wages (box 5)");
     expect(run.value(ROW_II)).toBe(10000);
+  });
+});
+
+// A clean 2025 statement with no prior-year losses, for the limits and the matching rules.
+const stables = (qbi: number, wages = 90000) => {
+  const k1 = stated<SCorporationK1FactValue>(K1_KEY);
+  return [
+    extraFact("k1", K1_KEY, {
+      ...k1,
+      boxes: [
+        { box: "1", amount: qbi },
+        { box: "17", code: "V" },
+      ],
+      section199A: { ...k1.section199A, qualifiedBusinessIncome: qbi, w2Wages: wages },
+    } satisfies SCorporationK1FactValue),
+    extraFact("k1", HOLDING_KEY, {
+      owner: "taxpayer",
+      materiallyParticipated: true,
+      allInvestmentAtRisk: true,
+      stockBasisAtStart: 50000,
+      stockAcquiredAs: "original_shareholder",
+    } satisfies K1HoldingFactValue),
+  ];
+};
+
+/* Other pay keeps the taxable income limit above 20% of QBI even with low box 5 wages. */
+const otherPay = (amount: number) =>
+  extraFact("wages", makeW2FactKey("other-job"), {
+    owner: "spouse",
+    employerName: "Two Rivers Supplies",
+    employerEin: "00-0007298",
+    box1: amount,
+    box2: 0,
+    box5: amount,
+  } satisfies W2FactValue);
+
+describe("the shareholder's own deduction, once per business", () => {
+  it.each([
+    [60000, 6000, 44000, 8800],
+    [6000, 6000, 44000, 8800],
+    [4000, 4000, 46000, 9200],
+    [0, 0, 50000, 10000],
+  ])(
+    "box 5 of %d caps Schedule 1 and the same amount comes off QBI",
+    (box5, allowed, qbi, deduction) => {
+      // No punctuation on the W-2, a dash on the K-1.
+      const run = evaluate(
+        ...stables(50000),
+        w2({ employerEin: "000007204", box1: box5 + 6000, box5 }),
+        otherPay(70000),
+        plan(),
+      );
+      expect(run.value("schedule-1.1.line.17")).toBe(allowed);
+      expect(run.value(ROW_I)).toBe(qbi);
+      expect(run.value("form-1040.line.13a")).toBe(deduction);
+    },
+  );
+
+  it("a zero section 199A amount can become a loss", () => {
+    const run = evaluate(...stables(0), w2(), plan());
+    expect(run.value(ROW_I)).toBe(-6000);
+    expect(run.value("form-8995.0.line.16")).toBe(6000);
+    expect(run.value("form-1040.line.13a")).toBe(0);
+  });
+
+  it("two plans share one wage limit and one deduction on Form 7206", () => {
+    const dental = {
+      ...plan({ healthPremiums: 2000 }),
+      key: makeSelfEmployedHealthPlanFactKey("dental"),
+      id: "f-dental",
+    };
+    const run = evaluate(
+      ...stables(50000),
+      w2({ box1: 15000, box5: 7000 }),
+      otherPay(70000),
+      plan(),
+      dental,
+    );
+    expect(run.value("form-7206.0.line.14_se_health_insurance_deduction")).toBe(7000);
+    expect(run.value("schedule-1.1.line.17")).toBe(7000);
+    expect(run.value(ROW_I)).toBe(43000);
+    expect(run.value("form-1040.line.13a")).toBe(8600);
+  });
+
+  it("Form 8995-A still limits $8,800 to 50% of $10,000 of allocable wages", () => {
+    const run = evaluate(
+      ...stables(50000, 10000),
+      w2({ box1: 16000, box5: 10000 }),
+      otherPay(550000),
+      plan(),
+    );
+    expect(run.value("form-8995-a.0.line.2_a")).toBe(44000);
+    expect(run.value("form-8995-a.0.line.4_a")).toBe(10000);
+    expect(run.value("form-1040.line.13a")).toBe(5000);
+  });
+
+  it("no health plan leaves the full statement and no new questions", () => {
+    const run = evaluate(...stables(50000));
+    expect(run.value(ROW_I)).toBe(50000);
+    expect(run.value("form-1040.line.13a")).toBe(10000);
+    expect(run.pending.pendingFacts).toEqual([]);
+  });
+});
+
+describe("a W-2 must identify one K-1 before its deduction changes QBI", () => {
+  const sameEmployer = {
+    entityEin: stated<W2FactValue>(W2_KEY).employerEin,
+    section199A: {
+      qualifiedBusinessIncome: 10000,
+      w2Wages: 18000,
+      qualifiedPropertyUbia: 0,
+      specifiedService: false,
+    },
+  };
+
+  it.each(["spouse", undefined] as const)(
+    "the sole K-1 identifies the business when the W-2 owner is %s",
+    (owner) => {
+      const run = evaluate(...stables(50000), w2({ owner, employee: undefined }), plan());
+      expect(run.value(ROW_I)).toBe(44000);
+      expect(run.value("form-1040.line.13a")).toBe(8800);
+      expect(run.pending.pendingFacts).toEqual([]);
+    },
+  );
+
+  it("a sole match with zero wages needs no owner to assign a deduction", () => {
+    const run = evaluate(
+      ...stables(50000),
+      w2({ owner: undefined, employee: undefined, box5: 0 }),
+      plan(),
+    );
+    expect(run.value(ROW_I)).toBe(50000);
+    expect(run.pending.pendingFacts).toEqual([]);
+  });
+
+  it("both spouses hold the corporation and the W-2 does not identify one of them", () => {
+    const run = evaluate(
+      w2({ owner: undefined, employee: undefined }),
+      plan(),
+      ...farrier(sameEmployer, "spouse"),
+    );
+    expect(run.value("schedule-1.1.line.17")).toBe(6000);
+    expect(run.value("form-1040.line.13a")).toBeUndefined();
+    expect(run.value(ROW_I)).toBeUndefined();
+    expect(run.value(ROW_II)).toBeUndefined();
+    expect(run.pending.pendingFacts).toContain(W2_KEY);
+    const resolved = evaluate(
+      w2({ owner: "spouse", employee: undefined }),
+      plan(),
+      ...farrier(sameEmployer, "spouse"),
+    );
+    expect([resolved.value(ROW_I), resolved.value(ROW_II)]).toEqual([45000, 4000]);
+    expect(resolved.pending.pendingFacts).not.toContain(W2_KEY);
+  });
+
+  it("Form 8995-A also waits for the owner, then reduces just the spouse's row", () => {
+    const facts = [...stables(50000), ...farrier(sameEmployer, "spouse"), otherPay(550000), plan()];
+    const open = evaluate(...facts, w2({ owner: undefined, employee: undefined }));
+    expect(open.pending.pendingFacts).toContain(W2_KEY);
+    expect(open.value("form-1040.line.13a")).toBeUndefined();
+    const resolved = evaluate(...facts, w2({ owner: "spouse", employee: undefined }));
+    expect(resolved.value("form-8995-a.0.line.2_a")).toBe(50000);
+    expect(resolved.value("form-8995-a.0.line.2_b")).toBe(4000);
+    expect(resolved.value("form-1040.line.13a")).toBe(10800);
+    expect(resolved.pending.pendingFacts).not.toContain(W2_KEY);
+  });
+
+  it("the K-1 holder can be missing even with the W-2 owner known", () => {
+    const holding = extraFact("k1", HOLDING_KEY, {
+      ...stated<K1HoldingFactValue>(HOLDING_KEY),
+      owner: undefined,
+    });
+    const run = evaluate(w2(), plan(), holding, ...farrier(sameEmployer, "spouse"));
+    expect(run.value(ROW_I)).toBeUndefined();
+    expect(run.pending.pendingFacts).toContain(HOLDING_KEY);
+  });
+
+  it.each([0, 60000])("missing premiums at box 5 of %d do not count as a stated zero", (box5) => {
+    const incomplete = plan({ healthPremiums: undefined });
+    const run = evaluate(w2({ box5 }), incomplete);
+    expect(run.pending.pendingFacts).toContain(incomplete.key);
+    expect(run.value("schedule-1.1.line.17")).toBeUndefined();
+    expect(run.value("form-1040.line.13a")).toBeUndefined();
+  });
+
+  it("two matches for one owner leave the return open in either fact order", () => {
+    const first = stables(50000);
+    const second = farrier(sameEmployer);
+    for (const rows of [
+      [...first, ...second],
+      [...second, ...first],
+    ]) {
+      const run = evaluate(w2(), plan(), ...rows);
+      expect(run.value(ROW_I)).toBeUndefined();
+      expect(run.value(ROW_II)).toBeUndefined();
+      expect(run.value("form-1040.line.13a")).toBeUndefined();
+      expect(run.reason(ROW_I)).toContain("more than one Schedule K-1");
+    }
+  });
+
+  it.each([
+    [0, 6000],
+    [90000, 0],
+  ])("box 5 of %d and premiums of %d leave no deduction to match", (box5, healthPremiums) => {
+    const run = evaluate(
+      ...stables(50000),
+      w2({ employerEin: "00-0007299", box5 }),
+      plan({ healthPremiums }),
+    );
+    expect(run.value("schedule-1.1.line.17")).toBe(0);
+    expect(run.value(ROW_I)).toBe(50000);
+    expect(run.value("form-1040.line.13a")).toBe(10000);
+    expect(run.pending.pendingFacts).toEqual([]);
   });
 });

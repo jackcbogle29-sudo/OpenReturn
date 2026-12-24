@@ -98,7 +98,7 @@ export function ownerLine5(ctx: PlanContext, owner: "taxpayer" | "spouse"): numb
 
 type Part = Pick<
   SelfEmployedHealthPlan,
-  "owner" | "line4" | "line11" | "sCorporationK1Key" | "gap"
+  "owner" | "line4" | "line11" | "sCorporationK1Key" | "sCorporationK1Conflict" | "gap"
 >;
 
 /* Line 4 for a Schedule C business: line 31, whole dollars. */
@@ -124,20 +124,31 @@ function farmPart(ctx: PlanContext, key: string): Part {
 /*
  * The Schedule K-1 (Form 1120-S) of the corporation that issued the W-2: the
  * same EIN, as Form 8839 finds a shareholder's employer (8839/sCorporation.ts).
- * When both spouses hold the corporation, the plan owner's own K-1.
+ * The plan fact already establishes eligibility. On a joint return an employee
+ * can qualify through a spouse's shares (usc-26-2025::sec::s1372::b, s318::a-1),
+ * so a sole matching K-1 can name the other spouse. With several K-1s, use
+ * the plan owner's own statement.
+ * Fact order cannot settle an unknown owner or duplicate matches.
  */
-function k1KeyOfEmployer(
+function k1OfEmployer(
   ctx: PlanContext,
+  key: string,
   w2: W2FactValue,
-  owner: "taxpayer" | "spouse",
-): string | undefined {
+  owner: "taxpayer" | "spouse" | undefined,
+): Pick<Part, "sCorporationK1Key" | "sCorporationK1Conflict"> {
   const employer = nineDigitsOf(w2.employerEin);
-  if (employer === undefined) return undefined;
+  if (employer === undefined) return {};
   const k1s = passThroughEntitiesOnReturn(ctx.inputs.facts, ctx.joint).entities.filter(
     (entity) => entity.form === "1120-S" && nineDigitsOf(entity.ein) === employer,
   );
-  const own = k1s.find((entity) => (entity.holding?.owner ?? "taxpayer") === owner);
-  return (own ?? k1s[0])?.key;
+  if (k1s.length <= 1) return { sCorporationK1Key: k1s[0]?.key };
+  const missingOwners = k1s
+    .filter((entity) => ctx.joint && entity.holding?.owner === undefined)
+    .map((entity) => entity.holdingKey);
+  if (owner === undefined) missingOwners.push(key);
+  const own = k1s.filter((entity) => !ctx.joint || entity.holding?.owner === owner);
+  if (missingOwners.length === 0 && own.length === 1) return { sCorporationK1Key: own[0].key };
+  return { sCorporationK1Conflict: { keys: k1s.map((entity) => entity.key), missingOwners } };
 }
 
 /* Line 11 for an S corporation: the W-2's box 5; and its K-1. */
@@ -145,11 +156,16 @@ function sCorporationPart(ctx: PlanContext, key: string): Part {
   const w2 = isW2FactKey(key) ? ctx.inputs.factByKey.get(key) : undefined;
   if (w2 === undefined) return { owner: "taxpayer", gap: GAPS.missingBusiness };
   const value = w2 as W2FactValue;
-  const owner = w2Owner(ctx.inputs, value) ?? "taxpayer";
-  const sCorporationK1Key = k1KeyOfEmployer(ctx, value, owner);
-  if (typeof value.box5 !== "number") return { owner, sCorporationK1Key, gap: GAPS.noBox5 };
-  return { owner, sCorporationK1Key, line11: roundDollars(value.box5) };
+  const owner = w2Owner(ctx.inputs, value);
+  const part: Part = { owner: owner ?? "taxpayer", ...k1OfEmployer(ctx, key, value, owner) };
+  if (typeof value.box5 !== "number") return { ...part, gap: GAPS.noBox5 };
+  return { ...part, line11: roundDollars(value.box5) };
 }
+
+/* A partially recorded S corporation plan still needs its line 1 amount, including a zero. */
+export const missingShareholderPremiums = (fact: SelfEmployedHealthPlanFact) =>
+  fact.value.establishedUnder.kind === "s_corporation" &&
+  !Number.isFinite(fact.value.healthPremiums);
 
 function partOf(ctx: PlanContext, fact: SelfEmployedHealthPlanFact): Part {
   const { kind, factKey } = fact.value.establishedUnder;
@@ -230,6 +246,8 @@ export function planOf(ctx: PlanContext, fact: SelfEmployedHealthPlanFact): Self
     kind: value.establishedUnder.kind,
     businessKey: value.establishedUnder.factKey,
     sCorporationK1Key: part.sCorporationK1Key,
+    sCorporationK1Conflict: part.sCorporationK1Conflict,
+    missingPremiums: missingShareholderPremiums(fact),
     owner: part.owner,
     premiums: {
       line1: roundDollars(sum(value.healthPremiums)),
@@ -265,6 +283,7 @@ export function plansByBusiness(
     const [first] = group as [SelfEmployedHealthPlan, ...SelfEmployedHealthPlan[]];
     return {
       ...first,
+      missingPremiums: group.some((plan) => plan.missingPremiums),
       premiums: {
         line1: sum(...group.map((plan) => plan.premiums.line1)),
         line2: sum(...group.map((plan) => plan.premiums.line2)),

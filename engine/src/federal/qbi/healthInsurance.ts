@@ -23,7 +23,7 @@
  * (usc-26-2025::sec::s162::l-2-A, ::l-5), which is the S corporation's.
  */
 
-import { k1FormOfKey } from "../../facts/index.js";
+import { getSelfEmployedHealthPlanFacts, k1FormOfKey } from "../../facts/index.js";
 import type { ResolverInputs } from "../../resolverInputs.js";
 import { resolve7206Info } from "../7206/resolveInfo.js";
 import { qbiBusinessKeyOf } from "../7206/results.js";
@@ -35,6 +35,29 @@ export const S_CORPORATION_PLAN_QBI =
 const PLAN_GAP_QBI = (reason: string) =>
   `The QBI takes off this business's self-employed health insurance deduction, which the engine cannot figure: ${reason}`;
 
+const AMBIGUOUS_K1 =
+  "The health plan's W-2 matches more than one Schedule K-1 (Form 1120-S) by EIN and the owners do not identify a single statement to adjust.";
+
+/* A known zero on Form 7206 line 14 needs no K-1. An incomplete plan still waits. */
+function plansToMatch(inputs: ResolverInputs) {
+  if (getSelfEmployedHealthPlanFacts(inputs.facts).length === 0) return [];
+  const plans = resolve7206Info(inputs).form7206Plans ?? [];
+  return plans.filter(
+    (plan) =>
+      plan.kind !== "s_corporation" ||
+      plan.gap ||
+      plan.missingPremiums ||
+      (plan.line11 !== 0 && (plan.premiums.line1 !== 0 || plan.premiums.line2 !== 0)),
+  );
+}
+
+export function missingHealthPlanOwners(inputs: ResolverInputs): string[] {
+  const keys = plansToMatch(inputs).flatMap(
+    (plan) => plan.sCorporationK1Conflict?.missingOwners ?? [],
+  );
+  return [...new Set(keys)];
+}
+
 /*
  * A business with a plan whose Form 7206 is a gap; and every S corporation
  * statement next to a plan whose S corporation has no K-1 on the return.
@@ -43,17 +66,25 @@ export function withHealthPlanGaps(
   inputs: ResolverInputs,
   businesses: QbiBusiness[],
 ): QbiBusiness[] {
-  const plans = resolve7206Info(inputs).form7206Plans ?? [];
+  const plans = plansToMatch(inputs);
   if (plans.length === 0) return businesses;
-  const planWithoutK1 = plans.some((plan) => qbiBusinessKeyOf(plan) === undefined);
+  const planWithoutK1 = plans.some(
+    (plan) => qbiBusinessKeyOf(plan) === undefined && !plan.sCorporationK1Conflict,
+  );
   return businesses.map((business) => {
     if (business.qbiGap) return business;
     const gap = plans.find((plan) => qbiBusinessKeyOf(plan) === business.factKey && plan.gap)?.gap;
     if (gap) return { ...business, qbiGap: PLAN_GAP_QBI(gap) };
     const sCorporation =
       business.kind === "passThrough" && k1FormOfKey(business.factKey) === "1120-S";
-    return planWithoutK1 && sCorporation
-      ? { ...business, qbiGap: S_CORPORATION_PLAN_QBI }
-      : business;
+    if (!sCorporation) return business;
+    if (planWithoutK1) return { ...business, qbiGap: S_CORPORATION_PLAN_QBI };
+    const conflict = plans.find((plan) =>
+      plan.sCorporationK1Conflict?.keys.includes(business.factKey),
+    )?.sCorporationK1Conflict;
+    if (!conflict) return business;
+    return conflict.missingOwners.length > 0
+      ? { ...business, statementQbi: undefined }
+      : { ...business, qbiGap: AMBIGUOUS_K1 };
   });
 }
