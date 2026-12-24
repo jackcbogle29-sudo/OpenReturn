@@ -6,7 +6,9 @@
  * ordinary dividends ..., annuities, and royalties. ... Also include net
  * investment income from an estate or a trust." Interest and ordinary dividends
  * are Form 1040 lines 2b and 3b (bindings.ts); this file adds portfolio
- * royalties and a trust's other portfolio income, and the royalties' expenses.
+ * royalties and their expenses, a trust's other portfolio income, the rest of
+ * the investment income a K-1 states (passThrough/investmentIncome.ts), and the
+ * net income of a publicly traded partnership (passThrough/ptpInvestmentIncome.ts).
  * California's FTB 3526 has its own copy of these rules (state/ca/3526/income.ts).
  */
 
@@ -15,9 +17,16 @@ import type { LineAmount } from "../../lineAmount.js";
 import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported } from "../../types.js";
+import { investmentIncomeAboveBoxes } from "../passThrough/investmentIncome.js";
+import { ptpNetIncome } from "../passThrough/ptpInvestmentIncome.js";
 import { receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
+import {
+  k1RoyaltiesOnReturn,
+  k1RoyaltyExpenses,
+  type K1RoyaltyProperty,
+} from "../passThrough/royalties.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
-import { netIncomeOrLoss, rentalDepreciationGap } from "../schedule-e/lines.js";
+import { k1AmountsGap, netIncomeOrLoss, rentalDepreciationGap } from "../schedule-e/lines.js";
 
 /* An amount, or the fact keys it waits on, or why the engine cannot figure it. */
 export interface Figured {
@@ -54,6 +63,13 @@ function royaltyProperties(inputs: ResolverInputs): Property[] {
   );
 }
 
+/* A K-1's royalty column on line 4a, gross (passThrough/royalties.ts). */
+function k1RoyaltyIncome({ value }: K1RoyaltyProperty): Figured {
+  if (value.k1Hold?.kind === "waits") return { waitsOn: value.k1Hold.factKeys };
+  const gap = k1AmountsGap(value);
+  return gap === undefined ? known(sum(value.royaltiesReceived)) : { waitsOn: [], gap };
+}
+
 /*
  * A royalty is portfolio income unless it is from a trade or business
  * (royaltyActivity passive or nonpassive): only a portfolio royalty is property
@@ -87,21 +103,32 @@ function royaltyExpenses({ key, value }: Property): Figured {
 /* A trust's box 5, other portfolio and nonbusiness income: Schedule E Part III items of that type. */
 const TRUST_PORTFOLIO_TYPE = "other_portfolio_income";
 
-function trustPortfolioIncome(receipt: Receipt): Figured {
+/* What the K-1s send to one route, as a Figured amount; a filter keeps some item types. */
+function fromReceipt(receipt: Receipt, keep: (type: string) => boolean = () => true): Figured {
   if (receipt.kind === "unsupported") return { waitsOn: [], gap: receipt.reason };
   if (receipt.kind === "waiting") return { waitsOn: receipt.factKeys };
-  const items = receipt.items.filter(({ item }) => item.type === TRUST_PORTFOLIO_TYPE);
+  const items = receipt.items.filter(({ item }) => keep(item.type));
   return known(sum(...items.map(({ item }) => item.amount ?? 0)));
 }
 
-/* Line 4a's portfolio royalties and trust portfolio income. */
+/* Line 4a's portfolio royalties, trust investment income and publicly traded partnerships' net income. */
 export const otherInvestmentIncome = (inputs: ResolverInputs): Figured =>
   addFigured(
     known(0),
     ...royaltyProperties(inputs).map(royaltyIncome),
-    trustPortfolioIncome(receivedOnReturn(inputs, "schedule_e_part_iii")),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyIncome),
+    fromReceipt(
+      receivedOnReturn(inputs, "schedule_e_part_iii"),
+      (type) => type === TRUST_PORTFOLIO_TYPE,
+    ),
+    fromReceipt(investmentIncomeAboveBoxes(inputs)),
+    fromReceipt(ptpNetIncome(inputs)),
   );
 
 /* Line 5's portfolio royalty expenses. */
 export const royaltyInvestmentExpenses = (inputs: ResolverInputs): Figured =>
-  addFigured(known(0), ...royaltyProperties(inputs).map(royaltyExpenses));
+  addFigured(
+    known(0),
+    ...royaltyProperties(inputs).map(royaltyExpenses),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyExpenses),
+  );

@@ -3,6 +3,8 @@
 import { makeFormSpec } from "../../formSpec.js";
 import { register } from "./bindings.js";
 import { copyCountForProperties } from "./columns.js";
+import { partIICopies } from "./partII.js";
+import { partIIICopies } from "./partIII.js";
 import { resolveScheduleEInfo } from "./resolveInfo.js";
 
 export const scheduleESpec = makeFormSpec({
@@ -17,12 +19,23 @@ export const scheduleESpec = makeFormSpec({
    * complete and attach as many Schedules E as you need to list them. But
    * answer lines A and B and fill in lines 23a through 26 on only one
    * Schedule E" (irs-1040se-inst-2025::sec::income-or-loss-from-rental-real::b01).
-   * Copy 0 holds properties 1–3, totals 23a–26 and Parts II–V; each later copy
-   * appends page 1 (Part I) with the next three properties.
+   * More rows of Part II or III go on "a continuation sheet using the same
+   * format", with the totals on "the same Schedule E on which you entered the
+   * combined totals in Part I" (::parts-ii-and-iii::b01). Copy 0 holds the
+   * totals and Parts IV and V; a later copy appends page 1 with the next three
+   * properties, and page 2 with the next rows of lines 28 and 33.
    */
   copies: {
-    count: (info) => copyCountForProperties(info?.rentalProperties?.length ?? 0),
+    count: (info) =>
+      info === undefined
+        ? 1
+        : Math.max(
+            copyCountForProperties(info.rentalProperties?.length ?? 0),
+            partIICopies(info),
+            partIIICopies(info),
+          ),
     select: (info, index) => info && { ...info, scheduleECopyIndex: index },
-    laterCopyPages: [0],
+    laterCopyLines: (fieldId) =>
+      fieldId.startsWith("schedule-e.0.") || /\.line\.(28|33)_row_/.test(fieldId),
   },
 });

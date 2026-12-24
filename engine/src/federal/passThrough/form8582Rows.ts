@@ -1,30 +1,46 @@
 /*
- * Form 8582 Part V's rows for the partnership K-1s, for a resolver: the same
- * rows the passive stage builds (passive.ts), from the items the basis and
- * at-risk stages allow. Schedule E's and Form 8582's info carry them, so line
- * 22 and the form's parts see every passive activity.
+ * The rows of Form 8582 Parts IV and V for the partnership and S corporation
+ * K-1s, for a resolver: the same rows the passive stage builds (passive.ts),
+ * from the items the basis and at-risk stages allow. Schedule E's and Form
+ * 8582's info carry them, so line 22 and the form's parts see every passive
+ * activity.
  *
  * Part I combines every passive activity (irs-8582-inst-2025::sec::specific-instructions::b01).
- * A K-1 that is or may be passive and that the engine cannot put on the form
- * (a passive S corporation K-1, a beneficiary's boxes 6 to 8, a partnership
- * K-1 the passive stage stops) leaves the form's amounts unknown: it is a gap
- * that names the K-1, or Part V waits while its answer is missing.
+ * A K-1 that is or may be passive and that the engine cannot put on the form (a
+ * beneficiary's loss in boxes 6 to 8, a K-1 that a limit stops) leaves the form's
+ * amounts unknown: it is a gap that names the K-1, or the form's parts wait
+ * while its answer is missing. A publicly traded partnership is never on the
+ * form (publiclyTraded.ts), so nothing here looks at one.
+ *
+ * DECISION (2026-12-23, by the author, passThrough-8): a beneficiary's income in
+ * boxes 6 to 8 next to another activity's passive loss. The amounts have "the
+ * same character in the hands of the beneficiary as in the hands of the trust"
+ * (usc-26-2025::sec::s652::b, ::sec::s662::b), and Form 8582 Part I combines "all
+ * passive activities" (irs-8582-inst-2025::sec::specific-instructions::b01). But
+ * whether the income is passive at the trust turns on the trustee's
+ * participation, the K-1 does not say it, and "The rules for applying these
+ * limitations to beneficiaries haven’t yet been issued"
+ * (irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01).
+ * The engine leaves the income off the form, so it frees no loss: the deduction
+ * can be too low this year, never too high, and what is held back carries to 2026.
+ * Form 8582 line 6 then counts the income (8582/magi.ts).
  */
 
-import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
+import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars } from "../../money.js";
 import type { PassiveActivity, PassiveK1Activities } from "../8582/activities.js";
+import { activityTypeOf } from "./activityType.js";
 import { entityTitle, type PassThroughEntity, type PassThroughItem } from "./items.js";
-import { RENTAL_TYPES, type ItemType } from "./itemTypes.js";
+import { RENTAL_TYPES } from "./itemTypes.js";
 import {
   applyLossLimits,
   LIMIT_STAGES,
   type LimitContext,
   type LimitedEntity,
-  type StageOutcome,
+  type StoppedOutcome,
 } from "./limits.js";
-import { passiveForSCorporation } from "./passive.js";
-import { sortPartnership } from "./passiveActivity.js";
+import { sortPassiveK1, type SortedPassiveK1 } from "./passiveActivity.js";
+import { isPubliclyTraded } from "./publiclyTraded.js";
 
 /* The K-1s that are or may be passive and are not on Form 8582. */
 export interface OtherPassiveActivities {
@@ -36,48 +52,57 @@ export interface OtherPassiveActivities {
   withDeductionsKeys: string[];
 }
 
-/* A trade or business item (boxes 1 and the business boxes after it). */
-const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
-  "ordinary_business_income",
-  "other_income",
-  "net_section_1231_gain",
-  "section_179_deduction",
-  "other_deduction",
-];
-
-const hasAmount = (item: PassThroughItem) => (item.amount ?? 0) !== 0;
 const carriedPassive = (entity: PassThroughEntity) =>
   (entity.holding?.carriedLosses?.passive ?? 0) > 0;
 
-/* A business or rental item that is or may be passive for this owner. */
+/* A business or rental item that is or may be passive for this owner; one with no amount yet (STMT) counts. */
 function mayBePassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
-  if (!hasAmount(item)) return false;
-  if (RENTAL_TYPES.includes(item.type)) return true;
-  if (!BUSINESS_TYPES.includes(item.type)) return false;
-  return entity.form === "1041" || entity.holding?.materiallyParticipated !== true;
+  if (item.amount === 0) return false;
+  const type = activityTypeOf(item);
+  if (type === undefined) return false;
+  if (RENTAL_TYPES.includes(type)) return true;
+  return entity.form === "1041" || businessIsPassive(entity.holding) !== false;
 }
 
 /* A K-1 that may add a passive activity: such an item, or a carried passive loss. */
-const mayBePassive = (entity: PassThroughEntity) =>
+export const mayBePassive = (entity: PassThroughEntity) =>
   carriedPassive(entity) || entity.items.some((item) => mayBePassiveItem(entity, item));
 
-/* Such a K-1 with a passive loss or deduction: Form 8582 must file for it (who-must-file::b01). */
-const withDeductions = (entity: PassThroughEntity) =>
+/*
+ * A K-1 with a passive loss or deduction, or one that may be: for one that is
+ * not a publicly traded partnership, Form 8582 must file for it (who-must-file::b01).
+ */
+export const withPassiveDeductions = (entity: PassThroughEntity) =>
   carriedPassive(entity) ||
   entity.items.some((item) => mayBePassiveItem(entity, item) && (item.amount ?? 0) < 0);
 
 const TRUST_GAP = (entity: PassThroughEntity) =>
-  `${entityTitle(entity)}: a beneficiary's boxes 6 to 8 are passive (Schedule E Part III column (d)), and Form 8582 does not take them in the engine.`;
+  `${entityTitle(entity)}: a loss in boxes 6 to 8, or a passive loss carried from an earlier year, may be passive, and Form 8582 does not take a beneficiary's in the engine.`;
 
-/* The passive stage's outcome for a K-1 that reached it, if Form 8582 cannot take its activity. */
-function passiveOutcome(limited: LimitedEntity & { kind: "allowed" }): StageOutcome | undefined {
-  const entry = { entity: limited.entity, items: limited.allowed };
-  if (isPartnershipK1Form(limited.entity.form)) {
-    const sorted = sortPartnership(entry);
-    return sorted.kind === "outcome" ? sorted.outcome : undefined;
-  }
-  if (limited.entity.form === "1120-S") return passiveForSCorporation(entry);
-  return { kind: "unsupported", reason: TRUST_GAP(limited.entity) };
+/* A trust or an estate whose boxes 6 to 8 are income: not on the form (passThrough-8). */
+const isTrustIncome = ({ entity, kind }: LimitedEntity) =>
+  entity.form === "1041" && kind === "allowed" && !withPassiveDeductions(entity);
+
+/* Every K-1 after the basis and at-risk limits, which come before the passive one. */
+const beforePassiveLimit = (
+  entities: ReadonlyArray<PassThroughEntity>,
+  context: LimitContext,
+): LimitedEntity[] =>
+  applyLossLimits(
+    entities,
+    context,
+    LIMIT_STAGES.filter(([name]) => name === "basis" || name === "atRisk"),
+  );
+
+/* A K-1 that reached the passive stage, sorted for Form 8582; a trust's is not on it. */
+function sortedForForm8582(
+  limited: LimitedEntity & { kind: "allowed" },
+  context: LimitContext,
+): SortedPassiveK1 {
+  const { entity, allowed } = limited;
+  return entity.form === "1041"
+    ? { kind: "stopped", outcome: { kind: "unsupported", reason: TRUST_GAP(entity) } }
+    : sortPassiveK1({ entity, items: allowed }, context);
 }
 
 /* Every K-1 that is or may be passive and that Form 8582 cannot take, after basis and at-risk. */
@@ -85,40 +110,44 @@ export function otherPassiveActivitiesOf(
   entities: ReadonlyArray<PassThroughEntity>,
   context: LimitContext,
 ): OtherPassiveActivities {
-  const earlier = LIMIT_STAGES.filter(([name]) => name === "basis" || name === "atRisk");
   const out: OtherPassiveActivities = { gaps: [], waitingKeys: [], withDeductionsKeys: [] };
-  for (const limited of applyLossLimits(entities, context, earlier)) {
-    if (!mayBePassive(limited.entity)) continue;
-    const outcome: StageOutcome | undefined =
-      limited.kind === "allowed" ? passiveOutcome(limited) : limited;
-    if (outcome === undefined || outcome.kind === "applied") continue;
+  for (const limited of beforePassiveLimit(entities, context)) {
+    if (isPubliclyTraded(limited.entity) || !mayBePassive(limited.entity)) continue;
+    if (isTrustIncome(limited)) continue;
+    const outcome = stoppedOutcome(limited, context);
+    if (outcome === undefined) continue;
     if (outcome.kind === "waiting") out.waitingKeys.push(...outcome.factKeys);
     else out.gaps.push(outcome.reason);
-    if (withDeductions(limited.entity)) out.withDeductionsKeys.push(limited.entity.key);
+    if (withPassiveDeductions(limited.entity)) out.withDeductionsKeys.push(limited.entity.key);
   }
   return out;
 }
 
+/* Why the K-1 stops at the passive stage or before it; undefined when it goes through. */
+function stoppedOutcome(limited: LimitedEntity, context: LimitContext): StoppedOutcome | undefined {
+  if (limited.kind !== "allowed") return limited;
+  const sorted = sortedForForm8582(limited, context);
+  return sorted.kind === "stopped" ? sorted.outcome : undefined;
+}
+
 /*
- * Undefined with no partnership K-1 and no other K-1 that may be passive;
- * settled is false while such a K-1 waits; gap names the ones the engine does
- * not handle.
+ * Undefined with no partnership or S corporation K-1 and no other K-1 that may
+ * be passive; settled is false while such a K-1 waits; gap names the ones the
+ * engine does not handle.
  */
 export function form8582K1Activities(
   entities: ReadonlyArray<PassThroughEntity>,
   context: LimitContext,
 ): PassiveK1Activities | undefined {
   const others = otherPassiveActivitiesOf(entities, context);
-  const partnerships = entities.filter((entity) => isPartnershipK1Form(entity.form));
+  const owned = entities.filter((entity) => entity.form !== "1041" && !isPubliclyTraded(entity));
   const blocked = others.gaps.length + others.waitingKeys.length > 0;
-  if (partnerships.length === 0 && !blocked) return undefined;
-  const earlier = LIMIT_STAGES.filter(([name]) => name === "basis" || name === "atRisk");
-  const rows: PassiveActivity[] = [];
-  for (const limited of applyLossLimits(partnerships, context, earlier)) {
-    if (limited.kind !== "allowed") continue;
-    const sorted = sortPartnership({ entity: limited.entity, items: limited.allowed });
-    if (sorted.kind === "activity") rows.push(sorted.activity.row);
-  }
+  if (owned.length === 0 && !blocked) return undefined;
+  const rows = beforePassiveLimit(owned, context).flatMap((limited): PassiveActivity[] => {
+    if (limited.kind !== "allowed") return [];
+    const sorted = sortedForForm8582(limited, context);
+    return sorted.kind === "sorted" ? sorted.activities.flatMap((activity) => activity.rows) : [];
+  });
   return {
     rows,
     settled: others.waitingKeys.length === 0,

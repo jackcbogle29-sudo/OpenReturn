@@ -4,6 +4,7 @@
  * A taxpayer-given basis (box 1e blank) is a separate "capital_gains" fact so its citation is the taxpayer.
  */
 
+import { sum } from "../../money.js";
 import type { FactsView } from "../../types.js";
 import type { TaxFactRow } from "../rows.js";
 import type { SaleInForeignCurrency } from "./foreignCurrency.js";
@@ -259,6 +260,66 @@ export function parseTradeFact(fact: TaxFactRow): TradeFact | null {
     trade: fact.value as TradeFactValue,
     sourceFact: fact,
   };
+}
+
+type FactRows = ReadonlyArray<{ key: string; value: unknown; category: string }>;
+
+/*
+ * The recorded sales with these fact keys, each once: its gain (a loss
+ * negative) as its Form 8949 row figures column (h), the proceeds less the
+ * basis, then the column (g) adjustment (irs-8949-inst-2025::sec::part-ii::b40),
+ * and its basis, column (e) as a code B adjustment corrects it. A correct basis
+ * (`.correct_basis`) takes the place of both; with another code beside it the
+ * net is Form 8949's to figure (federal/8949/correctBasis.ts). Undefined with no
+ * key, while one names no recorded sale, or a sale whose basis or U.S. dollar
+ * amounts are missing, and for that net.
+ */
+function recordedSales(
+  facts: FactRows,
+  keys: ReadonlyArray<string> | undefined,
+): Array<{ gain: number; basis: number }> | undefined {
+  const sales: Array<{ gain: number; basis: number }> = [];
+  for (const key of new Set(keys)) {
+    const sale = facts.find((fact) => fact.category === TRADE_CATEGORY && fact.key === key);
+    if (sale === undefined || !TRADE_KEY_RE.test(key)) return undefined;
+    const trade = sale.value as TradeFactValue;
+    const stated = (statedKey: string) =>
+      facts.find((fact) => fact.category === REPORTED_BASIS_CATEGORY && fact.key === statedKey)
+        ?.value;
+    const basis = trade.costBasis ?? stated(`${key}.reported_basis`);
+    const correct = stated(correctBasisKeyOf(key));
+    if (trade.foreignCurrency !== undefined) return undefined;
+    if (typeof correct === "number") {
+      if (/[^B\s]/i.test(trade.adjustmentCode ?? "")) return undefined;
+      sales.push({ gain: sum(trade.proceeds, -correct), basis: correct });
+      continue;
+    }
+    if (typeof basis !== "number") return undefined;
+    const corrects = trade.adjustmentCode?.includes("B") === true;
+    sales.push({
+      gain: sum(trade.proceeds, -basis, trade.adjustmentAmount),
+      basis: sum(basis, corrects ? -(trade.adjustmentAmount ?? 0) : 0),
+    });
+  }
+  return sales.length === 0 ? undefined : sales;
+}
+
+/* The gain (a loss negative) of the recorded sales with these fact keys, added up; undefined while one is not known. */
+export function recordedSaleGain(
+  facts: FactRows,
+  keys: ReadonlyArray<string> | undefined,
+): number | undefined {
+  const sales = recordedSales(facts, keys);
+  return sales && sum(...sales.map(({ gain }) => gain));
+}
+
+/* Their basis, added up. */
+export function recordedSaleBasis(
+  facts: FactRows,
+  keys: ReadonlyArray<string> | undefined,
+): number | undefined {
+  const sales = recordedSales(facts, keys);
+  return sales && sum(...sales.map(({ basis }) => basis));
 }
 
 export function getTradeFacts(facts: FactsView): TradeFact[] {

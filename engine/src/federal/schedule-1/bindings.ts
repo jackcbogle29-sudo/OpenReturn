@@ -22,6 +22,7 @@ import { line12 } from "./employeeBusinessExpenses.js";
 import { line8p, line8pHold } from "./excessBusinessLoss.js";
 import type { Schedule1FilingInfo } from "./filingInfo.js";
 import { foreignExclusionHold, line24j, line8d } from "./foreignExclusion.js";
+import { k1IncomeHold } from "./k1Income.js";
 import { line14, storageFeesOnlyBox } from "./movingExpenses.js";
 import { line8a, line8aHold } from "./nolDeduction.js";
 import { line26 } from "./partIITotal.js";
@@ -43,7 +44,7 @@ export function register(): void {
       "0.line.7": line7,
       // MANUAL EDIT: line 8b = W-2G box 1 plus the stated winnings with no W-2G (resolveInfo.ts; irs-1040-inst-2025::sec::line-8b::b01).
       "0.line.8b": (_, info) => roundDollars(info.gamblingWinnings),
-      // MANUAL EDIT: line 8c = the taxable part of the nonbusiness canceled debts, after Form 982 (canceledDebt.ts).
+      // MANUAL EDIT: line 8c = the taxable part of the nonbusiness canceled debts, after Form 982, and a K-1's (canceledDebt.ts).
       "0.line.8c": line8c,
       /*
        * MANUAL EDIT: line 4 = Form 4797 line 18b, its box checked
@@ -111,6 +112,7 @@ export function register(): void {
           line8pHold(form, info) ??
           foreignExclusionHold(form, info) ??
           canceledDebtHold(info) ??
+          k1IncomeHold(info.k1ScheduleOneIncome) ??
           form5471Line9Hold(info) ??
           form8992Line9Hold(info) ??
           line8aHold(form["0.line.8a"], info);
@@ -179,11 +181,12 @@ export function register(): void {
        * 1099-G, and line 9 holds with its own parts.
        */
       "0.line.10": (form, info) => {
-        // MANUAL EDIT: line 9 holds while Form 461 line 16, Form 2555, a canceled debt, Form 8992 or line 8a waits or is a gap.
+        // MANUAL EDIT: line 9 holds while Form 461 line 16, Form 2555, a canceled debt, a K-1's other income, Form 8992 or line 8a waits or is a gap.
         const hold =
           line8pHold(form, info) ??
           foreignExclusionHold(form, info) ??
           canceledDebtHold(info) ??
+          k1IncomeHold(info.k1ScheduleOneIncome) ??
           form5471Line9Hold(info) ??
           form8992Line9Hold(info) ??
           line8aHold(form["0.line.8a"], info);

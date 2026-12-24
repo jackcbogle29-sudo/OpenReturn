@@ -2,9 +2,14 @@ import type { FormAccessor } from "../../defineForm.js";
 import type { K1NetIncomeSource } from "../../facts/index.js";
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
-import type { PassThroughEntity, PassThroughItem } from "../passThrough/items.js";
+import { activityTypeOf, isSection1231, k1ActivityKey } from "../passThrough/activityType.js";
+import {
+  describeItem,
+  type PassThroughEntity,
+  type PassThroughItem,
+} from "../passThrough/items.js";
 import { RENTAL_TYPES, type ItemType } from "../passThrough/itemTypes.js";
-import { isPassiveItem } from "../passThrough/passiveActivity.js";
+import { isPassiveItem } from "../passThrough/passiveGroups.js";
 import type { Receipt } from "../passThrough/receipts.js";
 import { selfRentalState } from "../rentals/passive.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
@@ -20,12 +25,6 @@ export const NIIT_THRESHOLDS: Record<string, number> = {
   qualifying_surviving_spouse: 250000,
   married_filing_separately: 125000,
 };
-
-const GUARANTEED_PAYMENTS: ReadonlyArray<ItemType> = [
-  "guaranteed_payment_services",
-  "guaranteed_payment_capital",
-  "guaranteed_payments_total",
-];
 
 /* Line 12: the form says "If zero or less, enter -0-". */
 export const netInvestmentIncome = (
@@ -70,11 +69,11 @@ export function section162Nonpassive(property: RentalProperty): boolean | undefi
  * while a K-1 waits; the gap when one is unsupported. An entity whose business
  * is trading financial instruments or commodities stays in NII (the holding's
  * tradesFinancialInstruments; usc-26-2025::sec::s1411::c-2). Only the box 1
- * business counts, and the net income a partnership's passive activity has
- * recharacterized as nonpassive (recharacterizedOutOfNii): a partnership's
- * other rentals are passive (column (h) or (g)) and stay in NII. A partner's
- * guaranteed payments are a gap: the corpus has no rule on them for line 4b
- * (QUESTIONS.md item 31).
+ * business counts, and the net income a passive activity has recharacterized as
+ * nonpassive (recharacterizedOutOfNii): the other rentals of a partnership or an
+ * S corporation are passive (column (h) or (g)) and stay in NII. What a
+ * partner's self-employment earnings take in comes out too (byEarnings), a
+ * guaranteed payment on a row of its own; the gap names an item no rule places.
  */
 export function nonpassiveK1Adjustments(
   receipt: Receipt | undefined,
@@ -82,17 +81,18 @@ export function nonpassiveK1Adjustments(
   if (receipt === undefined) return [];
   if (receipt.kind === "unsupported") return unsupported(receipt.reason);
   if (receipt.kind === "waiting") return undefined;
-  const guaranteed = receipt.items.filter(({ item }) => GUARANTEED_PAYMENTS.includes(item.type));
-  if (guaranteed.length > 0) {
-    const names = [...new Set(guaranteed.map(({ entity }) => entity.name))].join(", ");
+  const unknown = receipt.items.filter(({ entity, item }) => placeOf(entity, item) === "unknown");
+  if (unknown.length > 0) {
+    const names = unknown.map(({ entity, item }) => `${entity.name}, ${describeItem(item)}`);
     return unsupported(
-      `${names}: whether a partner's guaranteed payments are net investment income (Form 8960 line 4b) is not modeled.`,
+      `${names.join("; ")}: whether it is net investment income (Form 8960 line 4b) is not modeled: the K-1 does not say how much of it is in the self-employment earnings in box 14 code A, or whether a guaranteed payment is for services or for capital.`,
     );
   }
   const rows = new Map<string, number[]>();
   for (const { entity, item } of receipt.items) {
-    if (!outOfNii(entity, item)) continue;
-    const row = `${entity.key}:${item.fromPriorYear === true}`;
+    if (placeOf(entity, item) !== "out") continue;
+    const payment = isServicePayment(item) || item.type === "guaranteed_payment_capital";
+    const row = `${entity.key}:${payment ? item.type : ""}:${item.fromPriorYear === true}`;
     rows.set(row, [...(rows.get(row) ?? []), item.amount ?? 0]);
   }
   return [...rows.values()]
@@ -119,22 +119,105 @@ const OUT_OF_NII_SOURCES: ReadonlyArray<K1NetIncomeSource> = [
   "significant_participation",
 ];
 
-/* A partnership item that Schedule E reports as nonpassive because its activity's net income is recharacterized. */
+/*
+ * A K-1 item that Schedule E reports as nonpassive because its activity's net
+ * income is recharacterized. The net gain portion of a publicly traded
+ * partnership is not such income: its business is still a passive activity
+ * (usc-26-2025::sec::s1411::c-2, (A)), so it stays in NII.
+ */
 function recharacterizedOutOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
+  if (item.ptpNetGain === true) return false;
   const source = entity.holding?.netIncomeSource;
   if (source === undefined || !OUT_OF_NII_SOURCES.includes(source)) return false;
-  const activityItem = item.type === "ordinary_business_income" || RENTAL_TYPES.includes(item.type);
-  return activityItem && !isPassiveItem(entity, item);
+  return isActivityAmount(item) && !isPassiveItem(entity, item);
 }
 
-/* A K-1 item that line 4b takes out of NII. */
+/* The net amount of a business or rental (boxes 1 to 3), or its section 1231 gain or loss. */
+const isActivityAmount = (item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  isSection1231(item);
+
+/*
+ * A K-1 item of a nonpassive section 162 trade or business, whatever the K-1's
+ * self-employment earnings: line 4b takes its income or loss out of NII, and line
+ * 5b its section 1231 gain or loss (nonpassiveK1Sales).
+ */
 function outOfNii(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (entity.holding?.tradesFinancialInstruments === true || item.passiveCarryover === true) {
     return false;
   }
   const business =
-    entity.holding?.materiallyParticipated === true && item.type === "ordinary_business_income";
+    entity.holding?.materiallyParticipated === true &&
+    isActivityAmount(item) &&
+    activityTypeOf(item) === "ordinary_business_income";
   return business || recharacterizedOutOfNii(entity, item);
+}
+
+/*
+ * The K-1 activities whose section 1231 amount line 5b takes out: "Gain or loss
+ * from the sale of property held in a non-section 1411 trade or business"
+ * (irs-8960-inst-2025::sec::line-5b-net-gain-or-loss-from-disposition-of::b01),
+ * by their names on Form 4797 (4797/k1Section1231.ts).
+ */
+export const nonpassiveK1Sales = (receipt: Receipt): string[] =>
+  receipt.kind === "received"
+    ? receipt.items
+        .filter(({ entity, item }) => outOfNii(entity, item))
+        .map(({ entity, item }) => k1ActivityKey(entity, item))
+    : [];
+
+/* What line 4b does with a K-1 item that line 4a took in: "unknown" is the gap. */
+type Place = "in" | "out" | "unknown";
+
+const placeOf = (entity: PassThroughEntity, item: PassThroughItem): Place =>
+  outOfNii(entity, item) ? "out" : byEarnings(entity, item);
+
+const isServicePayment = (item: PassThroughItem) => item.type === "guaranteed_payment_services";
+
+/*
+ * A partner's guaranteed payments, and the business income that would stay in
+ * NII (a passive or a trading business), next to the K-1's self-employment
+ * earnings (box 14 code A). NII "doesn't include any item taken into account in
+ * determining self-employment income subject to tax under section 1401(b)",
+ * and a partner's amounts "should include the amount of net earnings from
+ * self-employment reported on your Schedule K-1 (Form 1065)"
+ * (irs-8960-inst-2025::sec::special-rule-for-self-employed::b01;
+ * ::line-4b-adjustment-for-net-income-or-loss::b01, "a section 1411 trade or
+ * business that's taken into account in determining self-employment income";
+ * cfr-26-2025::sec::s1.1411-9::a). The K-1 prints the earnings as one amount:
+ * they hold the payments for services (box 4a) first, and box 1 with the rest
+ * when the rest covers all of it. A part of box 1, a loss, and a total (box 4c)
+ * above boxes 4a and 4b are not placed.
+ *
+ * DECISION (2026-12-23, by the author, 8960-2): a payment for capital (box 4b)
+ * that is not in those earnings stays in NII. The rule for guaranteed payments
+ * is "[Reserved]" (cfr-26-2025::sec::s1.1411-4::g-10), and the instructions do not
+ * name them. For the passive rules such a payment is interest: "Interest
+ * (including amounts treated as interest under paragraph (e)(2)(ii) of this
+ * section, relating to certain payments to partners for the use of capital)"
+ * (cfr-26-2025::sec::s1.469-2t::c-3-i-A), and interest is NII
+ * (usc-26-2025::sec::s1411::c-1). The tax can be too high, never too low.
+ */
+function byEarnings(entity: PassThroughEntity, item: PassThroughItem): Place {
+  const amountOf = (type: ItemType) =>
+    sum(...entity.items.filter((each) => each.type === type).map((each) => each.amount));
+  const earnings = amountOf("self_employment_earnings");
+  const services = amountOf("guaranteed_payment_services");
+  const amount = item.amount ?? 0;
+  if (isServicePayment(item)) return earnings > 0 ? "out" : "unknown";
+  const capital = amountOf("guaranteed_payment_capital");
+  if (item.type === "guaranteed_payments_total") {
+    return amount > services + capital ? "unknown" : "in";
+  }
+  const rest = earnings - services;
+  if (item.type === "guaranteed_payment_capital") {
+    const business = amountOf("ordinary_business_income");
+    if (rest <= 0 || roundDollars(rest) === roundDollars(business)) return "in";
+    return business >= 0 && rest >= business + capital ? "out" : "unknown";
+  }
+  if (item.type !== "ordinary_business_income" || rest === 0) return "in";
+  return amount > 0 && rest >= amount ? "out" : "unknown";
 }
 
 /* Nonpassive properties whose section 162 answer is missing: Cade asks for the property again. */

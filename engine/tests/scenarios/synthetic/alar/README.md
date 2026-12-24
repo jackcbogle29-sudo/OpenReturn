@@ -6,7 +6,7 @@ Alar is a hydrologist with one W-2. He built Sagebrush Terrace, a 30-unit low-in
 
 This scenario shows the K-1 branch of Form 8586 (line 4), which `ewin` and `haral` cannot: each of them owns one building and has no K-1.
 
-Forms that file: Form 1040, Schedules 1, 2, 3 and E, Forms 8609-A, 8586, 8582-CR, 3800 and 8959. Alar is not a real estate professional, so both credits are passive. He has no passive income, so Form 8582-CR allows the tax on $25,000 (Part IV, no income limit for a building placed in service after 1989) and carries the rest to 2026. Lines 6 and 7 of Form 8586 are blank: they are for estates and trusts.
+Forms that file: Form 1040, Schedules 2 and 3, Forms 8609-A, 8586, 8582-CR, 3800 and 8959. Alar is not a real estate professional, so both credits are passive. He has no passive income, so Form 8582-CR allows the tax on $25,000 (Part IV, no income limit for a building placed in service after 1989) and carries the rest to 2026. Lines 6 and 7 of Form 8586 are blank: they are for estates and trusts.
 
 ## Inputs
 

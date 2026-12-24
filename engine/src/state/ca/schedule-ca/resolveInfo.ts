@@ -15,6 +15,7 @@ import { files540TwoEZ } from "../540-2ez/mustFile.js";
 import { resolveActivityAdjustments } from "./activities.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
 import { hsaEarningsAnswers, resolveHsaEarnings } from "./hsaEarnings.js";
+import { resolveK1Differences } from "./k1Differences.js";
 import {
   exemptOidAnswer,
   resolveStatedAdjustments,
@@ -45,6 +46,7 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
   const { mustFile, increasedStandardDeduction: raised } = resolveScheduleAInfo(inputs);
   const itemizes = mustFile?.["schedule-a"]?.value === true && raised === false;
   const { activityMissingInputs, ...activities } = resolveActivityAdjustments(inputs);
+  const { k1MissingInputs, ...k1Differences } = resolveK1Differences(inputs);
   return {
     mustFile: { "schedule-ca": resolution },
     /* A California itemizer states the fees once (Part II line 21); 0 is an answer. */
@@ -62,6 +64,8 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
         ...(files540 ? missingInputs(treasuryPremiumAnswer(inputs)) : []),
         // Line 2b column C: how much tax-exempt OID is from bonds California taxes; 0 is an answer.
         ...(files540 ? missingInputs(exemptOidAnswer(inputs)) : []),
+        // Lines 2b, 3b and 7a: each K-1's California interest, dividends and capital gain; 0 is an answer.
+        ...(files540 ? k1MissingInputs : []),
       ],
     },
     caInvestmentFees,
@@ -69,5 +73,6 @@ export function resolveScheduleCaInfo(inputs: ResolverInputs): ScheduleCaFilingI
     // The columns B and C the taxpayer states (schedule-ca/statedAdjustments.ts).
     ...resolveStatedAdjustments(inputs),
     ...resolveHsaEarnings(inputs),
+    ...k1Differences,
   };
 }

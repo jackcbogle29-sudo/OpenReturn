@@ -151,16 +151,17 @@ default changes a dollar amount.
   property F).
 - Changes dollars: no (the income passes through either way).
 
-## 12. More than three Schedule E properties
+## 12. More activities than a part prints
 
-- The whole form is unsupported (`OVERFLOW_GAP`), as federal Form 8582 is.
-  The limit is Schedule E's: it has three columns, and the engine files no
-  second Schedule E. FTB 3801's own rows hold more (five in Parts IV to VI and
-  VIII, six in Part VII, seven on each Side 2 worksheet).
-- What it takes: Schedule E copies first (`copies` in `federal/index.ts`, as
-  Form 8949 and Form 1116 repeat), with the totals of lines 23 to 26 on one
-  copy only; then Form 8582 and this form read every copy's columns. More than
-  five rows in a part also needs an attached statement. Not done here.
+- "If you need more space, attach additional sheets", for both Side 2
+  worksheets (`::step-1-figuring-your-california-passive-activity-income-loss::b01`,
+  `::step-4-figuring-the-california-adjustment::b02`); Parts IV to VIII follow
+  federal Form 8582, whose instructions take copies of the pages
+  (`irs-8582-inst-2025::sec::line-3::b01`).
+- Done (`copies.ts`): each later copy prints the next rows (five in Parts IV to
+  VI and VIII, six in Part VII, seven on each worksheet) on the sides that have
+  one; Side 1 and every total print on the first copy and take every activity.
+- Changes dollars: no.
 
 ## 13. A rental's property that was sold
 
@@ -183,6 +184,73 @@ default changes a dollar amount.
   The losses it could free stay unallowed.
 - Changes dollars: yes for the last item, Schedule CA line 5.
 
+## 14. Schedules K-1: column (d) or column (e)
+
+- Source: a passive owner uses "the California amount from your Schedule K-1
+  (565, 568, or 100S), column (d)"
+  (`ca-3801-inst-2025::sec::step-1-figuring-your-california-passive-activity-income-loss::b01`).
+  The K-1's own instructions send "Amounts in column (e), California source
+  amounts and credits, that are from passive activities" to FTB 3801, and say
+  that residents "are subject to tax on their entire taxable income shown in
+  column (d)" (`ca-565-sched-k1-inst-2025::sec::schedule-k-1-565::b02`).
+- Default: column (d), the federal amount with the stated column (c)
+  (`californiaK1s.ts`). Column (e) is for a nonresident, who is a gap here.
+- Changes dollars: no for a resident.
+
+## 15. Schedules K-1: what California does not have an answer for
+
+Each of these is a gap that names the K-1 (`californiaK1s.ts`):
+
+- **More than one activity.** Column (c) and the carried loss are stated in one
+  amount for the whole K-1. With 0 for both, several activities are fine.
+- **Basis and at-risk.** They come first, "using California amounts"
+  (`ca-3801-inst-2025::sec::c-coordination-with-other-limitations::b01`). The
+  engine runs them on the California amounts with the owner's federal basis at
+  the start of the year. When they hold nothing back, the California basis
+  matters no more; when they do, or did in an earlier year, it is a gap,
+  because California's own basis is not asked for.
+- **A sale of the interest at an overall gain** while a passive loss is on either
+  return: California's own gain on the sale would be in column (a).
+- **A passive section 1231 loss**: Schedule D-1 takes it as this form allows it.
+- Changes dollars: yes, each one; nothing is printed.
+
+## 16. A sale of the interest at an overall loss
+
+- Source: every loss is allowed in full, off the form
+  (`irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01`).
+- Default: California releases its own loss of the year and its own carried loss.
+  Whether the sale is at an overall gain or loss is judged with the federal gain
+  on it, since California's is not asked for.
+- Changes dollars: only when California's gain on the sale is so much larger that
+  the interest has an overall gain there: the losses are allowed all the same,
+  and the rest of the gain could free another activity's loss.
+
+## 17. A publicly traded partnership on the adjustment worksheet
+
+- Source: the example prints two lines "From PTP", the overall gain as nonpassive
+  and the income that its section 1231 loss uses up as passive
+  (`ca-3801-inst-2025::sec::passive-activity-loss-rules-for-partners-in-ptps::b05`).
+- Default: the same two lines; a loss that Schedule E reports is netted in the
+  passive one, so the total is what Schedule E has.
+- Changes dollars: no.
+
+## 18. A beneficiary's rental or business income
+
+- Source: "The rules for applying these limitations to beneficiaries haven’t yet
+  been issued" (`irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01`).
+- Default: as on federal Form 8582 (decision passThrough-8), it is not in Parts IV
+  and V. The adjustment worksheet lists it as nonpassive with its column (c).
+- Changes dollars: it frees no loss on either return.
+
+## 19. A trading fund's investment interest on Schedule E
+
+- Source: the worksheet lists every Schedule E activity
+  (`ca-3801-inst-2025::sec::step-4-figuring-the-california-adjustment::b02`).
+- Default: the part of Form 4952 line 8 that federal Schedule E takes for a fund
+  that trades is in neither column of the worksheet, so it adds no difference.
+- Changes dollars: yes when FTB 3526 allows another amount than Form 4952; no
+  text in the corpus says which Schedule CA line takes that difference.
+
 ## Second opinions
 
 - PolicyEngine-US 2.153.8 (commit b3edc04, 2026-11-23), read 2026-11-24. It
@@ -199,17 +267,19 @@ default changes a dollar amount.
 
 ## Confidence by field group
 
-| Field group | Confidence |
-| --- | --- |
-| Part I lines 1a to 3 | published example with numbers (Pub. 925) |
-| Part II lines 4 to 9 | published example with numbers (Pub. 925); MFS line 8 own reading (item 2) |
-| Part III lines 10, 11 | stated rule |
-| Parts IV and V | stated rule (federal Part IV/V instructions) |
-| Parts VI to VIII | published example with numbers (Pub. 925, Terry); column text own reading (item 4) |
-| Part IX | stated rule: blank, no activity reports on two forms |
-| Passive Activity Worksheet | stated rule; column (e) own reading (item 6) |
-| Part IV and V with a sale's gain | stated rule (Schedule D-1 `b-special-rules::b07`); decision 3801-2 |
-| Schedule E adjustment worksheet | stated rule; columns (c), (d) own reading (items 8, 9) |
-| Schedule C and F worksheets | stated rule: blank; a passive business or a farm is a gap |
-| Whole form, passive K-1, 540NR, passive business, farm | unsupported |
-| Schedule CA line 5 columns B and C | stated rule; who files own reading (item 1) |
+| Field group                                               | Confidence                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Part I lines 1a to 3                                      | published example with numbers (Pub. 925)                                            |
+| Part II lines 4 to 9                                      | published example with numbers (Pub. 925); MFS line 8 own reading (item 2)           |
+| Part III lines 10, 11                                     | stated rule                                                                          |
+| Parts IV and V                                            | stated rule (federal Part IV/V instructions)                                         |
+| Parts VI to VIII                                          | published example with numbers (Pub. 925, Terry); column text own reading (item 4)   |
+| Part IX                                                   | stated rule: blank, no activity reports on two forms                                 |
+| Passive Activity Worksheet                                | stated rule; column (e) own reading (item 6)                                         |
+| Part IV and V with a sale's gain                          | stated rule (Schedule D-1 `b-special-rules::b07`); decision 3801-2                   |
+| Schedule E adjustment worksheet                           | stated rule; columns (c), (d) own reading (items 8, 9)                               |
+| Schedule C and F worksheets                               | stated rule: blank; a passive business or a farm is a gap                            |
+| A K-1 in Parts IV to VIII                                 | stated rule (Step 1's note), the federal rows in California amounts (items 14 to 16) |
+| A publicly traded partnership on the Schedule E worksheet | published example with numbers (item 17)                                             |
+| Whole form, 540NR, passive business, farm                 | unsupported                                                                          |
+| Schedule CA line 5 columns B and C                        | stated rule; who files own reading (item 1)                                          |

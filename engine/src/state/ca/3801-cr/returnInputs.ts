@@ -59,9 +59,9 @@ export function caTaxAttributableOf(
  * net income or if you did not complete form FTB 3801 because you had net
  * passive income ... If you had a net passive activity loss, enter -0- on line
  * 6" (ca-3801cr-inst-2025::sec::line-6::b01). Without FTB 3801 it is the
- * California net income of the passive Schedule E activities (3801/formScope.ts)
- * and the gain on a rental's sold property; they then have no loss. FTB 3801's
- * gaps (a passive K-1, a passive business) pass through.
+ * California net income of the activities that would be on its Parts IV and V
+ * (3801/formScope.ts), with the gain on a rental's or a K-1's sold property;
+ * they then have no loss. FTB 3801's gaps (a passive business) pass through.
  */
 export function caNetPassiveIncomeOf(form: Accessor, info: Form3801CRInfo): Cell | Waiting {
   if (files(info, "form-3801")) {
@@ -73,7 +73,8 @@ export function caNetPassiveIncomeOf(form: Accessor, info: Form3801CRInfo): Cell
   const figures = info.form3801Figures;
   if (figures?.gap) return unsupported(figures.gap);
   if (figures === undefined || figures.activities === undefined) return "waiting";
-  const rows = figures.activities.flatMap((activity) => activity.rows);
+  const activities = [...figures.activities, ...(figures.k1Activities ?? [])];
+  const rows = activities.flatMap((activity) => activity.rows);
   return atLeast(0, roundDollars(sum(...rows.map(overallOf))));
 }
 

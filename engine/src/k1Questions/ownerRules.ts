@@ -1,0 +1,224 @@
+/*
+ * The owner's part in the entity: whose K-1 it is, whether they work in the
+ * business, and the answers the passive activity rules need. No K-1 prints
+ * them; they go on the holding (facts/kinds/k1Holding.ts).
+ */
+
+import { businessIsPassive, type K1CarriedPassiveLosses } from "../facts/kinds/k1Holding.js";
+import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
+import { activityTypeOf } from "../federal/passThrough/activityType.js";
+import { RENTAL_TYPES, type ItemType } from "../federal/passThrough/itemTypes.js";
+import { carriedInterestInformation } from "../federal/passThrough/openFacts.js";
+import { activeParticipationAsked } from "../federal/passThrough/passiveActivity.js";
+import { sum } from "../money.js";
+import {
+  has,
+  hasActivity,
+  isPartner,
+  isTrust,
+  ofHolding,
+  type K1Case,
+  type QuestionRule,
+} from "./rule.js";
+
+/*
+ * The amounts that a fund which trades for its owners' account reports, and an
+ * operating business seldom does: section 1256 contracts, a statement item in
+ * the "other" box, interest on money borrowed to invest, and a section 475 gain.
+ */
+const PARTNERSHIP_TRADER_SIGNS = ["11 C", "11 ZZ", "13 H", "20 AK"];
+const TRADER_SIGNS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "1065": PARTNERSHIP_TRADER_SIGNS,
+  "8865": PARTNERSHIP_TRADER_SIGNS,
+  "1120-S": ["10 C", "10 ZZ", "12 H"],
+};
+const CAPITAL_GAINS: ReadonlyArray<ItemType> = [
+  "net_short_term_capital_gain",
+  "net_long_term_capital_gain",
+];
+
+/*
+ * Whether the K-1 may be a trading fund's: one of the signs, or a partnership's
+ * business loss next to capital gains, as a trader without a section 475 election
+ * reports its expenses and its trades. An unanswered question is read as "not a
+ * trader", and a trader's business income is then passive in error.
+ */
+const mayBeTrader = (k1: K1Case) =>
+  k1.entity.items.some((item) =>
+    TRADER_SIGNS[k1.entity.form]?.includes(`${item.box} ${item.code ?? ""}`),
+  ) ||
+  (isPartner(k1) &&
+    has(k1, ...CAPITAL_GAINS) &&
+    k1.entity.items.some(
+      ({ type, amount }) => type === "ordinary_business_income" && (amount ?? 0) < 0,
+    ));
+
+/* The statement calls a line trading: the engine waits until the owner's answer agrees (openFacts.ts). */
+const callsItTrading = (k1: K1Case) =>
+  k1.entity.items.some(({ kind, fromPriorYear }) => kind === "trading" && fromPriorYear !== true);
+
+const TRADER =
+  'Does the K-1\'s statement, a footnote or the fund\'s letter say that the fund is a trader in securities or commodities? It may say "trading activities" or "section 475". If it says nothing like that, the answer is no.';
+
+const carriedPassive = (k1: K1Case) => (k1.holding.carriedLosses?.passive ?? 0) > 0;
+
+const credits = (k1: K1Case) =>
+  k1.entity.items
+    .filter((item) => item.type === "business_credit")
+    .map((item) => k1CreditLineOf(item.detail));
+
+const isLimitedPartner = ({ entity: { k1 } }: K1Case) =>
+  k1.form === "1065" && k1.partnerType === "limited";
+
+/* The participation answer decides something: the business, a loss held back, a credit, or a trading fund's interest. */
+const participationMatters = (k1: K1Case) =>
+  !isTrust(k1) &&
+  (hasActivity(k1, "ordinary_business_income") ||
+    carriedPassive(k1) ||
+    credits(k1).some((credit) => credit.rental !== true) ||
+    (k1.holding.tradesFinancialInstruments === true &&
+      has(k1, "investment_interest_expense", "trading_income")));
+
+/*
+ * Tests 1 to 6 (irs-1065k1-inst-2025::sec::passive-activity-limitations::b05, ::b06);
+ * a limited partner has tests 1, 5 and 6 (::b06), and a spouse's work counts (::b07).
+ * Test 7, all the facts and circumstances, is a judgment for a CPA.
+ */
+const PARTICIPATION =
+  "Did you do real work in this business in 2025? Any one of these is a yes: (1) more than 500 hours; (2) nearly all of the work that anybody did; (3) more than 100 hours, and nobody did more; (4) more than 100 hours, and more than 500 over all of your businesses like that; (5) a yes in any 5 of the 10 years before; (6) for a service business such as health, law or consulting, a yes in any 3 earlier years. If you are married, your spouse's hours count too. Time as an investor, such as reading reports, does not count.";
+const LIMITED_PARTNER = " If you are a limited partner, only (1), (5) and (6) count.";
+
+const ACTIVE =
+  "Do you own at least 10% of this rental real estate, your spouse's part included, and do you help to decide on tenants, rents or repairs?";
+/* Item G has one box for a limited partner and for an LLC member who is not a manager (usc-26-2025::sec::s469::i-6 (C) shuts out the first alone). */
+const NOT_A_LIMITED_PARTNER =
+  " If this is a limited partnership, and not an LLC, and you are a limited partner in it, the answer is no.";
+
+const rentalCredit = (k1: K1Case) => credits(k1).some((credit) => credit.realEstate === true);
+
+/* The rental real estate's passive loss from earlier years; with no split, all of it may be. */
+const carriedRentalLoss = ({ holding: { carriedLosses } }: K1Case) =>
+  carriedLosses?.passiveByItem === undefined
+    ? (carriedLosses?.passive ?? 0)
+    : (carriedLosses.passiveByItem.netRentalRealEstateLoss ?? 0);
+
+/* The line of the low-income housing credit on Form 3800 (3800/k1Credits.ts). */
+const LOW_INCOME_HOUSING_LINE = "4d";
+
+/* A publicly traded partnership's overall gain is not passive, whatever its source. */
+const isPubliclyTraded = ({ entity: { k1 } }: K1Case) =>
+  k1.form === "1065" && k1.publiclyTraded === true;
+
+/*
+ * One activity of the K-1 has net income, with the gain on the sale of the
+ * interest and after its passive loss from earlier years (recharacterization.ts);
+ * a STMT counts as nothing yet. An activity with no amount this year has none.
+ */
+function hasNetIncome(k1: K1Case, type: ItemType, carried: ActivityLoss): boolean {
+  const items = k1.entity.items.filter((item) => activityTypeOf(item) === type);
+  if (items.length === 0) return false;
+  const { carriedLosses, disposedOfEntirely, gainOnDisposition } = k1.holding;
+  const loss = carriedLosses?.passiveByItem?.[carried] ?? carriedLosses?.passive ?? 0;
+  const gain = disposedOfEntirely === true ? (gainOnDisposition ?? 0) : 0;
+  return sum(gain, ...items.map(({ amount }) => amount)) > loss;
+}
+
+type ActivityLoss = keyof K1CarriedPassiveLosses;
+
+const passiveRentalIncome = (k1: K1Case) =>
+  hasNetIncome(k1, "net_rental_real_estate_income", "netRentalRealEstateLoss") ||
+  hasNetIncome(k1, "other_net_rental_income", "otherNetRentalLoss");
+const passiveBusinessIncome = (k1: K1Case) =>
+  businessIsPassive(k1.holding) === true &&
+  hasNetIncome(k1, "ordinary_business_income", "ordinaryBusinessLoss");
+const sourceMissing = (k1: K1Case) =>
+  !isTrust(k1) && !isPubliclyTraded(k1) && k1.holding.netIncomeSource === undefined;
+
+export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
+  ofHolding(
+    ["owner"],
+    (k1) => k1.joint && k1.holding.owner === undefined,
+    "Whose K-1 is this, yours or your spouse's? Part II prints the name.",
+    { whenStopped: true },
+  ),
+  ofHolding(
+    ["owner"],
+    (k1) => !k1.joint && k1.entity.holding === undefined,
+    "Is this K-1 in your own name? Part II prints it.",
+    { whenStopped: true },
+  ),
+  ofHolding(
+    ["tradesFinancialInstruments"],
+    (k1) =>
+      !isTrust(k1) &&
+      k1.holding.tradesFinancialInstruments === undefined &&
+      (mayBeTrader(k1) || callsItTrading(k1)),
+    TRADER,
+    { always: true },
+  ),
+  ofHolding(
+    ["tradesFinancialInstruments"],
+    (k1) => !isTrust(k1) && k1.holding.tradesFinancialInstruments === false && callsItTrading(k1),
+    `Two answers disagree: a line on this K-1's statement is recorded as trading, and the fund as no trader. ${TRADER} And what does the statement call that line, in its own words?`,
+    { always: true },
+  ),
+  ofHolding(
+    ["receivedForServices"],
+    (k1) =>
+      k1.holding.receivedForServices === undefined &&
+      carriedInterestInformation(k1.entity) !== undefined,
+    "Did you, or someone in your family, get this interest for work at the fund's manager or in another investment business? If you only put money in, the answer is no.",
+  ),
+  ofHolding(
+    ["materiallyParticipated"],
+    (k1) => k1.holding.materiallyParticipated === undefined && participationMatters(k1),
+    (k1) => (isLimitedPartner(k1) ? PARTICIPATION + LIMITED_PARTNER : PARTICIPATION),
+  ),
+  ofHolding(
+    ["realEstateProfessional"],
+    (k1) =>
+      !isTrust(k1) &&
+      k1.holding.realEstateProfessional === undefined &&
+      (hasActivity(k1, ...RENTAL_TYPES) || rentalCredit(k1)),
+    (k1) =>
+      `Is real estate the main work of ${k1.joint ? "one of you" : "yours"}? A yes needs all of this for 2025: more than 750 hours in real estate businesses ${k1.joint ? "that person helps" : "you help"} to run, more than half of ${k1.joint ? "that person's" : "your"} working hours, and regular work in what this K-1 rents out. With a full-time job in another field the answer is no.`,
+  ),
+  ofHolding(
+    ["activelyParticipated"],
+    (k1) =>
+      !isTrust(k1) &&
+      k1.holding.activelyParticipated === undefined &&
+      k1.holding.realEstateProfessional !== true &&
+      (isLimitedPartner(k1)
+        ? activeParticipationAsked(k1.entity, k1.limits)
+        : hasActivity(k1, "net_rental_real_estate_income") ||
+          (k1.holding.carriedLosses?.passiveByItem?.netRentalRealEstateLoss ?? 0) > 0 ||
+          rentalCredit(k1)),
+    (k1) => (isLimitedPartner(k1) ? ACTIVE + NOT_A_LIMITED_PARTNER : ACTIVE),
+  ),
+  ofHolding(
+    ["activelyParticipatedWhenLossArose"],
+    (k1) =>
+      k1.holding.activelyParticipated === true &&
+      k1.holding.activelyParticipatedWhenLossArose === undefined &&
+      carriedRentalLoss(k1) > 0,
+    "Think of the year in which this rental's held back loss arose. Did you own at least 10% of it then too, and help to decide on tenants, rents or repairs?",
+  ),
+  ofHolding(
+    ["netIncomeSource"],
+    (k1) => sourceMissing(k1) && passiveRentalIncome(k1),
+    "Is one of these true of what this K-1 rents out? (1) It is rented to a business that you work in. (2) It is mostly land, or other property of which less than 30% of the cost wears out. (3) You helped to build or improve it, and it was sold within 12 months after it was first rented. If none is true, say none.",
+  ),
+  ofHolding(
+    ["netIncomeSource"],
+    (k1) => sourceMissing(k1) && !passiveRentalIncome(k1) && passiveBusinessIncome(k1),
+    "Is one of these true of this business? (1) You worked in it for more than 100 hours in 2025. (2) Its business is lending money. If neither is true, say none.",
+  ),
+  ofHolding(
+    ["interestAcquiredBefore1990"],
+    (k1) =>
+      k1.holding.interestAcquiredBefore1990 === undefined &&
+      credits(k1).some((credit) => credit.line === LOW_INCOME_HOUSING_LINE),
+    (k1) => `Did you buy into this ${isPartner(k1) ? "partnership" : "corporation"} before 1990?`,
+  ),
+];

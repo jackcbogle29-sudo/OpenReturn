@@ -11,9 +11,11 @@ import { unsupported, type Unsupported } from "../../types.js";
 import type { FilingStatus } from "../../values.js";
 import { computeQdcg, type QdcgBreakdown } from "../../worksheets/qdcg.js";
 import { qdcgInputsFromReturn } from "../1040/qdcgInputs.js";
+import { interestOnScheduleE } from "../4952/onScheduleE.js";
 import { rowWaits, type BoxedTrade } from "../8949/copyPlan.js";
 import { columnH } from "../8949/lines.js";
 import { negativeReportingYearTax } from "../8978/receivers.js";
+import { trustCarryoverAmount } from "../schedule-d/trustLossCarryover.js";
 import { section962Tax } from "../section962Tax.js";
 import type { Form1116FilingInfo } from "./filingInfo.js";
 
@@ -28,6 +30,12 @@ export interface ReturnAmounts {
   homeMortgageInterest: number;
   /* Interest apportioned by the asset method: investment, business, passive activity, student loan and car loan interest. */
   otherInterestExpense: number;
+  /*
+   * The part of the K-1s' investment interest that Schedule A line 9 deducts, from 0 to
+   * 1: line 4b then takes it by each partnership's gross income (k3Sources.ts), and it
+   * is not in otherInterestExpense.
+   */
+  investmentInterestDeducted: number;
   /* Line 18 before the worksheet: 1040 line 11b − line 14 + Schedule 1-A line 37 (may be below 0). */
   limitTaxableIncome: number;
   qdcg: QdcgBreakdown;
@@ -43,8 +51,8 @@ const STATE_INCOME_TAX_GAP =
   "The return deducts state and local income taxes on Schedule A line 5a; Form 1116 line 2 takes the part on foreign income and lines 2 and 3a share the line 5e limit, and the engine has no rule for the income the state taxes (irs-1116-inst-2025::sec::line-2-4::b01, irs-pub-514-2025::sec::determining-taxable-income-from-sources::b09).";
 const BUSINESSES_GAP =
   "Line 3e needs the gross income of each Schedule C, and the engine reads only the first business's line 7.";
-const PASS_THROUGH_GAP =
-  "Line 3e needs gross income from all sources, and Schedule E Parts II–IV (partnerships, S corporations, estates and trusts, farm rental) report only net amounts.";
+const OTHER_SCHEDULE_E_GAP =
+  "Line 3e needs gross income from all sources, and Schedule E line 39 (REMICs) or line 40 (farm rental) reports only a net amount.";
 const OTHER_GAINS_GAP =
   "Line 3e needs gross income from all sources, and Schedule 1 line 4 (Form 4797) or line 6 (Schedule F) reports only a net amount.";
 const CHILD_TAX_GAP =
@@ -89,14 +97,25 @@ const SALE_LINES = [
   "0.line.10_gain_loss",
 ];
 
-/* The other gain lines: amounts other forms and the K-1s report net, and capital gain distributions. */
+/* The other gain lines: amounts other forms report net, and capital gain distributions. */
 const OTHER_GAIN_LINES = [
   "0.line.4_short_term_gain_other_forms",
-  "0.line.5_net_short_term_passthrough",
   "0.line.11_long_term_gain_other_forms",
-  "0.line.12_net_long_term_passthrough",
   "0.line.13_capital_gain_distributions",
 ];
+
+/* Lines 5 and 12: the K-1s' net gains, before the carryovers of ended trusts that the lines take off. */
+function k1Gains(form: Accessor, info: Form1116FilingInfo): number {
+  const shortTerm = sum(
+    form["schedule-d.0.line.5_net_short_term_passthrough"],
+    trustCarryoverAmount(info.trustShortTermCarryover),
+  );
+  const longTerm = sum(
+    form["schedule-d.0.line.12_net_long_term_passthrough"],
+    trustCarryoverAmount(info.trustLongTermCarryover),
+  );
+  return sum(atLeast(0, shortTerm), atLeast(0, longTerm));
+}
 
 const OTHER_INCOME_LINES = ["8b", "8c", "8e", "8f", "8g", "8h", "8i", "8j", "8k", "8l", "8m"]
   .concat(["8n", "8o", "8p", "8q", "8r", "8s", "8t", "8u", "8v", "8z"])
@@ -138,15 +157,31 @@ function capitalGains(form: Accessor, info: Form1116FilingInfo): number {
     sales.length > 0
       ? sum(...sales.map(saleGain))
       : sum(...SALE_LINES.map((line) => atLeast(0, form[`schedule-d.${line}`])));
-  return sum(saleGains, ...OTHER_GAIN_LINES.map((line) => atLeast(0, form[`schedule-d.${line}`])));
+  const otherGains = OTHER_GAIN_LINES.map((line) => atLeast(0, form[`schedule-d.${line}`]));
+  return sum(saleGains, k1Gains(form, info), ...otherGains);
 }
 
-/* Schedule 1 Part I in gross: business gross income, rents and royalties received, the other income above 0. */
-function additionalIncome(form: Accessor, info: Form1116FilingInfo): number | Unsupported {
+/*
+ * Schedule 1 Part I in gross: business gross income, rents and royalties
+ * received, the K-1s' gross income (k3Sources.ts k1GrossIncome), the other
+ * income above 0.
+ */
+function additionalIncome(
+  form: Accessor,
+  info: Form1116FilingInfo,
+): number | Unsupported | undefined {
   if ((info.businesses?.length ?? 0) > 1) return unsupported(BUSINESSES_GAP);
   const scheduleE = numberOrBlank(form["schedule-e.1.line.41_total_income_or_loss"]);
-  const partI = numberOrBlank(form["schedule-e.0.line.26_total_income_or_loss"]);
-  if (scheduleE !== undefined && scheduleE !== partI) return unsupported(PASS_THROUGH_GAP);
+  const partsItoIII = sum(
+    form["schedule-e.0.line.26_total_income_or_loss"],
+    form["schedule-e.1.line.32_total_partnership_s_corp_income"],
+    form["schedule-e.1.line.37_total_estate_trust_income"],
+  );
+  if (scheduleE !== undefined && scheduleE !== partsItoIII)
+    return unsupported(OTHER_SCHEDULE_E_GAP);
+  if ((info.foreignTax?.k1GrossIncomeWaitsOn ?? []).length > 0) return undefined;
+  const k1Gross = info.foreignTax?.k1GrossIncome ?? 0;
+  if (typeof k1Gross !== "number") return k1Gross;
   if (sum(form["schedule-1.0.line.4"]) !== 0 || sum(form["schedule-1.0.line.6"]) !== 0) {
     return unsupported(OTHER_GAINS_GAP);
   }
@@ -163,6 +198,7 @@ function additionalIncome(form: Accessor, info: Form1116FilingInfo): number | Un
     atLeast(0, form["schedule-1.0.line.2a"]),
     business,
     rents,
+    k1Gross,
     atLeast(0, form["schedule-1.0.line.7"]),
     ...OTHER_INCOME_LINES.map((line) => atLeast(0, form[line])),
   );
@@ -173,12 +209,12 @@ function additionalIncome(form: Accessor, info: Form1116FilingInfo): number | Un
  * (irs-1116-inst-2025::sec::line-3e::b01): gross receipts less cost of goods
  * sold, gains before losses, all other income before deductions. Tax-exempt
  * interest and the nontaxable parts of pensions and benefits are exempt income
- * and stay out (line-3e::b02).
+ * and stay out (line-3e::b02). Undefined while a K-1's gross income waits.
  */
 export function grossIncomeAllSources(
   form: Accessor,
   info: Form1116FilingInfo,
-): number | Unsupported {
+): number | Unsupported | undefined {
   const additional = additionalIncome(form, info);
   if (typeof additional !== "number") return additional;
   return sum(
@@ -249,18 +285,31 @@ const RENTAL_INTEREST_LINES = ["a", "b", "c"].flatMap((column) => [
  * student loan interest, and qualified passenger vehicle loan interest"
  * (irs-1116-inst-2025::sec::line-4b::b01): Schedule A line 9, Schedule C lines
  * 16a and 16b, Schedule E lines 12 and 13 (a rental is a business or passive
- * activity: 26 CFR 1.861-9T(d)(1)(i), (iii), (iv)), Schedule 1 line 21 and
+ * activity: 26 CFR 1.861-9T(d)(1)(i), (iii), (iv)), a trading fund's investment
+ * interest on Schedule E line 28 (4952/onScheduleE.ts), Schedule 1 line 21 and
  * Schedule 1-A line 30. More than one Schedule C is already a line 3e gap.
  */
-function otherInterestExpense(form: Accessor, itemizes: boolean): number {
+function otherInterestExpense(form: Accessor, info: Form1116FilingInfo, itemizes: boolean): number {
   return sum(
     itemizes ? form["schedule-a.0.line.9_investment_interest"] : 0,
+    numberOrBlank(interestOnScheduleE((fieldId) => form[fieldId], info)),
     form["schedule-c.0.line.16a"],
     form["schedule-c.0.line.16b"],
     ...RENTAL_INTEREST_LINES.map((line) => form[line]),
     form["schedule-1.1.line.21"],
     form["schedule-1-a.1.line.30_car_loan_interest_deduction"],
   );
+}
+
+/*
+ * Schedule A line 9 as a part of the K-1s' investment interest, when it holds nothing
+ * else: no other interest is apportioned, and Form 4952 line 3 is all theirs. 0 otherwise.
+ */
+function investmentInterestDeducted(form: Accessor, info: Form1116FilingInfo, other: number) {
+  const ofK1s = info.foreignTax?.k3InvestmentInterest ?? 0;
+  const line9 = sum(form["schedule-a.0.line.9_investment_interest"]);
+  const line3 = form["form-4952.0.line.3_total_investment_interest"];
+  return ofK1s > 0 && line3 === ofK1s && other === line9 ? line9 / ofK1s : 0;
 }
 
 export function returnAmounts(
@@ -282,6 +331,8 @@ export function returnAmounts(
   const line14 = numberOrBlank(form["form-1040.line.14"]);
   if (line11b === undefined || line14 === undefined) return undefined;
   const itemizes = info.useItemizedDeductions === true;
+  const otherInterest = otherInterestExpense(form, info, itemizes);
+  const deducted = investmentInterestDeducted(form, info, otherInterest);
   return {
     filingStatus,
     line3a: deductions as number,
@@ -290,7 +341,8 @@ export function returnAmounts(
     homeMortgageInterest: itemizes
       ? sum(form["schedule-a.0.line.8e_total_mortgage_interest_points"])
       : 0,
-    otherInterestExpense: otherInterestExpense(form, itemizes),
+    otherInterestExpense: deducted > 0 ? 0 : otherInterest,
+    investmentInterestDeducted: deducted,
     limitTaxableIncome:
       line11b - line14 + sum(form["schedule-1-a.1.line.37_enhanced_senior_deduction"]),
     qdcg: qdcg as QdcgBreakdown,

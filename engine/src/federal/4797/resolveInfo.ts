@@ -23,7 +23,6 @@ import { sellerSaleGap } from "../8594/figures.js";
 import { form4797Receipt, type Form4797Receipt } from "../8824/receivers.js";
 import { resolve8824Info } from "../8824/resolveInfo.js";
 import { qofSection1231GapOf } from "../8997/resolveInfo.js";
-import { describeItem, entityTitle, passThroughEntitiesOnReturn } from "../passThrough/items.js";
 import { isSoldWhole, rentalsWithOpenDisposal } from "../rentals/entireSale.js";
 import { booleanFact, isPassiveActivity, spousePropertiesOnReturn } from "../rentals/passive.js";
 import {
@@ -42,6 +41,8 @@ import {
   reachesEmployeeVehicle,
 } from "./employeeVehicle.js";
 import type { Form4797FilingInfo } from "./filingInfo.js";
+import { k1OrdinaryGains } from "./k1Gains.js";
+import { k1Section1231, type K1Section1231 } from "./k1Section1231.js";
 import {
   form4797Lines,
   type Form4797Inputs,
@@ -87,16 +88,6 @@ function installmentFeeds(inputs: ResolverInputs) {
   };
   const gap = gaps.line4 ?? gaps.line10 ?? gaps.line15;
   return { keys, gaps: gap === undefined ? undefined : gaps, amounts, gap };
-}
-
-/* The K-1s with a net section 1231 gain or loss, which goes in Part I (irs-4797-inst-2025::sec::line-7::b01). */
-function section1231K1s(inputs: ResolverInputs, joint: boolean) {
-  return passThroughEntitiesOnReturn(inputs.facts, joint).entities.flatMap((entity) => {
-    const items = entity.items.filter(
-      (item) => item.type === "net_section_1231_gain" && (item.amount ?? 0) !== 0,
-    );
-    return items.length > 0 ? [{ entity, items }] : [];
-  });
 }
 
 const LINE_7_GAIN_GAP =
@@ -179,24 +170,6 @@ function passiveLimitOf(
   });
   if ((bound.line7 ?? 0) > 0) return { gap: LINE_7_GAIN_GAP };
   return { limit: { inputs: lineInputs, activities: limited, waits } };
-}
-
-/*
- * Why lines 7–18b cannot be figured: a K-1 section 1231 item, or a Form 8824
- * amount the engine cannot carry. A Form 6252 gap is the resolver's next choice.
- */
-function summaryGap(
-  inputs: ResolverInputs,
-  joint: boolean,
-  exchangeGap: string | undefined,
-): string | undefined {
-  const k1s = section1231K1s(inputs, joint).map(
-    ({ entity, items }) => `${entityTitle(entity)}: ${items.map(describeItem).join(", ")}`,
-  );
-  if (k1s.length > 0) {
-    return `${k1s.join("; ")} goes in Part I (irs-4797-inst-2025::sec::line-7::b01), and the engine has no route for a K-1 section 1231 item.`;
-  }
-  return exchangeGap;
 }
 
 /* A sale with no stated price whose Form 1099-S also reports another sale. */
@@ -287,7 +260,8 @@ function partIVIncomeGap(
 }
 
 /*
- * Who files: a sale or exchange of business property, a K-1 section 1231 item,
+ * Who files: a sale or exchange of business property, a K-1 section 1231 item
+ * or an ordinary gain for line 10 (k1Gains.ts),
  * a recapture when business use drops to 50% or less
  * (irs-4797-inst-2025::sec::general-instructions::b01,
  * ::where-to-make-first-entry-for-certain-items::b04), a Form 6252 amount for
@@ -317,12 +291,12 @@ function withBasisIncreases(
   return { ...read, sales };
 }
 
-function mustFile4797(inputs: ResolverInputs, joint: boolean, exchangeKeys: string[]) {
+function mustFile4797(inputs: ResolverInputs, exchangeKeys: string[], k1: K1Section1231) {
   const seller = sellerSaleGap(inputs.facts);
   const sellerKeys = seller?.keys ?? [];
   const sales = withBasisIncreases(readBusinessPropertySaleFacts(inputs.facts), inputs.facts);
   const recaptures = readSection179RecaptureFacts(inputs.facts);
-  const k1Keys = section1231K1s(inputs, joint).map(({ entity }) => entity.key);
+  const k1Gains = k1OrdinaryGains(inputs);
   const installment = installmentFeeds(inputs);
   const casualty = casualtyFeeds(inputs);
   const keys = [
@@ -330,14 +304,15 @@ function mustFile4797(inputs: ResolverInputs, joint: boolean, exchangeKeys: stri
     ...sales.malformedKeys,
     ...recaptures.recaptures.map((each) => each.key),
     ...recaptures.malformedKeys,
-    ...k1Keys,
+    ...k1.k1Keys,
+    ...k1Gains.keys,
     ...installment.keys,
   ];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: MUST_FILE_KEY,
     fallbacks: [
       {
-        rule: `fallback: ${keys.length} business property sale, K-1 section 1231, Part IV recapture or Form 6252 installment sale fact(s)`,
+        rule: `fallback: ${keys.length} business property sale, K-1 section 1231 or line 10, Part IV recapture or Form 6252 installment sale fact(s)`,
         value: keys.length > 0,
         triggeredByFactKeys: keys,
       },
@@ -367,6 +342,7 @@ function mustFile4797(inputs: ResolverInputs, joint: boolean, exchangeKeys: stri
     resolution,
     sales,
     recaptures,
+    k1Gains,
     installment,
     casualty,
     factCount,
@@ -485,13 +461,25 @@ function qbiGapOf(limit: PassiveLimit | undefined): string | undefined {
 export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
   const receipt = form4797Receipt(resolve8824Info(inputs).form8824Totals);
-  const { resolution, sales, recaptures, installment, casualty, factCount, noFacts, sellerGap } =
-    mustFile4797(inputs, joint, receipt.keys);
+  const k1 = k1Section1231(inputs);
+  const {
+    resolution,
+    sales,
+    recaptures,
+    k1Gains,
+    installment,
+    casualty,
+    factCount,
+    noFacts,
+    sellerGap,
+  } = mustFile4797(inputs, receipt.keys, k1);
   const filed: Form4797FilingInfo = { mustFile: { "form-4797": resolution } };
   if (resolution.value !== true) return filed;
-  const { activities, unanswered: unansweredSales } = saleActivities(inputs, joint, sales.sales);
+  const sold = saleActivities(inputs, joint, sales.sales);
+  // A K-1's section 1231 amount is a line 2 row after the sales, with its activity (k1Section1231.ts).
+  const activities = [...sold.activities, ...k1.rows.map((row) => row.activity)];
   const exchanges = exchangeActivities(inputs, joint, receipt);
-  const unanswered = [...unansweredSales, ...exchanges.unanswered];
+  const unanswered = [...sold.unanswered, ...exchanges.unanswered];
   const openDisposals = rentalsWithOpenDisposal(
     inputs.facts,
     rentalsOnReturn(inputs.facts, joint).properties,
@@ -523,14 +511,15 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   );
   // A business with some investment not at risk: Form 6198 allows part of its loss rows (atRiskLimit.ts).
   const atRisk = withBusinessAtRiskLimit(inputs, joint, inFull, activities);
-  const placed = atRisk.placed;
+  const placed = [...atRisk.placed, ...k1.rows];
   const lineInputs: Form4797Inputs = {
     properties: placed,
-    atRiskWaits: atRisk.waitsOn.length > 0,
+    limitWaits: atRisk.waitsOn.length + k1.waitsOn.length > 0,
     reportedProceeds: reportedProceeds(sales.sales, forms),
     nonrecapturedLosses: num(inputs, SECTION_1231_KEYS.nonrecapturedLosses),
     recaptures: recaptures.recaptures.map((each) => each.value),
     installment: installment.amounts,
+    k1Gains: { rows: k1Gains.rows, waits: k1Gains.waitsOn.length > 0 },
     likeKindExchanges: { line5: receipt.line5, line16: receipt.line16 },
     casualty: casualty.amounts,
   };
@@ -540,7 +529,9 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   // A QOF deferral or inclusion of section 1231 gain is a line 2 row the engine does not print (8997).
   const summary =
     sellerGap ??
-    summaryGap(inputs, joint, receipt.gap) ??
+    k1.gap ??
+    receipt.gap ??
+    k1Gains.gap ??
     installment.gap ??
     casualty.gap ??
     atRisk.gap ??
@@ -551,8 +542,9 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
   const asksLine8 =
     lines.waitsForLine8 &&
     !installment.amounts.waits &&
+    k1Gains.waitsOn.length === 0 &&
     !casualty.amounts?.waits &&
-    !lineInputs.atRiskWaits;
+    !lineInputs.limitWaits;
   return {
     ...filed,
     form4797: lines,
@@ -576,7 +568,9 @@ export function resolve4797Info(inputs: ResolverInputs): Form4797FilingInfo {
     missingInputs: {
       "form-4797": [
         ...asks["form-4797"],
+        ...k1Gains.waitsOn,
         ...atRisk.waitsOn,
+        ...k1.waitsOn,
         ...(asksLine8 ? [SECTION_1231_KEYS.nonrecapturedLosses] : []),
       ],
     },

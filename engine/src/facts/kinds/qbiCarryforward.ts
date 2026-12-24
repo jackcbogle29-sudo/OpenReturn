@@ -5,7 +5,9 @@
  * the loss that "must be carried forward to next year"
  * (irs-8995a-inst-2025::sec::line-40::b01; irs-8995-inst-2025::sec::line-17::b01),
  * plus "the qualified portion of PTP (loss) carryforward allowed in calculating
- * taxable income in the current year" (irs-8995-inst-2025::sec::line-7::b01).
+ * taxable income in the current year" (irs-8995-inst-2025::sec::line-7::b01) of
+ * a PTP with no K-1 this year: one with a K-1 has it on the K-1's holding
+ * (carriedPassiveQualifiedBusinessLoss; federal/qbi/resolveInfo.ts).
  * The taxpayer states it from last year's return; no document reports it.
  * Absent: none.
  */

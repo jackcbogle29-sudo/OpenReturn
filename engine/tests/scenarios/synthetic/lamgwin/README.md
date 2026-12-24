@@ -4,7 +4,7 @@ Lamgwin Harrowgate is single and lives in Austin, Texas. Every name and amount h
 
 Lamgwin is a bridge engineer with one W-2. He bought seven qualified equity investments in community development entities (CDEs) for cash at original issue, and holds them directly. Six have a credit allowance date in 2025: credit years 1, 2 and 3 at 5%, and years 4, 5 and 7 at 6%. The seventh, Harbor Light, was made in 2018; its last credit allowance date was in 2024, so it has no row. He is also a general partner in Tallow Row Partners LP, whose K-1 passes him a new markets credit (box 15 code AD, $1,180.40). He materially participates there, and his direct investments are not passive, so no credit is passive. He takes the standard deduction. The return is federal only: Texas has no income tax.
 
-Forms that file: Form 1040, Schedules 1, 2, 3 and E, Forms 8874, 3800, 6251 and 8959. Schedule E Part II lists the partnership with no income, so Schedule 1 shows 0. All six rows of Form 8874 line 1 are full, and lines 2 and 3 hold amounts.
+Forms that file: Form 1040, Schedules 2 and 3, Forms 8874, 3800, 6251 and 8959. The K-1 has only the credit, so it takes no Schedule E row. All six rows of Form 8874 line 1 are full, and lines 2 and 3 hold amounts.
 
 ## Inputs
 

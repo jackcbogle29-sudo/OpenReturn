@@ -35,11 +35,12 @@ const lines = (
   properties: PlacedProperty[],
   amounts: InstallmentAmounts,
   likeKindExchanges: { line5?: number; line16?: number },
+  nonrecapturedLosses = 0,
 ) =>
   form4797Lines({
     properties,
     reportedProceeds: [],
-    nonrecapturedLosses: 0,
+    nonrecapturedLosses,
     recaptures: [],
     installment: amounts,
     likeKindExchanges,
@@ -84,14 +85,24 @@ describe("Form 4797, Form 6252 and Form 8824 amounts together", () => {
     expect(figured.waitsForLine8).toBe(true);
   });
 
-  it("line 11 splits among activities only when one nets on line 7: an exchange and a Form 6252 gain are two", () => {
+  it("a net loss on line 7 is each activity's own ordinary loss, a Form 6252 gain beside it too", () => {
     const exchange = { activity: "business.a", section1231: -5000, ordinary: 4000 };
-    const both = lines([], installment({ line4: [1000] }), { line5: -5000, line16: 4000 });
+    // Line 7 is -4,000, then -5,000 (line 11): the activity has 4,000 less 5,000 (usc-26-2025::sec::s1231::a-2).
+    for (const line4 of [[1000], []]) {
+      const figured = lines([], installment({ line4 }), { line5: -5000, line16: 4000 });
+      expect(form4797Activities([], figured, [exchange])).toEqual({
+        amounts: [{ key: "business.a", ordinary: -1000, total: -1000 }],
+      });
+    }
+  });
+
+  it("line 12 goes to one activity, and an exchange and a Form 6252 gain are two", () => {
+    const exchange = { activity: "business.a", section1231: 5000, ordinary: 0 };
+    const alone = lines([], installment({ line4: [] }), { line5: 5000 }, 2000);
+    expect(form4797Activities([], alone, [exchange]).amounts).toEqual([
+      { key: "business.a", ordinary: 2000, total: 5000 },
+    ]);
+    const both = lines([], installment({ line4: [1000] }), { line5: 5000 }, 2000);
     expect(form4797Activities([], both, [exchange]).ordinaryGap).toBeDefined();
-    const exchangeOnly = lines([], installment({ line4: [] }), { line5: -5000, line16: 4000 });
-    // Line 7 −5,000 is ordinary (line 11): the activity's 4,000 less 5,000.
-    expect(form4797Activities([], exchangeOnly, [exchange])).toEqual({
-      amounts: [{ key: "business.a", ordinary: -1000, total: -1000 }],
-    });
   });
 });

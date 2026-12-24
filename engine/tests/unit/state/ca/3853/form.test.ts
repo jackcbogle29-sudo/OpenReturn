@@ -15,6 +15,7 @@ import {
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeInterestFactKey,
+  makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   makeW2FactKey,
   type CaHealthCoverageFactValue,
@@ -429,6 +430,27 @@ describe("what FTB 3853 asks", () => {
       K1_CATEGORY,
     );
     expect(evaluate(factsWith(lowWages, [], [k1Muni])).pending()).toContain(
+      CA_HEALTH_COVERAGE_KEYS.grossIncome,
+    );
+    // A K-1's Treasury interest is exempt too, once its California difference is stated.
+    const k1Treasury = [
+      added(
+        makePartnershipK1FactKey("bill-lp"),
+        {
+          form: "1065",
+          entityName: "Bill LP",
+          entityEin: "00-0004346",
+          boxes: [{ box: "5", amount: 20_000 }],
+        },
+        K1_CATEGORY,
+      ),
+      added(
+        makeK1HoldingFactKey("bill-lp"),
+        { owner: "taxpayer", californiaInterestAdjustment: -20_000 },
+        K1_CATEGORY,
+      ),
+    ];
+    expect(evaluate(factsWith(lowWages, [], k1Treasury)).pending()).toContain(
       CA_HEALTH_COVERAGE_KEYS.grossIncome,
     );
   });

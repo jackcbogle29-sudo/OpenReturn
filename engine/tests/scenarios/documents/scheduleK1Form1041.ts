@@ -32,6 +32,8 @@ export interface TrustK1Parties {
   /* Item C: the fiduciary (trustee or executor). */
   fiduciary: K1Party;
   beneficiary: K1Owner;
+  /* Item D: the date Form 1041-T was filed, MM/DD/YYYY; box 13 code A needs it. */
+  form1041TFiled?: string;
 }
 
 const one = (box: string, label: string) => ({ box, label, rows: 1 });
@@ -61,7 +63,7 @@ const GRID: K1Grid = [
   ],
 ];
 
-function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
+function partI(value: TrustK1FactValue, parties: TrustK1Parties): K1LeftItem[] {
   return [
     { part: "Part I", title: "Information About the Estate or Trust" },
     {
@@ -75,13 +77,14 @@ function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
       letter: "C",
       label: "Fiduciary’s name, address, city, state, and ZIP code",
       height: 60,
-      lines: partyLines(fiduciary),
+      lines: partyLines(parties.fiduciary),
     },
     {
       letter: "D",
       label: "Check if Form 1041-T was filed and enter the date it was filed",
       height: 26,
-      rightCheck: {},
+      rightCheck: { checked: parties.form1041TFiled !== undefined },
+      lines: parties.form1041TFiled === undefined ? undefined : [parties.form1041TFiled],
     },
     {
       letter: "E",
@@ -161,7 +164,7 @@ export async function scheduleK1Form1041Pdf(
     finalK1: value.finalK1,
     amendedK1: value.amendedK1,
   });
-  drawLeftStack(ctx, [...partI(value, parties.fiduciary), ...partII(parties.beneficiary)], 140);
+  drawLeftStack(ctx, [...partI(value, parties), ...partII(parties.beneficiary)], 140);
   const gridBottom = drawPartIIIGrid(ctx, GRID, value.boxes);
   const noteTop = drawActivityChecks(ctx, gridBottom + 2, []);
   drawWrapped(ctx, NOTE, PART_III_X + 22, noteTop, X_END - PART_III_X - 28, { size: 7.5 });

@@ -27,7 +27,13 @@ export interface SaleRow {
   gainOrLoss: number;
   /* A line 10 row "From Form 6252": only columns (a) and (g) print (4797/lines.ts). */
   fromForm6252?: boolean;
+  /* A line 2 or line 10 row from a Schedule K-1: the same two columns (4797/k1Section1231.ts, 4797/k1Gains.ts). */
+  fromScheduleK1?: boolean;
 }
+
+/* A row with no sale of its own: columns (b) to (f) are blank. */
+export const amountOnly = (row: SaleRow): boolean =>
+  row.fromForm6252 === true || row.fromScheduleK1 === true;
 
 /* One property column of Part III, lines 19 to 29b. A line the property skips is undefined. */
 export interface PartIIIColumn {

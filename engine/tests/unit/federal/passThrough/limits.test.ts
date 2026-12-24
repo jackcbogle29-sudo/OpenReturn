@@ -337,14 +337,21 @@ describe("passive", () => {
     expect(outcome(passiveLimit, entity)?.kind).toBe("applied");
   });
 
-  it("reports a business the owner did not materially participate in", () => {
-    const entity = sCorp([{ box: "1", amount: 15000 }], { materiallyParticipated: false });
-    expect(outcome(passiveLimit, entity)?.kind).toBe("unsupported");
+  it("passes a passive business's income once its source is answered", () => {
+    const business = (answers: K1HoldingFactValue) =>
+      outcome(passiveLimit, sCorp([{ box: "1", amount: 15000 }], answers));
+    const passive = { materiallyParticipated: false };
+    expect(business(passive)?.kind).toBe("waiting");
+    expect(business({ ...passive, netIncomeSource: "none" })?.kind).toBe("applied");
   });
 
-  it("reports rental real estate income, which is passive for most owners", () => {
-    const entity = sCorp([{ box: "2", amount: 5000 }]);
-    expect(outcome(passiveLimit, entity)?.kind).toBe("unsupported");
+  it("asks whether a rental's owner is a real estate professional, and stops when they are", () => {
+    const rental = (answers: K1HoldingFactValue) =>
+      outcome(passiveLimit, sCorp([{ box: "2", amount: 5000 }], answers));
+    const source = { netIncomeSource: "none", activelyParticipated: false } as const;
+    expect(rental(source)?.kind).toBe("waiting");
+    expect(rental({ ...source, realEstateProfessional: false })?.kind).toBe("applied");
+    expect(rental({ ...source, realEstateProfessional: true })?.kind).toBe("unsupported");
   });
 
   it("passes a beneficiary's income in boxes 6 to 8, and reports a carried passive loss", () => {
@@ -387,7 +394,7 @@ describe("routing", () => {
       [
         sCorp([
           { box: "1", amount: 15000 },
-          { box: "6", amount: 120 },
+          { box: "13", code: "ZZ", amount: 120 },
           { box: "17", code: "C", amount: 900 },
         ]),
       ],
@@ -397,7 +404,7 @@ describe("routing", () => {
     if (routed.kind === "unsupported") {
       const text = routed.reasons.join(" ");
       expect(text).toContain("Harbor Tile, Inc. (S corporation K-1)");
-      expect(text).toContain("royalties (box 6)");
+      expect(text).toContain("credit (box 13 code ZZ)");
       expect(text).toContain("other information (box 17 code C)");
       expect(text).not.toContain("box 1)");
       // The limits let box 1 through, so it still reaches its line.

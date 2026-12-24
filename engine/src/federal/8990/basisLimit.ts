@@ -59,6 +59,10 @@ export function basisLimitOf(
   const losses = sum(...rows.map((row) => row.current + row.carriedIn));
   if (lines.line14 >= sum(losses, excessExpense, carried))
     return { currentAllowed: excessExpense, carriedFreed: carried, suspended: 0 };
+  // The worksheet may start from 0 (basisFromZero): a short basis needs the owner's own number.
+  if (entity.holding?.partnershipBasisAtStart === undefined) {
+    return { kind: "waits", factKeys: [entity.holdingKey] };
+  }
   const [, currentAllowed, carriedFreed] = prorateDollars(lines.line14, [
     losses,
     excessExpense,

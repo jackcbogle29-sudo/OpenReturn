@@ -2,6 +2,7 @@
 
 import { makeFormSpec } from "../../formSpec.js";
 import { register } from "./bindings.js";
+import { form1040Attachments } from "./requiredAttachments.js";
 import { resolve1040Info } from "./resolveInfo.js";
 
 export const form1040Spec = makeFormSpec({
@@ -11,4 +12,5 @@ export const form1040Spec = makeFormSpec({
   relativeDir: "federal/1040",
   register,
   resolveInfo: resolve1040Info,
+  attachments: form1040Attachments,
 });

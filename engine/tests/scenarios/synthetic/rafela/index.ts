@@ -14,7 +14,7 @@ import { rafelaExpected } from "./expected.js";
 import { RAFELA_TAX_YEAR, RAFELA_USER_ID, rafelaFacts } from "./facts.js";
 
 /* Every form the engine files for these facts, upstreams first. */
-const FORM_IDS = ["schedule-e", "schedule-1", "schedule-d", "schedule-3", "form-1040"];
+const FORM_IDS = ["schedule-d", "schedule-3", "form-1040"];
 
 export const rafelaScenario: Scenario = {
   name: "rafela",

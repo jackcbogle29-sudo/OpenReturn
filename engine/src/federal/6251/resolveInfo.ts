@@ -17,11 +17,13 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import { generalBusinessCreditNeedsTmt } from "../3800/resolveInfo.js";
+import { k1InvestmentInterest } from "../4952/k1Items.js";
 import { resolve8801Info } from "../8801/resolveInfo.js";
 import { resolve8834Info } from "../8834/resolveInfo.js";
 import { refuelingPersonalPart } from "../8911/resolveInfo.js";
 import { resolveScheduleAInfo } from "../schedule-a/resolveInfo.js";
 import type { Form6251FilingInfo } from "./filingInfo.js";
+import { k1AmtItems, withK1Amounts } from "./k1AmtItems.js";
 import {
   amtForeignTaxCarryovers,
   missingAdjustmentAnswers,
@@ -90,10 +92,14 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
     inputs,
     INVESTMENT_INTEREST_KEYS.amtDisallowedCarryover,
   );
+  // Without Schedule A, a trading fund's interest on Schedule E still has a line 2c (bindings.ts).
+  const onScheduleE = k1InvestmentInterest(inputs).tradingFunds.length > 0;
   const needsAmtCarryover =
-    itemizesDeductions === true &&
+    (itemizesDeductions === true || onScheduleE) &&
     (num(inputs, INVESTMENT_INTEREST_KEYS.disallowedCarryover) ?? 0) > 0;
-  const amtAdjustments = statedAdjustments(inputs);
+  const stated = statedAdjustments(inputs);
+  const k1Items = k1AmtItems(inputs, stated);
+  const amtAdjustments = withK1Amounts(stated, k1Items);
   const trust = trustAmtItems(inputs);
   const amtCarryovers = amtForeignTaxCarryovers(inputs);
   const privateActivityInterest = privateActivityBondInterest(inputs);
@@ -108,7 +114,8 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
      * decision) does not wait on it, and line 2i is blank.
      * Line 2t needs the independent producer answer for stated oil and gas
      * wells. Line 2g needs the private activity bond part of the tax-exempt
-     * OID. Line 2j waits with a trust K-1 that waits. Line 8 needs the AMT
+     * OID. Line 2j waits with a trust K-1 that waits, and line 4 with any K-1
+     * that has an AMT item. Line 8 needs the AMT
      * foreign tax credit carryover of a category whose regular one is above 0. The other stated
      * adjustments are not asked: absent means none (QUESTIONS.md).
      */
@@ -124,6 +131,7 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
         ...missingAdjustmentAnswers(amtAdjustments),
         ...(privateActivityInterest === "waits" ? [AMT_KEYS.privateActivityBondOid] : []),
         ...(trust?.kind === "waiting" ? trust.factKeys : []),
+        ...(k1Items?.waitsOn ?? []),
         ...amtCarryovers.missing,
       ],
     },
@@ -133,6 +141,7 @@ export function resolve6251Info(inputs: ResolverInputs): Form6251FilingInfo {
     isoExerciseSpread: iso.spread,
     isoSharesSoldInYear: iso.soldInYear,
     amtAdjustments,
+    ...(k1Items ? { k1AmtItems: k1Items } : {}),
     ...(trust ? { trustAmtItems: trust } : {}),
     amtForeignTaxCarryover: amtCarryovers.carryovers,
   };

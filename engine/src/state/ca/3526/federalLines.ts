@@ -21,21 +21,20 @@ export function federalElectedNetCapitalGain(form: CrossFormReader): number | un
 }
 
 /*
- * Line 9, "the amount from federal Form 4952, line 8": the federal deduction is
- * Schedule A line 9, which is Form 4952 line 8 or, under the federal Who Must
- * File exception, the interest paid; without a Schedule A the Form 4952 line
- * itself. With no federal deduction at all (Form 4952 does not file and
- * Schedule A line 9 is blank), the line is 0, so line 10 and Schedule CA line 9
- * column C still take a California-only deduction (ca-3526-inst-2025::sec::line-10::b01).
+ * Line 9, "the amount from federal Form 4952, line 8". Under the federal Who
+ * Must File exception the form does not file and the deduction is Schedule A
+ * line 9, the interest paid. With no federal deduction at all (Form 4952 does
+ * not file and Schedule A line 9 is blank), the line is 0, so line 10 and
+ * Schedule CA line 9 column C still take a California-only deduction
+ * (ca-3526-inst-2025::sec::line-10::b01).
  * Blank while Form 4952 files and its line 8 waits.
  */
 export function federalInvestmentInterestDeduction(
   form: CrossFormReader,
   info: BaseFilingInfo,
 ): number | undefined {
-  const scheduleA = numberOrBlank(form["schedule-a.0.line.9_investment_interest"]);
-  if (scheduleA !== undefined) return scheduleA;
-  const form4952 = numberOrBlank(form["form-4952.0.line.8_investment_interest_deduction"]);
-  if (form4952 !== undefined) return form4952;
-  return info.mustFile?.["form-4952"]?.value === true ? undefined : 0;
+  if (info.mustFile?.["form-4952"]?.value === true) {
+    return numberOrBlank(form["form-4952.0.line.8_investment_interest_deduction"]);
+  }
+  return numberOrBlank(form["schedule-a.0.line.9_investment_interest"]) ?? 0;
 }

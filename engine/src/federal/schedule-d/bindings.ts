@@ -4,13 +4,13 @@ import { defineForm, type FormAccessor } from "../../defineForm.js";
 import { numberOrBlank, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { withForm8814 } from "../8814/totals.js";
-import { roundedWithReceived } from "../passThrough/receipts.js";
 import { adjustmentFormatters, boxLineBindings } from "./boxLines.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { allowableLoss } from "./lines.js";
 import { line11, line4 } from "./otherForms.js";
 import { bothGains, line19State, line20Answer, lineOf, rate28Lines } from "./partIII.js";
 import { saleDocumentHold } from "./saleDocuments.js";
+import { passThroughGainLine } from "./trustLossCarryover.js";
 import type { ScheduleD } from "./types.js";
 
 /*
@@ -69,7 +69,7 @@ export function register(): void {
       "0.line.4_short_term_gain_other_forms": (_, info) => line4(info),
       // MANUAL EDIT: a K-1's net short-term and long-term gain (irs-1041k1-inst-2025::sec::boxes-3-and-4a-net-short-term-and-net::b01).
       "0.line.5_net_short_term_passthrough": (_, info) =>
-        roundedWithReceived(undefined, info.passThroughShortTermGain),
+        passThroughGainLine(info.passThroughShortTermGain, info.trustShortTermCarryover),
       // MANUAL EDIT: last year's carryovers, as positive amounts (the form prints the parentheses).
       "0.line.6_short_term_loss_carryover": (_, info) => roundDollars(info.shortTermLossCarryover),
       // MANUAL EDIT: line 6 is entered in parentheses: it reduces line 7.
@@ -86,7 +86,7 @@ export function register(): void {
       ),
       "0.line.11_long_term_gain_other_forms": (_, info) => line11(info),
       "0.line.12_net_long_term_passthrough": (_, info) =>
-        roundedWithReceived(undefined, info.passThroughLongTermGain),
+        passThroughGainLine(info.passThroughLongTermGain, info.trustLongTermCarryover),
       /*
        * MANUAL EDIT: routed to the FilingInfo slot (sum of 1099-DIV box 2a), plus
        * each Form 8814 line 10 (irs-8814-inst-2025::sec::line-10::b01, ::line-3::b06).

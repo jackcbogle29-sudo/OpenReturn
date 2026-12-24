@@ -9,6 +9,7 @@ import {
 import { resolveMustFile, type ResolverInputs } from "../../resolverInputs.js";
 import { casualtyCapitalGains, needsHoldingPeriod } from "./capitalGains.js";
 import type { Form4684FilingInfo } from "./filingInfo.js";
+import { k1Conversions, type K1Conversions } from "./k1Conversions.js";
 import { gainWaits } from "./lines.js";
 import { sectionBTotals, type SectionBTotals } from "./partII.js";
 import { businessEventWaits, businessPartI, ponziPartI } from "./sectionB.js";
@@ -70,6 +71,7 @@ function mustFile4684(
   personal: readonly CasualtyEventFact[],
   business: readonly BusinessCasualtyEventFact[],
   schemes: readonly PonziTheftFact[],
+  k1s: K1Conversions,
 ) {
   return resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_4684",
@@ -88,6 +90,11 @@ function mustFile4684(
         rule: `fallback: ${schemes.length} Ponzi-type scheme theft loss(es) under Rev. Proc. 2009-20 (Section C)`,
         value: schemes.length > 0,
         triggeredByFactKeys: schemes.map((scheme) => scheme.factKey),
+      },
+      {
+        rule: `fallback: ${k1s.keys.length} Schedule K-1(s) with involuntary conversions (Section B line 34)`,
+        value: k1s.keys.length > 0,
+        triggeredByFactKeys: k1s.keys,
       },
     ],
   });
@@ -118,13 +125,15 @@ function itemizeQuestion(inputs: ResolverInputs, totals: SectionBTotals | undefi
  * section-a-personal-use-property::b01), of business or income-producing
  * property (Section B, one Part I each: section-b-business-and-income-producing::b01)
  * or a Ponzi-type scheme loss under Revenue Procedure 2009-20 (Section C, whose
- * line 51 is a Part I's line 28: line-51::b01).
+ * line 51 is a Part I's line 28: line-51::b01), and with a K-1's involuntary
+ * conversions (Section B line 34, k1Conversions.ts).
  */
 export function resolve4684Info(inputs: ResolverInputs): Form4684FilingInfo {
   const casualtyEvents = getCasualtyEventFacts(inputs.facts);
   const businessCasualtyEvents = getBusinessCasualtyEventFacts(inputs.facts);
   const ponziThefts = getPonziTheftFacts(inputs.facts);
-  const resolution = mustFile4684(inputs, casualtyEvents, businessCasualtyEvents, ponziThefts);
+  const k1s = k1Conversions(inputs);
+  const resolution = mustFile4684(inputs, casualtyEvents, businessCasualtyEvents, ponziThefts, k1s);
   const electing = electingEvents(casualtyEvents, businessCasualtyEvents);
   const base = {
     mustFile: { "form-4684": resolution },
@@ -132,6 +141,7 @@ export function resolve4684Info(inputs: ResolverInputs): Form4684FilingInfo {
     casualtyEvents,
     businessCasualtyEvents,
     ponziThefts,
+    form4684K1Keys: k1s.keys,
   };
   if (resolution.value !== true) return base;
   const partsI = [
@@ -139,11 +149,15 @@ export function resolve4684Info(inputs: ResolverInputs): Form4684FilingInfo {
     ...businessCasualtyEvents.map((fact) => businessPartI(fact.event)),
   ];
   const sectionD = sectionDLines(electing);
-  const sectionB = sectionBTotals(partsI);
+  const sectionB = sectionBTotals(partsI, k1s);
   return {
     ...base,
     missingInputs: {
-      "form-4684": [...base.missingInputs["form-4684"], ...itemizeQuestion(inputs, sectionB)],
+      "form-4684": [
+        ...base.missingInputs["form-4684"],
+        ...k1s.waitsOn,
+        ...itemizeQuestion(inputs, sectionB),
+      ],
     },
     form4684SectionB: sectionB,
     form4684SectionD: typeof sectionD === "object" ? sectionD : undefined,

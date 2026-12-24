@@ -1,8 +1,10 @@
 /*
- * Net income that a partnership K-1's passive activity turns into nonpassive
- * income. "Certain income from passive activities must be recharacterized and
- * excluded from passive activity income ... (either directly or through a
- * partnership or an S corporation)" (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01).
+ * Net income that a partnership's or an S corporation's passive activity turns
+ * into nonpassive income. "Certain income from passive activities must be
+ * recharacterized and excluded from passive activity income ... (either
+ * directly or through a partnership or an S corporation)"
+ * (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
+ * irs-1120sk1-inst-2025::sec::passive-activity-limitations::b12).
  * "Combine the income and losses from the activity to determine if you have a
  * net loss or net income from that activity. If the result is a net loss,
  * treat the income and losses the same as any other income or losses from that
@@ -17,11 +19,9 @@
  * answer.
  */
 
-import type { K1NetIncomeSource } from "../../facts/index.js";
-import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
+import type { K1HoldingFactValue, K1NetIncomeSource } from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
-import type { PassThroughEntity, PassThroughItem } from "./items.js";
-import { RENTAL_TYPES } from "./itemTypes.js";
+import type { PassThroughItem } from "./items.js";
 
 export type Recharacterization =
   | { kind: "passive" }
@@ -51,38 +51,54 @@ const LENDING_GAP =
 const SPLIT_GAP =
   "the activity has a carried passive loss or a gain on the sale of the interest: only the net income above the carried loss is nonpassive, and the income up to it stays passive and frees it on Form 8582 (irs-pub-925-2025::sec::totals::b01); the engine does not split one K-1's income between Schedule E's passive and nonpassive columns.";
 
+const SEVERAL_GAP = (source: K1NetIncomeSource) =>
+  `the K-1 has net income from more than one passive activity, and the net income source "${source}" does not say which of them it is.`;
+
 const mismatchGap = (source: K1NetIncomeSource, rental: boolean) =>
   `the net income source "${source}" belongs to ${rental ? "a trade or business" : "a rental"}, and this K-1's passive activity is ${rental ? "a rental" : "a trade or business"}: the answer does not fit the K-1.`;
 
-/* One activity: every candidate a rental of one kind, or every one a business item. */
-const kindOf = (item: PassThroughItem) =>
-  RENTAL_TYPES.includes(item.type) ? item.type : "business";
+/* One passive activity of the K-1, from the K-1's own items (passiveActivity.ts). */
+export interface NetIncomeOf {
+  rental: boolean;
+  items: ReadonlyArray<PassThroughItem>;
+  /* Its passive loss carried from an earlier year. */
+  carried: number;
+}
+
+/* The gain on the sale of the entire interest. */
+const gainOf = (holding: K1HoldingFactValue | undefined) =>
+  holding?.disposedOfEntirely === true ? (roundDollars(holding.gainOnDisposition) ?? 0) : 0;
+
+const hasNetIncome = (holding: K1HoldingFactValue | undefined, activity: NetIncomeOf) =>
+  roundDollars(sum(...activity.items.map((item) => item.amount))) + gainOf(holding) >
+  activity.carried;
 
 /*
- * Whether the K-1's passive candidates (passiveActivity.ts: the rentals, and
- * the business items of a partner who did not materially participate) are
- * nonpassive. Passive with a net loss after the carried loss, with no
- * candidate, or with two activities (the passive stage reports those); waiting
- * while the answer is missing.
+ * Whether each of the K-1's passive activities, in the order given, is
+ * nonpassive after all. Passive with a net loss after the carried loss; waiting
+ * while the answer is missing. The holding has one answer, so a source next to
+ * two activities with net income is a gap.
  */
-export function recharacterizationOf(
-  entity: PassThroughEntity,
-  candidates: ReadonlyArray<PassThroughItem>,
-): Recharacterization {
-  if (!isPartnershipK1Form(entity.form) || candidates.length === 0) return PASSIVE;
-  if (new Set(candidates.map(kindOf)).size > 1) return PASSIVE;
-  const holding = entity.holding;
-  const carried = roundDollars(holding?.carriedLosses?.passive ?? 0);
-  const gain = holding?.disposedOfEntirely === true ? roundDollars(holding.gainOnDisposition) : 0;
-  const current = roundDollars(sum(...candidates.map((item) => item.amount)));
-  if (current + (gain ?? 0) - carried <= 0) return PASSIVE;
-  const source = holding?.netIncomeSource;
-  if (source === undefined) return { kind: "waiting" };
-  if (source === "none") return PASSIVE;
-  if (source === "equity_financed_lending") return { kind: "unsupported", reason: LENDING_GAP };
-  const rental = RENTAL_TYPES.includes(candidates[0].type);
-  const fits = rental ? RENTAL_SOURCES.includes(source) : BUSINESS_SOURCES.includes(source);
-  if (!fits) return { kind: "unsupported", reason: mismatchGap(source, rental) };
-  if (carried > 0 || (gain ?? 0) !== 0) return { kind: "unsupported", reason: SPLIT_GAP };
-  return { kind: "nonpassive" };
+export function recharacterizationsOf(
+  holding: K1HoldingFactValue | undefined,
+  activities: ReadonlyArray<NetIncomeOf>,
+): Recharacterization[] {
+  const withNetIncome = activities.filter((activity) => hasNetIncome(holding, activity));
+  const decide = (activity: NetIncomeOf): Recharacterization => {
+    if (!withNetIncome.includes(activity)) return PASSIVE;
+    const source = holding?.netIncomeSource;
+    if (source === undefined) return { kind: "waiting" };
+    if (source === "none") return PASSIVE;
+    if (withNetIncome.length > 1) return { kind: "unsupported", reason: SEVERAL_GAP(source) };
+    if (source === "equity_financed_lending") return { kind: "unsupported", reason: LENDING_GAP };
+    const fits = activity.rental ? RENTAL_SOURCES : BUSINESS_SOURCES;
+    if (!fits.includes(source)) {
+      return { kind: "unsupported", reason: mismatchGap(source, activity.rental) };
+    }
+    if (activity.carried > 0 || gainOf(holding) !== 0) {
+      return { kind: "unsupported", reason: SPLIT_GAP };
+    }
+    return { kind: "nonpassive" };
+  };
+  return activities.map(decide);
 }

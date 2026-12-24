@@ -33,7 +33,7 @@ const INCOME: BoxTable = [
   // box-6b-qualified-dividends::b01
   plain("6b", "qualified_dividends", "Qualified dividends"),
   // box-6c-dividend-equivalents::b01: not reported on Form 1040.
-  plain("6c", "other_information", "Dividend equivalents", "dividend_equivalents"),
+  plain("6c", "information_only", "Dividend equivalents", "dividend_equivalents"),
   // box-7-royalties::b01
   plain("7", "royalties", "Royalties"),
   // box-8-net-short-term-capital-gain-loss::b01
@@ -52,16 +52,16 @@ const other = (code: string, label: string, detail: string) =>
   coded("11", code, "other_income", label, detail);
 
 const BOX_11: BoxTable = [
-  // box-11-other-income-loss::b01
+  // box-11-other-income-loss::b01; the statement's kind decides the type (statementItems.ts)
   coded("11", "A", "other_portfolio_income", "Other portfolio income (loss)"),
   // box-11-other-income-loss::b01
-  other("B", "Involuntary conversions", "involuntary_conversions"),
+  coded("11", "B", "involuntary_conversion_gain", "Involuntary conversions"),
   // box-11-other-income-loss::b02
-  other("C", "Section 1256 contracts and straddles", "section_1256_contracts"),
+  coded("11", "C", "section_1256_gain", "Section 1256 contracts and straddles"),
   // box-11-other-income-loss::b02
   other("D", "Mining exploration costs recapture", "mining_recapture"),
   // box-11-other-income-loss::b02
-  other("E", "Cancellation of debt", "cancellation_of_debt"),
+  coded("11", "E", "cancellation_of_debt", "Cancellation of debt"),
   // box-11-other-income-loss::b02
   other("F", "Section 743(b) positive income adjustments", "section_743b_positive"),
   // box-11-other-income-loss::b03
@@ -75,7 +75,13 @@ const BOX_11: BoxTable = [
   // box-11-other-income-loss::b04
   other("K", "Gambling gains and losses", "gambling"),
   // box-11-other-income-loss::b05
-  other("L", "Income, gain, or loss from a section 751(b) distribution", "section_751b"),
+  coded(
+    "11",
+    "L",
+    "form_4797_ordinary_gain",
+    "Income, gain, or loss from a section 751(b) distribution",
+    "section_751b",
+  ),
   // box-11-other-income-loss::b05
   other(
     "M",
@@ -103,10 +109,16 @@ const BOX_11: BoxTable = [
     "fannie_freddie_preferred",
   ),
   // box-11-other-income-loss::b13
-  other("R", "Specially allocated ordinary gain (loss)", "specially_allocated_ordinary"),
+  coded(
+    "11",
+    "R",
+    "form_4797_ordinary_gain",
+    "Specially allocated ordinary gain (loss)",
+    "specially_allocated_ordinary",
+  ),
   // box-11-other-income-loss::b13
   other("S", "Non-portfolio capital gain (loss)", "non_portfolio_capital_gain"),
-  // box-11-other-income-loss::b13
+  // box-11-other-income-loss::b13; the statement's kind decides the type (statementItems.ts)
   other("ZZ", "Other", "other"),
 ];
 
@@ -135,15 +147,15 @@ const BOXES_12_AND_13: BoxTable = [
   // box-13-other-deductions::b08
   coded("13", "H", "investment_interest_expense", "Investment interest expense"),
   // box-13-other-deductions::b09
-  coded("13", "I", "portfolio_deduction", "Deductions—royalty income", "royalty_deductions"),
+  coded("13", "I", "royalty_deduction", "Deductions—royalty income"),
   // box-13-other-deductions::b09
   deduction("J", "Section 59(e)(2) expenditures", "section_59e_expenditures"),
   // box-13-other-deductions::b11
   coded("13", "K", "excess_business_interest_expense", "Excess business interest expense (EBIE)"),
-  // box-13-other-deductions::b11
+  // box-13-other-deductions::b11; the statement's kind decides the type (statementItems.ts)
   coded("13", "L", "portfolio_deduction", "Deductions—portfolio income (other)", "portfolio_other"),
   // box-13-other-deductions::b12
-  deduction("M", "Amounts paid for medical insurance", "medical_insurance"),
+  coded("13", "M", "medical_insurance", "Amounts paid for medical insurance"),
   // box-13-other-deductions::b12
   deduction("N", "Educational assistance benefits", "educational_assistance"),
   // box-13-other-deductions::b12
@@ -185,8 +197,8 @@ const BOXES_12_AND_13: BoxTable = [
   // box-13-other-deductions::b17
   deduction("AD", "Interest expense on working interest in oil or gas", "oil_gas_working_interest"),
   // box-13-other-deductions::b18
-  coded("13", "AE", "portfolio_deduction", "Deductions—portfolio income", "portfolio_income"),
-  // box-13-other-deductions::b19
+  coded("13", "AE", "nondeductible_portfolio_deduction", "Deductions—portfolio income"),
+  // box-13-other-deductions::b19; the statement's kind decides the type (statementItems.ts)
   deduction("ZZ", "Other", "other"),
 ];
 
@@ -389,6 +401,9 @@ const BOXES_17_TO_19: BoxTable = [
 /* Box 20: other information; the detail names it. */
 const info = (code: string, label: string, detail: string) =>
   coded("20", code, "other_information", label, detail);
+/* A box 20 code an individual partner enters nowhere: the row's comment says why. */
+const noEntry = (code: string, label: string, detail: string) =>
+  coded("20", code, "information_only", label, detail);
 const recapture = (code: string, label: string, detail: string) =>
   coded("20", code, "credit_recapture", label, detail);
 
@@ -429,8 +444,8 @@ const BOXES_20_AND_21: BoxTable = [
   info("L", "Dispositions of property with section 179 deductions", "section_179_dispositions"),
   // box-20-other-information::b06
   info("M", "Recapture of section 179 deduction", "section_179_recapture"),
-  // box-20-other-information::b07
-  info("N", "Business interest expense (BIE)", "business_interest_expense"),
+  // box-20-other-information::b08: "for information only"; a loss class when the basis is short (partnerBasis.ts)
+  noEntry("N", "Business interest expense (BIE)", "business_interest_expense"),
   // box-20-other-information::b08
   info("O", "Section 453(l)(3) information", "section_453l3"),
   // box-20-other-information::b08
@@ -443,20 +458,20 @@ const BOXES_20_AND_21: BoxTable = [
   info("S", "Capital construction fund (CCF) nonqualified withdrawals", "ccf_withdrawals"),
   // box-20-other-information::b12
   info("T", "Depletion information—oil and gas", "oil_gas_depletion"),
-  // box-20-other-information::b12
-  info("U", "Section 743(b) basis adjustment", "section_743b_basis_adjustment"),
-  // box-20-other-information::b12
-  info("V", "Unrelated business taxable income", "unrelated_business_taxable_income"),
+  // box-20-other-information::b12: what is left at year end; box 11 code F or box 13 code V has the income effect
+  noEntry("U", "Section 743(b) basis adjustment", "section_743b_basis_adjustment"),
+  // box-20-other-information::b12, ::b13: for a partner that is a tax-exempt organization
+  noEntry("V", "Unrelated business taxable income", "unrelated_business_taxable_income"),
   // box-20-other-information::b13
   info("W", "Precontribution gain (loss)", "precontribution_gain"),
-  // box-20-other-information::b14
-  info("X", "Payment obligations including guarantees and deficit restoration", "guarantees"),
+  // box-20-other-information::b14: the partner's payment obligations inside item K1's liabilities
+  noEntry("X", "Payment obligations including guarantees and deficit restoration", "guarantees"),
   // box-20-other-information::b14
   coded("20", "Y", "net_investment_income", "Net investment income (NII)"),
   // box-20-other-information::b15
   coded("20", "Z", "section_199a_information", "Section 199A information"),
-  // box-20-other-information::b19
-  info("AA", "Section 704(c) information", "section_704c"),
+  // box-20-other-information::b19, ::b20: "included elsewhere in other income or deduction items"
+  noEntry("AA", "Section 704(c) information", "section_704c"),
   // box-20-other-information::b20
   info("AB", "Section 751 gain (loss)", "section_751_gain"),
   // part-xiii::b01
@@ -469,27 +484,27 @@ const BOXES_20_AND_21: BoxTable = [
   coded("20", "AF", "excess_business_interest_income", "Excess business interest income"),
   // part-xiii::b02
   coded("20", "AG", "gross_receipts_448c", "Gross receipts for section 448(c)"),
-  // part-xiii::b04
-  info("AH", "Noncash charitable contributions", "noncash_charitable_contributions"),
+  // part-xiii::b04: the gift is in box 13; the amounts matter only to a short basis (partnerBasis.ts)
+  noEntry("AH", "Noncash charitable contributions", "noncash_charitable_contributions"),
   // part-xiii::b04
   info("AI", "Interest and tax on deferred compensation to partners", "deferred_compensation"),
-  // part-xiii::b05
-  info("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
-  // part-xiii::b05
+  // part-xiii::b05: gross amounts behind the K-1's own boxes, which Form 461 reads through the return's lines
+  noEntry("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
+  // part-xiii::b05; the statement's kind decides the type (statementItems.ts)
   info("AK", "Gain from mark-to-market election", "mark_to_market_gain"),
-  // part-xiii::b05
-  info("AL", "Section 721(c) partnership", "section_721c"),
-  // part-xiii::b07
-  info("AM", "Section 1061 information", "section_1061"),
-  // part-xiii::b07
-  info("AN", "Farming and fishing business", "farming_fishing_business"),
-  // part-xiii::b07
-  info("AO", "PTP information", "ptp_information"),
+  // part-xiii::b05, ::b06: remedial items already in box 1; only the U.S. transferor reports more (QUESTIONS.md item 24)
+  noEntry("AL", "Section 721(c) partnership", "section_721c"),
+  // part-xiii::b07: for an owner who got the interest for services (routing.ts, carriedInterestReason)
+  noEntry("AM", "Section 1061 information", "section_1061"),
+  // part-xiii::b07: for the income averaging of Schedule J, which a farmer or fisherman may elect (section 1301)
+  noEntry("AN", "Farming and fishing business", "farming_fishing_business"),
+  // part-xiii::b07: for a partner that is itself a publicly traded partnership
+  noEntry("AO", "PTP information", "ptp_information"),
   // part-xiii::b07
   info("AP", "Inversion gain", "inversion_gain"),
   // part-xiii::b08
   info("AQ", "Conservation reserve program payments", "conservation_reserve_payments"),
-  // part-xiii::b09
+  // part-xiii::b09: the partner is an IRA, so the K-1 is not its owner's (routing.ts, iraPartnerReason)
   info("AR", "IRA disclosure", "ira_disclosure"),
   // part-xiii::b09
   info("AS", "Qualifying advanced coal and gasification project property", "coal_property"),
@@ -499,15 +514,15 @@ const BOXES_20_AND_21: BoxTable = [
   info("AU", "Advanced manufacturing investment property", "manufacturing_property"),
   // part-xiii::b09
   info("AV", "Clean electricity investment property", "clean_electricity_property"),
-  // part-xiii::b09
-  info("AW", "Reportable transactions", "reportable_transactions"),
-  // part-xiii::b10
-  info("AX", "Corporate alternative minimum tax (CAMT)", "corporate_amt"),
-  // part-xiii::b10
-  info("AY", "Foreign partners, Form 8990, Schedule A", "foreign_partners_8990"),
+  // part-xiii::b09, ::b10: Form 8886, which discloses the transaction and changes no line
+  noEntry("AW", "Reportable transactions", "reportable_transactions"),
+  // part-xiii::b10: for a corporation
+  noEntry("AX", "Corporate alternative minimum tax (CAMT)", "corporate_amt"),
+  // part-xiii::b10, ::b11: for a foreign corporation or a nonresident alien
+  noEntry("AY", "Foreign partners, Form 8990, Schedule A", "foreign_partners_8990"),
   // part-xiii::b11
   info("AZ", "Reimbursement of preformation expenditures", "preformation_reimbursement"),
-  // part-xiii::b11
+  // part-xiii::b11; the statement's kind decides the type (statementItems.ts)
   info("ZZ", "Other", "other"),
   // box-21-foreign-taxes-paid-or::b01
   plain("21", "foreign_tax_paid", "Foreign taxes paid or accrued"),

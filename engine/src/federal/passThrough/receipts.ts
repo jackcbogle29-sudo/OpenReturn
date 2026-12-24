@@ -5,12 +5,18 @@
  * receipt: the items, or why they are not known yet.
  */
 
-import { businessesOnReturn, farmsOnReturn, rentalsOnReturn } from "../../facts/index.js";
+import {
+  businessesOnReturn,
+  farmsOnReturn,
+  rentalsOnReturn,
+  SPOUSE_KEYS,
+} from "../../facts/index.js";
 import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../types.js";
+import { magiFloor } from "../8582/magiFloor.js";
 import { passiveRentalsOf } from "../8582/rentalRows.js";
-import { spousePropertiesOnReturn } from "../rentals/passive.js";
+import { booleanFact, spousePropertiesOnReturn } from "../rentals/passive.js";
 import { netProfit } from "../schedule-c/lines.js";
 import { netIncomeOrLoss } from "../schedule-e/lines.js";
 import { farmNetProfitAmount } from "../schedule-f/lines.js";
@@ -23,13 +29,8 @@ import {
   type PassThroughItem,
 } from "./items.js";
 import type { LimitContext } from "./limits.js";
-import {
-  allowedWithRoute,
-  itemsWithRoute,
-  routeEntities,
-  type Route,
-  type RoutedEntity,
-} from "./routing.js";
+import type { Route } from "./routes.js";
+import { allowedWithRoute, itemsWithRoute, routeEntities, type RoutedEntity } from "./routing.js";
 
 /* One item a route receives, with the K-1 it came from (a payer row names it). */
 export interface ReceivedItem {
@@ -71,6 +72,18 @@ export function receivedAt(routed: ReadonlyArray<RoutedEntity>, route: Route): R
   return { kind: "received", items };
 }
 
+/* Several routes that one line adds: a K-1 that stopped or waits on any of them holds the line. */
+export function joinReceipts(...receipts: Receipt[]): Receipt {
+  const reasons = receipts.flatMap((each) => (each.kind === "unsupported" ? [each.reason] : []));
+  if (reasons.length > 0) return { kind: "unsupported", reason: [...new Set(reasons)].join(" ") };
+  const factKeys = receipts.flatMap((each) => (each.kind === "waiting" ? each.factKeys : []));
+  if (factKeys.length > 0) return { kind: "waiting", factKeys: [...new Set(factKeys)] };
+  return {
+    kind: "received",
+    items: receipts.flatMap((each) => (each.kind === "received" ? each.items : [])),
+  };
+}
+
 /* A received item's signed amount; a statement-only item adds nothing. */
 const itemAmount = (received: ReceivedItem) => received.item.amount ?? 0;
 
@@ -110,7 +123,7 @@ export function receivedAmounts(receipt: Receipt | undefined): ReceivedItem[] {
 }
 
 /* The K-1s on this return, for a resolver. */
-const entitiesOnReturn = (inputs: ResolverInputs) =>
+export const entitiesOnReturn = (inputs: ResolverInputs) =>
   passThroughEntitiesOnReturn(inputs.facts, spousePropertiesOnReturn(filingStatusOf(inputs)))
     .entities;
 
@@ -148,16 +161,17 @@ export function otherBusinessLosses(inputs: ResolverInputs): OtherBusinessLosses
 
 /* What every loss limit reads besides the items, for a resolver. */
 export function limitContextOf(inputs: ResolverInputs): LimitContext {
+  const entities = entitiesOnReturn(inputs);
+  const businessLosses = otherBusinessLosses(inputs);
   const context: LimitContext = {
     filingStatus: filingStatusOf(inputs),
-    otherBusinessLosses: otherBusinessLosses(inputs),
+    livedApartFromSpouseAllYear: booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear)),
+    otherBusinessLosses: businessLosses,
     passiveRentals: passiveRentalsOf(inputs),
+    modifiedAgiFloor: magiFloor(inputs, entities, businessLosses),
   };
   // The basis and at-risk stages read none of the context, so the K-1s Form 8582 cannot take come first.
-  return {
-    ...context,
-    otherPassiveActivities: otherPassiveActivitiesOf(entitiesOnReturn(inputs), context),
-  };
+  return { ...context, otherPassiveActivities: otherPassiveActivitiesOf(entities, context) };
 }
 
 /* Every K-1 on this return after the limits and the routes, for a resolver. */

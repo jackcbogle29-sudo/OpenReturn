@@ -40,18 +40,12 @@ const INCOME: BoxTable = [
 ];
 
 const BOX_10: BoxTable = [
-  // box-10-other-income-loss::b01
+  // box-10-other-income-loss::b01; the statement's kind decides the type (statementItems.ts)
   coded("10", "A", "other_portfolio_income", "Other portfolio income (loss)"),
   // box-10-other-income-loss::b01
-  coded("10", "B", "other_income", "Involuntary conversions", "involuntary_conversions"),
+  coded("10", "B", "involuntary_conversion_gain", "Involuntary conversions"),
   // box-10-other-income-loss::b02
-  coded(
-    "10",
-    "C",
-    "other_income",
-    "Section 1256 contracts and straddles",
-    "section_1256_contracts",
-  ),
+  coded("10", "C", "section_1256_gain", "Section 1256 contracts and straddles"),
   // box-10-other-income-loss::b02
   coded("10", "D", "other_income", "Mining exploration costs recapture", "mining_recapture"),
   // box-10-other-income-loss::b02
@@ -104,7 +98,7 @@ const BOX_10: BoxTable = [
     "Non-portfolio capital gain (loss)",
     "non_portfolio_capital_gain",
   ),
-  // box-10-other-income-loss::b09
+  // box-10-other-income-loss::b09; the statement's kind decides the type (statementItems.ts)
   coded("10", "ZZ", "other_income", "Other income (loss)", "other"),
 ];
 
@@ -140,10 +134,10 @@ const DEDUCTIONS: BoxTable = [
   // box-12-other-deductions::b08
   coded("12", "H", "investment_interest_expense", "Investment interest expense"),
   // box-12-other-deductions::b09
-  coded("12", "I", "portfolio_deduction", "Deductions—royalty income", "royalty_deductions"),
+  coded("12", "I", "royalty_deduction", "Deductions—royalty income"),
   // box-12-other-deductions::b09
   coded("12", "J", "other_deduction", "Section 59(e)(2) expenditures", "section_59e_expenditures"),
-  // box-12-other-deductions::b11
+  // box-12-other-deductions::b11; the statement's kind decides the type (statementItems.ts)
   coded("12", "L", "portfolio_deduction", "Deductions—portfolio income (other)", "portfolio_other"),
   // box-12-other-deductions::b11
   coded("12", "M", "other_deduction", "Preproductive period expenses", "preproductive_expenses"),
@@ -193,7 +187,7 @@ const DEDUCTIONS: BoxTable = [
     "Interest expense allocated to debt-financed distributions",
     "debt_financed_distribution_interest",
   ),
-  // box-12-other-deductions::b15
+  // box-12-other-deductions::b15; the statement's kind decides the type (statementItems.ts)
   coded("12", "ZZ", "other_deduction", "Other deductions", "other"),
 ];
 
@@ -432,8 +426,14 @@ const BOX_17: BoxTable = [
   coded("17", "AB", "excess_business_interest_income", "Excess business interest income"),
   // box-17-other-information::b15
   coded("17", "AC", "gross_receipts_448c", "Gross receipts for section 448(c)"),
-  // box-17-other-information::b16
-  info("AJ", "Excess business loss limitation", "excess_business_loss_statement"),
+  // box-17-other-information::b16: gross amounts behind the K-1's own boxes, for Form 461
+  coded(
+    "17",
+    "AJ",
+    "information_only",
+    "Excess business loss limitation",
+    "excess_business_loss_statement",
+  ),
   // box-17-other-information::b16
   coded("17", "AN", "gross_farming_fishing_income", "Farming and fishing income"),
   // box-17-other-information::b17
@@ -446,11 +446,11 @@ const BOX_17: BoxTable = [
   info("AU", "Advanced manufacturing investment property", "manufacturing_property"),
   // box-17-other-information::b18
   info("AV", "Clean electricity investment property", "clean_electricity_property"),
-  // box-17-other-information::b18
-  info("AW", "Reportable transactions", "reportable_transactions"),
+  // box-17-other-information::b18, ::b19: Form 8886, which discloses the transaction and changes no line
+  coded("17", "AW", "information_only", "Reportable transactions", "reportable_transactions"),
   // box-17-other-information::b20
   info("BA", "Domestic research or experimental expenditures", "research_expenditures"),
-  // box-17-other-information::b21
+  // box-17-other-information::b21; the statement's kind decides the type (statementItems.ts)
   info("ZZ", "Other information", "other"),
 ];
 

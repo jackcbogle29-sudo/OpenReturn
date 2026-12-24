@@ -91,24 +91,24 @@ describe("an S corporation K-1 is income, not self-employment or earned income (
 describe("a K-1 item with no route makes the return visibly incomplete", () => {
   const facts = editK1(lanScenario.facts, (k1) => ({
     ...k1,
-    boxes: [...k1.boxes, { box: "6", amount: 900 }],
+    boxes: [...k1.boxes, { box: "11", amount: 900 }],
   }));
-  const withRoyalties = run(lanScenario, facts);
+  const withSection179 = run(lanScenario, facts);
 
   it("reports it on Schedule E line 41 with the entity and the item type", () => {
-    const line41 = withRoyalties.field("schedule-e.1.line.41_total_income_or_loss");
+    const line41 = withSection179.field("schedule-e.1.line.41_total_income_or_loss");
     expect(line41?.ok).toBe(false);
     if (line41 && !line41.ok) {
       expect(line41.unsupported).toBe(true);
       expect(line41.reason).toContain("Malkier Fencing Academy, Inc. (S corporation K-1)");
-      expect(line41.reason).toContain("royalties (box 6)");
+      expect(line41.reason).toContain("section 179 deduction (box 11)");
     }
   });
 
   it("reports it on the row's amount column too, and AGI stays blank", () => {
-    const column = withRoyalties.field("schedule-e.1.line.28_row_a_col_k_nonpassive_income");
+    const column = withSection179.field("schedule-e.1.line.28_row_a_col_k_nonpassive_income");
     expect(column?.ok === false && column.unsupported).toBe(true);
-    expect(withRoyalties.value("form-1040.line.11a")).toBeUndefined();
+    expect(withSection179.value("form-1040.line.11a")).toBeUndefined();
   });
 
   it("reports a trust K-1's unrouted item on line 41, and still lists its interest", () => {
@@ -149,13 +149,13 @@ describe("an S corporation's foreign taxes need Schedule K-3 (lan)", () => {
   );
   const withTax = run(lanScenario, facts);
 
-  it("names the S corporation on Schedule 3 line 1, and Schedule E still computes", () => {
+  it("asks for the schedule on Schedule 3, whose line 1 waits, and Schedule E still computes", () => {
     expect(withTax.files("schedule-3")).toBe(true);
     const line1 = withTax.field("schedule-3.0.line.1");
-    expect(line1?.ok === false && line1.unsupported).toBe(true);
-    expect(line1?.ok === false && line1.reason).toContain(
-      "Malkier Fencing Academy, Inc. (S corporation K-1): the foreign tax credit for these taxes comes from Schedule K-3",
-    );
+    expect(line1?.ok).toBe(false);
+    expect(line1?.ok === false && line1.unsupported).not.toBe(true);
+    const missing = withTax.result.forms.get("schedule-3")?.missingInputs ?? [];
+    expect(missing.filter(isK1FactKey)).toHaveLength(1);
     expect(withTax.value("schedule-e.1.line.41_total_income_or_loss")).toBe(15000);
   });
 });

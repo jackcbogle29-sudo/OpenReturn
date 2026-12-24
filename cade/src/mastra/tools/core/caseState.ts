@@ -10,6 +10,7 @@ import { z } from "zod";
 import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { attachmentForCade } from "./attachments";
+import { notHandledField, openK1s, openQuestionsField, partsNotHandledField } from "./k1Questions";
 import { requireUserContext } from "./userContext";
 
 type EvaluatedFormSummary = {
@@ -86,6 +87,8 @@ export function buildCaseStateForScenario(scenario: EvaluatedScenario) {
       sourceNote,
     })),
     readyToFile: readyToFile(pending),
+    /* A K-1's pending fact key names one fact with some thirty answers; this says which are missing. */
+    k1s: openK1s(scenario, pendingFacts),
     /* The documents the return must include; the model never sees a document id. */
     attachments: scenario.attachments.map(attachmentForCade),
     /*
@@ -186,7 +189,7 @@ export const getCaseState = createTool({
   id: "get-case-state",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Returns live case state: per-form summaries (must-file + line count + blockers), aggregated pending decisions and missing facts across all forms, the assumptions the return rests on, the documents the return must include (attachments), whether it is ready to file, and money convenience fields (wages, AGI, tax, withholding, refund/owed). Call at the start of every turn to know what's required, what's blocked, and what to ask next. The user is identified automatically — pass only the tax year.",
+    "Returns live case state: per-form summaries (must-file + line count + blockers), aggregated pending decisions and missing facts across all forms, the assumptions the return rests on, the documents the return must include (attachments), the open questions about each Schedule K-1 (k1s), whether it is ready to file, and money convenience fields (wages, AGI, tax, withholding, refund/owed). Call at the start of every turn to know what's required, what's blocked, and what to ask next. The user is identified automatically — pass only the tax year.",
   inputSchema: z.object({
     year: z.number().int().describe("Tax year (e.g. 2025)"),
   }),
@@ -203,6 +206,19 @@ export const getCaseState = createTool({
     readyToFile: z
       .boolean()
       .describe("False while any decision, fact or assumption is pending. A CPA still reviews."),
+    k1s: z
+      .array(
+        z.object({
+          entityId: z.string(),
+          entityName: z.string(),
+          openQuestions: openQuestionsField,
+          notHandled: notHandledField,
+          partsNotHandled: partsNotHandledField,
+        }),
+      )
+      .describe(
+        "Every Schedule K-1 with something open: the questions to ask the user about it, and what the return cannot take. Empty when no K-1 has any. The schedule-k1 skill says how to ask and record. A question can be open while readyToFile is true: the return then reads the answer as no.",
+      ),
     attachments: attachmentsField,
     washSaleLosses: z
       .array(z.object({ description: z.string(), dateSold: z.string(), lossLeftOut: z.number() }))
@@ -263,6 +279,7 @@ export const getCaseState = createTool({
       pendingAssumptions: state.pendingAssumptions,
       assumptionsInUse: state.assumptionsInUse,
       readyToFile: state.readyToFile,
+      k1s: state.k1s,
       attachments: state.attachments,
       washSaleLosses: state.washSaleLosses,
       money,

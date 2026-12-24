@@ -15,11 +15,10 @@ import type { PropertyColumn, RentalProperty } from "../schedule-e/filingInfo.js
 import { line21OfProperty } from "../schedule-e/lines.js";
 import {
   activityLoss,
-  MORE_ROWS_THAN_PRINTED,
   overallOf,
   passiveActivities,
-  ROWS_PER_PART,
   type ActivitiesInfo,
+  type K1ActivityRef,
   type OtherForm,
   type PassiveActivities,
   type PassiveActivity,
@@ -30,10 +29,11 @@ import { ratioText, scaledRatios, sharesOf } from "./ratios.js";
 /* A field read by full id: Form 8582's lines and Schedule E's line 21. */
 export type FieldReader = (fieldId: string) => unknown;
 
-/* One activity of Parts VI to IX: Schedule E column (none for a K-1) and name. */
+/* One activity of Parts VI to IX: its Schedule E column, or its K-1, and name. */
 interface ActivityRef {
   factKey: string;
   column?: PropertyColumn;
+  k1?: K1ActivityRef;
   name: string;
 }
 
@@ -79,7 +79,12 @@ export interface LossAllocation {
 
 const NONE: LossAllocation = { part7: [], part8: [] };
 
-const refOf = ({ factKey, column, name }: ActivityRef): ActivityRef => ({ factKey, column, name });
+const refOf = ({ factKey, column, k1, name }: ActivityRef): ActivityRef => ({
+  factKey,
+  column,
+  ...(k1 ? { k1 } : {}),
+  name,
+});
 
 const overallLoss = (activity: PassiveActivity) => -overallOf(activity);
 
@@ -202,8 +207,8 @@ function specialAllowance(part4: PassiveActivity[], line9: unknown): number | un
   return numberOrBlank(line9);
 }
 
-/* Parts VI–IX from the parts and lines 3 and 9, any number of rows; undefined while they wait. */
-export function allocateAllLosses(
+/* Parts VI–IX from the parts and lines 3 and 9; undefined while they wait. */
+export function allocateLosses(
   activities: PassiveActivities | undefined,
   line3: unknown,
   line9: unknown,
@@ -215,10 +220,18 @@ export function allocateAllLosses(
   // how-to-report-allowed-losses::b01: line 3 income or zero allows every loss in full.
   if (combined >= 0) return NONE;
   const allowance = specialAllowance(activities.part4, line9);
-  if (allowance === undefined) return undefined;
+  return allowance === undefined ? undefined : shareLosses(activities, combined, allowance);
+}
+
+/* Parts VI–IX of a loss on line 3, with line 9 (0 when Part II is skipped). */
+export function shareLosses(
+  activities: PassiveActivities,
+  line3: number,
+  allowance: number,
+): LossAllocation {
   const part6 = allowance > 0 ? part6Rows(activities, allowance) : undefined;
   // Line C of Part VII; zero when line 11 equals every loss, allowed in full (how-to-report-allowed-losses::b01).
-  const lineC = -combined - allowance;
+  const lineC = -line3 - allowance;
   if (lineC <= 0) return { part6, part7: [], part8: [] };
   const part7 = part7Rows(part7Losses(activities, part6), lineC, activities);
   const part9 = part9Activities(part7, activities);
@@ -228,16 +241,6 @@ export function allocateAllLosses(
     part8: part8Rows(part7, activities),
     part9: part9.length > 0 ? part9 : undefined,
   };
-}
-
-/* The same, undefined when Part VII holds more rows than the form prints (FTB 3801 and the K-1 stage read it). */
-export function allocateLosses(
-  activities: PassiveActivities | undefined,
-  line3: unknown,
-  line9: unknown,
-): LossAllocation | undefined {
-  const allocation = allocateAllLosses(activities, line3, line9);
-  return allocation && allocation.part7.length > ROWS_PER_PART ? undefined : allocation;
 }
 
 /* Parts VI–IX as the form's own fields compute them. */
@@ -251,18 +254,6 @@ export function lossAllocation(
     read("form-8582.0.line.3_combined"),
     read("form-8582.0.line.9_special_allowance"),
   );
-}
-
-/* Part VII holds more activities than its five rows: Parts VI to IX are this gap (QUESTIONS.md). */
-export function part7OverflowGap(read: FieldReader, info: ActivitiesInfo): string | undefined {
-  const activities = passiveActivities(info, (_, property) => line21OfProperty(read, property));
-  const allocation = allocateAllLosses(
-    activities,
-    read("form-8582.0.line.3_combined"),
-    read("form-8582.0.line.9_special_allowance"),
-  );
-  if (!allocation || allocation.part7.length <= ROWS_PER_PART) return undefined;
-  return MORE_ROWS_THAN_PRINTED("Part VII");
 }
 
 /*

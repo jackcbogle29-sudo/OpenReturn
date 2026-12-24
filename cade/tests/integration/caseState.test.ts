@@ -1,5 +1,11 @@
 import { evaluateScenario } from "@openreturn/engine";
-import { isOtherSharesFactKey } from "@openreturn/engine/facts";
+import {
+  isK1FactKey,
+  isK1HoldingFactKey,
+  isOtherSharesFactKey,
+  makeK1HoldingFactKey,
+  type K1FactValue,
+} from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import { buildCaseStateForScenario } from "../../src/mastra/tools/core/caseState";
@@ -98,5 +104,41 @@ describe("case-state money", () => {
 
   it("is null while the filing status is pending", () => {
     expect(caseStateFor(withoutFilingStatus).money).toBeNull();
+  });
+});
+
+/* On a later day the K-1 tools' results are gone: the open questions must be here. */
+describe("case-state Schedule K-1 questions", () => {
+  const stateOf = async (name: string, edit: (facts: typeof alexFacts) => typeof alexFacts) => {
+    const { facts, decisions } = await loadScenario(name);
+    return caseStateFor(decisions, edit(facts));
+  };
+
+  it("list what each K-1 still needs, and where the answer goes", async () => {
+    const { k1s, pendingFacts } = await stateOf("gareth", (facts) =>
+      facts.filter((fact) => !isK1HoldingFactKey(fact.key)),
+    );
+    expect(pendingFacts).toEqual([makeK1HoldingFactKey(k1s[0].entityId)]);
+    expect(k1s).toHaveLength(1);
+    expect(k1s[0].openQuestions.length).toBeGreaterThan(0);
+    expect(k1s[0].openQuestions[0].record).toBe("record-k1-holding: owner");
+  });
+
+  it("say why the return cannot take a K-1", async () => {
+    const { k1s } = await stateOf("gareth", (facts) =>
+      facts.map((fact) =>
+        isK1FactKey(fact.key)
+          ? {
+              ...fact,
+              value: { ...(fact.value as K1FactValue), boxes: [{ box: "11", amount: 9 }] },
+            }
+          : fact,
+      ),
+    );
+    expect(k1s[0].notHandled).toEqual([expect.stringMatching(/box 11/i)]);
+  });
+
+  it("are empty for a return with no K-1", () => {
+    expect(caseStateFor().k1s).toEqual([]);
   });
 });

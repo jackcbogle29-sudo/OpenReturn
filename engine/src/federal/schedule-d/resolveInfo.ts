@@ -5,7 +5,6 @@
 
 import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
-  form6781AmountFactKeys,
   isDividendFactKey,
   readBusinessPropertySaleFacts,
 } from "../../facts/index.js";
@@ -20,9 +19,15 @@ import {
 import { form4684ScheduleDFallback } from "../4684/receivers.js";
 import { resolve4797Info } from "../4797/resolveInfo.js";
 import { form6252TotalsOf } from "../6252/resolveInfo.js";
+import { form6781AmountKeys } from "../6781/resolveInfo.js";
 import { form8621Feeds } from "../8621/totals.js";
-import { k1KeysWithRoute, receivedOnReturnAt, routedOnReturn } from "../passThrough/receipts.js";
-import type { Route } from "../passThrough/routing.js";
+import {
+  k1KeysWithRoute,
+  receivedAt,
+  receivedOnReturnAt,
+  routedOnReturn,
+} from "../passThrough/receipts.js";
+import type { Route } from "../passThrough/routes.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { scheduleDDocumentFallbacks } from "./mustFile.js";
 import { form8824Fallback, scheduleDMissingInputs, scheduleDSalesInfo } from "./salesInfo.js";
@@ -40,8 +45,11 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
   const carryoverKeys = Object.values(CAPITAL_LOSS_CARRYOVER_KEYS).filter(
     (key) => (num(inputs, key) ?? 0) > 0,
   );
-  const section1256Keys = form6781AmountFactKeys(inputs.facts);
-  // irs-1041k1-inst-2025::sec::boxes-3-and-4a-net-short-term-and-net::b01: lines 5 and 12.
+  const section1256Keys = form6781AmountKeys(inputs);
+  /*
+   * irs-1041k1-inst-2025::sec::boxes-3-and-4a-net-short-term-and-net::b01,
+   * ::box-11-codes-c-and-d-unused-capital-loss::b01: lines 5 and 12.
+   */
   const k1Keys = [...new Set(SCHEDULE_D_ROUTES.flatMap((route) => k1KeysWithRoute(inputs, route)))];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_d",
@@ -58,7 +66,7 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
         triggeredByFactKeys: section1256Keys,
       },
       {
-        rule: "fallback: a Schedule K-1 capital gain or loss (lines 5 and 12)",
+        rule: "fallback: a Schedule K-1 capital gain, loss or loss carryover (lines 5 and 12)",
         value: k1Keys.length > 0,
         triggeredByFactKeys: k1Keys,
       },
@@ -81,6 +89,8 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
     // A foreign partnership's gains wait while a Form 1099-B may repeat them (passThrough/foreign1099Overlap.ts).
     passThroughShortTermGain: receivedOnReturnAt(inputs, routed, "schedule_d_line_5"),
     passThroughLongTermGain: receivedOnReturnAt(inputs, routed, "schedule_d_line_12"),
+    trustShortTermCarryover: receivedAt(routed, "schedule_d_line_5_carryover"),
+    trustLongTermCarryover: receivedAt(routed, "schedule_d_line_12_carryover"),
     passThrough28RateGain: receivedOnReturnAt(inputs, routed, "schedule_d_line_18"),
     passThroughUnrecaptured1250Gain: receivedOnReturnAt(inputs, routed, "schedule_d_line_19"),
     dividendUnrecaptured1250Gain: positive(sumInvestmentBox(inputs, "box2b", isDividendFactKey)),
@@ -123,6 +133,8 @@ function form6252Fallback(inputs: ResolverInputs) {
 const SCHEDULE_D_ROUTES: Route[] = [
   "schedule_d_line_5",
   "schedule_d_line_12",
+  "schedule_d_line_5_carryover",
+  "schedule_d_line_12_carryover",
   "schedule_d_line_18",
   "schedule_d_line_19",
 ];

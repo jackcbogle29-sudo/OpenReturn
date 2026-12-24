@@ -12,6 +12,7 @@
  */
 
 import type { PartnerLiabilities } from "../../facts/index.js";
+import { isPartnerK1 } from "../../facts/kinds/scheduleK1.js";
 import { atLeast, prorateDollars, roundDollars, sum } from "../../money.js";
 import { form7217Chain, type Form7217Figures } from "../7217/lines.js";
 import { withAmount } from "./basis.js";
@@ -39,6 +40,11 @@ const INCREASE_LINES: Partial<Record<ItemType, PartnerIncreaseLine>> = {
   net_section_1231_gain: "4j",
   other_income: "4k",
   other_portfolio_income: "4k",
+  section_1256_gain: "4k",
+  trading_income: "4k",
+  cancellation_of_debt: "4k",
+  form_4797_ordinary_gain: "4k",
+  involuntary_conversion_gain: "4k",
   tax_exempt_interest: "4l",
   other_tax_exempt_income: "4l",
 };
@@ -71,16 +77,21 @@ const LOSS_LINES: Partial<Record<ItemType, PartnerLossLine>> = {
   net_section_1231_gain: "15g",
   other_income: "15h",
   other_portfolio_income: "15h",
+  section_1256_gain: "15h",
+  trading_income: "15h",
+  form_4797_ordinary_gain: "15h",
+  involuntary_conversion_gain: "15h",
   section_179_deduction: "15i",
   charitable_contribution: "15j",
   investment_interest_expense: "15k",
+  royalty_deduction: "15l",
+  portfolio_deduction: "15o",
+  listed_itemized_deduction: "15o",
+  nondeductible_portfolio_deduction: "15o",
   other_deduction: "15p",
 };
 
 function lossLineOf(item: PassThroughItem): PartnerLossLine | undefined {
-  if (item.type === "portfolio_deduction") {
-    return item.detail === "royalty_deductions" ? "15l" : "15o";
-  }
   if (item.type === "other_deduction" && item.detail === "section_59e_expenditures") return "15m";
   return LOSS_LINES[item.type];
 }
@@ -155,17 +166,41 @@ const PROPERTY_DISTRIBUTION = "other_property";
 const distributionsOf = (entity: PassThroughEntity) => entity.propertyDistributions ?? [];
 
 /*
+ * Business interest expense already deducted in another box (box 20 code N),
+ * which the worksheet adds on line 4n and takes off again on line 15q, "a
+ * separate loss class" (::line-14::b02, ::b03).
+ *
+ * DECISION (2026-12-23, by the author, passThrough-3): box 20 calls the amount
+ * "for information only and was already included as a deduction on another line
+ * of your Schedule K-1" (irs-1065k1-inst-2025::sec::box-20-other-information::b08);
+ * the worksheet makes it a loss class with its own share of a short basis. The
+ * engine leaves both lines out while the basis covers every loss, since they
+ * cancel, and the K-1 is a gap when it does not (partnerBasisGaps), or when
+ * Form 7217 prints line 7.
+ */
+const isBusinessInterest = (item: PassThroughItem) => item.detail === "business_interest_expense";
+
+/*
+ * Noncash gifts (box 20 code AH): the part of the gift up to the partnership's basis
+ * in the property "is limited to your outside basis", the rest is not
+ * (irs-1065k1-inst-2025::sec::part-xiii::b04). The worksheet takes the whole gift of
+ * box 13, which is right while the basis covers everything.
+ */
+const isNoncashGift = (item: PassThroughItem) => item.detail === "noncash_charitable_contributions";
+
+/*
  * Items whose effect on basis the worksheet here does not figure: business
- * interest expense (line 4n and line 15q, a loss class of its own,
- * ::line-14::b02), excess business interest expense (line 15n), a distribution
- * of property with no Form 7217 fact or a deemed one, and a box the table does not know.
+ * interest expense next to a Form 7217 (its line 4 is the worksheet's line 7,
+ * with line 4n in it), excess business interest expense (line 15n), a
+ * distribution of property with no Form 7217 fact or a deemed one, and a box
+ * the table does not know.
  */
 function unknownEffect(entity: PassThroughEntity, item: PassThroughItem): boolean {
   if (item.type === "distribution" && item.detail === PROPERTY_DISTRIBUTION) {
     return distributionsOf(entity).length === 0;
   }
   if (item.type === "distribution") return item.detail !== CASH_DISTRIBUTION;
-  if (item.type === "other_information") return item.detail === "business_interest_expense";
+  if (isBusinessInterest(item)) return distributionsOf(entity).length > 0;
   if (item.type === "excess_business_interest_expense") return true;
   return roleOf(item.type) === "unknown";
 }
@@ -228,10 +263,7 @@ function liabilitiesOf(entity: PassThroughEntity): { start: number; end: number 
 function increaseLines(items: PassThroughItem[]): Partial<Record<PartnerIncreaseLine, number>> {
   const byLine = new Map<PartnerIncreaseLine, number[]>();
   for (const item of items) {
-    const line =
-      item.type === "other_information" && item.detail === "dividend_equivalents"
-        ? "4f"
-        : INCREASE_LINES[item.type];
+    const line = item.detail === "dividend_equivalents" ? "4f" : INCREASE_LINES[item.type];
     if (line === undefined || (item.amount ?? 0) <= 0) continue;
     byLine.set(line, [...(byLine.get(line) ?? []), item.amount ?? 0]);
   }
@@ -381,8 +413,37 @@ function propertyBasisTaken(entity: PassThroughEntity, forms: Form7217Figures[])
   return sum(...bases);
 }
 
+/* The interest was sold, or the partnership closed: the gain or loss is what came in less the basis. */
+export const interestEnded = ({ k1, holding }: PassThroughEntity) =>
+  holding?.disposedOfEntirely === true ||
+  (isPartnerK1(k1) && k1.finalK1 === true && holding?.disposedOfEntirely === false);
+
+/*
+ * The worksheet from a basis of 0 at the start, when the owner has not stated theirs
+ * and this year's income alone covers every loss, deduction and distribution: "Basis
+ * can't be less than zero" (irs-1065k1-inst-2025::sec::line-1::b01), so the true
+ * number changes no line. Undefined when it could: also for an interest that ended
+ * this year, or property distributed, whose gain or basis reads the number itself.
+ */
+export function basisFromZero(entity: PassThroughEntity): PartnerBasisOutcome | undefined {
+  const { holding } = entity;
+  if (holding?.partnershipBasisAtStart !== undefined || interestEnded(entity)) return undefined;
+  if (distributionsOf(entity).length > 0) return undefined;
+  const atZero = { ...entity, holding: { ...holding, partnershipBasisAtStart: 0 } };
+  const outcome = worksheet(atZero);
+  if (outcome.kind !== "figured") return undefined;
+  const { figures } = outcome;
+  const covers =
+    figures.rows.every((row) => row.carriedOut === 0) &&
+    partnerBasisGaps(atZero, figures).length === 0;
+  return covers ? outcome : undefined;
+}
+
 /* The worksheet for one partnership K-1: every line, or why it waits or cannot be figured. */
-export function figurePartnerBasis(entity: PassThroughEntity): PartnerBasisOutcome {
+export const figurePartnerBasis = (entity: PassThroughEntity): PartnerBasisOutcome =>
+  basisFromZero(entity) ?? worksheet(entity);
+
+function worksheet(entity: PassThroughEntity): PartnerBasisOutcome {
   const inputs = worksheetInputs(entity);
   if (inputs.kind !== "inputs") return inputs;
   const distributions = partnerDistributions(entity);
@@ -447,6 +508,16 @@ export function partnerBasisGaps(
     );
   }
   const heldBack = rows.some((row) => row.carriedOut > 0);
+  if (heldBack && entity.items.some(isNoncashGift)) {
+    gaps.push(
+      `${title}: the partner's basis does not cover every deduction, and a noncash gift (box 20 code AH) counts against it only by the partnership's basis in the property (section 704(d)(3)), which is not modeled.`,
+    );
+  }
+  if (heldBack && entity.items.some(isBusinessInterest)) {
+    gaps.push(
+      `${title}: the partner's basis does not cover every loss, and business interest expense (box 20 code N) is then a loss class of its own (the Partner's Basis Worksheet line 15q), which is not modeled.`,
+    );
+  }
   const liquidated = endsInLiquidation(entity);
   if (heldBack && (entity.holding?.disposedOfEntirely === true || liquidated)) {
     gaps.push(

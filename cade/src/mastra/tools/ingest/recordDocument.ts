@@ -68,6 +68,8 @@ export interface IngestedDocument {
   ifAnother: string;
   corrects?: boolean;
   anotherForm?: boolean;
+  /* Throws when a rule of this form alone keeps it out: a K-1 of an entity that is on file. */
+  refuse?: () => Promise<void>;
   /* Facts that go in only with the document, over what they held: the identity facts of a W-2. */
   alongside?: () => FactInput[] | Promise<FactInput[]>;
   /*
@@ -198,9 +200,9 @@ function planFor(
  * printed" (interest.oid_as_printed) stands, because each bond then has a
  * question of its own.
  */
-async function answersTakenBack(
+export async function answersTakenBack(
   ctx: IngestCtx,
-  { name, answersAbout }: IngestedDocument,
+  { name, answersAbout }: Pick<IngestedDocument, "name" | "answersAbout">,
   changed: FactInput[],
   recorded: TaxFactRow[],
 ): Promise<FactInput[]> {
@@ -242,6 +244,7 @@ export async function recordDocument(
         await throwIfOnFile(ctx, document, form, repeated);
       }
     }
+    await document.refuse?.();
     const { changed, note } = planFor(document, recorded);
     const given = (await document.alongside?.()) ?? [];
     const alongside = changed.length === 0 ? await stillHeld(ctx, given) : given;

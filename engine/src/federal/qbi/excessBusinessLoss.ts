@@ -35,6 +35,10 @@ export const EXCESS_BUSINESS_LOSS_QBI_GAP =
 
 const LINE_16 = "form-461.0.line.16_excess_business_loss";
 
+/* One K-1 with several trades is one business on Form 461. */
+export const SEVERAL_TRADES_461_GAP =
+  "Form 461 line 16 shows an excess business loss, and the K-1 with the loss has several trades or businesses on its section 199A statement: the K-1 does not say whose loss it holds back.";
+
 /* The one business the excess belongs to, and the part of its loss that is allowed. */
 interface AllowedPart {
   factKey: string;
@@ -84,6 +88,9 @@ function excessBusinessLossEffect(
   const line16 = numberOrBlank(form[LINE_16]);
   if (line16 === undefined) return "waiting";
   if (line16 >= 0) return undefined;
+  if (losers.some((loser) => loser.statementRow !== undefined)) {
+    return unsupported(SEVERAL_TRADES_461_GAP);
+  }
   return (
     oneLosingBusiness(form, info, losers, 0 - line16) ?? unsupported(EXCESS_BUSINESS_LOSS_QBI_GAP)
   );

@@ -21,7 +21,7 @@ import { giftDeduction, giftsOfTheYear, noncashGiftsTotal } from "../8283/lines.
 import { giftTermsOf } from "../8283/reductions.js";
 import { form8283Answers } from "../8283/substantiation.js";
 import { mortgageCreditReduction, type MortgageCreditReduction } from "../8396/resolveInfo.js";
-import { receivedOnReturn } from "../passThrough/receipts.js";
+import { receivedAt, receivedOnReturn, routedOnReturn } from "../passThrough/receipts.js";
 import { spousePropertiesOnReturn } from "../rentals/passive.js";
 import { saleDocuments } from "../schedule-d/saleDocuments.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
@@ -29,6 +29,7 @@ import { giftLimitAnswers, giftLimitInputs } from "./giftCategories.js";
 import { deductiblePart, homeMortgageLimit, type MortgageLimit } from "./homeMortgageLimit.js";
 import { line8Answers, line8bAnswers } from "./line8Inputs.js";
 import { stateIncomeTaxAnswers, stateLocalIncomeTaxPaid } from "./stateIncomeTax.js";
+import { trustDeductions } from "./trustDeductions.js";
 
 /* The real estate tax the taxpayer paid in 2025, before a buyer's part that Form 1099-S box 6 shows. */
 export const REAL_ESTATE_TAX = "state_local_tax.real_estate";
@@ -251,6 +252,7 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
   const credited = lessMortgageCredit(deductiblePart(interestForm1098, mortgage.share), credit);
   const limitWaits = mortgage.share === undefined;
   const taxes = realEstateTaxes(inputs);
+  const routed = routedOnReturn(inputs);
   return {
     mustFile: { "schedule-a": resolution },
     /* The increased standard deduction prints no itemized line, so it asks none of their answers. */
@@ -266,6 +268,10 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
     generalSalesTaxPaid: num(inputs, GENERAL_SALES_TAX),
     realEstateTaxes: taxes.amount,
     personalPropertyTaxes: num(inputs, "state_local_tax.personal_property"),
+    trustDeductions: trustDeductions(
+      receivedAt(routed, "schedule_a_line_16"),
+      receivedAt(routed, "schedule_a_excess_deductions"),
+    ),
     mortgageInterestForm1098: credited.interest,
     mortgageLimitShare: mortgage.share,
     /* A stated interest whose deductible part waits for the limit's answers or the credit. */

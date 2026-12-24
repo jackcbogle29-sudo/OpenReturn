@@ -4,21 +4,15 @@ Each question has its source and the default the code uses now.
 
 1. **Trust K-1 codes the instructions do not describe.** The beneficiary's
    instructions say the codes "are identified on page 2 of Schedule K-1"
-   (irs-1041k1-inst-2025::sec::part-iii-beneficiary-s-share-of-current-year::b01),
-   and that page is not in the corpus. Box 13 codes F, G, I, K, M, N, P, Q and
-   box 14 codes A, B, E, G have no text. Default: they map to `not_modeled`,
-   with one exception: box 14 code B is foreign taxes, routed to Schedule 3
-   line 1 (a Form 1116 source, item 22). No block names the letter; that a K-1
-   (Form 1041) reports foreign taxes is in
-   irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b02
-   and irs-pub-514-2025::sec::you-must-have-paid-or-accrued-the::b03.
-   Code A (tax-exempt interest, Form 1040 line 2a) stays `not_modeled`, so a
-   K-1 with it is a gap on line 41. The blank K-1 (Form 1041) is not in
-   `sources/`; adding it and its page 2 to the corpus would settle both.
-2. **Trust box 9 codes.** The instructions name depreciation, depletion and
-   amortization (irs-1041k1-inst-2025::sec::box-9-directly-apportioned-deductions::b01)
-   but not which code is which. Default: codes A, B and C are
-   `directly_apportioned_deduction` with no detail.
+   (irs-1041k1-inst-2025::sec::part-iii-beneficiary-s-share-of-current-year::b01).
+   That page names every code and its line, among them box 13 codes F, G, I,
+   K, M, N, P and Q and box 14 codes A, B, E and G, which no instruction text
+   describes. It was read on irs.gov on 2026-12-23 (Schedule K-1 (Form 1041)
+   2025, page 2), and `trustBoxes.ts` names the rows that rest on it. The
+   page is not in the corpus yet: once it is, each of those rows gets its
+   block id.
+2. **Trust box 9 codes.** Answered by page 2 (item 1): code A is depreciation,
+   B depletion, C amortization. The items still have no route.
 3. **A final K-1.** "If the 'Final K-1' box ... is checked, this is the final
    return for the beneficiary" (irs-1041k1-inst-2025::sec::specific-instructions::b01);
    for a shareholder it means the stock was sold or the corporation ended,
@@ -86,9 +80,13 @@ Each question has its source and the default the code uses now.
 10. **Schedule K-3.** A checked box 14 (S corporation) or box 16 (partnership)
     means international items on another schedule
     (irs-1120sk1-inst-2025::sec::box-14-international-transactions::b01).
-    Default: the K-1 is unsupported. A partnership's box 21 foreign taxes go to
-    Schedule 3 line 1, which is the gap that names them, as an S corporation's
-    box 16 code F (item 22).
+    Default: the K-1 waits until somebody has read the schedule (item 45), its
+    income too, since the schedule can hold inclusions and previously taxed
+    distributions. With the box not checked nothing waits, unless the K-1 has a
+    foreign tax (box 21, or an S corporation's box 16 code F): then Schedule 3
+    line 1 waits, because the owner gets the schedule only by asking for it
+    (irs-1065k1-inst-2025::sec::box-16-international-transactions::b01). An
+    owner who wants no credit has no answer that says so.
 11. **A beneficiary's basis and at-risk.** The basis limits in the corpus are
     for shareholders and partners (irs-1120sk1-inst-2025::sec::basis-limitations::b01,
     irs-1065k1-inst-2025::sec::basis-limitations). Default: the basis stage
@@ -138,10 +136,9 @@ Each question has its source and the default the code uses now.
     (irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01;
     irs-8582cr-inst-2025::sec::material-participation::b06). Default: column
     (d), passive income, which keeps it in net investment income (Form 8960
-    line 4a, no line 4b adjustment). While Form 8582 files, Part III is
-    unsupported: Form 8582 takes a partnership K-1's passive income (item
-    32 to 35) but not a trust K-1's, since the beneficiary rules are not
-    issued. Form
+    line 4a, no line 4b adjustment). Form 8582 takes a partnership K-1's
+    passive income (items 32 to 35) but not a trust K-1's, so that income frees
+    no passive loss (decision passThrough-8). Form
     8960's filing test counts the same income: every rental item, a trust's
     business income, and the business income of a K-1 whose owner did not
     materially participate (irs-8960-inst-2025::sec::passive-activity::b01).
@@ -187,21 +184,50 @@ Each question has its source and the default the code uses now.
     trust are not modeled. Part II column (l) prints "1099 taxes": the K-1
     reports the tax in U.S. dollars, a "similar statement"
     (irs-1116-inst-2025::sec::part-ii-foreign-taxes-paid-or::b04). An S
-    corporation's box 16 code F makes Schedule 3 line 1 a gap that names it.
-    A taxpayer may also deduct foreign taxes on Schedule A instead; no
-    decision records that.
+    corporation's and a partnership's are the rows of Schedule K-3
+    (`1116/k3Sources.ts`; federal/1116/QUESTIONS.md item 19). A taxpayer may
+    also deduct foreign taxes on Schedule A instead; no decision records that.
 23. **Box 14 code H and MAGI.** A positive code H increases MAGI
     (irs-8960-inst-2025::sec::line-13-modified-adjusted-gross-income-magi::b03).
     Default: Form 8960's must-file bound adds a positive code H; lines 7 and 13
     are unsupported when code H is not 0, and line 15 waits on line 13, so line
     17 never shows a tax it did not figure.
-24. **Items with no line.** Only the gross receipts for section 448(c) (S
-    corporation box 17 code AC, partnership box 20 code AG) route to
-    `no_line`: they help figure Form 8990
-    (irs-1120sk1-inst-2025::sec::box-17-other-information::b16). Excess taxable
-    income and excess business interest income (codes AA, AB; AE, AF) go on
-    Form 8990 "if you are required to file" it (::b15,
-    irs-1065k1-inst-2025::sec::part-xiii::b02), so they stay unrouted.
+24. **Items with no line.** Two types route to `no_line`, with an amount or
+    printed "STMT". The gross receipts for section 448(c) (S corporation box 17
+    code AC, partnership box 20 code AG) help figure Form 8990
+    (irs-1120sk1-inst-2025::sec::box-17-other-information::b16). The other,
+    `information_only`, is what an individual enters nowhere. After
+    irs-1065k1-inst-2025::sec:: the text of each is:
+    - box 6c, dividend equivalents "aren't reported on Form 1040"
+      (box-6c-dividend-equivalents::b01);
+    - code N, business interest expense, "for information only"
+      (box-20-other-information::b08; item 29 has the exception);
+    - code U, what is left of a section 743(b) adjustment (::b12): its effect on
+      income is box 11 code F or box 13 code V, each a gap;
+    - code V, for "a partner that's a tax-exempt organization" (::b13);
+    - code X, payment obligations that are part of item K1 (::b14);
+    - code AA, "included elsewhere in other income or deduction items" (::b20);
+    - code AJ, and S corporation box 17 code AJ, the gross amounts behind the
+      K-1's boxes, for Form 461 (part-xiii::b05): the engine figures Form 461
+      from the return's lines (item 12) and does not check them against it;
+    - code AH, noncash gifts, which are in box 13 too: it matters only when the
+      basis is short, and the K-1 is then a gap (part-xiii::b04);
+    - code AL, remedial items "taken into account to determine box 1"
+      (part-xiii::b06). A U.S. transferor of property to the partnership also
+      reports the gain of an acceleration event "on its own federal income tax
+      return", which nothing here asks for;
+    - code AM, section 1061 (part-xiii::b07), when the owner did not get the
+      interest for services or it has no long-term gain; else a gap;
+    - code AN, for the income averaging of Schedule J, an election that only
+      lowers the tax (part-xiii::b07);
+    - code AW, and S corporation box 17 code AW, a transaction that Form 8886
+      discloses (part-xiii::b09, ::b10): no line changes, and whether the owner
+      must file the form is "determined by you and the partnership";
+    - codes AO, AX and AY, for a partner that is a publicly traded
+      partnership, a corporation or a foreign person (part-xiii::b07, ::b10, ::b11).
+    Code AR is not one of them. It gives "an IRA partner's unique EIN"
+    (part-xiii::b09): the partner is the IRA and the income is not its owner's,
+    so the K-1 is a gap that says to take it off the return.
 25. **Splitting an allowed amount between this year's item and a carried one.**
     Form 7203 Part III prorates each line's columns (a) plus (b) together
     (irs-7203-inst-2025::sec::part-iii::b01, ::b02). The routes need the two
@@ -244,7 +270,9 @@ Each question has its source and the default the code uses now.
     depletion (lines 6 and 13): no fact holds them. A K-1 that gives item K1
     at one end of the year only waits on the K-1 fact; neither end means no
     share of liabilities. Business interest expense (box 20 code N, line 4n and
-    line 15q), excess business interest expense (box 13 code K), a
+    line 15q) is left out while the basis covers every loss, and is a gap when
+    it does not or when a Form 7217 prints line 7 (decision passThrough-3).
+    Excess business interest expense (box 13 code K), a
     distribution other than cash (box 19 codes B to G), a distribution above
     basis (line 11b), nondeductible expenses above basis (line 12 column E)
     and a loss held back in the year the interest is sold are each a gap that
@@ -262,9 +290,9 @@ Each question has its source and the default the code uses now.
     K-1 items on Schedule E Part II columns (i) and (k) (nonpassive ordinary
     business income or loss, a "PYA" row included) of an owner who materially
     participated are a section 162 business that does not trade, so line 4b
-    takes them out: income negative, a loss positive. No fact marks a trading
-    entity; one would need its own answer. A partnership's self-employment
-    income (::special-rule-for-self-employed::b01) has no route yet. The
+    takes them out: income negative, a loss positive. The holding's
+    `tradesFinancialInstruments` marks a trading entity: its business income
+    stays in, and by itself files Form 8960 (item 47). The
     corpus has no rule on working capital for line 4b. Passive K-1 income (a
     trust's Part III column (d), a partnership's column (h)) stays in NII, and
     so does a partnership's rental, which is passive for every partner but a
@@ -276,8 +304,19 @@ Each question has its source and the default the code uses now.
     them in. The Form 8960 instructions in the corpus do not name guaranteed
     payments; line 4b removes income "taken into account in determining
     self-employment income" (irs-8960-inst-2025::sec::line-4b-adjustment-for-net-income-or-loss::b01),
-    which may cover box 4a but not box 4b. Default: a K-1 with guaranteed
-    payments makes line 4b a gap that names it.
+    which covers box 4a when the K-1 has self-employment earnings (box 14 code
+    A): a partner's amounts "should include the amount of net earnings from
+    self-employment reported on your Schedule K-1 (Form 1065)"
+    (::special-rule-for-self-employed::b01; cfr-26-2025::sec::s1.1411-9::a).
+    Default (`byEarnings` in `8960/lines.ts`): line 4b takes box 4a out then.
+    The same rule takes out box 1 of a partner who does not materially
+    participate (a general partner, some LLC members) when box 14 code A less
+    box 4a covers all of it: the K-1 prints one amount and does not say what is
+    in it. Box 4b stays in net investment income unless code A covers it too
+    (decision 8960-2). A box 1 that code A covers only in part, or a loss next
+    to such earnings, a box 4c total above boxes 4a and 4b, and box 4a with no
+    box 14 code A above 0 make line 4b a gap that names the K-1. Each of them
+    files Form 8960 above the threshold, with no other investment income too.
 32. **An entire disposition: which column.** With an overall loss the
     activity is not entered on Form 8582 and every loss is allowed
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
@@ -299,35 +338,53 @@ Each question has its source and the default the code uses now.
     allocable deduction" (irs-8960-inst-2025::sec::disposition-of-entire-interest::b01).
     Form 8582 line 6 still counts them (::b02 of the Form 8582 block above).
     The overall gain or loss needs the gain on the
-    sale, which no K-1 prints: the holding's `gainOnDisposition`. The engine
-    does not check it against the Form 8949 row, which is a trade fact with
-    the box F decision (no 1099-B reports a private sale). How Cade records a
-    sale with no 1099-B is open. A disposition with an overall gain is a Part
-    V row with the gain in column (a) (::b02, Example 1).
+    sale, which no K-1 prints: the holding's `gainOnDisposition`. The Form 8949
+    row, a trade fact (box C or F when no 1099-B reports the sale), puts that
+    gain on the return, so the K-1 waits on the holding until
+    `dispositionSaleKeys` names recorded sales whose column (h) adds up to it
+    (`openFacts.ts`). An interest bought at different times has a row for each
+    part. A gain of 0 needs no row. An S corporation shareholder who disposed
+    of all of the stock is asked the same, unless it went to a spouse. The gain
+    on a sale of part of the stock (`partialDisposal`) is not asked, so nothing
+    waits when its row is missing. How Cade records a sale with no 1099-B is
+    open. A disposition with an overall gain is a Part V row with the gain in
+    column (a) (::b02, Example 1).
 33. **The special allowance next to a K-1 loss.** Form 8582 line 9 needs
     modified AGI (line 6), which the limit stage, run from the facts, does
-    not have. Default: when the return's Part IV rentals have a loss (line 1d)
-    and line 3 is a loss, a K-1 with an overall passive loss is unsupported;
-    a K-1 with passive income is allowed as usual. Form 8582 itself still
-    figures line 9 for the rentals.
+    not have. Default: when Part IV has a loss (line 1d) and line 3 is a loss,
+    the stage reads the least that line 6 can be (`8582/magiFloor.ts`: the W-2
+    wages less every loss, deduction and adjustment on file, no other income).
+    At $150,000 or more ($75,000 on a separate return) "there is no special
+    allowance" (irs-1065k1-inst-2025::sec::passive-activity-limitations::b17),
+    and the losses are limited; below, or with a fact that can take wages out
+    of income by an amount it does not state (the foreign earned income
+    exclusion, a territory, community property), a losing K-1 is unsupported.
+    A K-1 with passive income is allowed as usual, and Form 8582 figures line
+    9 for the return's own rentals at any income. Dollars: no; it is a gap.
 34. **K-1 rental real estate and active participation.** A limited partner
     cannot actively participate
     (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16), so the
-    rental is a Part V row. Default: any other partner is asked
-    (`activelyParticipated`); a yes is unsupported (Part IV and the special
-    allowance for a K-1, item 33); a no is Part V. The box 2 exception that
+    rental is a Part V row. Default: any other partner, and a shareholder, is
+    asked (`activelyParticipated`); a yes is Part IV, a no Part V. A carried
+    loss next to a yes asks whether the owner also took part in the year it
+    arose (`activelyParticipatedWhenLossArose`;
+    irs-8582-inst-2025::sec::part-iv-2::b01). The box 2 exception that
     skips Form 8582 (::box-2-net-rental-real-estate-income-loss::b01, item 1)
     needs active participation, so it never applies here.
-35. **What one K-1 activity is.** Each partnership K-1 is one passive
-    activity unless box 23 is checked
-    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b04). A trade or
-    business and a rental are separate activities, and so are rental real
-    estate and other rentals. Default: box 23 checked, or passive items of two
-    kinds on one K-1, is unsupported. A publicly traded partnership is figured
-    apart from Form 8582 (::b10): unsupported. Only box 1, 2 and 3 items can be
-    in the activity; another passive item (box 10, 11, 12 or 13) is
-    unsupported. A carried passive loss with no passive item this year (a
-    former passive activity, or one whose kind is not known) is unsupported.
+35. **What one K-1 activity is.** A trade or business, rental real estate and
+    another rental are separate activities
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b04). Default:
+    boxes 1, 2 and 3 are one activity each, with its own Form 8582 row; a K-1
+    with box 23 (box 19 of an S corporation) checked has more of one kind and
+    is unsupported. The holding has one answer for participation, active
+    participation and the source of net income: a source next to two activities
+    with net income is a gap, and so is a gain or loss on the sale of an
+    interest with two, which belongs in part to each
+    (cfr-26-2025::sec::s1.469-2t::e-3-ii-A). A publicly traded partnership is figured
+    apart from Form 8582 (::b10, item 58). Only box 1, 2 and 3 items and a
+    section 1231 gain (item 60) can be in the activity; another passive item (a
+    box 10 loss, box 11, 12 or 13) is unsupported. A carried passive loss of a business the owner now works in (a
+    former passive activity) is unsupported.
 36. **A basis loss and the passive limit.** The limits apply in order
     (irs-1040se-inst-2025::sec::special-rules-that-limit-losses::b02: "After
     applying the basis rules, the loss ... may be further reduced by the
@@ -351,19 +408,13 @@ Each question has its source and the default the code uses now.
     (i), every K-1's nonpassive amount, and the losses an entire disposition
     releases (column (g), both rows; `releasedLosses` in `8582/magi.ts`)
     (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b02).
-    A trust's Part III column (f) income is still not added. These K-1 parts
-    of line 6 stay in the code but are not reached: with a K-1, a line 6 that
-    is used is a gap (item 43).
-39. **Partnership items with no route.** Box 6c dividend equivalents are not
-    reported on Form 1040 (irs-1065k1-inst-2025::sec::box-6c-dividend-equivalents::b01)
-    but share a type with other box 20 information, so they stay unrouted.
-    Box 7 royalties go on Schedule E line 4 (::box-7-royalties::b01), a Part I
-    column the engine fills from rental facts only. Box 14 goes on Schedule SE
-    (irs-1040se-inst-2025::sec::domestic-partnerships::b02), which reads
-    Schedule C only today. Box 20 codes A and B are Form 4952 amounts. Boxes
-    10, 11 (other than code A), 12, 15, 17 and the rest of box 20 stay
-    unrouted, each a named gap on Schedule E line 41, as the business-tax
-    depth rule asks.
+    A trust's Part III income counts, both columns, and the gain on an interest
+    sold at an overall gain does not (item 43).
+39. **K-1 items with no route.** A partnership's box 12 goes on Form 4562. Box 11
+    codes D, F, I to K, M to Q and S, box 13 codes J and M to AD and the
+    rest of box 20 stay unrouted: each is a named gap on Schedule E line 41, as
+    the business-tax depth rule asks. An S corporation's box 11 and the
+    rest of 10, 12 and 17 are the same.
 40. **Line 28 rows for separately stated items.** The K-1's ordinary income or
     loss goes on one line; "each related item ... (including items of income
     or loss stated separately on Schedule K-1)" goes "on a separate line
@@ -371,18 +422,24 @@ Each question has its source and the default the code uses now.
     (irs-1040se-inst-2025::sec::line-28::b01). Default: a partnership K-1's
     first line takes the first kind it has of box 1, box 2, box 3 and boxes 4a
     to 4c; each other kind is a line of its own named "<entity>, rental real
-    estate", "<entity>, other rental" or "<entity>, guaranteed payments"; the
-    PYA row comes last. Columns (e) and (f) are on the first line only. Each
-    line counts toward the four rows, and more than four make Part II
-    unsupported, as before. The wording of the description is ours: the block
-    gives only "depletion" as an example. Form 8582's second column names the
-    row of the K-1's passive activity, "Sch E, line 28A"
-    (irs-8582-inst-2025::sec::part-vi::b01).
+    estate", "<entity>, other rental" or "<entity>, guaranteed payments". A
+    statement's trading or business amount and a trading fund's investment
+    interest are "<entity>, trading gain or loss", "<entity>, other business
+    items" and "<entity>, investment interest". The PYA row comes last. Columns (e) and (f) are on the first line only. A
+    sheet of page 2 prints four lines; more go on "a continuation sheet using
+    the same format" with the totals on the first
+    (irs-1040se-inst-2025::sec::parts-ii-and-iii::b01), so a K-1's lines can
+    run from one sheet to the next. The wording of the description is ours:
+    the block gives only "depletion" as an example. Form 8582's second column
+    names the row of the K-1's passive activity, "Sch E, line 28A"
+    (irs-8582-inst-2025::sec::part-vi::b01); each sheet has a row A, so a row
+    on a later one adds its number ("Sch E, line 28A, sheet 2"), our wording.
+    A K-1 with nothing for Schedule E has no line (decision schedule-e-4).
 41. **Passive K-1s Form 8582 cannot take.** Part I combines every passive
-    activity (irs-8582-inst-2025::sec::specific-instructions::b01). A passive
-    or unanswered S corporation K-1, a beneficiary's boxes 6 to 8 (passive in
-    Part III column (d), item 16), and a partnership K-1 the limits stop with a
-    possibly passive item have no Part V row. Default (`form8582Rows.ts`): such
+    activity (irs-8582-inst-2025::sec::specific-instructions::b01). A
+    beneficiary's loss in boxes 6 to 8 (income there is off the form, decision
+    passThrough-8), and a partnership or S corporation K-1 the limits stop, or that waits, with a
+    possibly passive item have no row. Default (`form8582Rows.ts`): such
     a K-1 makes every Form 8582 line past the header a gap that names it, and
     a losing partnership activity next to it unsupported; while its answer is
     missing, Part V and those activities wait on it. With a passive loss or a
@@ -394,20 +451,15 @@ Each question has its source and the default the code uses now.
     the worksheet runs whenever item K1 shows a decrease at both ends, so a
     gain above basis is the named gap of item 29; a K-1 with neither end, or
     one end only, and no loss or distribution, passes without it.
-43. **Rebuild Form 8582 line 6 for a return with a K-1.** Line 6 is modified
-    AGI: AGI figured without the listed items
+43. **Form 8582 line 6 for a return with a K-1 (done 2026-12-23).** Line 6 is
+    modified AGI: AGI figured without the listed items
     (irs-8582-inst-2025::sec::line-6::b01; irs-pub-925-2025::sec::rental-activities::b09,
-    ::b10). `magi.ts` builds it from AGI's parts instead, which does not yet
-    count every K-1 amount. Default for now (`8582/magiGap.ts`): when Part II
-    is used (a Part IV rental real estate loss with active participation, and
-    a loss on line 3) and the return has any Schedule K-1, line 6, lines 7 to
-    9 and 11, Parts VI to VIII, and Schedule E lines 22, 25, 26 and 41 are a
-    gap. A return with no K-1, or with no Part IV loss, is unchanged. The
-    rebuild: figure line 6 from AGI less the listed exclusions, with three
-    target cases: a trust's box 5 income (Part III column (f)) counts; the gain
-    on a K-1 interest sold at an overall gain (a passive gain on Form 8582)
-    does not count; a sold K-1's nonpassive amounts count once
-    (`tests/integration/form8582K1Magi.test.ts` keeps the hand figures).
+    ::b10). `magi.ts` builds it from AGI's parts, with each K-1 amount that is
+    not passive income on Form 8582: a trust's income (Part III line 37) counts; a sold
+    K-1's nonpassive amounts count once; the gain on a K-1 interest sold at an
+    overall gain is passive income on Form 8582, so line 6 takes Form 1040 line
+    7a without it, figured again from Schedule D line 16. Own reading: Form
+    4952 and the other lines that read line 7a keep the gain.
 44. **Passive net income recharacterized as nonpassive (2026-12-02, law audit
     8582-F1).** "Certain income from passive activities must be
     recharacterized and excluded from passive activity income ... (either
@@ -415,8 +467,8 @@ Each question has its source and the default the code uses now.
     (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01); "If
     the result is net income, don't enter any of the income or losses from the
     activity or property on Form 8582" (irs-pub-925-2025::sec::disclosure-requirement::b05).
-    Done (`recharacterization.ts`): a partnership K-1 whose passive activity
-    has net income after its carried passive loss asks the holding's
+    Done (`recharacterization.ts`): a partnership or S corporation K-1 whose
+    passive activity has net income after its carried passive loss asks the holding's
     `netIncomeSource`. A rental rented to the owner's own business, a rental
     of mostly nondepreciable property or one incidental to a development, and
     a significant participation business make the net income nonpassive: off
@@ -438,3 +490,176 @@ Each question has its source and the default the code uses now.
     more income as nonpassive than the worksheets: fewer passive losses are
     freed. Licensing of intangible property applies to royalties, which a
     partnership K-1 does not route (box 7). Dollars: yes, in those rare cases.
+45. **Schedule K-3: what the fact holds.** Neither Schedule K-3 nor its partner
+    instructions are in the corpus; the Form 1116 instructions describe the
+    parts they read (irs-1116-inst-2025::sec::explanation-of-certain-line-items-on-schedule-k-3::b01
+    to ::b12). The line numbers of interest and dividends (Part II Section 1
+    lines 6 to 8) and the list of parts were read on irs.gov on 2026-12-23
+    from Schedule K-3 (Form 1065) 2025 and its partner instructions. Default
+    (`K1ScheduleK3` in `facts/kinds/scheduleK1.ts`): one row for each country
+    with its income and its tax, because the schedule prints the tax by country
+    and not by kind of income; the deductions once for the schedule, because it
+    does not print them by country. Base erosion (section 59A), section 250,
+    section 960 and the foreign partner parts are for corporations and foreign
+    partners, so an amount there is not one of `otherParts`. Section 1 line 24
+    column (g) is `totalGrossIncome`. The engine cannot check that a row is
+    passive income: columns (b), (d) and (e) are, only for a limited partner
+    with less than 10% who does not hold the interest in the ordinary course of
+    an active business (26 CFR 1.904-4(n)(1)(ii)), and never for an S
+    corporation's shareholder, so what the rows hold is the reader's answer. To
+    do: add the two documents to the corpus and cite them; `otherParts` is one
+    answer, so a foreign capital gain, which changes only the credit, also holds
+    the K-1's income.
+46. **A carried passive loss with two activities on one K-1.** The business
+    (box 1), the rental real estate (box 2) and the other rental (box 3) are
+    separate passive activities (item 35), and `carriedLosses.passive` is one
+    amount. Default: the owner splits it by item in
+    `carriedLosses.passiveByItem`, with the names of the carried basis losses;
+    the parts add up to `passive`, which stays the total that every bound reads.
+    A K-1 with one passive activity needs no split; one with no amount in boxes
+    1 to 3 this year does, since nothing shows whose loss it is.
+47. **A fund that trades for its own account.** Its business is not passive for
+    any partner or shareholder: "treat such amounts as nonpassive"
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b18, item 3;
+    irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03, item 4;
+    cfr-26-2025::sec::s1.469-1t::e-6-i), and it is net investment income for
+    every one (usc-26-2025::sec::s1411::c-2, (B)). No K-1 box says that an
+    entity is one: the holding's `tradesFinancialInstruments` does, from the
+    statement or the fund's letter. Default: absent means no. A carried passive
+    loss of such a K-1 contradicts the answer and stays a gap (item 35).
+48. **A box printed "STMT".** The entity enters it "for those informational
+    items that can't be reported as a single dollar amount"
+    (irs-1065k1-inst-2025::sec::part-iii::b04), and the K-1 fact has no amount
+    for it. Default (`openFacts.ts`): the K-1 waits on its own key when the
+    item's line reads an amount, and none of its other items reach their lines
+    until the owner gives the statement's total. It does not wait for a
+    section 199A statement (its own fields), an item with no line, a box 16
+    amount of an S corporation that moves only basis (asked through the Form
+    7203 answers), a general business credit or a section 163(j) amount (each
+    form's own gap), or a net investment income statement. An item with no
+    route stays a gap.
+49. **Box 14 code E of a trust K-1.** Page 2 of the K-1 (item 1) sends "Net
+    investment income" to "Form 4952, line 4a", and Form 4952 says "Also
+    include net investment income from an estate or a trust"
+    (irs-4952-form-2025::sec::part-ii-net-investment-income::b01). No text
+    says what the trustee puts in code E, or whether it repeats the interest,
+    dividends and other portfolio income of boxes 1, 2a and 5, which reach
+    line 4a on their own ("Include investment income reported to you on
+    Schedule K-1", same block). Default: code E is read as the total, so only
+    the part above those boxes is added, and a smaller code E takes nothing
+    off. A trustee may also put the trust's gains in code E, or its income from
+    boxes 6 to 8, and line 4a takes neither ("Don't include on line 4a any net
+    gain", ::b02): each of them above 0 comes off code E too (decision
+    passThrough-6). A trustee who prints only the income that is in no other box
+    makes line 4a too low by that income; the investment interest left over
+    carries to 2026. FTB 3526 line 4a follows the same rule with the federal amount:
+    the instructions for Schedule K-1 (541) name no line for it.
+50. **"ES payment claimed" (box 13 code A).** Schedule E's instructions: "enter
+    'ES payment claimed' and the amount on the dotted line next to line 37"
+    (irs-1040se-inst-2025::sec::part-iii::b02). Not now: the PDF has no field
+    there, so the words do not print, and a K-1 with no Part III income files
+    no Schedule E. Form 1040 line 26 has the amount. No dollars; the taxpayer
+    can write the words on a paper return.
+51. **Excess deductions that are not taxes (box 11 code B).** Interest belongs
+    on Schedule A lines 8 and 9, and each deduction "remains subject to any
+    additional applicable limitation" (cfr-26-2025::sec::s1.642(h)-2::b-1).
+    Default: a gap on Schedule A lines 16 and 17, because the K-1 states
+    neither the mortgage behind the interest nor what the debt was for. An
+    expense that line 16 lists needs its type next to the line too. The
+    instructions also send a beneficiary to the state for miscellaneous
+    itemized deductions, which are not in code B
+    (irs-1041k1-inst-2025::sec::box-11-code-b-excess-deductions-on::b01); the
+    taxpayer states California's with the other Part II amounts.
+52. **A statement kind with no line.** The kind of a box 11 code A or ZZ, box
+    13 code L or ZZ, or box 20 code AK or ZZ amount decides its line
+    (`statementItems.ts`; the S corporation's codes the same way). Default: a
+    gap that names the item for a kind that no text gives a line for that box:
+    "other", a rental amount or a tax, an income kind in a deduction box
+    (except the entity's own trading or business expense) and the reverse, and
+    a loss of ordinary portfolio income, because Schedule 1 line 8z takes only
+    "taxable income" (irs-1040-inst-2025::sec::line-8z::b01).
+53. **Canceled debt from a K-1 (box 11 code E).** "Generally, this
+    cancellation of debt (COD) amount is included in your gross income
+    (Schedule 1 (Form 1040), line 8c)"
+    (irs-1065k1-inst-2025::sec::box-11-other-income-loss::b02), and the
+    exclusions of section 108 are "applied at the partner level"
+    (usc-26-2025::sec::s108::d-6). Default: the whole amount is on line 8c. A
+    return that files Form 982 has a gap there, because the engine does not
+    know whether its exclusion covers the partnership's debt too. A partner
+    without Form 982 is not asked about insolvency: with an exclusion the tax
+    would be lower, never higher.
+54. **Involuntary conversions (box 11 code B, S corporation box 10 code B).**
+    "The partnership will give you a statement that shows the amounts to be
+    reported in columns (b)(i), (b)(ii), and (c) of Form 4684 ... line 34"
+    (irs-1065k1-inst-2025::sec::box-11-other-income-loss::b01;
+    irs-1120sk1-inst-2025::sec::box-10-other-income-loss::b01). The K-1 fact has
+    one signed amount. Default: a net gain goes in column (c); a net loss is a
+    gap, because its column depends on what the property was. The S
+    corporation's text calls the amount "your net loss", but the box is "Other
+    income (loss)", so a positive amount is read as a gain, as in every box of
+    the K-1.
+55. **The passive rules for an amount on another form.** A canceled debt or a
+    Form 4797 ordinary gain of a passive business is passive activity income
+    (irs-8582-inst-2025::sec::passive-activity-income::b01, ::b04). Default: it
+    is on its own form in full; when the return has, or may have, a passive
+    loss that it could free, or the amount is a loss, the K-1 is a gap
+    (`otherFormIncome.ts`). An owner whose participation is not known is asked
+    only then. A publicly traded partnership's amount meets only its own losses
+    (item 58), and its part of the net gain is not on Form 4952 line 4a: line
+    4a is then lower, never higher.
+56. **Net investment income of those amounts.** Form 8960 line 4a takes
+    Schedule 1 line 5 and line 5a takes Form 4797's gain; Schedule 1 lines 8c
+    and 8z are on neither. Default (`8960/k1OtherFormIncome.ts`): portfolio
+    income on line 8z and a passive or trading business's canceled debt are on
+    line 7; a working owner's Form 4797 or Form 4684 gain comes out on line 5b;
+    next to a rental, whose share of the amount the K-1 does not state, a gap.
+57. **QBI of a fund that trades.** The statement's QBI (box 20 code Z) is used
+    as given (item 5); the owner's investment interest on Schedule E does not
+    lower it, because no text here says whether the fund already took it off.
+    "Trading or dealing in securities, partnership interests, commodities" is a
+    specified service business
+    (irs-8995-inst-2025::sec::determining-your-qualified-trades-or::b04), so the
+    amount counts only up to the income threshold and in part above it. Dollars:
+    at most a deduction too large by 20% of that interest.
+58. **A publicly traded partnership (PTP).** Its items are limited alone
+    (irs-1065k1-inst-2025::sec::passive-activity-limitations::b10 to ::b14).
+    Own readings:
+    - The net gain portion is "nonpassive income" on "the form or schedule you
+      normally use" (::b11), and the text does not say which form's income it
+      comes from when Schedule E and Schedule D both have some. Default: from
+      Schedule E first, up to its income. Dollars: none in AGI or in Form 8582
+      line 6; Form 4952 line 4a or line 4d can differ. A section 1231 gain (box 10)
+      frees the partnership's own losses the same way, and none of the net gain is
+      taken from it: line 4a is then lower, never higher. A section 1231 loss is in
+      the pool too; what is held back of it carries with its activity's loss, and
+      the holding has no place for its kind next year (`passiveByItem`).
+    - "To the left of the entry space, enter 'From PTP'" (::b11): Schedule E has
+      no field for it, so nothing prints. Dollars: no.
+    - No worksheet prints the loss carried to next year: Form 8582 is not filed
+      for a PTP, and "To allocate and keep a record of the unallowed losses, use
+      Form 8582, Parts VII, VIII, and IX" (::b13) is for the owner's records.
+      The passive stage has the amount. To do: show it to the owner.
+    - The owner is asked whether they materially participated, as for any
+      partnership: a holder of units does not, but no box says so.
+    - Box 20 code A next to a net gain: no text says whether the stated
+      investment income holds the net gain too. Default: it does (decision
+      passThrough-6), so Form 4952 line 4a adds only the part of code A above
+      the boxes and the net gain. The deduction can be too low, never too high.
+59. **K-1 royalties.** "Use a separate column (A, B, or C) for each royalty
+    property" (irs-1040se-inst-2025::sec::line-4::b01), and a K-1 prints one
+    total. Default: one column for each K-1. A carried basis loss of code I has
+    no line of its own on the holding (`otherDeductions` holds it), so next
+    year it is a gap, not a line 19 amount. Code T or code R missing on the K-1
+    of an entity with oil and gas income: nothing is asked, because code T is
+    where the K-1 gives it
+    (irs-1065k1-inst-2025::sec::box-20-other-information::b12).
+    Leaving out a deduction nobody reported makes income higher, not lower.
+60. **Which activity a section 1231 amount is from.** "If the partnership had net
+    section 1231 gain (loss) from more than one activity, it'll attach a
+    statement" (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01);
+    with one activity the K-1 says nothing more. Default: the K-1's only one of
+    boxes 1, 2 and 3 (`activityType.ts`). With two of them the K-1 fact is asked
+    for the box's `kind`. With none it is asked only of an owner whose business
+    is not passive (they work in it, or it trades for its owners' account) or who
+    is a real estate professional: for any other the amount is passive either way. A section 1231 loss carried from an earlier year has no kind on
+    the holding, so where the kind decides it is a gap.

@@ -25,6 +25,7 @@ import {
   makeEmployeeBusinessExpensesFactKey,
   makeForeignCorporationFactKey,
   makeInterestFactKey,
+  makePartnershipK1FactKey,
   makePficFundFactKey,
   makeRetirementDistributionFactKey,
   makeTrustK1FactKey,
@@ -35,6 +36,7 @@ import {
   type EmployeeBusinessExpensesFactValue,
   type ForeignCorporationFactValue,
   type InterestFactValue,
+  type PartnershipK1FactValue,
   type PficFundFactValue,
   type RefundDepositAccountFactValue,
   type RetirementDistributionFactValue,
@@ -190,6 +192,18 @@ describe("540-2ez-F3: unlisted interest, dividend, and Form 2106 wage sources", 
     const facts = factsWith({}, [added(K1_CATEGORY, makeTrustK1FactKey("family-trust"), k1)]);
     const { gap } = evaluate(facts);
     expect(gap("1.line.17_tax_from_2ez_table")).toMatch(/Not a Form 540 2EZ return/);
+  });
+
+  it("disqualifies when Schedule K-1 reports tax-exempt interest, which California may tax", () => {
+    const k1: PartnershipK1FactValue = {
+      form: "1065",
+      entityName: "Tolvane Bond Partners LP",
+      entityEin: "00-0004345",
+      boxes: [{ box: "18", code: "A", amount: 1200 }],
+    };
+    const facts = factsWith({}, [added(K1_CATEGORY, makePartnershipK1FactKey("bonds"), k1)]);
+    const { gap } = evaluate(facts);
+    expect(gap("1.line.17_tax_from_2ez_table")).toMatch(/Tax-exempt interest on a Schedule K-1/);
   });
 
   it("disqualifies when Form 2106 excess reimbursements fold into Form 1040 line 1a", () => {

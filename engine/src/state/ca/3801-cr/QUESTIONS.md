@@ -47,7 +47,7 @@ Each is decided by the author, with a `DECISION` comment and a row in `docs/rule
 ### 5. Net passive income when FTB 3801 does not file
 
 - Source: "if you did not complete form FTB 3801 because you had net passive income, you will have to figure the tax on the net passive income" (`ca-3801cr-inst-2025::sec::line-6::b01`).
-- Done: the sum of the California net income (FTB 3801 worksheet column (f)) of the passive Schedule E activities. FTB 3801's gaps (a passive K-1, a passive business, an entire disposition) pass through.
+- Done: the sum of the California net income (FTB 3801 worksheet column (f)) of the Schedule E activities, a K-1's included, that would be on FTB 3801's Parts IV and V. FTB 3801's gaps (a passive business, an entire disposition of a rental) pass through.
 
 ### 6. Line 10 for an RDP
 

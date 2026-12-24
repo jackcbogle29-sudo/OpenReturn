@@ -19,7 +19,7 @@ export const CASUALTY_ACTIVITY_GAP =
   "Form 4684 Section B sends an amount to Form 4797 lines 3 or 14, and the casualty fact names no activity, so its share of a business's QBI or of Form 8960 line 5b is not known.";
 
 export interface CasualtyFeeds {
-  /* The Section B and Section C fact keys, for the must-file rule and the fact count. */
+  /* The Section B and Section C fact keys, and the K-1s with a line 34 row, for the must-file rule and the fact count. */
   keys: string[];
   /* Line 39's gain: Form 4797 must file. */
   requiresForm4797: boolean;
@@ -33,25 +33,32 @@ export function casualtyFeeds(inputs: ResolverInputs): CasualtyFeeds {
   const info = resolve4684Info(inputs);
   const totals = info.form4684SectionB;
   const sends = sectionBSends(totals);
-  const keys = [
+  const own = [
     ...(info.ponziThefts ?? []).map((scheme) => scheme.factKey),
     ...(info.businessCasualtyEvents ?? []).map((event) => event.factKey),
   ];
+  const keys = [...own, ...(info.form4684K1Keys ?? [])];
   const amounts = sends && {
     line3: sends.form4797Line3,
     line14: sends.ordinary,
     line35IncomeProducing: sends.line35IncomeProducing,
     waits: sends.waits && sends.gap === undefined,
+    onlyK1s: own.length === 0,
   };
   return { keys, requiresForm4797: sectionBNeedsForm4797(totals), amounts, gap: sends?.gap };
 }
 
-/* A casualty amount on line 3 or 14 holds every activity's amounts. */
+/*
+ * A casualty amount on line 3 or 14 holds every activity's amounts. A K-1's is
+ * no activity's of this return: the K-1 states its own QBI, and
+ * 8960/k1OtherFormIncome.ts places it for line 5b.
+ */
 export function withCasualtyGap<T extends Pick<Form4797Activities, "ordinaryGap" | "totalGap">>(
   activities: T,
   amounts: CasualtyAmounts | undefined,
 ): T {
-  if (amounts?.line3 === undefined && amounts?.line14 === undefined) return activities;
+  const none = amounts?.line3 === undefined && amounts?.line14 === undefined;
+  if (none || amounts?.onlyK1s === true) return activities;
   return {
     ...activities,
     ordinaryGap: activities.ordinaryGap ?? CASUALTY_ACTIVITY_GAP,

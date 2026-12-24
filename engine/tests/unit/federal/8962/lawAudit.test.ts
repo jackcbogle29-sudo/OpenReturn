@@ -719,6 +719,7 @@ describe("8962-F34: Line 2a waits or propagates gap from pass-through tax-exempt
           entityName: "Muni S Corp",
           entityEin: "12-3456789",
           scheduleK3Attached: true,
+          scheduleK3: { foreignIncome: [], otherParts: true },
           boxes: [{ box: "16", code: "A", amount: 10_000 }],
         }),
         extraFact("k1", makeK1HoldingFactKey("muni-scorp"), {

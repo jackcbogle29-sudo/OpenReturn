@@ -1,14 +1,14 @@
 /*
- * MANUAL EDIT: Parts VI–IX. Parts VI–VIII print allocation.ts's rows; Part IX
- * prints one activity on each copy (spec.ts). A part that is not needed stays
- * blank.
+ * MANUAL EDIT: Parts VI–IX. Parts VI–VIII print allocation.ts's rows, five on
+ * each copy; Part IX prints one activity on each copy (copies.ts). A part that
+ * is not needed stays blank.
  */
 
 import type { FormAccessor } from "../../defineForm.js";
 import { sumOrBlank } from "../../money.js";
 import type { PropertyColumn } from "../schedule-e/filingInfo.js";
-import { passiveActivityRowLetter } from "../schedule-e/partII.js";
-import { ROWS_PER_PART } from "./activities.js";
+import { passiveActivityLine } from "../schedule-e/partII.js";
+import { ROWS_PER_PART, type K1ActivityRef } from "./activities.js";
 import {
   lossAllocation,
   type LossAllocation,
@@ -17,6 +17,7 @@ import {
   type Part8Row,
   type Part9Activity,
 } from "./allocation.js";
+import { rowOnCopy } from "./copies.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
 import { part9Totals, type Part9Block, type ReportingForm } from "./part9.js";
 import type { Form8582 } from "./types.js";
@@ -31,7 +32,7 @@ interface PartSpec<R> {
   totals: ReadonlyArray<Cell<R>>;
 }
 
-type Activity = { factKey: string; column?: PropertyColumn };
+type Activity = { factKey: string; column?: PropertyColumn; k1?: K1ActivityRef };
 
 /*
  * The schedule that reports the activity's own loss. A rental's allowed loss is
@@ -41,14 +42,10 @@ type Activity = { factKey: string; column?: PropertyColumn };
  * line 21, and line 25 counts only the part Form 8582 allows. A K-1 activity's
  * allowed loss is in Schedule E Part II's passive loss column
  * (how-to-report-allowed-losses::b04), on the K-1's own line 28 row, written with
- * its letter as the example writes "Sch E, line 28A" (part-vi::b01); a row past D
- * has no letter.
+ * its letter as the example writes "Sch E, line 28A" (part-vi::b01).
  */
 function scheduleLine(info: Form8582FilingInfo, activity: Activity): string | undefined {
-  const { column } = activity;
-  if (column === undefined) {
-    return `Sch E, line 28${passiveActivityRowLetter(info, activity.factKey) ?? ""}`;
-  }
+  if (activity.k1) return `Sch E, line ${passiveActivityLine(info, activity.k1)}`;
   const property = info.rentalProperties?.find((entry) => entry.factKey === activity.factKey);
   if (!property) return undefined;
   return property.value.propertyType === "royalties" ? "Sch E, line 21" : "Sch E, line 22";
@@ -84,7 +81,7 @@ function partBindings<R extends Activity & { name: string }>(
   const out: Record<string, Fn> = {};
   for (let rowNumber = 1; rowNumber <= ROWS_PER_PART; rowNumber++) {
     const row = (form: FormAccessor<Form8582>, info: Form8582FilingInfo) =>
-      rowsOf(form, info)?.[rowNumber - 1];
+      rowsOf(form, info)?.[rowOnCopy(info, rowNumber)];
     const key = `${spec.prefix}.row_${rowNumber}`;
     out[`${key}_name`] = (form, info) => row(form, info)?.name;
     out[`${key}_form_or_schedule`] = (form, info) => {

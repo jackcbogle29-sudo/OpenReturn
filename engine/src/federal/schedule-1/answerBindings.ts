@@ -24,6 +24,7 @@ import {
   nondeductibleLeftover,
   worksheetLine10,
 } from "./iraDeduction.js";
+import { withK1PortfolioIncome } from "./k1Income.js";
 import type { Schedule1 } from "./types.js";
 
 const IRA_WITH_FORM_2555 =
@@ -175,26 +176,29 @@ export function answerBindings(): Bindings {
         ? unsupported(
             "Form 1099-G box 5 (RTAA payments) belongs on line 8z, and the engine does not add it yet.",
           )
-        : // MANUAL EDIT: plus every Form 8814 line 12 (irs-8814-inst-2025::sec::line-12::b01), Form 8621's other income, Form 5471 Schedule I line 6, the HSA items (8889/otherIncome.ts) and the Archer MSA items (8853/otherIncome.ts).
-          withForm5471Income(
-            info,
-            withForm8621Income(
+        : // MANUAL EDIT: plus every Form 8814 line 12 (irs-8814-inst-2025::sec::line-12::b01), Form 8621's other income, Form 5471 Schedule I line 6, the HSA items (8889/otherIncome.ts), the Archer MSA items (8853/otherIncome.ts) and a K-1's other portfolio income (k1Income.ts).
+          withK1PortfolioIncome(
+            info.k1ScheduleOneIncome,
+            withForm5471Income(
               info,
-              withArcherMsaOtherIncome(
+              withForm8621Income(
                 info,
-                withHsaOtherIncome(
+                withArcherMsaOtherIncome(
                   info,
-                  withForm8814(
-                    info.form8814Totals,
-                    roundDollars(
-                      sumOrBlank(
-                        info.miscOtherIncome,
-                        ...(info.otherIncomeItems ?? []).map((item) => item.amount),
-                        // An employee car's Form 4797 line 35 (4797/employeeVehicle.ts, decision 4797-1).
-                        info.form4797EmployeeRecapture,
+                  withHsaOtherIncome(
+                    info,
+                    withForm8814(
+                      info.form8814Totals,
+                      roundDollars(
+                        sumOrBlank(
+                          info.miscOtherIncome,
+                          ...(info.otherIncomeItems ?? []).map((item) => item.amount),
+                          // An employee car's Form 4797 line 35 (4797/employeeVehicle.ts, decision 4797-1).
+                          info.form4797EmployeeRecapture,
+                        ),
                       ),
+                      (figured) => figured.line12,
                     ),
-                    (figured) => figured.line12,
                   ),
                 ),
               ),
@@ -217,6 +221,7 @@ export function answerBindings(): Bindings {
         ...form4797Item(info),
         ...hsaOtherIncomeItems(info),
         ...archerMsaOtherIncomeItems(info),
+        ...(info.k1ScheduleOneIncome?.portfolioItems ?? []),
       ];
       if (items.length === 0) return undefined;
       if (items.length === 1) return items[0].description;

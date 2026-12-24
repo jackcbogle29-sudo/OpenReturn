@@ -1,4 +1,4 @@
-import { isK1FactKey, type K1FactValue } from "../../facts/index.js";
+import { isK1FactKey, section199AStatementsOf, type K1FactValue } from "../../facts/index.js";
 import { factsInCategory, resolveMustFile, type ResolverInputs } from "../../resolverInputs.js";
 import { qbiBusinesses } from "../qbi/resolveInfo.js";
 import { qbiMustFile } from "../qbi/whichForm.js";
@@ -18,7 +18,11 @@ export const QUALIFIED_PTP_INCOME_GAP =
 function k1sWithPtpIncome(inputs: ResolverInputs): string[] {
   return factsInCategory(inputs, "k1")
     .filter((row) => isK1FactKey(row.key))
-    .filter((row) => ((row.value as K1FactValue).section199A?.qualifiedPtpIncome ?? 0) !== 0)
+    .filter((row) =>
+      section199AStatementsOf(row.value as K1FactValue).some(
+        (statement) => (statement.qualifiedPtpIncome ?? 0) !== 0,
+      ),
+    )
     .map((row) => row.key);
 }
 

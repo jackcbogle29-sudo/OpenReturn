@@ -9,7 +9,11 @@ export const NET_INVESTMENT_INCOME_KEYS = {
    * Line 10, category "investment_income": a number, recorded only when the
    * taxpayer states one. Deductions and modifications properly allocable to
    * net investment income that lines 1–9 leave out
-   * (irs-8960-inst-2025::sec::line-10-additional-modifications::b01).
+   * (irs-8960-inst-2025::sec::line-10-additional-modifications::b01). Form 8960
+   * asks for it when Schedule A deducts a trust K-1's estate tax (Form 1041 box
+   * 10): the part "allocable to net investment income"
+   * (cfr-26-2025::sec::s1.1411-4::f-3-v) belongs here, and the K-1 does not
+   * state it. 0 is an answer.
    */
   additionalModifications: "investment_income.niit_additional_modifications",
   /*
@@ -18,7 +22,12 @@ export const NET_INVESTMENT_INCOME_KEYS = {
    * an interest in a partnership or S corporation in whose trade or business
    * the taxpayer materially participated, figured under Proposed Regulations
    * section 1.1411-7 (irs-8960-inst-2025::sec::line-5c-adjustment-from-disposition-of::b01,
-   * ::disposition-of-partnership-interest-or::b01). Recorded only when stated.
+   * ::disposition-of-partnership-interest-or::b01), for all such sales together.
+   * It is minus the part of the gain (plus the part of a loss) that would not be
+   * net investment income if the entity had sold all of its property at fair
+   * market value just before (usc-26-2025::sec::s1411::c-4): minus the whole gain
+   * when the entity holds only the property of an operating business. Form 8960
+   * asks for it when a K-1's holding shows such a sale; 0 is an answer.
    */
   partnershipDispositionAdjustment: "investment_income.niit_partnership_disposition_adjustment",
   /*

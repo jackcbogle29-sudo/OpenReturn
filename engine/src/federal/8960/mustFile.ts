@@ -3,7 +3,6 @@ import {
   GAMBLING_KEYS,
   businessesOnReturn,
   farmsOnReturn,
-  form6781AmountFactKeys,
   getGamblingWinningsFacts,
   getGovernmentPaymentsFacts,
   getLtcBenefitsFacts,
@@ -38,6 +37,7 @@ import { withDeclinedWorkOpportunityBusinesses } from "../5884/declined.js";
 import { form6252TotalsOf } from "../6252/resolveInfo.js";
 import { form6252IncomeUpperBound, hasInvestmentInstallmentSale } from "../6252/upperBound.js";
 import { line1Row } from "../6781/lines.js";
+import { form6781AmountKeys } from "../6781/resolveInfo.js";
 import { form8621IncomeUpperBound, form8621Totals } from "../8621/totals.js";
 import { form8814IncomeUpperBound } from "../8814/children.js";
 import { form8824GainUpperBound, form8824HasInvestmentIncome } from "../8824/upperBound.js";
@@ -199,6 +199,19 @@ export function magiUpperBound(inputs: ResolverInputs, joint: boolean): number {
 }
 
 /*
+ * The bound for Who Must File. A K-1's net investment income statement
+ * (printed "STMT") may raise Form 8960 line 13 by an amount the K-1 does not
+ * give, so there is no bound with one. It is not in AGI: the other readers of
+ * magiUpperBound keep theirs.
+ */
+export function niitMagiUpperBound(inputs: ResolverInputs, joint: boolean): number {
+  const unstated = k1ItemsWithRoute(inputs, "form_8960_line_7").some(
+    (item) => item.amount === undefined,
+  );
+  return unstated ? Infinity : magiUpperBound(inputs, joint);
+}
+
+/*
  * Line 4b: a Schedule C business with line G "Yes" is nonpassive, so its income comes out.
  * Who Must File asks for investment income: an interest, dividend or sale fact
  * (category investment_income) or any Form 8949 row (a home sale's taxable
@@ -256,7 +269,7 @@ export function investmentSignals(
     form8814IncomeUpperBound(inputs) > 0 ||
     icDiscBoycottDividendUpperBound(inputs) > 0 ||
     carryover ||
-    form6781AmountFactKeys(inputs.facts).length > 0 ||
+    form6781AmountKeys(inputs).length > 0 ||
     trading ||
     getPficFundFacts(inputs.facts).length > 0 ||
     passThroughHasInvestmentIncome(inputs.facts) ||

@@ -8,7 +8,12 @@ import {
   businessesOnReturn,
   farmOwnerOf,
   farmsOnReturn,
+  getSelfEmployedHealthPlanFacts,
+  isPartnershipK1Form,
   isW2FactKey,
+  k1EntityIdOf,
+  k1FormOfKey,
+  makeSelfEmployedHealthPlanFactKey,
   ownerOf,
   type ForeignEarnedIncomeFactValue,
   type SelfEmployedHealthPlanFact,
@@ -17,17 +22,15 @@ import {
 import { atLeast, roundDollars, sum } from "../../money.js";
 import { w2Owner, type ResolverInputs } from "../../resolverInputs.js";
 import type { Form2555Filer } from "../2555/person.js";
+import { k1EntitiesWithRoute } from "../passThrough/receipts.js";
 import { netProfit } from "../schedule-c/lines.js";
 import { netFarmProfit } from "../schedule-f/lines.js";
+import type { PartnerK1 } from "../schedule-se/partnerships.js";
 import type { ForeignExclusionSource, SelfEmployedHealthPlan } from "./filingInfo.js";
 import { longTermCareLine2 } from "./lines.js";
 
 export const GAPS = {
-  partnership:
-    "The plan is established under a partnership: Schedule SE takes no partnership earnings (Schedule K-1 (Form 1065) box 14, code A), so Schedule 1 line 15 and Form 7206 lines 4, 5 and 7 cannot be figured.",
-  partnerEarnings:
-    "A partnership K-1 on the return shows net earnings from self-employment (box 14, code A): Form 7206 line 5 adds them, and Schedule SE, which the engine figures from Schedules C and F only, leaves them out of Schedule 1 line 15.",
-  missingBusiness: "The plan names a business, farm or W-2 that is not on the return.",
+  missingBusiness: "The plan names a business, farm, K-1 or W-2 that is not on the return.",
   noBox5:
     "The S corporation's W-2 shows no Medicare wages (box 5), which line 11 takes (irs-7206-face-2025::sec::face-page-1::b03).",
   marketplace:
@@ -44,8 +47,8 @@ export interface PlanContext {
   joint: boolean;
   businesses: ReturnType<typeof businessesOnReturn>;
   farms: ReturnType<typeof farmsOnReturn>;
-  /* A partnership K-1 shows box 14 code A earnings. */
-  partnerEarnings: boolean;
+  /* The partnership K-1s with box 14 code A, as Schedule SE takes them; none without a plan. */
+  partnerK1s: PartnerK1[];
   form8962Files: boolean;
   /* Form 2555 files; each person's form. */
   form2555Files: boolean;
@@ -55,9 +58,9 @@ export interface PlanContext {
   longTermCareUsed: Map<string, number>;
 }
 
-/* Every business and farm on the return, the spouse's on a joint return too. */
+/* Every business, farm and partnership with earnings on the return, the spouse's on a joint return too. */
 export function activityCount(ctx: PlanContext): number {
-  return ctx.businesses.businesses.length + ctx.farms.farms.length;
+  return ctx.businesses.businesses.length + ctx.farms.farms.length + ctx.partnerK1s.length;
 }
 
 /* One person's businesses and farms on the return. */
@@ -89,7 +92,12 @@ export function ownerLine5(ctx: PlanContext, owner: "taxpayer" | "spouse"): numb
       const crp = roundDollars(each.value.crpPaymentsWhileReceivingSocialSecurity ?? 0);
       return roundDollars(result.amount) - crp;
     });
-  const profits = [...businesses, ...farms];
+  const partnerships = ctx.partnerK1s
+    .filter((each) => each.owner === owner)
+    .map(({ earnings }) =>
+      earnings.kind === "amount" ? roundDollars(earnings.amount) : undefined,
+    );
+  const profits = [...businesses, ...farms, ...partnerships];
   if (profits.some((each) => each === undefined)) return undefined;
   return sum(...profits.map((each) => atLeast(0, each)));
 }
@@ -116,6 +124,31 @@ function farmPart(ctx: PlanContext, key: string): Part {
   return { owner, line4: roundDollars(result.amount) - crp };
 }
 
+/*
+ * Line 4 for a partnership: the K-1's box 14 code A, as the partner's Schedule
+ * SE takes it (schedule-se/partnerships.ts). A K-1 without it gives "no net
+ * earnings from self-employment for the year", which the deduction needs
+ * (irs-7206-inst-2025::sec::general-instructions::b01): line 4 is 0.
+ */
+function partnershipPart(ctx: PlanContext, key: string): Part {
+  const k1 = ctx.partnerK1s.find((each) => each.key === key);
+  if (k1 === undefined) {
+    const recorded = isPartnershipK1Form(k1FormOfKey(key)) && ctx.inputs.factByKey.has(key);
+    return { owner: "taxpayer", ...(recorded ? { line4: 0 } : { gap: GAPS.missingBusiness }) };
+  }
+  const { owner, earnings } = k1;
+  if (earnings.kind === "gap") return { owner, gap: earnings.reason };
+  return { owner, line4: earnings.kind === "amount" ? roundDollars(earnings.amount) : undefined };
+}
+
+/* Why line 5 cannot be figured: a K-1 of the same person whose box 14 code A is a gap. */
+function line5Gap(ctx: PlanContext, owner: "taxpayer" | "spouse"): string | undefined {
+  const gaps = ctx.partnerK1s.flatMap((k1) =>
+    k1.owner === owner && k1.earnings.kind === "gap" ? [k1.earnings.reason] : [],
+  );
+  return gaps[0];
+}
+
 /* Line 11 for an S corporation: the W-2's box 5. */
 function sCorporationPart(ctx: PlanContext, key: string): Part {
   const w2 = isW2FactKey(key) ? ctx.inputs.factByKey.get(key) : undefined;
@@ -129,18 +162,16 @@ function sCorporationPart(ctx: PlanContext, key: string): Part {
 function partOf(ctx: PlanContext, fact: SelfEmployedHealthPlanFact): Part {
   const { kind, factKey } = fact.value.establishedUnder;
   if (kind === "s_corporation") return sCorporationPart(ctx, factKey);
-  if (kind === "partnership") return { owner: "taxpayer", gap: GAPS.partnership };
-  const part = kind === "schedule_c" ? businessPart(ctx, factKey) : farmPart(ctx, factKey);
-  if (part.gap) return part;
-  if (ctx.partnerEarnings) return { ...part, gap: GAPS.partnerEarnings };
-  return part;
+  const partFor = { partnership: partnershipPart, schedule_c: businessPart, schedule_f: farmPart };
+  const part = partFor[kind](ctx, factKey);
+  return { ...part, gap: part.gap ?? line5Gap(ctx, part.owner) };
 }
 
 /*
  * Line 9: "the amount, if any, from Schedule 1 (Form 1040), line 16 ...
  * attributable to the same trade or business" (the form). A stated amount; else
- * all of line 16 with one business or farm on the return, as QBI reads it
- * (qbi/resolveInfo.ts); else nothing to take with no line 16 amount.
+ * all of line 16 with one business, farm or partnership on the return, as QBI
+ * reads it (qbi/resolveInfo.ts); else nothing to take with no line 16 amount.
  */
 function line9Source(
   ctx: PlanContext,
@@ -179,6 +210,9 @@ function line12Source(
   if (fact.value.establishedUnder.kind === "s_corporation") {
     const employment = [answers.wages, answers.noncash, answers.allowances];
     return employment.every((each) => each === undefined) ? "zero" : { gap: GAPS.foreignMixed };
+  }
+  if (fact.value.establishedUnder.kind === "partnership") {
+    return answers.partnership === undefined ? "zero" : { gap: GAPS.foreignMixed };
   }
   if (answers.business === undefined)
     return answers.partnership ? { gap: GAPS.foreignMixed } : "zero";
@@ -247,3 +281,23 @@ export function plansByBusiness(
     };
   });
 }
+
+/*
+ * The K-1s with premiums that the partnership paid for the partner (box 13 code
+ * M) and no plan fact. Line 1 leaves out each month in which an employer's plan
+ * was open to the family (irs-7206-face-2025::sec::face-page-1::b01), which the
+ * K-1 does not say, so Schedule 1 line 17 waits for the plan.
+ */
+export function k1sWithoutPlan(inputs: ResolverInputs): string[] {
+  const planned = getSelfEmployedHealthPlanFacts(inputs.facts).map(
+    ({ value }) => value.establishedUnder.factKey,
+  );
+  const withPremiums = k1EntitiesWithRoute(inputs, "schedule_1_line_17").map(
+    ({ entity }) => entity.key,
+  );
+  return [...new Set(withPremiums)].filter((key) => !planned.includes(key));
+}
+
+/* The plan facts that those K-1s wait for. */
+export const awaitedPlanKeys = (inputs: ResolverInputs): string[] =>
+  k1sWithoutPlan(inputs).map((key) => makeSelfEmployedHealthPlanFactKey(k1EntityIdOf(key) ?? key));

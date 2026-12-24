@@ -186,7 +186,12 @@ describe("the gaps", () => {
     expect(isGap(run.field("form-8582-cr", "0.line.5_total_passive_credits"))).toBe(true);
   });
 
-  it("modified AGI with a K-1 on the return is a gap where Parts II and III need it", () => {
+  /*
+   * Line 10: wages 380,000 + the K-1's net passive income 10,000 = 390,000, past
+   * line 9's 150,000, so the rental's 1,000 gets no special allowance and line 37
+   * stays the scenario's 3,500 + 8,750.
+   */
+  it("counts a K-1's net passive income in modified AGI, and Part II allows nothing at 390,000", () => {
     const rental = stated("rental", {
       sourceForm: "8826",
       line: "1e",
@@ -199,8 +204,8 @@ describe("the gaps", () => {
       beldeineScenario.decisions,
       beldeineScenario,
     );
-    expect(isGap(run.field("form-8582-cr", "0.line.10_modified_agi"))).toBe(true);
-    expect(isGap(run.field("form-8582-cr", LINE_37))).toBe(true);
+    expect(run.line("0.line.10_modified_agi")).toBe(390_000);
+    expect(run.line(LINE_37)).toBe(12_250);
   });
 });
 

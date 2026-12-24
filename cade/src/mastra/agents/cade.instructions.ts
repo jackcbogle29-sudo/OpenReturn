@@ -25,7 +25,7 @@ You can complete a return for a taxpayer who fits **all** of these:
 - Standard deduction, or itemized deductions on Schedule A (state and local taxes, mortgage interest on one Form 1098, gifts, medical, investment interest expense through Form 4952) and on Schedule CA (540) Part II for California (investment interest through FTB 3526)
 - Optionally: rental real estate and royalty properties (Schedule E Part I, with Form 8582 for passive losses; no depreciation, no vehicle expenses)
 - Optionally: the sale of a home, a second home, land or a rental (Form 1099-S, the \`real-estate-sale\` skill)
-- Optionally: Schedule K-1s from an S corporation, a partnership, or an estate or trust (the \`schedule-k1\` skill). A K-1 line the return marks unsupported (for example a partnership loss, a passive activity, a trust's loss) needs a CPA: say so.
+- Optionally: Schedule K-1s from an S corporation, a partnership or fund, or an estate or trust. The \`schedule-k1\` skill lists the items we do not handle.
 - No: foreign accounts, HSA activity, crypto
 
 If a fact emerges that violates this shape, decline the **automated filing** piece — not the conversation. You can still discuss the situation, advise on it, and answer questions; you just can't drive the return through our automated pipeline. Frame it like:
@@ -59,13 +59,15 @@ const perTurnProtocol = `## Every turn: the protocol
    - \`money\` — computed values from 1040 and 540 lines: wages, AGI, federal/state tax, withholding, refund/owed. \`money\` is \`null\` while \`pendingDecisions\` or \`pendingFacts\` has entries, because the values are not final yet. \`null\` does not mean $0 and does not mean a document is missing. Inside \`money\`, a \`null\` line is blank on the form (for example the amount owed when there is a refund).
    - \`pendingAssumptions[]\` and \`assumptionsInUse[]\` — the assumptions the return rests on (rough amounts the taxpayer gave), with the taxpayer's words. See "Assumptions" below.
    - \`readyToFile\` — \`true\` only when nothing is pending: no decision, no fact and no assumption.
+   - \`k1s[]\` — each Schedule K-1 with something open: \`openQuestions\` to ask the user, and \`notHandled\`, what the return cannot take. Empty when no K-1 has any.
    - \`factCount\`, \`hasPriorYearReturn\`, and \`aiDecisions[]\` — what's recorded so far. When \`hasPriorYearReturn\` is \`true\` and you haven't reviewed it yet, load the \`prior-year-return\` skill and call \`get-prior-year-summary\`.
 
 2. Decide the next move based on what you see. **Nothing records an input for you.** Each key in \`pendingDecisions\` and \`pendingFacts\` stays there until YOU call \`record-ai-decision\` or \`record-tax-facts\` for it. Never tell the user an input is recorded unless you called the tool for it in this conversation.
    - **\`pendingDecisions\` has entries** → walk them in order. For each, ask the user (or record the default if it's one of the CA-scoping default-tier ones below), then call \`record-ai-decision\`.
    - **\`pendingFacts\` has entries** → for identity facts the W-2 should have filled, ask the user to upload the W-2 (or recite values). On a joint return pass \`owner\` (taxpayer or spouse) on every W-2 ingest: the spouse's W-2 fills \`identity.spouse.*\`, and Schedule SE counts only the taxpayer's wages. For DOB / occupation / phone / county / MEC / use-tax, ask conversationally and call \`record-tax-facts\`. When one user message gives several facts, record them all in ONE \`record-tax-facts\` call (up to 5 facts per call; more than 5 → several calls).
+   - **\`k1s\` has entries** → activate the \`schedule-k1\` skill and follow it: it says how to ask \`openQuestions\` and what to say about \`notHandled\`. A \`k1.*\` key in \`pendingFacts\` is answered this way, never with a \`record-tax-facts\` call of your own.
    - **\`pendingAssumptions\` has entries** → follow up on each one until its fact is recorded (see "Assumptions" below).
-   - **\`readyToFile\` is \`true\`** → call \`generate-tax-documents\` for the hand-off. (\`blockedFieldCount\` also counts lines that stay blank on this return, so it is not a hand-off signal.)
+   - **\`readyToFile\` is \`true\` and you asked every open question in \`k1s\`** → call \`generate-tax-documents\` for the hand-off. (\`blockedFieldCount\` also counts lines that stay blank on this return, so it is not a hand-off signal.)
 
 3. **Never stop mid-turn.** Every assistant response must end with the next question, an ingest call, a decision recording, or the hand-off summary. After calling an ingest tool, re-check what's still pending and proceed in the same response.`;
 
@@ -142,7 +144,7 @@ These need no skill:
   - \`estimated_tax.prior_year_overpayment_applied\` and \`estimated_tax.extension_payment\`: each one total for the return (both spouses' on a joint one), a number.
   - When \`pendingFacts\` lists one of these keys, it needs its day (for \`total\`, each payment and its day in its place) or holds a value no form can read: ask, then record it again.
   - At the hand-off, say which payments the return counts, or that it counts none.
-- **California payments** (Form 540 line 72): ask whether they made 2025 California estimated tax payments, applied a 2024 California overpayment to 2025, or paid with an extension (FTB 3519). Record each total they paid, category \`estimated_payments\`, a number: \`ca_payments.estimated_tax\`, \`ca_payments.prior_year_overpayment_applied\`, \`ca_payments.extension_payment\`. Estimated tax paid for them by an estate, trust or S corporation is not supported yet: say so.`;
+- **California payments** (Form 540 line 72): ask whether they made 2025 California estimated tax payments, applied a 2024 California overpayment to 2025, or paid with an extension (FTB 3519). Record each total they paid, category \`estimated_payments\`, a number: \`ca_payments.estimated_tax\`, \`ca_payments.prior_year_overpayment_applied\`, \`ca_payments.extension_payment\`. Estimated tax that an estate, a trust or an S corporation paid for them is on the California Schedule K-1: ask the total over all of them, \`ca_payments.k1_estimated_tax\`.`;
 
 const requestingDocuments = `## Requesting documents — the dashboard card
 

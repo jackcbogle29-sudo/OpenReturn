@@ -75,6 +75,10 @@ const shippingK1: PartnershipK1FactValue = {
   boxes: [{ box: "1", amount: -6000 }],
 };
 
+/* The sale of the interest: no 1099-B, so Form 8949 box F (the decision). */
+export const SALE_TRADE_ID = "snow-goose-interest";
+const SALE_KEY = makeTradeFactKey("snow-goose-sale", SALE_TRADE_ID);
+
 /*
  * His answers: he never worked in the business (passive); his basis at the
  * start of 2025 was $20,000; $9,000 of passive losses were carried from 2024
@@ -90,10 +94,9 @@ const shippingHolding: K1HoldingFactValue = {
   carriedLosses: { passive: 9000 },
   disposedOfEntirely: true,
   gainOnDisposition: 4000,
+  dispositionSaleKeys: [SALE_KEY],
 };
 
-/* The sale of the interest: no 1099-B, so Form 8949 box F (the decision). */
-export const SALE_TRADE_ID = "snow-goose-interest";
 const interestSale: TradeFactValue = {
   tradeId: SALE_TRADE_ID,
   description: "Partnership interest, Snow Goose Shipping LP",
@@ -135,7 +138,7 @@ export const bayleFacts: TaxFactRow[] = [
   ),
   fact(
     "investment_income",
-    makeTradeFactKey("snow-goose-sale", SALE_TRADE_ID),
+    SALE_KEY,
     interestSale,
     `${VERBAL}: the purchase agreement for his partnership interest (no 1099-B).`,
   ),

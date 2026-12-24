@@ -14,7 +14,7 @@ No input documents: the engine has no K-1 document generator. The sale has no 10
 | --- | --- |
 | W-2, Illian Freight Brokers | box 1 and 5 $95,000; box 2 $11,000 |
 | Schedule K-1 (Form 1065), Snow Goose Shipping LP | final K-1; limited partner; box 1 −$6,000 |
-| Holding answers | no material participation; all at risk; basis at the start $20,000; carried passive loss $9,000; the entire interest disposed of; gain on the sale $4,000 |
+| Holding answers | no material participation; all at risk; basis at the start $20,000; carried passive loss $9,000; the entire interest disposed of; gain on the sale $4,000, with the key of the recorded sale |
 | The sale | acquired 05/01/2018, sold 11/14/2025; proceeds $18,000; basis $14,000; Form 8949 box F |
 
 ## Hand check

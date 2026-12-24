@@ -21,6 +21,7 @@ import {
   type K1ReportedDifferently,
 } from "../../facts/kinds/inconsistentTreatment.js";
 import {
+  businessIsPassive,
   makeK1HoldingFactKey,
   readK1HoldingFacts,
   type K1CarriedBasisLosses,
@@ -33,7 +34,9 @@ import {
 import {
   k1EntityIdOf,
   readK1Facts,
+  section199AStatementsOf,
   type K1Box,
+  type K1BoxKind,
   type K1FactValue,
   type K1Form,
 } from "../../facts/kinds/scheduleK1.js";
@@ -42,12 +45,22 @@ import {
   readStockBasisFacts,
   type StockBasisAnswers,
 } from "../../facts/kinds/stockBasisAnswers.js";
+import { recordedSaleBasis, recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
+import { activityTypeOf, isSection1231, withSection1231Kind } from "./activityType.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
 import { FOREIGN_PARTNERSHIP_BOXES } from "./foreignPartnershipBoxes.js";
-import { isPortfolio, labelOf, RENTAL_TYPES, roleOf, type ItemType } from "./itemTypes.js";
+import {
+  isPortfolio,
+  labelOf,
+  ON_ANOTHER_FORM,
+  RENTAL_TYPES,
+  roleOf,
+  type ItemType,
+} from "./itemTypes.js";
 import { PARTNERSHIP_BOXES, PARTNERSHIP_STATEMENT_BOX } from "./partnershipBoxes.js";
 import { S_CORPORATION_BOXES, S_CORPORATION_STATEMENT_BOX } from "./sCorporationBoxes.js";
+import { statementItem } from "./statementItems.js";
 import { TRUST_BOXES, TRUST_STATEMENT_BOX } from "./trustBoxes.js";
 
 type FactRow = { key: string; value: unknown; category: string };
@@ -81,12 +94,15 @@ export interface PassThroughItem {
   entityKey: string;
   type: ItemType;
   detail?: string;
-  /* Signed as the K-1 prints it; undefined for an item that is a statement only. */
+  /* Signed as the K-1 prints it, an expense of a business in a deduction box as a loss; undefined for an item that is a statement only. */
   amount?: number;
   /* Where it came from, for the reasons a form prints; no form routes by these. */
   box: string;
   code?: string;
   label: string;
+  /* What the entity's statement says the amount is (it decides the type, statementItems.ts), and its words (K1Box). */
+  kind?: K1BoxKind;
+  description?: string;
   /*
    * A loss or deduction the basis limit held back in an earlier year, carried to
    * this one (the holding's carriedLosses.basis); box and code are the K-1's
@@ -101,6 +117,17 @@ export interface PassThroughItem {
    */
   passiveCarryover?: boolean;
   /*
+   * The owner disposed of the entire interest at an overall loss, so the item's
+   * passive activity is off Form 8582 and every loss of it is allowed
+   * (passiveActivity.ts); set by the passive stage on the activity's items.
+   */
+  releasedByDisposition?: boolean;
+  /*
+   * The net gain portion of a publicly traded partnership's income, which is
+   * nonpassive (publiclyTraded.ts); set by the passive stage.
+   */
+  ptpNetGain?: boolean;
+  /*
    * A loss the at-risk limit held back in an earlier year (the holding's
    * carriedLosses.atRisk, by item), on this year's Form 6198 Part I by its kind;
    * fromPriorYear is true too, so once allowed it takes a "PYA" row like a
@@ -110,11 +137,12 @@ export interface PassThroughItem {
   atRiskCarryover?: boolean;
 }
 
-/* An item as a reason names it: its type and the box it came from. */
+/* An item as a reason names it: its type, the box it came from, and the statement's words for it. */
 export function describeItem(item: PassThroughItem): string {
   const where = item.code === undefined ? `box ${item.box}` : `box ${item.box} code ${item.code}`;
   const when = item.fromPriorYear === true ? ", carried from an earlier year" : "";
-  return `${labelOf(item.type)} (${where}${when})`;
+  const words = item.description === undefined ? "" : `, "${item.description}"`;
+  return `${labelOf(item.type)} (${where}${words}${when})`;
 }
 
 /* "<name> (<kind> K-1)", the way every reason starts. */
@@ -151,6 +179,10 @@ export interface PassThroughEntity {
   propertyDistributions?: PropertyDistributionFact[];
   /* An S corporation shareholder's Form 7203 answers (the fact stock_basis.<key>); absent means none. */
   stockBasis?: StockBasisAnswers;
+  /* The gain or loss of the recorded sales the holding names (dispositionSaleKeys); absent while one is missing. */
+  dispositionSaleGain?: number;
+  /* The basis of those sales, as Form 8949 uses it. */
+  dispositionSaleBasis?: number;
 }
 
 type CarriedBasisItem = {
@@ -288,8 +320,11 @@ export const atRiskCarriedItemsOf = (
 
 /*
  * Each box with an amount other than 0 is an item; a box with no amount
- * (STMT) is an item too, since it says a statement exists. A section 199A
- * statement adds its box's item when the boxes do not list it.
+ * (STMT) is an item too, since it says a statement exists. A box whose
+ * statement says what the amount is takes its type, and its sign, from there
+ * (statementItems.ts). A section 1231 amount takes the K-1's only activity
+ * (activityType.ts). A section 199A statement adds its box's item when the
+ * boxes do not list it.
  */
 export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
   const table = BOX_TABLES[k1.form];
@@ -297,21 +332,25 @@ export function itemsOf(key: string, k1: K1FactValue): PassThroughItem[] {
     .filter((entry) => entry.amount !== 0)
     .map((entry): PassThroughItem => {
       const row = rowFor(table, entry.box, entry.code);
+      const { type, amount } = statementItem(k1.form, entry) ?? { ...row, amount: entry.amount };
       return {
         entityKey: key,
-        type: row.type,
+        type,
         detail: row.detail,
-        amount: entry.amount,
+        amount,
         box: entry.box,
         code: entry.code,
         label: row.label,
+        kind: entry.kind,
+        description: entry.description,
       };
     });
   const statement = STATEMENT_BOXES[k1.form];
   const listed = items.some((item) => item.box === statement.box && item.code === statement.code);
-  if (k1.section199A === undefined || listed) return items;
+  const known = withSection1231Kind(items, items);
+  if (section199AStatementsOf(k1).length === 0 || listed) return known;
   const row = rowFor(table, statement.box, statement.code);
-  return [...items, { entityKey: key, type: row.type, label: row.label, ...statement }];
+  return [...known, { entityKey: key, type: row.type, label: row.label, ...statement }];
 }
 
 const sameBox = (row: K1Box, reported: K1BoxAsReported) =>
@@ -391,6 +430,7 @@ export function passThroughEntitiesOnReturn(
     const holdingKey = makeK1HoldingFactKey(k1EntityIdOf(key) ?? key);
     const holding = holdings.get(holdingKey);
     const reported = k1AsReported(value, different.get(key));
+    const items = itemsOf(key, reported.k1);
     return {
       key,
       holdingKey,
@@ -399,14 +439,16 @@ export function passThroughEntitiesOnReturn(
       ein: value.entityEin,
       k1: value,
       holding,
-      items: itemsOf(key, reported.k1),
-      priorYearItems: priorYearItemsOf(key, holding, value.form),
+      items,
+      priorYearItems: withSection1231Kind(priorYearItemsOf(key, holding, value.form), items),
       atRisk: atRisk.get(makeAtRiskFactKey(key)),
       excessBusinessInterestCarryforward: partnershipCarryforwardOf(facts, key),
       excessBusinessInterestPartnershipExempt: partnershipExemptOf(facts, key),
       reportedDifferently: reported.others > 0 ? reported.others : undefined,
       propertyDistributions: distributions.filter((fact) => fact.value.k1Key === key),
       stockBasis: stockBasis.get(makeStockBasisFactKey(key)),
+      dispositionSaleGain: recordedSaleGain(facts, holding?.dispositionSaleKeys),
+      dispositionSaleBasis: recordedSaleBasis(facts, holding?.dispositionSaleKeys),
     };
   });
   const offReturn = (entity: PassThroughEntity) => !joint && entity.holding?.owner === "spouse";
@@ -470,9 +512,16 @@ export function passThroughIncomeUpperBound(facts: ReadonlyArray<FactRow>): numb
   return sum(...perK1);
 }
 
+/* Boxes 1 to 3 of a partnership's or an S corporation's K-1 and its section 1231 amount; a trust's boxes 6 to 8. */
+const isActivityIncome = (item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  isSection1231(item);
+
 /*
- * Income from a passive activity: every rental, and a trade or business the
- * owner does not materially participate in (irs-8960-inst-2025::sec::passive-activity::b01).
+ * Income from a passive activity, a section 1231 gain among it: every rental, and a
+ * trade or business the owner does not materially participate in
+ * (irs-8960-inst-2025::sec::passive-activity::b01).
  * A trust's business and rental income goes in Schedule E Part III column (d),
  * passive income (QUESTIONS.md item 16), so a trust K-1's is passive too.
  */
@@ -481,17 +530,50 @@ function isPassiveActivityIncome(
   holding: K1HoldingFactValue | undefined,
   item: PassThroughItem,
 ): boolean {
-  if (RENTAL_TYPES.includes(item.type)) return true;
-  if (item.type !== "ordinary_business_income") return false;
-  return form === "1041" || holding?.materiallyParticipated === false;
+  if (!isActivityIncome(item)) return false;
+  if (RENTAL_TYPES.includes(activityTypeOf(item) ?? item.type)) return true;
+  return form === "1041" || businessIsPassive(holding) === true;
+}
+
+/*
+ * The business income of an entity that trades financial instruments or
+ * commodities, or its trading income stated apart: net investment income
+ * whoever participates (usc-26-2025::sec::s1411::c-2, (B)).
+ */
+const isTradingIncome = (holding: K1HoldingFactValue | undefined, item: PassThroughItem) =>
+  item.type === "trading_income" ||
+  (holding?.tradesFinancialInstruments === true && isActivityIncome(item));
+
+/* Income on another form of a business the owner does not, or may not, work in (otherFormIncome.ts). */
+const isOtherFormInvestmentIncome = (
+  holding: K1HoldingFactValue | undefined,
+  item: PassThroughItem,
+) => ON_ANOTHER_FORM.includes(item.type) && holding?.materiallyParticipated !== true;
+
+/*
+ * A guaranteed payment that Form 8960 line 4b does not take out, or cannot place
+ * (8960/lines.ts byEarnings): one for capital, a total above boxes 4a and 4b, or
+ * one for services that no self-employment earnings hold.
+ */
+function isGuaranteedInvestmentIncome(items: PassThroughItem[], item: PassThroughItem): boolean {
+  if (item.type === "guaranteed_payment_capital") return true;
+  if (item.type === "guaranteed_payments_total") return guaranteedPaymentsOnlyInTotal(items) > 0;
+  const earnings = items.filter((each) => each.type === "self_employment_earnings");
+  return (
+    item.type === "guaranteed_payment_services" && sum(...earnings.map((each) => each.amount)) <= 0
+  );
 }
 
 /*
  * A K-1 brings investment income for Form 8960's Who Must File: a portfolio
  * item (interest, dividends, gains, other portfolio income), income from a
- * passive activity, or a beneficiary's net investment income adjustment
- * (irs-1041k1-inst-2025::sec::box-14-other-information::b03). Every K-1
- * counts, whoever's.
+ * passive activity or a trading business, a guaranteed payment that is or may be
+ * such income, canceled debt or a Form 4797 gain
+ * unless the owner works in the business, or net investment income the K-1
+ * names itself: a beneficiary's adjustment
+ * (irs-1041k1-inst-2025::sec::box-14-other-information::b03), or a partnership's
+ * or an S corporation's statement, printed "STMT" too, whose gap is on that
+ * form. Every K-1 counts, whoever's.
  */
 export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): boolean {
   const { holdings } = readK1HoldingFacts(facts);
@@ -499,10 +581,13 @@ export function passThroughHasInvestmentIncome(facts: ReadonlyArray<FactRow>): b
     const holding = holdings.get(makeK1HoldingFactKey(k1EntityIdOf(key) ?? key));
     return items.some(
       (item) =>
-        (item.amount ?? 0) !== 0 &&
-        (isPortfolio(item.type) ||
-          item.type === "net_investment_income" ||
-          isPassiveActivityIncome(value.form, holding, item)),
+        item.type === "net_investment_income" ||
+        ((item.amount ?? 0) !== 0 &&
+          (isPortfolio(item.type) ||
+            isTradingIncome(holding, item) ||
+            isOtherFormInvestmentIncome(holding, item) ||
+            isGuaranteedInvestmentIncome(items, item) ||
+            isPassiveActivityIncome(value.form, holding, item))),
     );
   });
 }

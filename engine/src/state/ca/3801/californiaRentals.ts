@@ -46,24 +46,31 @@ import { sum } from "../../../money.js";
 import type { FilingStatus } from "../../../values.js";
 import { californiaAdjustment, form3885AFigures } from "../3885a/lines.js";
 
-/* One Schedule E Part I property, for both worksheets on Side 2 and Parts IV and V. */
-export interface CaScheduleEActivity {
+/* One activity of the Schedule E worksheet on Side 2: a property, or a K-1's (californiaK1s.ts). */
+export interface CaActivity {
   factKey: string;
-  column: PropertyColumn;
-  name: string;
   /* Side 2's column (a): shorter, so it fits the narrow column. */
   worksheetName: string;
+  /* Column (b): a passive activity for California. */
+  passive: boolean;
+  /*
+   * Its Part IV and Part V rows (one, or two when the carryover goes to Part V).
+   * None: californiaNet is column (c), whatever the form allows.
+   */
+  rows: PassiveActivity[];
+  /* The year's California net income or loss before the PAL rules. */
+  californiaNet: number;
+}
+
+/* One Schedule E Part I property, for both worksheets on Side 2 and Parts IV and V. */
+export interface CaScheduleEActivity extends CaActivity {
+  column: PropertyColumn;
+  name: string;
   royalty: boolean;
   /* Schedule E line 21: federal net income (loss) before the PAL rules. */
   federalNet: number;
   /* California income less federal income: the FTB 3885A difference (8b + 14b − 8a − 14a) plus a section 179D add-back; 0 with neither. */
   californiaAdjustment: number;
-  /* federalNet plus californiaAdjustment. */
-  californiaNet: number;
-  /* On FTB 3801 Parts IV or V: a passive activity for California. */
-  passive: boolean;
-  /* Its Part IV and Part V rows (one, or two when the carryover goes to Part V). */
-  rows: PassiveActivity[];
 }
 
 /* The answers outside the property that its place reads. */

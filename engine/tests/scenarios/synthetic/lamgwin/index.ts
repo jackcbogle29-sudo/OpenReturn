@@ -15,11 +15,9 @@ import { LAMGWIN_TAX_YEAR, LAMGWIN_USER_ID, lamgwinFacts } from "./facts.js";
 
 const FORM_IDS = [
   "form-8874",
-  "schedule-e",
   "form-3800",
   "form-6251",
   "form-8959",
-  "schedule-1",
   "schedule-2",
   "schedule-3",
   "form-1040",

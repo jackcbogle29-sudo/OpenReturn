@@ -58,6 +58,16 @@ export interface K1CarriedBasisLosses {
   foreignTaxes?: number;
 }
 
+/*
+ * A carried passive loss by the activity it came from, with the item names of
+ * K1CarriedBasisLosses: the business (box 1), the rental real estate (box 2)
+ * and the other rental (box 3) of one K-1 are separate passive activities.
+ */
+export type K1CarriedPassiveLosses = Pick<
+  K1CarriedBasisLosses,
+  "ordinaryBusinessLoss" | "netRentalRealEstateLoss" | "otherNetRentalLoss"
+>;
+
 /* Losses held back from earlier years, by the limit that held them, positive amounts. */
 export interface K1CarriedLosses {
   /* Not allowed by the basis limit, by item (Form 7203 Part III column (b)). */
@@ -74,6 +84,12 @@ export interface K1CarriedLosses {
   atRisk?: K1CarriedBasisLosses;
   /* Prior-year unallowed passive loss (irs-1120sk1-inst-2025::sec::passive-activity-limitations::b08). Form 8582. */
   passive?: number;
+  /*
+   * The same loss by activity: last year's Form 8582 Part VII or VIII has a row
+   * for each. Asked only when the K-1 has more than one of boxes 1, 2 and 3,
+   * since `passive` does not say whose loss it is; the parts add up to `passive`.
+   */
+  passiveByItem?: K1CarriedPassiveLosses;
 }
 
 /* One year of a carried ordinary loss (K1HoldingFactValue.carriedLossYears): positive amounts. */
@@ -148,11 +164,20 @@ export interface K1HoldingFactValue {
    */
   activelyParticipated?: boolean;
   /*
+   * The owner also actively participated in the year the carried passive loss
+   * of that rental real estate arose: "Don't enter a prior-year unallowed loss
+   * in column (c) of Part IV unless you actively participated in the activity
+   * in both the year the loss arose and the current tax year"
+   * (irs-8582-inst-2025::sec::part-iv-2::b01); without it the carried loss is
+   * in Part V. Asked when activelyParticipated is true and such a loss is carried.
+   */
+  activelyParticipatedWhenLossArose?: boolean;
+  /*
    * The owner, or on a joint return the spouse, was a real estate professional
    * and materially participated in the entity's rental real estate (::b02):
-   * the rental is then nonpassive. Asked for a partnership K-1 with a rental
-   * item, and for a K-1 with a rental real estate credit (box 15 codes C to F,
-   * federal/3800/sources.ts).
+   * the rental is then nonpassive. Asked for a partnership or an S corporation
+   * K-1 with a rental item, and for a K-1 with a rental real estate credit (box
+   * 15 codes C to F, federal/3800/sources.ts).
    */
   realEstateProfessional?: boolean;
   /*
@@ -165,18 +190,29 @@ export interface K1HoldingFactValue {
   interestAcquiredBefore1990?: boolean;
   /*
    * The entity's trade or business is trading in financial instruments or
-   * commodities (section 475(e)(2)): its business income stays in net
-   * investment income though the owner materially participates
-   * (usc-26-2025::sec::s1411::c-2; the test is made at the entity's level,
-   * cfr-26-2025::sec::s1.1411-4::b-2). Absent: not a trading business.
+   * commodities (section 475(e)(2)) for its owners' account, not a dealer's
+   * sales to customers. Its business income stays in net investment income
+   * though the owner materially participates (usc-26-2025::sec::s1411::c-2; the
+   * test is made at the entity's level, cfr-26-2025::sec::s1.1411-4::b-2), and
+   * it is not a passive activity though the owner does not (businessIsPassive).
+   * Absent: not a trading business.
    */
   tradesFinancialInstruments?: boolean;
   /*
-   * A partnership's passive activity whose net income is recharacterized as
-   * nonpassive (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
+   * The owner, or a related person, got the interest in connection with "the
+   * performance of substantial services" in an investment business (a carried
+   * interest, usc-26-2025::sec::s1061::c-1): the K-1's section 1061 information (box 20
+   * code AM) can then turn a long-term gain into a short-term one. False: the owner
+   * only put money in. Asked for a K-1 with code AM and a long-term gain.
+   */
+  receivedForServices?: boolean;
+  /*
+   * A partnership's or an S corporation's passive activity whose net income is
+   * recharacterized as nonpassive
+   * (irs-8582-inst-2025::sec::recharacterization-of-passive-income::b01;
    * irs-pub-925-2025::sec::disclosure-requirement::b04, ::b05):
    * - none: none of the sources below;
-   * - rental_to_nonpassive_activity: the partnership rents property to a trade
+   * - rental_to_nonpassive_activity: the entity rents property to a trade
    *   or business in which the owner materially participates
    *   (irs-pub-925-2025::sec::rental-of-property-to::b01);
    * - nondepreciable_rental: less than 30% of the unadjusted basis of the
@@ -186,8 +222,9 @@ export interface K1HoldingFactValue {
    * - significant_participation: a trade or business the owner took part in
    *   for more than 100 hours without material participation (::significant-participation::b01);
    * - equity_financed_lending: a passive equity-financed lending activity (::totals-1-000::b01).
-   * Asked for a partnership K-1 whose passive activity has net income after
-   * its carried passive loss.
+   * Asked for a K-1 whose passive activity has net income after its carried
+   * passive loss, but not a publicly traded partnership's, whose overall gain is
+   * nonpassive whatever its source.
    */
   netIncomeSource?: K1NetIncomeSource;
   /*
@@ -288,29 +325,113 @@ export interface K1HoldingFactValue {
    * The gain (a loss negative) on that disposition, as the owner reports it on
    * Form 8949: it decides whether the activity has an overall gain or loss
    * (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
-   * Asked for a partnership K-1 when disposedOfEntirely is true.
+   * Asked when disposedOfEntirely is true: of a partner always, of an S
+   * corporation shareholder unless the stock went to a spouse. 0 when there is none.
    */
   gainOnDisposition?: number;
+  /*
+   * Part of the price of the interest sold this year is paid after the year
+   * ends. The gain is then reported as the payments come, "under the installment
+   * method" (usc-26-2025::sec::s453::a), and the held-back passive losses are
+   * released in the same ratio (usc-26-2025::sec::s469::g-3). Asked with the
+   * sale. Absent or false: all of the price was paid this year, or the owner
+   * elects out of the method and reports the whole gain now
+   * (usc-26-2025::sec::s453::d).
+   */
+  paidOverTime?: boolean;
+  /*
+   * The fact keys of the recorded sales behind that gain, the Form 8949 rows
+   * that put it on the return (account.<account>.trades.<trade>, trade.ts):
+   * gainOnDisposition decides only what the loss limits release, and the K-1
+   * waits until these rows add up to it. More than one when the owner bought
+   * the interest at different times (a divided holding period,
+   * cfr-26-2025::sec::s1.1223-3::a). Asked when gainOnDisposition is a gain or
+   * a loss; with 0 there is no row to name.
+   */
+  dispositionSaleKeys?: string[];
   /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
    * line 2 combines: "Combine gain(s) and loss(es) from all California
    * Schedule(s) K-1" (ca-540-sched-d-inst-2025::sec::line-2-net-gain-or-loss-shown-on-california-schedule-s-k-1-100s-541-565-and-568::b01).
-   * Asked when the federal K-1 sends a capital gain or loss to Schedule D and
-   * Schedule D (540) or Schedule D (540NR) files (its line 2 is the same).
+   * Asked when the federal K-1 sends a capital gain or loss to Schedule D: an
+   * amount that is not the federal K-1's files Schedule D (540)
+   * (state/ca/k1CapitalGain.ts). The amount the K-1 prints, before any loss limit.
    */
   californiaCapitalGain?: number;
   /*
+   * California return: the net section 1231 gain or loss of the entity's California
+   * Schedule K-1, column (d) of lines 10a and 10b together (565 or 568) or of line 9
+   * (100S), signed, before any loss limit. Schedule D-1 line 2 takes it
+   * (ca-565-sched-k1-inst-2025::sec::line-10a-and-line-10b-total-gain-and-total-loss-under-irc-section-1231-other-than-due-to-casualty-or-theft::b01).
+   * Asked when the federal K-1 has a section 1231 amount (box 10 or box 9): an
+   * amount that is not the federal K-1's files Schedule D-1
+   * (state/ca/schedule-d-1/k1Rows.ts).
+   */
+  californiaSection1231Gain?: number;
+  /*
+   * California return: the unused capital loss of an ended trust or estate that
+   * its California Schedule K-1 (541) passes on, line 11b, column (d): short and
+   * long term together, a positive amount. Schedule D (540 or 540NR) line 6
+   * takes it (ca-541-sched-k1-inst-2025::sec::line-11b-capital-loss-carryover::b01;
+   * DECISION schedule-d-ca-2, state/ca/k1LossCarryover.ts). Asked when the
+   * federal K-1 has box 11 code C or D.
+   */
+  californiaCapitalLossCarryover?: number;
+  /*
    * California return: the California adjustment, column (c) of the entity's
-   * California Schedule K-1, of the items the federal K-1 sends to Schedule E:
-   * positive when California's amount is more income, negative when less
-   * (Schedule CA (540) line 5 column C or B; ca-540-sched-ca-inst-2025::sec::line-5-rental-real-estate-royalties-partnerships-s-corporations-trusts-etc::b01,
+   * California Schedule K-1, of the items the federal K-1 sends to Schedule E,
+   * royalties too: positive when California's amount is more income, negative
+   * when less (Schedule CA (540) line 5 column C or B; ca-540-sched-ca-inst-2025::sec::line-5-rental-real-estate-royalties-partnerships-s-corporations-trusts-etc::b01,
    * ::b02). 0 when there is no difference. Asked when the K-1 has a Schedule E
-   * item and FTB 3801 does not file.
+   * item; FTB 3801 takes it when it files (state/ca/3801/californiaK1s.ts).
    */
   californiaScheduleEAdjustment?: number;
+  /*
+   * California return: column (c) of the interest line of the entity's
+   * California Schedule K-1 (ca-565-sched-k1-inst-2025::sec::line-5-interest-income::b01,
+   * ca-568-sched-k1-inst-2025::sec::line-5-interest-income::b01,
+   * ca-541-sched-k1-inst-2025::sec::line-1-interest::b01,
+   * ca-100s-sched-k1-inst-2025::sec::line-4-through-line-8-and-line-10a-portfolio-income-loss::b01), signed as
+   * californiaScheduleEAdjustment: negative for interest California does not
+   * tax, such as U.S. Treasury interest (Schedule CA (540) line 2 column B,
+   * ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b01), positive for
+   * more income (column C). 0 when there is no difference.
+   */
+  californiaInterestAdjustment?: number;
+  /*
+   * California return: the part of the K-1's federally tax-exempt interest that
+   * California taxes, such as interest on another state's bonds, a positive
+   * amount (Schedule CA (540) line 2 column C, ::line-2-taxable-interest::b03;
+   * ca-541-sched-k1-inst-2025::sec::line-14a-tax-exempt-interest::b01). Apart
+   * from californiaInterestAdjustment, because one goes in column B and the
+   * other in column C. 0 when California taxes none of it.
+   */
+  californiaTaxExemptInterestAdjustment?: number;
+  /*
+   * California return: column (c) of the dividend line of the entity's
+   * California Schedule K-1 (ca-565-sched-k1-inst-2025::sec::line-6-dividends::b01,
+   * ca-541-sched-k1-inst-2025::sec::line-2-dividends::b01), signed the same way:
+   * Schedule CA (540) line 3 column B or C. 0 when there is no difference.
+   */
+  californiaDividendAdjustment?: number;
   /* Form 8990: the entity's statement amounts that no K-1 box prints (k1Section163j.ts). */
   section163j?: K1Section163jAnswers;
+}
+
+/*
+ * Whether the entity's trade or business (not a rental) is a passive activity
+ * of this owner: one "in which you didn't materially participate"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b01), but never
+ * "trading personal property for the account of owners of interests in the
+ * activities" (::b03 item 5; irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03
+ * item 4; cfr-26-2025::sec::s1.469-1t::e-6-i, ::e-6-iii). Undefined while the
+ * participation answer is missing.
+ */
+export function businessIsPassive(holding: K1HoldingFactValue | undefined): boolean | undefined {
+  if (holding?.tradesFinancialInstruments === true) return false;
+  const participated = holding?.materiallyParticipated;
+  return participated === undefined ? undefined : !participated;
 }
 
 const HOLDING_PREFIX = "k1.holding.";
@@ -340,6 +461,10 @@ const isOptionalSigned = (value: unknown): boolean =>
 const isOptionalBoolean = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
+const isOptionalFactKeys = (value: unknown): boolean =>
+  value === undefined ||
+  (Array.isArray(value) && value.every((key) => typeof key === "string" && key.length > 0));
+
 const AMOUNT_FIELDS = [
   "stockBasisAtStart",
   "capitalContributions",
@@ -349,6 +474,17 @@ const AMOUNT_FIELDS = [
   "partnershipBasisAtStart",
   "carriedQualifiedBusinessLoss",
   "carriedPassiveQualifiedBusinessLoss",
+  "californiaTaxExemptInterestAdjustment",
+  "californiaCapitalLossCarryover",
+] as const;
+
+const SIGNED_FIELDS = [
+  "gainOnDisposition",
+  "californiaCapitalGain",
+  "californiaSection1231Gain",
+  "californiaScheduleEAdjustment",
+  "californiaInterestAdjustment",
+  "californiaDividendAdjustment",
 ] as const;
 
 /* The items a basis loss is carried by; any other key makes the holding malformed. */
@@ -369,6 +505,13 @@ export const CARRIED_BASIS_LOSS_ITEMS = [
   "foreignTaxes",
 ] as const satisfies ReadonlyArray<keyof K1CarriedBasisLosses>;
 
+/* The items a passive loss is carried by. */
+export const CARRIED_PASSIVE_LOSS_ITEMS = [
+  "ordinaryBusinessLoss",
+  "netRentalRealEstateLoss",
+  "otherNetRentalLoss",
+] as const satisfies ReadonlyArray<keyof K1CarriedPassiveLosses>;
+
 const isAmountsByKey = (value: unknown, keys: ReadonlyArray<string>): boolean =>
   value === undefined ||
   (isRecord(value) &&
@@ -384,10 +527,11 @@ const isLiabilities = (value: unknown): boolean =>
 function isCarriedLosses(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
-  const { basis, atRisk, ...others } = value;
+  const { basis, atRisk, passiveByItem, ...others } = value;
   return (
     isAmountsByKey(basis, CARRIED_BASIS_LOSS_ITEMS) &&
     isAmountsByKey(atRisk, CARRIED_BASIS_LOSS_ITEMS) &&
+    isAmountsByKey(passiveByItem, CARRIED_PASSIVE_LOSS_ITEMS) &&
     isAmountsByKey(others, ["passive"])
   );
 }
@@ -405,11 +549,14 @@ const BOOLEAN_FIELDS = [
   "disposedToSpouse",
   "materiallyParticipated",
   "activelyParticipated",
+  "activelyParticipatedWhenLossArose",
   "realEstateProfessional",
   "interestAcquiredBefore1990",
   "tradesFinancialInstruments",
+  "receivedForServices",
   "allInvestmentAtRisk",
   "disposedOfEntirely",
+  "paidOverTime",
 ] as const;
 
 const isPartialDisposal = (value: unknown): boolean =>
@@ -426,9 +573,8 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
   return (
     (value.owner === undefined || value.owner === "taxpayer" || value.owner === "spouse") &&
     AMOUNT_FIELDS.every((field) => isOptionalAmount(value[field])) &&
-    isOptionalSigned(value.gainOnDisposition) &&
-    isOptionalSigned(value.californiaCapitalGain) &&
-    isOptionalSigned(value.californiaScheduleEAdjustment) &&
+    SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
+    isOptionalFactKeys(value.dispositionSaleKeys) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.netIncomeSource === undefined ||

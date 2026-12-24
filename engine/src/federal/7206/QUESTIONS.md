@@ -36,13 +36,13 @@ Each place where the form and its instructions do not settle a rule. Short answe
 ### 5. Line 9 with more than one business (not now)
 
 - Source: line 9 takes line 16 "attributable to the same trade or business" (the form).
-- Default: the plan fact states that part (`retirementPlanDeduction`). Absent, all of line 16 with one business or farm on the return; with more, the plan is a gap while line 16 has an amount. QBI reads line 16 the same way (`qbi/resolveInfo.ts`).
+- Default: the plan fact states that part (`retirementPlanDeduction`). Absent, all of line 16 with one business, farm or partnership on the return; with more, the plan is a gap while line 16 has an amount. QBI reads line 16 the same way (`qbi/resolveInfo.ts`).
 - Not now: the split is the taxpayer's own fact, and Schedule 1 line 16 has no per-business fact yet.
 
 ### 6. Line 12: the part of Form 2555 line 45 (done for all or nothing)
 
 - Source: "Enter any amount from Form 2555, line 45, attributable to the amount entered on line 4 or 11 above" (irs-7206-face-2025::sec::face-page-1::b03). No rule shares line 45 out.
-- Default: blank without the person's Form 2555. 0 when that form excludes no income of this kind (no line 20a business for a Schedule C or F plan; no wages, noncash income or allowances for an S corporation plan). All of line 45 when the form excludes only the income of the return's one business. Any other mix is a gap.
+- Default: blank without the person's Form 2555. 0 when that form excludes no income of this kind (no line 20a business for a Schedule C or F plan; no wages, noncash income or allowances for an S corporation plan). All of line 45 when the form excludes only the income of the return's one business. A partnership plan next to partnership income on Form 2555, and any other mix, is a gap.
 - A negative line 45 enters 0: the form asks for an amount attributable to earned income, and a negative one would raise line 13 above line 10.
 - Changes dollars: yes, only for a negative line 45.
 
@@ -72,13 +72,20 @@ Each place where the form and its instructions do not settle a rule. Short answe
 - Default: column B stays the stated total for the businesses California treats as employment (`ca_employee_classification.self_employed_health_insurance`), as before this form had rules.
 - Not now: that fact names no business, so the engine cannot pick out those plans' line 14. Only an unusual return (a California employee with a plan under the same work) reaches it.
 
+### 11. A partnership plan (done, 2026-12-23)
+
+- Source: "You were a partner with net earnings from self-employment for the year reported on Schedule K-1 (Form 1065), box 14, code A" (irs-7206-inst-2025::sec::general-instructions::b01); line 5 adds each K-1's code A (irs-7206-face-2025::sec::face-page-1::b03).
+- Default: line 4 is the K-1's code A as Schedule SE takes it (`schedule-se/partnerships.ts`): after a general partner's reductions, and only the deductible part of a loss. A K-1 with no code A gives line 4 of 0, so no deduction.
+- Box 13 code M with no plan fact: Schedule 1 line 17 waits for `se_health_plan.<entity id>`. The K-1 gives the premiums, but not the months in which an employer's plan was open to the family, which line 1 leaves out.
+- The deduction comes off the partnership's QBI (irs-8995-inst-2025::sec::determining-your-qualified-business::b01). With several trades on the K-1's section 199A statement, each trade with a profit carries its share on Form 8995, which only adds them; on Form 8995-A they are a gap (`qbi/ownerDeductions.ts`).
+- Changes dollars: yes, the whole deduction.
+
 ## Pattern change
 
 - The self-employed forms' resolvers. Before: Schedule SE's resolver was listed by itself in `engine/src/filingInfo.ts`. After: Schedule SE and Form 7206 resolve from one group file, `engine/src/federal/selfEmployedForms.ts`, which `filingInfo.ts` spreads, as it already does for the farm and recapture forms.
 
 ## Proposals for a discussion
 
-- Partnership plans: Schedule SE needs a route for Schedule K-1 (Form 1065) box 14 code A. Then line 4 is the K-1's box 14 code A of that partnership, and the gap for other plans goes away.
 - Marketplace plans with the premium tax credit: Pub. 974's simplified or iterative method would be a new loop between Form 8962 and Schedule 1 line 17. That is a change to how forms are evaluated, so it waits.
 - An S corporation plan and QBI: the shareholder's deduction comes off the QBI "attributable to the trade or business", and the K-1 statement already gives the S corporation's QBI. A decision is needed on whether it comes off the statement's QBI. Until then the S corporation's QBI row is a gap.
 - A spouse's business on a joint return: done — line 5 sums the plan owner's own Schedule C/F profits (`ownerLine5`), and line 7 reads the plan owner's own Schedule SE line 13 (`lineOfPerson`).

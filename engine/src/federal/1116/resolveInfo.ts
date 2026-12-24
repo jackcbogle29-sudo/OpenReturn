@@ -29,17 +29,13 @@ import {
   type BoycottCreditReduction,
   type CreditCategory,
 } from "../5713-schedule-c/family.js";
-import { receivedOnReturn } from "../passThrough/receipts.js";
+import { routedOnReturn } from "../passThrough/receipts.js";
 import { creditableSources, excludedIncomeTax, excludesPuertoRicoIncome } from "./creditable.js";
 import type { ForeignTaxInfo, Form1116CategoryInfo, Form1116FilingInfo } from "./filingInfo.js";
+import { k1ForeignTax, k1GrossIncome, k3InterestGap, k3InvestmentInterest } from "./k3Sources.js";
 import { electionLimit, isGap, type Value } from "./lines.js";
 import { cfcInclusionOnReturn } from "./otherForeignIncome.js";
-import {
-  foreignTaxSources,
-  k1ForeignTax,
-  type ForeignTaxSource,
-  type K1ForeignTax,
-} from "./sources.js";
+import { foreignTaxSources, type ForeignTaxSource, type K1ForeignTax } from "./sources.js";
 
 const MUST_FILE_KEY = "decisions.scope.must_file_1116";
 export const ADJUSTMENT_EXCEPTION_DECISION_KEY =
@@ -57,7 +53,7 @@ const carryoverOf = (inputs: ResolverInputs, category: keyof typeof CARRYOVER_KE
 const OTHER_CATEGORY_GAP =
   "A foreign tax source is in a category other than passive or general (irs-1116-inst-2025::sec::categories-of-income::b01); the engine figures only those two Forms 1116.";
 const NO_SOURCE_GAP =
-  "Form 1116 files by decision, but no fact holds a foreign tax or foreign-source income (1099-DIV box 7, 1099-INT box 6, a trust K-1's foreign taxes, or a stated foreign tax).";
+  "Form 1116 files by decision, but no fact holds a foreign tax or foreign-source income (1099-DIV box 7, 1099-INT box 6, a trust K-1's foreign taxes, a Schedule K-3, or a stated foreign tax).";
 const EXCLUDED_INCOME_GAP =
   "Form 2555 or Form 4563 files, or income from Puerto Rico is excluded: line 12 takes off the taxes on the excluded income (irs-1116-inst-2025::sec::line-12-2::b01, b02), and the engine does not figure that part.";
 const LOSS_ACCOUNT_GAP =
@@ -75,7 +71,7 @@ function decidedToFile(inputs: ResolverInputs, shortId: string): boolean {
 /*
  * The election (irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b01, b02):
  * all foreign income passive, all of it and its taxes on payee statements (a
- * 1099 or a trust K-1, not a foreign account's own statement: sources.ts), and
+ * 1099, a trust K-1 or a Schedule K-3, not a foreign account's own statement: sources.ts), and
  * the creditable taxes no more than the limit. Form 2555 income is general
  * category income, so it ends the election; so does a CFC's inclusion, which
  * no payee statement shows (otherForeignIncome.ts). A stated carryover above 0
@@ -334,7 +330,9 @@ function boycottOf(
  */
 export function resolve1116Info(inputs: ResolverInputs): Form1116FilingInfo {
   // A K-1's foreign taxes (irs-1116-inst-2025::sec::publications-see-pub-514-foreign-tax-credit-for::b02).
-  const k1 = k1ForeignTax(receivedOnReturn(inputs, "schedule_3_line_1"));
+  const routed = routedOnReturn(inputs);
+  const k1 = k1ForeignTax(routed);
+  const grossIncome = k1GrossIncome(routed);
   const { sources, missing, taxOnExcludedIncome } = creditableOf(inputs, k1);
   const taxed = sources.filter((source) => source.foreignTaxPaid > 0);
   const election = electionApplies(sources, inputs, taxOnExcludedIncome);
@@ -344,7 +342,7 @@ export function resolve1116Info(inputs: ResolverInputs): Form1116FilingInfo {
       {
         rule: `fallback: ${taxed.length} foreign tax source(s); the election ${election ? "applies" : "does not apply"}`,
         value: taxed.length > 0 && !election,
-        triggeredByFactKeys: taxed.map((source) => source.factKey),
+        triggeredByFactKeys: [...new Set(taxed.map((source) => source.factKey))],
       },
     ],
   });
@@ -360,6 +358,10 @@ export function resolve1116Info(inputs: ResolverInputs): Form1116FilingInfo {
     electAdjustmentException: inputs.decisionByKey.get(ADJUSTMENT_EXCEPTION_DECISION_KEY) !== false,
     residentOf: residentOf(inputs),
     k1Gap: k1.gap,
+    k1WaitsOn: k1.waitsOn,
+    ...grossIncome,
+    k3InterestGap: k3InterestGap(routed),
+    k3InvestmentInterest: k3InvestmentInterest(routed),
     taxesWaiting: k1.waiting || foreignIncomeWaits(inputs) || missing.length > 0,
     currencyGap: foreignIncomeGap(inputs),
     ...formGaps(inputs, sources, filesForm),
@@ -369,7 +371,13 @@ export function resolve1116Info(inputs: ResolverInputs): Form1116FilingInfo {
     mustFile: { "form-1116": mustFile },
     missingInputs: {
       "form-1116": filesForm
-        ? [...requiredAnswers(categories, inputs), ...missing, ...boycottAnswers(foreignTax)]
+        ? [
+            ...requiredAnswers(categories, inputs),
+            ...missing,
+            ...(k1.waitsOn ?? []),
+            ...(grossIncome.k1GrossIncomeWaitsOn ?? []),
+            ...boycottAnswers(foreignTax),
+          ]
         : [],
     },
     foreignTax,

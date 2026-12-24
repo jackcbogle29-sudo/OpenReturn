@@ -17,8 +17,10 @@ import {
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
   makeK1HoldingFactKey,
+  makePartnershipK1FactKey,
   makeRentalFactKey,
   makeTrustK1FactKey,
+  type K1Box,
 } from "../../../../src/facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../../../../src/facts/rows.js";
 import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
@@ -74,7 +76,7 @@ describe("the base return (tcb-ca-005)", () => {
 });
 
 const TRUST = "lin-family-trust";
-const trustK1 = (boxes: Array<{ box: string; amount: number }>) => ({
+const trustK1 = (boxes: K1Box[]) => ({
   form: "1041",
   entityName: "Lin Family Trust",
   entityEin: "00-0004952",
@@ -101,6 +103,123 @@ describe("4952-F1: line 4a takes a K-1's interest, dividends and trust portfolio
     expect(run.value(line("4b_qualified_dividends"))).toBe(7870);
     // Line 4c 12,330 plus the election of 1,570.
     expect(run.value(line("8_investment_interest_deduction"))).toBe(13900);
+  });
+});
+
+/*
+ * "Also include on line 4a ... net passive income from a passive activity of a
+ * publicly traded partnership" (part-ii-net-investment-income::b01).
+ */
+describe("a publicly traded partnership's net income is investment income", () => {
+  const units = (publiclyTraded: boolean, box1: number, more: K1Box[] = []) =>
+    evaluate({
+      [makePartnershipK1FactKey("saltgrass")]: {
+        form: "1065",
+        entityName: "Saltgrass Pipelines LP",
+        entityEin: "00-0004953",
+        partnerType: "limited",
+        publiclyTraded,
+        boxes: [{ box: "1", amount: box1 }, ...more],
+      },
+      [makeK1HoldingFactKey("saltgrass")]: {
+        owner: "taxpayer",
+        materiallyParticipated: false,
+        netIncomeSource: "none",
+        allInvestmentAtRisk: true,
+        partnershipBasisAtStart: 50000,
+        californiaScheduleEAdjustment: -1000,
+        californiaInterestAdjustment: 0,
+      },
+      [KEYS.expensePaid]: 30000,
+    });
+  const CA_LINE_4A = "form-3526.0.line.4a_gross_investment_income";
+
+  it("8,000 of net income: 8,000 on line 4a, and California's 7,000 on FTB 3526", () => {
+    const run = units(true, 8000);
+    // 5,200 of the couple's own + 8,000; line 8 takes 330 of interest + 8,000 + the election of 1,570.
+    expect(run.value(line("4a_gross_investment_income"))).toBe(13200);
+    expect(run.value(line("8_investment_interest_deduction"))).toBe(9900);
+    const without = units(false, 8000);
+    expect(without.value(line("4a_gross_investment_income"))).toBe(5200);
+    expect((run.value(CA_LINE_4A) as number) - (without.value(CA_LINE_4A) as number)).toBe(7000);
+  });
+
+  it("with a net loss adds nothing", () => {
+    expect(units(true, -8000).value(line("4a_gross_investment_income"))).toBe(5200);
+  });
+
+  it("is counted once next to the investment income the K-1 states (box 20 code A)", () => {
+    const line4a = (codeA: number) => {
+      const interest = { box: "5", amount: 500 };
+      const run = units(true, 8000, [interest, { box: "20", code: "A", amount: codeA }]);
+      return [run.value(line("4a_gross_investment_income")), run.value(CA_LINE_4A)];
+    };
+    // 5,200 + 500 + 8,000; code A of 9,500 is 1,000 above the interest and the net income.
+    const [federal, california] = line4a(9500);
+    expect(federal).toBe(14700);
+    // Code A of 8,500 holds nothing that line 4a does not have.
+    const [federalRepeated, californiaRepeated] = line4a(8500);
+    expect(federalRepeated).toBe(13700);
+    expect((california as number) - (californiaRepeated as number)).toBe(1000);
+  });
+});
+
+/* Schedule K-1 (Form 1041) 2025, page 2: box 14 code E, "Net investment income", "Form 4952, line 4a". */
+describe("a trust's net investment income (box 14 code E) adds only what its boxes do not hold", () => {
+  const trust = (netInvestmentIncome: number, boxes: K1Box[]) =>
+    evaluate({
+      [makeTrustK1FactKey(TRUST)]: trustK1([
+        ...boxes,
+        { box: "14", code: "E", amount: netInvestmentIncome },
+      ]),
+      // The trust's California Schedule K-1 has the federal amounts.
+      [makeK1HoldingFactKey(TRUST)]: {
+        owner: "taxpayer",
+        californiaInterestAdjustment: 0,
+        californiaDividendAdjustment: 0,
+        californiaScheduleEAdjustment: 0,
+      },
+      [KEYS.expensePaid]: 30000,
+    });
+  const boxes: K1Box[] = [
+    { box: "1", amount: 10000 },
+    { box: "2a", amount: 3000 },
+    { box: "5", amount: 2000 },
+  ];
+  const CA_LINE_4A = "form-3526.0.line.4a_gross_investment_income";
+
+  it("15,900 with 15,000 in boxes 1, 2a and 5: 900 more on Form 4952 and on FTB 3526", () => {
+    const run = trust(15900, boxes);
+    // 5,200 of the couple's own + 15,000 + 900.
+    expect(run.value(line("4a_gross_investment_income"))).toBe(21100);
+    const without = trust(15000, boxes);
+    expect(without.value(line("4a_gross_investment_income"))).toBe(20200);
+    expect((run.value(CA_LINE_4A) as number) - (without.value(CA_LINE_4A) as number)).toBe(900);
+  });
+
+  it("14,000 takes nothing off the boxes", () => {
+    expect(trust(14000, boxes).value(line("4a_gross_investment_income"))).toBe(20200);
+  });
+
+  it("leaves out the trust's gains and business income, which line 4a does not take", () => {
+    const gains: K1Box[] = [
+      { box: "3", amount: 2000 },
+      { box: "4a", amount: 25000 },
+    ];
+    const without = trust(15000, [...boxes, ...gains]);
+    const run = trust(42000, [...boxes, ...gains]);
+    // 5,200 of the couple's own + 15,000; the gains of 27,000 are on line 4d.
+    expect(run.value(line("4a_gross_investment_income"))).toBe(20200);
+    expect(run.value(line("4d_net_gain_investment_property"))).toBe(
+      without.value(line("4d_net_gain_investment_property")),
+    );
+    // 20,900 = 15,000 + 5,000 of business income + 900.
+    const business = trust(20900, [...boxes, { box: "6", amount: 5000 }]);
+    expect(business.value(line("4a_gross_investment_income"))).toBe(21100);
+  });
+
+  it("is on line 4a alone when the K-1 has no such box", () => {
+    expect(trust(700, []).value(line("4a_gross_investment_income"))).toBe(5900);
   });
 });
 

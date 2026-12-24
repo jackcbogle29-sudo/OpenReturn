@@ -9,7 +9,7 @@
  *   (irs-1120sk1-inst-2025::sec::box-13-credits::b02).
  * - An estate or trust K-1, box 13 code C: "Report this amount on Form 8586,
  *   line 4" (irs-1041k1-inst-2025::sec::note-form-1041-t-allocation-of-estimated-tax-payments-to::b01).
- *   The trust table has no route for it yet (passThrough/routing.ts), so the
+ *   The trust table has no route for it yet (passThrough/routes.ts), so the
  *   K-1 is a gap on Schedule E line 41, and here too.
  * - Any other notice of the credit: a stated Form 3800 line 4d credit that
  *   names its pass-through entity (passThroughEin), as Form 5884 line 3 does.

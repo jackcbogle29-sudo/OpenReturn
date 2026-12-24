@@ -25,7 +25,12 @@ import {
 } from "../../resolverInputs.js";
 import { hohChildNotDependent } from "../8332/headOfHousehold.js";
 import { foreign1099OverlapAsked } from "../passThrough/foreign1099Overlap.js";
-import { receivedAt, receivedOnReturnAt, routedOnReturn } from "../passThrough/receipts.js";
+import {
+  k1EntitiesWithRoute,
+  receivedAt,
+  receivedOnReturnAt,
+  routedOnReturn,
+} from "../passThrough/receipts.js";
 import { needsPub590AWorksheets } from "../schedule-1/pub590a.js";
 import { resolveScheduleAInfo } from "../schedule-a/resolveInfo.js";
 import { resolveScheduleDInfo } from "../schedule-d/resolveInfo.js";
@@ -38,8 +43,9 @@ import { resolveRetirementSlots, retirementRows } from "./retirementSlots.js";
 import { line1aQuestions, line1aWaits, w2WagesForLine1a } from "./wageLines.js";
 
 /*
- * Line 2a takes an S corporation's tax-exempt interest
- * (irs-1120sk1-inst-2025::sec::box-16-items-affecting-shareholder-basis::b01).
+ * Line 2a takes a K-1's tax-exempt interest: an S corporation's
+ * (irs-1120sk1-inst-2025::sec::box-16-items-affecting-shareholder-basis::b01), a
+ * partnership's, and a trust's (Schedule K-1 (Form 1041) 2025, page 2, box 14 code A).
  * Lines 2b, 3a and 3b take a K-1's interest and dividends
  * (irs-1041k1-inst-2025::sec::box-1-interest-income::b01, ::box-2a-ordinary-dividends::b01,
  * ::box-2b-qualified-dividends::b01). Undefined slots with no K-1.
@@ -93,6 +99,17 @@ function form1099Withholding(
 function w2gWithholding(inputs: ResolverInputs): Form1040FilingInfo["w2gFederalWithholding"] {
   const total = sum(...getGamblingWinningsFacts(inputs.facts).map((w2g) => w2g.box4));
   return total > 0 ? (total as Form1040FilingInfo["w2gFederalWithholding"]) : undefined;
+}
+
+/*
+ * Line 25c: each K-1's backup withholding (irs-1040-inst-2025::sec::line-25c-other-forms::b01).
+ * No loss limit changes it, so a K-1 that waits on another box still shows it.
+ */
+function k1BackupWithholding(inputs: ResolverInputs) {
+  const withheld = k1EntitiesWithRoute(inputs, "form_1040_line_25c").filter(
+    ({ item }) => (item.amount ?? 0) !== 0,
+  );
+  return withheld.length > 0 ? withheld : undefined;
 }
 
 /* 1040 inst. line 7a, Exception 1: without Schedule D, 1099-DIV box 2a goes to line 7a. */
@@ -225,6 +242,7 @@ export function resolve1040Info(inputs: ResolverInputs): Form1040FilingInfo {
     ...dividendSlots(inputs),
     form1099FederalWithholding: form1099Withholding(inputs),
     w2gFederalWithholding: w2gWithholding(inputs),
+    k1BackupWithholding: k1BackupWithholding(inputs),
     capitalGainDistributionsNoScheduleD: capitalGainDistributionsNoScheduleD(inputs),
     ...interestSlots(inputs),
     ...resolvePassThroughSlots(inputs),

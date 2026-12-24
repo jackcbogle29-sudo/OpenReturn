@@ -48,6 +48,7 @@ export interface FormSpec extends FormSpecFields {
     count(info: FilingInfo | undefined): number;
     select(info: FilingInfo | undefined, index: number): FilingInfo | undefined;
     laterCopyPages?: readonly number[];
+    laterCopyLines?: (fieldId: string) => boolean;
   };
   filesWhenItsLines?(lines: LineLookup, info: FilingInfo): LinesVerdict;
   attachments?: ReadonlyArray<DeclaredAttachment<FilingInfo>>;
@@ -62,6 +63,15 @@ export interface FormCopies<TInfo extends BaseFilingInfo> {
    * 8863 says "Use additional copies of page 2 as needed for each student".
    */
   laterCopyPages?: readonly number[];
+  /*
+   * For a later copy that only continues the rows of the form's parts: the
+   * lines it prints, besides the headers. The totals print on the first copy
+   * only, though a later copy figures them too (its rows can read them). The
+   * copy appends the pages on which such a line has a value, which can be none,
+   * so count may be the most copies the rows can need. Used instead of
+   * laterCopyPages.
+   */
+  laterCopyLines?: (fieldId: string) => boolean;
 }
 
 export function makeFormSpec<TInfo extends BaseFilingInfo>(

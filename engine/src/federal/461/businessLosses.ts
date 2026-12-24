@@ -16,7 +16,7 @@ import { line21Amount } from "../schedule-e/lines.js";
 import { farmLosses } from "../schedule-f/totals.js";
 import { k1BusinessLosses, propertyIsBusiness, type RentalAnswer } from "./classify.js";
 import type { BusinessLoss } from "./filingInfo.js";
-import { form4797Losses } from "./otherLosses.js";
+import { form4797Losses, tradingFundInterestLosses } from "./otherLosses.js";
 
 /* Schedule C businesses with a loss on line 31 (Form 461 line 2); undefined while a line 31 waits. */
 function scheduleCLosses(inputs: ResolverInputs): BusinessLoss[] | undefined {
@@ -92,6 +92,7 @@ export function businessLossesOnReturn(
     ...scheduleF,
     ...rentalLosses(properties),
     ...k1s,
+    ...tradingFundInterestLosses(inputs),
     ...line8Loss(inputs),
   ]);
 }

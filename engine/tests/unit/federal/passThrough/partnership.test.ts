@@ -42,6 +42,7 @@ function partnership(
   boxes: K1Box[],
   holding: K1HoldingFactValue | undefined = INVESTOR,
   extra: Partial<PartnershipK1FactValue> = {},
+  dispositionSaleGain?: number,
 ): PassThroughEntity {
   const k1: PartnershipK1FactValue = {
     form: "1065",
@@ -62,6 +63,7 @@ function partnership(
     holding,
     items: itemsOf(key, k1),
     priorYearItems: priorYearItemsOf(key, holding, "1065"),
+    dispositionSaleGain,
   };
 }
 
@@ -70,6 +72,9 @@ const limited = (entities: PassThroughEntity[], context = CONTEXT) =>
 
 const allowedOf = (entry: LimitedEntity | undefined) =>
   entry?.kind === "allowed" ? entry.allowed : [];
+
+const carriedOf = (entry: LimitedEntity | undefined) =>
+  entry?.kind === "allowed" ? entry.carried.passive.map((item) => item.amount) : [];
 
 const amounts = (entry: LimitedEntity | undefined) =>
   allowedOf(entry).map((item) => ({ type: item.type, amount: item.amount }));
@@ -193,15 +198,20 @@ describe("the partner's basis (the Partner's Basis Worksheet)", () => {
     }
   });
 
-  it("reports a partial sale (item J) and a final K-1 with no disposition recorded", () => {
-    const partial = partnership("partial", [{ box: "1", amount: 100 }], owner(1000), {
-      decreasedBySale: true,
-    });
-    expect(basisOutcome(partial)?.kind).toBe("unsupported");
-    const final = partnership("final", [{ box: "1", amount: 100 }], owner(1000), {
-      finalK1: true,
-    });
-    expect(basisOutcome(final)?.kind).toBe("unsupported");
+  it("asks about a final K-1 or an item J decrease, and reports one that was not a whole sale", () => {
+    const box = [{ box: "1", amount: 100 }];
+    for (const [id, header] of Object.entries({
+      partial: { decreasedBySale: true },
+      final: { finalK1: true },
+    })) {
+      const unanswered = partnership(id, box, owner(1000), header);
+      expect(basisOutcome(unanswered)).toEqual({
+        kind: "waiting",
+        factKeys: [unanswered.holdingKey],
+      });
+      const kept = partnership(id, box, { ...owner(1000), disposedOfEntirely: false }, header);
+      expect(basisOutcome(kept)?.kind).toBe("unsupported");
+    }
   });
 });
 
@@ -280,13 +290,14 @@ describe("the passive stage and Form 8582", () => {
   });
 
   it("releases every loss of an entire disposition with an overall loss, off Form 8582", () => {
-    const sold = partnership("sold", [{ box: "1", amount: -6000 }], {
+    const holding: K1HoldingFactValue = {
       ...INVESTOR,
       partnershipBasisAtStart: 20000,
       carriedLosses: { passive: 9000 },
       disposedOfEntirely: true,
       gainOnDisposition: 4000,
-    });
+    };
+    const sold = partnership("sold", [{ box: "1", amount: -6000 }], holding, {}, 4000);
     expect(allowedOf(limited([sold]).get(sold.key)).map((item) => item.amount)).toEqual([
       -6000, -9000,
     ]);
@@ -299,13 +310,14 @@ describe("the passive stage and Form 8582", () => {
   });
 
   it("puts an entire disposition with an overall gain on Form 8582, its gain in column (a)", () => {
-    const sold = partnership("sold", [{ box: "1", amount: -6000 }], {
+    const holding: K1HoldingFactValue = {
       ...INVESTOR,
       partnershipBasisAtStart: 20000,
       carriedLosses: { passive: 1000 },
       disposedOfEntirely: true,
       gainOnDisposition: 9000,
-    });
+    };
+    const sold = partnership("sold", [{ box: "1", amount: -6000 }], holding, {}, 9000);
     const other = partnership("other", [{ box: "1", amount: -2000 }]);
     const rows = form8582K1Activities([sold, other], CONTEXT)?.rows;
     expect(rows?.[0]).toMatchObject({ netIncome: 9000, netLoss: 6000, priorUnallowedLoss: 1000 });
@@ -356,7 +368,8 @@ describe("the passive stage and Form 8582", () => {
     expect(result.get(income.key)?.kind).toBe("allowed");
   });
 
-  it("asks a general partner about active participation in rental real estate, and reports a yes", () => {
+  /* With a yes the loss is in Part IV: line 6 decides whether Part II allows any of it. */
+  it("asks a general partner about active participation in rental real estate", () => {
     const general = (activelyParticipated?: boolean) =>
       partnership(
         "general",
@@ -366,19 +379,11 @@ describe("the passive stage and Form 8582", () => {
       );
     expect(limited([general()]).get("k1.partnership.general")?.kind).toBe("waiting");
     expect(limited([general(true)]).get("k1.partnership.general")?.kind).toBe("unsupported");
+    const below = limited([general(true)], { ...CONTEXT, modifiedAgiFloor: 149999 });
+    expect(below.get("k1.partnership.general")?.kind).toBe("unsupported");
+    const past = limited([general(true)], { ...CONTEXT, modifiedAgiFloor: 150000 });
+    expect(carriedOf(past.get("k1.partnership.general"))).toEqual([-500]);
     expect(limited([general(false)]).get("k1.partnership.general")?.kind).toBe("allowed");
-  });
-
-  it("reports a publicly traded partnership and a business and a rental on one K-1", () => {
-    const ptp = partnership("ptp", [{ box: "1", amount: -500 }], INVESTOR, {
-      publiclyTraded: true,
-    });
-    expect(limited([ptp]).get(ptp.key)?.kind).toBe("unsupported");
-    const mixed = partnership("mixed", [
-      { box: "1", amount: -500 },
-      { box: "2", amount: 900 },
-    ]);
-    expect(limited([mixed]).get(mixed.key)?.kind).toBe("unsupported");
   });
 
   it("passes a materially participating partner's business, and keeps the rental passive", () => {

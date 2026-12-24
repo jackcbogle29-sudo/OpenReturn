@@ -87,10 +87,13 @@ unemployment compensation and box 4), 1095-A, 3921 (incentive stock options), 39
 (employee stock purchase plan), a W-2 you issued to a household employee
 (Schedule H, without FUTA tax), and invoices for home energy improvements
 (Form 5695 Part II). The last two have one unverified test scenario.
-A Schedule K-1 (Form 1120-S) works for box 1 income from an S corporation
-you work in, with its box 17 code V statement (Form 8995); every other K-1
-box, and every partnership or trust K-1, shows on Schedule E line 41 as not
-supported yet.
+A Schedule K-1 works for a partnership (Form 1065), an S corporation
+(Form 1120-S), and a trust or an estate (Form 1041), a fund's or a
+publicly traded partnership's too, with the limits on losses (Form 7203,
+Form 6198, Form 8582 and Form 461). Your basis and the losses you carry
+from last year are answers. So are the amounts on the California Schedule
+K-1, which go on Schedule CA and FTB 3801. An item that the engine cannot
+take shows on Schedule E as not supported yet, with the reason.
 Part IV of a trust's Schedule J (Form 1041) works for one domestic trust
 created before March 1, 1984 (Form 4970, Schedule 2 line 17l), with your
 taxable income and tax of 2020 to 2024 as answers. It has one unverified

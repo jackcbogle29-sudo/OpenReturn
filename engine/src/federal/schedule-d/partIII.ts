@@ -10,9 +10,11 @@ import { atLeast, numberOrBlank, roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { form4797Files, scheduleDLine19FromForm4797 } from "../4797/receivers.js";
 import { destinationTotal } from "../6252/totals.js";
+import type { PassThroughEntity } from "../passThrough/items.js";
 import { receivedAmounts, type Receipt } from "../passThrough/receipts.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { linesOneThroughFour, rate28GainWorksheet, type Rate28GainLines } from "./rate28Gain.js";
+import { trustCarryoverAmount } from "./trustLossCarryover.js";
 import type { ScheduleD } from "./types.js";
 
 type Form = FormAccessor<ScheduleD>;
@@ -46,21 +48,32 @@ export function bothGains(form: Form): boolean | undefined {
 }
 
 /* A K-1 receipt's total, or the state that holds the line. */
-function k1Total(receipt: Receipt | undefined, pick: (form: string) => boolean = () => true) {
+function k1Total(
+  receipt: Receipt | undefined,
+  pick: (entity: PassThroughEntity) => boolean = () => true,
+) {
   if (receipt?.kind === "unsupported") return { state: gapState(receipt.reason) };
   if (receipt?.kind === "waiting") return { state: WAITS };
-  const amounts = receivedAmounts(receipt).filter(({ entity }) => pick(entity.form));
+  const amounts = receivedAmounts(receipt).filter(({ entity }) => pick(entity));
   return { amount: sum(...amounts.map(({ item }) => item.amount)) };
 }
 
 const gapState = (reason: string): WorksheetState => ({ kind: "gap", gap: unsupported(reason) });
 
-/* The return's (loss) on line 7 and its line 14 carryover, as positive amounts. */
-function lossesOf(form: Form) {
+/*
+ * The return's (loss) on line 7 and its long-term carryovers, as positive
+ * amounts: "Schedule D, line 14; and Schedule K-1 (Form 1041), box 11, code D"
+ * (irs-1040sd-inst-2025::sec::line-18::b03, line 5 of the worksheet;
+ * ::unrecaptured-section-1250-gain-worksheet-line-19::b03, its line 16).
+ */
+function lossesOf(form: Form, info: ScheduleDFilingInfo) {
   const line7 = numberOrBlank(form["0.line.7_net_short_term_gain_loss"]) ?? 0;
   return {
     shortTermLoss: atLeast(0, -line7),
-    longTermCarryover: numberOrBlank(form["0.line.14_long_term_loss_carryover"]) ?? 0,
+    longTermCarryover: sum(
+      form["0.line.14_long_term_loss_carryover"],
+      trustCarryoverAmount(info.trustLongTermCarryover),
+    ),
   };
 }
 
@@ -98,13 +111,14 @@ export function rate28Lines(
   const qofCollectibles = info.qofCollectiblesGain;
   const fromForm8949 = sales?.present === true || qofCollectibles !== undefined;
   if (!fromForm8949 && reported === 0 && otherForms === 0) return { state: NONE };
+  const losses = lossesOf(form, info);
   const lines = rate28GainWorksheet({
     form8949Collectibles: sum(sales?.collectibles, qofCollectibles),
     section1202Exclusion: sales?.section1202 ?? 0,
     otherFormsCollectibles: roundDollars(otherForms),
     reportedCollectibles: roundDollars(reported),
-    longTermLossCarryover: lossesOf(form).longTermCarryover,
-    scheduleDLine7Loss: lossesOf(form).shortTermLoss,
+    longTermLossCarryover: losses.longTermCarryover,
+    scheduleDLine7Loss: losses.shortTermLoss,
   });
   // Line 7: "If more than zero, also enter this amount on Schedule D, line 18."
   return { state: lines.line7 > 0 ? { kind: "amount", value: lines.line7 } : NONE, lines };
@@ -151,7 +165,29 @@ function qefCategory(info: ScheduleDFilingInfo, category: "rate28" | "unrecaptur
     : totals.amounts.capitalGainUnrecaptured1250;
 }
 
-const isTrustK1 = (form: string) => form === "1041";
+/*
+ * A K-1's unrecaptured section 1250 gain from the entity's business assets, for
+ * worksheet line 5. A trust's is on line 11.
+ *
+ * DECISION (2026-12-23, by the author, schedule-d-7): line 5 takes it only from a K-1
+ * that has a section 1231 amount (box 10, or box 9 of an S corporation's); from any
+ * other K-1 it goes on line 11.
+ * - Text A: "If the partnership reports only unrecaptured section 1250 gain from the
+ *   sale or exchange of its business assets, it'll enter a dollar amount in box 9c"
+ *   (irs-1065k1-inst-2025::sec::box-9c-unrecaptured-section-1250-gain::b01), and that
+ *   is line 5.
+ * - Text B: gain "from the sale or exchange of an interest in a partnership" is on
+ *   line 10 and gain "from an estate, trust, regulated investment company (RIC), or
+ *   real estate investment trust (REIT) on line 11" (the same block). Both count
+ *   without a Form 4797; line 5 is skipped with no "gain on Form 4797, line 7"
+ *   (irs-1040sd-inst-2025::sec::unrecaptured-section-1250-gain-worksheet-line-19::b01).
+ * A gain on business assets is a section 1231 gain, so a K-1 with none has its box 9c
+ * gain inside box 9a. Line 13 adds lines 10, 11 and 12 alike, so which one takes it
+ * changes no tax.
+ */
+const isOfBusinessAssets = ({ form, items }: PassThroughEntity) =>
+  form !== "1041" &&
+  items.some(({ type, amount }) => type === "net_section_1231_gain" && amount !== 0);
 
 /* Line 19's gaps and waits from the sources the worksheet reads, before it is figured. */
 function line19Hold(form: Form, info: ScheduleDFilingInfo): WorksheetState | undefined {
@@ -168,8 +204,8 @@ function line19Hold(form: Form, info: ScheduleDFilingInfo): WorksheetState | und
 
 /*
  * Line 19: the Unrecaptured Section 1250 Gain Worksheet, on a Yes to line 17
- * (irs-1040sd-inst-2025::sec::line-19::b01). Line 5 takes a partnership's or an
- * S corporation's K-1, line 11 an estate's or a trust's K-1 and Form 1099-DIV
+ * (irs-1040sd-inst-2025::sec::line-19::b01). Line 5 takes a K-1's gain on the
+ * entity's business assets, line 11 every other K-1's and Form 1099-DIV
  * box 2b, lines 4 and 12 Form 6252's section 1250 property, line 12 also a
  * real estate sale's depreciation (realEstateSales.ts), and line 14 the 28%
  * Rate Gain Worksheet's lines 1 through 4
@@ -186,7 +222,7 @@ export function line19State(form: Form, info: ScheduleDFilingInfo): WorksheetSta
   const unrecaptured = info.passThroughUnrecaptured1250Gain;
   const amount = scheduleDLine19FromForm4797(info, {
     scheduleDLine7: numberOrBlank(form["0.line.7_net_short_term_gain_loss"]),
-    scheduleDLine14: numberOrBlank(form["0.line.14_long_term_loss_carryover"]),
+    scheduleDLine14: lossesOf(form, info).longTermCarryover,
     dividendUnrecaptured1250: sum(
       info.dividendUnrecaptured1250Gain,
       qefCategory(info, "unrecaptured1250"),
@@ -199,10 +235,8 @@ export function line19State(form: Form, info: ScheduleDFilingInfo): WorksheetSta
       roundDollars(info.scheduleDSaleDocuments?.realEstateUnrecaptured1250),
     ),
     installmentWaits: worksheet.some((line) => line?.waits === true),
-    partnershipOrSCorporation: roundDollars(
-      k1Total(unrecaptured, (k1Form) => !isTrustK1(k1Form)).amount ?? 0,
-    ),
-    estateOrTrust: k1Total(unrecaptured, isTrustK1).amount,
+    partnershipOrSCorporation: roundDollars(k1Total(unrecaptured, isOfBusinessAssets).amount ?? 0),
+    otherK1s: k1Total(unrecaptured, (entity) => !isOfBusinessAssets(entity)).amount,
     rate28Gain: rate28 === undefined ? 0 : linesOneThroughFour(rate28),
   });
   if (typeof amount === "object") return { kind: "gap", gap: amount };

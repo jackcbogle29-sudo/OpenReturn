@@ -14,6 +14,7 @@ import type { Form8992FilingInfo } from "../8992/filingInfo.js";
 import type { Form982FilingInfo } from "../982/filingInfo.js";
 import type { ScheduleSEFilingInfo } from "../schedule-se/filingInfo.js";
 import type { EducatorExpensesPaid } from "./adjustments.js";
+import type { K1ScheduleOneIncome } from "./k1Income.js";
 
 /*
  * Line 12 reads Form 2106's totals (federal/2106/resolveInfo.ts). Line 14 reads
@@ -39,7 +40,10 @@ export interface Schedule1FilingInfo
     >,
     Pick<Form461FilingInfo, "form461">,
     Pick<Form4684FilingInfo, "form4684SectionB">,
-    Pick<Form7206FilingInfo, "form7206Plans" | "form7206Line5" | "form2555Filers">,
+    Pick<
+      Form7206FilingInfo,
+      "form7206Plans" | "form7206Line5" | "form7206K1sWithoutPlan" | "form2555Filers"
+    >,
     Pick<Form982FilingInfo, "canceledDebtIncome" | "canceledDebtGap" | "canceledDebtWaits">,
     Pick<ScheduleSEFilingInfo, "scheduleSEPeople"> {
   /** Line 14 with its box: Armed Forces storage fees claimed with no Form 3903, cents kept. */
@@ -65,6 +69,8 @@ export interface Schedule1FilingInfo
   gamblingWinnings?: number;
   /** Line 8z: 1099-MISC box 3 sum, cents kept. */
   miscOtherIncome?: number;
+  /** Lines 8c and 8z: a K-1's canceled debt and other portfolio income (k1Income.ts); Form 8960 line 7 reads it too. */
+  k1ScheduleOneIncome?: K1ScheduleOneIncome;
   /** Line 8g: the Alaska Permanent Fund dividend the taxpayer states, cents kept. */
   alaskaPermanentFundDividends?: number;
   /** Line 2a: alimony received, and whether its agreement predates 2019 (undefined while the date is missing). */

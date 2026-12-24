@@ -50,7 +50,11 @@ export interface Form540FilingInfo
     Omit<Form3800CaFilingInfo, keyof BaseFilingInfo>,
     Pick<
       Form3853FilingInfo,
-      "ca3853" | "form3803Children" | "caTreasuryInterest" | "passThroughTaxExemptInterest"
+      | "ca3853"
+      | "form3803Children"
+      | "caTreasuryInterest"
+      | "caK1Interest"
+      | "passThroughTaxExemptInterest"
     >,
     Pick<ScheduleSFilingInfo, "otherStateCredits">,
     Pick<Form5870AFilingInfo, "form5870ATax" | "form5870ABehavioralHealthTax">,

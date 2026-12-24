@@ -1,7 +1,6 @@
 import {
   ESTIMATED_TAX_KEYS,
   FARMER_ESTIMATED_TAX_KEYS,
-  getEstimatedTaxPaymentFacts,
   isWaiverRequest,
   PRIOR_YEAR_KEYS,
   undatedPaymentKeys,
@@ -16,6 +15,7 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import { dayNumber } from "../2210/dates.js";
+import { estimatedTaxPayments } from "../2210/payments.js";
 import type { DatedPayment } from "../2210/penaltyWorksheet.js";
 import { farmerTest, MUST_FILE_2210F_KEY } from "./farmerTest.js";
 import type { Form2210FAnswers, Form2210FFilingInfo } from "./filingInfo.js";
@@ -113,7 +113,7 @@ function exceptionApplies(inputs: ResolverInputs): MustFileResolution | undefine
 function payments(inputs: ResolverInputs) {
   const byDueDate: number[] = [];
   const late: DatedPayment[] = [];
-  for (const fact of getEstimatedTaxPaymentFacts(inputs.facts)) {
+  for (const fact of estimatedTaxPayments(inputs)) {
     const day = dayNumber(fact.value.date ?? "");
     if (day === undefined) return undefined;
     if (day <= DUE_DATE) byDueDate.push(fact.value.amount);
@@ -176,7 +176,7 @@ export function resolve2210FInfo(inputs: ResolverInputs): Form2210FFilingInfo {
   const mustFile = exceptionApplies(inputs) ?? resolveMustFile2210F(inputs);
   const files = mustFile.value === true;
   const answers = files ? answersOf(inputs) : undefined;
-  const undated = files ? undatedPaymentKeys(getEstimatedTaxPaymentFacts(inputs.facts)) : [];
+  const undated = files ? undatedPaymentKeys(estimatedTaxPayments(inputs)) : [];
   return {
     mustFile: { "form-2210-f": mustFile },
     missingInputs: { "form-2210-f": [...undated, ...required(answers)] },

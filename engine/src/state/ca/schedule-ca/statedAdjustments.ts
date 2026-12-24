@@ -85,8 +85,9 @@ export const treasuryPremiumAnswer = (inputs: ResolverInputs): Record<string, un
  * interest: California taxes the interest of another state's bonds
  * (ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03), and no box of
  * the form names the bond's state. 0 is an answer. An answer that was taken back
- * (null), because a Form 1099-OID, 1099-INT or 1099-DIV changed the tax-exempt
- * interest it counts, is asked again, also when no Form 1099-OID is on file.
+ * (null), because a Form 1099-OID, 1099-INT, 1099-DIV or a K-1 came in or
+ * changed the tax-exempt interest, is asked again, also when no Form 1099-OID is
+ * on file. A K-1's interest is not in it (k1Differences.ts).
  */
 export function exemptOidAnswer(inputs: ResolverInputs): Record<string, unknown> {
   const key = caScheduleCaAdditionKey("2b");

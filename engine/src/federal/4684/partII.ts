@@ -7,6 +7,7 @@
  */
 
 import { sumOrBlank } from "../../money.js";
+import type { K1Conversions } from "./k1Conversions.js";
 import type { PartI, PartIIRow } from "./sectionB.js";
 
 /* Lines 29 and 34 have two rows each (part-ii-column-a::b01, "If you have more than two casualties or thefts, attach an additional sheet"). */
@@ -75,9 +76,12 @@ function longTermResult(line35: PartIILines["line35"], line36?: number, line37?:
   return { ...none, line39: gains - losses };
 }
 
-export function partIILines(partsI: readonly PartI[]): PartIILines {
+export function partIILines(
+  partsI: readonly PartI[],
+  k1Rows: readonly PartIIRow[] = [],
+): PartIILines {
   const line29 = partsI.flatMap((part) => (part.shortTerm ? [part.shortTerm] : []));
-  const line34 = partsI.flatMap((part) => (part.longTerm ? [part.longTerm] : []));
+  const line34 = [...partsI.flatMap((part) => (part.longTerm ? [part.longTerm] : [])), ...k1Rows];
   const line30 = columnTotals(line29);
   const longTotals = columnTotals(line34);
   const line35 = {
@@ -101,12 +105,17 @@ export function partIILines(partsI: readonly PartI[]): PartIILines {
   };
 }
 
-/* Every Part I, in order, and Part II over them; undefined with none. */
-export function sectionBTotals(partsI: PartI[]): SectionBTotals | undefined {
-  if (partsI.length === 0) return undefined;
-  const gap = partsI.find((part) => part.gap !== undefined)?.gap;
-  const waits = partsI.some((part) => part.waits);
-  const lines = partIILines(partsI);
+const NO_K1S: K1Conversions = { keys: [], rows: [], waitsOn: [] };
+
+/* Every Part I, in order, and Part II over them and the K-1s' line 34 rows; undefined with neither. */
+export function sectionBTotals(
+  partsI: PartI[],
+  k1s: K1Conversions = NO_K1S,
+): SectionBTotals | undefined {
+  if (partsI.length === 0 && k1s.keys.length === 0) return undefined;
+  const gap = k1s.gap ?? partsI.find((part) => part.gap !== undefined)?.gap;
+  const waits = k1s.waitsOn.length > 0 || partsI.some((part) => part.waits);
+  const lines = partIILines(partsI, k1s.rows);
   const tooMany = lines.line29.length > PART_II_ROWS || lines.line34.length > PART_II_ROWS;
   const allGaps = gap ?? (tooMany ? PART_II_SHEETS_GAP : undefined);
   return { partsI, partII: allGaps || waits ? undefined : lines, gap: allGaps, waits };

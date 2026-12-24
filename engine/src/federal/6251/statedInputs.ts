@@ -7,15 +7,18 @@ import { AMT_ADJUSTMENT_KEYS, PRIOR_YEAR_KEYS, readAmtWellGroup } from "../../fa
 import { roundDollars, sum } from "../../money.js";
 import { num, type ResolverInputs } from "../../resolverInputs.js";
 import { resolve1116Info } from "../1116/resolveInfo.js";
-import { k1ItemsWithRoute, receivedOnReturn } from "../passThrough/receipts.js";
+import { receivedAt, routedOnReturn } from "../passThrough/receipts.js";
+import { itemsWithRoute } from "../passThrough/routing.js";
 import type { AmtStatedAdjustments, TrustAmtItems } from "./filingInfo.js";
 
-/* Where a trust's box 12 items go (passThrough/routing.ts). */
+/* Where a trust's box 12 items go (passThrough/routes.ts). */
 const ROUTE = "form_6251";
 /* trustBoxes.ts: the detail of each box 12 code. */
 const CODE_A_DETAIL = "adjustment_total";
 const PART_III_DETAIL = "part_of_code_a";
 const STATEMENT_DETAIL = "own_line";
+/* Its box 11 code F, an ended trust's alternative tax net operating loss. */
+const ATNOL_DETAIL = "atnol_carryover";
 
 const NUMBER_KEYS = [
   "gstTaxOnIncomeDistributions",
@@ -68,12 +71,17 @@ export function missingAdjustmentAnswers(adjustments: AmtStatedAdjustments): str
  * (irs-1041k1-inst-2025::sec::box-12-alternative-minimum-tax-items::b01):
  * "Code A ... is the total amount reported on Form 6251, line 2j"; codes B to F
  * are parts of it that change Part III; codes G to I go "on the applicable line";
- * code J helps figure the 2026 Form 8801 and goes on no 2025 line. Undefined
- * with no such item.
+ * code J helps figure the 2026 Form 8801 and goes on no 2025 line. Box 11 code F is
+ * an ended trust's alternative tax net operating loss, "reported on Form 6251, line
+ * 2f" (::box-11-codes-e-and-f-nol-carryover::b01), a loss whether the K-1 prints a
+ * minus or not. Undefined with no such item.
  */
 export function trustAmtItems(inputs: ResolverInputs): TrustAmtItems | undefined {
-  if (k1ItemsWithRoute(inputs, ROUTE).length === 0) return undefined;
-  const receipt = receivedOnReturn(inputs, ROUTE);
+  const trusts = routedOnReturn(inputs).filter(
+    ({ entity }) => entity.form === "1041" && itemsWithRoute(entity, ROUTE).length > 0,
+  );
+  if (trusts.length === 0) return undefined;
+  const receipt = receivedAt(trusts, ROUTE);
   if (receipt.kind !== "received") return receipt;
   const withAmount = receipt.items.filter(({ item }) => (item.amount ?? 0) !== 0);
   const ofDetail = (detail: string) => withAmount.filter(({ item }) => item.detail === detail);
@@ -82,6 +90,9 @@ export function trustAmtItems(inputs: ResolverInputs): TrustAmtItems | undefined
     kind: "received",
     ...(codeA.length > 0 ? { codeA: roundDollars(sum(...codeA)) } : {}),
     partIIIAmounts: ofDetail(PART_III_DETAIL).length > 0,
+    atnolCarryover: roundDollars(
+      sum(...ofDetail(ATNOL_DETAIL).map(({ item }) => Math.abs(item.amount ?? 0))),
+    ),
     statementCodes: ofDetail(STATEMENT_DETAIL).map(({ item }) => item.code ?? item.box),
   };
 }

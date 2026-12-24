@@ -93,6 +93,7 @@ const line19: Bind = (form, info) => {
   if (info.caAmtiExclusionWaits === true || militaryPayOf(info) === "waits") return undefined;
   // A plain read: a gap on line 14, or a line 14 blank behind one, leaves line 19 blank behind it.
   const nothingOnLines1To13 =
+    info.adjustmentsWait !== true &&
     numberOrBlank(form[LINE_14]) === undefined &&
     itemizesForCalifornia(asScheduleP(form), info) === true;
   const replaced = nothingOnLines1To13 ? { [LINE_14]: 0 } : {};

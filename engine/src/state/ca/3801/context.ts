@@ -9,13 +9,10 @@
 import type { PassiveActivities } from "../../../federal/8582/activities.js";
 import { allocateLosses, type LossAllocation } from "../../../federal/8582/allocation.js";
 import type { MagiFields } from "../../../federal/8582/magi.js";
-import {
-  MAGI_WITH_FORM_4797_GAP,
-  MAGI_WITH_K1_GAP,
-  passiveForm4797Amount,
-} from "../../../federal/8582/magiGap.js";
+import { MAGI_WITH_FORM_4797_GAP, passiveForm4797Amount } from "../../../federal/8582/magiGap.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { partsOf } from "./afterLimits.js";
+import type { CaK1Activity } from "./californiaK1s.js";
 import type { CaScheduleEActivity } from "./californiaRentals.js";
 import type { Form3801FilingInfo } from "./filingInfo.js";
 import { line6Magi } from "./lineSix.js";
@@ -25,7 +22,9 @@ export const ADOPTION_GAP =
   "Federal modified AGI (Form 8582 line 6, which FTB 3801 line 6 takes) adds back excluded employer adoption benefits, which need Form 8839; not modeled.";
 
 export interface Form3801Context {
+  /* The Schedule E properties, and the K-1s' activities. */
   activities: CaScheduleEActivity[];
+  k1Activities: CaK1Activity[];
   parts: PassiveActivities;
   lines: Form3801Lines;
   /* Line 6 is needed (Part II is open) and the engine cannot figure it. */
@@ -39,10 +38,9 @@ export type ContextResult = Form3801Context | Unsupported | undefined;
 export const isUnsupportedResult = (value: unknown): value is Unsupported =>
   typeof value === "object" && (value as Unsupported | null)?.unsupported === true;
 
-/* Line 6's gap: excluded adoption benefits, a K-1, or a passive rental's sale (federal/8582/magiGap.ts). */
+/* Line 6's gap: excluded adoption benefits, or a passive rental's or K-1's Form 4797 amount (federal/8582/magiGap.ts). */
 function lineSixGap(info: Form3801FilingInfo): string | undefined {
   if ((info.adoptionBenefits ?? 0) > 0) return ADOPTION_GAP;
-  if ((info.passThroughEntities ?? []).length > 0) return MAGI_WITH_K1_GAP;
   return passiveForm4797Amount(info) ? MAGI_WITH_FORM_4797_GAP : undefined;
 }
 
@@ -65,8 +63,8 @@ export function contextOf(form: MagiFields, info: Form3801FilingInfo): ContextRe
   const figures = info.form3801Figures;
   if (figures?.gap) return unsupported(figures.gap);
   if (!figures?.activities) return undefined;
-  const activities = figures.activities;
-  const parts = partsOf(activities);
+  const { activities, k1Activities = [] } = figures;
+  const parts = partsOf([...activities, ...k1Activities]);
   const filer = filerOf(info);
   const before = form3801Lines(parts, filer, undefined);
   const open = partIIOpen(before, filer);
@@ -74,10 +72,10 @@ export function contextOf(form: MagiFields, info: Form3801FilingInfo): ContextRe
   const magi = open && !magiGap ? line6Magi(form, info) : undefined;
   const lines = open ? form3801Lines(parts, filer, magi) : before;
   const allocation = magiGap ? undefined : allocateLosses(parts, lines.line3, lines.line9);
-  return { activities, parts, lines, magiGap, allocation };
+  return { activities, k1Activities, parts, lines, magiGap, allocation };
 }
 
-type Reader<T> = (context: Form3801Context) => T;
+type Reader<T> = (context: Form3801Context, info: Form3801FilingInfo) => T;
 
 /*
  * A binding from the context: a gap or a wait passes through; a field that
@@ -88,6 +86,6 @@ export function fromContext<T>(read: Reader<T>, readsLine6 = false) {
     const context = contextOf(form, info);
     if (context === undefined || isUnsupportedResult(context)) return context;
     if (readsLine6 && context.magiGap) return unsupported(context.magiGap);
-    return read(context);
+    return read(context, info);
   };
 }

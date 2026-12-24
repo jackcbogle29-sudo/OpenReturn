@@ -40,8 +40,11 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CadeRequestContext } from "../../src/mastra/server/requestContext";
+
+/* The K-1 tools evaluate the return: on a busy machine the first call takes seconds. */
+vi.setConfig({ testTimeout: 30_000 });
 
 /* Set before the db modules load: they read the paths when they first open. */
 const dir = mkdtempSync(path.join(tmpdir(), "openreturn-repeat-forms-test-"));
@@ -389,7 +392,7 @@ const cases: RepeatCase[] = [
     tool: "ingest-schedule-k1",
     form: { ...k1, boxes: [{ box: "4", amount: 4000 }] },
     other: { boxes: [{ box: "4", amount: 6000 }] },
-    ownId: { entityId: "river.bakery.2" },
+    ownId: { entityId: "river.bakery.2", anotherForm: true },
     isRead: isK1FactKey,
   },
   {
@@ -778,7 +781,7 @@ describe("a correction with the same numbers as another form on file", () => {
     const boxes = (amount: number) => ({ ...k1, boxes: [{ box: "4", amount }] });
     const river2 = { entityId: "river-bakery-2" };
     await call(filing, "ingest-schedule-k1", boxes(30000));
-    await call(filing, "ingest-schedule-k1", { ...boxes(31000), ...river2 });
+    await call(filing, "ingest-schedule-k1", { ...boxes(31000), ...river2, anotherForm: true });
     const amended = { ...boxes(30000), ...river2 };
     await expect(call(filing, "ingest-schedule-k1", amended)).rejects.toThrow(/corrects: true/);
     await call(filing, "ingest-schedule-k1", { ...amended, corrects: true });

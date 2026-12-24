@@ -110,6 +110,7 @@ type QbiInfo = Pick<
   | "mustFile"
   | "form7206Plans"
   | "form7206Line5"
+  | "form7206K1sWithoutPlan"
   | "form2555Filers"
   | "schedule1A"
   | "scheduleSEPeople"
@@ -121,14 +122,24 @@ type QbiInfo = Pick<
  * line 13 of its owner's Schedule SE, in proportion to gross income
  * (cfr-26-2025::sec::s1.199a-3::b-1-vi; schedule-se/activityShares.ts). 0
  * when the owner files no Schedule SE; undefined while the part or line 13 waits.
+ *
+ * DECISION (2026-12-23, by the author, qbi-2): a partnership carries its whole
+ * part, also for the tax on its guaranteed payments for services.
+ * - Text A: QBI leaves out a "guaranteed payment described in section 707(c)
+ *   received by a partner for services" (cfr-26-2025::sec::s1.199a-3::b-2-ii-I).
+ * - Text B: the deduction is the business's "to the extent that the
+ *   individual's gross income from the trade or business is taken into account
+ *   in calculating the allowable deduction" (cfr-26-2025::sec::s1.199a-3::b-1-vi).
+ * The engine follows text B: a guaranteed payment is income from the
+ * partnership's business, and box 14 code A, which the tax is on, has it.
  */
 function selfEmploymentDeduction(
   form: Record<string, unknown>,
   info: QbiInfo,
   business: QbiBusiness,
 ): number | undefined {
-  // MANUAL EDIT: a rental has no SE tax.
-  if (business.kind === "rental") return 0;
+  // MANUAL EDIT: a rental has no SE tax, and neither has a business that is not on Schedule SE.
+  if (business.kind === "rental" || business.selfEmploymentShare === 0) return 0;
   if (info.qbiScheduleSEFiled === false) return 0;
   if (info.qbiScheduleSEFiled !== true) return undefined;
   const filers = filersOf(info);
@@ -136,7 +147,7 @@ function selfEmploymentDeduction(
     filers.length === 0
       ? business.owner === "taxpayer"
       : filers.some((person) => person.owner === business.owner);
-  if (!ownerFiles || business.selfEmploymentShare === 0) return 0;
+  if (!ownerFiles) return 0;
   if (business.selfEmploymentShare === undefined) return undefined;
   const line13 = lineOfPerson(form, info, business.owner, "0.line.13");
   return typeof line13 === "number" ? line13 * business.selfEmploymentShare : undefined;
@@ -179,10 +190,42 @@ export function businessQbi(
   );
 }
 
+/*
+ * One row of a K-1's section 199A statement: its QBI, less what the owner
+ * deducts for that business on their own return (Schedule 1 lines 15, 16 and
+ * 17): "To figure the total amount of QBI, you must consider all items that are
+ * attributable to the trade or business", with the "deductible part of
+ * self-employment tax, self-employment health insurance deduction, and
+ * contributions to qualified retirement plans"
+ * (irs-8995-inst-2025::sec::determining-your-qualified-business::b01). An S
+ * corporation's income bears no SE tax
+ * (irs-1120sk1-inst-2025::sec::general-instructions::b01), and its shareholder's
+ * health plan is under the W-2 (healthInsurance.ts).
+ */
+function statementRowQbi(
+  form: Record<string, unknown>,
+  info: QbiInfo,
+  business: QbiBusiness,
+): number | undefined {
+  const { statementQbi, retirementPlanDeduction = 0, ownerDeductionPart = 1 } = business;
+  const deduction = selfEmploymentDeduction(form, info, business);
+  const healthInsurance = healthDeductionOfBusiness(business.factKey, form, info);
+  if (statementQbi === undefined || deduction === undefined || healthInsurance === undefined) {
+    return undefined;
+  }
+  return (
+    statementQbi - retirementPlanDeduction - (deduction + healthInsurance) * ownerDeductionPart
+  );
+}
+
 /* The first business whose QBI is a gap: its reason, for the lines that add QBI. */
 export function qbiGapOf(businesses: readonly QbiBusiness[] | undefined): string | undefined {
   return businesses?.find((business) => business.qbiGap !== undefined)?.qbiGap;
 }
+
+/* The same row: one K-1 can have several, one for each trade or business on its statement. */
+export const isSameBusiness = (one: QbiBusiness, other: QbiBusiness) =>
+  one.factKey === other.factKey && one.statementRow === other.statementRow;
 
 // The business's TIN: the EIN, else the owner's SSN (Form 8995 line 1(b), Form 8995-A line 1(d)).
 export function businessTin(info: QbiInfo, business: QbiBusiness): string | undefined {
@@ -234,9 +277,8 @@ export function rentalQbi(
 /*
  * One trade or business's QBI, unrounded: a Schedule C business's (businessQbi),
  * a QBI rental's (rentalQbi, plus Form 4797's ordinary gain or loss on its
- * property), a farm rental's (its Form 4835 line 32 or 34c), or a K-1's statement amount: the statement gives the QBI, and an S
- * corporation's income bears no SE tax
- * (irs-1120sk1-inst-2025::sec::general-instructions::b01). Undefined while it waits.
+ * property), a farm rental's (its Form 4835 line 32 or 34c), or a row of a K-1's
+ * statement (statementRowQbi). Undefined while it waits.
  * Before Form 461: qbiOf (excessBusinessLoss.ts) takes off a loss it holds back.
  */
 export function qbiBeforeExcessBusinessLoss(
@@ -246,11 +288,7 @@ export function qbiBeforeExcessBusinessLoss(
 ): number | undefined {
   if (business.qbiGap) return undefined;
   if (business.kind === "business") return businessQbi(form, info, business);
-  if (business.kind === "passThrough") {
-    return business.statementQbi === undefined
-      ? undefined
-      : business.statementQbi - (business.retirementPlanDeduction ?? 0);
-  }
+  if (business.kind === "passThrough") return statementRowQbi(form, info, business);
   if (business.form4797Waits) return undefined;
   if (isFarmRental(business)) return business.farmRentalQbi;
   if (business.scheduleEColumn === undefined) return undefined;

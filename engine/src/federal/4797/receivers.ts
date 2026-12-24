@@ -49,7 +49,7 @@ export function scheduleDGainFromForm4797(info: Form4797FilingInfo): Amount {
 
 /* What the Unrecaptured Section 1250 Gain Worksheet reads from the rest of the return. */
 export interface WorksheetReturnAmounts {
-  /* Schedule D line 7 and line 14 (a positive amount). */
+  /* Schedule D line 7, and its line 14 with an ended trust's long-term carryover (a positive amount). */
   scheduleDLine7?: number;
   scheduleDLine14?: number;
   /* Form 1099-DIV box 2b, every payer: worksheet line 11. */
@@ -62,10 +62,10 @@ export interface WorksheetReturnAmounts {
   notInPartI?: number;
   /* A Form 6252 amount for the worksheet waits for an answer: the line is blank. */
   installmentWaits?: boolean;
-  /* Worksheet line 5: a K-1 from a partnership or an S corporation. */
+  /* Worksheet line 5: the business assets of a partnership or an S corporation (schedule-d/partIII.ts). */
   partnershipOrSCorporation?: number;
-  /* Worksheet line 11, besides Form 1099-DIV box 2b: a K-1 from an estate or a trust. */
-  estateOrTrust?: number;
+  /* Worksheet line 11, besides Form 1099-DIV box 2b: every other K-1's. */
+  otherK1s?: number;
   /* Worksheet line 14: lines 1 through 4 of the 28% Rate Gain Worksheet, or 0. */
   rate28Gain?: number;
 }
@@ -98,9 +98,7 @@ export function scheduleDLine19FromForm4797(
     installmentSales: amounts.installmentSales ?? 0,
     partnershipOrSCorporation: amounts.partnershipOrSCorporation ?? 0,
     partnershipInterestSale: 0,
-    reportedOnStatements: roundDollars(
-      sum(amounts.dividendUnrecaptured1250, amounts.estateOrTrust),
-    ),
+    reportedOnStatements: roundDollars(sum(amounts.dividendUnrecaptured1250, amounts.otherK1s)),
     notInPartI: amounts.notInPartI ?? 0,
     rate28Gain: amounts.rate28Gain ?? 0,
     scheduleDLine7Loss: atLeast(0, -line7),

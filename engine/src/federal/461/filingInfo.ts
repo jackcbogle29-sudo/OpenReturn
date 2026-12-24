@@ -23,7 +23,7 @@ export interface BusinessLoss {
 export interface Form461Figures {
   /* Line 15: $313,000, or $626,000 on a joint return. */
   threshold: number;
-  /* The taxpayer's net capital gain or loss from business capital assets; 0 when none is stated. */
+  /* The net capital gain or loss from business capital assets (businessGain.ts); 0 with none. */
   businessCapitalGain: number;
   /* Line 8, signed; undefined when none is stated. */
   otherBusinessIncome?: number;

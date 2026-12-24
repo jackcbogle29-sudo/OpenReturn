@@ -20,6 +20,8 @@ import { resolveRetirementSlots } from "../../../federal/1040/retirementSlots.js
 import { resolve3903Info } from "../../../federal/3903/resolveInfo.js";
 import { resolve4797Info } from "../../../federal/4797/resolveInfo.js";
 import { resolve8889Info } from "../../../federal/8889/resolveInfo.js";
+import { k1KeysWithRoute } from "../../../federal/passThrough/receipts.js";
+import type { Route } from "../../../federal/passThrough/routes.js";
 import { resolveScheduleCInfo } from "../../../federal/schedule-c/resolveInfo.js";
 import { resolveScheduleDInfo } from "../../../federal/schedule-d/resolveInfo.js";
 import { resolveScheduleEInfo } from "../../../federal/schedule-e/resolveInfo.js";
@@ -40,6 +42,7 @@ import { asFullYearResident } from "../540nr/californiaForms.js";
 import { files540NR } from "../540nr/mustFile.js";
 import { untaxedDistributions } from "../5870a/copies.js";
 import { resolveHsaEarnings } from "../schedule-ca/hsaEarnings.js";
+import { k1PortfolioDifferences, type K1Difference } from "../schedule-ca/k1Differences.js";
 import { resolveScheduleCaInfo } from "../schedule-ca/resolveInfo.js";
 import { resolveScheduleD540NRInfo } from "../schedule-d-540nr/resolveInfo.js";
 import { militaryPayAnswer } from "../schedule-p-540nr/returnAnswers.js";
@@ -96,6 +99,17 @@ function hsaEarningsAbove0(inputs: ResolverInputs, part: "interest" | "dividends
   return earnings !== undefined && earnings !== "waits" && earnings[part] > 0;
 }
 
+/*
+ * Lines 2b and 3b: a K-1's interest or dividends, or a California difference
+ * that puts an amount in column D (schedule-ca/k1Differences.ts).
+ */
+function k1AmountOn(inputs: ResolverInputs, route: Route, difference: K1Difference): boolean {
+  return (
+    k1KeysWithRoute(inputs, route).length > 0 ||
+    (difference !== "waits" && difference.addition + difference.subtraction > 0)
+  );
+}
+
 /* Schedule 1 lines 8g to 8v that one stated amount fills. */
 const STATED_OTHER_INCOME: ReadonlyArray<[CaStatedAmountLine, readonly string[]]> = [
   ["b8g", [OTHER_INCOME_KEYS.alaskaPermanentFundDividends]],
@@ -136,6 +150,7 @@ function linesAsked(inputs: ResolverInputs): CaStatedAmountLine[] {
     filingStatusOf(inputs) === "married_filing_jointly",
   );
   const untaxedTrust = untaxedDistributions(inputs);
+  const k1 = k1PortfolioDifferences(inputs);
   const scheduleRColumnE = resolveScheduleRCaInfo(inputs).scheduleRCaColumnE;
   const asked: Array<[CaStatedAmountLine, boolean]> = [
     ["1a", wagesOnLine1a(inputs)],
@@ -146,12 +161,15 @@ function linesAsked(inputs: ResolverInputs): CaStatedAmountLine[] {
       "2b",
       sumInvestmentBox(inputs, "box1", isInterestFactKey) +
         sumInvestmentBox(inputs, "box3", isInterestFactKey) >
-        0 || hsaEarningsAbove0(inputs, "interest"),
+        0 ||
+        hsaEarningsAbove0(inputs, "interest") ||
+        k1AmountOn(inputs, "interest_list", k1.interest.difference),
     ],
     [
       "3b",
       sumInvestmentBox(inputs, "box1a", isDividendFactKey) > 0 ||
-        hsaEarningsAbove0(inputs, "dividends"),
+        hsaEarningsAbove0(inputs, "dividends") ||
+        k1AmountOn(inputs, "dividend_list", k1.dividends.difference),
     ],
     ["4b", !nonresident && retirementTaxable(inputs, false)],
     ["5b", !nonresident && retirementTaxable(inputs, true)],

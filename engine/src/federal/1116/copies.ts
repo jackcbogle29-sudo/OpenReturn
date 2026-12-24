@@ -119,11 +119,13 @@ function partIOf(
   const foreignGross = sum(...foreignTax.sources.map((source) => source.grossIncome));
   const apportions = foreignGross > INTEREST_ALLOCATION_LIMIT;
   if (apportions && limitation.amounts.otherInterestExpense > 0) return unsupported(INTEREST_GAP);
+  if (apportions && foreignTax.k3InterestGap) return unsupported(foreignTax.k3InterestGap);
   const shared = {
     line3a: roundDollars(limitation.amounts.line3a),
     line3b: roundDollars(limitation.amounts.line3b),
     line3e: roundDollars(limitation.amounts.line3e),
     homeMortgageInterest: apportions ? limitation.amounts.homeMortgageInterest : 0,
+    apportionsInterest: apportions,
   };
   // Worksheet A's share of the category's foreign gain, on each of its sources.
   const share = limitation.capitalGainShares?.[each.category];
@@ -134,6 +136,22 @@ function partIOf(
   return columns.map((column) => partIColumn(withShare(column.sources), shared, limitation.bands));
 }
 
+/* Line 4b takes the K-1s' investment interest as far as the return deducts it. */
+function withInvestmentInterest(
+  sources: ForeignTaxSource[],
+  limitation: Limitation | Unsupported | undefined,
+): ForeignTaxSource[] {
+  const deducted =
+    limitation === undefined || isGap(limitation)
+      ? 0
+      : limitation.amounts.investmentInterestDeducted;
+  if (deducted === 0) return sources;
+  return sources.map((source) => ({
+    ...source,
+    interestExpense: sum(source.interestExpense) + sum(source.investmentInterest) * deducted,
+  }));
+}
+
 /* Lines 1–15 of one copy: what the category's own sources and the shared limit give. */
 function draftCopy(
   each: Form1116CategoryInfo,
@@ -141,11 +159,13 @@ function draftCopy(
   limitation: Limitation | Unsupported | undefined,
   carryover: Value,
 ): CopyLines {
-  const columns = groupByCountry(each.sources).map((sources) => ({
-    country: sources[0]?.country,
-    sources,
-    partII: partIIRow(sources),
-  }));
+  const columns = groupByCountry(withInvestmentInterest(each.sources, limitation)).map(
+    (sources) => ({
+      country: sources[0]?.country,
+      sources,
+      partII: partIIRow(sources),
+    }),
+  );
   const partI = partIOf(each, columns, foreignTax, limitation);
   const line8 = sum(...columns.map((column) => column.partII.total));
   const line10: Value = isGap(carryover)

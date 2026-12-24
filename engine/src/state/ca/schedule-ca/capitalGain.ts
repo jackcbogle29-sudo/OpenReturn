@@ -34,7 +34,9 @@ export function californiaHomeSaleGap(
  * gain distributions on FTB 3803 or Form 8814 are in federal line 7a, and the
  * instructions move "part or all" of them to Schedule D (540) without saying
  * how much (ca-3803-inst-2025::sec::line-6::b01): line 7a is a gap then, as
- * line 8z is (childIncome.ts).
+ * line 8z is (childIncome.ts). Blank while a K-1's California gain is not stated
+ * and no other difference files Schedule D (540) (schedule-d-ca/mustFile.ts
+ * k1GainsBeforeScheduleD).
  */
 export function scheduleDCaAdjustment(
   form: Record<string, unknown>,
@@ -44,6 +46,7 @@ export function scheduleDCaAdjustment(
 ) {
   const homeGap = californiaHomeSaleGap(info, line);
   if (homeGap !== undefined) return homeGap;
+  if (info.caK1GainWaits === true) return undefined;
   // No input says this applies: a reader counts the gap as nothing (gapsOnRead.ts).
   if (info.mustFile?.["schedule-d-ca"]?.value !== true) return assumedNone(noScheduleD);
   const gap = info.scheduleDCaFigures?.gap;

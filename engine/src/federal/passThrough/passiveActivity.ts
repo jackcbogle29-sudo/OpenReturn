@@ -1,261 +1,380 @@
 /*
- * Which of a partnership K-1's items are one passive activity, and its Form
- * 8582 Part V row (irs-8582-inst-2025::sec::part-v::b01). Passive: a trade or
- * business the partner did not materially participate in, and every rental
- * unless a real estate professional materially participated in it
- * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b01, ::b08).
- * The stage that allows the losses is passive.ts; Form 8582 reads the same
- * rows (form8582Rows.ts).
+ * One partnership or S corporation K-1 at the passive stage: the Form 8582 Part
+ * IV and V rows of its passive activities (passiveGroups.ts;
+ * irs-8582-inst-2025::sec::part-iv-2::b01, ::part-v::b01), the items that pass
+ * the stage as they are, or why it stops. The stage that allows the losses is
+ * passive.ts; Form 8582 reads the same rows (form8582Rows.ts). A publicly traded
+ * partnership's rows are for its own pool, never the form (publiclyTraded.ts).
  */
 
-import { isPartnershipK1Form } from "../../facts/kinds/scheduleK1.js";
+import { SPOUSE_KEYS } from "../../facts/index.js";
+import { businessIsPassive } from "../../facts/kinds/k1Holding.js";
 import { roundDollars, sum } from "../../money.js";
-import type { PassiveActivity } from "../8582/activities.js";
+import type { ActivityPart, PassiveActivity } from "../8582/activities.js";
+import { allowanceThreshold } from "../8582/specialAllowance.js";
+import { activityKey, isSection1231 } from "./activityType.js";
+import { disposedOfAllStock } from "./disposal.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
-import { labelOf, RENTAL_TYPES, type ItemType } from "./itemTypes.js";
-import type { EntityItems, StageOutcome } from "./limits.js";
-import { recharacterizationOf } from "./recharacterization.js";
-import { passAll, unsupportedFor } from "./stageHelpers.js";
+import { labelOf, RENTAL_DESCRIPTION, RENTAL_TYPES } from "./itemTypes.js";
+import type { EntityItems, LimitContext, StoppedOutcome } from "./limits.js";
+import {
+  activityWithAmount,
+  carriedPassiveLoss,
+  K1_ACTIVITIES,
+  passiveGroupsOf,
+  passiveItemsOf,
+  recharacterizationsIn,
+  type PassiveGroup,
+} from "./passiveGroups.js";
+import { isPubliclyTraded } from "./publiclyTraded.js";
+import { unsupportedFor } from "./stageHelpers.js";
 
-/* A trade or business item (boxes 1, 10, 11, 12 and 13's deductions). */
-const BUSINESS_TYPES: ReadonlyArray<ItemType> = [
-  "ordinary_business_income",
-  "other_income",
-  "net_section_1231_gain",
-  "section_179_deduction",
-  "other_deduction",
-];
+/*
+ * The passive items with a place on Form 8582: the ones a Schedule E Part II
+ * column takes, and a section 1231 gain, which goes on Form 4797 in full. A
+ * passive section 1231 loss is allowed on Form 4797 only as Form 8582 allows it
+ * (irs-1065k1-inst-2025::sec::box-10-net-section-1231-gain-loss::b01). A publicly
+ * traded partnership's is in its own pool, which splits what it holds back "on a
+ * pro rata basis to figure the amount allowed from each activity or on each form"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b13).
+ */
+const isRouted = (entity: PassThroughEntity, item: PassThroughItem) =>
+  item.type === "ordinary_business_income" ||
+  RENTAL_TYPES.includes(item.type) ||
+  (isSection1231(item) && ((item.amount ?? 0) > 0 || isPubliclyTraded(entity)));
 
-/* The passive items a Schedule E Part II column takes; the others have no Form 8582 row here. */
-const ROUTED_PASSIVE_TYPES: ReadonlyArray<ItemType> = ["ordinary_business_income", ...RENTAL_TYPES];
-
-/* The activity a passive item belongs to: a trade or business, rental real estate, other rental. */
-const activityKindOf = (type: ItemType) => (BUSINESS_TYPES.includes(type) ? "business" : type);
-
-/* One K-1's passive activity: its Part V row and the items in it. */
+/* One passive activity of one K-1: its Form 8582 rows and the items in it. */
 export interface PassiveK1Activity {
   entity: PassThroughEntity;
-  /* The K-1's other items: they pass the stage untouched. */
-  nonpassive: PassThroughItem[];
   /* This year's passive items. */
   passive: PassThroughItem[];
-  /* The prior-year unallowed loss (column (c)) as an item, when the holding has one. */
+  /* The prior-year unallowed loss (column (c)) as an item, when it has one. */
   carried?: PassThroughItem;
-  row: PassiveActivity;
-}
-
-export type SortedPartnership =
-  { kind: "activity"; activity: PassiveK1Activity } | { kind: "outcome"; outcome: StageOutcome };
-
-const hasAmount = (item: PassThroughItem) => (item.amount ?? 0) !== 0;
-
-/* The candidates for the passive activity: the rentals, and the business items of a partner who did not materially participate. */
-function candidatesOf(entity: PassThroughEntity, items: PassThroughItem[]): PassThroughItem[] {
-  const passiveBusiness = entity.holding?.materiallyParticipated === false;
-  return items.filter(
-    (item) =>
-      hasAmount(item) &&
-      (RENTAL_TYPES.includes(item.type) || (passiveBusiness && BUSINESS_TYPES.includes(item.type))),
-  );
-}
-
-/* The K-1's recharacterization (recharacterization.ts), from its own items. */
-const recharacterized = (entity: PassThroughEntity) =>
-  recharacterizationOf(entity, candidatesOf(entity, entity.items));
-
-/* This year's passive items: the candidates, unless their net income is recharacterized as nonpassive. */
-function passiveItemsOf(entity: PassThroughEntity, items: PassThroughItem[]): PassThroughItem[] {
-  return recharacterized(entity).kind === "nonpassive" ? [] : candidatesOf(entity, items);
-}
-
-const carriedPassiveLoss = (entity: PassThroughEntity) =>
-  roundDollars(entity.holding?.carriedLosses?.passive ?? 0);
-
-/* The prior-year unallowed loss as an item of the activity's kind, from the K-1 box of its first item. */
-function carriedItem(
-  entity: PassThroughEntity,
-  like: PassThroughItem,
-): PassThroughItem | undefined {
-  const amount = carriedPassiveLoss(entity);
-  if (amount <= 0) return undefined;
-  return {
-    entityKey: entity.key,
-    type: like.type,
-    box: like.box,
-    amount: -amount,
-    label: `${labelOf(like.type)}: passive loss carried from an earlier year`,
-    fromPriorYear: true,
-    passiveCarryover: true,
-  };
-}
-
-/* Columns (a) and (b) of the row: this year's net, and the gain on an entire disposition apart. */
-function rowOf(entity: PassThroughEntity, passive: PassThroughItem[]): PassiveActivity {
-  const net = roundDollars(sum(...passive.map((item) => item.amount)));
-  const gain = roundDollars(entity.holding?.gainOnDisposition ?? 0);
-  return {
-    factKey: entity.key,
-    part: "part5",
-    name: entity.name,
-    netIncome: Math.max(0, net) + Math.max(0, gain),
-    netLoss: Math.max(0, -net) + Math.max(0, -gain),
-    priorUnallowedLoss: Math.max(0, carriedPassiveLoss(entity)),
-  };
-}
-
-/* The questions a K-1 with passive candidates waits on, or undefined when answered. */
-function missingAnswer(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
-  const holding = entity.holding;
-  const business = items.some((item) => hasAmount(item) && BUSINESS_TYPES.includes(item.type));
-  const rental = items.some((item) => hasAmount(item) && RENTAL_TYPES.includes(item.type));
-  const carried = carriedPassiveLoss(entity) > 0;
-  if (holding === undefined) return true;
-  if ((business || carried) && holding.materiallyParticipated === undefined) return true;
-  return rental && holding.realEstateProfessional === undefined;
+  /* One row, or two when this year's amounts are in Part IV and the carried loss in Part V. */
+  rows: PassiveActivity[];
 }
 
 /*
- * Rental real estate goes in Part IV with active participation
- * (irs-8582-inst-2025::sec::part-iv-2::b01); a limited partner cannot actively
- * participate (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16).
+ * - sorted: the items that pass the stage as they are (the nonpassive ones, and
+ *   those an entire disposition releases), and the activities on Form 8582;
+ * - stopped: an answer is missing, or a case the engine does not handle.
  */
-function activeParticipation(entity: PassThroughEntity, passive: PassThroughItem[]) {
-  if (!passive.some((item) => item.type === "net_rental_real_estate_income")) return false;
-  const k1 = entity.k1;
-  if (k1.form === "1065" && k1.partnerType === "limited") return false;
-  return entity.holding?.activelyParticipated;
+export type SortedPassiveK1 =
+  | { kind: "sorted"; passed: PassThroughItem[]; activities: PassiveK1Activity[] }
+  | { kind: "stopped"; outcome: StoppedOutcome };
+
+const waitingFor = (factKey: string): StoppedOutcome => ({ kind: "waiting", factKeys: [factKey] });
+
+const isRentalItem = (item: PassThroughItem) =>
+  RENTAL_TYPES.some((type) => type === activityWithAmount(item));
+
+/* The answers that say which of the K-1's activities are passive; waiting while one is missing. */
+function participationStop(
+  entity: PassThroughEntity,
+  items: ReadonlyArray<PassThroughItem>,
+): StoppedOutcome | undefined {
+  const { holding } = entity;
+  const business = items.some((item) => activityWithAmount(item) === "ordinary_business_income");
+  const asksBusiness = business || carriedPassiveLoss(entity) > 0;
+  const missing =
+    holding === undefined ||
+    (asksBusiness && businessIsPassive(holding) === undefined) ||
+    (items.some(isRentalItem) && holding.realEstateProfessional === undefined);
+  return missing ? waitingFor(entity.holdingKey) : undefined;
 }
 
-/* Why the activity is a case the engine does not handle, or undefined; Part IV is asked apart (partIVNotModeled). */
-function caseNotModeled(entity: PassThroughEntity, passive: PassThroughItem[]): string | undefined {
-  const k1 = entity.k1;
-  if (k1.form === "1065" && k1.publiclyTraded === true) {
-    return "a publicly traded partnership's passive items are figured apart from Form 8582 (irs-1065k1-inst-2025::sec::passive-activity-limitations::b10), which is not modeled.";
+/*
+ * A checked box 23 (Form 1065) or 19 (Form 1120-S): the entity "will attach a
+ * statement ... that identifies each activity"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b04,
+ * irs-1120sk1-inst-2025::sec::passive-activity-limitations::b03), and the
+ * holding has one answer. A shareholder's stops even with a nonpassive business.
+ * A publicly traded partnership's activities are one pool however many they are
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b11), so its box changes
+ * no amount of this year.
+ */
+function severalActivitiesOf(entity: PassThroughEntity, passive: boolean): string | undefined {
+  const { k1 } = entity;
+  if ((k1.form !== "1065" && k1.form !== "1120-S") || isPubliclyTraded(entity)) return undefined;
+  if (k1.moreThanOnePassiveActivity !== true) return undefined;
+  if (!passive && k1.form === "1065") return undefined;
+  return `more than one passive activity (box ${k1.form === "1065" ? 23 : 19}) needs the entity's statement of each activity, which is not modeled.`;
+}
+
+const SECTION_1231_LOSS_GAP =
+  "a passive section 1231 loss goes through Form 8582 before Form 4797 line 2 (irs-4797-inst-2025::sec::passive-loss-limitations::b01), which is not modeled for a K-1.";
+
+/* A case the engine does not handle, whatever the K-1's amounts add up to. */
+function caseStop(
+  entity: PassThroughEntity,
+  items: ReadonlyArray<PassThroughItem>,
+): StoppedOutcome | undefined {
+  const { k1, holding } = entity;
+  if (items.some(isRentalItem) && holding?.realEstateProfessional === true) {
+    return unsupportedFor(
+      entity,
+      [],
+      "a real estate professional's rental through a partnership or an S corporation may be nonpassive, which is not modeled.",
+    );
   }
-  if (k1.form === "1065" && k1.moreThanOnePassiveActivity === true) {
-    return "more than one passive activity (box 23) needs the partnership's statement of each activity, which is not modeled.";
+  const passive = passiveItemsOf(entity, items);
+  const several = severalActivitiesOf(entity, passive.length > 0);
+  if (several !== undefined) return unsupportedFor(entity, passive, several);
+  const unrouted = passive.filter((item) => !isRouted(entity, item));
+  if (unrouted.length === 0) return undefined;
+  if (unrouted.some(isSection1231)) return unsupportedFor(entity, unrouted, SECTION_1231_LOSS_GAP);
+  return unsupportedFor(
+    entity,
+    unrouted,
+    "a passive item other than ordinary business or rental income (loss) has no Form 8582 row in the engine.",
+  );
+}
+
+/* Net income whose source is not answered, or is one the engine does not handle (recharacterization.ts). */
+function recharacterizationStop(
+  entity: PassThroughEntity,
+  groups: ReadonlyArray<PassiveGroup>,
+): StoppedOutcome | undefined {
+  const decisions = recharacterizationsIn(entity, groups);
+  if (decisions.some((decision) => decision.kind === "waiting")) {
+    return waitingFor(entity.holdingKey);
   }
-  if (new Set(passive.map((item) => activityKindOf(item.type))).size > 1) {
-    return "a trade or business and a rental, or two kinds of rental, are separate passive activities that the K-1 does not split, which is not modeled.";
-  }
-  const unrouted = passive.filter((item) => !ROUTED_PASSIVE_TYPES.includes(item.type));
-  if (unrouted.length > 0) {
-    return "a passive item other than ordinary business or rental income (loss) has no Form 8582 row in the engine.";
+  for (const [index, decision] of decisions.entries()) {
+    if (decision.kind === "unsupported") {
+      return unsupportedFor(entity, groups[index].items, decision.reason);
+    }
   }
   return undefined;
 }
 
-const PART_IV_NOT_MODELED =
-  "rental real estate with active participation goes in Form 8582 Part IV with the special allowance, which is not modeled for a K-1.";
+/* The gain (a loss negative) on the sale of the entire interest; 0 with no sale. */
+export const saleGainOf = ({ holding }: PassThroughEntity) =>
+  holding?.disposedOfEntirely === true ? roundDollars(holding.gainOnDisposition ?? 0) : 0;
+
+const totalOf = (items: ReadonlyArray<PassThroughItem>) =>
+  roundDollars(sum(...items.map((item) => item.amount)));
+
+const netOf = (group: PassiveGroup) => totalOf(group.items);
 
 /*
  * An entire disposition with an overall loss (this year's items, the gain on
  * the sale and the carried loss together) is not entered on Form 8582: every
  * loss is allowed in full (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01).
+ * A publicly traded partnership's pool decides it for all of its activities (passive.ts).
  */
-export function releasedOnDisposition(entity: PassThroughEntity, items = entity.items): boolean {
-  if (!isPartnershipK1Form(entity.form) || entity.holding?.disposedOfEntirely !== true)
-    return false;
-  const passive = passiveItemsOf(entity, items);
-  if (passive.length === 0 && carriedPassiveLoss(entity) === 0) return false;
-  const row = rowOf(entity, passive);
-  return row.netIncome - row.netLoss - row.priorUnallowedLoss < 0;
+function isReleased(entity: PassThroughEntity, group: PassiveGroup): boolean {
+  if (entity.holding?.disposedOfEntirely !== true || isPubliclyTraded(entity)) return false;
+  return netOf(group) - group.carried + saleGainOf(entity) < 0;
+}
+
+/* The losses that an entire disposition allows in full. */
+export const released = (items: ReadonlyArray<PassThroughItem>): PassThroughItem[] =>
+  items.map((item) => ({ ...item, releasedByDisposition: true }));
+
+const SHARED_GAIN_GAP =
+  "a gain or loss on the sale of the interest belongs in part to each of its activities (cfr-26-2025::sec::s1.469-2t::e-3-ii-A), and the K-1 does not say how much to each.";
+
+const NOT_TAXABLE_GAP =
+  "all of the stock is gone with no gain or loss (a gift, or a transfer to a spouse): only a sale that is fully taxed releases its passive losses (usc-26-2025::sec::s469::g-1), and after a gift they go to the basis of the stock (usc-26-2025::sec::s469::j-6), which is not modeled.";
+
+/* An interest that ended: the answer that is missing, or a disposition the engine cannot place. */
+function dispositionStop(
+  entity: PassThroughEntity,
+  groups: ReadonlyArray<PassiveGroup>,
+): StoppedOutcome | undefined {
+  const { holding, form, k1 } = entity;
+  const sCorporation = form === "1120-S";
+  if (holding?.disposedOfEntirely !== true) {
+    const ended = sCorporation && (disposedOfAllStock(entity) || k1.finalK1 === true);
+    const losses = groups.some((group) => netOf(group) < 0 || group.carried > 0);
+    const unexplained = ended && losses && holding?.disposedOfEntirely === undefined;
+    return unexplained ? waitingFor(entity.holdingKey) : undefined;
+  }
+  const toSpouse = sCorporation && holding.disposedToSpouse === true;
+  if (holding.gainOnDisposition === undefined && !toSpouse) return waitingFor(entity.holdingKey);
+  const gain = saleGainOf(entity);
+  const activities = new Set(
+    [...entity.items.map(activityWithAmount), ...groups.map((group) => group.type)].filter(
+      (type) => type !== undefined,
+    ),
+  );
+  if (gain !== 0 && activities.size > 1 && !isPubliclyTraded(entity)) {
+    return unsupportedFor(entity, [], SHARED_GAIN_GAP);
+  }
+  return sCorporation && gain === 0 && groups.some((group) => isReleased(entity, group))
+    ? unsupportedFor(entity, [], NOT_TAXABLE_GAP)
+    : undefined;
 }
 
 /*
- * An allowed item of a partnership K-1 that Schedule E Part II reports as
- * passive (columns (g) and (h)); a released disposition's losses stay passive.
+ * "When MAGI is $150,000 or more ($75,000 or more if married filing
+ * separately), there is no special allowance"
+ * (irs-1065k1-inst-2025::sec::passive-activity-limitations::b17). The stage runs
+ * from the facts, so it reads the least that Form 8582 line 6 can be
+ * (8582/magiFloor.ts), not the line.
  */
-export function isPassiveItem(entity: PassThroughEntity, item: PassThroughItem): boolean {
-  if (!isPartnershipK1Form(entity.form)) return false;
-  if (item.passiveCarryover === true) return true;
-  return passiveItemsOf(entity, [item]).length > 0;
-}
+export const noSpecialAllowance = (context: LimitContext) =>
+  (context.modifiedAgiFloor ?? -Infinity) >= allowanceThreshold(context);
 
-/* A partnership K-1's passive stage before Form 8582: an outcome, or its activity for the form. */
-export function sortPartnership({ entity, items }: EntityItems): SortedPartnership {
-  const outcome = (value: StageOutcome): SortedPartnership => ({ kind: "outcome", outcome: value });
-  const candidates = items.filter(
-    (item) =>
-      hasAmount(item) && (RENTAL_TYPES.includes(item.type) || BUSINESS_TYPES.includes(item.type)),
+const isNotManager = ({ k1 }: PassThroughEntity) =>
+  k1.form === "1065" && k1.partnerType === "limited";
+
+/*
+ * Whether a partner who is not a general partner or a managing member is asked
+ * about active participation: "no interest as a limited partner in a limited
+ * partnership shall be treated as an interest with respect to which the taxpayer
+ * actively participates" (usc-26-2025::sec::s469::i-6 (C)), and the K-1's item G
+ * does not tell such a partner from an LLC member. Only a loss with a special
+ * allowance left makes the answer count.
+ */
+export function activeParticipationAsked(
+  entity: PassThroughEntity,
+  context: LimitContext,
+): boolean {
+  if (!isNotManager(entity) || isPubliclyTraded(entity) || noSpecialAllowance(context))
+    return false;
+  const groups = passiveGroupsOf(entity, entity.items);
+  return (
+    Array.isArray(groups) &&
+    groups.some(
+      (group) => group.type === "net_rental_real_estate_income" && netOf(group) - group.carried < 0,
+    )
   );
-  if (candidates.length === 0 && carriedPassiveLoss(entity) === 0) return outcome(passAll(items));
-  if (missingAnswer(entity, items)) {
-    return outcome({ kind: "waiting", factKeys: [entity.holdingKey] });
-  }
-  if (
-    candidates.some((item) => RENTAL_TYPES.includes(item.type)) &&
-    entity.holding?.realEstateProfessional === true
-  ) {
-    return outcome(
-      unsupportedFor(
-        entity,
-        [],
-        "a real estate professional's rental through a partnership may be nonpassive, which is not modeled.",
-      ),
-    );
-  }
-  const passive = candidatesOf(entity, items);
-  if (passive.length === 0) {
-    return carriedPassiveLoss(entity) > 0
-      ? outcome(
-          unsupportedFor(
-            entity,
-            [],
-            "a passive loss carried from an earlier year with no passive item this year (a former passive activity, or one whose kind the K-1 does not show) is not modeled.",
-          ),
-        )
-      : outcome(passAll(items));
-  }
-  const notModeled = caseNotModeled(entity, passive);
-  if (notModeled) return outcome(unsupportedFor(entity, passive, notModeled));
-  const nonpassive = recharacterized(entity);
-  if (nonpassive.kind === "waiting")
-    return outcome({ kind: "waiting", factKeys: [entity.holdingKey] });
-  if (nonpassive.kind === "unsupported") {
-    return outcome(unsupportedFor(entity, passive, nonpassive.reason));
-  }
-  // Net income recharacterized as nonpassive stays off Form 8582 (irs-pub-925-2025::sec::disclosure-requirement::b05).
-  if (nonpassive.kind === "nonpassive") return outcome(passAll(items));
-  return withActiveParticipation(entity, items, passive);
 }
 
-/* Rental real estate's active participation (Part IV), then the activity. */
-function withActiveParticipation(
-  entity: PassThroughEntity,
-  items: PassThroughItem[],
-  passive: PassThroughItem[],
-): SortedPartnership {
-  const active = activeParticipation(entity, passive);
-  if (active === true) {
-    return { kind: "outcome", outcome: unsupportedFor(entity, passive, PART_IV_NOT_MODELED) };
-  }
-  if (active === undefined) {
-    return { kind: "outcome", outcome: { kind: "waiting", factKeys: [entity.holdingKey] } };
-  }
-  return activityOrDisposition(entity, items, passive);
+/* Where this year's amounts (columns (a) and (b)) and the carried loss (column (c)) go. */
+interface Placement {
+  current: ActivityPart;
+  prior: ActivityPart;
 }
 
-/* The activity for Form 8582, or the items an entire disposition releases. */
-function activityOrDisposition(
+const PART_V: Placement = { current: "part5", prior: "part5" };
+
+/*
+ * Rental real estate goes in Part IV with active participation
+ * (irs-8582-inst-2025::sec::part-iv-2::b01); a limited partner cannot actively
+ * participate (irs-1065k1-inst-2025::sec::passive-activity-limitations::b16),
+ * but item G has one box for a limited partner and an LLC member who is not a
+ * manager, so that owner is asked where the answer counts (activeParticipationAsked).
+ * "Married individuals who file separate returns and lived with their spouses
+ * at any time during the tax year ... must use Part V", and a carried loss is
+ * in Part IV only with active participation in the year it arose too (the
+ * block of Part IV). No special allowance for a publicly traded partnership
+ * (usc-26-2025::sec::s469::k-1). Or the fact that has the missing answer.
+ */
+function placementOf(
   entity: PassThroughEntity,
-  items: PassThroughItem[],
-  passive: PassThroughItem[],
-): SortedPartnership {
-  const disposed = entity.holding?.disposedOfEntirely === true;
-  if (disposed && entity.holding?.gainOnDisposition === undefined) {
-    return { kind: "outcome", outcome: { kind: "waiting", factKeys: [entity.holdingKey] } };
+  group: PassiveGroup,
+  context: LimitContext,
+): Placement | string {
+  const { holding } = entity;
+  if (group.type !== "net_rental_real_estate_income" || isPubliclyTraded(entity)) return PART_V;
+  if (holding?.activelyParticipated === undefined) {
+    return isNotManager(entity) && !activeParticipationAsked(entity, context)
+      ? PART_V
+      : entity.holdingKey;
   }
-  const carried = carriedItem(entity, passive[0]);
-  const nonpassive = items.filter((item) => !passive.includes(item));
-  if (releasedOnDisposition(entity, items)) {
-    return {
-      kind: "outcome",
-      outcome: { kind: "applied", allowed: [...items, ...(carried ? [carried] : [])], carried: [] },
-    };
+  if (!holding.activelyParticipated) return PART_V;
+  if (context.filingStatus === "married_filing_separately") {
+    if (context.livedApartFromSpouseAllYear === undefined) return SPOUSE_KEYS.livedApartAllYear;
+    if (!context.livedApartFromSpouseAllYear) return PART_V;
   }
-  return {
-    kind: "activity",
-    activity: { entity, nonpassive, passive, carried, row: rowOf(entity, passive) },
+  if (group.carried === 0) return { current: "part4", prior: "part4" };
+  const then = holding.activelyParticipatedWhenLossArose;
+  if (then === undefined) return entity.holdingKey;
+  return { current: "part4", prior: then ? "part4" : "part5" };
+}
+
+/*
+ * The activity's rows, columns (a) to (c). Apart from this year's net on Schedule
+ * E are the section 1231 gain on Form 4797 ("If an activity has net income on one
+ * form or schedule and a net loss on another form or schedule, report the net
+ * amounts separately", irs-8582-inst-2025::sec::part-iv-2::b02) and the gain on
+ * an entire disposition. A publicly traded partnership's gain on its sale belongs
+ * to all of its activities, so its pool adds it once (passive.ts).
+ */
+function rowsOf(
+  entity: PassThroughEntity,
+  group: PassiveGroup,
+  name: string,
+  { current, prior }: Placement,
+): PassiveActivity[] {
+  const net = totalOf(group.items.filter((item) => !isSection1231(item)));
+  const section1231 = totalOf(group.items.filter(isSection1231));
+  const gain = isPubliclyTraded(entity) ? 0 : saleGainOf(entity);
+  const amounts = [net, section1231, gain];
+  const base = {
+    factKey: activityKey(entity, group.type),
+    k1: { key: entity.key, type: group.type },
+    name,
   };
+  const thisYear = {
+    ...base,
+    part: current,
+    netIncome: sum(...amounts.map((amount) => Math.max(0, amount))),
+    netLoss: sum(...amounts.map((amount) => Math.max(0, -amount))),
+    ...(gain === 0 ? {} : { saleGain: gain }),
+  };
+  if (prior === current) return [{ ...thisYear, priorUnallowedLoss: group.carried }];
+  return [
+    { ...thisYear, priorUnallowedLoss: 0 },
+    { ...base, part: prior, netIncome: 0, netLoss: 0, priorUnallowedLoss: group.carried },
+  ];
+}
+
+/* The prior-year unallowed loss as an item of its activity, in the activity's box. */
+function carriedItem(entity: PassThroughEntity, group: PassiveGroup): PassThroughItem | undefined {
+  if (group.carried === 0) return undefined;
+  return {
+    entityKey: entity.key,
+    type: group.type,
+    box: K1_ACTIVITIES.find(({ type }) => type === group.type)!.box,
+    amount: -group.carried,
+    label: `${labelOf(group.type)}: passive loss carried from an earlier year`,
+    fromPriorYear: true,
+    passiveCarryover: true,
+  };
+}
+
+/* A K-1's passive stage before Form 8582: its activities for the form, or why it stops. */
+export function sortPassiveK1(
+  { entity, items }: EntityItems,
+  context: LimitContext,
+): SortedPassiveK1 {
+  const stopped = (outcome: StoppedOutcome): SortedPassiveK1 => ({ kind: "stopped", outcome });
+  if (!items.some((item) => activityWithAmount(item)) && carriedPassiveLoss(entity) === 0) {
+    return { kind: "sorted", passed: items, activities: [] };
+  }
+  const early = participationStop(entity, items) ?? caseStop(entity, items);
+  if (early) return stopped(early);
+  const groups = passiveGroupsOf(entity, items);
+  if (!Array.isArray(groups)) return stopped(groups);
+  const stop = recharacterizationStop(entity, groups) ?? dispositionStop(entity, groups);
+  if (stop) return stopped(stop);
+  // Net income recharacterized as nonpassive stays off Form 8582 (irs-pub-925-2025::sec::disclosure-requirement::b05).
+  const decisions = recharacterizationsIn(entity, groups);
+  const passive = groups.filter((_, index) => decisions[index].kind === "passive");
+  const inActivity = new Set(passive.flatMap((group) => group.items));
+  const passed = items.filter((item) => !inActivity.has(item));
+  const activities: PassiveK1Activity[] = [];
+  for (const group of passive) {
+    const carried = carriedItem(entity, group);
+    if (isReleased(entity, group)) {
+      passed.push(...released([...group.items, ...(carried ? [carried] : [])]));
+      continue;
+    }
+    // An earlier limit held back all of the activity's loss.
+    if (group.items.length === 0 && carried === undefined) continue;
+    const placement = placementOf(entity, group, context);
+    if (typeof placement === "string") return stopped(waitingFor(placement));
+    const described = passive.length > 1 ? RENTAL_DESCRIPTION[group.type] : undefined;
+    const name = described === undefined ? entity.name : `${entity.name}, ${described}`;
+    activities.push({
+      entity,
+      passive: group.items,
+      carried,
+      rows: rowsOf(entity, group, name, placement),
+    });
+  }
+  return { kind: "sorted", passed, activities };
 }

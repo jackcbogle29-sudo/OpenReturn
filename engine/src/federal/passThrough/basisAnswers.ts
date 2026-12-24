@@ -6,6 +6,7 @@
  */
 
 import type { StockBasisAdjustments } from "../../facts/index.js";
+import { isOilAndGasDepletion } from "./depletion.js";
 import { roleOf } from "./itemTypes.js";
 import type { PassThroughEntity, PassThroughItem } from "./items.js";
 
@@ -32,10 +33,6 @@ const isInvestmentCreditRecapture = (item: PassThroughItem) =>
 const isDepletion = (item: PassThroughItem) =>
   item.type === "amt_item" && item.detail === "depletion";
 
-/* Box 17 code R: oil and gas depletion information (irs-1120sk1-inst-2025::sec::box-17-other-information::b09). */
-const isOilAndGasDepletion = (item: PassThroughItem) =>
-  item.type === "other_information" && item.detail === "oil_gas_depletion";
-
 /*
  * Each stated line a K-1 item asks for:
  * - a credit, or the property of an investment credit (box 17 codes C, D and
@@ -50,7 +47,8 @@ const isOilAndGasDepletion = (item: PassThroughItem) =>
  *   personal return up to your proportionate share of basis" (::line-8b::b01);
  * - Schedule K-3 attached (box 14): a subpart F or GILTI inclusion from a
  *   corporation-owned CFC raises stock basis under section 961(a), Notice
- *   2020-69 (::line-3i::b01, ::b02), and only the shareholder figures it.
+ *   2020-69 (::line-3i::b01, ::b02), and only the shareholder figures it. A
+ *   schedule read with no such amount (otherParts false) asks nothing.
  */
 const ASKED_BY: ReadonlyArray<
   readonly [keyof StockBasisAdjustments, (item: PassThroughItem) => boolean]
@@ -61,13 +59,16 @@ const ASKED_BY: ReadonlyArray<
   ["oilAndGasDepletion", isOilAndGasDepletion],
 ];
 
-function adjustmentsMissing(entity: PassThroughEntity): boolean {
+/* The lines that a K-1 item or box 14 asks for and the owner has not stated. */
+export function adjustmentsUnstated(entity: PassThroughEntity): Array<keyof StockBasisAdjustments> {
   const stated = entity.stockBasis?.adjustments;
-  const fromItems = ASKED_BY.some(
-    ([field, asks]) => entity.items.some(asks) && stated?.[field] === undefined,
-  );
-  const k3 = entity.k1.form === "1120-S" && entity.k1.scheduleK3Attached === true;
-  return fromItems || (k3 && stated?.cfcInclusions === undefined);
+  const byItems = ASKED_BY.filter(([, asks]) => entity.items.some(asks)).map(([field]) => field);
+  const k3 =
+    entity.k1.form === "1120-S" &&
+    entity.k1.scheduleK3Attached === true &&
+    entity.k1.scheduleK3?.otherParts !== false;
+  const asked = k3 ? [...byItems, "cfcInclusions" as const] : byItems;
+  return asked.filter((field) => stated?.[field] === undefined);
 }
 
 /*
@@ -92,7 +93,7 @@ const statementAmountsMissing = (entity: PassThroughEntity) =>
 
 /* The Form 7203 answers fact is missing an answer a K-1 item or box 14 asks for. */
 export function basisAnswersMissing(entity: PassThroughEntity): boolean {
-  return adjustmentsMissing(entity) || statementAmountsMissing(entity);
+  return adjustmentsUnstated(entity).length > 0 || statementAmountsMissing(entity);
 }
 
 /*

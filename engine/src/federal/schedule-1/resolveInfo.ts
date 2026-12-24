@@ -26,6 +26,7 @@ import {
   withDeclinedWorkOpportunityBusinesses,
   withDeclinedWorkOpportunityFarms,
 } from "../5884/declined.js";
+import { awaitedPlanKeys } from "../7206/plans.js";
 import { form8621Totals } from "../8621/totals.js";
 import { figuredForm8814, form8814Totals } from "../8814/totals.js";
 import { form8853OtherIncomeReaches } from "../8853/otherIncome.js";
@@ -46,6 +47,7 @@ import {
 } from "./adjustments.js";
 import { schedule1Answers } from "./answers.js";
 import type { Schedule1FilingInfo } from "./filingInfo.js";
+import { k1ScheduleOneFallback, k1ScheduleOneIncome } from "./k1Income.js";
 import { remainingLinesInfo } from "./statedLines.js";
 import { resolveStudentLoanInterest } from "./studentLoanInterest.js";
 
@@ -135,7 +137,13 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
   // irs-8814-inst-2025::sec::line-12::b01: every Form 8814 line 12 goes on line 8z.
   const form8814Line12 = figuredForm8814(form8814Totals(inputs))?.line12 ?? 0;
   const canceledDebt = canceledDebtLine8c(inputs);
+  const k1Income = k1ScheduleOneIncome(inputs);
   const remaining = remainingLinesInfo(inputs);
+  const awaitedPlans = awaitedPlanKeys(inputs);
+  const healthPlans = [
+    ...getSelfEmployedHealthPlanFacts(inputs.facts).map((plan) => plan.key),
+    ...awaitedPlans,
+  ];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_1",
     fallbacks: [
@@ -177,6 +185,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
       form4797Fallback(inputs),
       form4684Fallback(inputs),
       canceledDebt.fallback,
+      k1ScheduleOneFallback(inputs),
       // Schedule F line 34 goes on line 6 (irs-1040sf-inst-2025::sec::line-34::b02).
       {
         rule: "fallback: a farm fact (Schedule F line 34 on line 6)",
@@ -185,9 +194,9 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
       },
       // A self-employed health plan's deduction goes on line 17 (irs-7206-inst-2025::sec::general-instructions::b03).
       {
-        rule: "fallback: a self-employed health insurance plan (line 17)",
-        value: getSelfEmployedHealthPlanFacts(inputs.facts).length > 0,
-        triggeredByFactKeys: getSelfEmployedHealthPlanFacts(inputs.facts).map((plan) => plan.key),
+        rule: "fallback: a self-employed health insurance plan, or premiums on a partnership K-1 (line 17)",
+        value: healthPlans.length > 0,
+        triggeredByFactKeys: healthPlans,
       },
       // Form 2555 line 45 goes on line 8d and line 50 on line 24j (line-8d::b01, line-24j::b01).
       {
@@ -211,7 +220,9 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
         ...(answers.missingInputs?.["schedule-1"] ?? []),
         ...studentLoan.missing,
         ...canceledDebt.missing,
+        ...new Set([...k1Income.canceledDebt.waitsOn, ...k1Income.portfolio.waitsOn]),
         ...remaining.missing,
+        ...awaitedPlans,
         ...(line8lOpen ? [OTHER_INCOME_KEYS.personalPropertyRental] : []),
       ],
     },
@@ -224,6 +235,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
     rtaaPayments,
     gamblingWinnings,
     miscOtherIncome,
+    k1ScheduleOneIncome: k1Income,
     alaskaPermanentFundDividends,
     educatorExpenses,
     educatorExpensesPaid: educatorExpensesPaid(inputs, jointReturn),

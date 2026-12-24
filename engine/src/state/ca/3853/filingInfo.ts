@@ -2,6 +2,7 @@ import type { CaCoverageMemberKind, CaHealthCoverageFactValue } from "../../../f
 import type { Form1040FilingInfo } from "../../../federal/1040/filingInfo.js";
 import type { BaseFilingInfo } from "../../../filingInfo.js";
 import type { Form3803FilingInfo } from "../3803/filingInfo.js";
+import type { K1DifferencesInfo } from "../schedule-ca/k1Differences.js";
 import type { ScheduleCaStatedInfo } from "../schedule-ca/statedAdjustments.js";
 import type { CodeInputs } from "./codes.js";
 
@@ -50,6 +51,7 @@ export interface Form3853FilingInfo
     BaseFilingInfo,
     Pick<Form1040FilingInfo, "passThroughTaxExemptInterest">,
     Pick<Form3803FilingInfo, "form3803Children">,
-    Pick<ScheduleCaStatedInfo, "caTreasuryInterest"> {
+    Pick<ScheduleCaStatedInfo, "caTreasuryInterest">,
+    Pick<K1DifferencesInfo, "caK1Interest"> {
   ca3853?: Ca3853Household;
 }

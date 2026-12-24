@@ -168,6 +168,16 @@ the author, waiting for a person's review").
     moved to a 2017 purchase (7th year) so its $6,000 can arise. Changes
     dollars: no, if the stated amount is right.
 
+23. **A K-1's section 1231 amount.** Done. Line 2 takes column (d) of the
+    California Schedule K-1 (565 or 568 lines 10a and 10b, 100S line 9), which the
+    holding states (`k1Rows.ts`). With the federal amount California takes what
+    the federal limits allow, as a K-1's capital gain does. Another amount is a
+    gap when a federal limit cut the loss, or when it is a loss that may be
+    passive: "get form FTB 3801 to determine if your loss is limited"
+    (ca-565-sched-k1-inst-2025::sec::line-10a-and-line-10b-total-gain-and-total-loss-under-irc-section-1231-other-than-due-to-casualty-or-theft::b01).
+    A K-1 with both a gain on line 10a and a loss on line 10b states them
+    together. Changes dollars: no for the figured cases.
+
 ## Pattern change
 
 None. Before: a California form that mirrors a federal form already called the

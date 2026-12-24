@@ -1,8 +1,11 @@
 import type { BaseFilingInfo } from "../../filingInfo.js";
+import type { Unsupported } from "../../types.js";
 import type { Form461FilingInfo } from "../461/filingInfo.js";
+import type { InterestSplitInfo } from "../4952/onScheduleE.js";
 import type { BoycottCreditReduction } from "../5713-schedule-c/family.js";
 import type { Form8949FilingInfo } from "../8949/filingInfo.js";
 import type { Form8978FilingInfo } from "../8978/filingInfo.js";
+import type { TrustLossCarryoverInfo } from "../schedule-d/trustLossCarryover.js";
 import type { Section962Info } from "../section962Tax.js";
 import type { Value } from "./lines.js";
 import type { ForeignTaxSource } from "./sources.js";
@@ -44,8 +47,18 @@ export interface ForeignTaxInfo {
   electAdjustmentException?: boolean;
   /* Why the engine cannot figure any Form 1116 (a category it does not do, no source). */
   formGap?: string;
-  /* Why a K-1's foreign taxes cannot be read (sources.ts k1ForeignTax): Schedule 3 line 1 and Form 1116 are gaps. */
+  /* Why a K-1's foreign taxes cannot be read (k3Sources.ts k1ForeignTax): Schedule 3 line 1 and Form 1116 are gaps. */
   k1Gap?: string;
+  /* The answers a K-1's Schedule K-3 waits on: Form 1116 lists them when it files, Schedule 3 otherwise. taxesWaiting is true. */
+  k1WaitsOn?: string[];
+  /* Line 3e: the K-1s' gross income that Schedule E reports only net, or its gap (k3Sources.ts k1GrossIncome). */
+  k1GrossIncome?: number | Unsupported;
+  /* The K-1s whose Schedule K-3 was read without the total gross income lines 3e and 4b need: line 3e waits on them. */
+  k1GrossIncomeWaitsOn?: string[];
+  /* Why line 4b cannot take a part of the interest expense on a Schedule K-3, once gross foreign income is above $5,000. */
+  k3InterestGap?: string;
+  /* The K-1s' investment interest when line 4b takes all of it by the partnerships' gross income; undefined when it cannot. */
+  k3InvestmentInterest?: number;
   /* Why a foreign-currency 1099-INT or 1099-DIV fact cannot be converted (incomeInDollars.ts): the same lines are gaps. */
   currencyGap?: string;
   /*
@@ -79,7 +92,8 @@ export interface ForeignTaxInfo {
  * 20 is lower by a negative line 14, and so is Form 6251 line 10, which reads
  * these slots too. Line 20 leaves out the tax of a section 962 election, which
  * reads Forms 5471, 8992, 1118 and 8993 (section962Tax.ts). Line 3e reads
- * each sale on Form 8949 (returnAmounts.ts).
+ * each sale on Form 8949, and the ended trusts' loss carryovers of Schedule D
+ * lines 5 and 12 (returnAmounts.ts).
  */
 export interface Form1116FilingInfo
   extends
@@ -87,6 +101,8 @@ export interface Form1116FilingInfo
     Pick<Form461FilingInfo, "form461">,
     Pick<Form8949FilingInfo, "form8949Copies">,
     Pick<Form8978FilingInfo, "form8978">,
+    InterestSplitInfo,
+    TrustLossCarryoverInfo,
     Omit<Section962Info, keyof BaseFilingInfo> {
   foreignTax?: ForeignTaxInfo;
   /* The copy being rendered; 0 (the summary copy) when absent. */

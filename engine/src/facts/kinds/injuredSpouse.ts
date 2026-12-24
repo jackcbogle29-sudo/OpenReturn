@@ -55,17 +55,18 @@ export interface InjuredSpouseShares {
   otherTaxes: number;
   /*
    * Line 19, the part no W-2 or 1099-R fact shows by spouse: the federal income
-   * tax withheld on the injured spouse's other Forms 1099, SSA-1099 and W-2G
-   * (line-19::b01). The engine adds the injured spouse's W-2 box 2, 1099-R
-   * box 4, excess social security tax withheld (that spouse's part of Schedule
-   * 3 line 11) and Additional Medicare Tax withholding, so none of those goes
-   * here.
+   * tax withheld on the injured spouse's other Forms 1099, SSA-1099, W-2G and
+   * Schedules K-1 (line-19::b01). The engine adds the injured spouse's W-2 box
+   * 2, 1099-R box 4, excess social security tax withheld (that spouse's part of
+   * Schedule 3 line 11) and Additional Medicare Tax withholding, so none of
+   * those goes here.
    */
   otherWithholding: number;
   /*
    * Line 20: the injured spouse's estimated tax payments and payment with an
-   * extension: their own, and the share of joint payments both spouses agree
-   * on (line-20::b01).
+   * extension: their own (what a trust paid for them on Schedule K-1 (Form 1041)
+   * box 13 code A too), and the share of joint payments both spouses agree on
+   * (line-20::b01).
    */
   payments: number;
 }

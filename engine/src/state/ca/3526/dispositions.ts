@@ -3,9 +3,10 @@
  * lines 4d and 4e, federal/4952/lines.ts) are the start; California's own
  * capital amounts differ from them only where Schedule D (540) says they do
  * (ca-540-sched-d-inst-2025::sec::purpose::b01): a sale's California basis, the
- * California capital loss carryover, and a capital asset installment sale's
- * FTB 3805E gain. Each difference keeps the holding period of its sale, so
- * line 4c (long-term gain over short-term loss) can be figured too.
+ * California capital loss carryover, an ended trust's, a capital asset
+ * installment sale's FTB 3805E gain, and a K-1's gain on its California Schedule
+ * K-1. Each difference keeps the holding period of its sale, so line 4c
+ * (long-term gain over short-term loss) can be figured too.
  */
 
 import {
@@ -14,7 +15,8 @@ import {
   INVESTMENT_INTEREST_KEYS,
   isLongTermBox,
 } from "../../../facts/index.js";
-import { netGainFromDispositions } from "../../../federal/4952/lines.js";
+import { netGainFromDispositions, netGainWithTrading } from "../../../federal/4952/lines.js";
+import type { Figured } from "../../../federal/4952/otherIncome.js";
 import { form6252TotalsOf } from "../../../federal/6252/resolveInfo.js";
 import type { Destination } from "../../../federal/6252/totals.js";
 import { isUnsupported } from "../../../lineAmount.js";
@@ -23,6 +25,8 @@ import { num, type ResolverInputs } from "../../../resolverInputs.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { form3805ETotalsOf } from "../3805e/resolveInfo.js";
 import { scheduleDRow } from "../3805e/totals.js";
+import { k1GainsOnReturns, termOfK1Gain, type K1GainOnReturns } from "../k1CapitalGain.js";
+import { californiaTrustCarryover } from "../k1LossCarryover.js";
 import { salesWithBases } from "../schedule-d-ca/mustFile.js";
 
 /* California's capital gain less the federal one, by holding period. */
@@ -75,6 +79,23 @@ function carryoverDifference(inputs: ResolverInputs): CaliforniaCapitalDifferenc
   };
 }
 
+const TRUST_CARRYOVER_GAP =
+  "An ended trust's California capital loss carryover is not the federal one, and its federal K-1 has both a short-term and a long-term part; the owner states one California amount, and line 4c needs its long-term part.";
+
+/*
+ * An ended trust's carryover (k1LossCarryover.ts), one California amount. A
+ * difference is of the federal carryover's holding period when it has only one.
+ */
+function trustCarryoverDifference(inputs: ResolverInputs): CaliforniaCapitalDifference {
+  const { amount, differs, federal, waitingKeys } = californiaTrustCarryover(inputs);
+  if (waitingKeys.length > 0) return { ...NONE, waitsOn: waitingKeys };
+  if (!differs || amount === undefined) return NONE;
+  if (federal.shortTerm > 0 && federal.longTerm > 0) return { ...NONE, gap: TRUST_CARRYOVER_GAP };
+  return federal.longTerm > 0
+    ? { ...NONE, longTerm: federal.longTerm - amount }
+    : { ...NONE, shortTerm: federal.shortTerm - amount };
+}
+
 /* A federal Form 6252 destination as an amount: its gap or its wait first. */
 function destinationAmount(destination: Destination | undefined): number | Unsupported | undefined {
   if (destination === undefined) return 0;
@@ -114,12 +135,28 @@ function installmentDifference(inputs: ResolverInputs): CaliforniaCapitalDiffere
   };
 }
 
+const K1_TERM_GAP =
+  "A California Schedule K-1 has another net capital gain than the federal K-1, which has both a short-term and a long-term amount (or neither); the owner states one net California amount, and line 4c needs its long-term part.";
+
+/* One K-1's difference, in the holding period of its federal gain. */
+function k1GainDifference(gain: K1GainOnReturns): CaliforniaCapitalDifference {
+  if (gain.gap !== undefined) return { ...NONE, gap: gain.gap };
+  if (gain.waitsOn.length > 0) return { ...NONE, waitsOn: gain.waitsOn };
+  const amount = sum(gain.california) - sum(gain.federal);
+  if (amount === 0) return NONE;
+  const term = termOfK1Gain(gain.entity);
+  if (term === undefined) return { ...NONE, gap: K1_TERM_GAP };
+  return term === "long" ? { ...NONE, longTerm: amount } : { ...NONE, shortTerm: amount };
+}
+
 /* Every California difference of the investment capital amounts. */
 export function californiaCapitalDifference(inputs: ResolverInputs): CaliforniaCapitalDifference {
   const parts = [
     salesDifference(inputs),
     carryoverDifference(inputs),
+    trustCarryoverDifference(inputs),
     installmentDifference(inputs),
+    ...k1GainsOnReturns(inputs).map(k1GainDifference),
   ];
   return {
     shortTerm: sum(...parts.map((part) => part.shortTerm)),
@@ -148,17 +185,19 @@ function differenceOrStop(
  * Line 4b (ca-3526-inst-2025::sec::line-4b::b01): "the excess of total gains
  * over total losses from the disposition of property held for investment",
  * capital gain distributions included: the federal net gain (Form 4952 line 4d's
- * reading) plus California's differences, a net loss entered as 0.
+ * reading, a trading fund's gains too) plus California's differences, a net loss
+ * entered as 0.
  */
 export function californiaNetGain(
   form: CrossFormReader,
   difference: CaliforniaCapitalDifference | undefined,
+  tradingGains: Figured | undefined,
 ): number | Unsupported | undefined {
   const known = differenceOrStop(difference);
   if (known === undefined || isUnsupported(known)) return known;
   const federal = netGainFromDispositions(form);
-  if (federal === undefined) return undefined;
-  return atLeast(0, federal + known.shortTerm + known.longTerm);
+  const net = federal === undefined ? undefined : federal + known.shortTerm + known.longTerm;
+  return netGainWithTrading(net, tradingGains);
 }
 
 /* Net long-term gain over net short-term loss, 0 when there is none. */

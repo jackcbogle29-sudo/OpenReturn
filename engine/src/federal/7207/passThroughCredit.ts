@@ -8,7 +8,7 @@
  *   which Form 3800 line 1b also takes as its own K-1 sources
  *   (3800/k1Credits.ts), each with its entity's EIN;
  * - an estate or trust K-1, box 13 code D: the trust table has no route for
- *   it yet (passThrough/routing.ts), so the K-1 is a gap here;
+ *   it yet (passThrough/routes.ts), so the K-1 is a gap here;
  * - any other notice of the credit: a stated Form 3800 line 1b credit that
  *   names its pass-through entity (passThroughEin), as Form 8586 line 4 does.
  *

@@ -9,7 +9,6 @@
 
 import {
   CA_MISC_DEDUCTION_KEYS,
-  form6781AmountFactKeys,
   isDividendFactKey,
   isInterestFactKey,
   isTradeFact,
@@ -19,13 +18,31 @@ import {
   type RentalFactValue,
 } from "../../../facts/index.js";
 import type { TaxFactRow } from "../../../facts/rows.js";
+import { form6781AmountKeys } from "../../../federal/6781/resolveInfo.js";
+import { investmentIncomeAboveBoxes } from "../../../federal/passThrough/investmentIncome.js";
+import { entityTitle, type PassThroughEntity } from "../../../federal/passThrough/items.js";
+import { ptpNetIncome } from "../../../federal/passThrough/ptpInvestmentIncome.js";
+import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
 import {
+  entitiesOnReturn,
   k1ItemsWithRoute,
+  limitContextOf,
+  receivedAmounts,
   receivedOnReturn,
   type Receipt,
 } from "../../../federal/passThrough/receipts.js";
+import { itemsWithRoute } from "../../../federal/passThrough/routing.js";
+import {
+  k1RoyaltiesOnReturn,
+  k1RoyaltyExpenses,
+  type K1RoyaltyProperty,
+} from "../../../federal/passThrough/royalties.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
-import { netIncomeOrLoss, rentalDepreciationGap } from "../../../federal/schedule-e/lines.js";
+import {
+  k1AmountsGap,
+  netIncomeOrLoss,
+  rentalDepreciationGap,
+} from "../../../federal/schedule-e/lines.js";
 import { boxNotKnown, exchangeRateGap } from "../../../incomeInDollars.js";
 import { roundDollars, sum } from "../../../money.js";
 import {
@@ -36,6 +53,8 @@ import {
   sumInvestmentBox,
   type ResolverInputs,
 } from "../../../resolverInputs.js";
+import { californiaK1s } from "../3801/californiaK1s.js";
+import { k1PortfolioDifferences } from "../schedule-ca/k1Differences.js";
 import { exemptOidAnswer } from "../schedule-ca/statedAdjustments.js";
 
 /* An amount, or the keys it waits on, or why the engine cannot figure it. */
@@ -108,17 +127,50 @@ function royaltyExpenses(property: { key: string; value: RentalFactValue }): Fig
   return known(income - net);
 }
 
+const isPartIIItem = (entity: PassThroughEntity) =>
+  itemsWithRoute(entity, "schedule_e_part_ii").some((item) => (item.amount ?? 0) !== 0);
+
+/*
+ * A K-1's royalties, at the California amount of its Schedule K-1 (100S, 565 or
+ * 568): the federal amount with column (c)
+ * (ca-565-sched-k1-inst-2025::sec::line-7-royalties::b01). The holding states one
+ * column (c) amount for every Schedule E item, so a difference on a K-1 with
+ * more than royalties cannot be placed.
+ */
+function k1RoyaltyIncome({ value, entity }: K1RoyaltyProperty): Figured {
+  if (value.k1Hold?.kind === "waits") return { waitsOn: value.k1Hold.factKeys };
+  const gap = k1AmountsGap(value);
+  if (gap !== undefined) return { waitsOn: [], gap };
+  const adjustment = roundDollars(entity.holding?.californiaScheduleEAdjustment);
+  if (adjustment === undefined) return { waitsOn: [entity.holdingKey] };
+  if (adjustment !== 0 && isPartIIItem(entity)) {
+    return {
+      waitsOn: [],
+      gap: `${entityTitle(entity)}: its California Schedule E adjustment is stated in one amount for the royalties and the business or rental income together, so form FTB 3526 line 4a cannot take the royalties' part.`,
+    };
+  }
+  return known(sum(value.royaltiesReceived, adjustment));
+}
+
 export const portfolioRoyalties = (inputs: ResolverInputs): Figured =>
-  addFigured(known(0), ...royaltyProperties(inputs).map(royaltyIncome));
+  addFigured(
+    known(0),
+    ...royaltyProperties(inputs).map(royaltyIncome),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyIncome),
+  );
 
 export const portfolioRoyaltyExpenses = (inputs: ResolverInputs): Figured =>
-  addFigured(known(0), ...royaltyProperties(inputs).map(royaltyExpenses));
+  addFigured(
+    known(0),
+    ...royaltyProperties(inputs).map(royaltyExpenses),
+    ...k1RoyaltiesOnReturn(inputs).map(k1RoyaltyExpenses),
+  );
 
 /*
  * The Schedule CA (540) line 2 differences the taxpayer states: column B, U.S.
- * obligations other than 1099-INT box 3 (a K-1's Treasury interest); column C,
- * the interest California taxes and federal law does not (another state's
- * bonds, ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03). The
+ * obligations other than 1099-INT box 3; column C, the interest California
+ * taxes and federal law does not (another state's bonds,
+ * ca-540-sched-ca-inst-2025::sec::line-2-taxable-interest::b03). The
  * 1099-INT box 3 interest is left out of line 4a from the start. Column C
  * waits for its answer when the return has tax-exempt OID.
  */
@@ -140,10 +192,41 @@ function taxableInterest(inputs: ResolverInputs): Figured {
 }
 
 /*
+ * The K-1s' California differences in interest and dividends: line 4a takes the
+ * amounts of "Schedules K-1 (100S, 541, 565, or 568)".
+ */
+function k1Difference(inputs: ResolverInputs): Figured {
+  const { interest, dividends } = k1PortfolioDifferences(inputs);
+  const parts = [interest, dividends].map(({ difference, waitingKeys }): Figured =>
+    difference === "waits"
+      ? { waitsOn: waitingKeys }
+      : known(difference.addition - difference.subtraction),
+  );
+  return addFigured(...parts);
+}
+
+/*
+ * "Also, include on line 4a ... net passive income from a passive activity of a
+ * publicly traded partnership" (ca-3526-inst-2025::sec::line-4a::b01): the net gain
+ * portion in California amounts, after California's own carried loss
+ * (3801/californiaK1s.ts).
+ */
+function publiclyTradedIncome(inputs: ResolverInputs): Figured {
+  const traded = entitiesOnReturn(inputs).filter(isPubliclyTraded);
+  const k1s = californiaK1s(inputs.facts, traded, limitContextOf(inputs));
+  const gap = k1s.gap ?? k1s.worksheetGap;
+  if (gap !== undefined || k1s.waitingKeys.length > 0) return { waitsOn: k1s.waitingKeys, gap };
+  const netGains = k1s.activities.filter((activity) => activity.ptpNetGain === true);
+  return known(sum(...netGains.map((activity) => activity.californiaNet)));
+}
+
+/*
  * Line 4a: Form 1099-INT box 1 and Form 1099-DIV box 1a (California has no
  * qualified-dividend split), the interest, ordinary dividends and trust
- * portfolio income the K-1s send to the return, portfolio royalties, and the
- * stated California interest differences.
+ * portfolio income the K-1s send to the return with their California
+ * differences, the rest of the investment income the K-1s state, the net income
+ * of a publicly traded partnership, portfolio royalties, and the stated
+ * California interest differences.
  */
 export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured {
   return addFigured(
@@ -155,28 +238,38 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
       receivedOnReturn(inputs, "schedule_e_part_iii"),
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
+    fromReceipt(investmentIncomeAboveBoxes(inputs)),
+    publiclyTradedIncome(inputs),
+    k1Difference(inputs),
     portfolioRoyalties(inputs),
     statedInterestDifference(inputs),
   );
 }
 
-/* A K-1 sends a capital gain or trust portfolio income: investment income other than interest or dividends. */
+/*
+ * A K-1 sends a capital gain, other portfolio income, the rest of its
+ * investment income or a publicly traded partnership's net income: investment
+ * income other than interest or dividends. A capital loss carryover is no income.
+ */
 function k1OtherInvestmentIncome(inputs: ResolverInputs): boolean {
   const gains = [
     ...k1ItemsWithRoute(inputs, "schedule_d_line_5"),
     ...k1ItemsWithRoute(inputs, "schedule_d_line_12"),
+    ...k1ItemsWithRoute(inputs, "schedule_1_line_8z"),
     ...k1ItemsWithRoute(inputs, "schedule_e_part_iii").filter(
       (item) => item.type === TRUST_PORTFOLIO_TYPE,
     ),
   ];
-  return gains.some((item) => (item.amount ?? 0) !== 0);
+  const other = [investmentIncomeAboveBoxes(inputs), ptpNetIncome(inputs)].flatMap(receivedAmounts);
+  return other.length > 0 || gains.some((item) => (item.amount ?? 0) !== 0);
 }
 
 /* A royalty that is, or may be, portfolio income. */
 function hasPortfolioRoyalty(inputs: ResolverInputs): boolean {
-  return royaltyProperties(inputs).some(
+  const own = royaltyProperties(inputs).some(
     ({ value }) => value.royaltyActivity === undefined || value.royaltyActivity === "portfolio",
   );
+  return own || k1RoyaltiesOnReturn(inputs).length > 0;
 }
 
 /*
@@ -184,8 +277,8 @@ function hasPortfolioRoyalty(inputs: ResolverInputs): boolean {
  * or dividends" (ca-3526-inst-2025::sec::b-who-must-file::b01). A sale of
  * investment property, a capital gain distribution (1099-DIV box 2a), a
  * section 1256 contract or straddle (Form 6781), a capital asset installment
- * sale, a K-1's capital gain or trust portfolio income, and a portfolio royalty
- * each break it.
+ * sale, a K-1's capital gain or other trust investment income, and a portfolio
+ * royalty each break it.
  */
 export function onlyInterestOrDividendIncome(inputs: ResolverInputs): boolean {
   const trades = factsInCategory(inputs, "investment_income").filter((row) =>
@@ -197,7 +290,7 @@ export function onlyInterestOrDividendIncome(inputs: ResolverInputs): boolean {
   return (
     trades.length === 0 &&
     sumInvestmentBox(inputs, "box2a", isDividendFactKey) === 0 &&
-    form6781AmountFactKeys(inputs.facts).length === 0 &&
+    form6781AmountKeys(inputs).length === 0 &&
     !installmentSale &&
     !k1OtherInvestmentIncome(inputs) &&
     !hasPortfolioRoyalty(inputs)

@@ -94,9 +94,9 @@ export function register(): void {
       "0.line.5b": line5b,
       // MANUAL EDIT: the worksheet line 3(d) the taxpayer states (modifications.ts).
       "0.line.5c": line5c,
-      // MANUAL EDIT: line 5d waits while a Form 4797 sale's business or a Form 6252 sale's line 2(d) answer is missing.
+      // MANUAL EDIT: line 5d waits while a Form 4797 sale's business, a Form 6252 sale's line 2(d) answer or line 5c's adjustment is missing.
       "0.line.5d": (form, info) =>
-        line5bWaits(info)
+        line5bWaits(info) || info.partnershipDispositionAdjustmentWaits === true
           ? undefined
           : sum(form["0.line.5a"], form["0.line.5b"], form["0.line.5c"]),
       // MANUAL EDIT: Form 8814 line 12, K-1 box 14 code H and the stated modifications (modifications.ts).
@@ -106,9 +106,13 @@ export function register(): void {
       // MANUAL EDIT: line 10 = the stated modifications and the early withdrawal penalty (deductions.ts).
       "0.line.10": line10,
       "0.line.11": (form) => sum(form["0.line.9d"], form["0.line.10"]),
-      // MANUAL EDIT: the separate-spouse gap (elections.ts) holds line 12 too.
-      "0.line.12": (form, info) =>
-        separateSpouseGap(info) ?? netInvestmentIncome(form["0.line.8"], form["0.line.11"]),
+      // MANUAL EDIT: the separate-spouse gap (elections.ts) holds line 12 too, and line 12 waits while line 8 does.
+      "0.line.12": (form, info) => {
+        const separate = separateSpouseGap(info);
+        if (separate) return separate;
+        const income = form["0.line.8"];
+        return income === undefined ? undefined : netInvestmentIncome(income, form["0.line.11"]);
+      },
       // MANUAL EDIT: the Line 13—MAGI Worksheet (modifications.ts).
       "0.line.13": line13,
       // MANUAL EDIT: statutory thresholds, not indexed for inflation; $125,000 for the U.S. spouse without the NIIT election (elections.ts).

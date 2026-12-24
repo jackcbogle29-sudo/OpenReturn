@@ -37,8 +37,9 @@ const line14Waits = (info: Info) =>
 /* Line 15 waits while Schedule SE files and its line 13 is blank. */
 const line15Waits = (info: Info) => info.mustFile?.["schedule-se"]?.value === true;
 
-/* Line 17 waits while a Form 7206 plan waits (federal/7206/results.ts). */
-const line17Waits = (info: Info) => (info.form7206Plans ?? []).length > 0;
+/* Line 17 waits while a Form 7206 plan, or a K-1's premiums with no plan yet, waits (federal/7206/results.ts). */
+const line17Waits = (info: Info) =>
+  [...(info.form7206Plans ?? []), ...(info.form7206K1sWithoutPlan ?? [])].length > 0;
 
 /* Line 19a waits for the agreement's answers (answers.ts). */
 const line19aWaits = (info: Info) =>

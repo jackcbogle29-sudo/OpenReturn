@@ -1,5 +1,4 @@
-import { QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY } from "../../facts/index.js";
-import { missingInputs, num, type ResolverInputs } from "../../resolverInputs.js";
+import type { ResolverInputs } from "../../resolverInputs.js";
 import {
   farmsWithoutQualifiedItemsAnswer,
   farmsWithoutQualifiedPaymentsAnswer,
@@ -10,7 +9,9 @@ import { qbiIncomeMayExceedThreshold } from "../qbi/incomeBound.js";
 import { nolWithoutExcessBusinessLossAnswer } from "../qbi/nolExcessBusinessLoss.js";
 import {
   k1sWithoutCarriedQbiAnswer,
+  k1sWithoutSection1231Line,
   qbiBusinesses,
+  reitPtpLossCarryforward,
   rentalsWithUnmodeledQbi,
   rentalsWithoutQbiAnswer,
 } from "../qbi/resolveInfo.js";
@@ -28,13 +29,14 @@ export function resolve8995AInfo(inputs: ResolverInputs): Form8995AFilingInfo {
   return {
     mustFile: { "form-8995-a": qbiMustFile(inputs, "form-8995-a") },
     // Optional by design: absent means no carryforward (optionalInputs/federal-8995-a.ts).
-    reitPtpLossCarryforward: num(inputs, QBI_REIT_PTP_LOSS_CARRYFORWARD_KEY),
+    reitPtpLossCarryforward: reitPtpLossCarryforward(inputs),
     missingInputs: {
       "form-8995-a": [
         ...missingBusinessAnswers(inputs, businesses),
         ...rentalsWithoutQbiAnswer(inputs),
         ...rentalsWithUnmodeledQbi(inputs),
         ...k1sWithoutCarriedQbiAnswer(inputs),
+        ...k1sWithoutSection1231Line(businesses),
         ...farmsWithoutQualifiedPaymentsAnswer(inputs),
         ...farmsWithoutQualifiedItemsAnswer(inputs),
         ...farmsWithoutSection199AgAnswer(inputs),
@@ -56,9 +58,7 @@ function missingBusinessAnswers(inputs: ResolverInputs, businesses: QbiBusiness[
     business.specifiedService !== undefined &&
     (!mayBeAbove ||
       (business.w2WagesPaid !== undefined && business.qualifiedPropertyUbia !== undefined));
-  return missingInputs(
-    Object.fromEntries(
-      businesses.map((business) => [business.factKey, answered(business) ? true : undefined]),
-    ),
-  );
+  // One K-1 can have several rows: any unanswered one asks for it.
+  const unanswered = businesses.filter((business) => !answered(business));
+  return [...new Set(unanswered.map((business) => business.factKey))];
 }

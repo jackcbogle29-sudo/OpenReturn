@@ -77,6 +77,8 @@ export interface SharedDeductions {
   line3e: number;
   /* Schedule A line 8e to apportion on line 4a; 0 when none is apportioned. */
   homeMortgageInterest: number;
+  /* Gross foreign income is more than INTEREST_ALLOCATION_LIMIT: line 4b takes the sources' interest expense. */
+  apportionsInterest?: boolean;
 }
 
 export interface PartIColumn {
@@ -91,8 +93,13 @@ export interface PartIColumn {
   line3f: number;
   line3g: number;
   line4a: number | undefined;
+  line4b: number | undefined;
   line6: number;
 }
+
+/* The sum of one amount of the sources in whole dollars; undefined when none is above 0. */
+const totalOf = (amounts: ReadonlyArray<number | undefined>): number | undefined =>
+  amounts.some((amount) => (amount ?? 0) > 0) ? roundDollars(sum(...amounts)) : undefined;
 
 /* Line 3f, and line 3 of the Worksheet for Home Mortgage Interest: a ratio of at most 1. */
 export function grossIncomeRatio(part: number, whole: number): number {
@@ -117,7 +124,8 @@ export function homeMortgageInterestShare(
  * One Part I column. Line 1a: the income, adjusted when it must be. Line 2:
  * the definitely related expenses. Lines 3a–3c are the same in every column;
  * line 3d is the column's gross before any adjustment
- * (irs-1116-inst-2025::sec::line-3d::b01); line 3g = 3c × 3f. Line 5 is blank:
+ * (irs-1116-inst-2025::sec::line-3d::b01); line 3g = 3c × 3f. Line 4b takes the
+ * interest expense that belongs to a source's income. Line 5 is blank:
  * no source carries a foreign loss. Line 6 adds lines 2, 3g, 4a, 4b and 5.
  */
 export function partIColumn(
@@ -126,10 +134,7 @@ export function partIColumn(
   bands: RateBands | undefined,
 ): PartIColumn {
   const line1a = roundDollars(sum(...sources.map((source) => line1aAmount(source, bands))));
-  const expenses = sources.map((source) => source.definitelyRelatedExpenses);
-  const line2 = expenses.some((amount) => (amount ?? 0) > 0)
-    ? roundDollars(sum(...expenses))
-    : undefined;
+  const line2 = totalOf(sources.map((source) => source.definitelyRelatedExpenses));
   const line3c = shared.line3a + shared.line3b;
   const line3d = roundDollars(sum(...sources.map((source) => source.grossIncome)));
   const line3f = grossIncomeRatio(line3d, shared.line3e);
@@ -138,6 +143,9 @@ export function partIColumn(
     shared.homeMortgageInterest > 0
       ? homeMortgageInterestShare(shared.homeMortgageInterest, line3d, shared.line3e)
       : undefined;
+  const line4b = shared.apportionsInterest
+    ? totalOf(sources.map((source) => source.interestExpense))
+    : undefined;
   return {
     country: sources[0]?.country,
     line1a,
@@ -150,7 +158,8 @@ export function partIColumn(
     line3f,
     line3g,
     line4a,
-    line6: sum(line2, line3g, line4a),
+    line4b,
+    line6: sum(line2, line3g, line4a, line4b),
   };
 }
 
@@ -272,15 +281,17 @@ interface GroupAmounts {
 
 /*
  * Each source's income after deductions: its own definitely related expenses
- * (line 2), and its column's other deductions (lines 3g and 4a) in proportion
- * to its gross income, as the column apportions them on line 3f (c-2-i).
+ * and interest (lines 2 and 4b), and its column's other deductions (lines 3g
+ * and 4a) in proportion to its gross income, as the column apportions them on
+ * line 3f (c-2-i).
  */
 function sourceAmounts(column: PartIColumn, sources: ReadonlyArray<ForeignTaxSource>) {
-  const apportioned = column.line6 - (column.line2 ?? 0);
+  const apportioned = column.line6 - sum(column.line2, column.line4b);
   const gross = sum(...sources.map((source) => source.grossIncome));
   return sources.map((source) => {
     const share = gross > 0 ? sum(source.grossIncome) / gross : 0;
-    const deductions = sum(source.definitelyRelatedExpenses) + apportioned * share;
+    const interest = column.line4b === undefined ? 0 : sum(source.interestExpense);
+    const deductions = sum(source.definitelyRelatedExpenses) + interest + apportioned * share;
     return {
       group: groupOf(source),
       income: sum(source.grossIncome) - deductions,

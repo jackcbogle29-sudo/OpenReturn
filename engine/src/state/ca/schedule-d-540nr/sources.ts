@@ -11,9 +11,9 @@
  * is blank behind it, and an inclusion is a line 1 row (resolveInfo.ts).
  */
 
-import { form6781AmountFactKeys } from "../../../facts/index.js";
 import { resolve4684Info } from "../../../federal/4684/resolveInfo.js";
 import { form6252TotalsOf } from "../../../federal/6252/resolveInfo.js";
+import { form6781AmountKeys } from "../../../federal/6781/resolveInfo.js";
 import { form8621Feeds } from "../../../federal/8621/totals.js";
 import { resolve8814Info } from "../../../federal/8814/resolveInfo.js";
 import { sendsToScheduleD } from "../../../federal/8824/receivers.js";
@@ -23,7 +23,7 @@ import type { ResolverInputs } from "../../../resolverInputs.js";
 /* Each other form that sends federal Schedule D an amount, and why line 1 has no California amount for it. */
 const OTHER_SOURCES: ReadonlyArray<[sends: (inputs: ResolverInputs) => boolean, gap: string]> = [
   [
-    (inputs) => form6781AmountFactKeys(inputs.facts).length > 0,
+    (inputs) => form6781AmountKeys(inputs).length > 0,
     "Form 6781 sends federal Schedule D a section 1256 or straddle gain or loss; the engine has no California amount for it on line 1.",
   ],
   [

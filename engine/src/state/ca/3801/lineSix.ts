@@ -7,6 +7,7 @@
  * come with federal net passive income: that income stays in.
  */
 
+import { overallOf } from "../../../federal/8582/activities.js";
 import { modifiedAgiBeforeFloor, type MagiFields } from "../../../federal/8582/magi.js";
 import { selfRentalState } from "../../../federal/rentals/passive.js";
 import type { RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
@@ -28,8 +29,8 @@ function passiveLine21(form: MagiFields, property: RentalProperty): number | und
  * Federal net passive income, 0 with a net passive loss; undefined while it
  * waits. With Form 8582, its line 3. Without it no passive activity has a
  * federal loss or carryover that Form 8582 limits, so it is the passive
- * properties' line 21. A K-1 or a farm rental is a gap on line 6 before this
- * (context.ts, formScope.ts).
+ * properties' line 21 and the K-1s' rows. A farm rental is a gap over the whole
+ * form before this (formScope.ts).
  */
 export function federalNetPassiveIncome(
   form: MagiFields,
@@ -41,7 +42,8 @@ export function federalNetPassiveIncome(
   }
   const amounts = (info.rentalProperties ?? []).map((property) => passiveLine21(form, property));
   if (amounts.includes(undefined)) return undefined;
-  return atLeast(0, sum(...amounts));
+  const k1s = (info.passiveK1Activities?.rows ?? []).map(overallOf);
+  return atLeast(0, sum(...amounts, ...k1s));
 }
 
 /*

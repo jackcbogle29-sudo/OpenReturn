@@ -12,6 +12,13 @@ import { treatyAnswerMissing } from "./treatyAnswers.js";
 const waitsFor = (answer: unknown) =>
   typeof answer === "object" && answer !== null && "waits" in answer;
 
+/* Line 5: FTB 3801 files and asks for an answer, so its Schedule E adjustment is not known yet. */
+const passiveLossWaits = ({ mustFile, form3801Figures: figures }: ScheduleCaFilingInfo): boolean =>
+  mustFile?.["form-3801"]?.value === true &&
+  figures !== undefined &&
+  figures.gap === undefined &&
+  figures.activities === undefined;
+
 /* Lines 3, 5 and 6: depreciation, a K-1's adjustment, a California credit that lowers a deduction. */
 function activityWaits(info: ScheduleCaFilingInfo): boolean {
   return (
@@ -29,6 +36,7 @@ function activityWaits(info: ScheduleCaFilingInfo): boolean {
  * bond premium, Schedule D (540), FTB 3803, a treaty exemption's California
  * answer (treatyAnswers.ts).
  * Lines 2 and 3: the HSA earnings (hsaEarnings.ts), and line 2's tax-exempt OID.
+ * Lines 2, 3 and 7a: the K-1s' California amounts (k1Differences.ts).
  */
 function incomeWaits(info: ScheduleCaFilingInfo): boolean {
   const scheduleD = info.mustFile?.["schedule-d-ca"]?.value === true;
@@ -37,6 +45,9 @@ function incomeWaits(info: ScheduleCaFilingInfo): boolean {
     info.caTreasuryInterest === "waits" ||
     info.caHsaEarnings === "waits" ||
     info.caExemptOidWaits === true ||
+    info.caK1Interest === "waits" ||
+    info.caK1Dividends === "waits" ||
+    info.caK1GainWaits === true ||
     treatyAnswerMissing(info.otherIncomeItems) ||
     info.childIncomeLine8z?.kind === "waits" ||
     (info.mustFile?.["form-3913"]?.value === true && info.caMovingWaits === true) ||
@@ -68,5 +79,10 @@ function excessBusinessLossWaits(info: ScheduleCaFilingInfo): boolean {
 }
 
 export function partIWaits(info: ScheduleCaFilingInfo): boolean {
-  return activityWaits(info) || incomeWaits(info) || excessBusinessLossWaits(info);
+  return (
+    activityWaits(info) ||
+    passiveLossWaits(info) ||
+    incomeWaits(info) ||
+    excessBusinessLossWaits(info)
+  );
 }
