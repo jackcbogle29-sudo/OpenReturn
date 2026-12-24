@@ -96,10 +96,13 @@ export function isShortForm(one: readonly string[], other: readonly string[]): b
   return holds && names && numbersOf(one) === numbersOf(other);
 }
 
-/* This year's fact holds the street; last year's Schedule E prints the city and ZIP code too. */
+/*
+ * This year's fact holds the street; last year's Schedule E prints the city and ZIP code too. An
+ * oil lease has no house number: "Tullis Draw Lease" is what its address starts with.
+ */
 export function isSameStreet(one: readonly string[], other: readonly string[]): boolean {
   const { short, holds } = within(one, other);
-  return holds && short.length > 1 && /^\d/.test(short[0]!);
+  return holds && short.length > 1;
 }
 
 /*

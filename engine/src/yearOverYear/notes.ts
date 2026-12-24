@@ -9,7 +9,7 @@ import {
 } from "../facts/index.js";
 import { COMMUNITY_PROPERTY_STATES } from "../federal/8958/lines.js";
 import { roundToPlaces, sum } from "../money.js";
-import { dividesPayments, filersOf } from "../worksheets/priorYear/index.js";
+import { dividesPayments } from "../worksheets/priorYear/index.js";
 import { isCalifornia } from "./household.js";
 import { yearOverYearSlug } from "./payerNames.js";
 import { dollars, type Note } from "./types.js";
@@ -56,16 +56,18 @@ function turned17({ form1040, year }: LastYear, now: ThisYear): Note[] {
  * for the CPA and not a question. Spouses who lived apart all year report their own pay
  * (irs-pub-555-2025::sec::community-property-laws::b04).
  */
-function communityEnded(last: LastYear, { scenario, fact }: ThisYear): Note[] {
-  const { facts, filingInfo } = scenario;
-  const state = last.state || (filingInfo.homeAddressState ?? "").trim().toUpperCase();
+function communityEnded(
+  last: LastYear,
+  { scenario: { facts }, state: home, fact }: ThisYear,
+): Note[] {
+  const state = last.state || home;
   const inCalifornia = isCalifornia(state);
   const isKnown =
     getCommunityPropertyItemFacts(facts).length > 0 ||
     [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules, SPOUSE_KEYS.livedApartAllYear].some(
       (key) => fact(key) === true,
     );
-  if (!dividesPayments(filersOf(last.form1040, filingInfo)) || isKnown) return [];
+  if (!dividesPayments(last.filers) || isKnown) return [];
   if (!inCalifornia && !COMMUNITY_PROPERTY_STATES.has(state)) return [];
   const [where, ends] = inCalifornia
     ? ["California", "on the day the two separated for good"]
@@ -94,6 +96,10 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
   const before = sum(...paid.map(([, was]) => was)) - tax;
   const after = sum(...paid.map(([, , is]) => is)) - newTax;
   if (Math.abs(after - before) < RESULT_CHANGE) return [];
+  /* A payment that was not read: the lines do not give the refund or the amount owed that the page prints. */
+  const { line34: refund, line37: owed } = lines;
+  const isStated = refund !== undefined || owed !== undefined;
+  if (isStated && Math.abs(sum(refund) - sum(owed) - before) >= RESULT_CHANGE) return [];
   const inWords = (amount: number) =>
     amount < 0 ? `${dollars(-amount)} owed` : `a refund of ${dollars(amount)}`;
   const moved = [["total tax", tax, newTax] as const, ...paid]
@@ -113,14 +119,10 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
 }
 
 /* useLines: last year's amounts can be compared with this year's. */
-export function explainedChanges(
-  last: LastYear,
-  now: ThisYear,
-  { useLines, isSplitYear }: { useLines: boolean; isSplitYear: boolean },
-): Note[] {
-  const text = `The ${last.year} return was joint and one of the two is not on this one, so the lines are not compared.`;
+export function explainedChanges(last: LastYear, now: ThisYear, useLines: boolean): Note[] {
+  const text = `The ${last.year} return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.${last.filers === "widowed" ? ` No job of ${last.year} is asked about: it may have been the late spouse's.` : ""}`;
   return [
-    ...(isSplitYear ? [{ id: "note.status", text }] : []),
+    ...(last.isSplit ? [{ id: "note.status", text }] : []),
     ...communityEnded(last, now),
     ...(useLines ? deductionMethod(last, now) : []),
     ...turned17(last, now),

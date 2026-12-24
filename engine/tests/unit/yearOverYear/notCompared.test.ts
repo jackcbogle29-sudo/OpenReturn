@@ -1,24 +1,7 @@
 /* What is not compared, and the reason it gives. */
 
 import { describe, expect, it } from "vitest";
-import { makeYearOverYearAnswerKey } from "../../../src/facts";
-import { yearOverYear } from "../../../src/yearOverYear/evaluate";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
-
-const check = (years: TwoYears) => yearOverYear(twoYears(years));
-const asked = (years: TwoYears): string[] => check(years).questions.flatMap(({ ids }) => ids);
-
-const answer = (
-  id: string,
-  prior: number | null,
-  current: number | null,
-  outcome = "expected",
-): [string, string, unknown, string] => [
-  "other",
-  makeYearOverYearAnswerKey(id),
-  { outcome, prior, current },
-  "Did it end? The taxpayer said: yes",
-];
+import { answer, asked, check, type TwoYears } from "../../helpers/twoYears";
 
 describe("two years that are not compared", () => {
   it("asks nothing with no return on file", () => {
@@ -63,6 +46,20 @@ describe("two years that are not compared", () => {
     /* No payer is named below $1,500, and a page can print a name with no amount. */
     expect(whyNot()).toBeNull();
     expect(whyNot(9_000, undefined)).toBeNull();
+  });
+
+  it("does not trust a list of payers that adds up to more than its line, and skips a row with no name", () => {
+    const years = (interestPayers: unknown[]): TwoYears => ({
+      last: { form1040: { lines: { line2b: 1_000 } }, recurringSources: { interestPayers } },
+      lines: { "form-1040.line.2b": 1_000 },
+    });
+    const bank = { name: "First Prairie Bank", amount: 1_000 };
+    expect(check(years([bank])).whyNot).toBeNull();
+    expect(check(years([bank, { ...bank, amount: 700 }])).whyNot).toContain(
+      "add up to $1,700, more than its $1,000 of interest",
+    );
+    const { checklist } = check(years([bank, "Lakeside CU"]));
+    expect(checklist.map(({ name }) => name)).toEqual(["First Prairie Bank"]);
   });
 
   describe("a return of somebody else", () => {

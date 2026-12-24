@@ -1,11 +1,7 @@
 /* The household, the carryovers and the notes: each rule asks, and each reason to stay quiet holds. */
 
 import { describe, expect, it } from "vitest";
-import { yearOverYear } from "../../../src/yearOverYear/evaluate";
-import { twoYears, type TwoYears } from "../../helpers/twoYears";
-
-const asked = (years: TwoYears): string[] =>
-  yearOverYear(twoYears(years)).questions.flatMap(({ ids }) => ids);
+import { asked, check, type TwoYears } from "../../helpers/twoYears";
 
 describe("the household", () => {
   const address = (state: string) => ({ form1040: { address: { state } } });
@@ -79,19 +75,20 @@ describe("the household", () => {
 
 describe("notes", () => {
   it("explains a new deduction method, a child of 17 and the result, and asks nothing", () => {
+    const LINES_2024 = {
+      line1z: 90_000,
+      line9: 90_000,
+      line11: 90_000,
+      line12: 30_100,
+      line24: 9_000,
+      line25d: 12_000,
+    };
     const years: TwoYears = {
       last: {
         form1040: {
           itemized: true,
           dependents: [{ firstName: "Mia", lastName: "Sample" }],
-          lines: {
-            line1z: 90_000,
-            line9: 90_000,
-            line11: 90_000,
-            line12: 30_100,
-            line24: 9_000,
-            line25d: 12_000,
-          },
+          lines: LINES_2024,
         },
       },
       lines: {
@@ -109,13 +106,16 @@ describe("notes", () => {
         ],
       ],
     };
-    const result = yearOverYear(twoYears(years));
+    const result = check(years);
     expect(result.questions).toEqual([]);
     expect(result.notes.map(({ id }) => id)).toEqual([
       "note.deduction_method",
       "note.child_turned_17.mia-sample",
       "note.result",
     ]);
+    /* The page prints a refund of $700, so a payment was not read, and no result is told. */
+    years.last!.form1040 = { ...years.last!.form1040, lines: { ...LINES_2024, line34: 700 } };
+    expect(check(years).notes.map(({ id }) => id)).not.toContain("note.result");
     expect(result.notes[2]!.text).toBe(
       "Federal result: a refund of $3,000 for 2024, $1,000 owed for 2025. What moved it: total tax " +
         "up $3,000, tax withheld down $1,000. Total tax was 10% of income in 2024, 13.3% in 2025.",
@@ -128,7 +128,7 @@ describe("notes", () => {
       ...rest,
     });
     const told = (one: TwoYears) =>
-      yearOverYear(twoYears(one)).notes.filter(({ id }) => id === "note.community_property");
+      check(one).notes.filter(({ id }) => id === "note.community_property");
     expect(told(years("CA")).map(({ text }) => text)).toEqual([
       "The 2024 return was joint, one of the two is not on this one, and California is a community " +
         "property state: each is taxed on half of what both earned until the community ended (Form " +

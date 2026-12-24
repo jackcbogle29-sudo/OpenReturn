@@ -78,7 +78,7 @@ export interface Change {
   /* The pending facts that the question asks for: they do not hold the check up, and an answer is about these only. */
   keys?: readonly string[];
   /* Changes of one group are one question. */
-  group?: "forms" | "activities" | "dependents" | "carryovers";
+  group?: "forms" | "lines" | "activities" | "dependents" | "carryovers";
 }
 
 /* The lists of last year's payers whose income a Form 1040 line totals. */
@@ -91,6 +91,7 @@ const UNKNOWN_STAKE = 1500;
 
 const RANK_OF_GROUP = {
   forms: RANK.form,
+  lines: RANK.form,
   dependents: RANK.person,
   activities: RANK.activity,
   carryovers: RANK.amount,

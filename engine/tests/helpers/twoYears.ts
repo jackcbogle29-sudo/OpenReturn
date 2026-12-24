@@ -114,3 +114,22 @@ export function notSure(scenario: ComparedScenario): TaxFactRow[] {
       return fact("other", makeYearOverYearAnswerKey(id), { outcome: "not_sure", ...about }, ask);
     });
 }
+
+export const check = (years: TwoYears) => yearOverYear(twoYears(years));
+
+/* The ids that are asked about. */
+export const asked = (years: TwoYears): string[] =>
+  check(years).questions.flatMap(({ ids }) => ids);
+
+/* The taxpayer's answer to one item, as a fact of `TwoYears`. */
+export const answer = (
+  id: string,
+  prior: number | null,
+  current: number | null,
+  outcome = "expected",
+): [string, string, unknown, string] => [
+  "other",
+  makeYearOverYearAnswerKey(id),
+  { outcome, prior, current },
+  "Did it end? The taxpayer said: yes",
+];
