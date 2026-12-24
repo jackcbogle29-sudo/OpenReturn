@@ -43,20 +43,25 @@ const TRUE_ALARMS: Record<string, string[]> = {
 
 /*
  * What the check does not find, in every scenario. Under $300 of interest or
- * dividends with no Schedule B, which names no payer; a fund that paid only
- * capital gains; a tax-free rollover; and one Form 1099-R of a custodian whose
- * other forms still show more than 70% of what it paid.
+ * dividends with no Schedule B, which names no payer, or beside what the same
+ * broker still shows; a fund that paid only capital gains; a tax-free rollover;
+ * and one form of a payer whose other forms still show more than 70% of what it
+ * paid.
  */
 const MISSED: Record<string, string[]> = {
+  abernall: ["account.copperline-savings-bank.interest"],
   bera: ["account.saipan-savings.interest"],
   carter: ["account.example-reit-fund.dividends"],
+  castellmare: ["account.vellacott.interest"],
   cobblewick: ["account.larkspindle-credit-union.interest"],
+  hollowell: ["account.harrowick-brokerage-services-llc.interest"],
   jordan: [
     "account.example-broker.interest",
     "payer.example-retirement-trust-company.distributions.code-h",
   ],
   mahan: ["account.schwab_int.interest"],
   melaine: ["account.blackland-prairie.interest"],
+  oldacre: ["account.harrowick.interest"],
   porter: ["account.pacific-savings.interest"],
   "tcb-ca-004": ["account.ally-bank.interest"],
   "tcb-ca-007": [
