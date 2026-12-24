@@ -20,7 +20,7 @@ function conflict(id: string, name: string, onReturn: unknown, stated: unknown):
   const [prior, current] = [amountOf(onReturn), amountOf(stated)];
   if (prior === undefined || current === undefined) return [];
   if (Math.abs(prior - current) < WORTH_ASKING) return [];
-  const ask = `${name} (${dollars(prior)} on the return, ${dollars(current)} from you)`;
+  const ask = `${name} (${dollars(prior)} on the return, ${dollars(current)} in your answers)`;
   return [changeOf(id, ask, { prior, current, when: "now", group: "carryovers" })];
 }
 
@@ -77,7 +77,7 @@ function activities({ slug, last, now }: SourcePair, { year, isSplit }: LastYear
   if (family === "rental" && depreciation >= 500 && now.depreciation === undefined) {
     const ask =
       `Your ${year} return took ${dollars(depreciation)} of depreciation on ${name}, and this one ` +
-      "takes none. Do you have the depreciation schedule for it?";
+      "takes none. Do you have its depreciation schedule, a table that comes with the return?";
     changes.push(changeOf(`carry.depreciation.${family}.${slug}`, ask, { prior: depreciation }));
   }
   return changes;

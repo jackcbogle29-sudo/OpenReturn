@@ -200,7 +200,7 @@ describe("a joint return last year, not a joint one this year", () => {
 
   it.each([
     ["single", "yourself"],
-    ["qualifying_surviving_spouse", "yourself or as a survivor"],
+    ["qualifying_surviving_spouse", "yourself or as a surviving spouse"],
   ])("asks a %s filer once about every line that is gone, and about no fall", (status, whose) => {
     const years = (line6a: number): TwoYears => ({
       last: {
@@ -221,7 +221,7 @@ describe("a joint return last year, not a joint one this year", () => {
       {
         ids: ["line.social_security", "line.pension", "line.student_loan"],
         ask:
-          "These lines of your joint 2024 return are empty on this one: Social Security benefits " +
+          "These are on your joint 2024 return and not on this one: Social Security benefits " +
           "($21,000), pensions and annuities ($9,600) and student loan interest ($900). Did you " +
           `have any of it in 2025, ${whose}?`,
       },

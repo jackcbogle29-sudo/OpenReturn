@@ -113,6 +113,11 @@ describe("notes", () => {
       "note.child_turned_17.mia-sample",
       "note.result",
     ]);
+    /* At a high income either credit can be 0, so it says what can be. */
+    expect(result.notes[1]!.text).toBe(
+      "Mia turned 17 in 2025. The child tax credit ends at that age, and a credit of up to $500 " +
+        "for other dependents can take its place. A high income lowers both.",
+    );
     /* The page prints a refund of $700, so a payment was not read, and no result is told. */
     years.last!.form1040 = { ...years.last!.form1040, lines: { ...LINES_2024, line34: 700 } };
     expect(check(years).notes.map(({ id }) => id)).not.toContain("note.result");

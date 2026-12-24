@@ -121,7 +121,7 @@ function moved(last: LastYear, now: ThisYear): Change[] {
   if (isCalifornia(from) && to && !isCalifornia(to) && !isSettled) {
     const ask =
       `Your ${last.year} return gives a home in California, and this one gives one in ${to}. When ` +
-      `did you leave California? It taxes the part of ${year} that you lived there.`;
+      `did you leave? California taxes the part of ${year} that you lived there.`;
     return [changeOf(id, ask, rest)];
   }
   return [];
@@ -144,8 +144,8 @@ function homeGone(last: LastYear, now: ThisYear, isRead: boolean): Change[] {
   const prior = sum(last.scheduleA.line8a, last.scheduleA.line5b);
   if (prior < 500 || soldAHome(now) || !paysForNoHome(now)) return [];
   const ask =
-    `You paid ${isRead ? `${dollars(prior)} of ` : ""}mortgage interest and property tax in ${last.year} and none in ` +
-    `${last.year + 1}. Did you sell the home?`;
+    `You paid ${isRead ? `${dollars(prior)} of ` : ""}mortgage interest and property tax in ${last.year}, and ` +
+    `this return has none for ${last.year + 1}. Did you sell the home?`;
   return [changeOf("household.home", ask, { prior, current: 0 })];
 }
 
@@ -162,8 +162,9 @@ export function compareHousehold(last: LastYear, now: ThisYear, isRead: boolean)
     ...homeGone(last, now, isRead),
   ];
   if (hasHouseholdEmployee && !facts.some(({ category }) => category === "household_employment")) {
-    /* A nanny is a care provider too, and one question asks about both. */
-    const ask = "a household employee, such as a nanny or a housekeeper";
+    /* One nanny can be the care provider too, so this names what was paid and no second person. */
+    const ask =
+      "payroll taxes for someone who worked in your home, such as a nanny or a housekeeper";
     changes.push(changeOf("household.employee", ask, { group: "forms" }));
   }
   if (hasForeignAccounts && !filingInfo.hasForeignFinancialAccount) {
