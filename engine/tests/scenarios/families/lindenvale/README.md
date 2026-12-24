@@ -20,4 +20,4 @@ None listed.
 
 ## Lines the engine gets wrong
 
-None listed.
+- `schedule-1.0.line.8v`, `schedule-ca.1.line.b8v_federal`: The engine puts every Form 1099-MISC box 3 on line 8z: 1,847 there and 215 on line 8v. "Income from forks, staking, or mining" goes on line 8v (irs-1040-inst-2025::sec::line-8v::b01), and no fact can say that a box 3 is staking. Line 9 is the same.
