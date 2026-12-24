@@ -1,8 +1,8 @@
 /* What a family's return must give is found wrong when expected.ts, lastYear.ts or an answer is. */
 
 import { describe, expect, it } from "vitest";
-import { changed, type Parts } from "../helpers/changedFamily.js";
 import { makeW2FactKey } from "../../src/facts/index.js";
+import { changed, type Parts } from "../helpers/changedFamily.js";
 import { recipeProblems } from "../scenarios/families/checkRecipe.js";
 import {
   askedProblems,
@@ -44,6 +44,11 @@ describe("the rules of a result find", () => {
       "a line that is none",
       ({ expected: it }) => (it.lines["form-1040.line.99"] = [5, "taxcalc"]),
       /is no line of the engine/,
+    ],
+    [
+      "a return with nothing said of its tax",
+      ({ expected: it }) => (it.lines = {}),
+      /has no form-1040.line.24: a checker/,
     ],
     ["a line with no source", ({ expected: it }) => (it.lines[line] = [5]), /has no source/],
     [

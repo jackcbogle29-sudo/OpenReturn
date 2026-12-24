@@ -218,12 +218,20 @@ export function misreadProblems(
   });
 }
 
+/* The total tax. Without it a family would pass with nothing said of its return. */
+const TOTAL_TAX = "form-1040.line.24";
+
 /** What is wrong with expected.ts itself. */
 export function expectedProblems({ expected }: FamilyScenario): string[] {
   const { files, lines, notConfirmed = [], engineErrors = {} } = expected;
   const known = new Set<string>(FORMS.map(({ formId }) => formId));
   const ids = [...Object.keys(lines), ...notConfirmed];
   return [
+    ...(TOTAL_TAX in lines
+      ? []
+      : [
+          `expected.lines has no ${TOTAL_TAX}: a checker who has not seen the engine's numbers fills in the lines`,
+        ]),
     ...files
       .filter((formId) => !known.has(formId))
       .map((formId) => `expected.files has ${formId}, which is no form of the engine`),
