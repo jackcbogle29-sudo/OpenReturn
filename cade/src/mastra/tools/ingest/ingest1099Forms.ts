@@ -1,5 +1,8 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isDividendFactKey,
+  isInterestFactKey,
+  isMiscIncomeFactKey,
   makeDividendFactKey,
   makeInterestFactKey,
   makeMiscIncomeFactKey,
@@ -10,7 +13,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { dependentSlugField, recordChildForm, type ChildForm } from "../entities/ingestChild1099";
-import { recordIngestFact, statementContext, statementFields } from "./ingestShared";
+import { statementContext, statementFields } from "./ingestShared";
+import { correctsField, idIn, noteField, recordDocument, recordedIdFor } from "./recordDocument";
 
 /*
  * One call per form, not per statement: after a long trade list, local models
@@ -32,6 +36,7 @@ interface FormSpec<V> {
   form: string;
   category: string;
   factKey: (slug: string) => string;
+  isForm: (key: string) => boolean;
   boxes: BoxSchemas<V>;
   description: string;
   /* Set for a form a child may receive: the tool then takes dependentSlug (ingestChild1099.ts). */
@@ -45,6 +50,7 @@ const outputSchema = z.object({
     .array(z.string())
     .optional()
     .describe("A child's form only: boxes with an amount that Form 8814 does not take"),
+  ...noteField,
 });
 
 /* The fact value: the payer and the boxes the input passed. */
@@ -68,6 +74,7 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
     description: `${spec.description} ${ONLY_NON_ZERO}`,
     inputSchema: z.object({
       ...statementFields,
+      ...correctsField,
       ...(spec.child ? { dependentSlug: dependentSlugField } : {}),
       ...(spec.boxes as z.ZodRawShape),
     }),
@@ -75,14 +82,19 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
     execute: async (input, context) => {
       const { ctx, slug } = await statementContext(input, context, spec.form);
       const value = formValueOf(spec, input);
-      const dependentSlug = (input as { dependentSlug?: string }).dependentSlug;
+      const { dependentSlug } = input as { dependentSlug?: string };
       if (spec.child && dependentSlug) {
-        const child = { dependentSlug, payerSlug: slug, form: spec.child, value } as const;
-        return { accountSlug: slug, ...(await recordChildForm(ctx, child)) };
+        const child = { dependentSlug, payerSlug: slug, form: spec.child, value };
+        return recordChildForm(ctx, input, child);
       }
-      const factKey = spec.factKey(slug);
-      await recordIngestFact(ctx, spec.category, factKey, value);
-      return { accountSlug: slug, factKey };
+      const givenSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
+      const { factKey, note } = await recordDocument(ctx, input, {
+        name: `Form ${spec.form} from ${input.payer.name}`,
+        facts: [{ category: spec.category, key: spec.factKey(givenSlug), value }],
+        keyOf: spec.factKey,
+        isForm: spec.isForm,
+      });
+      return { accountSlug: idIn(factKey, spec.factKey), factKey, note };
     },
   });
 }
@@ -92,6 +104,7 @@ export const ingest1099Int = formTool<InterestFactValue>({
   form: "1099-INT",
   category: "investment_income",
   factKey: makeInterestFactKey,
+  isForm: isInterestFactKey,
   child: "1099-INT",
   description:
     "Ingest one 1099-INT: a standalone form, or the 1099-INT section of a consolidated statement.",
@@ -120,6 +133,7 @@ export const ingest1099Div = formTool<DividendFactValue>({
   form: "1099-DIV",
   category: "investment_income",
   factKey: makeDividendFactKey,
+  isForm: isDividendFactKey,
   child: "1099-DIV",
   description:
     "Ingest one 1099-DIV: a standalone form, or the 1099-DIV section of a consolidated statement.",
@@ -149,6 +163,7 @@ export const ingest1099Misc = formTool<MiscIncomeFactValue>({
   form: "1099-MISC",
   category: "other",
   factKey: makeMiscIncomeFactKey,
+  isForm: isMiscIncomeFactKey,
   description:
     "Ingest one 1099-MISC: a standalone form, or the 1099-MISC section of a consolidated statement.",
   boxes: {

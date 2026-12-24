@@ -4,6 +4,7 @@
  * readings stay on the shelf, and each return or estimate takes the readings of
  * its tax year. Deleting a return leaves the shelf as it is.
  */
+import { isMarkedCorrected } from "../../../cade/src/mastra/tools/ingest/compareForms";
 import type { DesktopKernel } from "../kernel/types";
 
 /** Whose shelf: the person's own, or the demo user's. */
@@ -85,20 +86,24 @@ export function yearServed(reading: ShelfReading): number | null {
   return reading.toolName === FILED_RETURN_READER ? reading.taxYear + 1 : reading.taxYear;
 }
 
-/** The readings a return of this tax year has not taken yet. */
+/** The readings a return of this tax year has not taken yet. A corrected form goes after the one it corrects. */
 export function readingsToUse(
   readings: ShelfReading[],
   uses: ShelfUse[],
   taxYear: number,
 ): ShelfReading[] {
   const usedIds = new Set(uses.map((use) => use.readingId));
-  return readings.filter(
-    (reading) =>
-      reading.toolName !== null &&
-      reading.input !== null &&
-      yearServed(reading) === taxYear &&
-      !usedIds.has(reading.id),
-  );
+  return readings
+    .filter(
+      (reading) =>
+        reading.toolName !== null &&
+        reading.input !== null &&
+        yearServed(reading) === taxYear &&
+        !usedIds.has(reading.id),
+    )
+    .sort(
+      (one, other) => Number(isMarkedCorrected(one.input)) - Number(isMarkedCorrected(other.input)),
+    );
 }
 
 /** The tax years a document's readings name, newest first; empty when none is known. */
@@ -344,8 +349,19 @@ export class DocumentShelf {
     return new Map(rows.map((row) => [String(row.document_id), Number(row.facts)]));
   }
 
-  /** Removes the facts that came from a document, in every return, and their links. */
+  /**
+   * Removes the facts that came from a document, in every return, and their links. Each of
+   * these returns offers the readings again that it left out: one can be the same paper.
+   */
   private async removeFactsOf(documentId: string): Promise<void> {
+    await this.kernel.db.execute(
+      `DELETE FROM shelf_uses
+        WHERE filing_id IN (SELECT filing_id FROM shelf_fact_sources WHERE document_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM shelf_fact_sources source
+                           WHERE source.reading_id = shelf_uses.reading_id
+                             AND source.filing_id = shelf_uses.filing_id)`,
+      [documentId],
+    );
     await this.kernel.db.execute(
       `DELETE FROM tax_facts WHERE id IN (SELECT fact_id FROM shelf_fact_sources WHERE document_id = ?)`,
       [documentId],
@@ -392,6 +408,18 @@ export class DocumentShelf {
       `INSERT OR IGNORE INTO shelf_uses (reading_id, document_id, filing_id) VALUES (?, ?, ?)`,
       [reading.id, reading.documentId, filingId],
     );
+  }
+
+  /** Takes a reading back out of a return: it is about to be recorded there another way. */
+  async withdraw(reading: ShelfReading, filingId: string): Promise<void> {
+    const from = `reading_id = ? AND filing_id = ?`;
+    for (const statement of [
+      `DELETE FROM tax_facts WHERE id IN (SELECT fact_id FROM shelf_fact_sources WHERE ${from})`,
+      `DELETE FROM shelf_fact_sources WHERE ${from}`,
+      `DELETE FROM shelf_uses WHERE ${from}`,
+    ]) {
+      await this.kernel.db.execute(statement, [reading.id, filingId]);
+    }
   }
 
   /** A deleted return: drops its links to the shelf. The documents and their readings stay. */

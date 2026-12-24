@@ -1,10 +1,15 @@
 import { createTool } from "@mastra/core/tools";
-import { makeNoncashGiftFactKey, type NoncashGiftFactValue } from "@openreturn/engine/facts";
+import {
+  isNoncashGiftFactKey,
+  makeNoncashGiftFactKey,
+  type NoncashGiftFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
-import { recordIngestFact, slugify } from "./ingestShared";
+import { slugify } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /*
  * Form 1098-C prints the donee, the vehicle, the sale and the exception boxes.
@@ -124,6 +129,7 @@ export const ingest1098C = createTool({
     year: z.number().int(),
     form: formSchema,
     answers: answersSchema.default({}),
+    ...correctsField,
     sourceNote: z.string().default("Form 1098-C ingested via structured payload"),
   }),
   outputSchema: z.object({
@@ -131,6 +137,7 @@ export const ingest1098C = createTool({
     factKey: z.string().optional(),
     missingAnswers: z.array(z.string()).optional(),
     unsupported: z.string().optional(),
+    ...noteField,
   }),
   execute: async (input, context) => {
     const result = vehicleGiftFrom(input.form, input.answers);
@@ -139,8 +146,18 @@ export const ingest1098C = createTool({
     if (result.kind === "unsupported") return { recorded: false, unsupported: result.reason };
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx = { scope, userId, filingId, year: input.year, sourceNote: input.sourceNote };
-    const factKey = makeNoncashGiftFactKey(result.giftSlug);
-    await recordIngestFact(ctx, "charitable", factKey, result.gift);
-    return { recorded: true, factKey };
+    const { factKey, note } = await recordDocument(ctx, input, {
+      name: `Form 1098-C from ${input.form.donee.name}`,
+      facts: [
+        {
+          category: "charitable",
+          key: makeNoncashGiftFactKey(result.giftSlug),
+          value: result.gift,
+        },
+      ],
+      keyOf: makeNoncashGiftFactKey,
+      isForm: isNoncashGiftFactKey,
+    });
+    return { recorded: true, factKey, note };
   },
 });

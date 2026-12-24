@@ -4,7 +4,11 @@
  * reading stays here for every return and estimate that needs it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeDocument, recordReadingsInFiling } from "../core/documentAnalysis";
+import {
+  analyzeDocument,
+  recordReadingsInFiling,
+  type ReadingQuestion,
+} from "../core/documentAnalysis";
 import {
   isReadableFile,
   READABLE_EXTENSIONS,
@@ -219,6 +223,7 @@ export function DocumentsView(props: {
   const [usesByFiling, setUsesByFiling] = useState<Record<string, ShelfUse[]>>({});
   const [factCounts, setFactCounts] = useState<Map<string, number>>(new Map());
   const [notice, setNotice] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<Array<ReadingQuestion & { filing: FilingRecord }>>([]);
   const [working, setWorking] = useState<string | null>(null);
   const [steps, setSteps] = useState<string[]>([]);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -327,6 +332,23 @@ export function DocumentsView(props: {
     if (modelReady && added.length > 0) await analyzeAll(added);
   }
 
+  const filenameOf = (documentId: string) =>
+    documents.find((document) => document.id === documentId)?.filename ?? "a stored file";
+
+  /* A file that is gone, or was read again, has no question any more. */
+  const openQuestions = questions.filter(({ reading }) =>
+    readings.some(({ id }) => id === reading.id),
+  );
+
+  /* The person leaves a reading out: this return offers it again only when a file it uses is removed. */
+  async function leaveOut(filing: FilingRecord, reading: ShelfReading) {
+    setQuestions((open) =>
+      open.filter((each) => each.filing.id !== filing.id || each.reading.id !== reading.id),
+    );
+    await shelf.markUsed(reading, filing.id);
+    await refresh();
+  }
+
   async function takeIntoReturn(filing: FilingRecord, toUse: ShelfReading[]) {
     setWorking(`Adding ${toUse.length} readings to ${filing.title}…`);
     const result = await recordReadingsInFiling({
@@ -334,16 +356,21 @@ export function DocumentsView(props: {
       store,
       filing,
       readings: toUse,
-      filenameOf: (documentId) =>
-        documents.find((document) => document.id === documentId)?.filename ?? "a stored file",
+      openQuestions: openQuestions.filter((each) => each.filing.id === filing.id),
+      filenameOf,
     });
     setWorking(null);
+    setQuestions((open) => [
+      ...open.filter((each) => each.filing.id !== filing.id),
+      ...result.questions.map((each) => ({ ...each, filing })),
+    ]);
+    const added = result.recorded.filter(({ id }) =>
+      result.questions.every(({ reading }) => reading.id !== id),
+    );
     const failures = result.failed.map(
       (failure) => `${readingTitle(failure.reading)}: ${failure.problem}`,
     );
-    setNotice(
-      [`${result.recorded.length} readings added to ${filing.title}.`, ...failures].join(" "),
-    );
+    setNotice([`${added.length} readings added to ${filing.title}.`, ...failures].join(" "));
     await refresh();
     props.onChanged(filing.id);
   }
@@ -489,6 +516,40 @@ export function DocumentsView(props: {
             </button>
           </div>
         )}
+
+        {openQuestions.map(({ filing, reading, question, answers }) => (
+          <div
+            key={`${filing.id}-${reading.id}`}
+            className="rounded-xl border px-4 py-3 text-[14px]"
+            style={{ background: "var(--warning-bg)", color: "var(--warning-fg)" }}
+          >
+            <span className="font-semibold">{readingTitle(reading)}</span> (
+            {filenameOf(reading.documentId)}): {question}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {answers.map(({ label, input }, index) => (
+                <button
+                  key={index}
+                  onClick={() =>
+                    void takeIntoReturn(filing, [
+                      { ...reading, input: { ...reading.input, ...input } },
+                    ])
+                  }
+                  disabled={working !== null}
+                  className="desktop-btn h-8 px-2.5 text-[12.5px]"
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                onClick={() => void leaveOut(filing, reading)}
+                disabled={working !== null}
+                className="desktop-btn h-8 px-2.5 text-[12.5px]"
+              >
+                Leave it out
+              </button>
+            </div>
+          </div>
+        ))}
 
         {!modelReady && documents.length > 0 && (
           <div

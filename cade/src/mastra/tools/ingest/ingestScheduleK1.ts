@@ -1,6 +1,8 @@
 import { createTool } from "@mastra/core/tools";
 import {
   K1_CATEGORY,
+  isK1FactKey,
+  k1EntityIdOf,
   makeForeignPartnershipK1FactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
@@ -14,7 +16,8 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { ingestScheduleK1Input, type IngestScheduleK1Input } from "./ingestScheduleK1Schema";
-import { recordIngestFact, slugify } from "./ingestShared";
+import { idFor, slugify } from "./ingestShared";
+import { noteField, recordDocument } from "./recordDocument";
 
 const BOX_WORD = "box";
 
@@ -93,7 +96,7 @@ export function k1FactOf(input: IngestScheduleK1Input): {
   key: string;
   value: K1FactValue;
 } {
-  const entityId = input.entityId || slugify(input.entityName) || "entity";
+  const entityId = idFor(input.entityId, slugify(input.entityName), "entity");
   return { entityId, key: KEY_OF_FORM[input.form](entityId), value: k1ValueOf(input) };
 }
 
@@ -103,7 +106,12 @@ export const ingestScheduleK1 = createTool({
   description:
     "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). Writes one fact under category 'k1'. Returns the entityId and the holdingKey: the owner's answers go to record-k1-holding with the same entityId.",
   inputSchema: ingestScheduleK1Input,
-  outputSchema: z.object({ factKey: z.string(), entityId: z.string(), holdingKey: z.string() }),
+  outputSchema: z.object({
+    factKey: z.string(),
+    entityId: z.string(),
+    holdingKey: z.string(),
+    ...noteField,
+  }),
   execute: async (input, context) => {
     const others = otherFormParts(input);
     if (others.length > 0) {
@@ -112,15 +120,20 @@ export const ingestScheduleK1 = createTool({
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { entityId, key, value } = k1FactOf(input);
+    const { key, value } = k1FactOf(input);
     const sourceNote =
       input.sourceNote ?? `Schedule K-1 (Form ${input.form}) from ${input.entityName}`;
-    await recordIngestFact(
+    const { factKey, note } = await recordDocument(
       { scope, userId, filingId, year: input.year, sourceNote },
-      K1_CATEGORY,
-      key,
-      value,
+      input,
+      {
+        name: `Schedule K-1 from ${input.entityName}`,
+        facts: [{ category: K1_CATEGORY, key, value }],
+        keyOf: KEY_OF_FORM[input.form],
+        isForm: isK1FactKey,
+      },
     );
-    return { factKey: key, entityId, holdingKey: makeK1HoldingFactKey(entityId) };
+    const entityId = k1EntityIdOf(factKey)!;
+    return { factKey, entityId, holdingKey: makeK1HoldingFactKey(entityId), note };
   },
 });
