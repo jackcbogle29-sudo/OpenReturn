@@ -133,6 +133,27 @@ describe("sales in a foreign account", () => {
   });
 });
 
+describe("line 13e with a sale whose Form 8949 column (g) is a gap", () => {
+  it("is the same gap, not the gain without the adjustment", () => {
+    const facts = withoutForeignAssets([
+      row("foreign", ASSET("moselle"), account("custodial_account")),
+      row("investment_income", makeTradeFactKey("moselle", "s-1"), {
+        tradeId: "s-1",
+        description: "EXAMPLE SA",
+        quantity: 10,
+        dateAcquired: "01/02/24",
+        dateSold: "03/03/25",
+        proceeds: 1000,
+        costBasis: 400,
+        adjustmentCode: "E",
+      }),
+    ]);
+    const run = evaluate(facts, single);
+    const gains = run.field("form-8938", "0.line.13e_accounts_gains_losses_col_c");
+    expect(gains).toMatchObject({ ok: false, reason: expect.stringContaining("Code E needs") });
+  });
+});
+
 describe("8938-F23: gains and losses that net to $0", () => {
   it("prints $0 on line 13e with where it is reported, not a blank row", () => {
     const second = { ...account("custodial_account"), accountNumber: "LU-0008939" };

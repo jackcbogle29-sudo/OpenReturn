@@ -61,6 +61,12 @@ export interface TradeFactValue {
    * (g). Those columns, column (h) and the box's totals are then the gap.
    */
   adjustmentGap?: string;
+  /*
+   * Set only by the engine (federal/8949/washSale.ts): the wash sale loss it left
+   * out of this sale. It goes on the basis of the new shares, so the taxpayer
+   * needs the amount.
+   */
+  washSaleLoss?: number;
 }
 
 export interface TradeFact {
@@ -133,6 +139,23 @@ export function isReportedBasisFact(fact: TaxFactRow): boolean {
 }
 
 /*
+ * The correct basis of a sale whose box 1e is wrong (Form 8949 code B), as the
+ * taxpayer states it from the broker's supplemental statement: a number, category
+ * capital_gains, keyed next to its trade. Vested stock is the common case: box 1e
+ * leaves out the income already on the W-2.
+ */
+const CORRECT_BASIS_SUFFIX = ".correct_basis";
+
+export const correctBasisKeyOf = (tradeFactKey: string): string =>
+  `${tradeFactKey}${CORRECT_BASIS_SUFFIX}`;
+
+export const isCorrectBasisKey = (key: string): boolean => key.endsWith(CORRECT_BASIS_SUFFIX);
+
+export function isCorrectBasisFact(fact: Pick<TaxFactRow, "key" | "category">): boolean {
+  return fact.category === REPORTED_BASIS_CATEGORY && isCorrectBasisKey(fact.key);
+}
+
+/*
  * Schedule D (540) column (c): the California basis of one sale, where it differs
  * from the federal basis (ca-540-sched-d-inst-2025::sec::line-1::b02). A number in
  * dollars, category capital_gains, keyed next to its trade; absent means the
@@ -148,6 +171,20 @@ export function makeCaliforniaBasisFactKey(accountSlug: string, tradeId: string)
   return californiaBasisKeyOf(makeTradeFactKey(accountSlug, tradeId));
 }
 
+/*
+ * How many other shares of the same stock the taxpayer, their spouse or an IRA
+ * got within 30 days before or after a sale (a number of shares, 0 for none,
+ * category capital_gains). Asked when a corrected basis turns the sale into a
+ * loss the broker never tested for a wash sale (federal/8949/washSale.ts).
+ */
+const OTHER_SHARES_KEY_START = "capital_gains.other_shares_within_30_days.";
+
+export const makeOtherSharesFactKey = (tradeFactKey: string): string =>
+  `${OTHER_SHARES_KEY_START}${tradeFactKey}`;
+
+export const isOtherSharesFactKey = (key: string): boolean =>
+  key.startsWith(OTHER_SHARES_KEY_START);
+
 /* Form 8949 column (a) wants the number of shares. When box 1a prints none, the taxpayer states it. */
 export function makeStatedQuantityFactKey(accountSlug: string, tradeId: string): string {
   return `${makeTradeFactKey(accountSlug, tradeId)}.quantity`;
@@ -158,9 +195,15 @@ export function isStatedQuantityFact(fact: TaxFactRow): boolean {
 }
 
 /* Box 1a sometimes carries the count already: "91.207 sh SAMPLE INC", "100 shares XYZ". */
+export const PRINTED_SHARE_COUNT_RE = /^\d[\d,.]*\s*(sh|shs|shares)\b/i;
+
 export function printsShareCount(description: string): boolean {
-  return /^\d[\d,.]*\s*(sh|shs|shares)\b/i.test(description);
+  return PRINTED_SHARE_COUNT_RE.test(description);
 }
+
+/* The count box 1a prints, for a sale with no quantity of its own. */
+export const printedShareCount = (description: string): number | undefined =>
+  printsShareCount(description) ? parseFloat(description.replaceAll(",", "")) : undefined;
 
 const isCountCharacter = (char: string): boolean =>
   (char >= "0" && char <= "9") || char === "," || char === ".";
@@ -184,7 +227,7 @@ export function isTradeFactKey(key: string): boolean {
   return TRADE_KEY_RE.test(key);
 }
 
-export function isTradeFact(fact: TaxFactRow): boolean {
+export function isTradeFact(fact: Pick<TaxFactRow, "key" | "category">): boolean {
   return fact.category === TRADE_CATEGORY && isTradeFactKey(fact.key);
 }
 
@@ -198,6 +241,14 @@ export function isResavedTradeKey(key: string, keys: { has(key: string): boolean
   if (!accountSlug?.includes(".")) return false;
   const words = accountSlug.toLowerCase().split(/[^a-z0-9]+/);
   return keys.has(makeTradeFactKey(words.filter(Boolean).join("-"), tradeId));
+}
+
+/* Every sale on the return, each once. */
+export function tradeRowsOf<Row extends Pick<TaxFactRow, "key" | "category">>(
+  facts: ReadonlyArray<Row>,
+): Row[] {
+  const keys = new Set(facts.map((fact) => fact.key));
+  return facts.filter((fact) => isTradeFact(fact) && !isResavedTradeKey(fact.key, keys));
 }
 
 /* Trusts the value shape: ingest writes it through typed helpers. */

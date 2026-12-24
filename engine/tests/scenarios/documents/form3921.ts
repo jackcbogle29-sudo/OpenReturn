@@ -27,34 +27,43 @@ export interface Form3921Parties {
   employeeCityStateZip: string;
 }
 
+/* Form 3922 (form3922.ts) prints on the same grid. */
+
 /* Column edges, left to right. Box 4 is wider than the form-name cell above it. */
-const X_LEFT = 50;
-const X_BOXES = 295;
-const X_NAME_CELL = 396;
-const X_NAME_CELL_END = 482;
-const X_GRID_END = 497;
-const X_PAGE_END = 576;
+export const X_LEFT = 50;
+export const X_BOXES = 295;
+export const X_NAME_CELL = 396;
+export const X_NAME_CELL_END = 482;
+export const X_GRID_END = 497;
+export const X_PAGE_END = 576;
 
 /* Row edges, top to bottom. */
-const Y_TOP = 36;
-const Y_BOX_2 = 72;
-const Y_ROW_2 = 108;
-const Y_EMPLOYEE = 132;
-const Y_BOX_5 = 144;
-const Y_BOX_6 = 168;
-const Y_ACCOUNT = 216;
-const Y_END = 240;
+export const Y_TOP = 36;
+export const Y_BOX_2 = 72;
+export const Y_ROW_2 = 108;
+export const Y_EMPLOYEE = 132;
+export const Y_BOX_5 = 144;
+export const Y_BOX_6 = 168;
+export const Y_ACCOUNT = 216;
+export const Y_END = 240;
 
-const LABEL = { size: 6.5, lineGap: 1 };
+export const LABEL = { size: 6.5, lineGap: 1 };
 const GRAY = rgb(0.75, 0.75, 0.75);
 
 /* A cell with its label at the top left. A box number in the label prints as on the form. */
-function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, yEnd: number, label: string) {
+export function cell(
+  ctx: Ctx,
+  xPos: number,
+  yPos: number,
+  xEnd: number,
+  yEnd: number,
+  label: string,
+) {
   drawBox(ctx, xPos, yPos, xEnd - xPos, yEnd - yPos);
   drawWrapped(ctx, label, xPos + 4, yPos + 4, xEnd - xPos - 8, LABEL);
 }
 
-const value = (ctx: Ctx, text: string, xPos: number, yPos: number) =>
+export const value = (ctx: Ctx, text: string, xPos: number, yPos: number) =>
   drawText(ctx, text, xPos + 8, yPos, { size: 9 });
 
 function drawParties(ctx: Ctx, iso: IsoExerciseFactValue, parties: Form3921Parties) {
@@ -126,7 +135,7 @@ function drawBoxes(ctx: Ctx, iso: IsoExerciseFactValue) {
 }
 
 /* Lines of text that end at the page's right edge, as in the form's right column. */
-function drawRightLines(
+export function drawRightLines(
   ctx: Ctx,
   lines: string[],
   yPos: number,

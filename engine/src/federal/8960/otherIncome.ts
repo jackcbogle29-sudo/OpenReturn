@@ -144,7 +144,7 @@ const STATED_LINE_KEYS = [
   OTHER_INCOME_KEYS.digitalAssetIncome,
 ];
 
-/* Schedule 1 Part I income from the taxpayer's answers and Forms 1099-C and 1099-G box 2. */
+/* Schedule 1 Part I income from the taxpayer's answers and Forms 1099-C, 1099-G box 2 and 3922. */
 export function scheduleOneStatedIncomeUpperBound(inputs: ResolverInputs): number {
   const otherItems = readOtherIncomeItems(inputs.factByKey.get(OTHER_INCOME_KEYS.otherItems));
   return sum(
@@ -152,6 +152,8 @@ export function scheduleOneStatedIncomeUpperBound(inputs: ResolverInputs): numbe
     alimonyUpperBound(inputs),
     canceledDebtUpperBound(inputs),
     ...STATED_LINE_KEYS.map((key) => atLeast(0, num(inputs, key))),
+    // Line 8k: the plan income no W-2 holds (engine/src/espp/).
+    inputs.espp.unreportedIncome,
     // Line 8z: a treaty-exempt item is below 0 and lowers nothing here.
     ...(otherItems ?? []).map((item) => atLeast(0, item.amount)),
   );

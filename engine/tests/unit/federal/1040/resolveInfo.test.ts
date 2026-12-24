@@ -149,8 +149,8 @@ describe("line 25b 1099-NEC slot", () => {
 });
 
 describe("line 25b 1099-B slot", () => {
-  const sale = (tradeId: string, federalIncomeTaxWithheld?: number) => ({
-    key: makeTradeFactKey("test-broker", tradeId),
+  const sale = (tradeId: string, federalIncomeTaxWithheld?: number, slug = "test-broker") => ({
+    key: makeTradeFactKey(slug, tradeId),
     category: "investment_income",
     value: {
       tradeId,
@@ -166,6 +166,10 @@ describe("line 25b 1099-B slot", () => {
 
   it("adds box 4 of each sale", () => {
     expect(slot([sale("a", 200), sale("b", 12.5)])).toBeCloseTo(212.5);
+  });
+
+  it("counts a sale saved in two spellings of its account once", () => {
+    expect(slot([sale("a", 200, "test.broker"), sale("a", 200)])).toBe(200);
   });
 
   it("is blank when no sale has box 4", () => {

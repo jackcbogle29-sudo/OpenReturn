@@ -32,7 +32,10 @@ export const TradeInputSchema = z.object({
     .string()
     .optional()
     .describe("MM/DD/YY as printed, or 'VARIOUS' when the form prints VARIOUS. Omit when blank."),
-  dateSold: z.string().describe("MM/DD/YY as printed"),
+  dateSold: z
+    .string()
+    .refine((date) => !/^\d{4}-/.test(date), "Write the date as MM/DD/YY")
+    .describe("MM/DD/YY as printed"),
   proceeds: z.number(),
   costBasis: z
     .number()
@@ -54,7 +57,12 @@ export const TradeInputSchema = z.object({
     .describe(
       "True when Form 1099-B box 2 (or 1099-DA box 6) Ordinary is checked for a taxable contingent payment debt instrument subject to the noncontingent bond method (code O moves to interest income or ordinary loss). Omit otherwise.",
     ),
-  washSaleLossDisallowed: z.number().optional(),
+  washSaleLossDisallowed: z
+    .number()
+    .optional()
+    .describe(
+      "Form 1099-B box 1g (1099-DA box 1i), a positive number. Form 8949 then takes it as code W; do not also work it into adjustmentAmount.",
+    ),
   federalIncomeTaxWithheld: z.number().optional(),
   term: z
     .enum(["short_term", "long_term", "unknown"])

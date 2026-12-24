@@ -48,7 +48,7 @@ const ZERO_AMOUNT_CODES: ReadonlySet<string> = new Set(["C", "M", "T", "W"]);
  * enter -0- in column (g)" (b31). With box A, D, G or J the code needs the
  * amount of the Worksheet for Basis Adjustments.
  */
-const BASIS_NOT_REPORTED_BOXES: ReadonlySet<Form8949Box> = new Set<Form8949Box>([
+export const BASIS_NOT_REPORTED_BOXES: ReadonlySet<Form8949Box> = new Set<Form8949Box>([
   "partI.boxB",
   "partI.boxH",
   "partII.boxE",

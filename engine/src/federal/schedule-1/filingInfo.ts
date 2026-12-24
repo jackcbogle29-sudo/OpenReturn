@@ -76,6 +76,9 @@ export interface Schedule1FilingInfo
   juryDutyPay?: number;
   prizesAndAwards?: number;
   stockOptions?: number;
+  /** Line 8k: why the purchase plan income (Form 3922) is not figured, and whether it waits for an answer. */
+  stockOptionsGap?: string;
+  stockOptionsWait?: boolean;
   /** Line 8z: other income the taxpayer lists. */
   otherIncomeItems?: OtherIncomeItem[];
   /** Line 16. */

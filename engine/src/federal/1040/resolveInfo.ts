@@ -7,8 +7,8 @@ import {
   isDividendFactKey,
   isMiscIncomeFactKey,
   isSocialSecurityFactKey,
-  isTradeFactKey,
   SPOUSE_KEYS,
+  tradeRowsOf,
   type MiscIncomeFactValue,
   type SocialSecurityFactValue,
   type TradeFactValue,
@@ -85,9 +85,9 @@ function form1099Withholding(
     ...factsInCategory(inputs, "other")
       .filter((row) => isMiscIncomeFactKey(row.key))
       .map((row) => (row.value as MiscIncomeFactValue).box4),
-    ...factsInCategory(inputs, "investment_income")
-      .filter((row) => isTradeFactKey(row.key))
-      .map((row) => (row.value as TradeFactValue).federalIncomeTaxWithheld),
+    ...tradeRowsOf(inputs.facts).map(
+      (row) => (row.value as TradeFactValue).federalIncomeTaxWithheld,
+    ),
   );
   return total > 0 ? (total as Form1040FilingInfo["form1099FederalWithholding"]) : undefined;
 }
@@ -196,6 +196,13 @@ export function resolve1040Info(inputs: ResolverInputs): Form1040FilingInfo {
         ...hohChild.question,
         // Line 1a: a W-2 with box 11 (wageLines.ts).
         ...line1aQuestions(inputs),
+        // Form 3922 and a stated correct basis no sale can read: asked here, since the return may hold no sale and no Schedule 1.
+        ...Object.fromEntries(
+          [...inputs.espp.missing, ...inputs.trades.unreadCorrectBasisKeys].map((key) => [
+            key,
+            undefined,
+          ]),
+        ),
         // Lines 2b, 3a and 3b: a Form 1099 may repeat a foreign partnership's K-1 (foreign1099Overlap.ts).
         ...(foreign1099OverlapAsked(inputs, routedOnReturn(inputs))
           ? {
