@@ -197,6 +197,38 @@ describe("record-espp-sales", () => {
       otherDisposition: false,
     });
   });
+
+  /* June 2023: 300 shares at $44 less $37.4025. December 2024: 100 at $60 less $42.50, $1,750. */
+  it("asks again what the W-2 holds when the employer's sales change, and only then", async () => {
+    const W2_KEY = makeEsppIncomeInW2FactKey("brightwater-instruments-inc");
+    const other = makeTradeFactKey("harborline", "s-2");
+    const inW2 = (value: number) => store.push({ key: W2_KEY, category: "other", value });
+    const w2Answer = () => store.findLast((row) => row.key === W2_KEY)!.value;
+    const record = (change = {}) =>
+      run<{ askAgain?: string[] }>(recordEsppSales, { ...answer, ...change });
+    for (const key of [TRADE, other]) {
+      store.push({ key, category: "investment_income", value: {} });
+    }
+    await run(ingest3922, FORM);
+    expect(await record()).toEqual({ factKey: makeEsppSalesFactKey(PURCHASE) });
+    inW2(1979.25);
+
+    /* The same answer again, and a purchase of which nothing was sold. */
+    const second = { ...FORM, box1: "07/01/2024", box2: "12/31/2024", box4: 60, box5: 42.5 };
+    const { factKey: purchaseKey } = await run<{ factKey: string }>(ingest3922, second);
+    expect((await record({ sourceNote: "Again" })).askAgain).toBeUndefined();
+    expect((await record({ purchaseKey, sales: [] })).askAgain).toBeUndefined();
+    expect(w2Answer()).toBe(1979.25);
+
+    const sold = { purchaseKey, sales: [{ tradeKey: other, shares: 100 }] };
+    expect((await record(sold)).askAgain).toEqual([W2_KEY]);
+    expect(w2Answer()).toBeNull();
+    expect((await record({ ...sold, sales: [] })).askAgain).toBeUndefined();
+
+    /* An employer that reports one kind of sale and not the other: 0 was about the first ones. */
+    inW2(0);
+    expect((await record(sold)).askAgain).toEqual([W2_KEY]);
+  });
 });
 
 /* The engine waits for each of these keys; one that no skill names is a question Cade cannot ask. */
