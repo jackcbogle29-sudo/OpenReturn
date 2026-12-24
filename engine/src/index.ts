@@ -29,6 +29,7 @@ export type { DeductionsSummary } from "./deductions/evaluate.js";
 export type { ItemState, ItemStatus } from "./deductions/items.js";
 // Which Form 8949 column (f) codes let column (g) hold -0- (Cade's sale ingest nets a wash sale onto them).
 export { zeroAmountAllowed } from "./federal/8949/lines.js";
+export { roundDollars } from "./money.js";
 export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
 export type { AttachmentKind, RequiredAttachment } from "./requiredAttachments.js";

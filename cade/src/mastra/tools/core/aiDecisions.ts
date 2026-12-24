@@ -7,10 +7,11 @@ import {
   type AIDecision,
 } from "../../db/aiDecisions";
 import type { Scope } from "../../db/appDb";
-import { ITEMIZE_KEY } from "../../deductions/closing";
+import { givenUp, isChoice, ITEMIZE_KEY, SCHEDULE_A_KEY } from "../../deductions/closing";
+import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { enqueueReview, retryAfter } from "../../workflows/reviewDecision";
-import { requireUserContext } from "./userContext";
+import { requireUserContext, type UserContext } from "./userContext";
 
 /*
  * Every recorded decision gets the background grounding review, whichever tool
@@ -44,6 +45,29 @@ export async function recordAndReview(scope: Scope, decision: AIDecision) {
       ? "Review running in background."
       : "Review turned off (DECISION_REVIEW=off).",
   };
+}
+
+/*
+ * What the choice to itemize gives up on the amounts so far, for the decision to
+ * carry: it stands on those amounts only (deductions/closing.ts). Refused until the
+ * taxpayer was told, since the finished return does not show a larger deduction.
+ */
+async function choiceGivesUp(
+  { scope, filingId, taxYear, authEmail }: UserContext,
+  { decision, taxpayerWasTold }: { decision?: unknown; taxpayerWasTold?: boolean },
+): Promise<string | undefined> {
+  if (!isChoice(decision)) {
+    throw new Error(`${ITEMIZE_KEY} is "itemized" or "standard". Nothing was recorded.`);
+  }
+  const scenario = await loadAndEvaluateScenario(scope, { id: filingId, taxYear }, authEmail);
+  const lost = givenUp(scenario, decision);
+  if (!lost || taxpayerWasTold) return lost;
+  const california = scenario.deductions.comparison?.ca
+    ? ` For California to itemize alone, record ${SCHEDULE_A_KEY} true first.`
+    : "";
+  throw new Error(
+    `Nothing was recorded. ${lost} Tell the user. If they still choose "${decision}", call again with taxpayerWasTold: true.${california}`,
+  );
 }
 
 export const recordAIDecision = createTool({
@@ -84,6 +108,12 @@ export const recordAIDecision = createTool({
       .describe(
         "Optional — what a reasonable reviewer might push back on, or what would change the decision. Write this when confidence is low or medium.",
       ),
+    taxpayerWasTold: z
+      .boolean()
+      .optional()
+      .describe(
+        `Only for ${ITEMIZE_KEY}: true when the user heard what this choice gives up, or why the two cannot be compared, and still wants it.`,
+      ),
     sourceNote: z
       .string()
       .describe(
@@ -97,10 +127,9 @@ export const recordAIDecision = createTool({
     verdictReason: z.string(),
   }),
   execute: async (input, context) => {
-    if (input.decisionKey === ITEMIZE_KEY && !["itemized", "standard"].includes(input.decision)) {
-      throw new Error(`${ITEMIZE_KEY} is "itemized" or "standard". Nothing was recorded.`);
-    }
-    const { scope, userId, filingId } = await requireUserContext(context);
+    const user = await requireUserContext(context);
+    const { scope, userId, filingId } = user;
+    const lost = input.decisionKey === ITEMIZE_KEY ? await choiceGivesUp(user, input) : undefined;
     return recordAndReview(scope, {
       id: crypto.randomUUID(),
       userId,
@@ -111,7 +140,8 @@ export const recordAIDecision = createTool({
       rationale: input.rationale,
       supportingFactKeys: input.supportingFactKeys,
       confidence: input.confidence,
-      dissentingConsiderations: input.dissentingConsiderations,
+      dissentingConsiderations:
+        [input.dissentingConsiderations, lost].filter(Boolean).join(" ") || undefined,
       sourceNote: input.sourceNote,
     });
   },

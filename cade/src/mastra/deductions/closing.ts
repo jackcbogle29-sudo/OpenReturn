@@ -6,6 +6,7 @@
 
 import {
   DEDUCTION_ITEMS,
+  roundDollars,
   type EvaluatedScenario,
   type ItemId,
   type ItemState,
@@ -47,7 +48,8 @@ export interface ClosingPlan {
 }
 
 const wholeDollars = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const dollars = (amount: number): string => `$${wholeDollars.format(amount)}`;
+/* Rounded as the forms round: 16390.499999999996, a sum that ends in 50 cents, is $16,391. */
+const dollars = (amount: number): string => `$${wholeDollars.format(roundDollars(amount))}`;
 
 const itemizes = (side: JurisdictionComparison | undefined): boolean =>
   side?.recommendation === "itemize";
@@ -129,54 +131,60 @@ function recorded(scenario: EvaluatedScenario, decisionKey: string): unknown {
 
 type Choice = "itemized" | "standard";
 
-const scheduleAFiles = (scenario: EvaluatedScenario): boolean => {
-  const mustFile = scenario.forms.get("schedule-a")?.mustFile;
-  return mustFile?.ok === true && mustFile.value;
-};
+export const isChoice = (value: unknown): value is Choice =>
+  value === "itemized" || value === "standard";
+
+/* The engine files Schedule A for an itemized federal return, whatever is recorded. */
+const filesScheduleA = (scenario: EvaluatedScenario, choice: Choice): boolean =>
+  choice === "itemized" || recorded(scenario, SCHEDULE_A_KEY) === true;
+
+/* Why there is no comparison: a gap on Schedule A, or a return with no income yet. */
+export const whyNotCompared = (scenario: EvaluatedScenario): string =>
+  scenario.deductions.gap ??
+  "The comparison needs the return's income and filing status. They come from the return's conversation: the income documents and the filing status.";
 
 /*
- * The totals a choice gives up: the larger federal one when it takes the smaller,
- * and California's itemized one when Schedule A, which it starts from, does not file.
+ * What a choice gives up on the amounts so far, in one sentence; undefined for
+ * nothing. That is the larger federal deduction when it takes the smaller, and
+ * California's itemized one when Schedule A, which it starts from, does not file.
  */
-function givenUp(scenario: EvaluatedScenario, choice: Choice): number[] {
+export function givenUp(scenario: EvaluatedScenario, choice: Choice): string | undefined {
   const { federal, ca } = scenario.deductions.comparison ?? {};
-  const larger = federal && Math.max(federal.itemized, federal.standard);
-  return [
-    ...(larger !== undefined && federal![choice] < larger ? [larger] : []),
-    ...(itemizes(ca) && !scheduleAFiles(scenario) ? [ca!.itemized] : []),
-  ].map(Math.round);
+  if (!federal) return `The two deductions cannot be compared. ${whyNotCompared(scenario)}`;
+  const amounts = (name: string, side: JurisdictionComparison) =>
+    `${name} ${dollars(side.itemized)} itemized, ${dollars(side.standard)} standard`;
+  const lost = [
+    ...(federal[choice] < Math.max(federal.itemized, federal.standard)
+      ? [amounts("federal", federal)]
+      : []),
+    ...(ca && itemizes(ca) && !filesScheduleA(scenario, choice) ? [amounts("California", ca)] : []),
+  ];
+  return lost.length > 0 ? `This gives up a larger deduction: ${lost.join("; ")}.` : undefined;
 }
 
-/* The amounts a text names, in whole dollars: "$24,035.60" is 24036. */
-const amountsIn = (text: string): number[] =>
-  (text.replaceAll(",", "").match(/\d+(\.\d+)?/g) ?? []).map((each) => Math.round(Number(each)));
-
 /*
- * The recorded choice stands while it gives nothing up on the amounts so far. A
- * taxpayer can still keep the smaller deduction: the decision's
- * dissentingConsiderations then name each total it gives up, so another amount
- * asks again. With no comparison (a gap on Schedule A) they say why there is none.
+ * The recorded choice stands while it gives up nothing, or while the decision
+ * carries the sentence that says what: record-ai-decision adds it once the taxpayer
+ * was told. Other amounts make another sentence, so they ask again.
  */
 export function choiceStands(scenario: EvaluatedScenario): boolean {
   const row = scenario.decisions.find(({ decisionKey }) => decisionKey === ITEMIZE_KEY);
-  if (row?.decision !== "itemized" && row?.decision !== "standard") return false;
-  const told = row.dissentingConsiderations ?? "";
-  if (!scenario.deductions.comparison?.federal) return told !== "";
-  const named = amountsIn(told);
-  return givenUp(scenario, row.decision).every((total) => named.includes(total));
+  if (!isChoice(row?.decision)) return false;
+  const lost = givenUp(scenario, row.decision);
+  return lost === undefined || (row.dissentingConsiderations ?? "").includes(lost);
 }
 
 /* The smaller deduction the taxpayer keeps on purpose, and what it gives up. */
 interface KeptSmaller {
   choice: Choice;
-  totals: number[];
+  lost: string;
 }
 
 function keptSmaller(scenario: EvaluatedScenario): KeptSmaller | undefined {
   if (!choiceStands(scenario)) return undefined;
   const choice = recorded(scenario, ITEMIZE_KEY) as Choice;
-  const totals = givenUp(scenario, choice);
-  return totals.length > 0 ? { choice, totals } : undefined;
+  const lost = givenUp(scenario, choice);
+  return lost === undefined ? undefined : { choice, lost };
 }
 
 /* Schedule A files when either return itemizes: the California return starts from it. */
@@ -185,9 +193,7 @@ function scheduleADecision(
   itemizeValue: Choice,
   required: boolean,
 ): { decision: boolean; rationale: string } | undefined {
-  // The engine files Schedule A for an itemized federal return, whatever is recorded.
-  const effective = itemizeValue === "itemized" || recorded(scenario, SCHEDULE_A_KEY) === true;
-  if (effective === required) return undefined;
+  if (filesScheduleA(scenario, itemizeValue) === required) return undefined;
   if (!required) {
     return { decision: false, rationale: "Neither return itemizes, so Schedule A does not file." };
   }
@@ -214,9 +220,9 @@ function confidenceOf(scenario: EvaluatedScenario) {
 }
 
 /* The sentence for a smaller deduction the taxpayer keeps. */
-function keptSentence({ choice, totals }: KeptSmaller): string {
+function keptSentence({ choice, lost }: KeptSmaller): string {
   const kept = choice === "standard" ? "the standard deduction" : "your itemized deductions";
-  return `You keep ${kept}, as you asked, although it gives up a larger deduction: ${totals.map(dollars).join(" and ")}. To change that, say so in the return's conversation.`;
+  return `You keep ${kept}, as you asked. ${lost} To change that, say so in the return's conversation.`;
 }
 
 /* Undefined until the engine can compare the federal return. */
@@ -226,7 +232,7 @@ export function planClosing(scenario: EvaluatedScenario): ClosingPlan | undefine
   if (!federal) return undefined;
   const kept = keptSmaller(scenario);
   const either = kept
-    ? kept.choice === "itemized" || scheduleAFiles(scenario)
+    ? filesScheduleA(scenario, kept.choice)
     : itemizes(federal) || itemizes(comparison?.ca);
   const records = either ? recordsOf(scenario) : [];
   const summary = [
