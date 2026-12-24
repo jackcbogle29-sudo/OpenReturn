@@ -1056,7 +1056,12 @@ describe("a CORRECTED form with another number", () => {
   });
 
   it.each<[string, string, Input, Input]>([
-    ["the SSN and the wages", W2, alexW2, { ...kimW2, employee: { ssn: "900-22-3333" } }],
+    [
+      "the SSN and the wages",
+      W2,
+      alexW2,
+      { ...kimW2, employee: { firstName: "Kim", lastName: "River", ssn: "900-22-3333" } },
+    ],
     [
       "the account and the amount",
       "ingest-1099-int",
@@ -1071,10 +1076,13 @@ describe("a CORRECTED form with another number", () => {
       [mark, mark],
     ]) {
       const filing = await newFiling();
-      const { factKey: first } = await call(filing, tool, { ...one, ...marks[0] });
-      const { factKey: second, note } = await call(filing, tool, { ...two, ...marks[1] });
-      expect(note).toBeUndefined();
-      expect(second).not.toBe(first);
+      const first = keyIn(await call(filing, tool, { ...one, ...marks[0] }));
+      const second = await call(filing, tool, { ...two, ...marks[1] });
+      expect(second.note).toBeUndefined();
+      expect(Object.keys(await factsOf(filing))).toEqual(
+        expect.arrayContaining([first, keyIn(second)]),
+      );
+      expect(keyIn(second)).not.toBe(first);
     }
   });
 
