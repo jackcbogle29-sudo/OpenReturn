@@ -15,6 +15,7 @@ import {
   partnershipCarryforwardOf,
   partnershipExemptOf,
 } from "../../facts/kinds/businessInterestLimit.js";
+import { caPassiveCarryoverOf } from "../../facts/kinds/caPassiveCarryover.js";
 import {
   k1sReportedDifferently,
   type K1BoxAsReported,
@@ -181,6 +182,8 @@ export interface PassThroughEntity {
   propertyDistributions?: PropertyDistributionFact[];
   /* An S corporation shareholder's Form 7203 answers (the fact stock_basis.<key>); absent means none. */
   stockBasis?: StockBasisAnswers;
+  /* California's own passive loss carried from earlier years (caPassiveCarryover.ts); undefined until stated. */
+  californiaCarriedLoss?: number;
   /* The gain or loss of the recorded sales the holding names (dispositionSaleKeys); absent while one is missing. */
   dispositionSaleGain?: number;
   /* The basis of each of those sales, as Form 8949 uses it. */
@@ -452,6 +455,7 @@ export function passThroughEntitiesOnReturn(
       reportedDifferently: reported.others > 0 ? reported.others : undefined,
       propertyDistributions: distributions.filter((fact) => fact.value.k1Key === key),
       stockBasis: stockBasis.get(makeStockBasisFactKey(key)),
+      californiaCarriedLoss: caPassiveCarryoverOf(facts, key),
       dispositionSaleGain: recordedSaleGain(facts, holding?.dispositionSaleKeys),
       dispositionSaleBases: recordedSaleBases(facts, holding?.dispositionSaleKeys),
       possibleSales: possibleSalesOf(sales, value, holding),
