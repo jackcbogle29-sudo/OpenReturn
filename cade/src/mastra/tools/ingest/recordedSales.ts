@@ -179,7 +179,7 @@ function correctedSales(sales: Sale[], recorded: RecordedSale[]): Map<string, Re
   );
 }
 
-export const WHERE_IDS_ARE =
+const WHERE_IDS_ARE =
   'An earlier call returned it in tradeIds. list-ai-decisions, decisionKey decisions.scope.has_reportable_sales, shows it too: it is what follows ".trades." in each of supportingFactKeys.';
 
 const HOW_TO_CALL_AGAIN = `Read the statement again, then call again. For each sale above:
@@ -235,28 +235,25 @@ export function matchSales(
 
 /*
  * Two readings of one statement can give its account two slugs. A sale to add
- * that another account holds with the same figures, or held before a
- * correction, is most likely that sale: two accounts seldom sell alike.
+ * that looks like one of another account (isAlike) is most likely that sale:
+ * two accounts seldom sell alike.
  */
 export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
+  const others = onReturn.filter((each) => slugify(each.accountSlug) !== slugify(slug));
   const found = sales.flatMap((sale) => {
-    const same = onReturn.find(
-      (each) =>
-        slugify(each.accountSlug) !== slugify(slug) &&
-        [each.trade, ...each.earlier].some(
-          (trade) => differences({ trade, box: sale.box }, sale) === "",
-        ),
-    );
+    const same = others.find((each) => isAlike(each, sale));
     if (same === undefined) return [];
     const { description, dateSold } = sale.trade;
-    return `- "${description}" sold ${dateSold}: recorded as ${same.tradeId} of the account ${same.accountSlug}.`;
+    const { tradeId, accountSlug, trade } = same;
+    const differs = differences({ trade, box: sale.box }, sale) || "the same amounts";
+    return `- "${description}" sold ${dateSold}: recorded as ${tradeId} of the account ${accountSlug} (${differs}).`;
   });
   if (found.length === 0) return;
   throw new Error(
     [
-      `Nothing was recorded. Another account on the return has these sales with the same amounts; this call is for ${slug}:`,
+      `Nothing was recorded. This call is for the account ${slug}, and another account on the return has sales like these:`,
       ...found,
-      "If this is the same statement, leave these sales out, and send any others with that account's accountSlug. If this account made the same sales too, call again with additionalLots: true.",
+      "If this is the same statement, use that account's accountSlug: leave out the sales that are recorded and right, and give a corrected one its correctsTradeId. If this account made these sales too, call again with additionalLots: true.",
     ].join("\n"),
   );
 }
