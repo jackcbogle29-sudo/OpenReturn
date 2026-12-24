@@ -6,13 +6,13 @@ export const expected: FamilyExpected = {
    * paid for you". The marketplace paid for an income under 150% of the poverty line and hers
    * was over it, so a small part goes back on Schedule 2. Form 2441 with Schedule 3: the
    * preschool. Schedule 8812: the child tax credit, nearly all of it the refundable part.
-   * Form 540 with form FTB 3514 for California's earned income and young child credits, form
-   * FTB 3532 for every head of household, and form FTB 3506 for the preschool. That credit is in
-   * Section A1 of Schedule P (540), so the schedule is attached
-   * (ca-540-sched-p-inst-2025::sec::b-who-must-file::b01), though her exemption credits leave no
-   * California tax for it or for the renter's credit. No Schedule CA: her wages and her interest
-   * are the same for California. No Schedule B: $10 of interest. No form FTB 3853: both were
-   * covered all year.
+   * Form 540 with form FTB 3514 for California's earned income and young child credits and form
+   * FTB 3532, which every head of household must attach. Form FTB 3506 for the preschool, and
+   * Schedule P (540), because "credits that are reported in Part III, Section A1" attach it
+   * (ca-540-sched-p-inst-2025::sec::b-who-must-file::b01). Both change nothing: her exemption
+   * credits leave no California tax for this credit or for the renter's. No Schedule CA: her wages
+   * and her interest are the same for California. No Schedule B: $10 of interest. No form FTB
+   * 3853: both were covered all year.
    */
   files: [
     "form-1040",
