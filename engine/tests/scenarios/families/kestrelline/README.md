@@ -2,7 +2,7 @@
 
 Written by `families/render.ts` from the recipe. Change the recipe, not this file.
 
-A boat designer in Washington who filed as single for 2024 married in September 2025, so the first joint return holds a second salary, a second student loan and a night course that last year's return knows nothing of. He put $4,000 in a health savings account for 2024 and has not said a word about it for 2025.
+A boat designer in Washington who filed as single for 2024 married in September 2025, so the first joint return holds a second salary, a second student loan and a night course that last year's return knows nothing of. He put $4,000 in a health savings account for 2024. Since October her plan covers them both, an ordinary one that ends his right to pay in, so he stopped and says nothing of it. Nine months of 2025 still count.
 
 ## 2025 documents
 
