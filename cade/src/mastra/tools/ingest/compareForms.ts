@@ -27,7 +27,8 @@ const COMPANY_NUMBER = /(^|\.)(payer|filer|employer|entity)?(tin|ein)$/i;
 const COMPANY_NAME = /(^|\.)(payer|filer|employer|entity|lender|broker|vendor|issuer)?name$/i;
 const FORM_NUMBER =
   /(^|\.)((account|policy|invoice|serial)Number|vin|cusip|ssn|insuredSsn|studentTin)$/;
-const PERSON = /(^|\.)(owner|(first|employee|insured|student)Name)$/;
+const PERSON_NAME = /(^|\.)(first|employee|insured|student)Name$/;
+const PERSON = new RegExp(`${PERSON_NAME.source}|(^|\\.)owner$`);
 /* Two readings can spell these two ways. `record` is recordDocument's own. */
 const NOT_COMPARED = /^(?!student|employee|insured).*name$|address$|phone$|^record$/i;
 
@@ -134,9 +135,15 @@ const numbersOf = (one: unknown, other: unknown): string[][] =>
 const haveTwoAmounts = (one: unknown, other: unknown): boolean =>
   amountsIn(one)[0] !== amountsIn(other)[0];
 
-/* A CORRECTED form can have another number or another first amount than its original, hardly ever both. */
+/*
+ * Whether a CORRECTED form is another person's or account's. It can have another
+ * number or another first amount than its original, and both only for one person:
+ * a W-2c corrects an SSN too.
+ */
 export const isOfAnother = (one: unknown, other: unknown): boolean =>
-  haveTwoAmounts(one, other) && numbersOf(one, other).some(isClearlyOther);
+  haveTwoAmounts(one, other) &&
+  numbersOf(one, other).some(isClearlyOther) &&
+  !pairsOf(one, other, PERSON_NAME).some(([name, second]) => wordsOf(name) === wordsOf(second));
 
 /*
  * Two forms of one company, neither marked CORRECTED, that are two for sure:
