@@ -209,6 +209,11 @@ California allows, holds back and releases its own losses. `k1Questions/` asks i
 rules of that California K-1 too: it can have a loss, or net income, that the
 federal one has not.
 
+An interest sold needs California's basis on the day of the sale, the fact next to the
+recorded sale (`<sale key>.california_basis`): Schedule D (540 or 540NR) line 1, Schedule
+CA line 7a and FTB 3526 wait for it, and the federal basis is an answer
+(`state/ca/k1SaleBasis.ts`).
+
 The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
 no answer yet: California takes the federal amount (`schedule-ca/QUESTIONS.md`
 item 15).
