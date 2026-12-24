@@ -11,15 +11,20 @@ import {
   hsaKeysFor,
   isForm1098TFactKey,
   isRealEstateSaleFactKey,
+  isRetirementDistributionFactKey,
   isStudentLoanInterestFactKey,
+  isW2FactKey,
   makeTraditionalIraFactKey,
   MORTGAGE_KEYS,
+  type RetirementDistributionFactValue,
   type TraditionalIraFactValue,
+  type W2FactValue,
 } from "../facts/index.js";
 import { sum, sumOrBlank } from "../money.js";
 import {
   changeOf,
   dollars,
+  listed,
   RANK,
   TAX_ON_A_DOLLAR,
   type Change,
@@ -79,6 +84,20 @@ function withheldAtLastYearsRate({ lines }: LastYear, now: ThisYear): number | u
   const paidLastYear = sum(lines.line1z, lines.line4b, lines.line5b);
   if (!lines.line25d || lines.line25d >= paidLastYear) return undefined;
   return (lines.line25d / paidLastYear) * sum(...WAGES_AND_PENSIONS.map(now.line));
+}
+
+/* Line 25d can hold tax that is on no form of pay, such as the extra Medicare tax, so each form is named with its own box. */
+function withheldOnForms({ scenario: { facts } }: ThisYear): string {
+  const formsOf = <Form>(isKind: (key: string) => boolean) =>
+    facts.filter(({ key }) => isKind(key)).map(({ value }) => value as Form);
+  return listed([
+    ...formsOf<W2FactValue>(isW2FactKey).map(
+      ({ employerName, box2 }) => `${dollars(box2)} on the W-2 from ${employerName} (box 2)`,
+    ),
+    ...formsOf<RetirementDistributionFactValue>(isRetirementDistributionFactKey).map(
+      ({ payerName, box4 }) => `${dollars(box4)} on the 1099-R from ${payerName} (box 4)`,
+    ),
+  ]);
 }
 
 const estimatedPayments = ({ scenario }: ThisYear): number =>
@@ -229,14 +248,14 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.se_health": {
     title: "Self-employed health insurance",
-    asks: "Did you pay for your own health insurance?",
+    asks: "Did you pay for your own health insurance in {year}?",
     prior: ({ schedule1 }) => schedule1.line17,
     current: (now) => now.line("schedule-1.1.line.17"),
     coveredBy: ["business", "k1"],
   },
   "line.student_loan": {
     title: "Student loan interest",
-    asks: "Did you pay any?",
+    asks: "Did you pay any in {year}?",
     prior: ({ schedule1 }) => schedule1.line21,
     current: (now) => now.line("schedule-1.1.line.21"),
     /* Income alone can end the deduction. */
@@ -251,7 +270,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.mortgage_interest": {
     title: "Home mortgage interest",
-    asks: "Is a Form 1098 still missing (a loan that was sold or refinanced gives two), or was it paid off?",
+    asks: "Is a Form 1098 still missing (a loan that was sold or refinanced gives two), or was the loan paid off?",
     /* An ordinary payoff lowers it 2% to 5% a year. */
     drop: { share: 0.25, floor: 1000 },
     prior: ({ scheduleA }) => scheduleA.line8a,
@@ -312,7 +331,7 @@ export const LINE_RULES: Readonly<Record<`line.${string}`, LineRule>> = {
   },
   "line.withholding": {
     title: "Federal tax withheld",
-    asks: "Is box 2 of your W-2 right, and box 4 of any Form 1099-R?",
+    asks: "Does that match your forms?",
     drop: { share: 1 / 3, floor: 2000 },
     weight: 1,
     prior: ({ lines }) => lines.line25d,
@@ -391,7 +410,7 @@ export function compareLines(
       continue;
     }
     const states = rule.expected
-      ? `Your ${after} forms show ${dollars(current)} of federal tax withheld. At the ${before} rate it would be about ${dollars(expected)}`
+      ? `${title}: at the ${before} rate it would be about ${dollars(expected)} for ${after}, and here it is ${withheldOnForms(now) || paid(current)}`
       : amounts;
     const stake = (Math.abs(expected) - Math.abs(current ?? 0)) * weight;
     const rank = unnamed || rule.isForm ? RANK.form : RANK.amount;

@@ -45,7 +45,10 @@ function turned17({ form1040, year }: LastYear, now: ThisYear): Note[] {
     )
     .map(({ firstName, lastName }) => ({
       id: `note.child_turned_17.${yearOverYearSlug("person", `${firstName} ${lastName}`)}`,
-      text: `${firstName} turned 17 in ${year + 1}: the child tax credit becomes the $500 credit for other dependents.`,
+      /* What may be: a high income takes both credits. */
+      text:
+        `${firstName} turned 17 in ${year + 1}. The child tax credit ends at that age, and a credit of ` +
+        "up to $500 for other dependents can take its place. A high income lowers both.",
     }));
 }
 
@@ -122,7 +125,12 @@ function result({ lines, year }: LastYear, now: ThisYear): Note[] {
 
 /* useLines: last year's amounts can be compared with this year's. */
 export function explainedChanges(last: LastYear, now: ThisYear, useLines: boolean): Note[] {
-  const text = `The ${last.year} return was joint and one of the two is not on this one, so a line is asked about only when nothing of it is here.${last.filers === "widowed" ? ` No job of ${last.year} is asked about: it may have been the late spouse's.` : ""}`;
+  const text =
+    `Your ${last.year} return was joint and one of the two people on it is not on this one, so an ` +
+    "amount that is only lower is not asked about." +
+    (last.filers === "widowed"
+      ? ` Nor is a job of ${last.year}: it may have been your late spouse's.`
+      : "");
   return [
     ...(last.isSplit ? [{ id: "note.status", text }] : []),
     ...communityEnded(last, now),

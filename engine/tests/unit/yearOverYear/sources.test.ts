@@ -49,7 +49,12 @@ describe("who paid the taxpayer", () => {
       ["Harbor Ridge", "in"],
       ["Tiny Savings Bank", "not_expected"],
     ]);
-    expect(result.notes.map(({ id }) => id)).toContain("note.small_source");
+    expect(result.notes).toContainEqual({
+      id: "note.small_source",
+      text:
+        "No 2025 form is here from Tiny Savings Bank ($15 of interest). A payer need not send a " +
+        "form under $10. Any interest is income, even with no form.",
+    });
   });
 
   it("asks about a second account when half of a payer's interest is gone", () => {
@@ -167,7 +172,7 @@ describe("who paid the taxpayer", () => {
     expect(asked(years(82_001))).toEqual([]);
     expect(check(years(70_000)).questions[0]!.ask).toBe(
       "The 2025 forms from Pocket Schools ($83,000 of wages on 2 forms in 2024, $70,000 in " +
-        "2025) show less than last year. Is there another form from them?",
+        "2025) show less than in 2024. Is there another form from them?",
     );
   });
 
@@ -265,18 +270,29 @@ describe("who paid the taxpayer", () => {
     });
     const named = [{ name: "Lakeside Dental", amount: 96_000 }];
     const [question] = check(years("single", named)).questions;
-    expect(question!.ask).toMatch(/say if any of this was your spouse's and not yours\.$/);
+    expect(question!.ask).toMatch(/say if any of this was the other spouse's and not yours\.$/);
     expect(asked(years("single", []))).toEqual(["line.wages"]);
     expect(asked(years("qualifying_surviving_spouse", []))).toEqual([]);
     const { questions, checklist, notes } = check(years("qualifying_surviving_spouse", named));
     expect(questions).toEqual([]);
-    expect(notes[0]!.text).toContain("No job of 2024 is asked about");
+    expect(notes[0]!.text).toContain("Nor is a job of 2024: it may have been your late spouse's.");
     expect(checklist).toMatchObject([
       {
         status: "not_expected",
-        why: "The 2024 return was joint, so it may have been your spouse's job.",
+        why: "The 2024 return was joint, so it may have been your late spouse's job.",
       },
     ]);
+  });
+
+  it("speaks to a surviving spouse of the late spouse", () => {
+    const [question] = check({
+      last: {
+        form1040: { filingStatus: "married_filing_jointly", lines: { line2b: 742 } },
+        recurringSources: { interestPayers: [{ name: "Thistlemark Life", amount: 742 }] },
+      },
+      info: { filingStatus: "qualifying_surviving_spouse" },
+    }).questions;
+    expect(question!.ask).toMatch(/say if any of this was your late spouse's and not yours\.$/);
   });
 
   it("asks a parent about day care, not about a form", () => {
@@ -289,16 +305,16 @@ describe("who paid the taxpayer", () => {
     );
   });
 
-  it("asks once about a nanny, who is a care provider and a household employee", () => {
+  it("asks once about a nanny, and does not make two people of the one", () => {
     const childcareProviders = [{ name: "Hattie Brindlemoor", amount: 18_000 }];
     const last = { recurringSources: { childcareProviders, hasHouseholdEmployee: true } };
     expect(check({ last }).questions).toEqual([
       {
         ids: ["form.childcare.hattie-brindlemoor", "household.employee"],
         ask:
-          "In 2024 you paid Hattie Brindlemoor ($18,000 of child care) and a household employee, " +
-          "such as a nanny or a housekeeper, and nothing is here for 2025. Did you pay anyone for " +
-          "such work in 2025?",
+          "In 2024 you paid Hattie Brindlemoor ($18,000 of child care) and payroll taxes for someone " +
+          "who worked in your home, such as a nanny or a housekeeper, and nothing is here for 2025. " +
+          "Did you pay anyone for such work in 2025?",
       },
     ]);
   });
@@ -359,7 +375,7 @@ describe("who paid the taxpayer", () => {
       "form.business.sample-tutoring",
     ]);
     expect(questions[0]!.ask).toMatch(
-      /For each one, did you sell it, close it or stop renting it out, and when\? Or is it still to be added\?$/,
+      /For each one, did you sell it, close it or stop getting income from it, and when\? Or is it still to be added\?$/,
     );
   });
 });
@@ -388,10 +404,34 @@ describe("a page that prints no name or address", () => {
     const { questions } = check({ last, facts: [rental("Tullis Draw Lease")] });
     expect(questions.map(({ ids }) => ids)).toEqual([["form.rental.ranger-flat"]]);
     expect(questions[0]!.ask).toContain("had the property Ranger Flat Unit, and");
+    expect(questions[0]!.ask).toMatch(/Did you sell it or stop getting income from it, and when\?/);
+  });
+
+  it.each([
+    ["a lease and a new house are two", "Tullis Draw Lease", "12 Oak St", false],
+    ["a lease and a new lease are two", "Tullis Draw Lease", "Ranger Draw Lease", false],
+    ["a house and a new lease are two", "12 Oak St", "Tullis Draw Lease", false],
+    ["a lease with its name cut short is one", "TULLIS DRAW LSE", "Tullis Draw Lease", true],
+    ["a lease with no name here can be the one", "Tullis Draw Lease", undefined, true],
+    ["a masked street can be the one", "Fresno, CA 93701", "12 Oak St", true],
+    ["a kind of property is no name", "Oil & Gas Royalties", "Tullis Draw Lease", true],
+    ["nor is a kind of house", "Single family residence, Fresno, CA 93701", "12 Oak St", true],
+  ])("%s", (_what, address, street, isOne) => {
+    const last = { entityCarryovers: { rentals: [{ description: "Property A", address }] } };
+    expect(asked({ last, facts: [rental(street)] })).toHaveLength(isOne ? 0 : 1);
+  });
+
+  it("takes the reader's own words for a property with no address as no name", () => {
+    const last = { entityCarryovers: { rentals: [{ description: "Duplex on Oak, unit 2" }] } };
+    expect(asked({ last, facts: [rental("12 Oak St")] })).toEqual([]);
   });
 
   it("takes a sale for the rental that it names, or for a building before a lease", () => {
-    const addresses = ["Tullis Draw Lease", "12 Oak St, Fresno, CA 93701", "9 Elm Ave"];
+    const addresses = [
+      "Tullis Draw Lease, Rankin, TX 79778",
+      "12 Oak St, Fresno, CA 93701",
+      "9 Elm Ave",
+    ];
     const last = {
       entityCarryovers: { rentals: addresses.map((address) => ({ description: "", address })) },
     };
