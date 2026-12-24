@@ -63,7 +63,7 @@ const CASES: Case[] = [
     form: "1120-S",
     boxes: LOSS,
     header: { sharesAtStart: 100, sharesAtEnd: 60 },
-    asks: ["partialDisposal"],
+    asks: ["partialDisposal", "gainOnDisposition,dispositionSaleKeys"],
   },
   {
     name: "a partnership interest sold",

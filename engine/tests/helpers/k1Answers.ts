@@ -53,6 +53,7 @@ export const QUIET: Owner = {
   carriedLossYears: [{ year: 2024, loss: 300, qualified: 100 }],
   carriedPassiveQualifiedBusinessLoss: 0,
   partialDisposal: { date: "2025-06-30", basisAtStart: 1000, distributions: 0 },
+  gainOnDisposition: 0,
   californiaCapitalGain: 1000,
   californiaSection1231Gain: 1000,
   californiaCapitalLossCarryover: 1000,

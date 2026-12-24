@@ -19,7 +19,8 @@
 
 import { K1_INTEREST_ACCOUNT, makeTradeFactKey } from "../../facts/kinds/trade.js";
 import { atLeast, sum } from "../../money.js";
-import { figureBasis } from "./basis.js";
+import { figureBasis, figureDisposalBasis } from "./basis.js";
+import { disposedOfPart } from "./disposal.js";
 import type { PassThroughEntity } from "./items.js";
 import { BASIS_ROUNDING, figurePartnerBasis, partnerDebtsOf } from "./partnerBasis.js";
 
@@ -37,13 +38,16 @@ const OWNERS_SALE = makeTradeFactKey(K1_INTEREST_ACCOUNT, "");
 /*
  * A partner's is line 18, with the share of the debts at the sale in it (line 3a;
  * partnerBasis.ts shareAtTheEnd), less that share for a broker's sale. A
- * shareholder's is Form 7203 line 15. Undefined while the worksheet waits or cannot
- * be figured.
+ * shareholder's is Form 7203 line 15, of the first form when only a part of the stock
+ * was sold: "Use the first to figure your stock basis at the date of sale"
+ * (irs-7203-inst-2025::sec::line-13::b01). Undefined while the worksheet waits or
+ * cannot be figured.
  */
 function basisAtSale(entity: PassThroughEntity): BasisAtSale | undefined {
   if (entity.form === "1120-S") {
     const known = entity.holding?.stockBasisAtStart !== undefined;
-    const basis = known ? figureBasis(entity) : undefined;
+    const figure = disposedOfPart(entity) ? figureDisposalBasis : figureBasis;
+    const basis = known ? figure(entity) : undefined;
     return basis?.kind === "figured"
       ? { basis: basis.figures.stock.line15, debts: 0, countsDebts: false }
       : undefined;
@@ -55,6 +59,11 @@ function basisAtSale(entity: PassThroughEntity): BasisAtSale | undefined {
   const countsDebts = keys.some((key) => key.startsWith(OWNERS_SALE));
   return { basis: countsDebts ? line18 : line18 - line3a, debts: line3a, countsDebts };
 }
+
+/* All of the interest was sold, or the part of the stock that the owner's answer is about. */
+const isSold = (entity: PassThroughEntity) =>
+  entity.holding?.disposedOfEntirely === true ||
+  (disposedOfPart(entity) && entity.holding?.partialDisposal !== undefined);
 
 const agree = (one: number, other: number) => Math.abs(sum(one, -other)) <= BASIS_ROUNDING;
 
@@ -76,7 +85,7 @@ export interface SaleBasisDifference extends BasisAtSale {
  */
 export function saleBasisDifference(entity: PassThroughEntity): SaleBasisDifference | undefined {
   const { holding, dispositionSaleBasis: sale } = entity;
-  if (holding?.disposedOfEntirely !== true || sale === undefined) return undefined;
+  if (sale === undefined || !isSold(entity)) return undefined;
   const worksheet = basisAtSale(entity);
   if (worksheet === undefined || agree(sale, atLeast(0, worksheet.basis))) return undefined;
   const start = partnerDebtsOf(entity)?.start ?? 0;
@@ -84,7 +93,7 @@ export function saleBasisDifference(entity: PassThroughEntity): SaleBasisDiffere
   return {
     ...worksheet,
     sale,
-    ...(leftOut ? { startWithDebts: (holding.partnershipBasisAtStart ?? 0) + start } : {}),
+    ...(leftOut ? { startWithDebts: (holding?.partnershipBasisAtStart ?? 0) + start } : {}),
   };
 }
 

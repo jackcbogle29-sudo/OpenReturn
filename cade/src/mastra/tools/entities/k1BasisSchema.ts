@@ -81,11 +81,11 @@ export const interestSale = z.object({
     .regex(new RegExp(`${MONTH_DAY_YEAR.source}|^${INHERITED}$`), DATE_ERROR)
     .describe("The day the owner got it, MM/DD/YYYY, or INHERITED"),
   dateSold: z.string().regex(MONTH_DAY_YEAR, DATE_ERROR).describe("MM/DD/YYYY"),
-  proceeds: amount.describe(
-    "What the owner was paid for it; for a partnership with the share of its debts the owner is free of",
+  proceeds: amountsOf(amount).describe(
+    "What the owner was paid for it; for a partnership with the share of its debts the owner is free of, the two amounts in a list",
   ),
-  costBasis: amount.describe(
-    "The owner's basis in it on the day of the sale; for a partnership with the same share of the debts in it as the price",
+  costBasis: amountsOf(amount).describe(
+    "The owner's basis in it on the day of the sale; for a partnership with the same share of the debts in it as the price, the two amounts in a list when the user's number leaves the debts out",
   ),
   shares: amount.optional().describe("S corporation: the number of shares, when known"),
 });

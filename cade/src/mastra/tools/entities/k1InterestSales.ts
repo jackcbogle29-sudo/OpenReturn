@@ -11,6 +11,7 @@ import {
 } from "@openreturn/engine/facts";
 import { listDecisions, recordDecision } from "../../db/aiDecisions";
 import type { TaxFactRow } from "../../db/taxFacts";
+import { added } from "../core/amounts";
 import type { IngestCtx } from "../ingest/ingestShared";
 import type { BrokerSale, InterestSale } from "./k1BasisSchema";
 
@@ -77,8 +78,8 @@ export function saleRowsOf(
         description: `${isPartnerK1(k1) ? "Interest in" : "Stock of"} ${k1.entityName}`,
         dateAcquired: sale.dateAcquired,
         dateSold: sale.dateSold,
-        proceeds: sale.proceeds,
-        costBasis: sale.costBasis,
+        proceeds: added(sale.proceeds),
+        costBasis: added(sale.costBasis),
         ...(sale.shares === undefined ? { noShareCount: true } : { quantity: sale.shares }),
       },
     };

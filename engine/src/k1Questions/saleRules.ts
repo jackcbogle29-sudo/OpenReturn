@@ -99,7 +99,8 @@ function whichBasis({ entity }: K1Case): string {
   const withDebts = countsDebts
     ? ` That is with ${share}, which the price must have in it too.`
     : ` That is without ${share}, because the broker's price leaves it out.`;
-  return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but your basis on January 1 with this year's K-1 gives $${formatDollars(atLeast(0, basis))}.${debts > 0 ? withDebts : ""} Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
+  const start = disposedOfPart(entity) ? "the basis of those shares" : "your basis";
+  return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but ${start} on January 1 with this year's K-1 gives $${formatDollars(atLeast(0, basis))}.${debts > 0 ? withDebts : ""} Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
 }
 
 /* Asked first: an interest that ended without a sale can be more than the return takes. */
@@ -137,6 +138,17 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
     debtsAtTheStart,
   ),
   ofHolding(["dispositionSaleKeys"], basesDiffer, whichBasis),
+  /* A part of the stock is gone, and nothing says that it was sold: a gain that nobody records is on no line. */
+  ofHolding(
+    ["gainOnDisposition", "dispositionSaleKeys"],
+    ({ entity, holding }) =>
+      disposedOfPart(entity) &&
+      holding.partialDisposal !== undefined &&
+      holding.dispositionSaleKeys === undefined &&
+      holding.gainOnDisposition === undefined,
+    "Did you sell the shares that you no longer have, or did the corporation buy them back? Then when did you get them, what were you paid, and what was your basis in them on that day? If you gave them away, say so.",
+    { always: true },
+  ),
   ofHolding(
     ["partialDisposal"],
     (k1) => disposedOfPart(k1.entity) && k1.holding.partialDisposal === undefined,

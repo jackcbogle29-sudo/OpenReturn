@@ -167,6 +167,38 @@ describe("the basis of the sale and the K-1's own", () => {
     expect(agi(run(50000))).toBe(440000);
     expect(run(20000).pending.pendingFacts).toContain(S_HOLDING_KEY);
   });
+
+  it("asks a shareholder who sold a part of the stock", () => {
+    /*
+     * 40 of 100 shares sold on June 30, day 181: 40 x 181 of the 100 x 181 + 60 x 184
+     * share days, 24.846%, so 9,069 of box 1's 36,500. The shares' basis: 40,000 +
+     * 9,069 - 8,000 of distributions = 41,069 (the first Form 7203, line 15).
+     */
+    const run = (basis: number) =>
+      evaluate(
+        shareholder(
+          [
+            { box: "1", amount: 36500 },
+            { box: "16", code: "D", amount: 20000 },
+          ],
+          {
+            stockBasisAtStart: 100000,
+            partialDisposal: { date: "2025-06-30", basisAtStart: 40000, distributions: 8000 },
+            gainOnDisposition: 60000 - basis,
+            dispositionSaleKeys: [SALE_KEY],
+          },
+          { sharesAtEnd: 60 },
+        ),
+        [sale(60000, basis, { dateSold: "06/30/2025" })],
+      );
+    // 400,000 + 36,500 + 18,931.
+    expect(agi(run(41069))).toBe(455431);
+    expect(run(41069).value("form-7203", "0.line.15_stock_basis_end")).toBe(41069);
+    // What the shares cost is no basis at the sale.
+    const cost = run(90000);
+    expect(cost.pending.pendingFacts).toContain(S_HOLDING_KEY);
+    expect(agi(cost)).toBeUndefined();
+  });
 });
 
 describe("a sale that is paid for over time", () => {

@@ -109,7 +109,7 @@ function salesOf(
   return notSold || brokerSales.length > 0 ? [] : undefined;
 }
 
-/* The gain of the entire interest's sale, from the sales this call records or names. */
+/* The gain on the interest, or on the part of the stock that was sold, from the sales this call records or names. */
 function gainFieldsOf(
   given: K1HoldingFactValue,
   holding: K1HoldingFactValue,
@@ -117,10 +117,9 @@ function gainFieldsOf(
   corrected: ReadonlyArray<TaxFactRow>,
 ): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys"> {
   if (sales !== undefined && sales.length > 0) {
-    if (holding.disposedOfEntirely === true) {
+    if (holding.disposedOfEntirely === true || holding.partialDisposal !== undefined) {
       return { gainOnDisposition: gainOf(sales), dispositionSaleKeys: sales.map(({ key }) => key) };
     }
-    if (holding.partialDisposal !== undefined) return {};
     throw notRecorded(
       "interestSales needs disposedOfEntirely true (the whole interest) or partialDisposal (a part of the stock).",
     );
