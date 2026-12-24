@@ -9,6 +9,7 @@ import {
   CA_PAYMENT_KEYS,
   ESTIMATED_TAX_KEYS,
   makeEstimatedTaxPaymentFactKey,
+  STATE_INCOME_TAX_KEYS,
 } from "../../src/facts/index.js";
 import type { TaxFactRow } from "../../src/facts/rows.js";
 import { readyToFile } from "../../src/index.js";
@@ -57,6 +58,7 @@ describe("a saved payment that no form can read", () => {
     [ESTIMATED_TAX_KEYS.priorYearOverpaymentApplied, "2,000"],
     [ESTIMATED_TAX_KEYS.extensionPayment, "2000"],
     [CA_PAYMENT_KEYS.estimatedTax, { date: "2025-04-15", amount: 3000 }],
+    [STATE_INCOME_TAX_KEYS.estimatedPayments, "1,200"],
   ])("%s = %j is a pending fact", (key, value) => {
     const { pending } = withFacts(row(key, value));
     expect(pending.pendingFacts).toEqual([key]);

@@ -202,6 +202,20 @@ describe("a partial answer", () => {
     },
   );
 
+  it("a year's total saved beside a payment in it is asked again: the return counts both", async () => {
+    const saved = await savedReturn(wren);
+    await saved.record(...NO_PERSONAL, ...NO_SPOUSE_BLIND, ...NO_FEDERAL_PAYMENTS);
+    const payment = (slug: string, value: number) => ({
+      category: "estimated_payments",
+      key: `estimated_tax.payment.${slug}`,
+      value,
+    });
+    await saved.save([payment("q1", 1_000), payment("total", 4_000)]);
+    expect(await saved.pending()).toEqual(["estimated_tax.payment.total"]);
+    await saved.record(payment("q1", 0));
+    expect((await saved.state()).money.federalRefund).toBe(5_250);
+  });
+
   it("a recorded dependent answers for the dependents", async () => {
     const saved = await savedReturn(wren);
     expect(await saved.pending()).toContain("dependents.claimed");
