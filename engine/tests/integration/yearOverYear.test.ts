@@ -45,24 +45,28 @@ const TRUE_ALARMS: Record<string, string[]> = {
  * What the check does not find, in every scenario. Under $300 of interest or
  * dividends with no Schedule B, which names no payer, or beside what the same
  * broker still shows; a fund that paid only capital gains; a tax-free rollover;
- * and one form of a payer whose other forms still show more than 70% of what it
- * paid.
+ * one form of a payer whose other forms still show more than 70% of what it
+ * paid; and a rental whose sale is on file.
  */
 const MISSED: Record<string, string[]> = {
   abernall: ["account.copperline-savings-bank.interest"],
   bera: ["account.saipan-savings.interest"],
+  birchenough: ["account.tallowfield-federal-credit-union.interest"],
   carter: ["account.example-reit-fund.dividends"],
   castellmare: ["account.vellacott.interest"],
   cobblewick: ["account.larkspindle-credit-union.interest"],
+  ferrowmere: ["account.first-prairie-bank.interest"],
   hollowell: ["account.harrowick-brokerage-services-llc.interest"],
   jordan: [
     "account.example-broker.interest",
     "payer.example-retirement-trust-company.distributions.code-h",
   ],
+  kestrelline: ["account.mossgate-credit-union.interest", "account.juniper-flat-bank.interest"],
   mahan: ["account.schwab_int.interest"],
   melaine: ["account.blackland-prairie.interest"],
   oldacre: ["account.harrowick.interest"],
   porter: ["account.pacific-savings.interest"],
+  rosingdale: ["rental.property.juneberry"],
   "tcb-ca-004": ["account.ally-bank.interest"],
   "tcb-ca-007": [
     "account.etrade.dividends",
@@ -71,6 +75,7 @@ const MISSED: Record<string, string[]> = {
   ],
   "tcb-us-007": ["account.ibm.dividends"],
   wren: ["payer.plainsman-retirement.distributions.code-g"],
+  wyndlemoor: ["payer.ashlarton-retirement-trust-company.distributions.code-4-0410-868181"],
 };
 
 const SINGLE = "alex";

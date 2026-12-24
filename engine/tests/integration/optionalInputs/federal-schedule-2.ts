@@ -9,4 +9,9 @@ export const OPTIONAL: Array<[RegExp, string]> = [
     /^self_employment\.(form_4029_approved|exempt_under_social_security_agreement|exempt_community_income|notary_net_profit)$/,
     "Schedule 2 line 4 boxes 2 and 3: an exemption from self-employment tax the person states; absent means none (irs-1040-inst-2025::sec::line-4-3::b01)",
   ],
+  [
+    /^decisions\.scope\.must_file_schedule_2$/,
+    "override: false leaves out a Schedule 2 whose lines are all blank; absent, the forms that feed " +
+      "it decide",
+  ],
 ];
