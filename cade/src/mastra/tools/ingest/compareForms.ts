@@ -31,12 +31,14 @@ const PERSON = /(^|\.)(owner|(first|employee|insured|student)Name)$/;
 /* Two readings can spell these two ways. `record` is recordDocument's own. */
 const NOT_COMPARED = /^(?!student|employee|insured).*name$|address$|phone$|^record$/i;
 
-/* A copy can print the last characters alone: "XXX-XX-1234". */
+/* A copy can print the last characters alone: "XXX-XX-1234", "Z12XXX456", "ending in 1234". */
 const numberOf = (text: unknown): string =>
   String(text ?? "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .replace(/^X+/, "");
+    .split(/^X|X{2,}|ENDINGIN/)
+    .filter((part) => part)
+    .at(-1) ?? "";
 const isOneNumber = ([one, other]: string[]): boolean => one.endsWith(other) || other.endsWith(one);
 
 function agree(field: string, one: unknown, other: unknown): boolean {
@@ -115,24 +117,41 @@ const isDay = (text: string): boolean => /^\d{4}-\d\d-\d\d$/.test(dayOf(text));
 /* "River, Ana" is "Ana River". */
 const wordsOf = (name: string): string => slugify(name).split("-").sort().join("-");
 
+/* What both forms print in the fields. */
+function pairsOf(one: unknown, other: unknown, field: RegExp): string[][] {
+  if (!isObject(one) || !isObject(other)) return [];
+  const second = new Map(fieldsOf(other));
+  return fieldsOf(one).flatMap(([path, value]) =>
+    field.test(path) && value && second.get(path)
+      ? [[String(value), String(second.get(path))]]
+      : [],
+  );
+}
+
+const numbersOf = (one: unknown, other: unknown): string[][] =>
+  pairsOf(one, other, FORM_NUMBER).map((pair) => pair.map(numberOf));
+
+const haveTwoAmounts = (one: unknown, other: unknown): boolean =>
+  amountsIn(one)[0] !== amountsIn(other)[0];
+
+/* A CORRECTED form can have another number or another first amount than its original, hardly ever both. */
+export const isOfAnother = (one: unknown, other: unknown): boolean =>
+  haveTwoAmounts(one, other) && numbersOf(one, other).some(isClearlyOther);
+
 /*
  * Two forms of one company, neither marked CORRECTED, that are two for sure:
- * of two accounts, persons or days, or with two ids and two first amounts.
+ * of two accounts, persons or days, or with two ids, two first amounts and no
+ * number in common.
  */
 export function areTwo(one: unknown, other: unknown, hasOneId: boolean): boolean {
   if (!isObject(one) || !isObject(other)) return false;
-  const second = new Map(fieldsOf(other));
-  const inBoth = fieldsOf(one).flatMap(([path, value]) =>
-    value && second.get(path) ? [{ path, pair: [String(value), String(second.get(path))] }] : [],
-  );
-  const pairs = (field: RegExp, read: (text: string) => string) =>
-    inBoth.filter(({ path }) => field.test(path)).map(({ pair }) => pair.map(read));
-  const numbers = pairs(FORM_NUMBER, numberOf);
-  const days = inBoth.filter(({ pair }) => pair.every(isDay)).map(({ pair }) => pair.map(dayOf));
-  /* One number is one account or one person, whatever the name and the owner say. */
-  const isOne = numbers.some(isOneNumber);
-  const told = isOne ? numbers : [...numbers, ...pairs(PERSON, wordsOf), ...days];
-  if (told.some(isClearlyOther)) return true;
-  const hasTwoIds = !hasOneId || !numbers.every(isOneNumber);
-  return hasTwoIds && amountsIn(one)[0] !== amountsIn(other)[0];
+  const numbers = numbersOf(one, other);
+  /* One number is one account or one person, whatever the id, the name and the owner say. */
+  if (numbers.some(isOneNumber)) return numbers.some(isClearlyOther);
+  const persons = pairsOf(one, other, PERSON).map((pair) => pair.map(wordsOf));
+  const days = pairsOf(one, other, /./)
+    .filter((pair) => pair.every(isDay))
+    .map((pair) => pair.map(dayOf));
+  if ([...numbers, ...persons, ...days].some(isClearlyOther)) return true;
+  return (!hasOneId || numbers.length > 0) && haveTwoAmounts(one, other);
 }

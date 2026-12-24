@@ -4,6 +4,7 @@
  * readings stay on the shelf, and each return or estimate takes the readings of
  * its tax year. Deleting a return leaves the shelf as it is.
  */
+import { isMarkedCorrected } from "../../../cade/src/mastra/tools/ingest/compareForms";
 import type { DesktopKernel } from "../kernel/types";
 
 /** Whose shelf: the person's own, or the demo user's. */
@@ -92,8 +93,6 @@ export function readingsToUse(
   taxYear: number,
 ): ShelfReading[] {
   const usedIds = new Set(uses.map((use) => use.readingId));
-  const isCorrected = ({ input }: ShelfReading) =>
-    Number(Boolean(input?.corrected || input?.amendedK1));
   return readings
     .filter(
       (reading) =>
@@ -102,7 +101,9 @@ export function readingsToUse(
         yearServed(reading) === taxYear &&
         !usedIds.has(reading.id),
     )
-    .sort((one, other) => isCorrected(one) - isCorrected(other));
+    .sort(
+      (one, other) => Number(isMarkedCorrected(one.input)) - Number(isMarkedCorrected(other.input)),
+    );
 }
 
 /** The tax years a document's readings name, newest first; empty when none is known. */
@@ -348,8 +349,19 @@ export class DocumentShelf {
     return new Map(rows.map((row) => [String(row.document_id), Number(row.facts)]));
   }
 
-  /** Removes the facts that came from a document, in every return, and their links. */
+  /**
+   * Removes the facts that came from a document, in every return, and their links. Each of
+   * these returns offers the readings again that it left out: one can be the same paper.
+   */
   private async removeFactsOf(documentId: string): Promise<void> {
+    await this.kernel.db.execute(
+      `DELETE FROM shelf_uses
+        WHERE filing_id IN (SELECT filing_id FROM shelf_fact_sources WHERE document_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM shelf_fact_sources source
+                           WHERE source.reading_id = shelf_uses.reading_id
+                             AND source.filing_id = shelf_uses.filing_id)`,
+      [documentId],
+    );
     await this.kernel.db.execute(
       `DELETE FROM tax_facts WHERE id IN (SELECT fact_id FROM shelf_fact_sources WHERE document_id = ?)`,
       [documentId],

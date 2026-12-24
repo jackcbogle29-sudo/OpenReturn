@@ -5,6 +5,7 @@ import {
   isBlank,
   isMarkedCorrected,
   isObject,
+  isOfAnother,
   isOneCompany,
   isSame,
   isTakenBack,
@@ -22,7 +23,10 @@ import type { FactInput, IngestCtx, IngestQuestion } from "./ingestShared";
  *   - alike in every field, the CORRECTED mark too: one form read twice. It
  *     counts once;
  *   - neither marked CORRECTED, and of two accounts, persons or days, or with
- *     two ids and two first amounts: two forms. Both count;
+ *     two ids, two first amounts and no number in common: two forms. Both
+ *     count;
+ *   - one marked CORRECTED, and of two accounts or persons with two first
+ *     amounts: two forms as well;
  *   - anything else is a question: nothing is recorded, and the caller answers
  *     with `corrects` or `anotherForm`.
  */
@@ -249,7 +253,11 @@ function readAgain(found: Search, rows: TaxFactRow[]): FactInput[] | undefined {
       value: isObject(value) ? { ...(fact.value as Fields), ...value } : value,
     };
   });
-  return again.length === 0 || again.length < facts.length ? undefined : again;
+  if (again.length === 0 || again.length < facts.length) return undefined;
+  /* A corrected record with fewer bonds than the one on file drops the others. */
+  const form = found.forms.find((each) => each.some((row) => row.key === again[0].key)) ?? [];
+  const isCorrection = found.document.isRecord && isMarkedCorrected(facts[0].value);
+  return isCorrection && form.length > facts.length ? undefined : again;
 }
 
 /* Where one form goes, or the recorded forms that it can be a copy or a correction of. */
@@ -294,12 +302,12 @@ function placeForm(found: Search): Place {
     return { kind: "again", facts: again };
 
   /* A correction can change what tells two forms apart, and the form it corrected can be missing. */
+  const canCorrect = (row: TaxFactRow, fact: FactInput) =>
+    (isMarkedCorrected(fact.value) || valuesOf(row).every(isMarkedCorrected)) &&
+    valuesOf(row).some((value) => !isOfAnother(value, valueOver(found, fact, row)));
   const alike = pick(
     ofCompany,
-    (row, { value }) =>
-      maybeSame.flat().includes(row) ||
-      isMarkedCorrected(value) ||
-      valuesOf(row).every(isMarkedCorrected),
+    (row, fact) => maybeSame.flat().includes(row) || canCorrect(row, fact),
   );
   if (alike.length > 0) return { kind: "doubt", found, forms: alike };
   const facts = isFree(found, given) ? given : numbered(found, nextNumber(found));

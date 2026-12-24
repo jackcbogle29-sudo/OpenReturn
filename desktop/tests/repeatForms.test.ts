@@ -61,6 +61,18 @@ async function openShelf() {
     return use([{ ...reading, input: { ...reading.input, ...input } }], openQuestions);
   };
   const remove = (filename: string) => shelf.remove(documents.get(filename)!);
+  const leaveOut = ({ reading }: ReadingQuestion) => shelf.markUsed(reading, filing.id);
+  /* The files that the return offers to add. */
+  const offers = async () => {
+    const readings = readingsToUse(
+      await shelf.listReadings("you"),
+      await shelf.listUses(filing.id),
+      2025,
+    );
+    return readings.map(
+      ({ documentId }) => [...documents].find(([, { id }]) => id === documentId)?.[0],
+    );
+  };
   /* What counts: the newest value of each key. */
   const facts = async (): Promise<Record<string, unknown>> => {
     const newestFirst = await store.listFacts(filing.id);
@@ -68,7 +80,7 @@ async function openShelf() {
   };
   const box = async (name: string) =>
     Object.values(await facts()).map((value) => (value as Record<string, unknown> | null)?.[name]);
-  return { put, use, add, press, remove, facts, box };
+  return { put, use, add, press, remove, leaveOut, offers, facts, box };
 }
 
 const W2 = {
@@ -132,6 +144,31 @@ describe("a form that looks like one on the return", () => {
     /* The second slip holds its own form alone. */
     await remove("slip-1.pdf");
     expect(await box("box1")).toEqual([1250]);
+  });
+
+  it("with the same amounts: is offered until the person has answered", async () => {
+    const { add, press, leaveOut, offers } = await openShelf();
+    const win: [string, object] = ["ingest-w2g", { payer, box1: 1250, box2: "03/14/2025" }];
+    await add("slip-1.pdf", win);
+    const { questions: second } = await add("slip-2.pdf", win);
+    const { questions: third } = await add("slip-3.pdf", win);
+    expect(await offers()).toEqual(expect.arrayContaining(["slip-2.pdf", "slip-3.pdf"]));
+    await press(second[0], "It is another form");
+    await leaveOut(third[0]);
+    expect(await offers()).toEqual([]);
+  });
+
+  it("left out as the same paper: is offered again once the other one is removed", async () => {
+    const { add, use, put, leaveOut, remove, offers, box } = await openShelf();
+    await add("bank.pdf", ["ingest-1099-int", { payer, box1: 500 }]);
+    await add("photo.jpg", ["ingest-w2-structured", { ...W2, box5: 52800 }]);
+    const pdf = await put("w2.pdf", ["ingest-w2-structured", W2]);
+    await leaveOut((await use(pdf)).questions[0]);
+    expect(await offers()).toEqual([]);
+    await remove("photo.jpg");
+    expect(await offers()).toEqual(["w2.pdf"]);
+    expect(await use(pdf)).toMatchObject(RECORDED_ONCE);
+    expect((await box("box5")).filter(Boolean)).toEqual([52000]);
   });
 
   it("three with the same amounts: each one that the person calls another form counts", async () => {
@@ -243,6 +280,22 @@ describe("a form and its CORRECTED one", () => {
       /^This form \(\$5,500\.00, marked CORRECTED\) .*w2\.pdf \(\$52,000\.00; different: box 2\)/,
     );
     await press(next.questions[0], "It corrects that one");
+    expect((await box("box1")).filter(Boolean)).toEqual([52000]);
+    expect((await box("box2")).filter(Boolean)).toEqual([5500]);
+  });
+
+  it("a W-2c that was read without its mark: is asked about before the wages go", async () => {
+    const { add, press, box } = await openShelf();
+    const blank = { box1: 0, box3: 0, box4: 0, box5: 0, box6: 0, box16: 0, box17: 0 };
+    await add("w2.pdf", ["ingest-w2-structured", W2]);
+    const { questions } = await add("w2c.pdf", [
+      "ingest-w2-structured",
+      { ...W2, ...blank, box2: 5500 },
+    ]);
+    const next = await press(questions[0], "It corrects that one");
+    expect(next.questions[0].question).toMatch(/^It shows nothing in box 1, .*amounts there/);
+    expect((await box("box1")).filter(Boolean)).toEqual([52000]);
+    await press(next.questions[0], "It is a W-2c: those amounts stay");
     expect((await box("box1")).filter(Boolean)).toEqual([52000]);
     expect((await box("box2")).filter(Boolean)).toEqual([5500]);
   });

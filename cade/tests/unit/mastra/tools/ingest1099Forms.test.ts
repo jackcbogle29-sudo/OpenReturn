@@ -29,6 +29,7 @@ const toRow = (fact: TaxFact): TaxFactRow => ({
 
 vi.mock("../../../../src/mastra/db/taxFacts", async (original) => ({
   newestFacts: (await original<typeof import("../../../../src/mastra/db/taxFacts")>()).newestFacts,
+  recordFact: async (_scope: unknown, fact: TaxFact) => void store.push(toRow(fact)),
   recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: TaxFact[] }>) => {
     const planned = await plan();
     planned.facts.forEach((fact) => store.push(toRow(fact)));

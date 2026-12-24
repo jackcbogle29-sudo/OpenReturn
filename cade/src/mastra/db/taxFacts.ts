@@ -10,6 +10,7 @@ import {
   nowIso,
   type Scope,
 } from "./appDb";
+import { inTurn } from "./inTurn";
 
 /* Explicit Scope everywhere: reads filter on filing_id, writes stamp user_id and filing_id. */
 
@@ -43,26 +44,22 @@ function rowToFact(row: Row): TaxFactRow {
 /* tax_facts and assumptions share one shape: one SQL path writes and reads both. */
 export type FactTable = "tax_facts" | "assumptions";
 
-const FACT_COLUMNS =
-  "(id, user_id, filing_id, tax_year, category, fact_key, fact_value, source_note, created_at)";
-const FACT_PLACEHOLDERS = "(?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
-const factArgs = (fact: TaxFact): InValue[] => [
-  fact.id,
-  fact.userId,
-  fact.filingId,
-  fact.taxYear,
-  fact.category,
-  fact.key,
-  JSON.stringify(fact.value ?? null),
-  fact.sourceNote ?? null,
-  nowIso(),
-];
-
 export function insertFact(fact: TaxFact, table: FactTable = "tax_facts") {
   return {
-    sql: `INSERT INTO ${table} ${FACT_COLUMNS} VALUES ${FACT_PLACEHOLDERS}`,
-    args: factArgs(fact),
+    sql: `INSERT INTO ${table}
+            (id, user_id, filing_id, tax_year, category, fact_key, fact_value, source_note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      fact.id,
+      fact.userId,
+      fact.filingId,
+      fact.taxYear,
+      fact.category,
+      fact.key,
+      JSON.stringify(fact.value ?? null),
+      fact.sourceNote ?? null,
+      nowIso(),
+    ],
   };
 }
 
@@ -86,38 +83,19 @@ export async function recordFacts(
   void scope; // scoping is explicit via fact.userId/filingId on insert
 }
 
-/* Another number of facts or another newest one (id comes from the row of the max): the filing changed. */
-const FACTS_STATE =
-  "SELECT count(*) || ' ' || max(rowid) || ' ' || id AS state FROM tax_facts WHERE filing_id = ?";
-
-/* One statement, so every row goes in or none does: none once the filing's facts have changed. */
-async function insertWhile(scope: Scope, state: InValue, facts: TaxFact[]): Promise<boolean> {
-  const { rowsAffected } = await getAppDb().execute({
-    sql: `INSERT INTO tax_facts ${FACT_COLUMNS}
-          SELECT * FROM (VALUES ${facts.map(() => FACT_PLACEHOLDERS).join(", ")})
-          WHERE (${FACTS_STATE}) IS ?`,
-    args: [...facts.flatMap(factArgs), scope.filingId, state],
-  });
-  return rowsAffected > 0;
-}
-
 /**
- * Stores the facts of a plan that depends on the facts already recorded. Cade
- * can call tools in parallel, so another call may write after `plan` reads: the
- * facts are stored only while the filing's facts are as before the read, and
- * otherwise `plan` reads again.
+ * Stores the facts of a plan that depends on the facts already recorded, one
+ * plan at a time: none misses what another call of the turn writes.
  */
-export async function recordPlannedFacts<Plan extends { facts: TaxFact[] }>(
+export function recordPlannedFacts<Plan extends { facts: TaxFact[] }>(
   scope: Scope,
   plan: () => Promise<Plan>,
 ): Promise<Plan> {
-  await ensureAppSchema();
-  for (;;) {
-    const before = await getAppDb().execute({ sql: FACTS_STATE, args: [scope.filingId] });
+  return inTurn(async () => {
     const planned = await plan();
-    if (planned.facts.length === 0) return planned;
-    if (await insertWhile(scope, before.rows[0].state as InValue, planned.facts)) return planned;
-  }
+    if (planned.facts.length > 0) await recordFacts(scope, planned.facts);
+    return planned;
+  });
 }
 
 export interface ListFactsOpts {

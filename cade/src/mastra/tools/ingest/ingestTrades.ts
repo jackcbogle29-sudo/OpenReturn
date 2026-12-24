@@ -6,6 +6,7 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { recordFactsAndDecisions, type AIDecision } from "../../db/aiDecisions";
+import { inTurn } from "../../db/inTurn";
 import type { IngestCtx } from "./ingestShared";
 import {
   baseTradeId,
@@ -305,13 +306,5 @@ async function ingestInTurn(
   return { tradeIds, factsWritten: facts.length, decisionsWritten: decisions.length, note };
 }
 
-/* One call at a time: Cade can send two in one turn, and the second must see the sales of the first. */
-let queue: Promise<unknown> = Promise.resolve();
-
-export function ingestTrades(
-  ...call: Parameters<typeof ingestInTurn>
-): ReturnType<typeof ingestInTurn> {
-  const run = queue.then(() => ingestInTurn(...call));
-  queue = run.catch(() => undefined);
-  return run;
-}
+export const ingestTrades = (...call: Parameters<typeof ingestInTurn>) =>
+  inTurn(() => ingestInTurn(...call));
