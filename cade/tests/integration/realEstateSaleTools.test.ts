@@ -145,8 +145,8 @@ describe("theodrin's rental", SLOW, () => {
     const first = await ingest(filing, RENTAL_FORM);
     await sell(filing, { ...RENTAL_SALE, form1099SKey: first.factKey });
     const copy = { ...RENTAL_FORM, box2: 630_000 };
-    await expect(ingest(filing, copy)).rejects.toThrow(/corrects: true/);
-    const corrected = await ingest(filing, { ...copy, corrects: true });
+    await expect(ingest(filing, copy)).rejects.toThrow(`corrects: "${first.factKey}"`);
+    const corrected = await ingest(filing, { ...copy, corrects: first.factKey });
     expect(corrected).toMatchObject({
       factKey: first.factKey,
       saleId: first.saleId,

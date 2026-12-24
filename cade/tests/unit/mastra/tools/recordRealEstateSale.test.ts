@@ -204,7 +204,7 @@ describe("a rental or a business property", () => {
   });
 
   it("adds the two forms of a couple", () => {
-    const facts = [form(), form(SPOUSE_FORM_KEY, { box2: 300_000 }), rentalFact()];
+    const facts = [form(), form(SPOUSE_FORM_KEY, { box2: 300_000, owner: "spouse" }), rentalFact()];
     const input = { ...RENTAL, secondForm1099SKey: SPOUSE_FORM_KEY };
     const { sales } = readBusinessPropertySaleFacts(
       after(realEstateSaleRecord(input, facts), facts),

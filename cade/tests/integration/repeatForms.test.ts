@@ -24,6 +24,7 @@ import {
   isIsoExerciseFactKey,
   isK1FactKey,
   isLtcBenefitsFactKey,
+  isMarketplaceCoverageFactKey,
   isMiscIncomeFactKey,
   isNoncashGiftFactKey,
   isNonemployeeCompensationFactKey,
@@ -108,6 +109,9 @@ const record = (filing: Filing, category: string, facts: Record<string, unknown>
     })),
   );
 
+/* The key a call returned: a record of several bonds returns one for each. */
+const keyIn = (result: Result) => (result.factKey ?? (result.factKeys as string[])[0]) as string;
+
 /* Every row on file, newest first, and the newest value of each key. */
 const rowsOf = (filing: Filing) => taxFacts.listFacts(filing.scope, { limit: 2000 });
 async function factsOf(filing: Filing): Promise<Record<string, unknown>> {
@@ -169,8 +173,8 @@ const certificate = { issuerName: "Fresno Housing Agency", creditRatePercent: 20
 
 /*
  * One document of each tool, the changes that make another real one with the
- * same default key, and the id that lets the return hold both. No id: the
- * return holds one.
+ * same default key, and an id for that one where the tool takes one. No isRead:
+ * the return holds one.
  */
 interface RepeatCase {
   tool: string;
@@ -269,7 +273,7 @@ const cases: RepeatCase[] = [
     tool: "ingest-1099-s",
     form: { filer: { name: "First Escrow Co" }, box1: "2025-07-18", box2: 480000, box3: "Lot 4" },
     other: { box2: 500000 },
-    ownId: { formId: "lot.5" },
+    ownId: { filerSlug: "escrow.2" },
     isRead: isForm1099SFactKey,
   },
   {
@@ -296,14 +300,12 @@ const cases: RepeatCase[] = [
     tool: "ingest-ssa-1099",
     form: { box5: 10000 },
     other: { box5: 8000 },
-    ownId: { formId: "survivor.2" },
     isRead: isSocialSecurityFactKey,
   },
   {
     tool: "ingest-1098-e",
     form: { lenderName: "Loan Servicer", box1: 700 },
     other: { box1: 900 },
-    ownId: { formId: "loan.2" },
     isRead: isStudentLoanInterestFactKey,
   },
   {
@@ -321,7 +323,6 @@ const cases: RepeatCase[] = [
     tool: "ingest-1098-c",
     form: { form: gift, answers: { fairMarketValue: 4200, valuationMethod: "Catalog" } },
     other: { form: { ...gift, box2d: "Accord", box3: "1AAAA00A00A000003" } },
-    ownId: { formId: "accord.2" },
     isRead: isNoncashGiftFactKey,
   },
   {
@@ -371,21 +372,18 @@ const cases: RepeatCase[] = [
     tool: "ingest-energy-invoice",
     form: { vendorName: "Cool Air Co", items: [{ kind: "central_air_conditioner", cost: 5000 }] },
     other: { items: [{ kind: "central_air_conditioner", cost: 1200 }] },
-    ownId: { formId: "june.2" },
     isRead: isEnergyInvoiceFactKey,
   },
   {
     tool: "ingest-household-w2",
     form: { employeeName: "Nina Rose", employerEin: "00-5556667", box3: 3000, box5: 3000 },
     other: { box3: 4000, box5: 4000 },
-    ownId: { formId: "rose.2" },
     isRead: isHouseholdEmployeeFactKey,
   },
   {
     tool: "ingest-savings-bond-record",
     form: { bonds: [bond, { ...bond, serialNumber: "L000000124EE", series: "I" }] },
     other: { bonds: [{ ...bond, serialNumber: "L000000999EE", proceeds: 5100 }] },
-    ownId: { formId: "credit.union" },
     isRead: isSavingsBondCashedFactKey,
   },
   {
@@ -406,6 +404,7 @@ const cases: RepeatCase[] = [
       annualTotals: { enrollmentPremium: 6000 },
     },
     other: { annualTotals: { enrollmentPremium: 7200 } },
+    isRead: isMarketplaceCoverageFactKey,
   },
   {
     tool: "ingest-1098",
@@ -437,7 +436,7 @@ describe("a second form with the first one's key", () => {
     await call(filing, tool, form);
     const before = await rowsOf(filing);
     await expect(call(filing, tool, { ...form, ...other })).rejects.toThrow(
-      /Nothing was recorded.*corrects: true/s,
+      /Nothing was recorded.*corrects: ".*(anotherForm: true|not supported yet)/s,
     );
     expect(await rowsOf(filing)).toEqual(before);
   });
@@ -458,21 +457,52 @@ describe("a second form with the first one's key", () => {
 
   it.each(cases)("$tool: corrects replaces the recorded form", async ({ tool, form, other }) => {
     const filing = await newFiling();
-    await call(filing, tool, form);
+    const corrects = keyIn(await call(filing, tool, form));
     const recorded = await factsOf(filing);
-    const { note } = await call(filing, tool, { ...form, ...other, corrects: true });
+    const { note } = await call(filing, tool, { ...form, ...other, corrects });
     expect(note).toMatch(/^Replaced the form recorded under .*Different: /);
     const corrected = await factsOf(filing);
     expect(Object.keys(corrected).sort()).toEqual(Object.keys(recorded).sort());
     expect(corrected).not.toEqual(recorded);
   });
 
-  it.each(cases)("$tool: a corrected form alone is the form", async ({ tool, form }) => {
-    const [alone, first] = [await newFiling(), await newFiling()];
-    await call(alone, tool, { ...form, corrects: true });
-    await call(first, tool, form);
-    expect(await factsOf(alone)).toEqual(await factsOf(first));
-  });
+  it.each(cases)(
+    "$tool: a corrected form alone is the form, and keeps its original out",
+    async ({ tool, form, other }) => {
+      const [alone, first] = [await newFiling(), await newFiling()];
+      expect((await call(alone, tool, { ...form, corrected: true })).note).toBeUndefined();
+      await call(first, tool, form);
+      const recorded = await factsOf(alone);
+      expect(recorded).toMatchObject(await factsOf(first));
+      await expect(call(alone, tool, { ...form, ...other })).rejects.toThrow(/leave it out/);
+      expect(await factsOf(alone)).toEqual(recorded);
+    },
+  );
+
+  it.each(cases.filter((each) => each.isRead !== undefined))(
+    "$tool: anotherForm keeps both, once, under a key the engine reads",
+    async ({ tool, form, other, isRead }) => {
+      const filing = await newFiling();
+      await call(filing, tool, form);
+      const recorded = await factsOf(filing);
+      /* One with other amounts, then one with the first one's. */
+      for (const another of [{ ...form, ...other }, form]) {
+        const before = await factsOf(filing);
+        const added = await call(filing, tool, { ...another, anotherForm: true });
+        expect(added.note).toBeUndefined();
+        const after = await factsOf(filing);
+        expect(after).toMatchObject(before);
+        expect(Object.keys(after).length).toBeGreaterThan(Object.keys(before).length);
+        expect(Object.keys(after).filter((key) => !isRead!(key))).toEqual([]);
+        /* The same call again. */
+        const again = await call(filing, tool, { ...another, anotherForm: true });
+        expect(again).toMatchObject({ note: expect.stringMatching(/^Already recorded/) });
+        expect(keyIn(again)).toBe(keyIn(added));
+        expect(await factsOf(filing)).toEqual(after);
+      }
+      expect(await factsOf(filing)).toMatchObject(recorded);
+    },
+  );
 
   it.each(cases.filter((each) => each.ownId !== undefined))(
     "$tool: an id of its own keeps both, under a key the engine reads",
@@ -488,18 +518,29 @@ describe("a second form with the first one's key", () => {
       expect(added.filter((key) => !isRead!(key))).toEqual([]);
       /* The id of a recorded form is no leave to replace it. */
       const again = { ...form, ...ownId, anotherForm: undefined };
-      await expect(call(filing, tool, again)).rejects.toThrow(
-        /already recorded under .*Nothing was recorded/,
-      );
+      await expect(call(filing, tool, again)).rejects.toThrow(/corrects: "/);
       expect(await factsOf(filing)).toEqual(both);
     },
   );
 
-  it("an empty id is no id", async () => {
+  it.each(cases.filter((each) => !each.isRead))(
+    "$tool: anotherForm is refused, for the return holds one",
+    async ({ tool, form, other }) => {
+      const filing = await newFiling();
+      await call(filing, tool, form);
+      const another = { ...form, ...other, anotherForm: true };
+      await expect(call(filing, tool, another)).rejects.toThrow(/not supported yet/);
+    },
+  );
+
+  it("corrects names a recorded form", async () => {
     const filing = await newFiling();
-    await call(filing, "ingest-savings-bond-record", { bonds: [bond] });
-    const again = await call(filing, "ingest-savings-bond-record", { bonds: [bond], formId: "" });
-    expect(again.note).toMatch(/^Already recorded/);
+    const form = { payer, box1: 1000, corrects: "account.no-such.interest" };
+    await expect(call(filing, "ingest-1099-int", form)).rejects.toThrow(/On file: none/);
+    await call(filing, "ingest-1099-int", { payer, box1: 1000 });
+    await expect(call(filing, "ingest-1099-int", form)).rejects.toThrow(
+      /On file: account\.first-river-bank\.interest\./,
+    );
   });
 });
 
@@ -525,7 +566,7 @@ describe("the id in a document's key", () => {
     const { note, ...ids } = await call(filing, "ingest-1099-div", form);
     expect(ids).toEqual({ accountSlug: "river.2", factKey: "account.river.2.dividends" });
     expect(note).toMatch(/^Already recorded/);
-    await call(filing, "ingest-1099-div", { ...form, box1a: 1100, corrects: true });
+    await call(filing, "ingest-1099-div", { ...form, box1a: 1100, corrects: ids.factKey });
     expect(line(await evaluate(filing), "3b")).toBe(1100);
   });
 
@@ -535,7 +576,9 @@ describe("the id in a document's key", () => {
     const saved = { ...boxes, employerName: company.name, employerEin: company.ein };
     await record(filing, "wages", { "employer.lone.star": saved });
     await call(filing, W2, { ...alexW2, employerSlug: "lone.star" });
-    expect(await keysOf(filing)).toEqual(["employer.lone.star"]);
+    expect((await keysOf(filing)).filter((key) => key.startsWith("employer"))).toEqual([
+      "employer.lone.star",
+    ]);
   });
 
   it("is spelled the same for a K-1 and its owner's answers", async () => {
@@ -615,7 +658,7 @@ const kimW2 = {
   box2: 5000,
 };
 const ALEX_KEY = "employer.lone-star-grocers-llc";
-const KIM_KEY = "employer.spouse-lone-star-grocers-llc";
+const KIM_KEY = "employer.lone-star-grocers-llc-2";
 
 describe("two spouses' Forms W-2 from one employer", () => {
   /* $150,000 less the $31,500 standard deduction is $118,500; the 2025 tax is $15,898, $14,000 is withheld. */
@@ -640,11 +683,10 @@ describe("two spouses' Forms W-2 from one employer", () => {
     await record(filing, "wages", { [ALEX_KEY]: saved });
     expect((await call(filing, W2, kimW2)).note).toMatch(/^Already recorded/);
     await expect(call(filing, W2, { ...kimW2, box1: 71000 })).rejects.toThrow(/box1/);
-    await call(filing, W2, { ...kimW2, box1: 71000, corrects: true });
+    await call(filing, W2, { ...kimW2, box1: 71000, corrects: ALEX_KEY });
     expect((await keysOf(filing)).filter(isW2FactKey)).toEqual([ALEX_KEY]);
-    /* The taxpayer's own W-2 then needs an id, and the message says so. */
-    await expect(call(filing, W2, alexW2)).rejects.toThrow(/employerSlug/);
-    await call(filing, W2, { ...alexW2, employerSlug: "lone-star-alex" });
+    /* The taxpayer's own W-2 has another SSN: it takes an id of its own. */
+    await call(filing, W2, alexW2);
     expect(line(await evaluate(filing), "1a")).toBe(151000);
   });
 
@@ -658,13 +700,22 @@ describe("two spouses' Forms W-2 from one employer", () => {
       { ...kimW2, ...noOwner, ...noEmployee },
       kimW2,
     ],
-    ["as the taxpayer's by mistake, then as the spouse's", { ...kimW2, owner: "taxpayer" }, kimW2],
     ["as the spouse's, then with no owner", kimW2, { ...kimW2, ...noOwner }],
-  ])("one W-2 read %s counts once", async (_, first, second) => {
+  ])("one W-2 read %s counts once, as the spouse's", async (_, first, second) => {
     const filing = await jointFiling();
     await call(filing, W2, first);
-    await expect(call(filing, W2, second)).rejects.toThrow(/Different: owner.*corrects: true/s);
-    await call(filing, W2, { ...second, corrects: true });
+    expect((await call(filing, W2, second)).note).toMatch(/^Already recorded/);
+    const facts = await factsOf(filing);
+    expect(facts[ALEX_KEY]).toMatchObject({ owner: "spouse", employee: kimW2.employee });
+    expect(facts["identity.spouse.ssn"]).toBe("900-11-0002");
+    expect(line(await evaluate(filing), "1a")).toBe(70000);
+  });
+
+  it("one W-2 read as the taxpayer's by mistake, then as the spouse's: is asked about", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, { ...kimW2, owner: "taxpayer" });
+    await expect(call(filing, W2, kimW2)).rejects.toThrow(/Different: owner\..*corrects: "/s);
+    await call(filing, W2, { ...kimW2, corrects: ALEX_KEY });
     expect(line(await evaluate(filing), "1a")).toBe(70000);
   });
 
@@ -680,26 +731,20 @@ describe("two spouses' Forms W-2 from one employer", () => {
     const filing = await jointFiling();
     await call(filing, W2, { ...alexW2, ...noOwner, ...noEmployee });
     const kim = { ...kimW2, ...noEmployee };
-    await expect(call(filing, W2, kim)).rejects.toThrow(/a new employerSlug/);
-    await call(filing, W2, { ...kim, employerSlug: "lone-star-kim" });
+    await expect(call(filing, W2, kim)).rejects.toThrow(/anotherForm: true/);
+    await call(filing, W2, { ...kim, anotherForm: true });
     expect(line(await evaluate(filing), "1a")).toBe(150000);
   });
 
-  it("a correction under an id that holds no form names the forms on file", async () => {
+  it("a W-2c is asked about, and only the W-2 with its SSN can be the one it corrects", async () => {
     const filing = await jointFiling();
     await call(filing, W2, { ...alexW2, employerSlug: "job-1" });
-    const corrected = { ...alexW2, box1: 81000, corrects: true };
-    await expect(call(filing, W2, corrected)).rejects.toThrow(
-      /Nothing was recorded\. On file: employer\.job-1\. /,
+    const { factKey: corrects } = await call(filing, W2, kimW2);
+    const w2c = { ...kimW2, ...noOwner, box1: 71000, corrected: true };
+    await expect(call(filing, W2, w2c)).rejects.toThrow(
+      new RegExp(`On file:\\n- ${ALEX_KEY} [^\\n]*Different: box1\\.\\n[^-]`),
     );
-  });
-
-  it("a correction with no owner goes to the W-2 with its SSN", async () => {
-    const filing = await jointFiling();
-    await call(filing, W2, alexW2);
-    await call(filing, W2, kimW2);
-    const corrected = { ...kimW2, ...noOwner, box1: 71000, corrects: true };
-    expect((await call(filing, W2, corrected)).factKey).toBe(KIM_KEY);
+    await call(filing, W2, { ...w2c, corrects });
     expect(line(await evaluate(filing), "1a")).toBe(151000);
   });
 
@@ -721,15 +766,30 @@ describe("one form read under two ids", () => {
     boxes: { box1: 60000, box2a: 60000, box7: "7", box7IraSepSimple: false },
   });
 
-  it("counts once: the second reading is refused and names the first", async () => {
+  it("counts once, and says so with the id of the first", async () => {
     const filing = await jointFiling();
-    await call(filing, "ingest-1099-r", pension("1234-5678"));
-    for (const accountNumber of ["12345678", undefined]) {
-      await expect(call(filing, "ingest-1099-r", pension(accountNumber))).rejects.toThrow(
-        /already recorded under .*Nothing was recorded.*anotherForm: true/s,
-      );
-    }
+    const { note: _, ...first } = await call(filing, "ingest-1099-r", pension("1234-5678"));
+    const bank = { ...payer, name: "First River Bank NA", tin: "002223334" };
+    for (const again of [
+      pension("12345678"),
+      pension("XXXX-5678"),
+      pension(),
+      { ...pension(), payer: bank, planName: "IRA" },
+      { ...pension(), boxes: { ...pension().boxes, box4: 0 } },
+    ])
+      expect(await call(filing, "ingest-1099-r", again)).toEqual({
+        ...first,
+        note: expect.stringMatching(/^Already recorded under .*anotherForm: true/s),
+      });
     expect(line(await evaluate(filing), "5b")).toBe(60000);
+  });
+
+  it("counts twice when the account numbers differ", async () => {
+    const filing = await jointFiling();
+    await call(filing, "ingest-1099-r", pension("1111"));
+    await call(filing, "ingest-1099-r", pension("2222"));
+    await call(filing, "ingest-1099-r", pension("2222"));
+    expect(line(await evaluate(filing), "5b")).toBe(120000);
   });
 
   it("counts twice when the call says that it is another form", async () => {
@@ -740,12 +800,12 @@ describe("one form read under two ids", () => {
   });
 });
 
-it.each([undefined, true])("a Form 1098 after a stated 0 is the first form", async (corrects) => {
+it.each([undefined, true])("a Form 1098 after a stated 0 is the first form", async (corrected) => {
   const filing = await newFiling();
   await record(filing, "mortgage", { "mortgage.interest_form_1098": 0 });
   await sleep(2);
   expect(
-    (await call(filing, "ingest-1098", { lenderName: "River Mortgage", box1: 12000, corrects }))
+    (await call(filing, "ingest-1098", { lenderName: "River Mortgage", box1: 12000, corrected }))
       .note,
   ).toBeUndefined();
   expect((await factsOf(filing))["mortgage.interest_form_1098"]).toBe(12000);
@@ -754,25 +814,110 @@ it.each([undefined, true])("a Form 1098 after a stated 0 is the first form", asy
 describe("a form read again when its key holds other values", () => {
   const box1 = (amount: number) => ({ payer, box1: amount });
 
-  it("the second account's form, with no id this time: is named, and not added", async () => {
+  it("the second account's form, with no id this time: is asked about, and not added", async () => {
     const filing = await newFiling();
     await call(filing, "ingest-1099-int", box1(412));
     await call(filing, "ingest-1099-int", { ...box1(1188), accountSlug: "first-river-2" });
     const before = await rowsOf(filing);
     await expect(call(filing, "ingest-1099-int", box1(1188))).rejects.toThrow(
-      /already recorded under account\.first-river-2\.interest\. Nothing was recorded/,
+      /account\.first-river-2\.interest .*Different: nothing/,
     );
     expect(await rowsOf(filing)).toEqual(before);
   });
 
   it("the W-2 that a W-2c replaced: is left out, unless the correction was wrong", async () => {
     const filing = await jointFiling();
-    await call(filing, W2, alexW2);
-    await call(filing, W2, { ...alexW2, box1: 81000, corrects: true });
-    await expect(call(filing, W2, alexW2)).rejects.toThrow(/Leave this form out/);
+    const { factKey: corrects } = await call(filing, W2, alexW2);
+    await call(filing, W2, { ...alexW2, box1: 81000, corrects });
+    await expect(call(filing, W2, { ...alexW2, employerSlug: "job-1" })).rejects.toThrow(
+      /the original of a corrected one, leave it out/,
+    );
     expect(line(await evaluate(filing), "1a")).toBe(81000);
-    await call(filing, W2, { ...alexW2, corrects: true });
+    await call(filing, W2, { ...alexW2, corrects });
     expect(line(await evaluate(filing), "1a")).toBe(80000);
+  });
+});
+
+/* A shelf adds its papers in any order. */
+describe("a form and its CORRECTED one, both read", () => {
+  const boxes = { box1: 60000, box2a: 60000, box7: "7", box7IraSepSimple: false };
+  const pairs: Array<[string, Input, Input]> = [
+    ["ingest-1099-r", { payer, boxes }, { payer, boxes: { ...boxes, box1: 61000, box2a: 61000 } }],
+    ["ingest-1099-nec", { payer, box1: 20000 }, { payer, box1: 21000 }],
+    ["ingest-1099-g", { payer, box1: 9000 }, { payer, box1: 9500 }],
+    ["ingest-1099-k", { payer, box1a: 9000 }, { payer, box1a: 9500 }],
+    ["ingest-w2g", { payer, box1: 2000, box2: "3/14/25" }, { payer, box1: 2100, box2: "3/14/25" }],
+    ["ingest-1099-int", { payer, box1: 500 }, { payer, box1: 450, accountSlug: "river-2" }],
+  ];
+
+  it.each(pairs)("%s: count once in both orders", async (tool, original, changed) => {
+    const corrected = { ...changed, corrected: true };
+    const filing = await newFiling();
+    const { factKey } = await call(filing, tool, corrected);
+    await expect(call(filing, tool, original)).rejects.toThrow(/marked CORRECTED/);
+    expect(await keysOf(filing)).toEqual([factKey]);
+    const other = await newFiling();
+    const { factKey: corrects } = await call(other, tool, original);
+    await expect(call(other, tool, corrected)).rejects.toThrow(`corrects: "${corrects}"`);
+    await call(other, tool, { ...corrected, corrects });
+    expect(await keysOf(other)).toEqual([corrects]);
+  });
+
+  it("does not stop another kind or another company", async () => {
+    const filing = await newFiling();
+    const lake = { name: "Lake Bank", tin: "00-9998887" };
+    const corrected = { payer, corrected: true, accountSlug: "ex" };
+    await call(filing, "ingest-1099-int", { payer: lake, box1: 700 });
+    await call(filing, "ingest-1099-int", { ...corrected, box1: 90 });
+    await call(filing, "ingest-1099-div", { ...corrected, box1a: 900 });
+    await call(filing, "ingest-1099-misc", { ...corrected, box3: 40 });
+    expect(await keysOf(filing)).toHaveLength(4);
+  });
+});
+
+describe("two real forms from one company", () => {
+  const boxes = { box1: 5000, box2a: 5000, box7: "7", box7IraSepSimple: false };
+  const w2g = { payer, box1: 1250, box2: "03/14/2025" };
+  it.each<[string, string, Input, Input]>([
+    ["wins on two days", "ingest-w2g", w2g, { ...w2g, box2: "03/15/2025" }],
+    ["wins of two amounts", "ingest-w2g", w2g, { ...w2g, box1: 1300 }],
+    [
+      "SSA-1099s, one read with no owner",
+      "ingest-ssa-1099",
+      { box5: 24000 },
+      { owner: "spouse", box5: 18000 },
+    ],
+    [
+      "1099-Rs with two codes",
+      "ingest-1099-r",
+      { payer, boxes },
+      { payer, boxes: { ...boxes, box7: "1" } },
+    ],
+    [
+      "accounts with a slug each",
+      "ingest-1099-int",
+      { payer, box1: 40, accountSlug: "a" },
+      { payer, box1: 50, accountSlug: "b" },
+    ],
+    [
+      "accounts with a number each",
+      "ingest-1099-int",
+      { payer, box1: 40, accountNumber: "111" },
+      { payer, box1: 40, accountNumber: "222" },
+    ],
+    [
+      "the spouses' equal SSA-1099s",
+      "ingest-ssa-1099",
+      { owner: "taxpayer", box5: 24000 },
+      { owner: "spouse", box5: 24000 },
+    ],
+  ])("%s: count with no question, and once each when read again", async (_, tool, one, two) => {
+    const filing = await newFiling();
+    for (const form of [one, two]) expect((await call(filing, tool, form)).note).toBeUndefined();
+    const before = await factsOf(filing);
+    expect(Object.keys(before)).toHaveLength(2);
+    for (const form of [one, two]) await call(filing, tool, form);
+    expect(await factsOf(filing)).toEqual(before);
   });
 });
 
@@ -782,10 +927,14 @@ describe("a correction with the same numbers as another form on file", () => {
     const boxes = (amount: number) => ({ ...k1, boxes: [{ box: "4", amount }] });
     const river2 = { entityId: "river-bakery-2" };
     await call(filing, "ingest-schedule-k1", boxes(30000));
-    await call(filing, "ingest-schedule-k1", { ...boxes(31000), ...river2, anotherForm: true });
+    const second = await call(filing, "ingest-schedule-k1", {
+      ...boxes(31000),
+      ...river2,
+      anotherForm: true,
+    });
     const amended = { ...boxes(30000), ...river2 };
-    await expect(call(filing, "ingest-schedule-k1", amended)).rejects.toThrow(/corrects: true/);
-    await call(filing, "ingest-schedule-k1", { ...amended, corrects: true });
+    await expect(call(filing, "ingest-schedule-k1", amended)).rejects.toThrow(/corrects: "/);
+    await call(filing, "ingest-schedule-k1", { ...amended, corrects: second.factKey });
     expect((await keysOf(filing)).filter(isK1FactKey)).toHaveLength(2);
   });
 
@@ -793,10 +942,10 @@ describe("a correction with the same numbers as another form on file", () => {
     const filing = await jointFiling();
     const ssa = (owner: string, box5: number) => ({ owner, box5 });
     await call(filing, "ingest-ssa-1099", ssa("taxpayer", 20000));
-    await call(filing, "ingest-ssa-1099", ssa("spouse", 21000));
+    const { factKey: corrects } = await call(filing, "ingest-ssa-1099", ssa("spouse", 21000));
     const corrected = ssa("spouse", 20000);
-    await expect(call(filing, "ingest-ssa-1099", corrected)).rejects.toThrow(/corrects: true/);
-    await call(filing, "ingest-ssa-1099", { ...corrected, corrects: true });
+    await expect(call(filing, "ingest-ssa-1099", corrected)).rejects.toThrow(/corrects: "/);
+    await call(filing, "ingest-ssa-1099", { ...corrected, corrects });
     expect(line(await evaluate(filing), "6a")).toBe(40000);
   });
 });
@@ -834,10 +983,10 @@ describe("one Form 1099-R read before Cade knew whose it was", () => {
   it("counts once when it is read again as the spouse's with a box added", async () => {
     const filing = await jointFiling();
     const boxes = { box1: 5000, box2a: 5000, box7: "7", box7IraSepSimple: false };
-    await call(filing, "ingest-1099-r", { payer, boxes });
+    const { factKey: corrects } = await call(filing, "ingest-1099-r", { payer, boxes });
     const again = { payer, owner: "spouse", boxes: { ...boxes, box4: 500 } };
-    await expect(call(filing, "ingest-1099-r", again)).rejects.toThrow(/Different: owner, box4/);
-    await call(filing, "ingest-1099-r", { ...again, corrects: true });
+    await expect(call(filing, "ingest-1099-r", again)).rejects.toThrow(/Different: box4/);
+    await call(filing, "ingest-1099-r", { ...again, corrects });
     expect(line(await evaluate(filing), "5b")).toBe(5000);
   });
 });
@@ -883,10 +1032,10 @@ describe("two forms sent in one step", () => {
     const filing = await newFiling();
     await record(filing, "dependents", { "dependent.lucia": {} });
     await Promise.all(
-      ["North Bank", "South Bank", "East Bank"].map((name) =>
+      ["North Bank", "South Bank", "East Bank"].map((name, index) =>
         callNow(filing, "ingest-1099-int", {
           ...two,
-          payer: { ...payer, name },
+          payer: { name, tin: `00-000000${index}` },
           dependentSlug: "lucia",
         }),
       ),
@@ -907,11 +1056,12 @@ describe("a child's second form from one bank", () => {
     await record(filing, "dependents", { "dependent.lucia": {} });
     await call(filing, "ingest-1099-int", child);
     const second = { ...child, box1: 400 };
-    await expect(call(filing, "ingest-1099-int", second)).rejects.toThrow(/accountSlug/);
+    await expect(call(filing, "ingest-1099-int", second)).rejects.toThrow(/anotherForm/);
     expect(await total(filing)).toEqual({ taxableInterest: 1000 });
     await call(filing, "ingest-1099-int", { ...second, accountSlug: "river-2" });
     expect(await total(filing)).toEqual({ taxableInterest: 1400 });
-    await call(filing, "ingest-1099-int", { ...child, box1: 1100, corrects: true });
+    const corrects = "dependent.lucia.form_1099_int.first-river-bank";
+    await call(filing, "ingest-1099-int", { ...child, box1: 1100, corrects });
     expect(await total(filing)).toEqual({ taxableInterest: 1500 });
   });
 });

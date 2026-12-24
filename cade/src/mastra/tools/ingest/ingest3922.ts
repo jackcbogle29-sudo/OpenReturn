@@ -1,6 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import {
   getEsppPurchases,
+  isEsppPurchaseFact,
   makeEsppPurchaseFactKey,
   makeEsppSalesFactKey,
   type EsppPurchase,
@@ -13,7 +14,9 @@ import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { keyDateOf } from "./ingest3921";
 import { slugify } from "./ingestShared";
-import { correctsField, noteField, recordDocument } from "./recordDocument";
+import { correctsField, noteField, recordDocument, withoutAnswers } from "./recordDocument";
+
+const CATEGORY = "other";
 
 /* The engine counts holding periods from these dates, so another shape is refused. */
 const formDate = z
@@ -49,7 +52,7 @@ function refuseImpossiblePrice({
 
 /* Every Form 3922 of the return; one taken back (null) is none. */
 async function formsOnFile(scope: Scope, taxYear: number): Promise<EsppPurchase[]> {
-  const rows = await listFacts(scope, { taxYear, category: "other", limit: null });
+  const rows = await listFacts(scope, { taxYear, category: CATEGORY, limit: null });
   return getEsppPurchases(newestFacts(rows));
 }
 
@@ -99,6 +102,9 @@ export const form3922Input = z.object({
       "Exercise price per share determined as if the option was exercised on the box 1 date. Omit when blank; never pass 0 for a blank.",
     ),
   ...correctsField,
+  corrects: correctsField.corrects.describe(
+    "Only when this form corrects a recorded one, or is the other part of one purchase that was moved in two parts (then box 6 is both parts added): the fact key of that one, as its call returned it. This form then replaces it.",
+  ),
   sourceNote: z.string().default("Form 3922 ingested via structured payload"),
 });
 
@@ -119,7 +125,7 @@ export const ingest3922 = createTool({
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, employer, employerSlug, corrects, anotherForm, sourceNote, ...boxes } = input;
+    const { year, employer, employerSlug, sourceNote, ...boxes } = withoutAnswers(input);
     refuseImpossiblePrice(boxes);
     const value: EsppPurchaseFactValue = {
       employerName: employer.name,
@@ -127,16 +133,16 @@ export const ingest3922 = createTool({
       ...boxes,
     };
     const slug = slugify(employerSlug || employer.name) || "employer";
-    const factKey = makeEsppPurchaseFactKey(slug, keyDateOf(boxes.box2), keyDateOf(boxes.box1));
-    const { note } = await recordDocument(
+    const keyOf = (id: string) =>
+      makeEsppPurchaseFactKey(id, keyDateOf(boxes.box2), keyDateOf(boxes.box1));
+    const { factKey, note } = await recordDocument(
       { scope, userId, filingId, year, sourceNote },
+      input,
       {
         name: `Form 3922 from ${employer.name}`,
-        facts: [{ category: "other", key: factKey, value }],
-        ifAnother:
-          "the other spouse's needs an employerSlug of its own, and one purchase moved in two parts needs one call with box 6 of both added and corrects: true",
-        corrects,
-        anotherForm,
+        facts: [{ category: CATEGORY, key: keyOf(slug), value }],
+        keyOf,
+        isForm: (key) => isEsppPurchaseFact({ key, category: CATEGORY }),
       },
     );
     return {

@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isSavingsBondCashedFactKey,
   makeSavingsBondCashedFactKey,
   type SavingsBondCashedFactValue,
 } from "@openreturn/engine/facts";
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { slugify, type IngestCtx } from "./ingestShared";
-import { correctsField, formIdField, noteField, recordDocument } from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 export const SavingsBondRowSchema = z.object({
   serialNumber: z
@@ -42,7 +43,6 @@ export type SavingsBondRow = z.infer<typeof SavingsBondRowSchema>;
 export const SavingsBondRecordSchema = z.object({
   year: z.number().int(),
   bonds: z.array(SavingsBondRowSchema).describe("Every bond on the record, one entry per row"),
-  ...formIdField,
   ...correctsField,
   sourceNote: z.string().default("Savings bond record ingested via structured payload"),
 });
@@ -96,19 +96,15 @@ function bondValueOf(row: SavingsBondRow): SavingsBondCashedFactValue {
   });
 }
 
-/*
- * One fact per bond, keyed by the bond's kind and issue year ("paper-ee-2004").
- * A second record's bonds start with its formId.
- */
+/* One fact per bond, keyed by the bond's kind and issue year ("paper-ee-2004"). */
 export function savingsBondFactsOf(
   rows: SavingsBondRow[],
-  formId?: string,
 ): { key: string; value: SavingsBondCashedFactValue }[] {
   const slugs: string[] = [];
   return rows.map((row) => {
     const value = bondValueOf(row);
     const issueYear = value.issueDate.split("-")[0];
-    const base = slugify([formId, kindSlugOf(row), issueYear].join("-"));
+    const base = slugify(`${kindSlugOf(row)}-${issueYear}`);
     const slug = uniqueSlug(base, new Set(slugs));
     slugs.push(slug);
     return { key: makeSavingsBondCashedFactKey(slug), value };
@@ -132,18 +128,17 @@ export const ingestSavingsBondRecord = createTool({
       year: input.year,
       sourceNote: input.sourceNote,
     };
-    const facts = savingsBondFactsOf(input.bonds, input.formId).map((fact, index) => ({
+    const facts = savingsBondFactsOf(input.bonds).map((fact, index) => ({
       ...fact,
       category: "education",
       sourceNote: `${input.sourceNote} (savings bond record, row ${index + 1})`,
     }));
-    const { note } = await recordDocument(ctx, {
+    const { factKeys, note } = await recordDocument(ctx, input, {
       name: "Savings bond record",
       facts,
-      ifAnother: "call again with a new formId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf: makeSavingsBondCashedFactKey,
+      isForm: isSavingsBondCashedFactKey,
     });
-    return { factKeys: facts.map((fact) => fact.key), note };
+    return { factKeys, note };
   },
 });

@@ -70,11 +70,9 @@ describe("form1099SFact", () => {
     expect(form1099SFact({ ...LAKESHORE, ...boxes }).value).toMatchObject(boxes);
   });
 
-  it("keeps the two forms of a couple apart", () => {
-    const hers = form1099SFact({ ...LAKESHORE, transferor: "taxpayer" });
-    const theirs = form1099SFact({ ...LAKESHORE, transferor: "spouse" });
-    expect(hers.key).toBe(form1099SFact(LAKESHORE).key);
-    expect(theirs.key).toBe(`${hers.key}-spouse`);
+  it("keeps whose form it is, when each spouse has one", () => {
+    const { value } = form1099SFact({ ...LAKESHORE, transferor: "spouse" });
+    expect(value.owner).toBe("spouse");
   });
 
   it("keys a form that prints no address by its date", () => {
@@ -132,70 +130,81 @@ describe("ingest-1099-s with a form on file", () => {
   const written = (from = 1) => store.slice(from).map(({ key, value }) => ({ key, value }));
   beforeEach(() => onFile(first));
 
-  it("counts the same form once, and names the way for a couple's other form", async () => {
-    const again = await ingest(LAKESHORE);
+  it("counts the same form once, and names the way for another one", async () => {
+    const again = await ingest({ ...LAKESHORE, box3: "4417 FREMONT AVE N, SEATTLE WA 98103" });
     expect(again).toMatchObject({ factKey: KEY, saleId: saleIdOfForm(KEY), salesTakenBack: [] });
-    expect(again.note).toMatch(/^Already recorded.*transferor "spouse"/);
+    expect(again.note).toMatch(/^Already recorded.*anotherForm: true/);
     expect(written()).toEqual([{ key: KEY, value: first.value }]);
   });
 
   it("never takes the place of a form in silence", async () => {
     await expect(ingest({ ...LAKESHORE, box2: 600_000 })).rejects.toThrow(
-      /Different: box2\. Nothing was recorded.*corrects: true.*transferor "spouse".*formId/,
+      `Different: box2.\nIf this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${KEY}". If it is another form, call again with anotherForm: true.`,
     );
-    await expect(ingest({ ...LAKESHORE, factKey: KEY })).rejects.toThrow(/pass corrects: true too/);
     expect(written()).toEqual([]);
   });
 
-  it("records the other spouse's form and the form of another property on their own keys", async () => {
-    for (const more of [{ transferor: "spouse" as const }, { formId: "Escrow 77-B" }]) {
-      onFile(first);
-      const form = { ...LAKESHORE, ...more };
-      await expect(ingest(form)).rejects.toThrow(/already recorded under .*anotherForm: true/);
-      const { factKey } = await ingest({ ...form, anotherForm: true });
-      expect(factKey).not.toBe(KEY);
-      expect(written().map((each) => each.key)).toEqual([factKey]);
-    }
+  it("records both spouses' equal forms with no question", async () => {
+    onFile(recorded({ ...LAKESHORE, transferor: "taxpayer" }));
+    const { factKey, note } = await ingest({ ...LAKESHORE, transferor: "spouse" });
+    expect(note).toBeUndefined();
+    expect(factKey).toBe(`${KEY}-2`);
+    expect(written()).toMatchObject([{ key: factKey, value: { owner: "spouse" } }]);
   });
 
-  it("replaces a form with its corrected copy, on the same key or another", async () => {
-    const amount = { ...LAKESHORE, box2: 600_000, corrects: true };
-    expect((await ingest(amount)).note).toMatch(/^Replaced the form/);
+  it("records the form of another property that prints no other address on its own key", async () => {
+    const other = { ...LAKESHORE, box2: 90_000, anotherForm: true };
+    const { factKey } = await ingest(other);
+    expect(factKey).toBe(`${KEY}-2`);
+    expect(written().map((each) => each.key)).toEqual([factKey]);
+    /* Its sale has an id of its own too. */
+    expect(saleIdOfForm(factKey)).not.toBe(saleIdOfForm(KEY));
+  });
+
+  it("replaces a form with its corrected copy, under the key that its sale names", async () => {
+    const address = { ...LAKESHORE, box2: 600_000, box3: "4419 Fremont Ave N", corrects: KEY };
+    expect(await ingest(address)).toMatchObject({
+      factKey: KEY,
+      note: expect.stringMatching(/^Replaced the form recorded under .*Different: .*box2, box3/),
+    });
     expect(written()).toMatchObject([{ key: KEY, value: { box2: 600_000 } }]);
 
-    const address = { ...amount, box3: "4419 Fremont Ave N", factKey: KEY };
-    const { key: NEW_KEY } = form1099SFact(address);
-    const moved = { key: KEY, value: { replacedBy: NEW_KEY } };
-    onFile(first);
-    expect((await ingest(address)).note).toContain(`takes the place of ${KEY}`);
-    expect(written()).toMatchObject([{ key: NEW_KEY, value: { box2: 600_000 } }, moved]);
-    // The copy was already recorded as one more form.
-    onFile(first, recorded(address));
+    // The copy was already recorded as one more form, and a sale on it.
+    const copy = recorded(address);
+    const sale = row("capital_gains", makeRealEstateSaleFactKey("lot-10"), {
+      form1099SKey: copy.key,
+    });
+    onFile(first, copy, sale);
+    expect((await ingest(address)).salesTakenBack).toEqual(["lot-10"]);
+    const gone = { value: { replacedBy: "nothing" } };
+    expect(written(3)).toMatchObject([
+      { key: KEY, value: { box2: 600_000 } },
+      { key: sale.key, ...gone },
+      { key: copy.key, ...gone },
+    ]);
+    // The other spouse's form with the same boxes is no copy.
+    onFile(first, recorded({ ...address, transferor: "spouse" }));
     await ingest(address);
-    expect(written(2)).toMatchObject([{ key: NEW_KEY }, moved]);
-    onFile(first, recorded(address));
-    await expect(ingest({ ...address, box2: 1 })).rejects.toThrow(/holds another form/);
+    expect(written(2)).toMatchObject([{ key: KEY }]);
 
-    // With none on file the corrected form is the first one; else the refusal says what to pass.
-    onFile();
-    await ingest(amount);
-    expect(written(0)).toMatchObject([{ key: KEY, value: { box2: 600_000 } }]);
     onFile(recorded({ ...LAKESHORE, box3: "Lot 4" }));
-    await expect(ingest(amount)).rejects.toThrow(/No Form 1099-S is recorded/);
+    await expect(ingest(address)).rejects.toThrow(/corrects takes the key of a recorded form/);
   });
 
-  it("knows a form that was taken back, and records it again as a correction", async () => {
+  it("knows a form that was taken back, and puts it back only when the call says so", async () => {
     const reason = { ...row("other", KEY, { replacedBy: "nothing" }), sourceNote: "An LLC's" };
     onFile(first, reason);
-    await expect(ingest(LAKESHORE)).rejects.toThrow(/taken back \(An LLC's\).*corrects: true/);
-    await ingest({ ...LAKESHORE, corrects: true });
+    await expect(ingest(LAKESHORE)).rejects.toThrow(
+      /taken off the return \(An LLC's\)\. Nothing was recorded\..*anotherForm: true/,
+    );
+    await ingest({ ...LAKESHORE, anotherForm: true });
     expect(written(2)).toMatchObject([{ key: KEY, value: { box2: LAKESHORE.box2 } }]);
   });
 
   it("takes back every sale recorded on the first copy: a rental's holds its price", async () => {
     const saleKeys = ["lake-house", "lot-10"].map(makeRealEstateSaleFactKey);
     const sales = saleKeys.map((key) => row("capital_gains", key, { form1099SKey: KEY }));
-    const corrected = { ...LAKESHORE, corrects: true };
+    const corrected = { ...LAKESHORE, corrects: KEY };
     onFile(first, ...sales);
     const copy = await ingest({ ...corrected, box2: 600_000 });
     expect(copy.salesTakenBack).toEqual(expect.arrayContaining(["lake-house", "lot-10"]));
@@ -205,7 +214,7 @@ describe("ingest-1099-s with a form on file", () => {
     // A closing in another year: the first copy and its sales come off this return by hand.
     onFile(first, ...sales);
     const lastYear = { ...LAKESHORE, box1: "2024-12-31" };
-    await expect(ingest({ ...lastYear, corrects: true, factKey: KEY })).rejects.toThrow(
+    await expect(ingest({ ...lastYear, corrects: KEY })).rejects.toThrow(
       `then ${KEY} with take-back-real-estate-sale. Nothing was recorded.`,
     );
     await expect(ingest(lastYear)).rejects.toThrow(

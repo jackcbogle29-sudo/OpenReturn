@@ -50,12 +50,10 @@ export const ingest1098 = createTool({
       year: input.year,
       sourceNote: `${input.sourceNote} (Form 1098 from ${input.lenderName})`,
     };
-    const { note } = await recordDocument(ctx, {
+    const { note } = await recordDocument(ctx, input, {
       name: `Form 1098 from ${input.lenderName}`,
       facts: form1098Facts(input),
-      ifAnother: "do not record it: tell the user that a second Form 1098 is not supported yet",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      onlyOne: "The return holds one Form 1098: a second one is not supported yet.",
     });
     return { factKey: MORTGAGE_KEYS.interestForm1098, note };
   },

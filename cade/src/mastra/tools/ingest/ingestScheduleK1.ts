@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import { k1ItemsOf, sum } from "@openreturn/engine";
 import {
   caScheduleCaAdditionKey,
+  isK1FactKey,
   K1_CATEGORY,
   k1EntityIdOf,
   makeK1HoldingFactKey,
@@ -9,11 +10,13 @@ import {
   type K1Box,
   type K1FactValue,
   type K1Form,
+  type K1HoldingFactValue,
   type K1ScheduleK3,
   type Section199AStatement,
+  type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { listFacts, newestFacts, recordPlannedFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { added } from "../core/amounts";
 import { k1ProgressFields, k1ProgressOf } from "../core/k1Questions";
@@ -25,7 +28,7 @@ import {
   type Section199AInput,
 } from "./ingestScheduleK1Schema";
 import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
-import { answersTakenBack, askAgainField, recordDocument } from "./recordDocument";
+import { answersTakenBack, askAgainField, noteField, recordDocument } from "./recordDocument";
 import { K1_KEY_OF_FORM } from "./recordedK1";
 
 const BOX_WORD = "box";
@@ -163,6 +166,7 @@ interface NewK1 {
 }
 
 interface Recorded {
+  key: string;
   note?: string;
   askAgain?: string[];
 }
@@ -191,17 +195,46 @@ const answersAbout = ({ key, value }: FactInput, before: unknown): string[] =>
     ? []
     : [caScheduleCaAdditionKey("2b")];
 
+const OWNERS = { taxpayer: "the taxpayer's", spouse: "the spouse's" };
+
+/* Whose K-1 a key is, when its holding says so. No K-1 prints it: Part II has a name. */
+const whoseIn = (rows: ReadonlyArray<TaxFactRow>) => (key: string) => {
+  const holding = rows.find((row) => row.key === makeK1HoldingFactKey(k1EntityIdOf(key) ?? ""));
+  const { owner } = (holding?.value ?? {}) as K1HoldingFactValue;
+  return owner && OWNERS[owner];
+};
+
+const digitsOf = (ein: string) => ein.replace(/\D/g, "");
+
+/*
+ * Without an entityId, onlyChanges is about the entity's one K-1. With two, both
+ * spouses' for example, the name alone would change the first one.
+ */
+function throwIfTwoFit({ value }: NewK1, facts: ReadonlyArray<TaxFactRow>): void {
+  const ein = digitsOf(value.entityEin);
+  const whose = whoseIn(facts);
+  const same = readK1Facts(facts).k1s.filter((k1) => ein && digitsOf(k1.value.entityEin) === ein);
+  if (same.length < 2) return;
+  const list = same.map(({ key }) =>
+    [`entityId '${k1EntityIdOf(key)}'`, whose(key)].filter(Boolean).join(", "),
+  );
+  throw notRecorded(
+    `onlyChanges: ${same.length} K-1s from ${value.entityName} are recorded (${list.join("; ")}). Pass the entityId of the one that changes. If you cannot tell, ask the user.`,
+  );
+}
+
 /* onlyChanges: the recorded K-1 with this call's parts on top. */
-async function recordChanges(ctx: IngestCtx, k1: NewK1): Promise<Recorded> {
+async function recordChanges(ctx: IngestCtx, k1: NewK1, isNamed: boolean): Promise<Recorded> {
   const { entityId, key, value } = k1;
   if (value.amendedK1 === true) {
     throw notRecorded(
-      "onlyChanges: an amended K-1 is a whole new K-1, and a box it no longer has must go. Call again with the whole K-1, the same entityId and corrects: true, without onlyChanges. To add a statement to an amended K-1 that is recorded already, leave amendedK1 out.",
+      "onlyChanges: an amended K-1 is a whole new K-1, and a box it no longer has must go. Call again with the whole K-1 and corrects: the recorded one's fact key, without onlyChanges. To add a statement to an amended K-1 that is recorded already, leave amendedK1 out.",
     );
   }
   const { askAgain } = await recordPlannedFacts(ctx.scope, async () => {
-    const rows = await listFactsByKeys(ctx.scope, ctx.year, [key]);
-    const [recorded] = readK1Facts(rows).k1s;
+    const facts = newestFacts(await listFacts(ctx.scope, { taxYear: ctx.year, limit: null }));
+    if (!isNamed) throwIfTwoFit(k1, facts);
+    const recorded = readK1Facts(facts).k1s.find((each) => each.key === key);
     if (recorded === undefined) {
       throw notRecorded(
         `onlyChanges: no Form ${value.form} K-1 is recorded under the entityId '${entityId}'. Pass its form and entityId, or the whole K-1 without onlyChanges.`,
@@ -209,83 +242,47 @@ async function recordChanges(ctx: IngestCtx, k1: NewK1): Promise<Recorded> {
     }
     const changed = { category: K1_CATEGORY, key, value: withChanges(recorded.value, value) };
     const document = { name: documentName(k1), answersAbout };
-    const takenBack = await answersTakenBack(ctx, document, [changed], rows);
+    const takenBack = await answersTakenBack(ctx, document, [changed]);
     return {
       facts: [changed, ...takenBack].map((fact) => factRow(ctx, fact)),
       askAgain: takenBack.map((fact) => fact.key),
     };
   });
-  return askAgain.length > 0 ? { askAgain } : {};
-}
-
-/* After "If it is another form, ": both spouses can have a K-1 from one entity, or one owner two interests. */
-const IF_ANOTHER =
-  "the other spouse's K-1 from this entity or the K-1 of a second interest or account, call again with anotherForm: true and a new entityId, and use that entityId for record-k1-holding too";
-
-const digitsOf = (ein: string) => ein.replace(/\D/g, "");
-
-/*
- * Another recorded K-1 with this EIN. The entity's name is printed in many ways,
- * so the same K-1, amended, can come under a second id and count twice; and both
- * spouses can have a K-1 from one entity. Code cannot tell which it is.
- */
-async function throwIfEntityIsRecorded(ctx: IngestCtx, { key, value }: NewK1): Promise<void> {
-  const ein = digitsOf(value.entityEin);
-  if (ein === "") return;
-  const rows = await listFacts(ctx.scope, {
-    taxYear: ctx.year,
-    category: K1_CATEGORY,
-    limit: null,
-  });
-  const { k1s } = readK1Facts(rows);
-  if (k1s.some((k1) => k1.key === key)) return;
-  const same = k1s.find((k1) => digitsOf(k1.value.entityEin) === ein);
-  if (same === undefined) return;
-  throw notRecorded(
-    `A Form ${same.value.form} K-1 from ${same.value.entityName}, with the same EIN, is already recorded under ${same.key}. If this is that K-1 again, or its corrected or amended copy, call again with entityId '${k1EntityIdOf(same.key)}' and corrects: true. If it is another form, ${IF_ANOTHER}. If you cannot tell, ask the user.`,
-  );
-}
-
-/* The K-1 recorded under this id as another form's, when a correction says that the form was wrong. */
-async function wrongFormOf(ctx: IngestCtx, { entityId, key }: NewK1): Promise<FactInput[]> {
-  const keys = Object.values(K1_KEY_OF_FORM).map((keyOf) => keyOf(entityId));
-  const { k1s } = readK1Facts(await listFactsByKeys(ctx.scope, ctx.year, keys));
-  if (k1s.some((k1) => k1.key === key)) return [];
-  /* A fact has no delete: a null in another category takes its place. */
-  return k1s.map((k1) => ({ category: "other", key: k1.key, value: null }));
+  return { key, ...(askAgain.length > 0 && { askAgain }) };
 }
 
 /* A whole K-1: a new one, or with corrects the one that takes the recorded one's place. */
 async function recordK1(
   ctx: IngestCtx,
   k1: NewK1,
-  { corrects, anotherForm }: Pick<IngestScheduleK1Input, "corrects" | "anotherForm">,
+  input: Pick<IngestScheduleK1Input, "form" | "corrects" | "anotherForm">,
 ): Promise<Recorded> {
-  return recordDocument(ctx, {
+  const whose = whoseIn(await listFacts(ctx.scope, { taxYear: ctx.year, limit: null }));
+  const { factKey, note, askAgain } = await recordDocument(ctx, input, {
     name: documentName(k1),
-    facts: [
-      { category: K1_CATEGORY, key: k1.key, value: k1.value },
-      ...(corrects ? await wrongFormOf(ctx, k1) : []),
-    ],
-    ifAnother: IF_ANOTHER,
-    corrects,
-    anotherForm,
-    refuse: corrects || anotherForm ? undefined : () => throwIfEntityIsRecorded(ctx, k1),
+    facts: [{ category: K1_CATEGORY, key: k1.key, value: k1.value }],
+    keyOf: K1_KEY_OF_FORM[input.form],
+    isForm: isK1FactKey,
+    idOf: k1EntityIdOf,
+    isOneOfAKind: true,
+    whose,
     answersAbout,
   });
+  return { key: factKey, note, askAgain };
 }
 
 export const ingestScheduleK1 = createTool({
   id: "ingest-schedule-k1",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). To add a statement's amount or correct a box later, call again with onlyChanges true; for an amended K-1, the whole K-1 with corrects true. Writes one fact under category 'k1'. Returns the entityId for record-k1-holding, the questions this K-1 still needs (openQuestions) what the return cannot take (notHandled), and the lines of other forms it leaves blank (partsNotHandled).",
+    "Ingest one Schedule K-1: from an S corporation (Form 1120-S), a partnership (Form 1065), a foreign partnership (Form 8865) or an estate or trust (Form 1041). Call ONCE per K-1. Copy Part I, Part II and every Part III box as printed, one entry per box and code; never add, net or move amounts. Fill only the object for the K-1's form (sCorporation, partnership, foreignPartnership or trust). To add a statement's amount or correct a box later, call again with onlyChanges true; for an amended K-1, the whole K-1 with corrects: the fact key of the first one. Writes one fact under category 'k1'. Returns the entityId for record-k1-holding, the questions this K-1 still needs (openQuestions) what the return cannot take (notHandled), and the lines of other forms it leaves blank (partsNotHandled).",
   inputSchema: ingestScheduleK1Input,
   outputSchema: z.object({
     factKey: z.string(),
     entityId: z.string(),
     holdingKey: z.string(),
     askAgain: askAgainField,
+    ...noteField,
     ...k1ProgressFields,
   }),
   execute: async (input, context) => {
@@ -300,18 +297,18 @@ export const ingestScheduleK1 = createTool({
     const sourceNote =
       input.sourceNote ?? `Schedule K-1 (Form ${input.form}) from ${input.entityName}`;
     const ctx = { scope, userId, filingId, year: input.year, sourceNote };
-    const { note, askAgain } = input.onlyChanges
-      ? await recordChanges(ctx, k1)
+    const { key, note, askAgain } = input.onlyChanges
+      ? await recordChanges(ctx, k1, Boolean(input.entityId))
       : await recordK1(ctx, k1, input);
-    const { entityId, key } = k1;
+    const entityId = k1EntityIdOf(key) ?? k1.entityId;
     const progress = await k1ProgressOf(scope, { id: filingId, taxYear: input.year }, entityId);
     return {
       factKey: key,
       entityId,
       holdingKey: makeK1HoldingFactKey(entityId),
       askAgain,
+      note,
       ...progress,
-      note: [note, progress.note].filter((each) => each !== undefined).join(" ") || undefined,
     };
   },
 });

@@ -115,10 +115,49 @@ describe("two K-1s from one entity", () => {
 
   it("asks which it is when a new id comes with the EIN of a recorded K-1", async () => {
     await ingest(his);
-    await expect(ingest({ ...hers, entityId: "smithson-2" })).rejects.toThrow(
-      /same EIN, is already recorded under k1\.partnership\.smithson-family-partners-lp.*ask the user/s,
+    const other = { ...hers, entityId: "smithson-2", entityName: "Smithson Partners" };
+    await expect(ingest(other)).rejects.toThrow(
+      /already recorded.*k1\.partnership\.smithson-family-partners-lp .*ask the user/s,
     );
     expect(recordedK1s()).toEqual([HIS_KEY]);
+  });
+
+  it("names both with their owner when either could be the one that a third corrects", async () => {
+    await ingest(his);
+    const { factKey, entityId } = await ingest({ ...hers, anotherForm: true });
+    await answer({ entityId: "smithson-family-partners-lp", owner: "taxpayer" });
+    await answer({ entityId, owner: "spouse" });
+    const amendedHers = { ...hers, amendedK1: true, boxes: [{ box: "5", amount: 30000 }] };
+    const both = new RegExp(
+      `${HIS_KEY} \\(.*the taxpayer's\\).*${factKey} \\(.*the spouse's\\)`,
+      "s",
+    );
+    const names = [family.entityName, "SMITHSON FAMILY PARTNERS"];
+    for (const entityName of names) {
+      const error = await ingest({ ...amendedHers, entityName }).catch((each: Error) => each);
+      expect((error as Error).message.split("\n").sort().join("\n")).toMatch(both);
+    }
+    /* A box read wrong, with no word of whose K-1 it is on. */
+    const change = { ...hers, boxes: [{ box: "5", amount: 25000 }], onlyChanges: true };
+    await expect(ingest(change)).rejects.toThrow(
+      /2 K-1s .*'smithson-family-partners-lp(-2)?', the (taxpayer|spouse)'s; .*Pass the entityId/,
+    );
+    await ingest({ ...change, entityId });
+    await ingest({ ...amendedHers, corrects: factKey });
+    expect(await line("2b")).toBe(42000);
+  });
+
+  it("gives a second K-1 an id that no K-1 has, whatever form it is for", async () => {
+    await ingest(his);
+    const shares = {
+      ...family,
+      form: "1120-S",
+      sCorporation: { allocationPercent: 50 },
+      boxes: [{ box: "4", amount: 500 }],
+      anotherForm: true,
+    };
+    const { entityId } = await ingest(shares);
+    expect(entityId).toBe("smithson-family-partners-lp-2");
   });
 
   it("takes a K-1 with another EIN or none as another entity's", async () => {
@@ -133,8 +172,10 @@ describe("two K-1s from one entity", () => {
 describe("an amended K-1", () => {
   it("takes the place of the first one, whatever name it prints", async () => {
     await ingest(trust);
-    await expect(ingest(amended)).rejects.toThrow(/entityId 'ash-family-trust' and corrects: true/);
-    const { note } = await ingest({ ...amended, entityId: "ash-family-trust", corrects: true });
+    const corrects = "k1.trust.ash-family-trust";
+    await expect(ingest(amended)).rejects.toThrow(`corrects: "${corrects}"`);
+    const { note, entityId } = await ingest({ ...amended, corrects });
+    expect(entityId).toBe("ash-family-trust");
     expect(note).toMatch(/^Replaced the form/);
     await answer({ entityId: "ash-family-trust", owner: "taxpayer" });
     expect(await line("2b")).toBe(11000);
@@ -170,8 +211,8 @@ describe("a K-1 recorded for the wrong form", () => {
       sCorporation: { allocationPercent: 50 },
       boxes: [{ box: "4", amount: 12000 }],
     };
-    await expect(ingest(asShareholder)).rejects.toThrow(/A Form 1065 K-1.*corrects: true/s);
-    await ingest({ ...asShareholder, corrects: true });
+    await expect(ingest(asShareholder)).rejects.toThrow(`corrects: "${HIS_KEY}"`);
+    await ingest({ ...asShareholder, corrects: HIS_KEY });
     expect(recordedK1s()).toEqual(["k1.s_corporation.smithson-family-partners-lp"]);
     await answer({ entityId: "smithson-family-partners-lp", owner: "taxpayer" });
     expect(await line("2b")).toBe(12000);

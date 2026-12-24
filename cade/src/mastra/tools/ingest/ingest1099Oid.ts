@@ -26,8 +26,9 @@ import {
   correctsField,
   noteField,
   recordDocument,
-  type IngestedDocument,
+  type FormInput,
 } from "./recordDocument";
+import { cusipOf } from "./sameForm";
 
 const CATEGORY = "investment_income";
 /* As for the sales of a Form 1099-B: a longer list breaks the call's nesting on local models. */
@@ -82,19 +83,12 @@ function problemOf(bond: Bond, child: boolean): string | undefined {
     : undefined;
 }
 
-const OID_BOXES = ["box1", "box8", "box11"];
-
-/* A box with 0 is a blank one, but for the OID box of a bond with no OID: two readings of a form are then one value. */
-const withoutZeros = <Form extends OidFactValue>(form: Form): Form =>
-  Object.fromEntries(
-    Object.entries(form).filter(
-      ([box, value]) =>
-        !(box in BOXES) || value || (OID_BOXES.includes(box) && printedOid(form) === 0),
-    ),
-  ) as Form;
-
+/* A box with 0 is a blank one, but the box of a bond with no OID says whether its interest is taxed. */
 const sameBoxes = (form: OidFactValue, other: OidFactValue) =>
-  (Object.keys(BOXES) as Array<keyof OidBoxes>).every((box) => form[box] === other[box]);
+  oidKindOf(form) === oidKindOf(other) &&
+  (Object.keys(BOXES) as Array<keyof OidBoxes>).every(
+    (box) => (form[box] || undefined) === (other[box] || undefined),
+  );
 
 /* The user's bonds on file, or one child's (`isTheirs`), in every account: the latest reading of each. */
 async function bondsOnFile(
@@ -138,13 +132,10 @@ function refuseBadRows(bonds: Bond[], child: boolean): void {
   }
 }
 
-/* A CUSIP without the spaces or dashes some statements print. */
-const cusipOf = (form: OidFactValue) => slugify(form.cusip ?? "").replaceAll("-", "");
-
 /* One CUSIP and one amount: the same form read under two accounts, or two holdings of one bond. */
 const looksLike = (form: OidFactValue, other: OidFactValue) =>
-  cusipOf(form) !== "" &&
-  cusipOf(form) === cusipOf(other) &&
+  cusipOf({ ...form }) !== "" &&
+  cusipOf({ ...form }) === cusipOf({ ...other }) &&
   printedOid(form) === printedOid(other);
 
 /*
@@ -155,13 +146,14 @@ const looksLike = (form: OidFactValue, other: OidFactValue) =>
 function otherBondsOf(
   onFile: Map<string, OidFactValue>,
   accountKeyStart: string,
-  forms: { formKey: string; value: OidFactValue }[],
+  keys: string[],
+  forms: OidFactValue[],
 ) {
   return [...onFile]
-    .filter(([factKey]) => !forms.some(({ formKey }) => formKey === factKey))
+    .filter(([factKey]) => !keys.includes(factKey))
     .filter(
       ([factKey, form]) =>
-        factKey.startsWith(accountKeyStart) || forms.some(({ value }) => looksLike(value, form)),
+        factKey.startsWith(accountKeyStart) || forms.some((value) => looksLike(value, form)),
     )
     .filter(([, form]) => Object.values(form).some((box) => typeof box === "number" && box !== 0))
     .map(([factKey, form]) => ({
@@ -172,31 +164,45 @@ function otherBondsOf(
     }));
 }
 
-type BondForms = Omit<IngestedDocument, "facts"> & {
-  forms: { formKey: string; value: OidFactValue }[];
-};
+interface BondForms {
+  name: string;
+  /* Each bond's id: the account's slug and the bond's own. */
+  forms: { id: string; value: OidFactValue }[];
+  /* The account's slug in the ids. */
+  slug: string;
+}
 
-async function recordBonds(ctx: IngestCtx, { forms, ...document }: BondForms) {
-  const { note, askAgain } = await recordDocument(ctx, {
-    ...document,
-    facts: forms.map(({ formKey, value }) => ({ category: CATEGORY, key: formKey, value })),
+/* The bonds are forms of their own: some of a call can be on file already. */
+const eachIsAForm = true;
+
+async function recordBonds(ctx: IngestCtx, input: FormInput, { name, forms, slug }: BondForms) {
+  const keyOf = (id: string) => makeOidFactKey(slug, id);
+  const { factKeys, note, askAgain } = await recordDocument(ctx, input, {
+    name,
+    eachIsAForm,
+    facts: forms.map(({ id, value }) => ({ category: CATEGORY, key: keyOf(id), value })),
+    keyOf,
+    isForm: isOidFactKey,
     answersAbout: ({ value }, before) =>
       answersAbout(value as OidFactValue, before as OidFactValue | undefined),
   });
-  return { factKeys: forms.map(({ formKey }) => formKey), note, askAgain };
+  return { factKeys, bondKeys: factKeys, note, askAgain };
 }
 
 async function recordChildBonds(
   ctx: IngestCtx,
+  input: FormInput,
   dependentSlug: string,
-  { forms, ...document }: BondForms,
+  { name, forms, slug }: BondForms,
 ) {
-  const childForms = forms.map((form) => ({ ...form, form: "1099-OID" as const }));
-  const { factKey, ...child } = await recordChildForms(ctx, dependentSlug, {
-    ...document,
-    forms: childForms,
+  const { factKey, ids, ...child } = await recordChildForms(ctx, input, dependentSlug, {
+    name,
+    eachIsAForm,
+    form: "1099-OID",
+    forms: forms.map(({ id, value }) => ({ id: `${slug}--${id}`, value })),
   });
-  return { factKeys: [factKey], ...child };
+  const bondKeys = ids.map((id) => childFormFactKey(dependentSlug, "1099-OID", id));
+  return { factKeys: [factKey], bondKeys, ...child };
 }
 
 export const ingest1099Oid = createTool({
@@ -224,43 +230,36 @@ export const ingest1099Oid = createTool({
         }),
       )
       .describe(
-        "The account's bonds from earlier calls that this call did not name, and any bond of another account with the CUSIP and OID of one in this call: they still count. Take back one that is a bond of this call under another name or `accountSlug`, or is gone from a corrected form: pass it again with `corrects: true`, the `accountSlug` in its `factKey`, the same description and CUSIP, and 0 in its OID box.",
+        "The account's bonds from earlier calls that this call did not name, and any bond of another account with the CUSIP and OID of one in this call: they still count. Take back one that is a bond of this call under another name or `accountSlug`, or is gone from a corrected form: pass it again, alone, with `corrects`: its `factKey`, the same description and CUSIP, and 0 in its OID box.",
       ),
     askAgain: askAgainField,
     boxesNotOnChildFact: boxesNotOnChildFactField,
     ...noteField,
   }),
   execute: async (input, context) => {
-    const { dependentSlug, corrects, anotherForm } = input;
+    const { dependentSlug } = input;
     refuseBadRows(input.bonds, Boolean(dependentSlug));
     const { ctx, slug } = await statementContext(input, context, "1099-OID");
-    const keyStart = dependentSlug
-      ? childFormFactKey(dependentSlug, "1099-OID", `${slug}--`)
-      : makeOidFactKey(slug, "");
     const ids: string[] = [];
     for (const bond of input.bonds) {
-      ids.push(uniqueTradeId(slugify(bond.cusip || bond.description) || "bond", new Set(ids)));
+      ids.push(uniqueTradeId(cusipOf(bond) || slugify(bond.description) || "bond", new Set(ids)));
     }
     const forms = input.bonds.map(({ privateActivityOid, ...bond }, index) => ({
-      formKey: `${keyStart}${ids[index]!}`,
-      value: withoutZeros({
+      id: ids[index]!,
+      value: {
         payerName: input.payer.name,
         payerTin: input.payer.tin,
         ...bond,
         ...(dependentSlug && { privateActivityOid }),
-      }),
+      },
     }));
-    const document = {
-      name: `Form 1099-OID from ${input.payer.name}`,
-      eachIsAForm: true,
-      ifAnother:
-        "send every lot of that bond in one call, the recorded one first, or, for another account, call again with an accountSlug of its own",
-      corrects,
-      anotherForm,
-    };
-    const { factKeys, ...recorded } = dependentSlug
-      ? await recordChildBonds(ctx, dependentSlug, { ...document, forms })
-      : await recordBonds(ctx, { ...document, forms });
+    const document = { name: `Form 1099-OID from ${input.payer.name}`, forms, slug };
+    const { factKeys, bondKeys, ...recorded } = dependentSlug
+      ? await recordChildBonds(ctx, input, dependentSlug, document)
+      : await recordBonds(ctx, input, document);
+    const keyStart = dependentSlug
+      ? childFormFactKey(dependentSlug, "1099-OID", `${slug}--`)
+      : makeOidFactKey(slug, "");
     const childKeyStart = dependentSlug && childFormFactKey(dependentSlug, "1099-OID", "");
     const onFile = await bondsOnFile(ctx, (key) =>
       childKeyStart ? key.startsWith(childKeyStart) : isOidFactKey(key),
@@ -268,7 +267,12 @@ export const ingest1099Oid = createTool({
     return {
       accountSlug: slug,
       factKeys,
-      otherBonds: otherBondsOf(onFile, keyStart, forms),
+      otherBonds: otherBondsOf(
+        onFile,
+        keyStart,
+        bondKeys,
+        forms.map(({ value }) => value),
+      ),
       ...recorded,
     };
   },

@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isDependentCareProviderFactKey,
   makeDependentCareProviderFactKey,
   type DependentCareProviderFactValue,
 } from "@openreturn/engine/facts";
@@ -104,13 +105,12 @@ export const ingestCareProviderStatement = createTool({
       year: input.year,
       sourceNote: input.sourceNote,
     };
-    const { factKey, value } = careProviderFact(input);
-    const { note } = await recordDocument(ctx, {
+    const { factKey: givenKey, value } = careProviderFact(input);
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Care provider statement from ${input.name}`,
-      facts: [{ category: "dependents", key: factKey, value }],
-      ifAnother: "call again with a new providerSlug",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "dependents", key: givenKey, value }],
+      keyOf: makeDependentCareProviderFactKey,
+      isForm: isDependentCareProviderFactKey,
     });
     return { factKey, note };
   },

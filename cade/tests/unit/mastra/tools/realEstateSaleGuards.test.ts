@@ -83,7 +83,7 @@ const RENTAL_AT_A_LOSS = {
 };
 
 describe("the forms and the price", () => {
-  const both = [form(), form(SPOUSE_FORM_KEY)];
+  const both = [form(), form(SPOUSE_FORM_KEY, { owner: "spouse" })];
   const couple = { ...LAND, secondForm1099SKey: SPOUSE_FORM_KEY };
 
   it.each<[string, Partial<RealEstateSaleInput>, RegExp]>([
@@ -99,7 +99,9 @@ describe("the forms and the price", () => {
     const copyKey = makeForm1099SFactKey("juniper-title-company", "2025-05-14-88-alder-court");
     const forms = [form(), form(copyKey, { box2: 610_000 })];
     const sale = { ...LAND, secondForm1099SKey: copyKey };
-    expect(() => realEstateSaleRecord(sale, forms)).toThrow(/corrects: true and factKey/);
+    expect(() => realEstateSaleRecord(sale, forms)).toThrow(
+      `transferor "spouse" and corrects: "${copyKey}". It is a corrected copy or a second reading: ingest it again with corrects: "${FORM_KEY}"`,
+    );
   });
 
   it("takes the whole price that both spouses' forms show, or each one's half", () => {

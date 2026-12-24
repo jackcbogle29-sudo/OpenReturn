@@ -10,7 +10,7 @@ import {
   type RentalFactValue,
   type TaxFactRow,
 } from "@openreturn/engine/facts";
-import { isSpousesForm, refuse } from "./realEstateSaleIdentity";
+import { refuse } from "./realEstateSaleIdentity";
 import type { RealEstateSaleInput } from "./realEstateSaleSchema";
 
 /*
@@ -34,12 +34,6 @@ export function formsOf(
   if (secondForm1099SKey !== undefined && form1099SKey === undefined) {
     refuse("secondForm1099SKey goes with form1099SKey: pass the only form as form1099SKey.");
   }
-  /* Two copies of one form (the first reading and a corrected copy) would count the price twice. */
-  if (secondForm1099SKey !== undefined && ![form1099SKey, secondForm1099SKey].some(isSpousesForm)) {
-    refuse(
-      `Neither form was read as the spouse's. ${secondForm1099SKey} is the other spouse's form: ingest it again with transferor "spouse", corrects: true and that key as factKey. It is a corrected copy or a second reading: ingest it again with corrects: true and factKey ${form1099SKey}.`,
-    );
-  }
   const recorded = getForm1099SFacts(facts);
   const forms = [form1099SKey, secondForm1099SKey]
     .filter((key) => key !== undefined)
@@ -47,10 +41,16 @@ export function formsOf(
       (key) =>
         recorded.get(key) ?? refuse(`No Form 1099-S is recorded as ${key}: ingest it first.`),
     );
+  /* Two copies of one form (the first reading and a corrected copy) would count the price twice. */
+  if (forms.length > 1 && !forms.some(({ owner }) => owner === "spouse")) {
+    refuse(
+      `Neither form was read as the spouse's. ${secondForm1099SKey} is the other spouse's form: ingest it again with transferor "spouse" and corrects: "${secondForm1099SKey}". It is a corrected copy or a second reading: ingest it again with corrects: "${form1099SKey}".`,
+    );
+  }
   for (const { box1 } of forms) {
     if (box1 !== undefined && box1 !== dateSold) {
       refuse(
-        `The form's date of closing is ${box1}, not ${dateSold}: pass the form's date as dateSold. If the form was read wrong, ingest it again with corrects: true and its factKey; if it is printed wrong, the user asks the filer for a corrected form.`,
+        `The form's date of closing is ${box1}, not ${dateSold}: pass the form's date as dateSold. If the form was read wrong, ingest it again with its factKey in corrects; if it is printed wrong, the user asks the filer for a corrected form.`,
       );
     }
   }

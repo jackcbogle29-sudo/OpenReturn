@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isStudentLoanInterestFactKey,
   makeStudentLoanInterestFactKey,
   type StudentLoanInterestFactValue,
 } from "@openreturn/engine/facts";
@@ -7,22 +8,14 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { slugify, type IngestCtx } from "./ingestShared";
-import {
-  correctsField,
-  formIdField,
-  noteField,
-  ownerFirst,
-  ownersKeyOf,
-  recordDocument,
-  withFormId,
-} from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /*
  * One fact per form: the lender's name, then the borrower on a joint return, so
  * each spouse's 1098-E from one servicer is its own fact. A name with no letters
  * or digits falls back to "lender", so the key stays one the engine reads.
  */
-export const studentLoanSlug = (lenderName: string, owner: "taxpayer" | "spouse"): string => {
+export const studentLoanSlug = (lenderName: string, owner?: "taxpayer" | "spouse"): string => {
   const lender = slugify(lenderName) || "lender";
   return owner === "spouse" ? `${lender}-spouse` : lender;
 };
@@ -37,8 +30,8 @@ export const ingest1098E = createTool({
     lenderName: z.string().describe("Recipient/lender's name as printed"),
     owner: z
       .enum(["taxpayer", "spouse"])
-      .default("taxpayer")
-      .describe("Whose loan: the borrower named on the form"),
+      .optional()
+      .describe("Whose loan: the borrower named on the form. Pass it on a joint return."),
     box1: z.number().describe("Student loan interest received by lender"),
     box2: z
       .boolean()
@@ -46,7 +39,6 @@ export const ingest1098E = createTool({
       .describe(
         "Checked: box 1 does not include loan origination fees and/or capitalized interest for loans made before September 1, 2004",
       ),
-    ...formIdField,
     ...correctsField,
     sourceNote: z.string().default("Form 1098-E ingested via structured payload"),
   }),
@@ -65,15 +57,12 @@ export const ingest1098E = createTool({
       box1: input.box1,
       box2: input.box2,
     };
-    const keyOf = (id: string) => makeStudentLoanInterestFactKey(withFormId(id, input.formId));
-    const ids = ownerFirst(input.owner).map((owner) => studentLoanSlug(input.lenderName, owner));
-    const factKey = await ownersKeyOf(ctx, ids.map(keyOf), value);
-    const { note } = await recordDocument(ctx, {
+    const givenKey = makeStudentLoanInterestFactKey(studentLoanSlug(input.lenderName, input.owner));
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1098-E from ${input.lenderName}`,
-      facts: [{ category: "education", key: factKey, value }],
-      ifAnother: "set owner when it is the spouse's, or call again with a new formId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "education", key: givenKey, value }],
+      keyOf: makeStudentLoanInterestFactKey,
+      isForm: isStudentLoanInterestFactKey,
     });
     return { factKey, note };
   },

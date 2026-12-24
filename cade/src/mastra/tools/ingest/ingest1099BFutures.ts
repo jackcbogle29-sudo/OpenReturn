@@ -1,12 +1,13 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isSection1256StatementFactKey,
   makeSection1256StatementFactKey,
   type Section1256StatementFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { accountSlugFor, statementContext, statementFields } from "./ingestShared";
-import { correctsField, NEW_ACCOUNT_SLUG, noteField, recordDocument } from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /*
  * A 1099-B for regulated futures, foreign currency and section 1256 option
@@ -69,13 +70,12 @@ export const ingest1099BFutures = createTool({
   execute: async (input, context) => {
     const { ctx } = await statementContext(input, context, "1099-B");
     const fact = section1256StatementFact(input);
-    const { note } = await recordDocument(ctx, {
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1099-B (futures) from ${input.payer.name}`,
       facts: [fact],
-      ifAnother: NEW_ACCOUNT_SLUG,
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf: makeSection1256StatementFactKey,
+      isForm: isSection1256StatementFactKey,
     });
-    return { factKey: fact.key, note };
+    return { factKey, note };
   },
 });

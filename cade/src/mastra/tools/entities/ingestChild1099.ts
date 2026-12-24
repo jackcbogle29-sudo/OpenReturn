@@ -14,8 +14,13 @@ import { z } from "zod";
 import { listFacts, listFactsByKeys, newestFacts, recordPlannedFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { factRow, type IngestCtx } from "../ingest/ingestShared";
-import { recordDocument, type IngestedDocument } from "../ingest/recordDocument";
+import { factRow, type FactInput, type IngestCtx } from "../ingest/ingestShared";
+import {
+  idIn,
+  recordDocument,
+  type FormInput,
+  type IngestedDocument,
+} from "../ingest/recordDocument";
 
 /*
  * A child's Form 1099-INT, 1099-DIV or 1099-OID (Form 8814, FTB 3803). The
@@ -216,44 +221,71 @@ function takeBackCaliforniaAnswer(
     : { income: unanswered, askAgain: [CALIFORNIA_ANSWER] };
 }
 
-type ChildFormFact = { formKey: string } & ChildFormValue;
-
 /* The child's fact added up again, with these forms in place of what their keys held. */
-async function childIncomeWith(ctx: IngestCtx, dependentSlug: string, forms: ChildFormFact[]) {
+async function childIncomeWith(
+  ctx: IngestCtx,
+  dependentSlug: string,
+  form: ChildForm,
+  placed: FactInput[],
+) {
   const { rows, previous } = await childRows(ctx, dependentSlug);
-  const keys = new Set(forms.map(({ formKey }) => formKey));
+  const keys = new Set(placed.map(({ key }) => key));
   const others = rows
     .filter((row) => !keys.has(row.key))
     .flatMap((row) => {
-      const form = childFormOf(dependentSlug, row.key);
-      return form ? [{ form, value: row.value as ChildFormValue["value"] }] : [];
+      const each = childFormOf(dependentSlug, row.key);
+      return each ? [{ form: each, value: row.value as ChildFormValue["value"] }] : [];
     });
-  const taken = takeBackCaliforniaAnswer(previous, childIncomeOf(previous, [...others, ...forms]));
+  const given = placed.map(({ value }) => ({ form, value: value as ChildFormValue["value"] }));
+  const taken = takeBackCaliforniaAnswer(previous, childIncomeOf(previous, [...others, ...given]));
   if ((taken.income.usObligationInterest ?? 0) < 0) throw new Error(DEFLATION_OVER_INTEREST);
   return taken;
+}
+
+interface ChildForms extends Pick<IngestedDocument, "name" | "eachIsAForm"> {
+  form: ChildForm;
+  /* Each form's id, from the account's slug, and its boxes. */
+  forms: { id: string; value: ChildFormValue["value"] }[];
 }
 
 /* Records the forms as printed and the child's fact added up again, in one transaction. */
 export async function recordChildForms(
   ctx: IngestCtx,
+  input: FormInput,
   dependentSlug: string,
-  { forms, ...document }: Omit<IngestedDocument, "facts"> & { forms: ChildFormFact[] },
-): Promise<{ factKey: string; boxesNotOnChildFact: string[]; askAgain?: string[]; note?: string }> {
+  { form, forms, name, eachIsAForm }: ChildForms,
+): Promise<{
+  factKey: string;
+  /* The id of each form, as recorded. */
+  ids: string[];
+  boxesNotOnChildFact: string[];
+  askAgain?: string[];
+  note?: string;
+}> {
   await requireDependent(ctx, dependentSlug);
   const factKey = makeChildInvestmentIncomeFactKey(dependentSlug);
+  const keyOf = (id: string) => childFormFactKey(dependentSlug, form, id);
   let askAgain: string[] | undefined;
-  const { note } = await recordDocument(ctx, {
-    ...document,
-    name: `The child's ${document.name}`,
-    facts: forms.map(({ formKey, value }) => ({ category: CATEGORY, key: formKey, value })),
-    alongside: async () => {
-      const child = await childIncomeWith(ctx, dependentSlug, forms);
+  const { factKeys, note } = await recordDocument(ctx, input, {
+    name: `The child's ${name}`,
+    facts: forms.map(({ id, value }) => ({ category: CATEGORY, key: keyOf(id), value })),
+    eachIsAForm,
+    keyOf,
+    isForm: (key) => childFormOf(dependentSlug, key) === form,
+    alongside: async (placed) => {
+      const child = await childIncomeWith(ctx, dependentSlug, form, placed);
       askAgain = child.askAgain;
       return [{ category: CATEGORY, key: factKey, value: child.income }];
     },
   });
-  const boxesNotTaken = [...new Set(forms.flatMap(boxesNotOnChildFact))];
-  return { factKey, boxesNotOnChildFact: boxesNotTaken, askAgain, note };
+  const notTaken = forms.flatMap(({ value }) => boxesNotOnChildFact({ form, value }));
+  return {
+    factKey,
+    ids: factKeys.map((key) => idIn(key, keyOf)),
+    boxesNotOnChildFact: [...new Set(notTaken)],
+    askAgain,
+    note,
+  };
 }
 
 export const dependentSlugField = z

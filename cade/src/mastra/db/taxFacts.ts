@@ -86,15 +86,17 @@ export async function recordFacts(
   void scope; // scoping is explicit via fact.userId/filingId on insert
 }
 
-const FACT_COUNT = "SELECT count(*) AS facts FROM tax_facts WHERE filing_id = ?";
+/* Another number of facts or another newest one (id comes from the row of the max): the filing changed. */
+const FACTS_STATE =
+  "SELECT count(*) || ' ' || max(rowid) || ' ' || id AS state FROM tax_facts WHERE filing_id = ?";
 
-/* One statement, so every row goes in or none does: none once the filing holds another number of facts. */
-async function insertWhileCount(scope: Scope, count: number, facts: TaxFact[]): Promise<boolean> {
+/* One statement, so every row goes in or none does: none once the filing's facts have changed. */
+async function insertWhile(scope: Scope, state: InValue, facts: TaxFact[]): Promise<boolean> {
   const { rowsAffected } = await getAppDb().execute({
     sql: `INSERT INTO tax_facts ${FACT_COLUMNS}
           SELECT * FROM (VALUES ${facts.map(() => FACT_PLACEHOLDERS).join(", ")})
-          WHERE (${FACT_COUNT}) = ?`,
-    args: [...facts.flatMap(factArgs), scope.filingId, count],
+          WHERE (${FACTS_STATE}) IS ?`,
+    args: [...facts.flatMap(factArgs), scope.filingId, state],
   });
   return rowsAffected > 0;
 }
@@ -102,9 +104,8 @@ async function insertWhileCount(scope: Scope, count: number, facts: TaxFact[]): 
 /**
  * Stores the facts of a plan that depends on the facts already recorded. Cade
  * can call tools in parallel, so another call may write after `plan` reads: the
- * facts are stored only while the filing still holds as many as before the
- * read, and otherwise `plan` reads again. Facts are only ever added, so their
- * number says whether one came in between.
+ * facts are stored only while the filing's facts are as before the read, and
+ * otherwise `plan` reads again.
  */
 export async function recordPlannedFacts<Plan extends { facts: TaxFact[] }>(
   scope: Scope,
@@ -112,10 +113,10 @@ export async function recordPlannedFacts<Plan extends { facts: TaxFact[] }>(
 ): Promise<Plan> {
   await ensureAppSchema();
   for (;;) {
-    const before = await getAppDb().execute({ sql: FACT_COUNT, args: [scope.filingId] });
+    const before = await getAppDb().execute({ sql: FACTS_STATE, args: [scope.filingId] });
     const planned = await plan();
     if (planned.facts.length === 0) return planned;
-    if (await insertWhileCount(scope, asNum(before.rows[0].facts), planned.facts)) return planned;
+    if (await insertWhile(scope, before.rows[0].state as InValue, planned.facts)) return planned;
   }
 }
 

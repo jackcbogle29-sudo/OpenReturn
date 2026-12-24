@@ -185,7 +185,10 @@ describe("ingest-schedule-k1", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     store.broken = true;
     const result = await ingest(inputFor("cairhien-builders", partnershipK1));
-    expect(result).toMatchObject({ openQuestions: [], note: expect.stringMatching(/^Recorded\./) });
+    expect(result).toMatchObject({
+      openQuestions: [],
+      questionsUnread: expect.stringMatching(/^Recorded\./),
+    });
     expect(written()).toHaveLength(1);
   });
 });
@@ -256,7 +259,8 @@ describe("California's answer about tax-exempt interest", () => {
     answered();
     const same = await ingest({ ...exempt(300), onlyChanges: true });
     expect(same.askAgain).toBeUndefined();
-    expect(await ingest({ ...exempt(400), corrects: true })).toMatchObject({ askAgain: [ANSWER] });
+    const corrects = makePartnershipK1FactKey("amador-lp");
+    expect(await ingest({ ...exempt(400), corrects })).toMatchObject({ askAgain: [ANSWER] });
     expect(valueOf(ANSWER)).toBeNull();
   });
 });

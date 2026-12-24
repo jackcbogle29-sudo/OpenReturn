@@ -62,7 +62,8 @@ type Execute = { execute: (input: unknown, context: unknown) => Promise<Result> 
 const run = (tool: unknown, input: object) =>
   (tool as Execute).execute({ year: 2025, payer, accountSlug: "granite", ...input }, context);
 const ingest = (...bonds: object[]) => run(ingest1099Oid, { bonds });
-const correct = (...bonds: object[]) => run(ingest1099Oid, { bonds, corrects: true });
+/* `corrects`: the fact key of the bond that the first of these replaces. */
+const correct = (corrects: string, ...bonds: object[]) => run(ingest1099Oid, { bonds, corrects });
 
 const factOf = (key: string, value: unknown, category = "investment_income"): TaxFact => ({
   id: key,
@@ -108,19 +109,23 @@ describe("ingest-1099-oid", () => {
     await ingest(NOTE, cd);
     const changed = [lot, { ...cd, box1: 700 }];
     await expect(ingest(...changed)).rejects.toThrow(
-      /oid\.00077ald1 already.*oid\.3-year-cd-2027 already.*corrects: true.*every lot of that bond/,
+      /oid\.00077ald1 .*Different: box1\..*oid\.3-year-cd-2027 .*Different: box1\..*corrects: "\S+00077ald1".*anotherForm: true and only the entries that are/s,
     );
     expect(store.get(key("00077ald1"))?.value).toMatchObject({ box1: 1260 });
-    // A second lot, sent as the message says.
-    expect((await ingest(NOTE, lot)).factKeys).toEqual([key("00077ald1"), key("00077ald1-2")]);
+    // A second lot: sent beside the recorded one, in any order.
+    expect((await ingest(lot, NOTE)).factKeys).toEqual([key("00077ald1-2"), key("00077ald1")]);
     // Two lots with the same numbers: the call names both, so they are two.
     expect((await ingest(NOTE, lot, NOTE)).factKeys).toHaveLength(3);
-    // That lot alone, beside a bond not on file: only the lot is to leave out.
+    // Another lot alone, as the message says.
+    const small = { bonds: [{ ...NOTE, box1: 20 }], anotherForm: true };
+    expect((await run(ingest1099Oid, small)).factKeys).toEqual([key("00077ald1-4")]);
+    // One lot of two, alone: read again, or the first one corrected to the same amount.
     await expect(ingest(lot, { description: "Zero 2030", box1: 90 })).rejects.toThrow(
-      /form for \S+00077ald1 is already recorded under \S+00077ald1-2\..*send the others/,
+      /00077ald1 .*Different: box1\..*00077ald1-2 .*Different: nothing\./s,
     );
-    const { note } = await correct(...changed);
-    expect(note).toMatch(/^Replaced .*00077ald1\. Different: box1\. Also .*3-year-cd-2027\. /);
+    const { note } = await correct(key("00077ald1"), ...changed);
+    expect(note).toMatch(/00077ald1\. Different: box1\./);
+    expect(note).toMatch(/Also .*3-year-cd-2027\. Different: box1\./);
   });
 
   it("names the account's other bonds, and one passed again with 0 is taken back", async () => {
@@ -133,7 +138,7 @@ describe("ingest-1099-oid", () => {
     expect(otherBonds).toEqual([
       { factKey: key("3-year-cd-2027"), description: "3-YEAR CD 2027", oid: 640.15 },
     ]);
-    await correct({ description: "3-YEAR CD 2027", box1: 0 });
+    await correct(key("3-year-cd-2027"), { description: "3-YEAR CD 2027", box1: 0 });
     expect(store.get(key("3-year-cd-2027"))?.value).toEqual({
       payerName: payer.name,
       payerTin: payer.tin,
@@ -148,40 +153,34 @@ describe("ingest-1099-oid", () => {
   it("names the lot that a corrected form no longer has", async () => {
     await ingest(NOTE, { ...NOTE, box1: 300 });
     const corrected = { ...NOTE, box1: 1560 };
-    const { otherBonds } = await correct(corrected);
+    const { otherBonds } = await correct(key("00077ald1"), corrected);
     expect(otherBonds).toMatchObject([{ factKey: key("00077ald1-2"), cusip: NOTE.cusip }]);
-    await correct(corrected, { description: NOTE.description, cusip: NOTE.cusip, box1: 0 });
+    const gone = { description: NOTE.description, cusip: NOTE.cusip, box1: 0 };
+    await correct(key("00077ald1-2"), gone);
     expect(store.get(key("00077ald1-2"))?.value).toMatchObject({ box1: 0 });
     expect((await ingest(corrected)).otherBonds).toEqual([]);
   });
 
-  it("names the same bond recorded under another account's slug", async () => {
+  it("counts a bond once that is read again under another account's slug", async () => {
     const elsewhere = { accountSlug: "granite-peak-brokerage" };
-    await run(ingest1099Oid, { ...elsewhere, bonds: [NOTE] });
-    // Another bond, another amount, or no CUSIP to compare: nothing to name.
-    const others = [
-      { ...NOTE, cusip: "00077ALD2" },
-      { ...NOTE, box1: 1261 },
-      { ...NOTE, cusip: undefined },
-    ];
-    for (const other of others) {
-      const { otherBonds } = await run(ingest1099Oid, { accountSlug: "cobalt", bonds: [other] });
-      expect(otherBonds.map((bond) => bond.factKey)).not.toContain(
-        makeOidFactKey(elsewhere.accountSlug, "00077ald1"),
-      );
-    }
-    expect((await ingest({ ...NOTE, cusip: "00077-ALD1" })).otherBonds).toEqual([
-      {
-        factKey: makeOidFactKey(elsewhere.accountSlug, "00077ald1"),
-        description: NOTE.description,
-        cusip: NOTE.cusip,
-        oid: 1260,
-      },
-    ]);
+    const [KEY] = (await run(ingest1099Oid, { ...elsewhere, bonds: [NOTE] })).factKeys;
+    /* The CUSIP names the bond: its dash and the words of its row can differ. */
+    const again = { ...NOTE, cusip: "00077-ALD1", description: "ALDER RAIL 2.000% 01/15/31" };
+    expect(await ingest(again)).toMatchObject({
+      factKeys: [KEY],
+      note: expect.stringMatching(/^Already recorded .*anotherForm: true/),
+    });
+    /* Two accounts print two numbers, and another payer is another form: both count. */
+    const second = { bonds: [NOTE], accountNumber: "22", anotherForm: true };
+    expect((await run(ingest1099Oid, second)).factKeys).toEqual([key("00077ald1")]);
+    const cobalt = { payer: { name: "Cobalt", tin: "00-0000442" }, accountSlug: "cobalt" };
+    const { otherBonds } = await run(ingest1099Oid, { ...cobalt, bonds: [NOTE] });
+    /* The same bond and amount at both: the user says whether they hold it twice. */
+    expect(otherBonds.map((bond) => bond.factKey)).toEqual([KEY, key("00077ald1")]);
     const none = { ...NOTE, box1: 0, box2: undefined };
-    await run(ingest1099Oid, { ...elsewhere, corrects: true, bonds: [none] });
-    expect((await ingest(NOTE)).otherBonds.map((bond) => bond.factKey)).toEqual([
-      key("00077-ald1"),
+    await correct(key("00077ald1"), none);
+    expect((await run(ingest1099Oid, { ...cobalt, bonds: [NOTE] })).otherBonds).toMatchObject([
+      { factKey: KEY, cusip: NOTE.cusip, oid: 1260 },
     ]);
   });
 
@@ -223,7 +222,8 @@ describe("an answer for the whole return given before a bond came in", () => {
     expect(answers()).toEqual([null, null, null]);
     expect(store.get(CALIFORNIA)?.category).toBe("state_local_tax");
     // Pending already: nothing more to take back.
-    expect((await correct({ ...NEW_YORK, box11: 6100 })).askAgain).toBeUndefined();
+    const more = { ...NEW_YORK, box11: 6100 };
+    expect((await correct(key("harlow-water-zero-2040"), more)).askAgain).toBeUndefined();
   });
 
   it("stands when the same form is read again, and for a bond that prints no OID", async () => {
@@ -248,13 +248,15 @@ describe("an answer for the whole return given before a bond came in", () => {
   it("is taken back when a bond's other interest turns out to be tax-exempt", async () => {
     const coupon = { description: "Harlow Water 3% 2035", box2: 75 };
     await ingest({ ...coupon, box1: 0 });
-    expect((await correct({ ...coupon, box11: 0 })).askAgain).toEqual([CALIFORNIA]);
+    const exempt = await correct(key("harlow-water-3-2035"), { ...coupon, box11: 0 });
+    expect(exempt.askAgain).toEqual([CALIFORNIA]);
   });
 
   it("counted a tax-exempt bond that is taken back", async () => {
     await ingest(NEW_YORK);
     keep(factOf(CALIFORNIA, 6000, "state_local_tax"));
-    expect((await correct({ ...NEW_YORK, box11: 0 })).askAgain).toEqual([CALIFORNIA]);
+    const gone = await correct(key("harlow-water-zero-2040"), { ...NEW_YORK, box11: 0 });
+    expect(gone.askAgain).toEqual([CALIFORNIA]);
   });
 
   it("can count a tax-exempt bond's box 2 too, with or without OID", async () => {
@@ -299,8 +301,9 @@ describe("a child's 1099-OID", () => {
   const JUNE = "june-arlo";
   const childKey = makeChildInvestmentIncomeFactKey(JUNE);
   const ingestChild = (...bonds: object[]) => run(ingest1099Oid, { dependentSlug: JUNE, bonds });
+  const formKey = `dependent.${JUNE}.form_1099_oid.granite--00077ald1`;
   const correctChild = (bond: object) =>
-    run(ingest1099Oid, { dependentSlug: JUNE, bonds: [bond], corrects: true });
+    run(ingest1099Oid, { dependentSlug: JUNE, bonds: [bond], corrects: formKey });
   const TIPS = { description: "TIPS 0.125% 2032", box8: 90 };
   const CITY = { description: "Harlow Water zero 2040", box10: 5, box11: 200 };
 
@@ -328,9 +331,7 @@ describe("a child's 1099-OID", () => {
     keep(factOf(OID_AS_PRINTED_KEY, true));
     await ingest(NOTE);
     keep(factOf(OID_AS_PRINTED_KEY, true));
-    // The user's own form, read as the child's too: only the user can say that there are two.
-    await expect(ingestChild(NOTE)).rejects.toThrow(/already recorded under account.granite/);
-    await run(ingest1099Oid, { dependentSlug: JUNE, bonds: [NOTE], anotherForm: true });
+    await ingestChild(NOTE);
     const { otherBonds, askAgain } = await ingestChild(TIPS);
     expect(otherBonds).toMatchObject([{ description: NOTE.description, oid: 1260 }]);
     expect(askAgain).toBeUndefined();
@@ -343,9 +344,7 @@ describe("a child's 1099-OID", () => {
     const child = { dependentSlug: JUNE, bonds: [NOTE], anotherForm: true };
     expect((await run(ingest1099Oid, child)).otherBonds).toEqual([]);
     const { otherBonds } = await run(ingest1099Oid, { ...child, accountSlug: "ugma" });
-    expect(otherBonds.map((bond) => bond.factKey)).toEqual([
-      "dependent.june-arlo.form_1099_oid.granite--00077ald1",
-    ]);
+    expect(otherBonds.map((bond) => bond.factKey)).toEqual([formKey]);
   });
 
   it("counts a form read twice once, and names one that a later call replaces", async () => {
@@ -353,7 +352,7 @@ describe("a child's 1099-OID", () => {
     await ingestChild(NOTE);
     expect((await ingestChild(NOTE)).note).toMatch(/^Already recorded/);
     expect(store.get(childKey)?.value).toMatchObject({ taxableInterest: 1810 });
-    await expect(ingestChild({ ...NOTE, box1: 300 })).rejects.toThrow(/corrects: true/);
+    await expect(ingestChild({ ...NOTE, box1: 300 })).rejects.toThrow(formKey);
     expect((await correctChild({ ...NOTE, box1: 300 })).note).toMatch(/^Replaced/);
     expect(store.get(childKey)?.value).toMatchObject({ taxableInterest: 850 });
   });

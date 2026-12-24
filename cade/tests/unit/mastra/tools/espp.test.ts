@@ -32,8 +32,8 @@ vi.mock("../../../../src/mastra/db/taxFacts", async (original) => ({
     store.push(...planned.facts);
     return planned;
   },
-  listFacts: async (_scope: unknown, { category }: { category: string }) =>
-    store.filter((row) => row.category === category).reverse(),
+  listFacts: async (_scope: unknown, { category }: { category?: string }) =>
+    store.filter((row) => category === undefined || row.category === category).reverse(),
   /* The newest row of each key. */
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
     [...new Map(store.map((row) => [row.key, row])).values()].filter((row) =>
@@ -91,30 +91,35 @@ describe("ingest-3922", () => {
 
     /* Box 8 to the cent, and a price fixed at the grant with box 8 blank. */
     await run(ingest3922, { ...FORM, box8: 42.49 });
-    await run(ingest3922, { ...without, box3: 44, corrects: true });
+    await run(ingest3922, { ...without, box3: 44, corrects: PURCHASE });
     expect(getEsppPurchases(store as never)[1]!.form.box8).toBeUndefined();
   });
 
-  it("keeps two spouses' purchases of one plan apart by their slugs", async () => {
+  it("keeps two spouses' purchases of one plan apart, also two equal ones", async () => {
+    const slugs = () => getEsppPurchases(store as never).map((each) => each.employerSlug);
     await run(ingest3922, { ...FORM, employerSlug: "brightwater-pat" });
     const spouses = { ...FORM, employerSlug: "brightwater.sam" };
-    await expect(run(ingest3922, spouses)).rejects.toThrow(/already recorded.*anotherForm: true/);
+    /* The same boxes are one form read twice until the call says that they are not. */
+    const { note } = await run<{ note?: string }>(ingest3922, spouses);
+    expect(note).toMatch(/^Already recorded .*brightwater-pat.*anotherForm: true/);
+    expect(new Set(slugs())).toEqual(new Set(["brightwater-pat"]));
     await run(ingest3922, { ...spouses, anotherForm: true });
-    expect(getEsppPurchases(store as never).map((each) => each.employerSlug)).toEqual([
-      "brightwater-pat",
-      "brightwater-sam",
-    ]);
+    expect(slugs().at(-1)).toBe("brightwater-sam");
   });
 
   it("replaces a form with other boxes only as a correction", async () => {
     await run(ingest3922, FORM);
     const other = { ...FORM, box6: 150 };
     await expect(run(ingest3922, other)).rejects.toThrow(
-      /Different: box6\..*corrects: true.*employerSlug of its own.*box 6 of both added/,
+      `Different: box6.\nIf this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${PURCHASE}"`,
     );
-    const { note } = await run<{ note?: string }>(ingest3922, { ...other, corrects: true });
+    const { note } = await run<{ note?: string }>(ingest3922, { ...other, corrects: PURCHASE });
     expect(note).toMatch(/^Replaced the form/);
     expect(getEsppPurchases(store.slice(-1) as never)[0]!.form.box6).toBe(150);
+    /* Another purchase of that day goes under a key of its own. */
+    const { factKey } = await run<{ factKey: string }>(ingest3922, { ...FORM, anotherForm: true });
+    expect(getEsppPurchases(store as never).at(-1)!.key).toBe(factKey);
+    expect(factKey).not.toBe(PURCHASE);
   });
 
   it("names an earlier form that looks like the same purchase, until it is taken back", async () => {
@@ -127,9 +132,11 @@ describe("ingest-3922", () => {
     expect(await alike({ box2: "12/31/2023", box5: 39, box6: 150 })).toBeUndefined();
 
     expect(await alike({ box1: "01/08/2023" })).toContain(PURCHASE);
+    /* Another name and no number of the employer. */
     expect(await alike({ employer: { name: "Brightwater Instruments" } })).toContain(PURCHASE);
     expect(await alike({ box2: "06/03/2023" })).toContain(PURCHASE);
-    expect(await alike({ box1: "01/08/2023", box6: 401, corrects: true })).toContain(PURCHASE);
+    const JANUARY_8 = PURCHASE.replace("2023-01-03", "2023-01-08");
+    expect(await alike({ box1: "01/08/2023", box6: 401, corrects: JANUARY_8 })).toContain(PURCHASE);
 
     store.push({ key: PURCHASE, category: "other", value: null });
     expect(await alike({ box1: "01/08/2023", box6: 401 })).not.toContain(PURCHASE);

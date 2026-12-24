@@ -1,6 +1,9 @@
 import { createTool } from "@mastra/core/tools";
 import {
   caScheduleCaAdditionKey,
+  isDividendFactKey,
+  isInterestFactKey,
+  isMiscIncomeFactKey,
   makeDividendFactKey,
   makeInterestFactKey,
   makeMiscIncomeFactKey,
@@ -12,7 +15,6 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import {
   boxesNotOnChildFactField,
-  childFormFactKey,
   dependentSlugField,
   recordChildForms,
   type ChildForm,
@@ -21,7 +23,7 @@ import { statementContext, statementFields } from "./ingestShared";
 import {
   askAgainField,
   correctsField,
-  NEW_ACCOUNT_SLUG,
+  idIn,
   noteField,
   recordDocument,
   recordedIdFor,
@@ -47,6 +49,7 @@ interface FormSpec<V> {
   form: string;
   category: string;
   factKey: (slug: string) => string;
+  isForm: (key: string) => boolean;
   boxes: BoxSchemas<V>;
   description: string;
   /* Set for a form a child may receive: the tool then takes dependentSlug (ingestChild1099.ts). */
@@ -99,36 +102,27 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
     execute: async (input, context) => {
       const { ctx, slug } = await statementContext(input, context, spec.form);
       const value = formValueOf(spec, input);
-      const { dependentSlug, corrects, anotherForm } = input as {
-        dependentSlug?: string;
-        corrects?: boolean;
-        anotherForm?: boolean;
-      };
+      const { dependentSlug } = input as { dependentSlug?: string };
       if (spec.child && dependentSlug) {
-        const formKey = childFormFactKey(dependentSlug, spec.child, slug);
-        const child = await recordChildForms(ctx, dependentSlug, {
+        const { ids, ...child } = await recordChildForms(ctx, input, dependentSlug, {
           name: `Form ${spec.form} from ${input.payer.name}`,
-          forms: [{ formKey, form: spec.child, value }],
-          ifAnother: NEW_ACCOUNT_SLUG,
-          corrects,
-          anotherForm,
+          form: spec.child,
+          forms: [{ id: slug, value }],
         });
-        return { accountSlug: slug, ...child };
+        return { accountSlug: ids[0], ...child };
       }
-      const accountSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
-      const factKey = spec.factKey(accountSlug);
-      const { note, askAgain } = await recordDocument(ctx, {
+      const givenSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
+      const { factKey, note, askAgain } = await recordDocument(ctx, input, {
         name: `Form ${spec.form} from ${input.payer.name}`,
-        facts: [{ category: spec.category, key: factKey, value }],
-        ifAnother: NEW_ACCOUNT_SLUG,
-        corrects,
-        answersAbout: (_, before) =>
-          changesTaxExempt(spec, value, before as V | undefined)
+        facts: [{ category: spec.category, key: spec.factKey(givenSlug), value }],
+        keyOf: spec.factKey,
+        isForm: spec.isForm,
+        answersAbout: (form, before) =>
+          changesTaxExempt(spec, form.value as V, before as V | undefined)
             ? [caScheduleCaAdditionKey("2b")]
             : [],
-        anotherForm,
       });
-      return { accountSlug, factKey, note, askAgain };
+      return { accountSlug: idIn(factKey, spec.factKey), factKey, note, askAgain };
     },
   });
 }
@@ -138,6 +132,7 @@ export const ingest1099Int = formTool<InterestFactValue>({
   form: "1099-INT",
   category: "investment_income",
   factKey: makeInterestFactKey,
+  isForm: isInterestFactKey,
   child: "1099-INT",
   taxExemptBoxes: ["box8", "box13"],
   description:
@@ -167,6 +162,7 @@ export const ingest1099Div = formTool<DividendFactValue>({
   form: "1099-DIV",
   category: "investment_income",
   factKey: makeDividendFactKey,
+  isForm: isDividendFactKey,
   child: "1099-DIV",
   taxExemptBoxes: ["box12"],
   description:
@@ -197,6 +193,7 @@ export const ingest1099Misc = formTool<MiscIncomeFactValue>({
   form: "1099-MISC",
   category: "other",
   factKey: makeMiscIncomeFactKey,
+  isForm: isMiscIncomeFactKey,
   description:
     "Ingest one 1099-MISC: a standalone form, or the 1099-MISC section of a consolidated statement.",
   boxes: {

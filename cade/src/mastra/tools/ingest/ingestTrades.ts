@@ -154,7 +154,7 @@ function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
     ...(input.notStock === true && { noShareCount: true }),
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
   };
-  return { trade, box, correctsTradeId: input.correctsTradeId || undefined };
+  return { input, trade, box, correctsTradeId: input.correctsTradeId || undefined };
 }
 
 interface PlacedSale {
@@ -234,7 +234,7 @@ async function placeSales(
   if (refusals.length > 0) throw new Error(["Nothing was recorded.", ...refusals].join("\n"));
   const onReturn = await salesOnReturn(ctx.scope);
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
-  const matches = matchSales(sales, recorded, additionalLots === true);
+  const matches = matchSales(sales, recorded, additionalLots === true, slug);
   const added = sales.filter((_, i) => matches[i] === undefined);
   if (!additionalLots) {
     throwIfK1Interest(added, onReturn);

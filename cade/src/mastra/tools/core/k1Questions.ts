@@ -193,7 +193,7 @@ export function openK1s(
   );
 }
 
-export type K1Progress = Omit<K1ForCade, "entityId" | "entityName"> & { note?: string };
+export type K1Progress = Omit<K1ForCade, "entityId" | "entityName"> & { questionsUnread?: string };
 
 /*
  * The open questions of the K-1 a tool has just written. The fact is stored by
@@ -220,7 +220,8 @@ export async function k1ProgressOf(
       openQuestions: [],
       notHandled: [],
       partsNotHandled: [],
-      note: "Recorded. The open questions could not be read: call get-case-state for them.",
+      questionsUnread:
+        "Recorded. The open questions could not be read: call get-case-state for them.",
     };
   }
 }
@@ -230,5 +231,8 @@ export const k1ProgressFields = {
   openQuestions: openQuestionsField,
   notHandled: notHandledField,
   partsNotHandled: partsNotHandledField,
-  note: z.string().optional(),
+  questionsUnread: z
+    .string()
+    .optional()
+    .describe("Set when the K-1 is recorded but its open questions could not be read"),
 };

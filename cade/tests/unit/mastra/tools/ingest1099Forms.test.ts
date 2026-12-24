@@ -124,10 +124,11 @@ describe("California's answer about tax-exempt interest, given before a form cam
   ])(
     "is taken back and asked again, for a new form and a corrected one",
     async (tool, ...forms) => {
-      for (const [index, boxes] of forms.entries()) {
+      let corrects: string | undefined;
+      for (const boxes of forms) {
         answer(0);
-        const corrects = index > 0;
-        const { askAgain } = await run(tool, { payer, ...boxes, corrects });
+        const { askAgain, factKey } = await run(tool, { payer, ...boxes, corrects });
+        corrects = factKey as string;
         expect(askAgain).toEqual([CALIFORNIA]);
         expect(latest(CALIFORNIA)).toBeNull();
       }
@@ -138,10 +139,10 @@ describe("California's answer about tax-exempt interest, given before a form cam
   );
 
   it("stands when the form has none, or is read again with the same amount", async () => {
-    await run(ingest1099Int, { payer, box8: 6000 });
+    const { factKey: corrects } = await run(ingest1099Int, { payer, box8: 6000 });
     answer(6000);
     const unchanged = [
-      await run(ingest1099Int, { payer, box1: 12, box8: 6000, corrects: true }),
+      await run(ingest1099Int, { payer, box1: 12, box8: 6000, corrects }),
       await run(ingest1099Div, { payer, box1a: 100, box12: 0 }),
     ];
     expect(unchanged.map((result) => result.askAgain)).toEqual([undefined, undefined]);
@@ -220,10 +221,11 @@ describe("a child's 1099-INT and 1099-DIV", () => {
     expect((await run(ingest1099Div, luciaDividends)).askAgain).toBeUndefined();
     expect(latest(childKey)).toEqual(await scenarioValue("verin", childKey));
     // A second form, a corrected one: each changes the total.
-    const corrected = { ...luciaDividends, box12: 50, corrects: true };
+    const corrects = `dependent.${LUCIA}.form_1099_div.sierra-crest-growth-fund`;
+    const corrected = { ...luciaDividends, box12: 50, corrects };
     expect((await run(ingest1099Div, corrected)).askAgain).toEqual([ANSWER]);
     await run(recordChildInvestmentAnswers, { ...luciaAnswers, [ANSWER]: 650 });
-    const first = { ...luciaDividends, corrects: true };
+    const first = { ...luciaDividends, corrects };
     expect((await run(ingest1099Div, first)).askAgain).toEqual([ANSWER]);
   });
 

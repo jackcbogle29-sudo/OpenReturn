@@ -17,6 +17,8 @@ export interface Form1099SFactValue {
   /* The filer: the settlement agent or other person responsible for the closing. */
   filerName: string;
   filerTin?: string;
+  /* A joint return with a form for each spouse: whose name is in the TRANSFEROR'S box. */
+  owner?: "taxpayer" | "spouse";
   box1?: string; // Date of closing, YYYY-MM-DD
   box2: number; // Gross proceeds
   box3?: string; // Address or legal description of the property

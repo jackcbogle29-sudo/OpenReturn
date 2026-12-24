@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isHouseholdEmployeeFactKey,
   makeHouseholdEmployeeFactKey,
   type HouseholdEmployeeFactValue,
 } from "@openreturn/engine/facts";
@@ -7,13 +8,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { slugify, type IngestCtx } from "./ingestShared";
-import {
-  correctsField,
-  formIdField,
-  noteField,
-  recordDocument,
-  withFormId,
-} from "./recordDocument";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /* The user is the employer on this W-2 (Schedule H), so it is never a wages or identity fact. */
 
@@ -32,7 +27,6 @@ export const ingestHouseholdW2 = createTool({
     box4: z.number().optional().describe("Social security tax withheld"),
     box5: z.number().describe("Medicare wages and tips"),
     box6: z.number().optional().describe("Medicare tax withheld"),
-    ...formIdField,
     ...correctsField,
     sourceNote: z.string().default("Household employee W-2 ingested via structured payload"),
   }),
@@ -56,14 +50,12 @@ export const ingestHouseholdW2 = createTool({
       box5: input.box5,
       box6: input.box6,
     };
-    const slug = withFormId(slugify(input.employeeName) || "employee", input.formId);
-    const factKey = makeHouseholdEmployeeFactKey(slug);
-    const { note } = await recordDocument(ctx, {
+    const slug = slugify(input.employeeName) || "employee";
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Household W-2 for ${input.employeeName}`,
-      facts: [{ category: "household_employment", key: factKey, value }],
-      ifAnother: "call again with a new formId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "household_employment", key: makeHouseholdEmployeeFactKey(slug), value }],
+      keyOf: makeHouseholdEmployeeFactKey,
+      isForm: isHouseholdEmployeeFactKey,
     });
     return { factKey, note };
   },

@@ -14,10 +14,7 @@ import type { RealEstateSaleInput } from "../../../../src/mastra/tools/entities/
 import type { SaleRecord } from "../../../../src/mastra/tools/entities/recordRealEstateSale";
 
 export const FORM_KEY = makeForm1099SFactKey("juniper-title-co", "2025-05-14-88-alder-ct");
-export const SPOUSE_FORM_KEY = makeForm1099SFactKey(
-  "juniper-title-co",
-  "2025-05-14-88-alder-ct-spouse",
-);
+export const SPOUSE_FORM_KEY = makeForm1099SFactKey("juniper-title-co", "2025-05-14-88-alder-ct-2");
 
 export const row = (category: string, key: string, value: unknown): TaxFactRow => ({
   id: key,

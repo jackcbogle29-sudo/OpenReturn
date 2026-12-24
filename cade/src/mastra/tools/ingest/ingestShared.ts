@@ -59,6 +59,29 @@ export const slugify = (text: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+/* "06/02/25" and "6/2/2025" are one day. Any other text is its slug. */
+export const dayOf = (date = ""): string => {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(?:20)?(\d{2})$/.exec(date.trim());
+  if (!match) return slugify(date);
+  const [, month, day, year] = match;
+  return `20${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+};
+
+/*
+ * What code cannot tell about a document. Nothing is recorded, and the caller
+ * answers with the same call plus one of these inputs. The message is for Cade.
+ * The desktop records a reading with no Cade: it asks the person the question.
+ */
+export class IngestQuestion extends Error {
+  constructor(
+    message: string,
+    readonly question: string,
+    readonly answers: { label: string; input: Record<string, unknown> }[],
+  ) {
+    super(message);
+  }
+}
+
 /*
  * The id a fact key takes: the one Cade passed, else the first default with
  * something in it. The engine finds no form under an id with a dot, so an id

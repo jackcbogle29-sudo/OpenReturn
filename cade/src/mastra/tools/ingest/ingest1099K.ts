@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isPaymentTransactionsFactKey,
   makePaymentTransactionsFactKey,
   type PaymentTransactionsFactValue,
 } from "@openreturn/engine/facts";
@@ -7,13 +8,13 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { idFor, PayerSchema, slugify } from "./ingestShared";
-import { correctsField, noteField, recordDocument } from "./recordDocument";
+import { correctsField, noteField, recordDocument, withoutAnswers } from "./recordDocument";
 
 export const ingest1099K = createTool({
   id: "ingest-1099-k",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-K (payment card and third party network transactions). Call ONCE per form. Pass only the boxes that have values; leave out the monthly boxes 5a-5l. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned and corrects: true.",
+    "Ingest one Form 1099-K (payment card and third party network transactions). Call ONCE per form. Pass only the boxes that have values; leave out the monthly boxes 5a-5l. Writes one fact under category 'self_employment'. To correct a form, call again with this call's factKey in corrects.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema.describe("The FILER block of the form"),
@@ -26,9 +27,7 @@ export const ingest1099K = createTool({
     formId: z
       .string()
       .optional()
-      .describe(
-        "Stable id for this form. Defaults to the account number, or to the box 1a cents. Pass the returned formId, with corrects: true, to correct the form.",
-      ),
+      .describe("Stable id for this form. Defaults to the account number, or to the box 1a cents."),
     filerType: z
       .enum(["payment_settlement_entity", "electronic_payment_facilitator"])
       .optional()
@@ -52,15 +51,7 @@ export const ingest1099K = createTool({
   outputSchema: z.object({ factKey: z.string(), formId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const {
-      year,
-      payer,
-      formId: givenFormId,
-      corrects,
-      anotherForm,
-      sourceNote,
-      ...fields
-    } = input;
+    const { year, payer, formId: givenFormId, sourceNote, ...fields } = withoutAnswers(input);
     const value: PaymentTransactionsFactValue = {
       filerName: payer.name,
       filerTin: payer.tin,
@@ -68,19 +59,19 @@ export const ingest1099K = createTool({
     };
     // The filer's TIN, not its name: a name can be spelled two ways on two forms.
     const payerSlug = `tin-${slugify(payer.tin)}`;
-    const formId = idFor(givenFormId, default1099KFormId(fields));
-    const factKey = makePaymentTransactionsFactKey(payerSlug, formId);
-    const { note } = await recordDocument(
+    const keyOf = (id: string) => makePaymentTransactionsFactKey(payerSlug, id);
+    const givenKey = keyOf(idFor(givenFormId, default1099KFormId(fields)));
+    const { factKey, note } = await recordDocument(
       { scope, userId, filingId, year, sourceNote },
+      input,
       {
         name: `Form 1099-K from ${payer.name}`,
-        facts: [{ category: "self_employment", key: factKey, value }],
-        ifAnother: "call again with a new formId",
-        corrects,
-        anotherForm,
+        facts: [{ category: "self_employment", key: givenKey, value }],
+        keyOf,
+        isForm: isPaymentTransactionsFactKey,
       },
     );
-    return { factKey, formId, note };
+    return { factKey, formId: factKey.split(".")[3], note };
   },
 });
 

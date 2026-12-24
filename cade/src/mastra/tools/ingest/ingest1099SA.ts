@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isHsaDistributionFactKey,
   makeHsaDistributionFactKey,
   type HsaDistributionFactValue,
 } from "@openreturn/engine/facts";
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
-import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
+import { correctsField, noteField, otherSpouse, recordDocument } from "./recordDocument";
 
 /*
  * "Paid qualified medical expenses" is a verbal fact (hsa.distributions_all_qualified).
@@ -98,23 +99,15 @@ export const ingest1099SA = createTool({
       year: input.year,
       sourceNote: input.sourceNote,
     };
-    const defaultId = await defaultIdOf(
-      ctx,
-      input,
-      distributionIdOf({ ...input, owner: undefined }),
-      (id) => makeHsaDistributionFactKey(accountOf(input), id),
-    );
-    const { key, value } = form1099SAFact({
-      ...input,
-      distributionId: input.distributionId || defaultId,
-    });
-    const { note } = await recordDocument(ctx, {
+    const { key, value } = form1099SAFact(input);
+    const keyOf = (id: string) => makeHsaDistributionFactKey(accountOf(input), id);
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1099-SA from ${input.payer.name}`,
       facts: [{ category: "hsa", key, value }],
-      ifAnother: "set owner when it is the spouse's, or call again with a new distributionId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf,
+      isForm: isHsaDistributionFactKey,
+      otherSpousesKey: keyOf(distributionIdOf({ ...input, owner: otherSpouse(input.owner) })),
     });
-    return { factKey: key, note };
+    return { factKey, note };
   },
 });
