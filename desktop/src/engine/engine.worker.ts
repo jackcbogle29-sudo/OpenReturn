@@ -17,10 +17,12 @@ import {
   priorYearWorkpaper,
   readyToFile,
   renderForm,
+  yearOverYear,
   type EvaluatedScenario,
   type PriorYearWorkpaper,
   type RequiredAttachment,
   type ScenarioInputs,
+  type YearOverYear,
 } from "@openreturn/engine";
 import { deductionsView } from "../../../cade/src/mastra/deductions/state";
 import {
@@ -81,6 +83,8 @@ export interface EngineEvaluationSummary {
   pendingAssumptions: string[];
   pendingFactCount: number;
   pendingDecisionCount: number;
+  /** What the return waits for: the pending inputs, then the questions about last year. */
+  answersNeeded: number;
   money: MoneyHeadline;
   deductionsRecommendation: {
     federal: string;
@@ -89,6 +93,7 @@ export interface EngineEvaluationSummary {
   deductions: SerializedDeductionsView;
   attachments: RequiredAttachment[];
   priorYear: PriorYearWorkpaper;
+  yearOverYear: YearOverYear;
   forms: SerializedFormSummary[];
 }
 
@@ -192,6 +197,7 @@ export function serializeEvaluation(
 
   const deductions = deductionsView(scenario);
   const priorYear = priorYearWorkpaper(scenario);
+  const lastYear = yearOverYear(scenario);
   const federal = balanceOf(scenario, "form-1040", FEDERAL_PAYMENT_LINES);
   const california = balanceOf(scenario, "form-540", CALIFORNIA_PAYMENT_LINES);
 
@@ -199,12 +205,14 @@ export function serializeEvaluation(
     filingId: scenario.filing.id,
     taxYear: scenario.filing.taxYear,
     elapsedMs,
-    readyToFile: readyToFile(pending),
+    readyToFile: readyToFile(pending) && lastYear.questions.length === 0,
     pendingFacts: pending.pendingFacts,
     pendingDecisions: pending.pendingDecisions,
     pendingAssumptions: pending.pendingAssumptions,
     pendingFactCount: pending.pendingFacts.length,
     pendingDecisionCount: pending.pendingDecisions.length,
+    answersNeeded:
+      pending.pendingFacts.length + pending.pendingDecisions.length || lastYear.questions.length,
     money: {
       wages: readNum(scenario, "form-1040", "form-1040.line.1a"),
       agi: readNum(scenario, "form-1040", "form-1040.line.11b"),
@@ -226,6 +234,7 @@ export function serializeEvaluation(
     deductions,
     attachments: scenario.attachments,
     priorYear,
+    yearOverYear: lastYear,
     forms,
   };
 }

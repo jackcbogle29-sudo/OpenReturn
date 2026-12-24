@@ -42,7 +42,7 @@ export function OverviewView(props: {
   const money = summary?.money;
   const requiredForms = (summary?.forms ?? []).filter((form) => form.required);
   const unresolvedQuestions = openQuestions.filter((question) => question.status === "open");
-  const stillNeeded = summary ? summary.pendingFactCount + summary.pendingDecisionCount : 0;
+  const stillNeeded = summary ? summary.answersNeeded : 0;
   const fedDed = summary?.deductions.comparison.federal;
   const caDed = summary?.deductions.comparison.ca;
 

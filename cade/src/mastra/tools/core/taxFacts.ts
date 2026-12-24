@@ -1,6 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey } from "@openreturn/engine/facts";
+import { isAttachmentFactKey, makeYearOverYearAnswerKey } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
@@ -92,6 +92,12 @@ export const recordTaxFacts = createTool({
     if (attachmentFacts.length > 0) {
       throw new Error(
         `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
+      );
+    }
+    /* An answer about last year holds both years' amounts, and only its own tool writes them. */
+    if (facts.some((fact) => fact.key.startsWith(makeYearOverYearAnswerKey("")))) {
+      throw new Error(
+        "An answer about last year's return goes through answer-last-year-questions (prior-year-return skill). Nothing was recorded.",
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);

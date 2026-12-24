@@ -58,14 +58,19 @@ export interface PriorYearActivitySignals {
   suggestedTopics: string[];
 }
 
+export interface PriorYearPayer {
+  name: string;
+  amount?: number;
+  ein?: string;
+}
+
 export interface PriorYearRecurringSources {
   returnYear: number;
-  w2Employers?: string[];
-  interestPayers?: string[];
-  dividendPayers?: string[];
-  retirementPayers?: string[];
-  childcareProviders?: string[];
-  mortgageLenders?: string[];
+  w2Employers?: PriorYearPayer[];
+  interestPayers?: PriorYearPayer[];
+  dividendPayers?: PriorYearPayer[];
+  retirementPayers?: PriorYearPayer[];
+  childcareProviders?: PriorYearPayer[];
   hasHouseholdEmployee?: boolean;
   hasForeignAccounts?: boolean;
   formsPresent?: string[];

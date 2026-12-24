@@ -4,6 +4,7 @@ import { briefValue, formatWholeDollars, humanizeKey } from "@/lib/format";
 import {
   formatFormCode,
   type CarryforwardCandidate,
+  type PriorYearPayer,
   type PriorYearWorkpaper,
 } from "@/lib/priorYear";
 
@@ -75,14 +76,16 @@ function FormsAndSignalsSection({ workpaper }: { workpaper: PriorYearWorkpaper }
   );
 }
 
+const namesOf = (payers: PriorYearPayer[] = []): string[] => payers.map(({ name }) => name);
+
 function RecurringAndEntitiesSection({ workpaper }: { workpaper: PriorYearWorkpaper }) {
   const sources = workpaper.recurringSources;
   const { k1s, rentals, businesses } = workpaper.entityCarryovers;
   const groups: Array<[string, string[]]> = [
-    ["Employers", sources?.w2Employers ?? []],
-    ["Interest payers", sources?.interestPayers ?? []],
-    ["Dividend payers", sources?.dividendPayers ?? []],
-    ["Childcare providers", sources?.childcareProviders ?? []],
+    ["Employers", namesOf(sources?.w2Employers)],
+    ["Interest payers", namesOf(sources?.interestPayers)],
+    ["Dividend payers", namesOf(sources?.dividendPayers)],
+    ["Childcare providers", namesOf(sources?.childcareProviders)],
     ["Schedule C businesses", businesses.map((biz) => biz.name)],
     ["Rentals", rentals.map((rental) => rental.address || rental.description)],
     ["K-1 entities", k1s.map((k1) => k1.entityName)],

@@ -21,6 +21,13 @@ export interface PriorYearEvalExpectations {
   derived2025?: Record<string, unknown>;
   /** Expected dependent first names. */
   dependentFirstNames?: string[];
+  /** Each payer the return prints, with its amount, by the list of the recurring-sources fact. */
+  payers?: Partial<
+    Record<
+      "w2Employers" | "interestPayers" | "dividendPayers" | "childcareProviders",
+      Array<{ name: string; amount: number }>
+    >
+  >;
   /** True when Schedule B Part III line 7a (foreign accounts) is checked Yes. */
   hasForeignAccounts?: boolean;
   /** Form codes that must appear in triage formsDetected. */
@@ -153,7 +160,7 @@ const ALL_CASES: PriorYearEvalCase[] = [
     id: "mahan-politician",
     tier: "politician",
     description:
-      "Matt Mahan federal return packet (MFJ, itemized Sched A, Sched B/C/E/H, Form 2441, applied overpayment)",
+      "Matt Mahan federal return packet (MFJ, itemized Sched A, Sched B/C/E/H, Form 2441, applied overpayment, two W-2 copies)",
     pdfPaths: [
       scenarioDoc("mahan", "Mahan-1040-Golden.pdf"),
       scenarioDoc("mahan", "Mahan-Schedule1-Golden.pdf"),
@@ -165,6 +172,8 @@ const ALL_CASES: PriorYearEvalCase[] = [
       scenarioDoc("mahan", "Mahan-ScheduleE-Golden.pdf"),
       scenarioDoc("mahan", "Mahan-ScheduleH-Golden.pdf"),
       scenarioDoc("mahan", "Mahan-Form2441-Golden.pdf"),
+      scenarioDoc("mahan", "01-city-of-san-jose-w2.pdf"),
+      scenarioDoc("mahan", "02-cristo-rey-high-school-w2.pdf"),
     ],
     expected: {
       returnYear: 2025,
@@ -208,6 +217,22 @@ const ALL_CASES: PriorYearEvalCase[] = [
         "state_refund.schedule_a_line_5e_2024": 37_793,
         "state_refund.schedule_a_line_17_2024": 65_292,
       },
+      payers: {
+        w2Employers: [
+          { name: "City of San Jose", amount: 225_912 },
+          { name: "Cristo Rey San Jose High School", amount: 267_438 },
+        ],
+        interestPayers: [
+          { name: "Goldman Sachs Bank USA", amount: 8_767 },
+          { name: "US Bank NA", amount: 328 },
+          { name: "Charles Schwab", amount: 2 },
+        ],
+        dividendPayers: [{ name: "Charles Schwab", amount: 1_160 }],
+        childcareProviders: [
+          { name: "San Jose Preschool", amount: 5_150 },
+          { name: "Valley Youth Art Program", amount: 980 },
+        ],
+      },
       mustDetectForms: [
         "form_1040",
         "schedule_1",
@@ -216,6 +241,7 @@ const ALL_CASES: PriorYearEvalCase[] = [
         "schedule_a",
         "schedule_b",
         "schedule_h",
+        "form_w2",
       ],
     },
   },
