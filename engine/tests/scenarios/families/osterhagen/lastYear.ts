@@ -36,7 +36,7 @@ export const lastYearCheck: ExpectedLastYearCheck = {
     { id: "line.pension", why: "The same $3,140 a month." },
     {
       id: "line.interest",
-      why: "$902 after $872: a three-year certificate at 3.5% pays the same until it ends.",
+      why: "$902 after $1,052: the insulation of October 2024 was paid out of that account.",
     },
     {
       id: "line.estimated_tax",

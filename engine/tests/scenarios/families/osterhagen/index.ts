@@ -144,11 +144,11 @@ export const osterhagen = defineFamily(
         },
         { to: "spouse", quality: "fuzzy" },
       ),
-      /* A three-year certificate at 3.5%, bought in the fall of 2023: the interest stays in it. */
+      /* Their savings, about $30,000 until the insulation of October 2024 was paid out of them. */
       source(
         "1099-int",
         "first-prairie",
-        { lastYear: { box1: 871.66 }, thisYear: { box1: 902.17 } },
+        { lastYear: { box1: 1052.04 }, thisYear: { box1: 902.17 } },
         { to: "joint", printedAs: { lastYear: "FIRST PRAIRIE BANK, N.A." } },
       ),
     ],
@@ -215,20 +215,20 @@ export const osterhagen = defineFamily(
     lastYear: {
       form1040: {
         line1z: 84_809,
-        line2b: 872,
+        line2b: 1052,
         line5b: 37_680,
         line8: 54_091,
-        line9: 177_452,
-        line11: 177_452,
+        line9: 177_632,
+        line11: 177_632,
         line12: 29_200,
-        line15: 148_252,
-        line16: 22_721,
+        line15: 148_432,
+        line16: 22_761,
         line20: 1200,
-        line22: 21_521,
-        line24: 21_521,
+        line22: 21_561,
+        line24: 21_561,
         line25d: 9457,
         line26: 10_000,
-        line37: 2064,
+        line37: 2104,
       },
       /*
        * The royalties: 25,874 + 18,323 + 1,976. The grass at $9.00 an acre: 5,760
