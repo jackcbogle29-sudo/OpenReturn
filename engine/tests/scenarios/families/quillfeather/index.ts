@@ -144,7 +144,7 @@ export const quillfeather = defineFamily(
                   quantity: 1380,
                   dateAcquired: "10/22/2014",
                   dateSold: "04/10/2025",
-                  proceeds: 139_214.66,
+                  proceeds: 139_214.36,
                   costBasis: 21_460.3,
                 },
               },
