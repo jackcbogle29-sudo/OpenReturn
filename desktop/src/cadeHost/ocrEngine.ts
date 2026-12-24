@@ -8,7 +8,7 @@ import core from "tesseract.js-core/tesseract-core-simd-lstm.js";
 import coreFile from "tesseract.js-core/tesseract-core-simd-lstm.wasm?url";
 import script from "tesseract.js/src/worker-script/index.js";
 import type { Engine } from "../../../cade/src/mastra/documents/ocrEngine";
-import type { Sent } from "./apart";
+import { spend } from "./spend";
 
 async function fileOf(address: string): Promise<Response> {
   const response = await fetch(address);
@@ -28,7 +28,7 @@ let isUsed = false;
 export async function newEngine(): Promise<{ engine: Engine; data: Uint8Array }> {
   /* A worker has the script once, and with it one engine. After a failure another worker reads on. */
   if (isUsed) {
-    self.postMessage({ spent: true } satisfies Sent);
+    spend();
     await new Promise(() => {});
   }
   isUsed = true;

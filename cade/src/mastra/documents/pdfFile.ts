@@ -1,4 +1,4 @@
-import { drawing } from "./canvas";
+import { drawing, PARTS } from "./canvas";
 
 /*
  * Opens a PDF with pdf.js, apart from the server (reader.ts): a broken or
@@ -20,6 +20,24 @@ export interface OpenPdf {
 
 /* A page of letter size at 1200 dots per inch. A larger image is not decoded. */
 const PIXELS = 140_000_000;
+
+/*
+ * A page with more than PARTS parts ends the reader. pdf.js takes them in by this method, and
+ * nobody catches what is thrown there: this page is lost, and the next one is read by another
+ * reader (reader.ts).
+ */
+type Taker = { _renderPageChunk(chunk: { length: number }, ...rest: unknown[]): void };
+function limited(page: PdfPage): PdfPage {
+  const taker = page as unknown as Taker;
+  const take = taker._renderPageChunk.bind(page);
+  let parts = 0;
+  taker._renderPageChunk = (chunk, ...rest) => {
+    parts += chunk.length;
+    if (parts > PARTS) throw new RangeError("too many parts on a page");
+    take(chunk, ...rest);
+  };
+  return page;
+}
 
 /*
  * pdf.js reads on when a part of a page can't be read, and only says so on the console,
@@ -66,7 +84,7 @@ export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
     });
     const page = (number: number) => {
       heard.hasLost = false;
-      return pdf.getPage(number);
+      return pdf.getPage(number).then(limited);
     };
     const close = async () => {
       await pdf.destroy().catch(() => {});

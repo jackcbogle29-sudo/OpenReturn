@@ -24,6 +24,9 @@ export async function imageIn(bytes: Uint8Array, most: number): Promise<Image | 
   return isDamaged ? undefined : image;
 }
 
+/* How many parts a page may have. Here the process is watched instead (readerProcess.ts). */
+export const PARTS = Infinity;
+
 /* What pdf.js has to be told, to draw a page on such a canvas. */
 export async function drawing() {
   const { createIsomorphicCanvasFactory } = await import("unpdf");
