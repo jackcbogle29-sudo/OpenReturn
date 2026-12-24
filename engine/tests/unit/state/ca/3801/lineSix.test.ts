@@ -69,6 +69,20 @@ describe("FTB 3801 line 6 with federal net passive income (3801-F3)", () => {
     expect(lines.line9).toBe(0);
   });
 
+  /* A K-1 that is passive income on the federal return: 135,000 + 20,000 + 1,000 - 400. */
+  it("counts the K-1s' federal passive amounts too", () => {
+    const k1 = (netIncome: number, netLoss: number) => ({
+      factKey: `k1.partnership.${netIncome}`,
+      part: "part5" as const,
+      name: "Fund",
+      netIncome,
+      netLoss,
+      priorUnallowedLoss: 0,
+    });
+    const passiveK1Activities = { rows: [k1(1000, 0), k1(0, 400)], settled: true };
+    expect(linesOf(infoWith(false, { passiveK1Activities })).line6).toBe(155600);
+  });
+
   it("takes Form 8582 line 3 when it is income", () => {
     const lines = linesOf(infoWith(true), { ...form, "form-8582.0.line.3_combined": 20000 });
     expect(lines.line6).toBe(155000);

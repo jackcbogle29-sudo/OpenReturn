@@ -25,6 +25,7 @@ import {
   factsOf,
   FEDERAL,
   LINE_3,
+  lineFiveGap,
   questionsOf,
   row,
   side1,
@@ -90,6 +91,14 @@ describe("passive K-1s on Parts IV to VIII", () => {
   it("California income where the federal K-1 has a loss", () => {
     const run = withK1s({ Loss: { boxes: box1(-10_000), adjustment: 12_000 } });
     expect(agis(run)).toEqual([FEDERAL, CALIFORNIA + 2_000]);
+  });
+
+  /* b-who-must-file::b01. The 4,000 is held back. */
+  it("a loss that only California has files the form", () => {
+    const run = withK1s({ Income: { boxes: box1(1_000), adjustment: -5_000 } });
+    expect(run.files("form-8582")).toBe(false);
+    expect(side1(run, LINE_3)).toBe(-4_000);
+    expect(agis(run)).toEqual([FEDERAL + 1_000, CALIFORNIA]);
   });
 
   it("income on both returns files nothing, and column (c) goes on line 5", () => {
@@ -193,14 +202,22 @@ describe("publicly traded partnerships, each alone", () => {
   });
 });
 
-describe("what the form asks for", () => {
-  const CARRIED = makeCaPassiveCarryoverKey(makePartnershipK1FactKey("Income"));
+const CARRIED = makeCaPassiveCarryoverKey(makePartnershipK1FactKey("Income"));
 
+describe("what the form asks for", () => {
   it("asks for California's carried loss of a passive K-1 with income, and line 5 waits", () => {
     const run = withK1s({ Income: { boxes: box1(6_000), adjustment: -500, carried: null } });
     expect(run.missingOf("schedule-ca")).toContain(CARRIED);
     expect(californiaAgi(run)).toBeUndefined();
     expect(questionsOf(run)).toContain(CARRIED);
+  });
+
+  /* The user can state the loss, not whether a form files: the facts decide that. */
+  it("asks for the open answers and not for the decision to file", () => {
+    const { pending, files } = withK1s({ Income: { boxes: box1(6_000), carried: null } });
+    expect(files("form-3801")).toBeUndefined();
+    expect(pending.pendingFacts).toContain(CARRIED);
+    expect(pending.pendingDecisions).toEqual([]);
   });
 
   /* The federal loss is held back, so nothing asks where the income is from until California has income. */
@@ -229,6 +246,35 @@ describe("what the form asks for", () => {
     expect(questionsOf(run)).toEqual(
       expect.arrayContaining([`${holding} partnershipBasisAtStart`]),
     );
+    expect(californiaAgi(run)).toBeUndefined();
+  });
+});
+
+describe("a decision that FTB 3801 does not file", () => {
+  const no = { "decisions.scope.must_file_3801": false };
+  const decided = (k1s: Record<string, K1>) => withK1s(k1s, [], no);
+
+  it("is a gap on line 5 when a passive loss needs the form for a California amount", () => {
+    const run = decided({ Loss: { boxes: box1(-10_000), adjustment: 2_000 } });
+    expect(lineFiveGap(run)).toMatch(/K-1.*FTB 3801 is not filed/);
+    expect(californiaAgi(run)).toBeUndefined();
+    // Another K-1's loss needs it too.
+    const beside = {
+      Loss: { boxes: box1(-10_000) },
+      Income: { boxes: box1(3_000), adjustment: 1 },
+    };
+    expect(lineFiveGap(decided(beside))).toMatch(/FTB 3801 is not filed/);
+  });
+
+  it("changes nothing with the same amounts, or with income alone", () => {
+    expect(agis(decided({ Loss: { boxes: box1(-10_000) } }))).toEqual([FEDERAL, CALIFORNIA]);
+    const income = decided({ Income: { boxes: box1(6_000), adjustment: -500 } });
+    expect(agis(income)).toEqual([FEDERAL + 6_000, CALIFORNIA + 5_500]);
+  });
+
+  it("does not end the question about the carried loss", () => {
+    const run = decided({ Income: { boxes: box1(5_000), adjustment: -300, carried: null } });
+    expect(questionsOf(run)).toContain(CARRIED);
     expect(californiaAgi(run)).toBeUndefined();
   });
 });

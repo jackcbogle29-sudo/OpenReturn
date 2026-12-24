@@ -22,6 +22,7 @@ import {
 import type { AIDecisionRow, TaxFactRow } from "../../../../../src/facts/rows.js";
 import { MAGI_WITH_FORM_4797_GAP } from "../../../../../src/federal/8582/magiGap.js";
 import { evaluateScenario } from "../../../../../src/index.js";
+import { box1, withK1s, type K1 } from "../../../../helpers/californiaK1Return.js";
 import { decisionRow } from "../../../../helpers/fixtureBuilders.js";
 import { kirunaScenario as kiruna } from "../../../../scenarios/synthetic/kiruna/index.js";
 import { leoninScenario as leonin } from "../../../../scenarios/synthetic/leonin/index.js";
@@ -235,6 +236,25 @@ describe("FTB 3801-CR on the kiruna return (net passive income, Schedule P)", ()
     expect(row(18)).toEqual([5500, 0, 0, 5500]);
     expect(run.form540("47_total_credits")).toBe(1082);
     expect(run.form540("48_tax_after_credits")).toBe(0);
+  });
+});
+
+/* "Net passive income" is the California K-1s' too (ca-3801cr-inst-2025::sec::line-6::b01). */
+describe("FTB 3801-CR line 6 with passive K-1s, on a return in the 9.3% bracket", () => {
+  const credit = creditFact(kiruna, "fund", {
+    creditCode: "183",
+    column: "current",
+    amount: 9000,
+    activity: { name: "Fund", rentalRealEstate: false },
+  });
+  const lineSix = (k1s: Record<string, K1>) =>
+    withK1s(k1s, [credit]).value("form-3801-cr", "0.line.6_tax_on_net_passive_income");
+  const income = { boxes: box1(50_000), adjustment: -5_000 };
+
+  it("takes 45,000 of income, and 37,000 next to a loss of 8,000", () => {
+    expect(lineSix({ Income: income })).toBe(4185);
+    const loss = { boxes: box1(-10_000), adjustment: 2_000 };
+    expect(lineSix({ Income: income, Loss: loss })).toBe(3441);
   });
 });
 

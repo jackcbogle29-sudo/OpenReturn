@@ -146,6 +146,19 @@ describe("FTB 3801 must-file", () => {
     expect(value(LINE_3)).toBeUndefined();
     expect(value(LINE_5_C)).toBeUndefined();
   });
+
+  it("asks for the carryover, not for the decision, when only that can file the form", () => {
+    const gains = {
+      ...(factOf(HOUSE).value as object),
+      rentsReceived: 40000,
+      priorYearUnallowedLoss: 0,
+    };
+    const CARRYOVERS = [HOUSE, DUPLEX].map(makeCaPassiveCarryoverKey);
+    const { pending, files } = run(factsWith({ [HOUSE]: gains }, [DUPLEX, ...CARRYOVERS]));
+    expect(files("form-3801")).toBeUndefined();
+    expect(pending.pendingFacts).toContain(CARRYOVERS[0]);
+    expect(pending.pendingDecisions).not.toContain("decisions.scope.must_file_3801");
+  });
 });
 
 describe("FTB 3801 on the noal return", () => {
