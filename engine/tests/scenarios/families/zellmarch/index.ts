@@ -179,7 +179,6 @@ export const zellmarch = defineFamily(
     lastYear: {
       form1040: {
         line2a: 5618,
-        /* The rows of Schedule B, each in whole dollars. With the cents kept it is 58,835.30. */
         line2b: 58_836,
         line3a: 21_834,
         line3b: 24_579,
