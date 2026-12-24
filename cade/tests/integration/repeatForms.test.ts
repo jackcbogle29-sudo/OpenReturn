@@ -648,6 +648,15 @@ describe("two spouses' Forms W-2 from one employer", () => {
     expect(line(await evaluate(filing), "1a")).toBe(150000);
   });
 
+  it("a correction under an id that holds no form names the forms on file", async () => {
+    const filing = await jointFiling();
+    await call(filing, W2, { ...alexW2, employerSlug: "job-1" });
+    const corrected = { ...alexW2, box1: 81000, corrects: true };
+    await expect(call(filing, W2, corrected)).rejects.toThrow(
+      /Nothing was recorded\. On file: employer\.job-1\. /,
+    );
+  });
+
   it("a correction with no owner goes to the W-2 with its SSN", async () => {
     const filing = await jointFiling();
     await call(filing, W2, alexW2);

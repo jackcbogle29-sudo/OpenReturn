@@ -76,10 +76,18 @@ function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string
   return fields.filter((field) => !sameValue(old[field], given[field])).join(", ");
 }
 
-const nothingToCorrect = (document: IngestedDocument): Error =>
-  new Error(
-    `${document.name}: corrects is true, but nothing is recorded under ${document.facts[0].key}. Nothing was recorded. If the form is recorded under another key (list-tax-facts shows them), pass the id in that key. If it was never recorded, call again without corrects.`,
+/* Names the forms on file: the one to correct can hold another id than the call gives. */
+async function nothingToCorrect(ctx: IngestCtx, document: IngestedDocument): Promise<Error> {
+  const [{ category, key }] = document.facts;
+  const [kind] = key.split(".");
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const onFile = [...new Set(rows.map((row) => row.key))].filter((each) =>
+    each.startsWith(`${kind}.`),
   );
+  return new Error(
+    `${document.name}: corrects is true, but nothing is recorded under ${key}. Nothing was recorded. On file: ${onFile.join(", ") || "no such form"}. If the form is one of these, pass the id in its key. If it was never recorded, call again without corrects.`,
+  );
+}
 
 const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =>
   new Error(
@@ -122,7 +130,6 @@ function planFor(
   document: IngestedDocument,
   recorded: TaxFactRow[],
 ): { repeated: boolean; note?: string } {
-  if (document.corrects && recorded.length === 0) throw nothingToCorrect(document);
   const changed = document.facts.filter((fact) => !holds(recorded, fact));
   if (changed.length === 0) return { repeated: true, note: sameAgain(document) };
   const replaced = recorded.find((row) =>
@@ -154,6 +161,7 @@ export async function recordDocument(
   const keys = document.facts.map((fact) => fact.key);
   const { facts, note } = await recordPlannedFacts(ctx.scope, async () => {
     const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
+    if (document.corrects && recorded.length === 0) throw await nothingToCorrect(ctx, document);
     if (!document.corrects && recorded.length > 0 && !holds(recorded, document.facts[0])) {
       await throwIfOnFile(ctx, document);
     }
