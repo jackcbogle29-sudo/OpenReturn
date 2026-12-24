@@ -270,42 +270,53 @@ export const expected: FamilyExpected = {
     ],
 
     "schedule-se.0.line.2": [163_697, { cite: `${SCHEDULE_SE}b01`, work: "Schedule C, line 31" }],
-    "schedule-se.0.line.3": [163_697, { cite: `${SCHEDULE_SE}b01`, work: "line 2 alone" }],
+    "schedule-se.0.line.3": [
+      163_697,
+      "tenforty",
+      { cite: `${SCHEDULE_SE}b01`, work: "line 2 alone" },
+    ],
     "schedule-se.0.line.4a": [
       151_174,
+      "tenforty",
       { cite: `${SCHEDULE_SE}b02`, work: "163,697 x 0.9235 = 151,174.18" },
     ],
-    "schedule-se.0.line.4c": [151_174, { cite: `${SCHEDULE_SE}b02`, work: "line 4a alone" }],
-    "schedule-se.0.line.6": [151_174, { cite: `${SCHEDULE_SE}b02`, work: "line 4c alone" }],
+    "schedule-se.0.line.4c": [
+      151_174,
+      "tenforty",
+      { cite: `${SCHEDULE_SE}b02`, work: "line 4a alone" },
+    ],
+    "schedule-se.0.line.6": [
+      151_174,
+      "tenforty",
+      { cite: `${SCHEDULE_SE}b02`, work: "line 4c alone" },
+    ],
     "schedule-se.0.line.9": [
       176_100,
+      "tenforty",
       { cite: `${SCHEDULE_SE}b03`, work: "176,100; he has no wages" },
     ],
     "schedule-se.0.line.10": [
       18_746,
+      "tenforty",
       { cite: `${SCHEDULE_SE}b03`, work: "151,174 x 0.124 = 18,745.58" },
     ],
     "schedule-se.0.line.11": [
       4384,
+      "tenforty",
       { cite: `${SCHEDULE_SE}b03`, work: "151,174 x 0.029 = 4,384.05" },
     ],
-    "schedule-se.0.line.12": [23_130, { cite: `${SCHEDULE_SE}b03`, work: "18,746 + 4,384" }],
-    "schedule-se.0.line.13": [11_565, { cite: `${SCHEDULE_SE}b03`, work: "23,130 x 0.50" }],
-    "schedule-2.0.line.4_self_employment_tax": [
-      23_130,
-      { cite: `${SCHEDULE_2}ii::b01`, work: "Schedule SE, line 12" },
-    ],
-    "schedule-2.1.line.21_total_other_taxes": [
-      23_130,
-      { cite: `${SCHEDULE_2}ii-2::b02`, work: "line 4 alone" },
-    ],
+    "schedule-se.0.line.12": [23_130, "taxcalc", "tenforty"], // 18,746 + 4,384
+    "schedule-se.0.line.13": [11_565, "taxcalc", "tenforty"], // 23,130 x 0.50
+    "schedule-2.0.line.4_self_employment_tax": [23_130, "taxcalc", "tenforty", "policyengine"], // Schedule SE, line 12
+    "schedule-2.1.line.21_total_other_taxes": [23_130, "taxcalc", "tenforty"], // line 4 alone
 
     "schedule-1.0.line.3": [163_697, { cite: `${SCHEDULE_1}i::b01`, work: "Schedule C, line 31" }],
-    "schedule-1.0.line.10": [163_697, { cite: `${SCHEDULE_1}i::b01`, work: "line 3 alone" }],
-    "schedule-1.1.line.15": [
-      11_565,
-      { cite: `${SCHEDULE_1}ii::b01`, work: "Schedule SE, line 13" },
+    "schedule-1.0.line.10": [
+      163_697,
+      "tenforty",
+      { cite: `${SCHEDULE_1}i::b01`, work: "line 3 alone" },
     ],
+    "schedule-1.1.line.15": [11_565, "taxcalc", "tenforty", "policyengine"], // Schedule SE, line 13
     "schedule-1.1.line.16": [
       27_500,
       {
@@ -320,24 +331,22 @@ export const expected: FamilyExpected = {
         work: "12 x 612.40 = 7,348.80; less than 163,697 - 11,565 - 27,500 = 124,632",
       },
     ],
-    "schedule-1.1.line.26": [
-      46_414,
-      { cite: `${SCHEDULE_1}ii::b02`, work: "11,565 + 27,500 + 7,349" },
-    ],
+    "schedule-1.1.line.26": [46_414, "taxcalc", "tenforty"], // 11,565 + 27,500 + 7,349
 
     "form-1040.line.2b": [
       1281,
       { cite: `${INSTRUCTIONS}line-2b::b01`, work: "1,281.34, one Form 1099-INT" },
     ],
-    "form-1040.line.8": [163_697, { cite: `${FORM_1040}1::b04`, work: "Schedule 1, line 10" }],
-    "form-1040.line.9": [164_978, { cite: `${FORM_1040}1::b04`, work: "1,281 + 163,697" }],
-    "form-1040.line.10": [46_414, { cite: `${FORM_1040}1::b04`, work: "Schedule 1, line 26" }],
-    "form-1040.line.11a": [118_564, { cite: `${FORM_1040}1::b04`, work: "164,978 - 46,414" }],
-    "form-1040.line.11b": [118_564, { cite: `${FORM_1040}2::b01`, work: "line 11a" }],
-    "form-1040.line.12e": [
-      15_750,
-      { cite: `${INSTRUCTIONS}line-12e::b01`, work: "single: 15,750" },
+    "form-1040.line.8": [
+      163_697,
+      "tenforty",
+      { cite: `${FORM_1040}1::b04`, work: "Schedule 1, line 10" },
     ],
+    "form-1040.line.9": [164_978, "taxcalc", "tenforty"], // 1,281 + 163,697
+    "form-1040.line.10": [46_414, "taxcalc", "tenforty"], // Schedule 1, line 26
+    "form-1040.line.11a": [118_564, "taxcalc", "tenforty", "policyengine"], // 164,978 - 46,414
+    "form-1040.line.11b": [118_564, "taxcalc", "tenforty", "policyengine"], // line 11a
+    "form-1040.line.12e": [15_750, "taxcalc", "tenforty", "policyengine"], // single: 15,750
 
     "form-8995.0.line.1i_c": [
       117_283,
@@ -364,23 +373,38 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_8995}b02`, work: "20,563 is less than 23,457" },
     ],
 
-    "form-1040.line.13a": [20_563, { cite: `${FORM_1040}2::b01`, work: "Form 8995, line 15" }],
-    "form-1040.line.14": [36_313, { cite: `${FORM_1040}2::b01`, work: "15,750 + 20,563" }],
-    "form-1040.line.15": [82_251, { cite: `${FORM_1040}2::b01`, work: "118,564 - 36,313" }],
+    "form-1040.line.13a": [20_563, "taxcalc", "policyengine"], // Form 8995, line 15
+    "form-1040.line.14": [
+      36_313,
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "15,750 + 20,563" },
+    ],
+    "form-1040.line.15": [82_251, "taxcalc", "tenforty", "policyengine"], // 118,564 - 36,313
     "form-1040.line.16": [
       13_015,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: `${INSTRUCTIONS}assemble-your::b67`,
         work: "Tax Table, 82,250 to 82,300, single: 13,015",
       },
     ],
-    "form-1040.line.18": [13_015, { cite: `${FORM_1040}2::b01`, work: "line 16 alone" }],
-    "form-1040.line.22": [13_015, { cite: `${FORM_1040}2::b01`, work: "line 18; no credit" }],
-    "form-1040.line.23": [23_130, { cite: `${FORM_1040}2::b01`, work: "Schedule 2, line 21" }],
-    "form-1040.line.24": [36_145, { cite: `${FORM_1040}2::b02`, work: "13,015 + 23,130" }],
+    "form-1040.line.18": [13_015, "taxcalc", "tenforty", "policyengine"], // line 16 alone
+    "form-1040.line.22": [13_015, "taxcalc", "tenforty"], // line 18; no credit
+    "form-1040.line.23": [23_130, "taxcalc", "tenforty"], // Schedule 2, line 21
+    "form-1040.line.24": [36_145, "taxcalc", "tenforty"], // 13,015 + 23,130
     "form-1040.line.26": [32_560, { cite: `${INSTRUCTIONS}line-26::b01`, work: "4 x 8,140.00" }],
-    "form-1040.line.33": [32_560, { cite: `${FORM_1040}2::b02`, work: "line 26 alone" }],
-    "form-1040.line.37": [3585, { cite: `${FORM_1040}2::b03`, work: "36,145 - 32,560" }],
+    "form-1040.line.33": [
+      32_560,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "line 26 alone" },
+    ],
+    "form-1040.line.37": [
+      3585,
+      "tenforty",
+      { cite: `${FORM_1040}2::b03`, work: "36,145 - 32,560" },
+    ],
   },
   engineErrors: {
     "form-4562.1.line.30_vehicle1_business_miles": MILES_LEFT_OUT,
