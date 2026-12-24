@@ -57,7 +57,7 @@ export function pay(year: Year, { gross, pretax = 0, deferred = 0, healthPlanCos
     ...(state && { box15: state, box16: box1 }),
     earnings: {
       grossPay: gross,
-      less: pretax > 0 ? [{ label: "Deductions before tax", amount: pretax, boxes: IN_ALL }] : [],
+      less: pretax > 0 ? [{ label: "deductions before tax", amount: pretax, boxes: IN_ALL }] : [],
     },
   };
 }

@@ -4,7 +4,9 @@
  * Cade's readers write (cade/src/mastra/tools/ingest).
  */
 
-import { describe, expect, it } from "vitest";
+import { PDFPage } from "@cantoo/pdf-lib";
+import { describe, expect, it, vi } from "vitest";
+import { TEXAS } from "../helpers/changedFamily.js";
 import { notRecorded } from "../helpers/drawnValues.js";
 import { drawDocument } from "../scenarios/documents/layout.js";
 import { documentProblems } from "../scenarios/families/checkRecipe.js";
@@ -353,4 +355,51 @@ describe("the kinds of documents of a family", () => {
       );
     },
   );
+});
+
+describe("the words of a form", () => {
+  async function wordsOf(from: Source, state = "TX"): Promise<string> {
+    const home: Family = { ...family, address: { ...TEXAS, state } };
+    const { layout, value, parties, taxYear } = familyDocument(home, from, "thisYear")!;
+    const spy = vi.spyOn(PDFPage.prototype, "drawText");
+    try {
+      await drawDocument(layout, value, parties, taxYear);
+      return spy.mock.calls.map(([text]) => text).join(" ");
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("speak of the refund when a Form 1099-G has no unemployment", async () => {
+    const letter = (boxes: object) =>
+      source("1099-g", "state-benefits", { thisYear: boxes }, { layout: "mailer" });
+    const refund = await wordsOf(letter({ box2: 420, box3: "2024" }));
+    expect(refund).toMatch(/Because you received a refund/);
+    expect(refund).not.toMatch(/Because you received unemployment/);
+    expect(await wordsOf(letter({ box1: 9900 }))).toMatch(/Because you received unemployment/);
+  });
+
+  it("name California's child care form in California alone", async () => {
+    const care = source("care-statement", "pebblewick", {
+      thisYear: { amountPaid: 9400, householdEmployee: false },
+    });
+    expect(await wordsOf(care, "CA")).toMatch(/FTB 3506/);
+    expect(await wordsOf(care)).not.toMatch(/FTB 3506/);
+  });
+
+  it("name the executor of an estate and the trustee of a trust", async () => {
+    const k1 = (isEstate: boolean) =>
+      source("k-1-1041", "ashlarton", { thisYear: { boxes: [], isEstate } });
+    expect(await wordsOf(k1(true))).toMatch(/Executor/);
+    expect(await wordsOf(k1(false))).toMatch(/Trustee/);
+  });
+
+  it("split a benefit that was partly due for the year before", async () => {
+    const words = await wordsOf(
+      source("ssa-1099", "ssa", {
+        thisYear: { box3: 28_440, box4: 0, box5: 28_440, paidForLastYear: 6120 },
+      }),
+    );
+    expect(words).toMatch(/Benefits for 2025 \$22,320.00 Paid in 2025 for 2024 \$6,120.00/);
+  });
 });

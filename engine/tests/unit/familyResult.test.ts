@@ -111,7 +111,7 @@ describe("the rules of a result find", () => {
       it.notConfirmed = [total];
     });
     expect(filedProblems(scenario, { all: { ...all, forms } }).join()).toMatch(
-      /The return has no form-1040.line.24: change what the story needs/,
+      /The return has no form-1040.line.24: the engine cannot do this yet/,
     );
   });
 
