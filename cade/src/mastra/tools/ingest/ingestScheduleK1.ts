@@ -185,20 +185,23 @@ const whoseIn = (rows: ReadonlyArray<TaxFactRow>) => (key: string) => {
 
 const digitsOf = (ein: string) => ein.replace(/\D/g, "");
 
+/* The K-1s on file with this one's EIN: "entityId 'smithson-lp', the spouse's". */
+function sameEinIn(facts: ReadonlyArray<TaxFactRow>, { value }: NewK1): string[] {
+  const ein = digitsOf(value.entityEin);
+  const whose = whoseIn(facts);
+  return readK1Facts(facts)
+    .k1s.filter((k1) => ein && digitsOf(k1.value.entityEin) === ein)
+    .map(({ key }) => [`entityId '${k1EntityIdOf(key)}'`, whose(key)].filter(Boolean).join(", "));
+}
+
 /*
  * Without an entityId, onlyChanges is about the entity's one K-1. With two, both
  * spouses' for example, the name alone would change the first one.
  */
-function throwIfTwoFit({ value }: NewK1, facts: ReadonlyArray<TaxFactRow>): void {
-  const ein = digitsOf(value.entityEin);
-  const whose = whoseIn(facts);
-  const same = readK1Facts(facts).k1s.filter((k1) => ein && digitsOf(k1.value.entityEin) === ein);
+function throwIfTwoFit(k1: NewK1, same: string[]): void {
   if (same.length < 2) return;
-  const list = same.map(({ key }) =>
-    [`entityId '${k1EntityIdOf(key)}'`, whose(key)].filter(Boolean).join(", "),
-  );
   throw notRecorded(
-    `onlyChanges: ${same.length} K-1s from ${value.entityName} are recorded (${list.join("; ")}). Pass the entityId of the one that changes. If you cannot tell, ask the user.`,
+    `onlyChanges: ${same.length} K-1s from ${k1.value.entityName} are recorded (${same.join("; ")}). Pass the entityId of the one that changes. If you cannot tell, ask the user.`,
   );
 }
 
@@ -212,11 +215,12 @@ async function recordChanges(ctx: IngestCtx, k1: NewK1, isNamed: boolean): Promi
   }
   const { askAgain } = await recordPlannedFacts(ctx.scope, async () => {
     const facts = newestFacts(await listFacts(ctx.scope, { taxYear: ctx.year, limit: null }));
-    if (!isNamed) throwIfTwoFit(k1, facts);
+    const same = sameEinIn(facts, k1);
+    if (!isNamed) throwIfTwoFit(k1, same);
     const recorded = readK1Facts(facts).k1s.find((each) => each.key === key);
     if (recorded === undefined) {
       throw notRecorded(
-        `onlyChanges: no Form ${value.form} K-1 is recorded under the entityId '${entityId}'. Pass its form and entityId, or the whole K-1 without onlyChanges.`,
+        `onlyChanges: no Form ${value.form} K-1 is recorded under the entityId '${entityId}'. ${same.length === 0 ? "" : `On file from this EIN: ${same.join("; ")}. `}Pass its form and entityId, or the whole K-1 without onlyChanges.`,
       );
     }
     const changed = { category: K1_CATEGORY, key, value: withChanges(recorded.value, value) };

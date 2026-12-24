@@ -145,6 +145,11 @@ describe("two K-1s from one entity", () => {
     await ingest({ ...change, entityId });
     await ingest({ ...amendedHers, corrects: factKey });
     expect(await line("2b")).toBe(42000);
+    /* With hers alone on file, the printed name gives an id that no K-1 has. */
+    await answer({ entityId: "smithson-family-partners-lp", notOnReturn: "Not ours" });
+    await expect(ingest(change)).rejects.toThrow(
+      /On file from this EIN: entityId '\S+-2', the spouse's/,
+    );
   });
 
   it("gives a second K-1 an id that no K-1 has, whatever form it is for", async () => {
