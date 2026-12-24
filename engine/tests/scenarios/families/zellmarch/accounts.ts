@@ -120,7 +120,7 @@ export const BANKS: Source[] = [
     { lastYear: { box1: 1203.15 }, thisYear: { box1: 967.42 } },
     { id: "copperline-beatrix", layout: "irs", to: "spouse", quality: "fax" },
   ),
-  /* One account: the bank took a new name in March 2025, and kept the number. */
+  /* One account: Kestrel Row took the bank over in March 2025. The account kept its number, and the payer has another tax ID. */
   source(
     "1099-int",
     "marshgate",
