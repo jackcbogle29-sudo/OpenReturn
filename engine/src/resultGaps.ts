@@ -1,8 +1,8 @@
 /*
  * Why the engine could not figure the return's result: the tax, the payments,
- * and the refund or the amount owed of each main form that files. No answer
- * fills an engine gap, so a gap is not a pending input, but a return without a
- * result is not ready to file (pendingInputs.ts).
+ * and the refund or the amount owed of each main form that files. An engine
+ * gap names no key to ask for, so it is not a pending input, but a return
+ * without a result is not ready to file (pendingInputs.ts).
  *
  * A gap keeps the return from being ready only when it leaves a result line
  * blank. Most returns hold gaps that do not: a No box the PDF cannot check, an
