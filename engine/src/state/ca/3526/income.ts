@@ -222,6 +222,7 @@ export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured
       receivedOnReturn(inputs, "schedule_e_part_iii"),
       (type) => type === TRUST_PORTFOLIO_TYPE,
     ),
+    fromReceipt(receivedOnReturn(inputs, "schedule_1_line_8z")),
     fromReceipt(investmentIncomeAboveBoxes(inputs)),
     publiclyTradedIncome(inputs),
     k1Difference(inputs),

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   INVESTMENT_INTEREST_KEYS as KEYS,
   makeInterestFactKey,
+  type K1Box,
 } from "../../../../src/facts/index.js";
 import {
   FUND_HOLDING_KEY,
@@ -353,6 +354,25 @@ describe("codes A and B: the investment income and expenses the K-1 states", () 
     const result = fundReturn({ boxes, holding: INVESTS });
     expect(result.value(LINE.income)).toBe(6500);
     expect(result.value(LINE.gains)).toBe(8000);
+  });
+
+  /* $1,000 of interest and $5,000 of ordinary income from a fund's investments, box 11 code A. */
+  it("counts ordinary portfolio income once, with or without code A", () => {
+    const boxes = [
+      { box: "5", amount: 1000 },
+      { box: "11", code: "A", amount: 5000, kind: "ordinary_portfolio" as const },
+      { box: "13", code: "H", amount: 4000 },
+    ];
+    const lineOf = (...more: K1Box[]) => {
+      const result = fundReturn({ boxes: [...boxes, ...more], holding: INVESTS });
+      return [result.value(LINE.income), result.value(LINE.allowed)];
+    };
+    expect(lineOf()).toEqual([6000, 4000]);
+    expect(lineOf({ box: "20", code: "A", amount: 6000 })).toEqual([6000, 4000]);
+    // Code A can hold the gain too: 13,000 less the 7,000 that is on line 4d.
+    const gain = { box: "11", code: "ZZ", amount: 7000, kind: "long_term_gain" as const };
+    expect(lineOf({ box: "20", code: "A", amount: 6000 }, gain)).toEqual([6000, 4000]);
+    expect(lineOf({ box: "20", code: "A", amount: 13000 }, gain)).toEqual([6000, 4000]);
   });
 
   it("asks for a statement's amounts only while Form 4952 files", () => {
