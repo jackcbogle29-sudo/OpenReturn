@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
-import { recordFact } from "../../db/taxFacts";
+import { listFactsByKeys, recordFact, recordFacts, type TaxFact } from "../../db/taxFacts";
 import { requireUserContext } from "../core/userContext";
 
 export interface IngestCtx {
@@ -11,23 +11,56 @@ export interface IngestCtx {
   sourceNote: string | undefined;
 }
 
+const factRow = (ctx: IngestCtx, category: string, key: string, value: unknown): TaxFact => ({
+  id: crypto.randomUUID(),
+  userId: ctx.userId,
+  filingId: ctx.filingId,
+  taxYear: ctx.year,
+  category,
+  key,
+  value,
+  sourceNote: ctx.sourceNote,
+});
+
 export async function recordIngestFact(
   ctx: IngestCtx,
   category: string,
   key: string,
   value: unknown,
 ): Promise<void> {
-  await recordFact(ctx.scope, {
-    id: crypto.randomUUID(),
-    userId: ctx.userId,
-    filingId: ctx.filingId,
-    taxYear: ctx.year,
-    category,
-    key,
-    value,
-    sourceNote: ctx.sourceNote,
-  });
+  await recordFact(ctx.scope, factRow(ctx, category, key, value));
 }
+
+/*
+ * As recordIngestFact, for a document that earlier answers can count.
+ * `answersAbout` gives the keys of the answers that do not count this document,
+ * whose key held `before`. Each is recorded as null, so its key is pending again
+ * and the return waits for it.
+ */
+export async function recordCountedFact(
+  ctx: IngestCtx,
+  category: string,
+  key: string,
+  value: unknown,
+  answersAbout: (before: unknown) => string[],
+): Promise<{ askAgain?: string[] }> {
+  const [recorded] = await listFactsByKeys(ctx.scope, ctx.year, [key]);
+  const answers = await listFactsByKeys(ctx.scope, ctx.year, answersAbout(recorded?.value));
+  const outdated = answers.filter((row) => row.value !== null);
+  const takenBack = { ...ctx, sourceNote: `Taken back: ${key} came in or changed after it` };
+  await recordFacts(ctx.scope, [
+    factRow(ctx, category, key, value),
+    ...outdated.map((row) => factRow(takenBack, row.category, row.key, null)),
+  ]);
+  return outdated.length > 0 ? { askAgain: outdated.map((row) => row.key) } : {};
+}
+
+export const askAgainField = z
+  .array(z.string())
+  .optional()
+  .describe(
+    "Answers from before this form that do not count it. They are taken back: ask each one that `pendingFacts` lists again, about all the forms on file.",
+  );
 
 export const AddressSchema = z.object({
   line1: z.string(),

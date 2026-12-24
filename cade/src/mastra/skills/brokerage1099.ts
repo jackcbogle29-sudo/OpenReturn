@@ -5,7 +5,7 @@ import { topicSkill } from "./topicSkill";
 export const brokerage1099Skill = topicSkill({
   name: "forms-1099-int-div-misc-b",
   description:
-    "A 1099-INT, 1099-DIV, 1099-MISC, 1099-B or 1099-DA, alone or on one consolidated broker statement.",
+    "A 1099-INT, 1099-DIV, 1099-MISC, 1099-B or 1099-DA, alone or on one consolidated broker statement. Also when `pendingFacts` lists `ca_540.schedule_ca.addition.2b`.",
   tools: { ingest1099Int, ingest1099Div, ingest1099Misc, ingest1099B },
   instructions: `- **Consolidated 1099** (one broker statement that holds several forms) → one call per form on it. First list the forms the statement holds, then make every call:
   - 1099-DIV → \`ingest-1099-div\`, 1099-INT → \`ingest-1099-int\`, 1099-MISC → \`ingest-1099-misc\` (box 3 "other income" etc.).
@@ -16,5 +16,11 @@ export const brokerage1099Skill = topicSkill({
   - A noncovered sale with a blank box 1e: **omit \`costBasis\`** (never pass 0), then ask the user for their basis and record it with \`record-tax-facts\` (category \`capital_gains\`, key \`account.{slug}.trades.{tradeId}.reported_basis\`, numeric value).
 - **Standalone 1099-INT / 1099-DIV / 1099-MISC / 1099-B** → the matching tool above, one form per call. A 1099-MISC that pays one of the user's businesses for its work: pass that business's \`businessId\`; its amounts belong in the business's gross receipts.
 - **A form in a child's name** (the recipient is a dependent child, not the user or spouse) → pass the child's \`dependentId\` as \`dependentSlug\`, then load the \`dependents\` skill for the Form 8814 questions.
+- **Tax-exempt interest on a California return** (1099-INT box 8, 1099-DIV box 12, a Schedule K-1's): when \`pendingFacts\` lists \`ca_540.schedule_ca.addition.2b\`, tell the user that California taxes the interest of other states' bonds, though the IRS does not, and that these forms do not say which state a bond is from. Ask how much of all their tax-exempt interest, after bond premium, is interest that California taxes:
+  - Bonds they own: another state's or its cities', the District of Columbia's or American Samoa's. Not California's or its cities', Puerto Rico's, Guam's or the U.S. Virgin Islands'. The broker's detail pages name each bond.
+  - A fund (box 12): all of it, unless at least 50% of the fund's assets are in bonds of California, its cities, the United States and its territories. Then only the part from the bonds above that California taxes. The fund's year-end tax statement says which.
+
+  Record the total as a number, 0 when none, category \`state_local_tax\`. Never guess it from the name of a fund.
+- **\`askAgain\`** in a result: the form changes their tax-exempt interest, so the answer they gave earlier is taken back. Ask it again, about all their tax-exempt interest and not the new form's only.
 - **1099-DA** (digital asset sales) → \`ingest-1099-b\` with \`form: "1099-DA"\`. Pass \`dateAcquired: "VARIOUS"\` when the form prints VARIOUS. The tool also answers the 1040 digital asset question (Yes).`,
 });
