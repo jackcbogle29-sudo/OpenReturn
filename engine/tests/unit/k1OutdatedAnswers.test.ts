@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  BUSINESS_LOSS_LIMIT_KEYS,
+  CA_BUSINESS_LOSS_LIMIT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
   K1_CATEGORY,
@@ -195,6 +197,46 @@ describe("the limit on business interest", () => {
 
   it("keeps the answers when the same K-1 is read again", () => {
     expect(outdated([birch, given], [{ ...birch, id: "again" }, given])).toEqual([]);
+  });
+});
+
+describe("the part of a gain that is a business's", () => {
+  const shop = (gain: number, wages = 1000) =>
+    partnership("shop", { box: "1", amount: wages }, { box: "9a", amount: gain });
+  const GOODWILL = { materiallyParticipated: true, businessCapitalGain: 90000 };
+
+  it("goes with the gain that it is a part of, and stays with another box", () => {
+    const given = holding("shop", GOODWILL);
+    expect(outdated([shop(90000), given], [shop(40000), given])).toMatchObject([
+      { key: given.key, value: { materiallyParticipated: true } },
+    ]);
+    expect(outdated([shop(90000), given], [shop(90000, 7000), given])).toEqual([]);
+  });
+
+  /* Form 461 reads a stated total in place of everything a K-1 or its owner says (461/businessGain.ts). */
+  it("takes the total for Form 461 back with whatever the total stands for", () => {
+    const total = fact("other", BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, 0);
+    const works = holding("shop", { materiallyParticipated: true });
+    const before = [works, shop(90000), total];
+    const keysAfter = (...changes: TaxFactRow[]) => {
+      const kept = before.filter(({ key }) => changes.every((change) => change.key !== key));
+      return outdated(before, [...changes, ...kept]).map(({ key }) => key);
+    };
+    expect(keysAfter(holding("shop", GOODWILL))).toEqual([total.key]);
+    expect(keysAfter(holding("shop", { tradesFinancialInstruments: true }))).toEqual([total.key]);
+    expect(keysAfter(partnership("mill", { box: "10", amount: 90000 }))).toEqual([total.key]);
+    expect(keysAfter(holding("shop", { ...GOODWILL, businessCapitalGain: 0 }))).toEqual([]);
+    expect(keysAfter(partnership("elm", { box: "5", amount: 700 }))).toEqual([]);
+  });
+
+  it("takes California's total back with a California amount too", () => {
+    const total = fact("other", CA_BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain, 95000);
+    const [was, is] = [95000, 40000].map((californiaCapitalGain) =>
+      holding("shop", { ...GOODWILL, californiaCapitalGain }),
+    );
+    expect(outdated([was!, shop(90000), total], [is!, shop(90000), total])).toMatchObject([
+      { key: total.key, value: null },
+    ]);
   });
 });
 

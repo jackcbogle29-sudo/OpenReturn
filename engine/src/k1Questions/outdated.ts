@@ -13,6 +13,7 @@ import {
   type OtherStateTaxFactValue,
 } from "../facts/index.js";
 import { passThroughEntitiesOnReturn } from "../federal/passThrough/items.js";
+import { BUSINESS_GAIN_RULES } from "./businessGainRules.js";
 import {
   CALIFORNIA_AMT_RULES,
   CALIFORNIA_K1_ANSWERS,
@@ -60,9 +61,12 @@ const ANSWERS: ReadonlyArray<CountedAnswer> = [
   TAX_EXEMPT_INTEREST,
   OTHER_STATE_TAX,
   HEALTH_PLAN,
-  ...[...RETURN_RULES, CALIFORNIA_SALE_BASIS_RULE, ...CALIFORNIA_AMT_RULES].flatMap(
-    ({ counted }) => counted ?? [],
-  ),
+  ...[
+    ...RETURN_RULES,
+    ...BUSINESS_GAIN_RULES,
+    CALIFORNIA_SALE_BASIS_RULE,
+    ...CALIFORNIA_AMT_RULES,
+  ].flatMap(({ counted }) => counted ?? []),
 ];
 
 export interface TakenBackK1Answer {

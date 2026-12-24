@@ -124,6 +124,7 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
   ["ca_passive.prior_year_unallowed_loss.", "rental", 0],
   ["business_loss_limit.k1_rental_trade_or_business.", "other", false],
   ["business_loss_limit.business_capital_gain", "other", 0],
+  ["ca_business_loss_limit.", "other", 0],
   ["ca_540nr.california_amount.", "state_local_tax", 0],
   [
     BUSINESS_INTEREST_LIMIT_KEY,

@@ -28,6 +28,7 @@ import type { FilingInfo } from "../filingInfo.js";
 import { californiaViewOf } from "../state/ca/3801/californiaView.js";
 import type { EvaluatedForm } from "../types.js";
 import { BASIS_RULES } from "./basisRules.js";
+import { BUSINESS_GAIN_RULES } from "./businessGainRules.js";
 import {
   CALIFORNIA_AMT_RULES,
   CALIFORNIA_CARRIED_LOSS_RULE,
@@ -83,6 +84,7 @@ const rulesFor = (k1: K1Case): QuestionRule[] => [
   CALIFORNIA_CARRIED_LOSS_RULE,
   ...CALIFORNIA_AMT_RULES,
   ...RETURN_RULES,
+  ...BUSINESS_GAIN_RULES,
 ];
 
 const RULE_BY_FIELD = new Map(

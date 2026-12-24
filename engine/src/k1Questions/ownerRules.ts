@@ -102,7 +102,7 @@ const hasResult = (k1: K1Case, ...types: ReadonlyArray<ItemType>) => {
 
 /*
  * A capital gain of a business's own property is free of the net investment income tax
- * for an owner who works there (returnRules.ts businessCapitalGain), and a K-1 of a
+ * for an owner who works there (businessGainRules.ts), and a K-1 of a
  * business that is sold can have that gain alone. A fund's limited partner is not asked.
  */
 const gainMayBeFreeOfNiit = (k1: K1Case) =>
@@ -268,3 +268,10 @@ export const OWNER_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => `Did you buy into this ${isPartner(k1) ? "partnership" : "corporation"} before 1990?`,
   ),
 ];
+
+/* Nobody has said yet whether the entity trades, or whether the owner works in it, and the answer decides something. */
+export const isBusinessUnsettled = (k1: K1Case) =>
+  OWNER_RULES.some(
+    ({ fields: [field], open }) =>
+      (field === "tradesFinancialInstruments" || field === "materiallyParticipated") && open(k1),
+  );

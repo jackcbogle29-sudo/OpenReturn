@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { K1Box } from "../../src/facts";
+import {
+  BUSINESS_LOSS_LIMIT_KEYS,
+  CA_BUSINESS_LOSS_LIMIT_KEYS,
+  makeK1HoldingFactKey,
+  type K1Box,
+  type K1HoldingFactValue,
+} from "../../src/facts";
+import { k1OpenQuestions } from "../../src/k1Questions";
 import type { FactRow, Owner } from "../helpers/k1Answers";
-import { k1Fact, settle, type Return } from "../helpers/k1Settle";
+import { decisionsOf, k1Fact, own, read, settle, type Return } from "../helpers/k1Settle";
 
 /*
  * The questions about a fund, and about a gain of a business. The return does not wait
@@ -114,5 +121,77 @@ describe("whether the owner works in a business that has a capital gain alone", 
 
   it("does not ask an investor in a fund", async () => {
     expect(await askedWork(partner("limited"))).toEqual([]);
+  });
+});
+
+describe("a gain that makes room for a business loss above the yearly limit", () => {
+  const works = { materiallyParticipated: true, stockBasisAtStart: 900000 };
+  const TOTAL = BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain;
+
+  /* The K-1 of a business the owner works in answers for itself first. */
+  it("asks for the total once no K-1's own answer can give it", () => {
+    const holding = (id: string, value: K1HoldingFactValue): FactRow => ({
+      key: makeK1HoldingFactKey(id),
+      category: "k1",
+      value: {
+        owner: "taxpayer",
+        allInvestmentAtRisk: true,
+        capitalContributions: 0,
+        stockAcquiredAs: "purchased",
+        loanBalanceAtStart: 0,
+        newLoans: 0,
+        carriedLosses: {},
+        ...value,
+      },
+    });
+    const openWith = (goodwill: K1HoldingFactValue) => {
+      const facts = [
+        ...own,
+        k1Fact("mill", "1120-S", [{ box: "1", amount: -800000 }]),
+        holding("mill", works),
+        k1Fact("fund", "1065", [{ box: "9a", amount: 20000 }], LIMITED),
+        holding("fund", { materiallyParticipated: false }),
+        k1Fact("shop", "1120-S", [{ box: "8a", amount: 90000 }]),
+        holding("shop", { ...works, ...goodwill }),
+      ];
+      const { filingInfo, pending } = read({ facts, decisions: decisionsOf({}) });
+      expect(filingInfo.mustFile?.["form-461"]?.value).toBe(true);
+      return k1OpenQuestions({ filingInfo, facts, pendingFacts: [...pending] })
+        .flatMap(({ questions }) => questions)
+        .map(({ factKey, fields }) => (fields[0] === "whole_fact" ? factKey : fields[0]));
+    };
+    expect(openWith({})).toEqual(["businessCapitalGain"]);
+    expect(openWith({ businessCapitalGain: 0 })).toEqual([TOTAL]);
+    expect(openWith({ businessCapitalGain: 90000 })).toEqual([]);
+  });
+
+  it("asks what FTB 3461 waits for: California's gain, and the loss carried from 2024", async () => {
+    const k1 = k1Fact("shop", "1120-S", [
+      { box: "1", amount: -800000 },
+      { box: "8a", amount: 90000 },
+    ]);
+    const owner = { ...works, businessCapitalGain: 90000, californiaCapitalGain: 95000 };
+    const california = { california: true };
+    const asked = async (k1s: FactRow[]) => {
+      const run = await settle(k1s, owner, california);
+      expect(run.waits).toEqual([]);
+      return run.asked.map(({ fields }) => fields.split(" ")[0]);
+    };
+    const keys = await asked([k1]);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        CA_BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain,
+        CA_BUSINESS_LOSS_LIMIT_KEYS.priorYearCarryover,
+      ]),
+    );
+    expect(keys).not.toContain(CA_BUSINESS_LOSS_LIMIT_KEYS.priorYearAdjustmentsIncluded);
+    const carried: FactRow = {
+      key: CA_BUSINESS_LOSS_LIMIT_KEYS.priorYearCarryover,
+      category: "other",
+      value: 5000,
+    };
+    expect(await asked([k1, carried])).toContain(
+      CA_BUSINESS_LOSS_LIMIT_KEYS.priorYearAdjustmentsIncluded,
+    );
   });
 });

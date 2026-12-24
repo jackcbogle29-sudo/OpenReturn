@@ -5,7 +5,6 @@
 
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
-  BUSINESS_LOSS_LIMIT_KEYS,
   CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
@@ -27,13 +26,11 @@ import {
   type CaStatedAmountLine,
 } from "../facts/index.js";
 import { isForeignPartnership, OVERLAP_ROUTES } from "../federal/passThrough/foreign1099Overlap.js";
-import { hasCapitalGain } from "../federal/passThrough/otherFormIncome.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import {
   amountsOf,
-  entityWord,
   has,
   holdingKeyOf,
   isShareholder,
@@ -41,7 +38,6 @@ import {
   itemsOfType,
   itemsOnRoute,
   listed,
-  ofHolding,
   type Counts,
   type HeldK1,
   type K1Case,
@@ -51,7 +47,7 @@ import {
 type More = Pick<QuestionRule, "always">;
 
 /* A fact of the whole return that counts no amount of a K-1: the first K-1 that raises it asks it. */
-const ofReturn = (
+export const ofReturn = (
   key: string,
   open: QuestionRule["open"],
   text: QuestionRule["text"],
@@ -63,7 +59,7 @@ const ofReturn = (
  * the first one that has it asks, and the answer goes out of date with any of
  * them (rule.ts CountedAnswer). `part`: the field of the fact that is this answer.
  */
-const ofTotal = (
+export const ofTotal = (
   key: string,
   counts: Counts,
   text: QuestionRule["text"],
@@ -127,14 +123,8 @@ const foreignTax: Counts = (k1) => [
 ];
 
 /* A business the owner works in, whose income is not net investment income. */
-const worksInBusiness = ({ holding }: HeldK1) =>
+export const worksInBusiness = ({ holding }: HeldK1) =>
   holding.materiallyParticipated === true && holding.tradesFinancialInstruments !== true;
-
-const capitalGains = itemsOfType("net_short_term_capital_gain", "net_long_term_capital_gain");
-
-/* A capital gain of such a business, a part of which Form 8960 may take out. */
-const mayFreeGainOfNiit = (k1: K1Case) =>
-  k1.files("form-8960") && !isTrust(k1) && worksInBusiness(k1) && hasCapitalGain(k1.entity);
 
 /* A sale of a business the owner works in, for Form 8960 line 5c (8960/statedAnswers.ts). */
 const soldOwnBusiness = (k1: HeldK1) =>
@@ -314,35 +304,6 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => makeK1RentalTradeOrBusinessKey(entityIdOf(k1)),
     () => true,
     "Does this K-1's entity run its rentals as a business, with regular work and to make a profit, and not as an investment? A section 199A statement that lists the rental is a sign of a yes. The entity can tell you.",
-  ),
-  /* Form 8960 counts the whole gain while nobody has said (8960/k1OtherFormIncome.ts). */
-  ofHolding(
-    ["businessCapitalGain"],
-    (k1) => mayFreeGainOfNiit(k1) && k1.holding.businessCapitalGain === undefined,
-    (k1) =>
-      `This K-1 has a capital gain or loss, and you work in this business. A gain on something that the business itself owned or used, such as goodwill, is free of the 3.8% tax on investment income. How much of the gain is that, and not from investments such as stocks? The statement with the K-1 or ${entityWord(k1)} can tell you. Give a loss as a negative amount; 0 if none.`,
-    {
-      always: true,
-      counted: {
-        keys: (k1) => [holdingKeyOf(k1)],
-        fields: ["businessCapitalGain"],
-        counts: capitalGains,
-      },
-    },
-  ),
-  /* No fund that trades and no business property has a gain (461/businessGain.ts), so 0 and no answer are the same. The question above asks it of an owner who works there. */
-  ofTotal(
-    BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain,
-    capitalGains,
-    "Your business losses are above the yearly limit, and a gain that comes from a business makes room for more of them. Did any of your capital gains or losses of 2025 come from something that a business owned or used, such as goodwill, and not from investments? How much in total, a loss as a negative amount? 0 if none.",
-    {
-      always: true,
-      open: (k1) =>
-        k1.files("form-461") &&
-        k1.businessCapitalGain === 0 &&
-        !mayFreeGainOfNiit(k1) &&
-        k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined,
-    },
   ),
   ofTotal(
     SECTION_1256_CARRYBACK_KEY,
