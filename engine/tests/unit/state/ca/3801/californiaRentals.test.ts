@@ -95,6 +95,16 @@ describe("californiaProperty", () => {
     ]);
   });
 
+  it("column (e) is line 18 less the California depreciation stated for it", () => {
+    const adjustmentFor = (californiaDepreciation?: number) =>
+      ready(californiaProperty(property(house({ californiaDepreciation })), answers(0)))
+        .californiaAdjustment;
+    expect(adjustmentFor(5500)).toBe(1500);
+    expect(adjustmentFor(9000)).toBe(-2000);
+    expect(adjustmentFor(7000)).toBe(0);
+    expect(adjustmentFor()).toBe(0);
+  });
+
   const waitsForCarryover = {
     kind: "waits",
     keys: ["ca_passive.prior_year_unallowed_loss.elm"],

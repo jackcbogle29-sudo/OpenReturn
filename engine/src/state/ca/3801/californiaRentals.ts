@@ -42,6 +42,7 @@ import {
 import { isRentalActivity, selfRentalState } from "../../../federal/rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
 import { line21Amount, rentalLine21Gap } from "../../../federal/schedule-e/lines.js";
+import { sum } from "../../../money.js";
 import type { FilingStatus } from "../../../values.js";
 import { californiaAdjustment, form3885AFigures } from "../3885a/lines.js";
 
@@ -148,9 +149,18 @@ function worksheetName(property: RentalProperty): string {
   return `${kind}, property ${property.column.toUpperCase()}`;
 }
 
-/* The FTB 3885A difference as one signed amount; undefined while it waits; a string is its gap. */
+/*
+ * California income less federal income from depreciation, as one signed amount:
+ * the FTB 3885A difference or, when line 18 is stated as one amount, line 18
+ * less the California amount stated for it, as Schedule CA line 5 takes it
+ * (schedule-ca/statedDepreciation.ts, which asks for it). Undefined while it
+ * waits; a string is its gap.
+ */
 function depreciationDifference(value: RentalFactValue): number | string | undefined {
-  if (!value.depreciation) return 0;
+  if (!value.depreciation) {
+    const federal = value.expenses?.depreciationOrDepletion ?? 0;
+    return federal > 0 ? sum(federal, -(value.californiaDepreciation ?? federal)) : 0;
+  }
   const gap = form3885AFigures(value.depreciation).gap;
   if (gap) return gap;
   const adjustment = californiaAdjustment(value.depreciation);

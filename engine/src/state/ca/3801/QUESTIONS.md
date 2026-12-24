@@ -86,9 +86,9 @@ default changes a dollar amount.
 
 - Source: "Enter any adjustment resulting from differences in federal and
   California law"; Step 1 names FTB 3885A (`ca-3801-inst-2025::sec::step-1::b01`).
-- Default: the FTB 3885A difference only (lines 8b + 14b − 8a − 14a). A
-  property with depreciation stated as one amount (no depreciation answers)
-  has no difference, as Schedule CA line 5 already assumes.
+- Default: the FTB 3885A difference (lines 8b + 14b − 8a − 14a). A property
+  with depreciation stated as one amount (no depreciation answers) has line 18
+  less the California amount stated for it, as Schedule CA line 5 takes it.
 - Changes dollars: yes, when another difference exists.
 
 ## 7. Line 6 and RDPs
