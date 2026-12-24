@@ -106,9 +106,24 @@ export function priceOf(input: RealEstateSaleInput, forms: Form1099SFactValue[])
 const keysOf = (facts: readonly TaxFactRow[], isKey: (key: string) => boolean) =>
   facts.map(({ key }) => key).filter(isKey);
 
+/* This year's depreciation of the rental is another amount for California, so the total over the years is too. */
+function californiaDepreciates({
+  expenses,
+  californiaDepreciation,
+  depreciation,
+}: Partial<RentalFactValue>): boolean {
+  const thisYear = [
+    [expenses?.depreciationOrDepletion, californiaDepreciation],
+    [depreciation?.priorYearMacrs, depreciation?.californiaPriorYearDepreciation],
+  ];
+  return thisYear.some(
+    ([federal, california]) => california !== undefined && california !== federal,
+  );
+}
+
 /* The rental or the business the sale names is on the return. */
 export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFactRow[]): void {
-  const { rentalId, businessId, buyer, notSupported } = input;
+  const { rentalId, businessId, buyer, notSupported, rentalOrBusiness } = input;
   const refuseUnknown = (name: string, id: string, keys: string[]) =>
     refuse(
       `Nothing is recorded with the ${name} ${id} (recorded: ${keys.map((key) => key.split(".").at(-1)).join(", ") || "none"}): pass the id that record-rental or record-business returned, or record the property first.`,
@@ -130,6 +145,15 @@ export function checkProperty(input: RealEstateSaleInput, facts: readonly TaxFac
   if (priorYearUnallowedLoss === undefined) {
     return refuse(
       `The rental ${rentalId} does not say what losses were not allowed last year (last year's Form 8582), and the sale can free them: ask, and record the rental again with priorYearUnallowedLoss, 0 if none.`,
+    );
+  }
+  if (
+    rentalOrBusiness !== undefined &&
+    rentalOrBusiness.californiaDepreciation === undefined &&
+    californiaDepreciates(rental.value as Partial<RentalFactValue>)
+  ) {
+    refuse(
+      `The rental ${rentalId} has another amount of depreciation for California this year than for the federal return, so the totals differ too: ask for California's total depreciation over all the years (the California depreciation schedule, or form FTB 3885A), and pass it as rentalOrBusiness.californiaDepreciation.`,
     );
   }
   if (buyer !== undefined && buyer !== "unrelated" && disposedOfEntirely === true) {

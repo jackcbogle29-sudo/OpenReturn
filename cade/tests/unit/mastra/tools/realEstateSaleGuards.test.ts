@@ -5,6 +5,7 @@ import {
   makeRealEstateSaleFactKey,
   readBusinessPropertySaleFacts,
   type Form1099SFactValue,
+  type RentalFactValue,
 } from "@openreturn/engine/facts";
 import { describe, expect, it } from "vitest";
 import { saleIdOfForm } from "../../../../src/mastra/tools/entities/realEstateSaleIdentity";
@@ -142,6 +143,27 @@ describe("the property and the dates", () => {
   it("asks for the losses that a rental's sale can free", () => {
     const rental = rentalFact({ priorYearUnallowedLoss: undefined });
     expect(() => realEstateSaleRecord(RENTAL, [form(), rental])).toThrow(/priorYearUnallowedLoss/);
+  });
+
+  it("asks for California's total depreciation when this year's is another amount than the federal one", () => {
+    const sell = (value: Partial<RentalFactValue>, californiaDepreciation?: number) => () =>
+      realEstateSaleRecord(
+        { ...RENTAL, rentalOrBusiness: { ...RENTAL.rentalOrBusiness!, californiaDepreciation } },
+        [form(), rentalFact(value)],
+      );
+    const line18 = { expenses: { depreciationOrDepletion: 12_000 } };
+    const older = { depreciation: { priorYearMacrs: 12_000 } };
+    for (const [same, other] of [
+      [
+        { ...line18, californiaDepreciation: 12_000 },
+        { ...line18, californiaDepreciation: 9000 },
+      ],
+      [older, { depreciation: { ...older.depreciation, californiaPriorYearDepreciation: 9000 } }],
+    ]) {
+      expect(sell(same!)).not.toThrow();
+      expect(sell(other!)).toThrow(/California's total depreciation/);
+      expect(sell(other!, 57_000)).not.toThrow();
+    }
   });
 
   it("takes a property bought the day it was sold", () => {
