@@ -53,15 +53,16 @@ export const pellingrove = defineFamily(
       /*
        * Claimed at 67, from May 2024 on, and paid a month later: seven payments of $1,214.00, then
        * twelve of $1,244.30 (2.5% more). She owed $874 in April 2025, so 7% is withheld since: nine
-       * times $87.10.
+       * times $87.10. Medicare Part B comes out of each payment: seven of $174.70, then twelve of
+       * $185.00. Before June 2024 she paid it herself.
        */
       source(
         "ssa-1099",
         "ssa",
         {
           both: { box4: 0 },
-          lastYear: { box3: 8498, box5: 8498, box6: 0 },
-          thisYear: { box3: 14_931.6, box5: 14_931.6, box6: 783.9 },
+          lastYear: { box3: 8498, box5: 8498, box6: 0, medicarePremiums: 1222.9 },
+          thisYear: { box3: 14_931.6, box5: 14_931.6, box6: 783.9, medicarePremiums: 2220 },
         },
         { quality: "photo" },
       ),
