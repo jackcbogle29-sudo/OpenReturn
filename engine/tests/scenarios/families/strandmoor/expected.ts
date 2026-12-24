@@ -7,6 +7,10 @@ import type { FamilyExpected } from "../family.js";
  * { cite, work } is a hand calculation from the text it names. A line that adds or
  * subtracts other lines takes them in whole dollars, as the form prints them.
  */
+/* No effect on the tax: 40,667 either way. */
+const CENTS_ON_LINE_19 =
+  'The engine carries the cents of the Treasury interest (871.35, Schedule CA line 2b) and of the mortgage interest (17,257.44): 547,175.65 - 33,306.45 = 513,869.20, so line 19 shows 513,869 under 547,176 and 33,306. "Subtract line 18 from line 17" (ca-540-face-2025::sec::face-page-2::b02) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").';
+
 const FORM_1040 = "irs-1040-face-2025::sec::face-page-";
 const INSTRUCTIONS = "irs-1040-inst-2025::sec::";
 const SCHEDULE_1 = "irs-1040s1-face-2025::sec::face-part-i::b0";
@@ -289,7 +293,7 @@ export const expected: FamilyExpected = {
       12_706,
       {
         cite: `${SCHEDULE_A}1`,
-        work: "11,622.11 from escrow + the supplemental bill 1,084.00 = 12,706.11",
+        work: "11,622.11 from escrow + the supplemental bill 1,083.90 = 12,706.01",
       },
     ],
     "schedule-a.0.line.5c_personal_property_taxes": [
@@ -900,6 +904,7 @@ export const expected: FamilyExpected = {
       "policyengine",
       { cite: `${FORM_540}2::b01`, work: "Schedule CA line 30" },
     ],
+    /* The engine is a dollar low on line 19 (see `engineErrors`). */
     "form-540.line.19_taxable_income": [
       513_870,
       "tenforty",
@@ -992,5 +997,8 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_540}5::b01`, work: "no penalty: 37,735 is over 90% of the tax, 35,859" },
     ],
+  },
+  engineErrors: {
+    "form-540.line.19_taxable_income": CENTS_ON_LINE_19,
   },
 };

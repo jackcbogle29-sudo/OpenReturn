@@ -23,4 +23,4 @@ None listed.
 
 ## Lines the engine gets wrong
 
-None listed.
+- `form-540.line.19_taxable_income`: The engine carries the cents of the Treasury interest (871.35, Schedule CA line 2b) and of the mortgage interest (17,257.44): 547,175.65 - 33,306.45 = 513,869.20, so line 19 shows 513,869 under 547,176 and 33,306. "Subtract line 18 from line 17" (ca-540-face-2025::sec::face-page-2::b02) takes those lines in whole dollars (AGENTS.md, "Whole-dollar rounding convention").
