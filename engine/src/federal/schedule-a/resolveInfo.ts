@@ -88,18 +88,23 @@ function increasedStandardMode(
  * Schedule A files when the return itemizes (decisions.itemize_vs_standard), or
  * when set explicitly, or with a net qualified disaster loss: a filer who does
  * not itemize claims the increased standard deduction on it
- * (irs-1040sa-inst-2025::sec::other-itemized-deductions::b01).
+ * (irs-1040sa-inst-2025::sec::other-itemized-deductions::b01). An itemized
+ * return files it over a recorded "does not file" (the deductions closing records
+ * one when neither return itemizes): line 12e takes line 17, and would be blank.
  */
 function scheduleAMustFile(
   decisionByKey: ResolverInputs["decisionByKey"],
   loss: ReturnType<typeof disasterLoss>,
 ) {
-  return resolveMustFile(decisionByKey, {
-    explicitKey: "decisions.scope.must_file_schedule_a",
+  const explicitKey = "decisions.scope.must_file_schedule_a";
+  const itemizes = decisionByKey.get("decisions.itemize_vs_standard") === "itemized";
+  const overruled = itemizes && decisionByKey.get(explicitKey) === false;
+  return resolveMustFile(overruled ? new Map() : decisionByKey, {
+    explicitKey,
     fallbacks: [
       {
         rule: "fallback: decisions.itemize_vs_standard = itemized",
-        value: decisionByKey.get("decisions.itemize_vs_standard") === "itemized",
+        value: itemizes,
         triggeredByDecisionKeys: ["decisions.itemize_vs_standard"],
       },
       {
