@@ -79,8 +79,9 @@ export interface CaliforniaK1s {
 
 /*
  * What Schedule CA line 5 needs besides column (c) when the form does not file: every
- * passive K-1 then has income alone, and one that is not passive can have a loss that
- * the basis or the at-risk limit cuts on one of the returns.
+ * passive K-1 then has income alone, unless it has a loss that the basis or the at-risk
+ * limit held back earlier, and one that is not passive can have a loss that these limits
+ * cut on one of the returns.
  */
 export interface K1sWithoutForm {
   /* California's net less the federal one, above or below column (c). */
@@ -293,6 +294,10 @@ export function californiaK1s(
     const net = sum(...activities.map((one) => one.californiaNet - one.federalNet));
     return activities.length === 0 ? 0 : net - adjustmentOf(each.entity);
   };
+  const heldBackEarlier = passives.filter(({ entity }) => {
+    const california = amountsOf(entity);
+    return california.kind === "unsupported" && california.reason === LIMITS;
+  });
   const openKeys = passives.flatMap(filing);
   return {
     activities: listed.flatMap(activitiesOf),
@@ -303,7 +308,7 @@ export function californiaK1s(
     triggers: passives.filter(hasLoss).map(({ entity }) => entity.key),
     withoutForm: {
       beyondColumnC: sum(...routedOthers.map(beyondOf)),
-      gap: reasonIn(routedOthers),
+      gap: reasonIn([...routedOthers, ...heldBackEarlier]),
       waitingKeys: [...openKeys, ...routedOthers.flatMap(keysOf)],
       passiveDiffers: passives.some(({ entity }) => {
         const california = amountsOf(entity);

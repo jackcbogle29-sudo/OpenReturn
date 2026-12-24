@@ -177,6 +177,20 @@ describe("a passive K-1 with the same amounts on both returns", () => {
   });
 });
 
+/* 5,000 of income uses 2,000 of an earlier year's loss on the federal return, and California's is not known. */
+it("passive income next to a loss that the basis held back earlier: line 5 is a gap when an amount differs", () => {
+  const shop = (adjustment: number) =>
+    withK1s({
+      Shop: {
+        boxes: box1(5_000),
+        adjustment,
+        holding: { carriedLosses: { basis: { ordinaryBusinessLoss: 2_000 } } },
+      },
+    });
+  expect(lineFiveGap(shop(300))).toMatch(OWN_BASIS);
+  expect(agis(shop(0))).toEqual([FEDERAL + 3_000, CALIFORNIA + 3_000]);
+});
+
 describe("California's carried loss above the federal one", () => {
   /* Earlier California losses may have used up more basis: 10,000 less 5,000 does not cover this year's 9,000. */
   const shop = (basis: number): K1 => ({
