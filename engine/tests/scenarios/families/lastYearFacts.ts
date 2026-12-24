@@ -16,7 +16,6 @@ import {
   type TrustK1FactValue,
 } from "../../../src/facts/index.js";
 import type { ConsolidatedValue } from "../documents/consolidated1099.js";
-import { maskTin } from "../documents/printing.js";
 import type { Dependent, Family, OtherLines540, Person } from "./family.js";
 import {
   familyDocuments,
@@ -52,21 +51,15 @@ function listed2024(family: Family) {
   };
 }
 
-/* The copies of W-2s and 1099-Rs in the packet. A preparer's summary masks their numbers. */
-function copiesIn({ packet, copiesInPacket }: Family["lastYear"]): "plain" | "masked" | undefined {
-  if (packet) return packet.preparer && "masked";
-  return copiesInPacket ? "plain" : undefined;
-}
-
 /* "prior_year_return.form_8606.taxpayer" is on Form 8606. The other names are not of forms. */
 const formCodeOf = ([, key]: FactDraft): string[] =>
   /^prior_year_return\.((?:form|schedule|ftb)_[^.]+)/.exec(key)?.slice(1) ?? [];
 
 function recurringSources(family: Family, documents: FamilyDocument[]) {
   const { lastYear } = family;
-  const { hasHouseholdEmployee, foreignAccount } = lastYear;
+  const { hasHouseholdEmployee, foreignAccount, copiesInPacket } = lastYear;
   const read = listed2024(family);
-  const lists = payers2024(read, { foreignAccount, copies: copiesIn(lastYear) });
+  const lists = payers2024(read, { foreignAccount, copiesInPacket });
   const hasK1 = documents.some(({ form }) => form.startsWith("k-1"));
   const forms: Record<string, unknown> = {
     form_1040: true,
@@ -129,11 +122,10 @@ function form1040(family: Family): PriorYearForm1040FactValue {
   const { taxpayer, spouse, lastYear } = family;
   const { street, apt, city, state, zip } = inYear(family.address, "lastYear");
   const filingStatus = inYear(family.filingStatus, "lastYear");
-  const printed = (ssn: string) => (lastYear.packet?.preparer ? maskTin(ssn) : ssn);
   const person = (who: "taxpayer" | "spouse", { first, last, occupation, dob }: Person) => ({
     firstName: first,
     lastName: last,
-    ssn: printed(ssnOf(family, who)),
+    ssn: ssnOf(family, who),
     occupation,
     ...(bornBeforeJan2Of(dob, RETURN_YEAR - 64) && { bornBeforeThreshold: true }),
   });
@@ -148,13 +140,13 @@ function form1040(family: Family): PriorYearForm1040FactValue {
       dependents: claimed.map(({ first, last, relationship, dob }) => ({
         firstName: first,
         lastName: last,
-        ssn: printed(ssnOf(family, first)),
+        ssn: ssnOf(family, first),
         relationship,
         /* Under 17 at the end of the year. */
         [birthYear(dob) >= RETURN_YEAR - 16 ? "childTaxCredit" : "creditForOtherDependents"]: true,
       })),
     }),
-    digitalAssets: lastYear.hasDigitalAssets ?? false,
+    digitalAssets: false,
     itemized: lastYear.scheduleA !== undefined,
     lines: lastYear.form1040,
   };
@@ -206,7 +198,7 @@ const saleBoxesOf = (documents: FamilyDocument[]): Record<string, SaleBox> =>
 /** What return2024Pdf() takes to draw the 2024 return, or nothing for a family with no packet. */
 export function return2024Input(family: Family): Return2024 | undefined {
   const { taxpayer, spouse, lastYear } = family;
-  const { packet, hasDigitalAssets, foreignAccount } = lastYear;
+  const { packet, foreignAccount } = lastYear;
   if (!packet) return undefined;
   const { form1040, schedule1, schedule2, schedule3, scheduleA, scheduleD, form540, other } =
     lastYear;
@@ -226,7 +218,6 @@ export function return2024Input(family: Family): Return2024 | undefined {
     print: {
       ...packet,
       saleBoxes: { ...saleBoxesOf(documents), ...packet.saleBoxes },
-      digitalAssets: hasDigitalAssets,
       foreignAccount,
     },
   };

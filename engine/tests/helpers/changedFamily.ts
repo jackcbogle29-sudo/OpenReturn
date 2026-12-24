@@ -6,13 +6,22 @@
 import { recipeProblems } from "../scenarios/families/checkRecipe.js";
 import { defineFamily } from "../scenarios/families/defineFamily.js";
 import type { Family, FamilyScenario } from "../scenarios/families/family.js";
+import type { Authored } from "../scenarios/families/formTypeSpec.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
 export type Parts = Pick<FamilyScenario, "family" | "expected" | "lastYearCheck">;
 const { family, expected, lastYearCheck } = tillbrook;
 
-/* A single renter in California: two W-2s in 2025 (Marrowfield, Delverton) and one Form 1099-INT. */
-/** The tillbrook family with one change. */
+/**
+ * The recipe of tillbrook with one change: a single renter in California, with two W-2s in 2025
+ * (Marrowfield, Delverton) and one Form 1099-INT.
+ */
+export function changedRecipe(change: (family: Family) => void): Family {
+  const copy = structuredClone(family);
+  change(copy);
+  return copy;
+}
+/** The family that the changed parts make. */
 export function changed(change: (parts: Parts) => void): FamilyScenario {
   const parts: Parts = structuredClone({ family, expected, lastYearCheck });
   change(parts);
@@ -38,6 +47,18 @@ export const sale = (box: "partI.boxA" | "partII.boxD", dates: [bought: string, 
       },
     },
   ],
+});
+/** A policy of the Marketplace for all of a year. */
+export const policy = (year: number): Authored<"1095-a"> => ({
+  ...{ marketplaceId: "CA-90-0001", policyNumber: `MF-${year}-1` },
+  ...{ policyStartDate: `01/01/${year}`, policyEndDate: `12/31/${year}` },
+  coveredIndividuals: [
+    { name: "Devon Tillbrook", startDate: `01/01/${year}`, endDate: `12/31/${year}` },
+  ],
+  months: Array.from({ length: 12 }, () => ({
+    ...{ enrollmentPremium: 500, slcspPremium: 480, advancePayment: 200 },
+  })),
+  annualTotals: { enrollmentPremium: 6000, slcspPremium: 5760, advancePayment: 2400 },
 });
 export const ana = { first: "Ana", last: "Tillbrook", relationship: "Daughter", dob: "03/02/2017" };
 export const TEXAS = { street: "9 Test Lane", city: "Waco", state: "TX", zip: "76701" };

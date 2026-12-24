@@ -16,35 +16,25 @@ import {
 import { readFile } from "node:fs/promises";
 import { formatDollars } from "../../../src/money.js";
 import { blankPdfPath } from "../../helpers/formPaths.js";
-import {
-  BLACK,
-  PAGE_H,
-  PAGE_W,
-  drawText,
-  widthOf,
-  type Ctx,
-  type DrawnValue,
-} from "../documents/draw.js";
+import { PAGE_H, PAGE_W, drawText, widthOf, type Ctx, type DrawnValue } from "../documents/draw.js";
 import { GREY, TEST_MARK } from "../documents/layout.js";
 import MAP from "./map2024.json" with { type: "json" };
 import type { Form2024 } from "./return2024Lines.js";
 
 export type BoxOf<Form extends Form2024> = keyof (typeof MAP)[Form]["boxes"];
 
-/*
- * The packet being drawn. The IRS form fills in blue Helvetica. A preparer's
- * software prints in black Courier.
- */
+/* The packet being drawn: `fill` is the font of the values, `mark` that of TEST_MARK. */
 export interface Book {
   doc: PDFDocument;
   drawn: DrawnValue[];
-  letter: PDFFont;
-  letterBold: PDFFont;
+  mark: PDFFont;
   fill: PDFFont;
-  color: ReturnType<typeof rgb>;
 }
 
-export async function openBook(software: boolean): Promise<Book> {
+/* The IRS form fills in blue Helvetica. */
+const BLUE = rgb(0, 0, 0.5);
+
+export async function openBook(): Promise<Book> {
   const doc = await PDFDocument.create({ updateMetadata: false });
   const printed = new Date(Date.UTC(2025, 2, 14));
   doc.setCreationDate(printed);
@@ -53,27 +43,26 @@ export async function openBook(software: boolean): Promise<Book> {
   return {
     doc,
     drawn: [],
-    letter: await doc.embedFont(StandardFonts.TimesRoman),
-    letterBold: await doc.embedFont(StandardFonts.TimesRomanBold),
-    fill: await doc.embedFont(software ? StandardFonts.Courier : StandardFonts.Helvetica),
-    color: software ? BLACK : rgb(0, 0, 0.5),
+    mark: await doc.embedFont(StandardFonts.TimesRoman),
+    fill: await doc.embedFont(StandardFonts.Helvetica),
   };
 }
 
 export async function closeBook(book: Book): Promise<{ pdf: Uint8Array; drawn: DrawnValue[] }> {
   for (const page of book.doc.getPages()) {
-    const ctx: Ctx = { page, reg: book.letter, bold: book.letter, italic: book.letter };
+    const ctx: Ctx = { page, reg: book.mark, bold: book.mark, italic: book.mark };
     drawText(ctx, TEST_MARK, 36, PAGE_H - 14, { size: 5, color: GREY });
   }
   return { pdf: await book.doc.save(), drawn: book.drawn };
 }
 
-/* A page that is no form: a letter, or a table in the font of the amounts. */
-export function addPlainPage(book: Book, kind: "letter" | "table"): Ctx {
-  const page = book.doc.addPage([PAGE_W, PAGE_H]);
-  const [reg, bold] = kind === "letter" ? [book.letter, book.letterBold] : [book.fill, book.fill];
-  return { page, reg, bold, italic: reg, drawn: book.drawn };
-}
+/* Writes on the page in the font of the values. */
+const ctxOn = (page: PDFPage, { fill, drawn }: Book): Ctx => {
+  return { page, reg: fill, bold: fill, italic: fill, drawn };
+};
+
+/* A page that is no form. */
+export const addPlainPage = (book: Book): Ctx => ctxOn(book.doc.addPage([PAGE_W, PAGE_H]), book);
 
 interface Box {
   page: number;
@@ -156,7 +145,7 @@ export async function addForm<Form extends Form2024>(
   const ctxOf = (box: Box): Ctx => {
     const page = sheets.get(box.page);
     if (page === undefined) throw new Error(`2024 ${form}: page ${box.page + 1} is left out`);
-    return { page, reg: book.fill, bold: book.fill, italic: book.fill, drawn: book.drawn };
+    return ctxOn(page, book);
   };
 
   function put(
@@ -178,7 +167,7 @@ export async function addForm<Form extends Form2024>(
     const left =
       box.left + inset + (align === "right" ? spare : align === "center" ? spare / 2 : 0);
     const top = PAGE_H - baselineOf(box, size) - size;
-    drawText(ctx, text, left, top, { size, field, color: book.color });
+    drawText(ctx, text, left, top, { size, field, color: BLUE });
   }
 
   return {
@@ -212,7 +201,7 @@ function drawCells(book: Book, ctx: Ctx, box: Box, digits: string, field?: strin
   const plain: Ctx = { ...ctx, drawn: undefined };
   const lefts = [...digits].map((digit, i) => {
     const left = box.left + i * cell + (cell - widthOf(book.fill, digit, SIZE)) / 2;
-    drawText(plain, digit, left, top, { size: SIZE, color: book.color });
+    drawText(plain, digit, left, top, { size: SIZE, color: BLUE });
     return left;
   });
   const right = (lefts.at(-1) as number) + widthOf(book.fill, digits.slice(-1), SIZE);

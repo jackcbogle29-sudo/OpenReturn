@@ -1,11 +1,10 @@
 /* The checks of a family find a wrong recipe: each case breaks tillbrook in one place. */
 
 import { describe, expect, it } from "vitest";
-import { ana } from "../helpers/changedFamily.js";
+import { ana, boxes, changedRecipe, policy, recipe } from "../helpers/changedFamily.js";
 import { drawDocument } from "../scenarios/documents/layout.js";
 import { lastYearProblems } from "../scenarios/families/checkLastYear.js";
-import { documentProblems, recipeProblems } from "../scenarios/families/checkRecipe.js";
-import { defineFamily } from "../scenarios/families/defineFamily.js";
+import { documentProblems } from "../scenarios/families/checkRecipe.js";
 import { source, type Family } from "../scenarios/families/family.js";
 import { familyDocuments } from "../scenarios/families/familyDocuments.js";
 import { ISSUERS, ownIssuer } from "../scenarios/families/issuers.js";
@@ -13,33 +12,9 @@ import { lastYearFacts } from "../scenarios/families/lastYearFacts.js";
 import { federalTax2024 } from "../scenarios/families/tax2024.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
-/* tillbrook with one change. Its first source is the W-2 of Marrowfield, its third a 1099-INT. */
-function broken(change: (family: Family) => void) {
-  const family = structuredClone(tillbrook.family);
-  change(family);
-  return family;
-}
-/* A policy of the Marketplace for all of a year. */
-const policy = (year: number) => ({
-  ...{ marketplaceId: "CA-90-0001", policyNumber: `MF-${year}-1` },
-  ...{ policyStartDate: `01/01/${year}`, policyEndDate: `12/31/${year}` },
-  coveredIndividuals: [
-    { name: "Devon Tillbrook", startDate: `01/01/${year}`, endDate: `12/31/${year}` },
-  ],
-  months: Array.from({ length: 12 }, () => ({
-    ...{ enrollmentPremium: 500, slcspPremium: 480, advancePayment: 200 },
-  })),
-  annualTotals: { enrollmentPremium: 6000, slcspPremium: 5760, advancePayment: 2400 },
-});
-const box = (family: Family, source: number, year: "lastYear" | "thisYear", boxes: object) =>
-  Object.assign(family.sources[source]![year]!, boxes);
-
 describe("the checks of a recipe", () => {
-  const recipe = (family: Family) =>
-    recipeProblems(defineFamily(family, tillbrook.expected, tillbrook.lastYearCheck));
-
   it("pass a copy with no change", () => {
-    expect(recipe(broken(() => {}))).toEqual([]);
+    expect(recipe(() => {})).toEqual([]);
   });
 
   it.each<[string, (family: Family) => void, RegExp]>([
@@ -73,12 +48,12 @@ describe("the checks of a recipe", () => {
     ],
     [
       "Social Security tax that is not 6.2%",
-      (family) => box(family, 0, "thisYear", { box4: 1831.09 + 40 }),
+      (family) => boxes(family, "marrowfield", { box4: 1831.09 + 40 }),
       /box 4 is not 6.2%/,
     ],
     [
       "California SDI at last year's rate",
-      (family) => box(family, 0, "thisYear", { box14: [{ label: "CASDI", amount: 324.87 }] }),
+      (family) => boxes(family, "marrowfield", { box14: [{ label: "CASDI", amount: 324.87 }] }),
       /CASDI of 1.2%/,
     ],
     [
@@ -87,12 +62,12 @@ describe("the checks of a recipe", () => {
       /document_arrives/,
     ],
   ])("find %s", (_what, change, problem) => {
-    expect(recipe(broken(change)).join("\n")).toMatch(problem);
+    expect(recipe(change).join("\n")).toMatch(problem);
   });
 
   it("refuse two sources with one fact", () => {
-    const twice = broken(({ sources }) => sources.push(sources[2]!));
-    expect(() => recipe(twice)).toThrow(/gives the same fact, .*: give the second source an id/);
+    const twice = () => recipe(({ sources }) => sources.push(sources[2]!));
+    expect(twice).toThrow(/gives the same fact, .*: give the second source an id/);
   });
 });
 
@@ -162,8 +137,8 @@ describe("the checks of last year's return", () => {
     [
       "gains that the sales and the futures do not make",
       (family) => {
-        const boxes = { box8: 1000, box9: 0, box10: 0, box11: 1000 };
-        family.sources.push(source("1099-b-futures", "vellacott", { lastYear: boxes }));
+        const futures = { box8: 1000, box9: 0, box10: 0, box11: 1000 };
+        family.sources.push(source("1099-b-futures", "vellacott", { lastYear: futures }));
         family.lastYear.scheduleD = { line7: 400, line15: 900, line16: 1300 };
       },
       /line 16 is 1300, but the sales, funds, futures and K-1s of 2024 make 1000/,
@@ -178,7 +153,7 @@ describe("the checks of last year's return", () => {
       /line 22 is 5702, but the tax less lines 19 and 20 is 5652/,
     ],
   ])("find %s", (_what, change, problem) => {
-    expect(lastYearProblems(broken(change)).join("\n")).toMatch(problem);
+    expect(lastYearProblems(changedRecipe(change)).join("\n")).toMatch(problem);
   });
 
   it.each<[string, (family: Family) => void]>([
@@ -209,11 +184,11 @@ describe("the checks of last year's return", () => {
       },
     ],
   ])("pass %s", (_what, change) => {
-    expect(lastYearProblems(broken(change))).toEqual([]);
+    expect(lastYearProblems(changedRecipe(change))).toEqual([]);
   });
 
   it("keep the lines that the app has no fact for out of the facts, and name a private payer", () => {
-    const family = broken(({ lastYear }) => {
+    const family = changedRecipe(({ lastYear }) => {
       lastYear.form540!.line76 = 1051;
       lastYear.schedule1 = { line8a: -900, line10: -900 };
       lastYear.noDocument = { line2b: { amount: 1600, why: "A note.", payer: "Corwin Ashbraid" } };
@@ -239,7 +214,7 @@ describe("the checks of last year's return", () => {
   });
 
   it("take another way to figure the tax, with its name", () => {
-    const family = broken(({ lastYear }) => {
+    const family = changedRecipe(({ lastYear }) => {
       Object.assign(lastYear.form1040, { line16: 5000, line22: 5000, line24: 5000, line34: 512 });
       delete lastYear.form1040.line37;
       lastYear.otherTaxMethod = "Schedule J";
@@ -248,7 +223,7 @@ describe("the checks of last year's return", () => {
   });
 
   it("take an amount that no document shows, with its reason", () => {
-    const family = broken(({ sources, lastYear }) => {
+    const family = changedRecipe(({ sources, lastYear }) => {
       sources.pop();
       lastYear.noDocument = { line2b: { amount: 12.16, why: "An account under $10 a quarter." } };
     });

@@ -102,6 +102,7 @@ async function pairOf(name: string, seed?: number) {
   const { facts, decisions } = await loadScenario(name);
   const evaluated = (rows: TaxFactRow[]): EvaluatedScenario =>
     evaluateScenario({ filing: { id: name, taxYear: 2025 }, facts: rows, decisions });
+  /* With a 2024 return that is on file: it says how much of lindenvale's state refund is income. */
   const mirrored = mirrorLastYear(evaluated(facts));
   const last = seed === undefined ? mirrored : ordinaryYear(mirrored, seed);
   return { own: besideLastYear(facts, last), last, evaluated };

@@ -26,7 +26,6 @@ import {
   FAMILIES_FOLDER,
   familyScenarioNames,
   loadScenario,
-  scenarioFolder,
   scenarioNames,
 } from "../scenarios/index.js";
 
@@ -35,12 +34,9 @@ const names = familyScenarioNames();
 const families = (await Promise.all(names.map(loadScenario))) as FamilyScenario[];
 
 describe("the set of families", () => {
-  it("is in the golden suite, each in its own folder", () => {
+  it("is in the golden suite", () => {
     expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      expect(scenarioNames()).toContain(name);
-      expect(scenarioFolder(name)).toBe(`families/${name}`);
-    }
+    expect(scenarioNames()).toEqual(expect.arrayContaining(names));
   });
 
   it("gives each family its own number, so no two share an ID", () => {

@@ -1,10 +1,19 @@
 /*
- * The rules that a family must keep find a wrong recipe: each case changes one
- * of two families in one place. familyRulesPass.test.ts has the right ones.
+ * The rules that a family must keep find a wrong recipe: each case changes
+ * tillbrook in one place. familyRulesPass.test.ts has the right ones.
  */
 
 import { describe, expect, it } from "vitest";
-import { ana, boxes, changed, recipe, sale, TEXAS, type Parts } from "../helpers/changedFamily.js";
+import {
+  ana,
+  boxes,
+  changed,
+  policy,
+  recipe,
+  sale,
+  TEXAS,
+  type Parts,
+} from "../helpers/changedFamily.js";
 import { recipeProblems } from "../scenarios/families/checkRecipe.js";
 import { source, type Family, type Source } from "../scenarios/families/family.js";
 import { familyDocuments } from "../scenarios/families/familyDocuments.js";
@@ -13,16 +22,6 @@ import { ownIssuer } from "../scenarios/families/issuers.js";
 import { tillbrook } from "../scenarios/families/tillbrook/index.js";
 
 const LOAN = { box1: 9000, box2: 300_000, box3: "08/12/2021", box7SameAddress: true };
-type PolicyYear = Authored<"1095-a">;
-const POLICY: PolicyYear = {
-  ...{ marketplaceId: "CA-90-0001", policyNumber: "MF-2025-1" },
-  ...{ policyStartDate: "01/01/2025", policyEndDate: "12/31/2025" },
-  coveredIndividuals: [{ name: "Devon Tillbrook", startDate: "01/01/2025", endDate: "12/31/2025" }],
-  months: Array.from({ length: 12 }, () => ({
-    ...{ enrollmentPremium: 500, slcspPremium: 480, advancePayment: 200 },
-  })),
-  annualTotals: { enrollmentPremium: 6000, slcspPremium: 5760, advancePayment: 2400 },
-};
 const wren = { first: "Wren", last: "Tillbrook", dob: "05/06/1990", occupation: "Baker" };
 
 const ESTATE = {
@@ -220,8 +219,8 @@ describe("the rules find", () => {
       lastYear: { box8: 0, box9: open9, box10: open10, box11: open10! - open9! },
       thisYear: { box8, box9, box10, box11 },
     });
-  const policy = (change: (year: PolicyYear) => void) => {
-    const year: PolicyYear = structuredClone(POLICY);
+  const changedPolicy = (change: (year: Authored<"1095-a">) => void) => {
+    const year = policy(2025);
     change(year);
     return source("1095-a", "meadowfern", { thisYear: year });
   };
@@ -281,13 +280,13 @@ describe("the rules find", () => {
     ],
     [
       "a yearly premium that is not the sum of the months",
-      () => policy((year) => (year.annualTotals.enrollmentPremium = 5000)),
+      () => changedPolicy((year) => (year.annualTotals.enrollmentPremium = 5000)),
       /annualTotals.enrollmentPremium is not the sum/,
     ],
     [
       "an advance payment of more than the premium",
       () =>
-        policy((year) => {
+        changedPolicy((year) => {
           for (const month of year.months) month.advancePayment = 600;
           year.annualTotals.advancePayment = 7200;
         }),
@@ -295,12 +294,12 @@ describe("the rules find", () => {
     ],
     [
       "premiums after the policy ended",
-      () => policy((year) => (year.policyEndDate = "06/30/2025")),
+      () => changedPolicy((year) => (year.policyEndDate = "06/30/2025")),
       /a month outside 01\/01\/2025 to 06\/30\/2025/,
     ],
     [
       "a policy of a stranger",
-      () => policy((year) => (year.coveredIndividuals[0]!.name = "Devin Tillbrook")),
+      () => changedPolicy((year) => (year.coveredIndividuals[0]!.name = "Devin Tillbrook")),
       /covers Devin Tillbrook, who is nobody of the family: Devon Tillbrook/,
     ],
   ])("%s", (_what, make, problem) => {
@@ -308,10 +307,9 @@ describe("the rules find", () => {
   });
 
   it("no apartment left off a policy, which goes to the whole address", () => {
-    const year = structuredClone(POLICY);
     const it = {
       ...tillbrook.family,
-      sources: [source("1095-a", "meadowfern", { thisYear: year })],
+      sources: [source("1095-a", "meadowfern", { thisYear: policy(2025) })],
     };
     const [document] = familyDocuments(it, "thisYear");
     expect(document!.value).toMatchObject({

@@ -1,4 +1,4 @@
-/* What last year's return takes from its documents: the payers, the sales and the totals. */
+/* What last year's return takes from its documents: the payers, the sales and the sums. */
 
 import {
   basisOf,
@@ -24,7 +24,6 @@ import {
 } from "../../../src/facts/index.js";
 import { roundDollars, sum } from "../../../src/money.js";
 import { makeFactsView } from "../../../src/types.js";
-import { maskTin } from "../documents/printing.js";
 
 /* A fact of a 2024 document, keyed as the engine keys this year's. */
 export type DocumentFact = readonly [category: string, key: string, value: unknown];
@@ -52,10 +51,10 @@ export interface Documents2024 {
   dividends: Payer2024[];
   childcare: Payer2024[];
   trades: TradeFact[];
-  /* "form.line" → the amount that the documents make, for a line that prints it as it is. */
-  totals: Map<string, number>;
-  /* The same for the lines of the prior-year facts, where an amount may also have no document. */
+  /* The lines of the prior-year facts that add up documents. An amount may also have none. */
   sums: Record<DocumentLine, number>;
+  /* "form.line" → the amount that the documents make, for every line that prints it as it is. */
+  totals: Map<string, number>;
 }
 
 /* Form 1040 lines that add up documents, and Form 540 line 71. */
@@ -161,26 +160,12 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
     ...[...interest, ...dividends, ...retirement, ...misc],
     ...[...nonemployee, ...government, ...cards],
   ];
-  const totals = {
-    "form1040.line1a": total(...w2s.map((row) => row.box1)),
-    "form1040.line2a": total(
-      ...interest.map((row) => row.box8),
-      ...dividends.map((row) => row.box12),
-    ),
-    "form1040.line3a": total(
-      ...dividends.map((row) => row.box1b),
-      ...k1s.map((row) => row.qualified),
-    ),
-    "form1040.line6a": total(...benefits.map((row) => row.box5)),
-    "form1040.line25a": total(...w2s.map((row) => row.box2)),
-    "form1040.line25b": total(
-      ...forms1099.map((row) => row.box4),
-      ...benefits.map((row) => row.box6),
-    ),
-    "scheduleD.line13": total(...dividends.map((row) => row.box2a)),
-    "form8959.line1": total(...w2s.map((row) => row.box5)),
-    "form8959.line19": total(...w2s.map((row) => row.box6)),
-  };
+  const line1a = total(...w2s.map((row) => row.box1));
+  const line2a = total(...interest.map((row) => row.box8), ...dividends.map((row) => row.box12));
+  const line3a = total(...dividends.map((row) => row.box1b), ...k1s.map((row) => row.qualified));
+  const line6a = total(...benefits.map((row) => row.box5));
+  const line25a = total(...w2s.map((row) => row.box2));
+  const line25b = total(...forms1099.map((row) => row.box4), ...benefits.map((row) => row.box6));
   return {
     w2s,
     retirement,
@@ -193,21 +178,16 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
       })),
     ),
     trades: getTradeFacts(facts),
-    totals: new Map(Object.entries(totals)),
     sums: {
-      line1z: totals["form1040.line1a"],
-      line2a: totals["form1040.line2a"],
+      line1z: line1a,
+      line2a,
       line2b: sumOf(interestRows),
-      line3a: totals["form1040.line3a"],
+      line3a,
       line3b: sumOf(dividendRows),
       line4b: taxable(false),
       line5b: taxable(true),
-      line6a: totals["form1040.line6a"],
-      line25d: total(
-        totals["form1040.line25a"],
-        totals["form1040.line25b"],
-        ...winnings.map((row) => row.box4),
-      ),
+      line6a,
+      line25d: total(line25a, line25b, ...winnings.map((row) => row.box4)),
       caLine71: total(
         ...w2s.map((row) => inCalifornia(row.box15, row.box17)),
         ...interest.map((row) => inCalifornia(row.box15, row.box17)),
@@ -219,6 +199,17 @@ export function readDocuments(documents: readonly DocumentFact[]): Documents2024
         ...winnings.map((row) => inCalifornia(row.box13, row.box15)),
       ),
     },
+    totals: new Map([
+      ["form1040.line1a", line1a],
+      ["form1040.line2a", line2a],
+      ["form1040.line3a", line3a],
+      ["form1040.line6a", line6a],
+      ["form1040.line25a", line25a],
+      ["form1040.line25b", line25b],
+      ["scheduleD.line13", total(...dividends.map((row) => row.box2a))],
+      ["form8959.line1", total(...w2s.map((row) => row.box5))],
+      ["form8959.line19", total(...w2s.map((row) => row.box6))],
+    ]),
   };
 }
 
@@ -236,28 +227,27 @@ export const filesScheduleB = (documents: Documents2024, foreignAccount?: string
 /*
  * The payers that the return names, in the order it prints them: the lists of
  * PriorYearRecurringSources. It names employers and pension payers only where
- * the packet holds copies of their forms, and a preparer's copies mask the numbers.
+ * the packet holds copies of their forms.
  */
 export function payers2024(
   documents: Documents2024,
-  { foreignAccount, copies }: { foreignAccount?: string; copies?: "plain" | "masked" } = {},
+  { foreignAccount, copiesInPacket }: { foreignAccount?: string; copiesInPacket?: boolean } = {},
 ) {
   const listed = filesScheduleB(documents, foreignAccount);
   const printed = (payers: Payer2024[]) =>
     payers.map((payer) => ({ ...payer, amount: roundDollars(payer.amount) }));
-  const number = (tin?: string) => (tin && copies === "masked" ? maskTin(tin) : tin);
   return {
     interestPayers: listed ? printed(documents.interest) : [],
     dividendPayers: listed ? printed(documents.dividends) : [],
     childcareProviders: printed(documents.childcare),
-    w2Employers: (copies ? documents.w2s : []).map((row): Payer2024 => ({
+    w2Employers: (copiesInPacket ? documents.w2s : []).map((row): Payer2024 => ({
       name: row.employerName,
-      ein: number(row.employerEin),
+      ein: row.employerEin,
       amount: roundDollars(row.box1),
     })),
-    retirementPayers: (copies ? documents.retirement : []).map((row): Payer2024 => ({
+    retirementPayers: (copiesInPacket ? documents.retirement : []).map((row): Payer2024 => ({
       name: row.payerName,
-      ein: number(row.payerTin),
+      ein: row.payerTin,
       amount: roundDollars(row.box1),
     })),
   };

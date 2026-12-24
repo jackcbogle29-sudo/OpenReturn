@@ -13,7 +13,6 @@ import { bornBeforeJan2Of } from "../../../src/birthDate.js";
 import { printsShareCount } from "../../../src/facts/index.js";
 import { SSN, ssn, type FilingStatus } from "../../../src/values.js";
 import type { DrawnValue } from "../documents/draw.js";
-import { maskTin } from "../documents/printing.js";
 import MAP from "./map2024.json" with { type: "json" };
 import {
   columnsOf,
@@ -35,13 +34,6 @@ import {
   type Lines2024,
 } from "./return2024Lines.js";
 import {
-  drawCarryovers,
-  drawCoverLetter,
-  drawPayerStatement,
-  drawSummary,
-  type Preparer2024,
-} from "./return2024Packet.js";
-import {
   MARK,
   addForm,
   closeBook,
@@ -51,6 +43,7 @@ import {
   type Cell,
   type Sheet,
 } from "./return2024Sheet.js";
+import { drawPayerStatement } from "./return2024Statement.js";
 
 export interface Person2024 {
   first: string;
@@ -58,7 +51,6 @@ export interface Person2024 {
   ssn: string;
   dob: string;
   occupation?: string;
-  blind?: boolean;
 }
 
 /* Last year's lines as the prior-year facts hold them (the PriorYear* types, less returnYear). */
@@ -68,10 +60,8 @@ export interface LastYear2024 {
   schedule2?: Lines2024<"schedule2">;
   schedule3?: Lines2024<"schedule3">;
   scheduleA?: Lines2024<"scheduleA"> & { electedGeneralSalesTax?: boolean };
-  scheduleD?: Lines2024<"scheduleD"> & {
-    printedCarryover?: { shortTerm?: number; longTerm?: number };
-  };
-  /* The other prior-year facts. Only a charitable carryover has a page; any other one throws. */
+  scheduleD?: Lines2024<"scheduleD">;
+  /* The other prior-year facts. No page prints them: throws. */
   other?: readonly DocumentFact[];
   /* There is no 2024 blank for California: throws. */
   form540?: object;
@@ -83,12 +73,8 @@ export interface Print2024 {
   lines?: AllLines2024;
   /* By trade id: a box of Form 8949, or Schedule D line 1a or 8a. */
   saleBoxes?: Partial<Record<string, SaleBox>>;
-  digitalAssets?: boolean;
   /* The country of a foreign account: Schedule B line 7a is then Yes. */
   foreignAccount?: string;
-  spouseItemizes?: boolean;
-  /* A preparer's packet: a cover letter, a page of W-2s and 1099-Rs, and masked numbers. */
-  preparer?: Preparer2024;
 }
 
 export interface Return2024 {
@@ -112,25 +98,16 @@ export interface Packet {
   sales: Sales2024;
   lines: ReturnType<typeof completeLines>;
   payers: ReturnType<typeof payers2024>;
-  /* An SSN or EIN as the packet prints it: a preparer's copy shows the last four digits. */
-  number: (tin: string) => string;
   names: string;
 }
 
-const CHARITABLE = "prior_year_return.charitable_carryover";
-
 function typedLines({ lastYear, print }: Return2024): AllLines2024 {
-  const { other = [], form540, scheduleA, scheduleD, ...rest } = lastYear;
+  const { other = [], form540, scheduleA, ...rest } = lastYear;
   if (form540 !== undefined) throw new Error("2024: no blank for the California return");
-  const unprinted = other.find(([, key]) => key !== CHARITABLE);
+  const [unprinted] = other;
   if (unprinted) throw new Error(`2024: ${unprinted[1]} is on no page of the packet`);
   const { electedGeneralSalesTax: _, ...linesA } = scheduleA ?? {};
-  const { printedCarryover: __, ...linesD } = scheduleD ?? {};
-  const facts: AllLines2024 = {
-    ...rest,
-    ...(scheduleA && { scheduleA: linesA }),
-    ...(scheduleD && { scheduleD: linesD }),
-  };
+  const facts: AllLines2024 = { ...rest, ...(scheduleA && { scheduleA: linesA }) };
   const merged: Partial<Record<string, object>> = { ...facts };
   for (const [form, lines] of Object.entries(print?.lines ?? {})) {
     const twice = Object.keys(lines).find((line) => line in (merged[form] ?? {}));
@@ -145,7 +122,6 @@ function readPacket(input: Return2024): Packet {
   const documents = readDocuments(input.documents);
   const sales = groupSales(documents.trades, print.saleBoxes ?? {});
   const { taxpayer, spouse } = input;
-  const masked = print.preparer !== undefined;
   const { foreignAccount } = print;
   const joint = input.filingStatus === "married_filing_jointly" ? spouse : undefined;
   return {
@@ -154,8 +130,7 @@ function readPacket(input: Return2024): Packet {
     documents,
     sales,
     lines: completeLines(typedLines(input), documents, sales, foreignAccount),
-    payers: payers2024(documents, { foreignAccount, copies: masked ? "masked" : undefined }),
-    number: (tin) => (masked ? maskTin(tin) : tin),
+    payers: payers2024(documents, { foreignAccount }),
     names: [taxpayer, joint].flatMap((who) => (who ? `${who.first} ${who.last}` : [])).join(" & "),
   };
 }
@@ -167,22 +142,20 @@ const formatSsn = (raw: string): string => SSN.format(ssn(raw));
 
 function writePerson(
   sheet: Sheet<"form1040">,
-  packet: Packet,
   who: "taxpayer" | "spouse",
   person: Person2024,
 ): void {
   const path = `form_1040.${who}`;
   sheet.write(`${who}.firstName`, person.first, `${path}.firstName`);
   sheet.write(`${who}.lastName`, person.last, `${path}.lastName`);
-  sheet.write(`${who}.ssn`, packet.number(ssn(person.ssn)), `${path}.ssn`);
+  sheet.write(`${who}.ssn`, ssn(person.ssn), `${path}.ssn`);
   sheet.write(`${who}.occupation`, person.occupation, `${path}.occupation`);
   if (bornBeforeJan2Of(person.dob, 1960)) {
     sheet.check(`${who}.bornBeforeThreshold`, `${path}.bornBeforeThreshold`);
   }
-  if (person.blind) sheet.check(`${who}.blind`, `${path}.blind`);
 }
 
-function writeDependents(sheet: Sheet<"form1040">, { input, number }: Packet): void {
+function writeDependents(sheet: Sheet<"form1040">, { input }: Packet): void {
   const rows = MAP.form1040.rows.dependents;
   const dependents = input.dependents ?? [];
   if (dependents.length > rows.length) throw new Error("2024: Form 1040 has four dependent rows");
@@ -191,7 +164,7 @@ function writeDependents(sheet: Sheet<"form1040">, { input, number }: Packet): v
     const child = Number(/\d{4}/.exec(person.dob)?.[0]) >= 2008; // under 17 at the end of 2024
     sheet.row(rows[i], [
       [`${person.first} ${person.last}`, `${path}.name`],
-      [number(ssn(person.ssn)), `${path}.ssn`],
+      [ssn(person.ssn), `${path}.ssn`],
       [person.relationship, `${path}.relationship`],
       child ? [MARK, `${path}.childTaxCredit`] : undefined,
       child ? undefined : [MARK, `${path}.creditForOtherDependents`],
@@ -199,39 +172,27 @@ function writeDependents(sheet: Sheet<"form1040">, { input, number }: Packet): v
   });
 }
 
-function writePreparer(sheet: Sheet<"form1040">, preparer: Preparer2024): void {
-  sheet.write("preparerName", preparer.name, "form_1040.preparerName");
-  sheet.write("preparer.firm", preparer.firm, "preparer.firm");
-  const address = `${preparer.street}, ${preparer.cityStateZip}`;
-  sheet.write("preparer.address", address, "preparer.address");
-  sheet.write("preparer.phone", preparer.phone, "preparer.phone");
-}
-
 async function drawForm1040(book: Book, packet: Packet): Promise<void> {
-  const { input, print, lines } = packet;
+  const { input, lines } = packet;
   const { address, filingStatus, spouse } = input;
   const sheet = await addForm(book, "form1040");
-  writePerson(sheet, packet, "taxpayer", input.taxpayer);
+  writePerson(sheet, "taxpayer", input.taxpayer);
   sheet.check(filingStatus, "form_1040.filingStatus");
   if (filingStatus === "married_filing_jointly" && spouse) {
-    writePerson(sheet, packet, "spouse", spouse);
+    writePerson(sheet, "spouse", spouse);
   } else if (filingStatus === "married_filing_separately" && spouse) {
     sheet.write("separateSpouseName", `${spouse.first} ${spouse.last}`, "form_1040.spouse.name");
   }
   for (const part of ["street", "apt", "city", "state", "zip"] as const) {
     sheet.write(`address.${part}`, address[part], `form_1040.address.${part}`);
   }
-  sheet.check(`digitalAssets.${print.digitalAssets ? "yes" : "no"}`, "form_1040.digitalAssets");
-  if (print.spouseItemizes) {
-    sheet.check("spouseItemizesSeparate", "form_1040.spouseItemizesSeparate");
-  }
+  sheet.check("digitalAssets.no", "form_1040.digitalAssets");
   writeDependents(sheet, packet);
   if (lines.form1040?.line7 !== undefined && lines.scheduleD === undefined) {
     sheet.check("scheduleDNotRequired", "form_1040.scheduleDNotRequired");
   }
   sheet.amounts(lines.form1040 ?? {}, "form_1040.lines");
   sheet.check("designee.no", "form_1040.designee");
-  if (print.preparer) writePreparer(sheet, print.preparer);
 }
 
 /* The forms with one name line. */
@@ -261,7 +222,7 @@ function writeName<Form extends Form2024>(
   tin: BoxOf<Form>,
 ): void {
   sheet.write(name, packet.names, "recipient.name");
-  sheet.write(tin, packet.number(formatSsn(packet.input.taxpayer.ssn)), "recipient.tin");
+  sheet.write(tin, formatSsn(packet.input.taxpayer.ssn), "recipient.tin");
 }
 
 type PayerList = "interestPayers" | "dividendPayers";
@@ -359,18 +320,13 @@ async function drawForm8949(book: Book, packet: Packet): Promise<void> {
   }
 }
 
-function drawAttachments(book: Book, packet: Packet): void {
-  const { input, payers, print } = packet;
+/* The payers that did not fit on Schedule B. */
+function drawStatements(book: Book, packet: Packet): void {
+  const { payers } = packet;
   for (const list of ["interestPayers", "dividendPayers"] as const) {
     const shown = listed(payers[list], MAP.scheduleB.rows[list].length).length;
     if (shown < payers[list].length) drawPayerStatement(book, packet, list, shown);
   }
-  if (print.preparer) drawSummary(book, packet);
-  const charitable = input.lastYear.other?.find(([, key]) => key === CHARITABLE)?.[2];
-  drawCarryovers(book, packet, {
-    ...input.lastYear.scheduleD?.printedCarryover,
-    charitable: (charitable as { totalCarryover: number } | undefined)?.totalCarryover,
-  });
 }
 
 /* The forms stand in the order of their attachment sequence numbers. */
@@ -378,8 +334,7 @@ export async function return2024Pdf(
   input: Return2024,
 ): Promise<{ pdf: Uint8Array; drawn: DrawnValue[] }> {
   const packet = readPacket(input);
-  const book = await openBook(input.print?.preparer !== undefined);
-  if (input.print?.preparer) drawCoverLetter(book, packet, input.print.preparer);
+  const book = await openBook();
   await drawForm1040(book, packet);
   await drawSchedule(book, packet, "schedule1");
   await drawSchedule(book, packet, "schedule2");
@@ -398,6 +353,6 @@ export async function return2024Pdf(
   });
   await drawSchedule(book, packet, "form8959");
   await drawSchedule(book, packet, "form8960");
-  drawAttachments(book, packet);
+  drawStatements(book, packet);
   return closeBook(book);
 }

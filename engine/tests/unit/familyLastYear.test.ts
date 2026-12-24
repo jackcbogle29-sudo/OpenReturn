@@ -1,4 +1,4 @@
-/* Last year's return as facts and as a PDF: both come from one recipe, so they name the same payers. */
+/* Last year's return as facts and as a PDF: both come from the 2024 documents. */
 
 import { describe, expect, it } from "vitest";
 import { PRIOR_YEAR_RETURN_KEYS } from "../../src/facts/index.js";
@@ -8,7 +8,11 @@ import { source, type Family, type FamilyScenario } from "../scenarios/families/
 import { return2024Input } from "../scenarios/families/lastYearFacts.js";
 import { pay } from "../scenarios/families/pay.js";
 import { return2024Pdf } from "../scenarios/families/return2024.js";
-import type { Payer2024 } from "../scenarios/families/return2024Documents.js";
+import {
+  payers2024,
+  readDocuments,
+  type Payer2024,
+} from "../scenarios/families/return2024Documents.js";
 
 const loan = (box1: number) => ({ box1, box2: 200_000, box3: "05/01/2019" });
 
@@ -62,62 +66,72 @@ const FAMILY: Family = {
     },
     scheduleD: { line15: 1800, line16: 1800 },
     foreignAccount: "Norway",
-    packet: {
-      preparer: {
-        ...{ name: "Isolde Marrowby", firm: "Marrowby & Thackett", street: "310 Lantern Street" },
-        ...{ cityStateZip: "Alder Prairie, TX 76999", phone: "512-555-0147" },
-      },
-    },
+    copiesInPacket: true,
   },
 };
 const scenario = defineFamily(FAMILY, { files: [], lines: {} }, { mustAsk: [], mustNotAsk: [] });
-
-async function printed2024(): Promise<Map<string, string>> {
-  const input = return2024Input(FAMILY);
-  if (input === undefined) throw new Error("the family has a packet");
-  const { drawn } = await return2024Pdf(input);
-  return new Map(drawn.map(({ field, text }) => [field, text]));
-}
+const recurringIn = ({ facts }: FamilyScenario) =>
+  facts.find(({ key }) => key === PRIOR_YEAR_RETURN_KEYS.recurringSources)?.value;
 
 describe("the 2024 return of a family", () => {
-  it("adds up", () => {
+  it("adds up: a total adds the cents and rounds once", () => {
     expect(lastYearProblems(FAMILY)).toEqual([]);
   });
 
-  it("adds with the cents and rounds the total", async () => {
-    const page = await printed2024();
-    const rows = [0, 1, 2].map((row) => page.get(`recurring_sources.interestPayers.${row}.amount`));
-    expect([...rows, page.get("schedule_b.line2")]).toEqual(["941", "211", "318", "1,469"]);
-  });
-
-  it("names the payers in the facts as the PDF prints them", async () => {
-    const recurring = scenario.facts.find(
-      ({ key }) => key === PRIOR_YEAR_RETURN_KEYS.recurringSources,
-    )?.value as Record<string, Payer2024[]>;
-    expect(recurring).toMatchObject({
+  it("names the payers of the 2024 documents", () => {
+    expect(recurringIn(scenario)).toMatchObject({
       interestPayers: [
         { name: "First Prairie Bank", amount: 941 },
         { name: "Fjellvik Sparebank ASA", amount: 211 },
         { name: "From K-1: Thornlake Partners Fund I LP", amount: 318 },
       ],
       dividendPayers: [{ name: "Harrowick Brokerage Services LLC", amount: 1205 }],
-      w2Employers: [{ name: "Larkmoor Instruments Inc.", ein: "XX-XXX0001", amount: 91_200 }],
+      w2Employers: [{ name: "Larkmoor Instruments Inc.", ein: "00-0090001", amount: 91_200 }],
       hasForeignAccounts: true,
     });
-    const page = await printed2024();
-    for (const list of ["interestPayers", "dividendPayers", "w2Employers"]) {
-      for (const [index, { name, amount, ein }] of (recurring[list] ?? []).entries()) {
+  });
+
+  it("names payers only when one kind is over $1,500: Schedule B lists them", () => {
+    const bank = (name: string, box1: number) =>
+      ["investment_income", `account.${name}.interest`, { payerName: name, box1 }] as const;
+    const small = readDocuments([bank("a", 900), bank("b", 600)]);
+    expect(payers2024(small).interestPayers).toEqual([]);
+    const large = readDocuments([bank("a", 900), bank("b", 601)]);
+    expect(payers2024(large).interestPayers).toEqual([
+      { name: "a", amount: 900 },
+      { name: "b", amount: 601 },
+    ]);
+  });
+});
+
+describe("the 2024 return as a PDF", () => {
+  const PACKET: Family = { ...FAMILY, lastYear: { ...FAMILY.lastYear, packet: {} } };
+  async function printed(): Promise<Map<string, string>> {
+    const { drawn } = await return2024Pdf(return2024Input(PACKET)!);
+    return new Map(drawn.map(({ field, text }) => [field, text]));
+  }
+
+  it("adds with the cents and rounds the total", async () => {
+    const page = await printed();
+    const rows = [0, 1, 2].map((row) => page.get(`recurring_sources.interestPayers.${row}.amount`));
+    expect([...rows, page.get("schedule_b.line2")]).toEqual(["941", "211", "318", "1,469"]);
+  });
+
+  it("prints the payers that the facts name", async () => {
+    const page = await printed();
+    const recurring = recurringIn(scenario) as Record<string, Payer2024[]>;
+    for (const list of ["interestPayers", "dividendPayers"]) {
+      for (const [index, { name, amount }] of recurring[list]!.entries()) {
         const row = `recurring_sources.${list}.${index}`;
         expect(page.get(`${row}.name`)).toBe(name);
         expect(page.get(`${row}.amount`)).toBe(amount.toLocaleString("en-US"));
-        expect(page.get(`${row}.ein`)).toBe(ein);
       }
     }
     expect(page.get("schedule_b.line7b")).toBe("Norway");
   });
 
   it("puts a sale in the box that its broker's statement gave it", async () => {
-    const page = await printed2024();
+    const page = await printed();
     expect(page.get("schedule_d.line9.h")).toBe("1,800");
     /* The broker's description has the count already. */
     expect(page.get("form_8949.q-1.description")).toBe("40 sh QUARRY PEAK");

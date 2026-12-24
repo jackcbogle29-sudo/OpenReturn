@@ -143,18 +143,17 @@ export interface OtherLines540 {
 /** The 2024 return: typed by hand from a checked calculation, never worked out here. */
 export interface LastYearReturn {
   /** A blank line is left out, as the reader does. */
-  form1040: PriorYearForm1040Lines & { line6a?: number };
+  form1040: PriorYearForm1040Lines;
   /** `line8a` is a net operating loss carried in, below zero. The facts have no line for it. */
   schedule1?: Lines<PriorYearSchedule1FactValue> & { line8a?: number };
   schedule2?: Lines<PriorYearSchedule2FactValue>;
-  schedule3?: Lines<PriorYearSchedule3FactValue> & { line2?: number; line3?: number };
+  schedule3?: Lines<PriorYearSchedule3FactValue>;
   scheduleA?: Lines<PriorYearScheduleAFactValue>;
   scheduleD?: Lines<PriorYearScheduleDFactValue>;
   form540?: PriorYearForm540Lines & OtherLines540;
   /** The user keeps copies of the W-2s and 1099-Rs with it. Without them it names no employer. */
   copiesInPacket?: boolean;
   hasHouseholdEmployee?: boolean;
-  hasDigitalAssets?: boolean;
   /** The country of a foreign account. */
   foreignAccount?: string;
   /** What each K-1 carries to 2025, by source id. The K-1s themselves are listed anyway. */
@@ -164,10 +163,10 @@ export interface LastYearReturn {
   /** The other `prior_year_return.*` facts: form_8606.*, nol, charitable_carryover, ... */
   other?: FactDraft[];
   /**
-   * Draws this return as a PDF (render.ts --out): {} for a plain one. `preparer` adds a cover letter
-   * and a page of W-2s and 1099-Rs, and masks the numbers. There is none for California.
+   * Draws this return as a PDF (render.ts --out), with no copies of W-2s and 1099-Rs. {} when no
+   * line has to be added. There is none for California.
    */
-  packet?: Omit<Print2024, "digitalAssets" | "foreignAccount">;
+  packet?: Omit<Print2024, "foreignAccount">;
   /** Why the tax is not that of the tables: Form 8615, the Schedule D Tax Worksheet, Schedule J. */
   otherTaxMethod?: string;
   /**

@@ -27,11 +27,9 @@
       "married_filing_separately": "FilingStatus_ReadOrder[0].c1_3[2]",
       "head_of_household": "Page1[0].c1_3[0]", "qualifying_surviving_spouse": "Page1[0].c1_3[1]",
       "separateSpouseName": "f1_18", "digitalAssets.yes": "c1_5[0]", "digitalAssets.no": "c1_5[1]",
-      "spouseItemizesSeparate": "c1_8", "taxpayer.bornBeforeThreshold": "c1_9",
-      "taxpayer.blind": "c1_10", "spouse.bornBeforeThreshold": "c1_11", "spouse.blind": "c1_12",
+      "taxpayer.bornBeforeThreshold": "c1_9", "spouse.bornBeforeThreshold": "c1_11",
       "scheduleDNotRequired": "c1_23", "designee.no": "c2_6[1]", "taxpayer.occupation": "f2_33",
-      "spouse.occupation": "f2_35", "preparerName": "f2_39", "preparer.firm": "f2_41",
-      "preparer.phone": "f2_42", "preparer.address": "f2_43"
+      "spouse.occupation": "f2_35"
     },
     "rows": {
       "dependents": [

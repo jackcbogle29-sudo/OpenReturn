@@ -4,8 +4,8 @@
  *   npx tsx tests/scenarios/families/render.ts [--out=<dir>] [<family> ...]
  *
  * Writes each family's docs/ (the 2025 documents) and README.md. The same recipe
- * gives the same bytes. With --out it also writes to <dir>/<family>/, which is
- * outside the repo:
+ * gives the same bytes. With --out it also writes to <dir>/<family>/; give a
+ * folder outside the repo:
  *
  *   2024/ and 2025/   that year's documents, and 2024/return-2024.pdf of a family with a packet
  *   *.drawn.json      beside each PDF: where every value stands (DrawnValue), for the photo tool

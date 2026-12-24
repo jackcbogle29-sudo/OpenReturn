@@ -37,7 +37,6 @@ const k1Boxes = [
   { box: "20", code: "Z" },
 ];
 
-/* One of each kind, with the keys of its facts. */
 /* What an entity adds in its own words: a state's amounts and a footnote longer than a line. */
 const supplement = [
   {
@@ -51,6 +50,7 @@ const supplement = [
   },
 ];
 
+/* One of each kind, with the keys of its facts. */
 const SAMPLES: Array<[Source, keys: string[]]> = [
   [
     source("w-2", "marrowfield", {

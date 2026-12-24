@@ -14,11 +14,13 @@ import {
   type LastYear2024,
   type Return2024,
 } from "../scenarios/families/return2024.js";
-import { payers2024, readDocuments } from "../scenarios/families/return2024Documents.js";
 import type { Form2024 } from "../scenarios/families/return2024Lines.js";
 import { addForm, openBook } from "../scenarios/families/return2024Sheet.js";
 
-/* A line that the prior-year facts hold and no box prints fails to compile here. */
+/*
+ * A line that the prior-year facts hold and no box prints fails to compile here.
+ * A carryover is on no page of the return.
+ */
 type Unprinted =
   | Exclude<keyof PriorYearForm1040Lines, keyof LastYear2024["form1040"]>
   | Exclude<keyof PriorYearSchedule1FactValue, keyof NonNullable<LastYear2024["schedule1"]>>
@@ -26,7 +28,7 @@ type Unprinted =
   | Exclude<keyof PriorYearSchedule3FactValue, keyof NonNullable<LastYear2024["schedule3"]>>
   | Exclude<keyof PriorYearScheduleAFactValue, keyof NonNullable<LastYear2024["scheduleA"]>>
   | Exclude<keyof PriorYearScheduleDFactValue, keyof NonNullable<LastYear2024["scheduleD"]>>;
-const unprinted: [Unprinted] extends ["returnYear"] ? true : Unprinted = true;
+const unprinted: [Unprinted] extends ["returnYear" | "printedCarryover"] ? true : Unprinted = true;
 
 const interest = (id: string, payerName: string, box1: number) =>
   ["investment_income", `account.${id}.interest`, { payerName, box1 }] as const;
@@ -91,17 +93,13 @@ const textsOf = (drawn: DrawnValue[], field: string) =>
 describe("the map of the 2024 blanks", () => {
   it("prints every line of the prior-year facts", () => {
     expect(unprinted).toBe(true);
-    // What the year-over-year check reads beside them.
-    expect(MAP.form1040.lines).toHaveProperty("line6a");
-    expect(MAP.schedule1.lines).toHaveProperty("line19a");
-    expect(MAP.schedule3.lines).toMatchObject({ line2: "f1_04", line3: "f1_05" });
   });
 
   it.each(Object.keys(MAP) as Form2024[])("names each box of %s once", async (form) => {
     const { lines, boxes, rows } = MAP[form];
     const widgets = [Object.values(lines), Object.values(boxes), Object.values(rows)].flat(3);
     expect(new Set(widgets).size).toBe(widgets.length);
-    const book = await openBook(false);
+    const book = await openBook();
     const sheet = await addForm(book, form);
     sheet.row(
       widgets,
@@ -159,7 +157,7 @@ describe("return2024Pdf", () => {
     expect(Buffer.from(first.pdf).equals(Buffer.from(second.pdf))).toBe(true);
   });
 
-  it("masks numbers and continues a long list in a preparer's packet", async () => {
+  it("continues a long list on a statement", async () => {
     const input = couple();
     const banks = Array.from({ length: 15 }, (_, i) => interest(`b-${i}`, `Bank ${i}`, 100 + i));
     const { drawn } = await return2024Pdf({
@@ -173,17 +171,7 @@ describe("return2024Pdf", () => {
         },
         scheduleD: input.lastYear.scheduleD,
       },
-      print: {
-        ...input.print,
-        preparer: {
-          ...{ name: "Isolde Marrowby", firm: "Marrowby & Thackett", street: "310 Lantern Street" },
-          ...{ cityStateZip: "Alder Prairie, TX 76999", phone: "(512) 555-0147" },
-        },
-      },
     });
-    expect(drawn.filter((value) => /400-?00-?9|00-0091/.test(value.text))).toEqual([]);
-    expect(textsOf(drawn, "form_1040.taxpayer.ssn")).toEqual(["XXXXX9501"]);
-    expect(textsOf(drawn, "recurring_sources.w2Employers.0.ein")).toEqual(["XX-XXX1901"]);
     // 13 rows, then the statement: payers 13 to 15.
     expect(textsOf(drawn, "schedule_b.interestPayers.statement")).toEqual([
       "See attached statement",
@@ -211,20 +199,5 @@ describe("return2024Pdf", () => {
     await expect(
       draw({ other: [["prior_year_return", "prior_year_return.nol", {}]] }),
     ).rejects.toThrow("prior_year_return.nol is on no page");
-  });
-});
-
-describe("payers2024", () => {
-  it("names payers only where the return does", () => {
-    const small = readDocuments([interest("a", "Bank A", 900), interest("b", "Bank B", 600)]);
-    expect(payers2024(small).interestPayers).toEqual([]);
-    const large = readDocuments([interest("a", "Bank A", 900), interest("b", "Bank B", 601)]);
-    expect(payers2024(large).interestPayers).toEqual([
-      { name: "Bank A", amount: 900 },
-      { name: "Bank B", amount: 601 },
-    ]);
-    expect(
-      payers2024(readDocuments(couple().documents), { copies: "masked" }).retirementPayers,
-    ).toEqual([{ name: "Millers Guild Pension", ein: "XX-XXX1902", amount: 32000 }]);
   });
 });
