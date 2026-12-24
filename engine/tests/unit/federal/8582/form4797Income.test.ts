@@ -147,6 +147,7 @@ describe("Form 8582 line 6 without a passive rental's Form 4797 gain", () => {
       row("k1", makeK1HoldingFactKey("teal"), {
         owner: "taxpayer",
         materiallyParticipated,
+        netIncomeSource: "none",
         allInvestmentAtRisk: true,
         partnershipBasisAtStart: 90000,
       } satisfies K1HoldingFactValue),

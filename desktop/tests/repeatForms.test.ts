@@ -182,24 +182,25 @@ describe("a form that looks like one on the return", () => {
     expect(await box("box1")).toEqual([1250, 1250, 1250]);
   });
 
-  it("with other amounts: is recorded only as the person answers", async () => {
+  const sale = { filer: { name: "First Escrow Co" }, box1: "2025-07-18", box3: "Lot 4" };
+  it.each([
+    ["ingest-1099-int", "box1", { payer }],
+    ["ingest-1099-s", "box2", sale],
+  ])("%s with other amounts: is recorded only as the person answers", async (tool, name, form) => {
     for (const [label, amounts] of [
       ["It corrects that one", [450]],
       ["It is another form", [500, 450]],
     ] as const) {
       const { add, press, box } = await openShelf();
-      await add("one.pdf", ["ingest-1099-int", { payer, box1: 500 }]);
-      const { recorded, questions } = await add("two.pdf", [
-        "ingest-1099-int",
-        { payer, box1: 450 },
-      ]);
+      await add("one.pdf", [tool, { ...form, [name]: 500 }]);
+      const { recorded, questions } = await add("two.pdf", [tool, { ...form, [name]: 450 }]);
       expect(recorded).toEqual([]);
       expect(questions[0].question).toBe(
-        "This form ($450.00) is like one on the return: ingest-1099-int read from the file one.pdf ($500.00; different: box 1). Leave it out if it is the same paper.",
+        `This form ($450.00) is like one on the return: ${tool} read from the file one.pdf ($500.00; different: ${name.replace("box", "box ")}). Leave it out if it is the same paper.`,
       );
-      expect(await box("box1")).toEqual([500]);
+      expect(await box(name)).toEqual([500]);
       expect(await press(questions[0], label)).toMatchObject(RECORDED_ONCE);
-      expect(await box("box1")).toEqual(amounts);
+      expect(await box(name)).toEqual(amounts);
     }
   });
 

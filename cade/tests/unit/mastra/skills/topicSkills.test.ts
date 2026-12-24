@@ -149,11 +149,12 @@ describe("topic skills", () => {
   });
 
   /* A rental's fact is pending for several answers: the skill says which form asks for which. */
-  it("says what a pending rental waits for, and names no decision that is never pending", () => {
+  it("says what a pending rental waits for", () => {
     const { instructions } = rentalSkill.skill;
     expect(instructions).toContain("Form 461");
     expect(instructions).toContain("`ownerDiedThisYear`");
-    expect(instructions).not.toMatch(/`pendingDecisions` lists[^.]*must_file_3801`/);
+    /* FTB 3801 waits on a rental's California loss of last year through its own decision. */
+    expect(instructions).toContain("`pendingDecisions` lists `decisions.scope.must_file_3801`");
   });
 
   it("gives each skill its own name", () => {
