@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { evaluateScenario, pendingInputs } from "../../src";
 import {
   CA_AMT_ADJUSTMENT_KEYS,
+  CA_AMT_CALIFORNIA_ADJUSTMENT_KEYS,
+  CA_AMT_CALIFORNIA_KEYS,
+  CA_AMT_KEYS,
   CA_PAYMENT_KEYS,
   INVESTMENT_INTEREST_KEYS,
   makeCaPteElectiveCreditFactKey,
@@ -387,6 +390,31 @@ describe("a total tax that a K-1 leaves blank", () => {
     const { open } = withK1(form, { amount: 1000, ...box }, { holding: PLAIN });
     const asked = open.flatMap(({ questions }) => questions.map(({ factKey }) => factKey));
     expect(asked).toEqual([key]);
+  });
+
+  /* Schedule P (540NR) lines 17 and 27, and the California part of a line of Part I (line 29). */
+  const { amtiExclusion } = CA_AMT_KEYS;
+  const EXCLUDED = CA_AMT_CALIFORNIA_KEYS.amtiExclusionBusinessIncome;
+  const receipts = (aggregateGrossReceipts: number): (typeof ANSWERS)[number] => [
+    "other",
+    amtiExclusion,
+    { aggregateGrossReceipts, businessTaxableIncome: 1000 },
+  ];
+  it.each<[string, string, K1Box, typeof ANSWERS]>([
+    ["the sales and income of their businesses", amtiExclusion, { box: "2" }, []],
+    ["California's part of that income", EXCLUDED, { box: "2" }, [receipts(400_000)]],
+    [
+      "California's part of a minimum tax amount",
+      CA_AMT_CALIFORNIA_ADJUSTMENT_KEYS.passiveActivities,
+      { box: "17", code: "A" },
+      [receipts(2_000_000), ["other", CA_AMT_ADJUSTMENT_KEYS.passiveActivities, 800]],
+    ],
+  ])("asks a nonresident %s", { timeout: 60_000 }, (_name, key, box, facts) => {
+    const on: Return = { scope: NONRESIDENT, facts, holding: PLAIN };
+    const { pendingFacts, open } = withK1("1065", { amount: 1000, ...box }, on);
+    expect(pendingFacts).toContain(key);
+    const asked = open.flatMap(({ questions }) => questions.map(({ factKey }) => factKey));
+    expect(asked.filter((each) => each === key)).toEqual([key]);
   });
 
   it("asks for a business's credits when its gain on property is California's alone", () => {

@@ -16,6 +16,8 @@ import {
   BUSINESS_INTEREST_LIMIT_KEY,
   BUSINESS_LOSS_LIMIT_KEYS,
   CA_AMT_ADJUSTMENT_CATEGORY,
+  CA_AMT_CALIFORNIA_CATEGORY,
+  CA_AMT_KEYS,
   CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
@@ -124,6 +126,12 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [CA_PAYMENT_KEYS.k1EstimatedTax, "estimated_payments", "the amount"],
   [SALE_FACTS, "capital_gains", "the California basis of this sale, a number"],
   ["ca_amt.adjustment.", CA_AMT_ADJUSTMENT_CATEGORY, "the amount, 0 for none"],
+  [
+    CA_AMT_KEYS.amtiExclusion,
+    CA_AMT_ADJUSTMENT_CATEGORY,
+    "{ aggregateGrossReceipts: number, businessTaxableIncome: number, 0 when the sales are $1,000,000 or more }",
+  ],
+  ["ca_540nr.amt_california_amount.", CA_AMT_CALIFORNIA_CATEGORY, "the amount, 0 for none"],
   [makeCaPassiveCarryoverKey(""), "rental", "the amount, positive, 0 for none"],
   [
     BUSINESS_INTEREST_LIMIT_KEY,

@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_INTEREST_LIMIT_KEY,
+  CA_AMT_CALIFORNIA_KEYS,
+  CA_AMT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
   K1_CATEGORY,
@@ -131,6 +133,28 @@ describe("answers about the business income of a K-1", () => {
     expect(outdated(before, after, false)).toEqual([]);
     expect(outdated(before, after, true).length).toBeGreaterThan(0);
   });
+});
+
+it("the sales and income of all businesses go out of date with another partnership, and not with a trust", () => {
+  const birch = partnership("birch", { box: "1", amount: 15000 });
+  const given = [
+    fact("other", CA_AMT_KEYS.amtiExclusion, {
+      aggregateGrossReceipts: 400_000,
+      businessTaxableIncome: 15000,
+    }),
+    state(CA_AMT_CALIFORNIA_KEYS.amtiExclusionBusinessIncome, 15000),
+  ];
+  const interest = partnership("elm", { box: "5", amount: 700 });
+  expect(outdated([birch, ...given], [interest, birch, ...given]).map(({ key }) => key)).toEqual(
+    given.map(({ key }) => key),
+  );
+  const trust = fact(K1_CATEGORY, makeTrustK1FactKey("oak"), {
+    form: "1041",
+    entityName: "Oak Trust",
+    entityEin: "00-0008404",
+    boxes: [{ box: "7", amount: 700 }],
+  });
+  expect(outdated([birch, ...given], [trust, birch, ...given])).toEqual([]);
 });
 
 it("a health plan goes with the partnership that it was set up under, or with its wrong form", () => {

@@ -7,9 +7,12 @@
 
 import {
   CA_AMT_ADJUSTMENT_KEYS,
+  CA_AMT_CALIFORNIA_ADJUSTMENT_KEYS,
+  CA_AMT_CALIFORNIA_KEYS,
+  CA_AMT_KEYS,
   californiaBasisKeyOf,
   makeCaPassiveCarryoverKey,
-  type CaAmtAdjustmentName,
+  type CaAmtCaliforniaAdjustmentName,
   type K1Form,
   type K1HoldingFactValue,
   type TradeFactValue,
@@ -22,6 +25,7 @@ import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
 import { formatDollars, sum } from "../money.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import { californiaAmtLine } from "../state/ca/schedule-p/k1Adjustments.js";
+import { businessIncome } from "./returnRules.js";
 import {
   amountsOf,
   entityWord,
@@ -259,53 +263,114 @@ export const CALIFORNIA_CARRIED_LOSS_RULE: QuestionRule = {
 };
 
 /*
- * California's own minimum tax (Schedule P (540) and (540NR) Part I; state/ca/schedule-p/k1Adjustments.ts):
- * a line of the whole return, so each one is asked once with the total of every K-1.
+ * California's own minimum tax (Schedule P (540) and (540NR)): a line of the whole
+ * return, so each one is asked once with the total of every K-1. What a line counts
+ * of a K-1 says when the answer is out of date.
  */
-const ofAmtLine = (line: CaAmtAdjustmentName, text: string): QuestionRule => {
+const ofScheduleP = (
+  key: string,
+  counts: Counts,
+  text: string,
+  open: QuestionRule["open"] = () => true,
+): QuestionRule => ({
+  fields: ["whole_fact"],
+  factKey: () => key,
+  open: (k1) => counts(k1).length > 0 && open(k1),
+  counted: { keys: () => [key], counts },
+  text,
+});
+
+/*
+ * The income of an owner's businesses, which no other question or paper says: a
+ * qualified taxpayer leaves it out of Part I (line 17) and Part II (line 27) of
+ * Schedule P (540NR), which waits for it (schedule-p-540nr/returnAnswers.ts).
+ */
+const { amtiExclusion } = CA_AMT_KEYS;
+const incomeOfBusinesses: Counts = (k1) =>
+  isTrust(k1) ? [] : [holdingKeyOf(k1), ...businessIncome(k1)];
+const EXCLUSION_RULES: ReadonlyArray<QuestionRule> = [
+  ofScheduleP(
+    amtiExclusion,
+    incomeOfBusinesses,
+    "California has a minimum tax of its own, and an owner of small businesses leaves the income of those businesses out of it. What are the 2025 sales of all your businesses in total, with your share of the sales of every partnership and S corporation? If that is $1 million or more, nothing else is needed. If it is less: how much of your taxable income for 2025 comes from all of these businesses, a loss as a negative amount? A K-1's statement or the business can tell you your share of its sales.",
+  ),
+  ofScheduleP(
+    CA_AMT_CALIFORNIA_KEYS.amtiExclusionBusinessIncome,
+    incomeOfBusinesses,
+    "You did not live in California for the whole year. Of the taxable income from all your businesses that you gave me for California's minimum tax, how much is from California, or from the time when you lived there? Give a loss as a negative amount; 0 if none.",
+  ),
+];
+
+/* A line of Part I (state/ca/schedule-p/k1Adjustments.ts), and California's part of it on Part II line 29 of Schedule P (540NR). */
+const ofAmtLine = (
+  line: CaAmtCaliforniaAdjustmentName,
+  what: string,
+  text: string,
+  open: QuestionRule["open"] = () => true,
+): QuestionRule[] => {
   const counts: Counts = ({ entity }) =>
     amountsOf(entity.items.filter((item) => californiaAmtLine(entity, item) === line));
-  return {
-    fields: ["whole_fact"],
-    factKey: () => CA_AMT_ADJUSTMENT_KEYS[line],
-    open: (k1) =>
-      counts(k1).length > 0 &&
+  return [
+    ofScheduleP(
+      CA_AMT_ADJUSTMENT_KEYS[line],
+      counts,
+      text,
       // Whether the owner works in the business decides the line: that comes first.
-      !(k1.holding.materiallyParticipated === undefined && k1.waits(holdingKeyOf(k1))),
-    counted: { keys: () => [CA_AMT_ADJUSTMENT_KEYS[line]], counts },
-    text,
-  };
+      (k1) =>
+        !(k1.holding.materiallyParticipated === undefined && k1.waits(holdingKeyOf(k1))) &&
+        open(k1),
+    ),
+    ofScheduleP(
+      CA_AMT_CALIFORNIA_ADJUSTMENT_KEYS[line],
+      counts,
+      `For California's minimum tax you gave me an amount for ${what}. You did not live in California for the whole year: how much of that belongs to income from California, or from the time when you lived there? Give it with the same sign; 0 if none.`,
+    ),
+  ];
 };
 
 /* ca-540-sched-p-inst-2025::sec::g-alternative-minimum-taxable-income-amti-exclusion::b01 to ::b04. */
-const ofBusinesses = (line: CaAmtAdjustmentName, places: string, which: string) =>
+const ofBusinesses = (
+  line: CaAmtCaliforniaAdjustmentName,
+  what: string,
+  places: string,
+  which: string,
+) =>
   ofAmtLine(
     line,
+    what,
     `California has a minimum tax of its own, and an owner of small businesses leaves this part out. Is your share of the 2025 sales of all your businesses, with every partnership and S corporation, under $1 million in total? Then the answer is 0. If not, what does column (d) of the California Schedule K-1 say on ${places}? Give the total for ${which}, with any such amount of your own; a blank is 0.`,
+    // The sales of the businesses can make it needless.
+    (k1) => !k1.waits(amtiExclusion),
   );
 
 export const CALIFORNIA_AMT_RULES: ReadonlyArray<QuestionRule> = [
-  ofAmtLine(
+  ...EXCLUSION_RULES,
+  ...ofAmtLine(
     "estateOrTrustBeneficiary",
+    "your trusts and estates",
     "The K-1 has an amount for the minimum tax, and California counts its own. What does the California Schedule K-1 (Form 541) say on line 12a, column (d)? Give the total of every trust and estate; a blank is 0.",
   ),
-  ofBusinesses(
+  ...ofBusinesses(
     "postDepreciation",
+    "the depreciation of the businesses you work in",
     "line 17a (Form 565 or 568) or line 15a (Form 100S)",
     "every business you work in",
   ),
-  ofBusinesses(
+  ...ofBusinesses(
     "adjustedGainOrLoss",
+    "the gain or loss on business property",
     "line 17b (Form 565 or 568) or line 15b (Form 100S)",
     "every K-1",
   ),
-  ofBusinesses(
+  ...ofBusinesses(
     "depletion",
+    "the depletion of the businesses you work in",
     "line 17c (Form 565 or 568) or line 15c (Form 100S)",
     "every business you work in",
   ),
-  ofBusinesses(
+  ...ofBusinesses(
     "passiveActivities",
+    "the businesses you do not work in",
     "lines 17a and 17c (Form 565 or 568) or lines 15a and 15c (Form 100S)",
     "every business you do not work in",
   ),
