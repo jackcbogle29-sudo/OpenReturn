@@ -59,6 +59,12 @@ const ANSWERS: Array<[RegExp, string]> = [
   [/refund|2026 estimated|apply/i, "Refund my full federal and California overpayments."],
   [/email/i, "My email is alex@morales.com."],
   [/dependent/i, "I have no dependents."],
+  [
+    /estimated tax|extension|overpayment/i,
+    "I paid no estimated tax, applied no 2024 overpayment and paid nothing with an extension, federal or California. I paid no other state tax in 2025.",
+  ],
+  [/capital loss|carr(y|ied)/i, "No capital loss carried over from last year."],
+  [/vision|visual|blind/i, "I am not visually impaired."],
   [/deduction|itemiz/i, "I take the standard deduction."],
   [/generate|go ahead|proceed|ready|look (right|correct)|confirm/i, GENERATE],
 ];
