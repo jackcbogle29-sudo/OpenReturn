@@ -8,29 +8,32 @@
 
 import type { TrustK1FactValue } from "../../../src/facts/index.js";
 import { drawText, drawWrapped } from "./draw.js";
+import type { DrawLayout } from "./layout.js";
 import {
+  ENTITY_FIELDS,
+  OWNER_FIELDS,
   PART_III_X,
   X_END,
-  addPage,
-  drawActivityChecks,
   drawK1Footer,
   drawK1Header,
   drawLeftStack,
   drawPartIIIGrid,
-  drawStatementPage,
-  newK1Doc,
+  drawStatementNote,
+  k1Pdf,
+  ownerOf,
   partyLines,
-  section199ARows,
+  type Ctx,
   type K1Grid,
   type K1LeftItem,
   type K1Owner,
   type K1Party,
 } from "./scheduleK1Draw.js";
+import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
 
 /* What the K-1 prints that the fact does not hold. */
 export interface TrustK1Parties {
-  /* Item C: the fiduciary (trustee or executor). */
-  fiduciary: K1Party;
+  /* Item C: the fiduciary (trustee or executor). A person's name is recorded as nameField. */
+  fiduciary: K1Party & { nameField?: string };
   beneficiary: K1Owner;
 }
 
@@ -61,7 +64,7 @@ const GRID: K1Grid = [
   ],
 ];
 
-function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
+function partI(value: TrustK1FactValue, fiduciary: TrustK1Parties["fiduciary"]): K1LeftItem[] {
   return [
     { part: "Part I", title: "Information About the Estate or Trust" },
     {
@@ -69,13 +72,25 @@ function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
       label: "Estate’s or trust’s employer identification number",
       height: 26,
       lines: [value.entityEin],
+      lineFields: ["issuer.tin"],
     },
-    { letter: "B", label: "Estate’s or trust’s name", height: 40, lines: [value.entityName] },
+    {
+      letter: "B",
+      label: "Estate’s or trust’s name",
+      height: 40,
+      lines: [value.entityName],
+      lineFields: ["issuer.name"],
+    },
     {
       letter: "C",
       label: "Fiduciary’s name, address, city, state, and ZIP code",
       height: 60,
       lines: partyLines(fiduciary),
+      /* The office in it says whether this is an estate or a trust. */
+      lineFields: [
+        value.isEstate === undefined ? fiduciary.nameField : "isEstate",
+        ...ENTITY_FIELDS.slice(1),
+      ],
     },
     {
       letter: "D",
@@ -87,7 +102,7 @@ function partI(value: TrustK1FactValue, fiduciary: K1Party): K1LeftItem[] {
       letter: "E",
       label: "Check if this is the final Form 1041 for the estate or trust",
       height: 16,
-      rightCheck: { checked: value.finalYearOfEntity },
+      rightCheck: { checked: value.finalYearOfEntity, field: "finalYearOfEntity" },
     },
   ];
 }
@@ -100,12 +115,14 @@ function partII(beneficiary: K1Owner): K1LeftItem[] {
       label: "Beneficiary’s identifying number",
       height: 26,
       lines: [beneficiary.tin],
+      lineFields: ["recipient.tin"],
     },
     {
       letter: "G",
       label: "Beneficiary’s name, address, city, state, and ZIP code",
       height: 60,
       lines: partyLines(beneficiary),
+      lineFields: OWNER_FIELDS,
     },
     {
       letter: "H",
@@ -122,33 +139,12 @@ function partII(beneficiary: K1Owner): K1LeftItem[] {
 const NOTE =
   "Note: A statement must be attached showing the beneficiary’s share of income and directly apportioned deductions from each business, rental real estate, and other rental activity.";
 
-function drawStatement(
-  made: Awaited<ReturnType<typeof newK1Doc>>,
-  value: TrustK1FactValue,
-  beneficiary: K1Owner,
-  year: number,
-) {
-  if (!value.section199A) return;
-  drawStatementPage(
-    addPage(made.doc, made.fonts),
-    {
-      heading: "Schedule K-1 (Form 1041), Box 14, Code I",
-      title: "Section 199A Information",
-      entity: { name: value.entityName, ein: value.entityEin },
-      owner: { name: beneficiary.name, tin: beneficiary.tin },
-      rows: section199ARows(value.section199A),
-    },
-    year,
-  );
-}
+const STATEMENT = {
+  heading: "Schedule K-1 (Form 1041), Box 14, Code I",
+  title: "Section 199A Information",
+};
 
-export async function scheduleK1Form1041Pdf(
-  value: TrustK1FactValue,
-  parties: TrustK1Parties,
-  year: number,
-): Promise<Uint8Array> {
-  const made = await newK1Doc();
-  const ctx = addPage(made.doc, made.fonts);
+function drawForm(ctx: Ctx, value: TrustK1FactValue, parties: TrustK1Parties, year: number) {
   drawK1Header(ctx, {
     form: "1041",
     year,
@@ -163,10 +159,29 @@ export async function scheduleK1Form1041Pdf(
   });
   drawLeftStack(ctx, [...partI(value, parties.fiduciary), ...partII(parties.beneficiary)], 140);
   const gridBottom = drawPartIIIGrid(ctx, GRID, value.boxes);
-  const noteTop = drawActivityChecks(ctx, gridBottom + 2, []);
+  const noteTop = drawStatementNote(ctx, gridBottom + 2);
   drawWrapped(ctx, NOTE, PART_III_X + 22, noteTop, X_END - PART_III_X - 28, { size: 7.5 });
   drawText(ctx, "For IRS Use Only", PART_III_X + 22, noteTop + 60, { size: 7 });
   drawK1Footer(ctx, "1041", year, "11380D");
-  drawStatement(made, value, parties.beneficiary, year);
-  return await made.doc.save();
+  drawStatementPages(ctx, value, parties.beneficiary, year, STATEMENT);
 }
+
+/* Item C prints the office alone when nobody is named. */
+export const scheduleK1Form1041Layout: DrawLayout<PrintedK1<TrustK1FactValue>> = (
+  ctx,
+  value,
+  parties,
+  year,
+) => {
+  const { fiduciary: person, ...address } = parties.issuer;
+  const fiduciary = person
+    ? { name: person, nameField: "issuer.fiduciary", ...address }
+    : { name: value.isEstate ? "Executor" : "Trustee", ...address };
+  drawForm(ctx, value, { fiduciary, beneficiary: ownerOf(parties) }, year);
+};
+
+export const scheduleK1Form1041Pdf = (
+  value: TrustK1FactValue,
+  parties: TrustK1Parties,
+  year: number,
+): Promise<Uint8Array> => k1Pdf((ctx) => drawForm(ctx, value, parties, year));

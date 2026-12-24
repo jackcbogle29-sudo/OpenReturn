@@ -1,31 +1,44 @@
 /*
  * Schedule K-1 (Form 1065), Partner's Share of Income, Deductions, Credits,
  * etc. (2025). Part, item and box numbers, labels and layout follow the IRS
- * form (irs.gov/pub/irs-pdf/f1065sk1.pdf, created 2/26/25). It prints only the
- * values the fact holds: the fact holds item J and item K1 at the end of the
- * year only, so the Beginning columns stay blank. The box 20 code Z statement
- * prints on a page of its own.
+ * form (irs.gov/pub/irs-pdf/f1065sk1.pdf, created 2/26/25). It prints what the
+ * fact holds, item J at the start of the year, and the statements on pages of
+ * their own. scheduleK1Software.ts prints the same face as tax software does.
  */
 
-import type { PartnershipK1FactValue } from "../../../src/facts/index.js";
+import type {
+  PartnerCapitalAccount,
+  PartnerLiabilities,
+  PartnershipK1FactValue,
+} from "../../../src/facts/index.js";
+import type { DocumentParties, DrawLayout } from "./layout.js";
 import {
-  addPage,
+  ENTITY_FIELDS,
+  OWNER_FIELDS,
   drawActivityChecks,
   drawK1Footer,
   drawK1Header,
   drawLeftStack,
   drawPartIIIGrid,
-  drawStatementPage,
-  newK1Doc,
+  k1Pdf,
   optionalAmount,
   optionalPercent,
+  ownerOf,
   partyLines,
-  section199ARows,
+  type Ctx,
   type K1Grid,
   type K1LeftItem,
   type K1Owner,
   type K1Party,
+  type PlacedK1Box,
 } from "./scheduleK1Draw.js";
+import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
+
+type Percents = "profitPercent" | "lossPercent" | "capitalPercent";
+/* With item J at the start of the year. */
+export type PrintedPartnershipK1 = PrintedK1<PartnershipK1FactValue> & {
+  percentsAtStart?: Pick<PartnershipK1FactValue, Percents>;
+};
 
 /* What the K-1 prints that the fact does not hold. */
 export interface PartnershipK1Parties {
@@ -41,7 +54,7 @@ export interface PartnershipK1Parties {
 const one = (box: string, label: string) => ({ box, label, rows: 1 });
 const coded = (box: string, label: string, rows: number) => ({ box, label, rows, coded: true });
 
-const GRID: K1Grid = [
+export const PARTNERSHIP_GRID: K1Grid = [
   [
     one("1", "Ordinary business income (loss)"),
     one("2", "Net rental real estate income (loss)"),
@@ -83,9 +96,9 @@ const percent = (value: number | undefined): string => {
 const dollars = (amount: number | undefined): string =>
   amount === undefined ? "" : `$ ${optionalAmount(amount)}`;
 
-const yesNo = (value: boolean | undefined) => [
-  { label: "Yes", checked: value === true },
-  { label: "No", checked: value === false },
+const yesNo = (value: boolean | undefined, field: string) => [
+  { label: "Yes", checked: value === true, field },
+  { label: "No", checked: value === false, field },
 ];
 
 function partI(value: PartnershipK1FactValue, parties: PartnershipK1Parties): K1LeftItem[] {
@@ -96,12 +109,14 @@ function partI(value: PartnershipK1FactValue, parties: PartnershipK1Parties): K1
       label: "Partnership’s employer identification number",
       height: 24,
       lines: [value.entityEin],
+      lineFields: ["issuer.tin"],
     },
     {
       letter: "B",
       label: "Partnership’s name, address, city, state, and ZIP code",
       height: 46,
       lines: partyLines({ name: value.entityName, ...parties.partnership }),
+      lineFields: ENTITY_FIELDS,
     },
     {
       letter: "C",
@@ -113,7 +128,7 @@ function partI(value: PartnershipK1FactValue, parties: PartnershipK1Parties): K1
       letter: "D",
       label: "Check if this is a publicly traded partnership (PTP)",
       height: 14,
-      rightCheck: { checked: value.publiclyTraded },
+      rightCheck: { checked: value.publiclyTraded, field: "publiclyTraded" },
     },
   ];
 }
@@ -126,12 +141,14 @@ function partnerHeader(value: PartnershipK1FactValue, partner: K1Owner): K1LeftI
       label: "Partner’s SSN or TIN (Do not use TIN of a disregarded entity. See instructions.)",
       height: 24,
       lines: [partner.tin],
+      lineFields: ["recipient.tin"],
     },
     {
       letter: "F",
       label: "Name, address, city, state, and ZIP code for partner entered in E. See instructions.",
       height: 46,
       lines: partyLines(partner),
+      lineFields: OWNER_FIELDS,
     },
     ...partnerKind(value, partner),
     {
@@ -165,8 +182,13 @@ function partnerKind(value: PartnershipK1FactValue, partner: K1Owner): K1LeftIte
         {
           label: "General partner or LLC member-manager",
           checked: value.partnerType === "general",
+          field: "partnerType",
         },
-        { label: "Limited partner or other LLC member", checked: value.partnerType === "limited" },
+        {
+          label: "Limited partner or other LLC member",
+          checked: value.partnerType === "limited",
+          field: "partnerType",
+        },
       ],
     },
     {
@@ -181,8 +203,17 @@ function partnerKind(value: PartnershipK1FactValue, partner: K1Owner): K1LeftIte
   ];
 }
 
-function shares(value: PartnershipK1FactValue): K1LeftItem[] {
-  const liabilities = value.liabilitiesAtEnd ?? {};
+function shares(value: PrintedPartnershipK1): K1LeftItem[] {
+  const share = (label: string, key: Percents) => ({
+    label,
+    values: [percent(value.percentsAtStart?.[key]), percent(value[key])],
+    fields: [`percentsAtStart.${key}`, key],
+  });
+  const liability = (label: string, key: keyof PartnerLiabilities) => ({
+    label,
+    values: [dollars(value.liabilitiesAtStart?.[key]), dollars(value.liabilitiesAtEnd?.[key])],
+    fields: [`liabilitiesAtStart.${key}`, `liabilitiesAtEnd.${key}`],
+  });
   return [
     {
       letter: "J",
@@ -190,9 +221,9 @@ function shares(value: PartnershipK1FactValue): K1LeftItem[] {
       height: 56,
       columns: ["Beginning", "Ending"],
       rows: [
-        { label: "Profit", values: ["", percent(value.profitPercent)] },
-        { label: "Loss", values: ["", percent(value.lossPercent)] },
-        { label: "Capital", values: ["", percent(value.capitalPercent)] },
+        share("Profit", "profitPercent"),
+        share("Loss", "lossPercent"),
+        share("Capital", "capitalPercent"),
       ],
     },
     {
@@ -200,8 +231,12 @@ function shares(value: PartnershipK1FactValue): K1LeftItem[] {
       label: "Check if decrease is due to:",
       height: 24,
       checks: [
-        { label: "Sale or", checked: value.decreasedBySale },
-        { label: "Exchange of partnership interest", checked: value.decreasedByExchange },
+        { label: "Sale or", checked: value.decreasedBySale, field: "decreasedBySale" },
+        {
+          label: "Exchange of partnership interest",
+          checked: value.decreasedByExchange,
+          field: "decreasedByExchange",
+        },
       ],
     },
     {
@@ -210,12 +245,9 @@ function shares(value: PartnershipK1FactValue): K1LeftItem[] {
       height: 56,
       columns: ["Beginning", "Ending"],
       rows: [
-        { label: "Nonrecourse", values: ["", dollars(liabilities.nonrecourse)] },
-        {
-          label: "Qualified nonrecourse financing",
-          values: ["", dollars(liabilities.qualifiedNonrecourseFinancing)],
-        },
-        { label: "Recourse", values: ["", dollars(liabilities.recourse)] },
+        liability("Nonrecourse", "nonrecourse"),
+        liability("Qualified nonrecourse financing", "qualifiedNonrecourseFinancing"),
+        liability("Recourse", "recourse"),
       ],
     },
     ...liabilityChecks(value),
@@ -236,83 +268,80 @@ function liabilityChecks(value: PartnershipK1FactValue): K1LeftItem[] {
       label:
         "Check if any of the above liability is subject to guarantees or other payment obligations by the partner. See instructions",
       height: 22,
-      rightCheck: { checked: value.liabilitiesGuaranteed },
+      rightCheck: { checked: value.liabilitiesGuaranteed, field: "liabilitiesGuaranteed" },
     },
   ];
 }
 
+/* Item L, one line for each amount, as the form names them. */
+export function capitalRows(value: PartnershipK1FactValue) {
+  const labels: Array<[keyof PartnerCapitalAccount, string]> = [
+    ["beginning", "Beginning capital account"],
+    ["contributed", "Capital contributed during the year"],
+    ["currentYearNetIncome", "Current year net income (loss)"],
+    ["otherIncreaseOrDecrease", "Other increase (decrease) (attach explanation)"],
+    ["withdrawalsAndDistributions", "Withdrawals and distributions"],
+    ["ending", "Ending capital account"],
+  ];
+  return labels.map(([key, label]) => {
+    const amount = value.capitalAccount?.[key];
+    const less = key === "withdrawalsAndDistributions" && amount !== undefined;
+    const text = less ? `$ (${optionalAmount(amount)})` : dollars(amount);
+    return { label, values: [text], fields: [`capitalAccount.${key}`] };
+  });
+}
+
 function capital(value: PartnershipK1FactValue): K1LeftItem[] {
-  const account = value.capitalAccount ?? {};
-  const withdrawals = account.withdrawalsAndDistributions;
   return [
     {
       letter: "L",
       label: "Partner’s Capital Account Analysis",
       height: 80,
-      rows: [
-        { label: "Beginning capital account", values: [dollars(account.beginning)] },
-        { label: "Capital contributed during the year", values: [dollars(account.contributed)] },
-        {
-          label: "Current year net income (loss)",
-          values: [dollars(account.currentYearNetIncome)],
-        },
-        {
-          label: "Other increase (decrease) (attach explanation)",
-          values: [dollars(account.otherIncreaseOrDecrease)],
-        },
-        {
-          label: "Withdrawals and distributions",
-          values: [withdrawals === undefined ? "" : `$ (${optionalAmount(withdrawals)})`],
-        },
-        { label: "Ending capital account", values: [dollars(account.ending)] },
-      ],
+      rows: capitalRows(value),
     },
     {
       letter: "M",
       label:
         "Did the partner contribute property with a built-in gain (loss)? If “Yes,” attach statement.",
       height: 30,
-      checks: yesNo(value.contributedBuiltInGainProperty),
+      checks: yesNo(value.contributedBuiltInGainProperty, "contributedBuiltInGainProperty"),
     },
     {
       letter: "N",
       label: "Partner’s Share of Net Unrecognized Section 704(c) Gain or (Loss)",
       height: 36,
       rows: [
-        { label: "Beginning", values: [dollars(value.section704cAtStart)] },
-        { label: "Ending", values: [dollars(value.section704cAtEnd)] },
+        {
+          label: "Beginning",
+          values: [dollars(value.section704cAtStart)],
+          fields: ["section704cAtStart"],
+        },
+        {
+          label: "Ending",
+          values: [dollars(value.section704cAtEnd)],
+          fields: ["section704cAtEnd"],
+        },
       ],
     },
   ];
 }
 
-function drawStatement(
-  doc: Awaited<ReturnType<typeof newK1Doc>>,
-  value: PartnershipK1FactValue,
-  partner: K1Owner,
-  year: number,
-) {
-  if (!value.section199A) return;
-  drawStatementPage(
-    addPage(doc.doc, doc.fonts),
-    {
-      heading: "Schedule K-1 (Form 1065), Box 20, Code Z",
-      title: "Statement A—QBI Pass-Through Entity Reporting (section 199A information)",
-      entity: { name: value.entityName, ein: value.entityEin },
-      owner: { name: partner.name, tin: partner.tin },
-      rows: section199ARows(value.section199A),
-    },
-    year,
-  );
-}
+const STATEMENT = {
+  heading: "Schedule K-1 (Form 1065), Box 20, Code Z",
+  title: "Statement A—QBI Pass-Through Entity Reporting (section 199A information)",
+};
 
-export async function scheduleK1Form1065Pdf(
-  value: PartnershipK1FactValue,
+/* The form's one page; returns where Part III ends. A software print passes its own rows of Part III. */
+export function drawK1Form1065Face(
+  ctx: Ctx,
+  value: PrintedPartnershipK1,
   parties: PartnershipK1Parties,
   year: number,
-): Promise<Uint8Array> {
-  const made = await newK1Doc();
-  const ctx = addPage(made.doc, made.fonts);
+  partIII: { grid: K1Grid; boxes: PlacedK1Box[] } = {
+    grid: PARTNERSHIP_GRID,
+    boxes: value.boxes,
+  },
+): number {
   drawK1Header(ctx, {
     form: "1065",
     year,
@@ -336,20 +365,36 @@ export async function scheduleK1Form1065Pdf(
     ],
     140,
   );
-  const gridBottom = drawPartIIIGrid(ctx, GRID, value.boxes, { "16": value.scheduleK3Attached });
-  drawActivityChecks(ctx, gridBottom + 2, [
-    {
-      box: "22",
-      label: "More than one activity for at-risk purposes*",
-      checked: value.moreThanOneAtRiskActivity,
-    },
-    {
-      box: "23",
-      label: "More than one activity for passive activity purposes*",
-      checked: value.moreThanOnePassiveActivity,
-    },
-  ]);
+  const k3 = { checked: value.scheduleK3Attached, field: "scheduleK3Attached" };
+  const gridBottom = drawPartIIIGrid(ctx, partIII.grid, partIII.boxes, { "16": k3 });
+  const bottom = drawActivityChecks(ctx, gridBottom + 2, ["22", "23"], value);
   drawK1Footer(ctx, "1065", year, "11394R");
-  drawStatement(made, value, parties.partner, year);
-  return await made.doc.save();
+  return bottom;
 }
+
+export const partnershipParties = (parties: DocumentParties, irsCenter: string) => ({
+  partnership: parties.issuer,
+  irsCenter,
+  partner: ownerOf(parties),
+});
+
+export const scheduleK1Form1065Layout: DrawLayout<PrintedPartnershipK1> = (
+  ctx,
+  value,
+  parties,
+  year,
+) => {
+  const printed = partnershipParties(parties, "Ogden, UT");
+  drawK1Form1065Face(ctx, value, printed, year);
+  drawStatementPages(ctx, value, printed.partner, year, STATEMENT);
+};
+
+export const scheduleK1Form1065Pdf = (
+  value: PrintedPartnershipK1,
+  parties: PartnershipK1Parties,
+  year: number,
+): Promise<Uint8Array> =>
+  k1Pdf((ctx) => {
+    drawK1Form1065Face(ctx, value, parties, year);
+    drawStatementPages(ctx, value, parties.partner, year, STATEMENT);
+  });

@@ -17,6 +17,7 @@ import {
   wrapText,
   type Ctx,
 } from "./draw.js";
+import { drawParty, revisedIn2025, type DrawLayout, type Revision } from "./layout.js";
 
 export interface Form3921Parties {
   employerStreet: string;
@@ -54,8 +55,8 @@ function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, yEnd: number, 
   drawWrapped(ctx, label, xPos + 4, yPos + 4, xEnd - xPos - 8, LABEL);
 }
 
-const value = (ctx: Ctx, text: string, xPos: number, yPos: number) =>
-  drawText(ctx, text, xPos + 8, yPos, { size: 9 });
+const value = (ctx: Ctx, text: string, xPos: number, yPos: number, field?: string) =>
+  drawText(ctx, text, xPos + 8, yPos, { size: 9, field });
 
 function drawParties(ctx: Ctx, iso: IsoExerciseFactValue, parties: Form3921Parties) {
   cell(
@@ -67,20 +68,22 @@ function drawParties(ctx: Ctx, iso: IsoExerciseFactValue, parties: Form3921Parti
     "TRANSFEROR’S name, street address, city or town, state or province, country, and ZIP " +
       "or foreign postal code",
   );
-  [iso.employerName, parties.employerStreet, parties.employerCityStateZip].forEach((line, index) =>
-    value(ctx, line, X_LEFT, Y_TOP + 26 + index * 12),
-  );
+  drawParty(ctx, "issuer", X_LEFT + 8, Y_TOP + 26, [
+    iso.employerName,
+    parties.employerStreet,
+    parties.employerCityStateZip,
+  ]);
   const xTinSplit = X_LEFT + 122;
   cell(ctx, X_LEFT, Y_ROW_2, xTinSplit, Y_EMPLOYEE, "TRANSFEROR’S TIN");
-  value(ctx, iso.employerTin ?? "", X_LEFT, Y_ROW_2 + 13);
+  value(ctx, iso.employerTin ?? "", X_LEFT, Y_ROW_2 + 13, "issuer.tin");
   cell(ctx, xTinSplit, Y_ROW_2, X_BOXES, Y_EMPLOYEE, "EMPLOYEE’S TIN");
-  value(ctx, parties.employeeTin, xTinSplit, Y_ROW_2 + 13);
+  value(ctx, parties.employeeTin, xTinSplit, Y_ROW_2 + 13, "recipient.tin");
 
   /* The name and the address share one cell on the form. */
   cell(ctx, X_LEFT, Y_EMPLOYEE, X_BOXES, Y_ACCOUNT, "EMPLOYEE’S name");
-  value(ctx, parties.employeeName, X_LEFT, Y_EMPLOYEE + 14);
+  value(ctx, parties.employeeName, X_LEFT, Y_EMPLOYEE + 14, "recipient.name");
   drawText(ctx, "Street address (including apt. no.)", X_LEFT + 4, Y_EMPLOYEE + 36, LABEL);
-  value(ctx, parties.employeeStreet, X_LEFT, Y_EMPLOYEE + 45);
+  value(ctx, parties.employeeStreet, X_LEFT, Y_EMPLOYEE + 45, "recipient.street");
   drawText(
     ctx,
     "City or town, state or province, country, and ZIP or foreign postal code",
@@ -88,18 +91,18 @@ function drawParties(ctx: Ctx, iso: IsoExerciseFactValue, parties: Form3921Parti
     Y_EMPLOYEE + 60,
     LABEL,
   );
-  value(ctx, parties.employeeCityStateZip, X_LEFT, Y_EMPLOYEE + 69);
+  value(ctx, parties.employeeCityStateZip, X_LEFT, Y_EMPLOYEE + 69, "recipient.cityStateZip");
   cell(ctx, X_LEFT, Y_ACCOUNT, X_BOXES, Y_END, "Account number (see instructions)");
 }
 
 /* Boxes 3 and 4 are prices for one share, so they print with cents. */
 function drawBoxes(ctx: Ctx, iso: IsoExerciseFactValue) {
   cell(ctx, X_BOXES, Y_TOP, X_NAME_CELL, Y_BOX_2, "1 Date option granted");
-  value(ctx, iso.box1, X_BOXES, Y_TOP + 20);
+  value(ctx, iso.box1, X_BOXES, Y_TOP + 20, "box1");
   cell(ctx, X_BOXES, Y_BOX_2, X_NAME_CELL, Y_ROW_2, "2 Date option exercised");
-  value(ctx, iso.box2, X_BOXES, Y_BOX_2 + 20);
+  value(ctx, iso.box2, X_BOXES, Y_BOX_2 + 20, "box2");
   cell(ctx, X_BOXES, Y_ROW_2, X_NAME_CELL, Y_BOX_5, "3 Exercise price per share");
-  value(ctx, `$ ${fmtMoney(iso.box3)}`, X_BOXES - 6, Y_ROW_2 + 24);
+  value(ctx, `$ ${fmtMoney(iso.box3)}`, X_BOXES - 6, Y_ROW_2 + 24, "box3");
   cell(
     ctx,
     X_NAME_CELL,
@@ -108,11 +111,11 @@ function drawBoxes(ctx: Ctx, iso: IsoExerciseFactValue) {
     Y_BOX_5,
     "4 Fair market value per share on exercise date",
   );
-  value(ctx, `$ ${fmtMoney(iso.box4)}`, X_NAME_CELL - 6, Y_ROW_2 + 24);
+  value(ctx, `$ ${fmtMoney(iso.box4)}`, X_NAME_CELL - 6, Y_ROW_2 + 24, "box4");
   /* A share count has no cents: 5,000. */
   const [shares] = fmtMoney(iso.box5).split(".");
   cell(ctx, X_BOXES, Y_BOX_5, X_NAME_CELL, Y_BOX_6, "5 No. of shares transferred");
-  value(ctx, shares, X_BOXES, Y_BOX_5 + 13);
+  value(ctx, shares, X_BOXES, Y_BOX_5 + 13, "box5");
   drawBox(ctx, X_NAME_CELL, Y_BOX_5, X_GRID_END - X_NAME_CELL, Y_BOX_6 - Y_BOX_5, { fill: GRAY });
   cell(
     ctx,
@@ -137,11 +140,11 @@ function drawRightLines(
   );
 }
 
-function drawFormName(ctx: Ctx) {
+function drawFormName(ctx: Ctx, revision: Revision) {
   drawBox(ctx, X_NAME_CELL, Y_TOP, X_NAME_CELL_END - X_NAME_CELL, Y_ROW_2 - Y_TOP);
   drawText(ctx, "OMB No. 1545-2129", X_NAME_CELL + 12, Y_TOP + 4, { size: 6.5 });
   drawText(ctx, "Form 3921", X_NAME_CELL + 9, Y_TOP + 22, { size: 14, bold: true });
-  drawText(ctx, "(Rev. April 2025)", X_NAME_CELL + 14, Y_TOP + 56, { size: 7 });
+  drawText(ctx, `(${revision[0]})`, X_NAME_CELL + 14, Y_TOP + 56, { size: 7 });
   drawRightLines(
     ctx,
     ["Exercise of an", "Incentive Stock", "Option Under", "Section 422(b)"],
@@ -163,13 +166,13 @@ function drawCopyB(ctx: Ctx) {
   });
 }
 
-function drawEdges(ctx: Ctx) {
+function drawEdges(ctx: Ctx, revision: Revision) {
   drawBox(ctx, 245, Y_TOP - 11, 9, 9);
   drawText(ctx, "CORRECTED (if checked)", 259, Y_TOP - 10, { size: 9 });
   const yFooter = Y_END + 4;
   drawText(ctx, "Form", X_LEFT, yFooter + 2, { size: 6.5 });
   drawText(ctx, "3921", X_LEFT + 18, yFooter, { size: 9, bold: true });
-  drawText(ctx, "(Rev. 4-2025)", X_LEFT + 42, yFooter + 2, { size: 6.5 });
+  drawText(ctx, `(${revision[1]})`, X_LEFT + 42, yFooter + 2, { size: 6.5 });
   drawText(ctx, "(keep for your records)", 183, yFooter + 1, { size: 7.5 });
   drawText(ctx, "www.irs.gov/Form3921", 302, yFooter + 2, { size: 6.5 });
   drawTextRight(
@@ -183,6 +186,27 @@ function drawEdges(ctx: Ctx) {
   );
 }
 
+function drawForm(ctx: Ctx, iso: IsoExerciseFactValue, parties: Form3921Parties) {
+  /* Box 2 has the year: the shares were transferred in it, and the form prints no other. */
+  const taxYear = Number(iso.box2.slice(-4));
+  const revision = revisedIn2025(taxYear, ["Rev. October 2017", "Rev. 10-2017"]);
+  drawParties(ctx, iso, parties);
+  drawBoxes(ctx, iso);
+  drawFormName(ctx, revision);
+  drawCopyB(ctx);
+  drawEdges(ctx, revision);
+}
+
+export const form3921Layout: DrawLayout<IsoExerciseFactValue> = (ctx, iso, { issuer, recipient }) =>
+  drawForm(ctx, iso, {
+    employerStreet: issuer.street,
+    employerCityStateZip: issuer.cityStateZip,
+    employeeName: recipient.name,
+    employeeTin: recipient.tin,
+    employeeStreet: recipient.street,
+    employeeCityStateZip: recipient.cityStateZip,
+  });
+
 export async function form3921Pdf(
   iso: IsoExerciseFactValue,
   parties: Form3921Parties,
@@ -195,10 +219,6 @@ export async function form3921Pdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawParties(ctx, iso, parties);
-  drawBoxes(ctx, iso);
-  drawFormName(ctx);
-  drawCopyB(ctx);
-  drawEdges(ctx);
+  drawForm(ctx, iso, parties);
   return doc.save();
 }

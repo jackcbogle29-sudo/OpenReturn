@@ -66,3 +66,21 @@ export async function drawDocument<Value>(
   }
   return { pdf: await doc.save(), drawn };
 }
+
+/* The name and address lines of one party, each recorded under the contract's field. */
+export function drawParty(
+  ctx: Ctx,
+  party: "issuer" | "recipient",
+  xPos: number,
+  yTop: number,
+  lines: Array<string | undefined>,
+  { size = 9, lineHeight = 12 } = {},
+) {
+  const parts = ["name", "street", "cityStateZip", "phone"];
+  lines.forEach((line, index) =>
+    drawText(ctx, line ?? "", xPos, yTop + index * lineHeight, {
+      size,
+      field: `${party}.${parts[index]}`,
+    }),
+  );
+}

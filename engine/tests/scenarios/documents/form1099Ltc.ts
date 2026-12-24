@@ -28,6 +28,7 @@ import {
   newFormPage,
   value,
 } from "./form1099SA.js";
+import { APRIL_2025 } from "./layout.js";
 
 export interface Form1099LtcParties {
   payerStreet: string;
@@ -148,8 +149,15 @@ export async function form1099LtcPdf(
   drawInsured(ctx, ltc, parties);
   drawAmountBoxes(ctx, ltc);
   drawBottomRow(ctx, ltc);
-  drawFormName(ctx, { omb: "OMB No. 1545-1519", number: "1099-LTC", year });
+  const form = {
+    omb: "OMB No. 1545-1519",
+    number: "1099-LTC",
+    url: "www.irs.gov/Form1099LTC",
+    year,
+    revision: APRIL_2025,
+  };
+  drawFormName(ctx, form);
   drawTitleAndCopy(ctx);
-  drawEdges(ctx, { number: "1099-LTC", url: "www.irs.gov/Form1099LTC" });
+  drawEdges(ctx, form);
   return doc.save();
 }

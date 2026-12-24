@@ -28,6 +28,8 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
+import { drawParty, type DrawLayout } from "./layout.js";
+import { drawParts, type TextPart } from "./printing.js";
 
 /* Who paid, and the letter's own details: none of them are in the fact. */
 export interface CareStatementFamily {
@@ -52,13 +54,26 @@ const ROW = 34;
 const LABEL = { size: 7 };
 
 const cityLine = (address: Address) => `${address.city}, ${address.state} ${address.zip}`;
-const oneLine = (address: Address) => `${address.line1}, ${cityLine(address)}`;
+const oneLine = (address: Address, party: string): TextPart[] => [
+  { text: address.line1, field: `${party}.street` },
+  { text: ", " },
+  { text: cityLine(address), field: `${party}.cityStateZip` },
+];
 
 /* A cell with its label at the top left and the value under it. */
-function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, label: string, value: string) {
+function cell(
+  ctx: Ctx,
+  xPos: number,
+  yPos: number,
+  xEnd: number,
+  label: string,
+  value: string | TextPart[],
+  field?: string,
+) {
   drawBox(ctx, xPos, yPos, xEnd - xPos, ROW);
   drawText(ctx, label, xPos + 4, yPos + 4, LABEL);
-  drawText(ctx, value, xPos + 8, yPos + 17, { size: 10 });
+  const parts = typeof value === "string" ? [{ text: value, field }] : value;
+  drawParts(ctx, parts, xPos + 8, yPos + 17, { size: 10 });
 }
 
 function sectionBar(ctx: Ctx, title: string, yTop: number): number {
@@ -69,33 +84,40 @@ function sectionBar(ctx: Ctx, title: string, yTop: number): number {
 
 /* The provider's name and address at the top, with the phone on the right. */
 function drawLetterhead(ctx: Ctx, provider: DependentCareProviderFactValue): number {
-  drawText(ctx, provider.name, X_LEFT, 44, { size: 18, bold: true });
-  drawText(ctx, provider.address.line1, X_LEFT, 68, { size: 10 });
-  drawText(ctx, cityLine(provider.address), X_LEFT, 82, { size: 10 });
+  drawText(ctx, provider.name, X_LEFT, 44, { size: 18, bold: true, field: "issuer.name" });
+  drawText(ctx, provider.address.line1, X_LEFT, 68, { size: 10, field: "issuer.street" });
+  drawText(ctx, cityLine(provider.address), X_LEFT, 82, {
+    size: 10,
+    field: "issuer.cityStateZip",
+  });
   if (provider.phone !== undefined) {
-    drawTextRight(ctx, `Phone ${provider.phone}`, X_RIGHT, 68, { size: 10 });
+    const phone = [{ text: "Phone " }, { text: provider.phone, field: "issuer.phone" }];
+    drawParts(ctx, phone, X_RIGHT, 68, { size: 10, right: true });
   }
   drawLine(ctx, X_LEFT, 102, X_RIGHT, 102, { thickness: 1 });
   return 118;
 }
 
 function drawAddressee(ctx: Ctx, family: CareStatementFamily, yTop: number): number {
-  drawText(ctx, family.statementDate, X_LEFT, yTop, { size: 10 });
-  drawText(ctx, family.payerName, X_LEFT, yTop + 22, { size: 10 });
-  drawText(ctx, family.payerStreet, X_LEFT, yTop + 36, { size: 10 });
-  drawText(ctx, family.payerCityStateZip, X_LEFT, yTop + 50, { size: 10 });
+  drawText(ctx, family.statementDate, X_LEFT, yTop, { size: 10, field: "printed.statementDate" });
+  drawParty(
+    ctx,
+    "recipient",
+    X_LEFT,
+    yTop + 22,
+    [family.payerName, family.payerStreet, family.payerCityStateZip],
+    { size: 10, lineHeight: 14 },
+  );
   return yTop + 76;
 }
 
-function drawTitle(ctx: Ctx, taxYear: number, yTop: number): number {
+function drawTitle(ctx: Ctx, isCalifornian: boolean, taxYear: number, yTop: number): number {
   drawText(ctx, `${taxYear} Year-End Statement of Child Care Payments`, X_LEFT, yTop, {
     size: 14,
     bold: true,
   });
-  drawText(ctx, "For your tax records: Form 2441 and California form FTB 3506", X_LEFT, yTop + 20, {
-    size: 9,
-    italic: true,
-  });
+  const forms = isCalifornian ? "Form 2441 and California form FTB 3506" : "Form 2441";
+  drawText(ctx, `For your tax records: ${forms}`, X_LEFT, yTop + 20, { size: 9, italic: true });
   return yTop + 42;
 }
 
@@ -105,14 +127,22 @@ const tinText = (provider: DependentCareProviderFactValue) =>
 
 function drawProvider(ctx: Ctx, provider: DependentCareProviderFactValue, yTop: number): number {
   const y1 = sectionBar(ctx, "Care provider", yTop);
-  cell(ctx, X_LEFT, y1, X_SPLIT, "Provider's name", provider.name);
-  cell(ctx, X_SPLIT, y1, X_RIGHT, "Taxpayer identification number (SSN or EIN)", tinText(provider));
+  cell(ctx, X_LEFT, y1, X_SPLIT, "Provider's name", provider.name, "issuer.name");
+  cell(
+    ctx,
+    X_SPLIT,
+    y1,
+    X_RIGHT,
+    "Taxpayer identification number (SSN or EIN)",
+    tinText(provider),
+    provider.taxExempt === true ? "taxExempt" : "issuer.tin",
+  );
   const y2 = y1 + ROW;
-  cell(ctx, X_LEFT, y2, X_SPLIT, "Provider's address", oneLine(provider.address));
-  cell(ctx, X_SPLIT, y2, X_RIGHT, "Telephone number", provider.phone ?? "");
+  cell(ctx, X_LEFT, y2, X_SPLIT, "Provider's address", oneLine(provider.address, "issuer"));
+  cell(ctx, X_SPLIT, y2, X_RIGHT, "Telephone number", provider.phone ?? "", "issuer.phone");
   const y3 = y2 + ROW;
   if (provider.careAddress === undefined) return y3 + 12;
-  cell(ctx, X_LEFT, y3, X_RIGHT, "Care given at", oneLine(provider.careAddress));
+  cell(ctx, X_LEFT, y3, X_RIGHT, "Care given at", oneLine(provider.careAddress, "careAddress"));
   return y3 + ROW + 12;
 }
 
@@ -124,8 +154,13 @@ function drawPayments(
   yTop: number,
 ): number {
   const y1 = sectionBar(ctx, "Payments received", yTop);
-  cell(ctx, X_LEFT, y1, X_SPLIT, "Family account", family.accountNumber ?? "");
-  cell(ctx, X_SPLIT, y1, X_RIGHT, "Period", `January 1 to December 31, ${taxYear}`);
+  /* A nanny or a sitter numbers no accounts. */
+  const hasAccounts = provider.providerType !== "person" || family.accountNumber !== undefined;
+  if (hasAccounts) {
+    cell(ctx, X_LEFT, y1, X_SPLIT, "Family account", family.accountNumber ?? "", "accountNumber");
+  }
+  const xPeriod = hasAccounts ? X_SPLIT : X_LEFT;
+  cell(ctx, xPeriod, y1, X_RIGHT, "Period", `January 1 to December 31, ${taxYear}`);
   const y2 = y1 + ROW;
   drawBox(ctx, X_LEFT, y2, X_RIGHT - X_LEFT, ROW);
   drawText(ctx, `Total paid for care in ${taxYear}`, X_LEFT + 4, y2 + 12, {
@@ -135,6 +170,7 @@ function drawPayments(
   drawTextRight(ctx, `$ ${fmtMoney(provider.amountPaid)}`, X_RIGHT - 8, y2 + 11, {
     size: 12,
     bold: true,
+    field: "amountPaid",
   });
   return y2 + ROW + 18;
 }
@@ -146,17 +182,54 @@ function drawSignature(
   yTop: number,
 ) {
   const text =
-    `${provider.name} received the payments above for care given during the year. ` +
+    "The payments above were received for care given during the year. " +
     "The provider's name, address and taxpayer identification number are the same as on " +
     "Form W-10. Keep this statement with your tax records.";
   const yAfter = drawWrapped(ctx, text, X_LEFT, yTop, X_RIGHT - X_LEFT, { size: 9, lineGap: 3 });
   drawLine(ctx, X_LEFT, yAfter + 40, X_SPLIT, yAfter + 40);
-  drawText(ctx, family.signedBy, X_LEFT, yAfter + 46, { size: 9 });
+  const field = family.signedBy === provider.name ? "issuer.name" : undefined;
+  drawText(ctx, family.signedBy, X_LEFT, yAfter + 46, { size: 9, field });
   drawText(ctx, "SAMPLE DOCUMENT FOR SOFTWARE TESTING. MADE-UP DATA.", X_LEFT, PAGE_H - 50, {
     size: 7,
     italic: true,
   });
 }
+
+function drawStatement(
+  ctx: Ctx,
+  provider: DependentCareProviderFactValue,
+  family: CareStatementFamily,
+  taxYear: number,
+) {
+  const afterHead = drawLetterhead(ctx, provider);
+  const afterTo = drawAddressee(ctx, family, afterHead);
+  const isCalifornian = / CA \d{5}/.test(family.payerCityStateZip);
+  const afterTitle = drawTitle(ctx, isCalifornian, taxYear, afterTo);
+  const afterProvider = drawProvider(ctx, provider, afterTitle);
+  const afterPayments = drawPayments(ctx, provider, family, taxYear, afterProvider);
+  drawSignature(ctx, provider, family, afterPayments);
+}
+
+export const careProviderStatementLayout: DrawLayout<DependentCareProviderFactValue> = (
+  ctx,
+  provider,
+  { recipient, accountNumber },
+  taxYear,
+) =>
+  drawStatement(
+    ctx,
+    provider,
+    {
+      payerName: recipient.name,
+      payerStreet: recipient.street,
+      payerCityStateZip: recipient.cityStateZip,
+      statementDate: `January 15, ${taxYear + 1}`,
+      ...(provider.providerType === "person"
+        ? { signedBy: provider.name }
+        : { signedBy: "Business office", accountNumber }),
+    },
+    taxYear,
+  );
 
 export async function careProviderStatementPdf(
   provider: DependentCareProviderFactValue,
@@ -171,11 +244,6 @@ export async function careProviderStatementPdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  const afterHead = drawLetterhead(ctx, provider);
-  const afterTo = drawAddressee(ctx, family, afterHead);
-  const afterTitle = drawTitle(ctx, taxYear, afterTo);
-  const afterProvider = drawProvider(ctx, provider, afterTitle);
-  const afterPayments = drawPayments(ctx, provider, family, taxYear, afterProvider);
-  drawSignature(ctx, provider, family, afterPayments);
+  drawStatement(ctx, provider, family, taxYear);
   return doc.save();
 }

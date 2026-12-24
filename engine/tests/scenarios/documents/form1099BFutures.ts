@@ -19,6 +19,7 @@ import {
   fmtMoney,
   type Ctx,
 } from "./draw.js";
+import { drawParty, type DrawLayout } from "./layout.js";
 
 export interface Form1099BFuturesParties {
   payerStreet: string;
@@ -58,7 +59,7 @@ function profitOrLoss(amount: number | undefined): string {
   return amount < 0 ? `$ (${printed})` : `$ ${printed}`;
 }
 
-type BoxCell = { label: string; text: string };
+type BoxCell = { label: string; text: string; field?: string };
 
 /* The boxes on the right, two to a row, in the official order. Only 8 to 11 print a value. */
 function boxRows(form: Section1256StatementFactValue, taxYear: number): BoxCell[][] {
@@ -80,18 +81,25 @@ function boxRows(form: Section1256StatementFactValue, taxYear: number): BoxCell[
       {
         label: `8 Profit or (loss) realized in ${taxYear} on closed contracts`,
         text: profitOrLoss(form.box8),
+        field: "box8",
       },
       {
         label: `9 Unrealized profit or (loss) on open contracts—12/31/${taxYear - 1}`,
         text: profitOrLoss(form.box9),
+        field: "box9",
       },
     ],
     [
       {
         label: `10 Unrealized profit or (loss) on open contracts—12/31/${taxYear}`,
         text: profitOrLoss(form.box10),
+        field: "box10",
       },
-      { label: "11 Aggregate profit or (loss) on contracts", text: profitOrLoss(form.box11) },
+      {
+        label: "11 Aggregate profit or (loss) on contracts",
+        text: profitOrLoss(form.box11),
+        field: "box11",
+      },
     ],
     [empty("12 If checked, basis reported to IRS"), empty("13 Bartering")],
   ];
@@ -109,17 +117,17 @@ function drawBoxes(ctx: Ctx, form: Section1256StatementFactValue, taxYear: numbe
   );
   boxRows(form, taxYear).forEach((row, index) => {
     const yPos = yRow(index + 2);
-    row.forEach(({ label, text }, column) => {
+    row.forEach(({ label, text, field }, column) => {
       const xPos = column === 0 ? X_MID : X_SPLIT;
       const xEnd = column === 0 ? X_SPLIT : X_GRID_END;
       cell(ctx, xPos, yPos, xEnd, yPos + ROW, label);
-      drawTextRight(ctx, text, xEnd - 5, yPos + 17, { size: 9 });
+      drawTextRight(ctx, text, xEnd - 5, yPos + 17, { size: 9, field });
     });
   });
 }
 
-const value = (ctx: Ctx, text: string, xPos: number, yPos: number) =>
-  drawText(ctx, text, xPos + 6, yPos, { size: 9 });
+const value = (ctx: Ctx, text: string, xPos: number, yPos: number, field: string) =>
+  drawText(ctx, text, xPos + 6, yPos, { size: 9, field });
 
 function drawParties(
   ctx: Ctx,
@@ -134,14 +142,16 @@ function drawParties(
     yRow(3),
     "PAYER’S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone no.",
   );
-  [form.brokerName, parties.payerStreet, parties.payerCityStateZip].forEach((line, index) =>
-    value(ctx, line, X_LEFT, yRow(0) + 28 + index * 12),
-  );
+  drawParty(ctx, "issuer", X_LEFT + 6, yRow(0) + 28, [
+    form.brokerName,
+    parties.payerStreet,
+    parties.payerCityStateZip,
+  ]);
   const xTinSplit = X_LEFT + 124;
   cell(ctx, X_LEFT, yRow(3), xTinSplit, yRow(4), "PAYER’S TIN");
-  value(ctx, parties.payerTin, X_LEFT, yRow(3) + 15);
+  value(ctx, parties.payerTin, X_LEFT, yRow(3) + 15, "issuer.tin");
   cell(ctx, xTinSplit, yRow(3), X_MID, yRow(4), "RECIPIENT’S TIN");
-  value(ctx, parties.recipientTin, xTinSplit, yRow(3) + 15);
+  value(ctx, parties.recipientTin, xTinSplit, yRow(3) + 15, "recipient.tin");
   cell(
     ctx,
     X_LEFT,
@@ -150,11 +160,13 @@ function drawParties(
     yRow(7),
     "RECIPIENT’S name, street address (including apt. no.), city or town, state or province, country, and ZIP or foreign postal code",
   );
-  [parties.recipientName, parties.recipientStreet, parties.recipientCityStateZip].forEach(
-    (line, index) => value(ctx, line, X_LEFT, yRow(4) + 28 + index * 12),
-  );
+  drawParty(ctx, "recipient", X_LEFT + 6, yRow(4) + 28, [
+    parties.recipientName,
+    parties.recipientStreet,
+    parties.recipientCityStateZip,
+  ]);
   cell(ctx, X_LEFT, yRow(7), X_MID, yRow(8), "Account number (see instructions)");
-  value(ctx, form.accountNumber ?? "", X_LEFT, yRow(7) + 15);
+  value(ctx, form.accountNumber ?? "", X_LEFT, yRow(7) + 15, "accountNumber");
   cell(ctx, X_LEFT, yRow(8), X_LEFT + 160, yRow(9), "CUSIP number");
   cell(ctx, X_LEFT + 160, yRow(8), X_MID, yRow(9), "FATCA filing requirement");
   drawStateRow(ctx);
@@ -203,6 +215,40 @@ function drawEdges(ctx: Ctx) {
   });
 }
 
+function drawForm(
+  ctx: Ctx,
+  form: Section1256StatementFactValue,
+  parties: Form1099BFuturesParties,
+  taxYear: number,
+) {
+  drawParties(ctx, form, parties);
+  drawBoxes(ctx, form, taxYear);
+  drawFormName(ctx, taxYear);
+  drawEdges(ctx);
+}
+
+/* The fact holds no payer TIN, so the issuer's comes with the parties. */
+export const form1099BFuturesLayout: DrawLayout<Section1256StatementFactValue> = (
+  ctx,
+  form,
+  { issuer, recipient },
+  taxYear,
+) =>
+  drawForm(
+    ctx,
+    form,
+    {
+      payerStreet: issuer.street,
+      payerCityStateZip: issuer.cityStateZip,
+      payerTin: issuer.tin ?? "",
+      recipientName: recipient.name,
+      recipientTin: recipient.tin,
+      recipientStreet: recipient.street,
+      recipientCityStateZip: recipient.cityStateZip,
+    },
+    taxYear,
+  );
+
 export async function form1099BFuturesPdf(
   form: Section1256StatementFactValue,
   parties: Form1099BFuturesParties,
@@ -216,9 +262,6 @@ export async function form1099BFuturesPdf(
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  drawParties(ctx, form, parties);
-  drawBoxes(ctx, form, taxYear);
-  drawFormName(ctx, taxYear);
-  drawEdges(ctx);
+  drawForm(ctx, form, parties, taxYear);
   return doc.save();
 }

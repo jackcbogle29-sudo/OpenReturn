@@ -7,26 +7,34 @@
  */
 
 import type { SCorporationK1FactValue } from "../../../src/facts/index.js";
+import type { DrawLayout } from "./layout.js";
 import {
-  addPage,
+  ENTITY_FIELDS,
+  OWNER_FIELDS,
   drawActivityChecks,
   drawK1Footer,
   drawK1Header,
   drawLeftStack,
   drawPartIIIGrid,
-  drawStatementPage,
-  newK1Doc,
+  k1Pdf,
   optionalAmount,
   optionalPercent,
+  ownerOf,
   partyLines,
-  section199ARows,
+  type Ctx,
   type K1Grid,
   type K1LeftItem,
   type K1Owner,
   type K1Party,
 } from "./scheduleK1Draw.js";
+import { drawStatementPages, type PrintedK1 } from "./scheduleK1Statement.js";
 
-/* What the K-1 prints that the fact does not hold. */
+/* Item D: all shares of the corporation. The fact does not hold them. */
+export type PrintedSCorporationK1 = PrintedK1<SCorporationK1FactValue> & {
+  totalShares?: { atStart: number; atEnd: number };
+};
+
+/* What the K-1 prints that the value does not hold. */
 export interface SCorporationK1Parties {
   /* The corporation's address (its name is the fact's). */
   corporation: Omit<K1Party, "name">;
@@ -65,15 +73,15 @@ const GRID: K1Grid = [
   ],
 ];
 
-const shareRows = (start: string, end: string) => [
-  { label: "Beginning of tax year", values: [start] },
-  { label: "End of tax year", values: [end] },
+const shareRows = (start: string, end: string, fields: [start: string, end: string]) => [
+  { label: "Beginning of tax year", values: [start], fields: [fields[0]] },
+  { label: "End of tax year", values: [end], fields: [fields[1]] },
 ];
 
 const dollars = (amount: number | undefined): string =>
   amount === undefined ? "" : `$ ${optionalAmount(amount)}`;
 
-function partI(value: SCorporationK1FactValue, parties: SCorporationK1Parties): K1LeftItem[] {
+function partI(value: PrintedSCorporationK1, parties: SCorporationK1Parties): K1LeftItem[] {
   return [
     { part: "Part I", title: "Information About the Corporation" },
     {
@@ -81,12 +89,14 @@ function partI(value: SCorporationK1FactValue, parties: SCorporationK1Parties): 
       label: "Corporation’s employer identification number",
       height: 26,
       lines: [value.entityEin],
+      lineFields: ["issuer.tin"],
     },
     {
       letter: "B",
       label: "Corporation’s name, address, city, state, and ZIP code",
       height: 50,
       lines: partyLines({ name: value.entityName, ...parties.corporation }),
+      lineFields: ENTITY_FIELDS,
     },
     {
       letter: "C",
@@ -98,7 +108,11 @@ function partI(value: SCorporationK1FactValue, parties: SCorporationK1Parties): 
       letter: "D",
       label: "Corporation’s total number of shares",
       height: 36,
-      rows: shareRows("", ""),
+      rows: shareRows(
+        optionalAmount(value.totalShares?.atStart),
+        optionalAmount(value.totalShares?.atEnd),
+        ["totalShares.atStart", "totalShares.atEnd"],
+      ),
     },
   ];
 }
@@ -112,12 +126,14 @@ function partII(value: SCorporationK1FactValue, shareholder: K1Owner): K1LeftIte
       label: "Shareholder’s identifying number",
       height: 26,
       lines: [shareholder.tin],
+      lineFields: ["recipient.tin"],
     },
     {
       letter: "F1",
       label: "Shareholder’s name, address, city, state, and ZIP code",
       height: 50,
       lines: partyLines(shareholder),
+      lineFields: OWNER_FIELDS,
     },
     {
       letter: "F2",
@@ -137,49 +153,40 @@ function partII(value: SCorporationK1FactValue, shareholder: K1Owner): K1LeftIte
       label: "Current year allocation percentage",
       height: 14,
       inlineValue: percent ? `${percent} %` : "%",
+      inlineField: percent ? "allocationPercent" : undefined,
     },
     {
       letter: "H",
       label: "Shareholder’s number of shares",
       height: 36,
-      rows: shareRows(optionalAmount(value.sharesAtStart), optionalAmount(value.sharesAtEnd)),
+      rows: shareRows(optionalAmount(value.sharesAtStart), optionalAmount(value.sharesAtEnd), [
+        "sharesAtStart",
+        "sharesAtEnd",
+      ]),
     },
     {
       letter: "I",
       label: "Loans from shareholder",
       height: 36,
-      rows: shareRows(dollars(value.loansAtStart), dollars(value.loansAtEnd)),
+      rows: shareRows(dollars(value.loansAtStart), dollars(value.loansAtEnd), [
+        "loansAtStart",
+        "loansAtEnd",
+      ]),
     },
   ];
 }
 
-function drawStatement(
-  made: Awaited<ReturnType<typeof newK1Doc>>,
-  value: SCorporationK1FactValue,
-  shareholder: K1Owner,
-  year: number,
-) {
-  if (!value.section199A) return;
-  drawStatementPage(
-    addPage(made.doc, made.fonts),
-    {
-      heading: "Schedule K-1 (Form 1120-S), Box 17, Code V",
-      title: "Statement A—QBI Pass-Through Entity Reporting (section 199A information)",
-      entity: { name: value.entityName, ein: value.entityEin },
-      owner: { name: shareholder.name, tin: shareholder.tin },
-      rows: section199ARows(value.section199A),
-    },
-    year,
-  );
-}
+const STATEMENT = {
+  heading: "Schedule K-1 (Form 1120-S), Box 17, Code V",
+  title: "Statement A—QBI Pass-Through Entity Reporting (section 199A information)",
+};
 
-export async function scheduleK1Form1120SPdf(
-  value: SCorporationK1FactValue,
+function drawForm(
+  ctx: Ctx,
+  value: PrintedSCorporationK1,
   parties: SCorporationK1Parties,
   year: number,
-): Promise<Uint8Array> {
-  const { doc, fonts } = await newK1Doc();
-  const ctx = addPage(doc, fonts);
+) {
   drawK1Header(ctx, {
     form: "1120-S",
     year,
@@ -198,20 +205,25 @@ export async function scheduleK1Form1120SPdf(
     140,
   );
   drawLeftStack(ctx, [{ letter: "", label: "For IRS Use Only", height: 742 - bottom }], bottom);
-  const gridBottom = drawPartIIIGrid(ctx, GRID, value.boxes, { "14": value.scheduleK3Attached });
-  drawActivityChecks(ctx, gridBottom + 2, [
-    {
-      box: "18",
-      label: "More than one activity for at-risk purposes*",
-      checked: value.moreThanOneAtRiskActivity,
-    },
-    {
-      box: "19",
-      label: "More than one activity for passive activity purposes*",
-      checked: value.moreThanOnePassiveActivity,
-    },
-  ]);
+  const k3 = { checked: value.scheduleK3Attached, field: "scheduleK3Attached" };
+  const gridBottom = drawPartIIIGrid(ctx, GRID, value.boxes, { "14": k3 });
+  drawActivityChecks(ctx, gridBottom + 2, ["18", "19"], value);
   drawK1Footer(ctx, "1120-S", year, "11520D");
-  drawStatement({ doc, fonts }, value, parties.shareholder, year);
-  return await doc.save();
+  drawStatementPages(ctx, value, parties.shareholder, year, STATEMENT);
 }
+
+export const scheduleK1Form1120SLayout: DrawLayout<PrintedSCorporationK1> = (
+  ctx,
+  value,
+  parties,
+  year,
+) => {
+  const shareholder = ownerOf(parties);
+  drawForm(ctx, value, { corporation: parties.issuer, irsCenter: "Ogden, UT", shareholder }, year);
+};
+
+export const scheduleK1Form1120SPdf = (
+  value: SCorporationK1FactValue,
+  parties: SCorporationK1Parties,
+  year: number,
+): Promise<Uint8Array> => k1Pdf((ctx) => drawForm(ctx, value, parties, year));
