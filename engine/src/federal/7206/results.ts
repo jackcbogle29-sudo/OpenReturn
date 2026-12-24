@@ -89,6 +89,7 @@ export function planLines(
   info: Form7206ResultInfo,
 ): Result<Form7206Lines> {
   if (plan.gap) return unsupported(plan.gap);
+  if (plan.missingPremiums) return undefined;
   const foreign = line12(plan, form, info);
   if (foreign === undefined || isGap(foreign)) return foreign;
   if (plan.kind === "s_corporation") {
