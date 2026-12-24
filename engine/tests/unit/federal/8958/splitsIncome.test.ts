@@ -15,6 +15,7 @@ import {
   FEDERAL_RETURN_KEYS,
   HEAD_OF_HOUSEHOLD_KEYS,
   isW2FactKey,
+  makeCommunityPropertyItemFactKey,
   PRIOR_YEAR_MINIMUM_TAX_KEYS,
   PRIOR_YEAR_RETURN_KEYS,
   RDP_COMMUNITY_INCOME_SPLIT_KEY,
@@ -231,6 +232,63 @@ describe("a yes", () => {
   it("takes 0 for a spouse with no pay", () => {
     const run = evaluate({ ...onlyPay, ...payOnly, [SPOUSE_PAY]: pay("spouse", 0, 0) });
     expect([run.pending, run.line("1a"), run.line("25a")]).toEqual([[], 36000, 9500]);
+  });
+
+  it("leaves a line whose income no item states to a CPA, with the reason", () => {
+    const run = evaluate(payOnly);
+    expect(run.line("2b")).toContain(
+      "no item of Form 8958 line 2 (interest) says whose the $1,200",
+    );
+    expect(run.line("8")).toContain("says whose the $33,000");
+    expect(run.line("24")).toContain("$1,200");
+  });
+
+  it("keeps the filer's separate income and names the CPA for shared interest", () => {
+    const interest = (basis: "separate" | "community") => ({
+      ...payOnly,
+      [makeCommunityPropertyItemFactKey("savings")]: {
+        line: "interest",
+        description: "Savings",
+        amount: 1200,
+        basis,
+        owner: "taxpayer",
+      },
+    });
+    expect(evaluate(interest("separate")).line("2b")).toBe(1200);
+    expect(evaluate(interest("community")).line("2b")).toContain("a CPA has to finish this return");
+  });
+
+  it("leaves itemized deductions to a CPA, not the standard deduction", () => {
+    const itemized = {
+      ...onlyPay,
+      ...payOnly,
+      "state_local_tax.real_estate": 18000,
+      "decisions.scope.must_file_schedule_a": true,
+      "decisions.itemize_vs_standard": "itemized",
+    };
+    const noOthers = Object.fromEntries(evaluate(itemized).pending.map((key) => [key, 0]));
+    const reason = evaluate({ ...noOthers, ...itemized }).line("12e");
+    expect(reason).toContain("no item of Form 8958 line 12 (other items) says whose the $18,000");
+    expect(evaluate({ ...onlyPay, ...payOnly }).line("12e")).toBe(15750);
+  });
+
+  it("leaves the California tax withheld from shared pay to a CPA, not the filer's own", () => {
+    const california = {
+      ...onlyPay,
+      "identity.address.state": "CA",
+      ...w2With({ box15: "CA", box16: 72000, box17: 3000 }),
+      [RESIDENCY]: "full_year",
+      "decisions.scope.must_file_ca_540": true,
+    };
+    const withheld = (changes: Changes) =>
+      evaluate({ ...california, ...changes }).line("71_ca_income_tax_withheld", "form-540");
+    expect(withheld({ [QUESTION]: false })).toBe(3000);
+    expect(withheld(payOnly)).toContain("does not divide the California tax withheld");
+  });
+
+  it("gives way to a later no, also with the items on file", () => {
+    const run = evaluate({ ...onlyPay, ...payOnly, [QUESTION]: false });
+    expect([run.ready, run.files, run.line("1a")]).toEqual([true, false, 72000]);
   });
 
   it("changes nothing on a joint return", () => {

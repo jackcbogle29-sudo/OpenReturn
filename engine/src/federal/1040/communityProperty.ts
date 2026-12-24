@@ -22,6 +22,8 @@
  *   the schedules do not take column B yet (8958/QUESTIONS.md, "The return
  *   should take column B"). Where they agree (the couple's items balance), the
  *   line is the documents' amount, which is column B.
+ * - When the filer says that the return divides income, a line whose amount no
+ *   item states is a named gap too: half of it may be the spouse's.
  *
  * On a return without Form 8958 every line is unchanged.
  */
@@ -33,7 +35,8 @@ import type { Form8958FilingInfo } from "../8958/filingInfo.js";
 import type { GroupShare, ShareGroup } from "../8958/shares.js";
 import type { Form1040FilingInfo } from "./filingInfo.js";
 
-type Info = Form1040FilingInfo & Pick<Form8958FilingInfo, "form8958Shares">;
+type Info = Form1040FilingInfo &
+  Pick<Form8958FilingInfo, "form8958Shares" | "splitsCommunityIncome">;
 type AnyBinding = (form: FormAccessor<never>, info: never) => unknown;
 
 /* The lines that take column B from the documents' amount. */
@@ -56,11 +59,32 @@ const CHECKED: ReadonlyArray<[ShareGroup, string, readonly string[]]> = [
   ["otherItems", "line 12 (other items)", ["line.9"]],
 ];
 
+/*
+ * The lines that need an item when the filer divides income. An IRA (line 4b)
+ * needs none: it is "wholly taxable to the spouse (or RDP) whose name is on the
+ * account" (irs-pub-555-2025::sec::in-idaho-louisiana-texas-and-wisconsin-in::b11).
+ * Itemized deductions do: "If these expenses are paid from community funds,
+ * divide the deduction equally" (irs-8958-form-2025::sec::identifying-income-and-deductions::b03).
+ */
+const NEEDS_ITEM: Readonly<Record<string, ShareGroup>> = {
+  "line.2b": "interest",
+  "line.3b": "dividends",
+  "line.5b": "pension",
+  "line.6a": "socialSecurity",
+  "line.7a": "capitalGain",
+  "line.8": "scheduleOneIncome",
+  "line.12e": "otherItems",
+  "line.25b": "otherWithholding",
+};
+
 const NO_OWNER = (formLines: string) =>
   `Form 8958 ${formLines} has an item that does not say whose it is, so the filer's own documents cannot be matched with column B.`;
 
 const notCarried = (formLines: string, share: number, own: number) =>
-  `Form 8958 ${formLines} gives this return $${formatDollars(share)} (column B) and the filer's own items are $${formatDollars(own)}; the engine does not carry column B to the schedules and this line yet (federal/8958/QUESTIONS.md).`;
+  `Form 8958 ${formLines} gives this return $${formatDollars(share)} (column B) and the filer's own items are $${formatDollars(own)}; the engine does not carry column B to the schedules and this line yet, so a CPA has to finish this return.`;
+
+const notStated = (formLines: string, amount: number) =>
+  `This return divides community income with a spouse or partner, and no item of Form 8958 ${formLines} says whose the $${formatDollars(amount)} on this line is (community_property.item.*).`;
 
 type SharesInfo = Pick<Info, "mustFile" | "form8958Shares">;
 
@@ -111,6 +135,22 @@ function checked(fieldId: string, info: Info): Override {
   return undefined;
 }
 
+/*
+ * On a return whose filer divides income, a line whose amount no item states.
+ * Line 8 can hold unemployment compensation, an item of Form 8958 line 12.
+ */
+function unstated(fieldId: string, info: Info, documents: () => unknown): Override {
+  const group = NEEDS_ITEM[fieldId];
+  const shares = info.splitsCommunityIncome ? sharesOf(info) : undefined;
+  if (group === undefined || shares === undefined || shares[group]) return undefined;
+  if (fieldId === "line.8" && shares.otherItems) return undefined;
+  if (fieldId === "line.12e" && info.useItemizedDeductions !== true) return undefined;
+  const amount = documents();
+  if (typeof amount !== "number" || amount === 0) return undefined;
+  const formLines = CHECKED.find(([each]) => each === group)![1];
+  return { value: unsupported(notStated(formLines, amount)) };
+}
+
 /* The documents' amount, less the filer's own items, plus column B. */
 function adjusted(
   fieldId: string,
@@ -137,7 +177,10 @@ export function withCommunityProperty<TBindings extends object>(bindings: TBindi
       fieldId,
       (form: FormAccessor<never>, info: Info) => {
         const documents = () => (bind as AnyBinding)(form, info as never);
-        const override = adjusted(fieldId, info, documents) ?? checked(fieldId, info);
+        const override =
+          adjusted(fieldId, info, documents) ??
+          checked(fieldId, info) ??
+          unstated(fieldId, info, documents);
         return override === undefined ? documents() : override.value;
       },
     ]),

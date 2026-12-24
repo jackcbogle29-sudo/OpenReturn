@@ -38,7 +38,7 @@ The items keep their first numbers, so "doubt 3" below and in other notes still 
 
 - **16. Spouses who lived apart all year are asked too.** The special rule has four conditions (`irs-pub-555-2025::sec::community-property-laws::b04`–`b05`). The facts can hold the first two; no fact says whether earned income passed between the spouses, and dividends, interest and gains from community property stay community income (`::b06`). So the lived-apart answer alone does not settle the question, and the answer is a no when all four hold and nothing they own together had income. The IRS e-file test return of a separated filer in Nevada (`tests/scenarios/carter`) attaches no Form 8958. Own reading. Done.
 
-- **17. Pay on a yes.** Pub. 555 gives no rule for a spouse whose documents the filer cannot get. The form waits until the filer's wage items add up to the Forms W-2 (boxes 1 and 2) and at least one item is the spouse's, 0 included, because a yes with half of the couple's pay missing would halve the filer's own. Done.
+- **17. Pay on a yes.** The form waits until the filer's wage items add up to the Forms W-2 (boxes 1 and 2) and at least one item is the spouse's, 0 included, because a yes with the spouse's pay missing would halve the filer's own. A filer who cannot learn the spouse's income may ask for relief (`irs-pub-555-2025::sec::community-property-laws::b01`–`b03`), which the engine does not model. Other income that no item states makes its Form 1040 line a named gap. Done.
 
 ## Pattern change
 
@@ -61,7 +61,7 @@ The items keep their first numbers, so "doubt 3" below and in other notes still 
 
 This changes how facts reach every income line, so it waits for a person.
 
-Done in part (law audit 1040-F20, 2026-12-03): Form 1040 lines 1a and 25a take column B (the Forms W-2, less the filer's own wage items, plus column B; no schedule sits between). Every other Form 1040 line that takes Form 8958 items (2b, 3a, 3b, 4b, 5b, 6a, 6b, 7a, 8, 9, 10, 23, 25b, 26) is a named gap when column B differs from the filer's own items, and is the documents' amount when they agree. What remains: the schedules (B, C, D, E, SE, Schedule 1 and 2) and Form 8959, the EIC and the other forms that read the Forms W-2 directly still read the filer's documents in full.
+Done in part (law audit 1040-F20, 2026-12-03): Form 1040 lines 1a and 25a take column B (the Forms W-2, less the filer's own wage items, plus column B; no schedule sits between). Every other Form 1040 line that takes Form 8958 items (2b, 3a, 3b, 4b, 5b, 6a, 6b, 7a, 8, 9, 10, 23, 25b, 26) is a named gap when column B differs from the filer's own items, and is the documents' amount when they agree. On a return with a yes, itemized deductions with no line 12 item are a gap on line 12e, and California tax withheld from divided pay is a gap on Form 540 line 71, Form 540NR line 81 and Form 540 2EZ line 22: no item states the other person's. What remains: the schedules (B, C, D, E, SE, Schedule 1 and 2) and Form 8959, the EIC and the other forms that read the Forms W-2 directly still read the filer's documents in full.
 
 **Attached statements.** A line with more items than the form has rows needs a statement (doubt 9). The engine has no statement output for any form, so this would be a new output type, not a Form 8958 change.
 
