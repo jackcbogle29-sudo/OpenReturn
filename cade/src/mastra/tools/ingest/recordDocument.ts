@@ -80,7 +80,7 @@ function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string
 async function nothingToCorrect(ctx: IngestCtx, document: IngestedDocument): Promise<Error> {
   const [{ category, key }] = document.facts;
   const [kind] = key.split(".");
-  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: null });
   const onFile = [...new Set(rows.map((row) => row.key))].filter((each) =>
     each.startsWith(`${kind}.`),
   );
@@ -101,7 +101,7 @@ const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =
  */
 async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
   const [{ category, key, value }] = document.facts;
-  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: null });
   const same = rows.find((row) => sameValue(row.value, value));
   if (same === undefined) return;
   const isLatest = rows.find((row) => row.key === same.key) === same;

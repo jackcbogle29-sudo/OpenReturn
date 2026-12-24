@@ -130,7 +130,7 @@ export const recordTaxFacts = createTool({
     if (payments.length === 0) await recordFacts(scope, rows);
     else {
       const run = queue.then(async () => {
-        const recorded = await listFacts(scope, { taxYear: year, limit: 2000 });
+        const recorded = await listFacts(scope, { taxYear: year, limit: null });
         throwIfRefused(paymentConflicts(payments, recorded));
         await recordFacts(scope, rows);
       });
