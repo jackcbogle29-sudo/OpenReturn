@@ -56,22 +56,20 @@ export type CaliforniaAmounts = { passive: boolean } & (
 const SPLIT =
   "California's Schedule E adjustment, or its loss carried from 2024, is stated in one amount, and the K-1 has more than one activity on Schedule E. FTB 3801 needs the amount of each.";
 const NO_ITEM =
-  "the California Schedule K-1 has an amount for Schedule E, and the federal K-1 has none: whether it is from the business you work in or from a rental, whose losses are limited, is not known.";
+  "the California Schedule K-1 has an amount for Schedule E, and the federal K-1 has nothing in boxes 1 to 3: whether it is from the business you work in or from a rental, whose losses are limited, is not known.";
 export const LIMITS =
   "the basis or the at-risk limit holds back, or may hold back, a loss of this year or of an earlier one, and California's amounts are not the federal ones. California applies those limits to its own amounts (ca-565-sched-k1-inst-2025::sec::schedule-k-1-565::b01; ca-3801-inst-2025::sec::c-coordination-with-other-limitations::b01), and California's own basis is not asked for.";
 export const SECTION_1231 =
   "a section 1231 loss, or several section 1231 amounts, of a passive activity. FTB 3801 decides how much of the loss goes on Schedule D-1 (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07), which is not modeled for a K-1.";
 
 /* The items that go on Schedule E, each guaranteed payment once. */
-const routedToScheduleE = ({ form }: PassThroughEntity, items: PassThroughItem[]) =>
+export const onScheduleE = ({ form }: PassThroughEntity, items: PassThroughItem[]) =>
   guaranteedPaymentsOnce(
     items.filter((item) => {
       const route = routeOf(form, item.type);
-      return route !== undefined && SCHEDULE_E_ROUTES.includes(route);
+      return item.amount !== 0 && route !== undefined && SCHEDULE_E_ROUTES.includes(route);
     }),
   );
-export const onScheduleE = (entity: PassThroughEntity, items: PassThroughItem[]) =>
-  routedToScheduleE(entity, items).filter((item) => item.amount !== 0);
 
 /* Income less losses and deductions, in whole dollars. */
 export const netOf = (items: PassThroughItem[]) =>
@@ -113,18 +111,24 @@ const newItem = (entity: PassThroughEntity, type: ItemType, box: string): PassTh
   label: labelOf(type),
 });
 
+/* Boxes 1 to 3 that the K-1 prints with a 0: no item of it, but it says what the entity does. */
+const printedActivities = (entity: PassThroughEntity) =>
+  K1_ACTIVITIES.filter(({ box }) => entity.k1.boxes.some((entry) => entry.box === box)).map(
+    ({ type, box }) => newItem(entity, type, box),
+  );
+
 /*
  * The item that takes column (c). A passive activity's amount is its own, so with
  * several activities, or one beside other income, nobody can tell whose it is. A
  * publicly traded partnership is one pool however many activities it has
  * (ca-3801-inst-2025::sec::passive-activity-loss-rules-for-partners-in-ptps::b01), and
  * with nothing passive only the total counts: the first item takes it. When the federal
- * K-1 has no amount, it is the box's that prints 0, or the business's of an owner who
- * does not work in it: for that owner the entity's every activity is passive.
+ * K-1 has no amount, it is the activity's whose box prints 0, or the business's of an
+ * owner who does not work in it: for that owner the entity's every activity is passive.
  */
 function placeOf(entity: PassThroughEntity): PassThroughItem | undefined {
   const own = onScheduleE(entity, entity.items);
-  const places = own.length > 0 ? own : routedToScheduleE(entity, entity.items);
+  const places = own.length > 0 ? own : printedActivities(entity);
   if (places.length === 0) {
     return businessIsPassive(entity.holding) === false
       ? undefined
@@ -250,10 +254,12 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
 
   const gap = (reason: string): CaliforniaAmounts => ({ kind: "unsupported", passive, reason });
   if (adjustment !== 0 && place === undefined) {
-    return gap(routedToScheduleE(entity, entity.items).length > 0 ? SPLIT : NO_ITEM);
+    return gap(onScheduleE(entity, entity.items).length > 0 ? SPLIT : NO_ITEM);
   }
   if (entity.priorYearItems.length + carriedAtRiskItems(entity).length > 0) return gap(LIMITS);
-  if (!passive) return { kind: "ready", passive, view: { ...entity, items: adjusted }, differs };
+  // The recorded sale has the federal basis: the two are not compared (saleBasis.ts).
+  const own = { ...entity, items: adjusted, dispositionSaleBasis: undefined };
+  if (!passive) return { kind: "ready", passive, view: own, differs };
   const items = withCalifornia1231(entity, adjusted);
   if (items === undefined) return gap(SECTION_1231);
   const carriedLosses = californiaCarriedLosses(entity, items, californiaCarried);
@@ -263,15 +269,13 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
     return gap(LIMITS);
   }
   const view = {
-    ...entity,
+    ...own,
     items,
     holding: californiaHolding(entity, carriedLosses, lowerBasis, gainDifference),
     dispositionSaleGain:
       entity.dispositionSaleGain === undefined
         ? undefined
         : sum(entity.dispositionSaleGain, gainDifference),
-    // The recorded sale has the federal basis: the two are not compared (saleBasis.ts).
-    dispositionSaleBasis: undefined,
   };
   return { kind: "ready", passive, view, differs };
 }

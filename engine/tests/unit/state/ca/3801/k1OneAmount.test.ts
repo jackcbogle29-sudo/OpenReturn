@@ -136,7 +136,9 @@ describe("a California amount where the federal K-1 has none", () => {
     expect(agis(run)).toEqual([FEDERAL, CALIFORNIA + 2_000]);
   });
 
-  it("is a gap on line 5 for an owner who works in the business: it can be a rental's", () => {
+  it("for an owner who works in the business, is the business's when box 1 prints 0, and else a gap", () => {
+    const printed = withK1s({ Works: { boxes: box1(0), adjustment: -3_000, holding: WORKS } });
+    expect(agis(printed)).toEqual([FEDERAL, CALIFORNIA - 3_000]);
     const run = withK1s({ Works: { boxes: [], adjustment: -3_000, holding: WORKS } });
     expect(lineFiveGap(run)).toMatch(/Works Fund.*from the business you work in or from a rental/);
   });

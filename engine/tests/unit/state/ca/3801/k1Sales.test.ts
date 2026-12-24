@@ -19,6 +19,7 @@ import {
   LINE_3,
   side1,
   withK1s,
+  WORKS,
   worksheetRow,
   type K1,
   type Run,
@@ -63,6 +64,22 @@ describe.each([
     // 89,000, 200 more of income this year, 2,000 more of losses still carried.
     expect(basisQuestion(run)).toMatch(/\$89,000.*\$87,200/);
   });
+});
+
+/* Nothing of it is passive. Federal: -4,000 + 2,000. California: -5,000 + 3,000. */
+it("a business the owner worked in, sold: line 5 has California's loss, Schedule D its gain", () => {
+  const run = withK1s({
+    Sold: {
+      boxes: box1(-4_000),
+      adjustment: -1_000,
+      carried: null,
+      holding: WORKS,
+      sold: { gain: 2_000, basis: 86_000, californiaBasis: 85_000 },
+    },
+  });
+  expect(run.files("form-3801")).toBe(false);
+  expect(run.value("schedule-ca", "0.line.b5_subtractions")).toBe(1_000);
+  expect(agis(run)).toEqual([FEDERAL - 2_000, CALIFORNIA - 2_000]);
 });
 
 describe("sold whole at an overall gain", () => {
