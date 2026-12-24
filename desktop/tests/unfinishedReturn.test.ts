@@ -78,7 +78,7 @@ describe("other returns", () => {
       expect(summary.pendingFacts).toContain("estimated_tax.payment.total");
       expect(summary.notHandled).toEqual([]);
       expect(returnStatus(summary)).toBe("In progress");
-      expect(await stampedPages()).toEqual([true, true]);
+      expect(await stampedPagesOf1040()).toEqual([true, true]);
     }
   }, 30_000);
 });
