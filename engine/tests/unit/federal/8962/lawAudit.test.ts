@@ -14,6 +14,7 @@ import {
   makeBusinessFactKey,
   makeDependentFactKey,
   makeForm8949BoxDecisionKey,
+  makeInconsistentTreatmentFactKey,
   makeK1HoldingFactKey,
   makeSCorporationK1FactKey,
   makeSelfEmployedHealthPlanFactKey,
@@ -709,7 +710,40 @@ describe("8962-F34: Line 2a waits or propagates gap from pass-through tax-exempt
     expect(run.value("form-8962", f8962("24_total_ptc"))).toBeUndefined();
   });
 
+  /* A K-1 that stops for its business part still sends its tax-exempt interest, so the gap is one of the interest itself. */
   it("marks Form 8962 line 2a behindGap when Form 1040 line 2a has an unsupported K-1 gap", () => {
+    const k1Key = makeSCorporationK1FactKey("muni-scorp");
+    const run = buildReturn({
+      wages: 40_000,
+      advancePayment: 400,
+      extraFacts: [
+        extraFact("k1", k1Key, {
+          form: "1120-S",
+          entityName: "Muni S Corp",
+          entityEin: "12-3456789",
+          boxes: [{ box: "16", code: "A", amount: 10_000 }],
+        }),
+        extraFact("k1", makeK1HoldingFactKey("muni-scorp"), { owner: "taxpayer" }),
+        extraFact("k1", makeInconsistentTreatmentFactKey("muni-scorp"), {
+          k1Key,
+          k1Status: "received",
+          items: [
+            {
+              description: "Box 16, code A",
+              k1Box: { box: "16", code: "A" },
+              treatmentWrong: true,
+              explanation: "Taxable interest.",
+            },
+          ],
+        }),
+      ],
+      extraDecisions: [decision("decisions.scope.must_file_schedule_e", false)],
+    });
+    expect(run.isUnsupported("form-1040", "line.2a")).toBe(true);
+    expect(run.isBehindGap("form-8962", f8962("2a_modified_agi"))).toBe(true);
+  });
+
+  it("marks Form 8962 line 2a behindGap when the K-1's other part is the gap and line 2a is known", () => {
     const run = buildReturn({
       wages: 40_000,
       advancePayment: 400,
@@ -722,14 +756,11 @@ describe("8962-F34: Line 2a waits or propagates gap from pass-through tax-exempt
           scheduleK3: { foreignIncome: [], otherParts: true },
           boxes: [{ box: "16", code: "A", amount: 10_000 }],
         }),
-        extraFact("k1", makeK1HoldingFactKey("muni-scorp"), {
-          owner: "taxpayer",
-          materiallyParticipates: true,
-        }),
+        extraFact("k1", makeK1HoldingFactKey("muni-scorp"), { owner: "taxpayer" }),
       ],
-      extraDecisions: [decision("decisions.scope.must_file_schedule_e", false)],
     });
-    expect(run.isUnsupported("form-1040", "line.2a")).toBe(true);
+    expect(run.value("form-1040", "line.2a")).toBe(10_000);
+    expect(run.isBehindGap("form-1040", "line.11a")).toBe(true);
     expect(run.isBehindGap("form-8962", f8962("2a_modified_agi"))).toBe(true);
   });
 });
