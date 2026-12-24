@@ -22,6 +22,9 @@ const SAME_AS_FEDERAL =
 const NO_TAX_ON_REFUND =
   "ca-540-sched-ca-inst-2025::sec::line-1-taxable-refunds-credits-or-offsets-of-state-and-local-income-taxes::b01";
 
+const STAKING_ON_LINE_8Z =
+  'The engine puts every Form 1099-MISC box 3 on line 8z: 1,847 there and 215 on line 8v. "Income from forks, staking, or mining" goes on line 8v (irs-1040-inst-2025::sec::line-8v::b01), and no fact can say that a box 3 is staking. Line 9 is the same.';
+
 export const expected: FamilyExpected = {
   /*
    * Schedule 1: the state refund and the staking rewards. No Schedule A: 11,116 of
@@ -347,5 +350,9 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_540}5::b01`, work: "2,443 with no penalty" },
     ],
+  },
+  engineErrors: {
+    "schedule-1.0.line.8v": STAKING_ON_LINE_8Z,
+    "schedule-ca.1.line.b8v_federal": STAKING_ON_LINE_8Z,
   },
 };
