@@ -233,5 +233,33 @@ export function matchSales(
   );
 }
 
+/*
+ * Two readings of one statement can give its account two slugs. A sale to add
+ * that another account holds with the same figures, or held before a
+ * correction, is most likely that sale: two accounts seldom sell alike.
+ */
+export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
+  const found = sales.flatMap((sale) => {
+    const same = onReturn.find(
+      (each) =>
+        slugify(each.accountSlug) !== slugify(slug) &&
+        [each.trade, ...each.earlier].some(
+          (trade) => differences({ trade, box: sale.box }, sale) === "",
+        ),
+    );
+    if (same === undefined) return [];
+    const { description, dateSold } = sale.trade;
+    return `- "${description}" sold ${dateSold}: recorded as ${same.tradeId} of the account ${same.accountSlug}.`;
+  });
+  if (found.length === 0) return;
+  throw new Error(
+    [
+      `Nothing was recorded. Another account on the return has these sales with the same amounts; this call is for ${slug}:`,
+      ...found,
+      "If this is the same statement, leave these sales out, and send any others with that account's accountSlug. If this account made the same sales too, call again with additionalLots: true.",
+    ].join("\n"),
+  );
+}
+
 export const repeatedSalesNote = (tradeIds: string[]): string =>
   `Already recorded with the same amounts, so each still counts once: ${tradeIds.join(", ")}. If the statement lists one of these sales more than once, send all of its identical rows in one call with additionalLots: true.`;
