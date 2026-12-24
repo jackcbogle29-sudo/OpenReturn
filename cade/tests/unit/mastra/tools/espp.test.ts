@@ -97,7 +97,9 @@ describe("ingest-3922", () => {
 
   it("keeps two spouses' purchases of one plan apart by their slugs", async () => {
     await run(ingest3922, { ...FORM, employerSlug: "brightwater-pat" });
-    await run(ingest3922, { ...FORM, employerSlug: "brightwater.sam" });
+    const spouses = { ...FORM, employerSlug: "brightwater.sam" };
+    await expect(run(ingest3922, spouses)).rejects.toThrow(/already recorded.*anotherForm: true/);
+    await run(ingest3922, { ...spouses, anotherForm: true });
     expect(getEsppPurchases(store as never).map((each) => each.employerSlug)).toEqual([
       "brightwater-pat",
       "brightwater-sam",

@@ -119,7 +119,7 @@ export const ingest3922 = createTool({
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, employer, employerSlug, corrects, sourceNote, ...boxes } = input;
+    const { year, employer, employerSlug, corrects, anotherForm, sourceNote, ...boxes } = input;
     refuseImpossiblePrice(boxes);
     const value: EsppPurchaseFactValue = {
       employerName: employer.name,
@@ -136,6 +136,7 @@ export const ingest3922 = createTool({
         ifAnother:
           "the other spouse's needs an employerSlug of its own, and one purchase moved in two parts needs one call with box 6 of both added and corrects: true",
         corrects,
+        anotherForm,
       },
     );
     return {

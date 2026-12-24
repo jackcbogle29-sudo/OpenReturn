@@ -101,8 +101,8 @@ export function form1099SFact(input: Form1099SInput): { key: string; value: Form
 
 /*
  * The key of the recorded form that this one corrects; undefined when it
- * corrects none. A copy that was first read as one more form can still be named
- * as the correction of the first.
+ * corrects none, or is the first Form 1099-S on file. A copy that was first read
+ * as one more form can still be named as the correction of the first.
  */
 function correctedForm(
   { corrects, factKey, box2 }: Form1099SInput,
@@ -115,13 +115,16 @@ function correctedForm(
       "factKey names the recorded form that this one corrects: pass corrects: true too.",
     );
   }
+  const onFile = getForm1099SFacts(facts);
   const first = factKey ?? key;
-  if (!isForm1099SFactKey(first) || !facts.some((fact) => fact.key === first)) {
+  const isRecorded = facts.some((fact) => fact.key === first);
+  if (factKey === undefined && !isRecorded && onFile.size === 0) return undefined;
+  if (!isForm1099SFactKey(first) || !isRecorded) {
     refuse(
       `No Form 1099-S is recorded as ${first}: pass the factKey that ingest-1099-s returned for the form that this one corrects, or leave out corrects when it was never recorded.`,
     );
   }
-  const other = first === key ? undefined : getForm1099SFacts(facts).get(key);
+  const other = first === key ? undefined : onFile.get(key);
   if (other !== undefined && other.box2 !== box2) {
     refuse(
       `${key} holds another form with this filer, closing date and address, and gross proceeds of ${other.box2}: it is not a copy of ${first}. Pass a formId when this is the form of another property.`,
@@ -171,7 +174,7 @@ export const ingest1099S = createTool({
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, sourceNote, corrects } = input;
+    const { year, sourceNote, corrects, anotherForm } = input;
     const onFile = async () => newestFacts(await listFacts(scope, { taxYear: year, limit: null }));
     const facts = await onFile();
     const { key, value } = form1099SFact(input);
@@ -190,6 +193,7 @@ export const ingest1099S = createTool({
         ifAnother:
           'pass transferor "spouse" for the other spouse\'s form, or a formId for the form of another property',
         corrects,
+        anotherForm,
         alongside: async () => {
           const sales = salesOn(first, await onFile());
           salesTakenBack = saleIdsOf(sales);

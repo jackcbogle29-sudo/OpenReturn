@@ -128,6 +128,7 @@ export const ingestCleanVehicleReport = createTool({
       facts: [{ category: "other", key, value }],
       ifAnother: "call again with a new vehicleSlug",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: key, note };
   },

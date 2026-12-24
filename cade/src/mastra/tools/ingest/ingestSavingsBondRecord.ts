@@ -142,6 +142,7 @@ export const ingestSavingsBondRecord = createTool({
       facts,
       ifAnother: "call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKeys: facts.map((fact) => fact.key), note };
   },

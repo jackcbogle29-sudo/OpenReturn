@@ -150,6 +150,7 @@ export const ingestW2 = createTool({
       facts: [{ category: "wages", key: factKey, value: w2 }],
       ifAnother: "set owner if it was left out, or call again with a new employerSlug",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
       alongside: () => identityFactsOf(w2),
     });
     return { factsWritten, employerSlug, factKey, note };

@@ -120,6 +120,7 @@ export const ingest1099R = createTool({
       facts: [{ category: "retirement", key: factKey, value }],
       ifAnother: "set owner if it was left out, or call again with a new distributionId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, payerSlug, distributionId, note };
   },

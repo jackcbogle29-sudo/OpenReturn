@@ -155,6 +155,7 @@ export const ingest1098C = createTool({
       facts: [{ category: "charitable", key: factKey, value: result.gift }],
       ifAnother: "call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { recorded: true, factKey, note };
   },

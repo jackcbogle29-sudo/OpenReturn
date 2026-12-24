@@ -56,7 +56,7 @@ export const ingest1095A = createTool({
   outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, sourceNote, corrects, ...value } = input;
+    const { year, sourceNote, corrects, anotherForm, ...value } = input;
     if (value.months.length !== MARKETPLACE_MONTHS) {
       throw new Error(
         `Part III has ${MARKETPLACE_MONTHS} months; got ${value.months.length} rows.`,
@@ -79,6 +79,7 @@ export const ingest1095A = createTool({
         ],
         ifAnother: "check line 2: each policy has its own number",
         corrects,
+        anotherForm,
       },
     );
     return { factKey, note };

@@ -96,6 +96,7 @@ export const ingest1099Ltc = createTool({
       facts: [{ category: "medical", key, value }],
       ifAnother: "call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey: key, note };
   },

@@ -64,6 +64,7 @@ export const ingest3921 = createTool({
       facts: [{ category: "other", key: factKey, value }],
       ifAnother: "call again with a new employerSlug",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, note };
   },

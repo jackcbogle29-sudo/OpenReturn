@@ -113,6 +113,8 @@ describe("ingest-1099-oid", () => {
     expect(store.get(key("00077ald1"))?.value).toMatchObject({ box1: 1260 });
     // A second lot, sent as the message says.
     expect((await ingest(NOTE, lot)).factKeys).toEqual([key("00077ald1"), key("00077ald1-2")]);
+    // Two lots with the same numbers: the call names both, so they are two.
+    expect((await ingest(NOTE, lot, NOTE)).factKeys).toHaveLength(3);
     // That lot alone, beside a bond not on file: only the lot is to leave out.
     await expect(ingest(lot, { description: "Zero 2030", box1: 90 })).rejects.toThrow(
       /form for \S+00077ald1 is already recorded under \S+00077ald1-2\..*send the others/,
@@ -326,7 +328,9 @@ describe("a child's 1099-OID", () => {
     keep(factOf(OID_AS_PRINTED_KEY, true));
     await ingest(NOTE);
     keep(factOf(OID_AS_PRINTED_KEY, true));
-    await ingestChild(NOTE);
+    // The user's own form, read as the child's too: only the user can say that there are two.
+    await expect(ingestChild(NOTE)).rejects.toThrow(/already recorded under account.granite/);
+    await run(ingest1099Oid, { dependentSlug: JUNE, bonds: [NOTE], anotherForm: true });
     const { otherBonds, askAgain } = await ingestChild(TIPS);
     expect(otherBonds).toMatchObject([{ description: NOTE.description, oid: 1260 }]);
     expect(askAgain).toBeUndefined();
@@ -336,12 +340,9 @@ describe("a child's 1099-OID", () => {
 
   it("names the child's same bond under another account's slug, and not the user's", async () => {
     await ingest(NOTE);
-    expect((await ingestChild(NOTE)).otherBonds).toEqual([]);
-    const { otherBonds } = await run(ingest1099Oid, {
-      dependentSlug: JUNE,
-      accountSlug: "ugma",
-      bonds: [NOTE],
-    });
+    const child = { dependentSlug: JUNE, bonds: [NOTE], anotherForm: true };
+    expect((await run(ingest1099Oid, child)).otherBonds).toEqual([]);
+    const { otherBonds } = await run(ingest1099Oid, { ...child, accountSlug: "ugma" });
     expect(otherBonds.map((bond) => bond.factKey)).toEqual([
       "dependent.june-arlo.form_1099_oid.granite--00077ald1",
     ]);

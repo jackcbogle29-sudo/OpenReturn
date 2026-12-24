@@ -73,6 +73,7 @@ export const ingest1098E = createTool({
       facts: [{ category: "education", key: factKey, value }],
       ifAnother: "set owner when it is the spouse's, or call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, note };
   },

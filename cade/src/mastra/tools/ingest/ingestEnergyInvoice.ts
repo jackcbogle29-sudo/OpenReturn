@@ -104,6 +104,7 @@ export const ingestEnergyInvoice = createTool({
       facts: [{ category: "home_energy", key: factKey, value }],
       ifAnother: "call again with a new formId",
       corrects: input.corrects,
+      anotherForm: input.anotherForm,
     });
     return { factKey, note };
   },

@@ -231,7 +231,7 @@ export const ingest1099Oid = createTool({
     ...noteField,
   }),
   execute: async (input, context) => {
-    const { dependentSlug, corrects } = input;
+    const { dependentSlug, corrects, anotherForm } = input;
     refuseBadRows(input.bonds, Boolean(dependentSlug));
     const { ctx, slug } = await statementContext(input, context, "1099-OID");
     const keyStart = dependentSlug
@@ -256,6 +256,7 @@ export const ingest1099Oid = createTool({
       ifAnother:
         "send every lot of that bond in one call, the recorded one first, or, for another account, call again with an accountSlug of its own",
       corrects,
+      anotherForm,
     };
     const { factKeys, ...recorded } = dependentSlug
       ? await recordChildBonds(ctx, dependentSlug, { ...document, forms })

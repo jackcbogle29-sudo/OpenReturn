@@ -132,11 +132,11 @@ describe("ingest-1099-s with a form on file", () => {
   const written = (from = 1) => store.slice(from).map(({ key, value }) => ({ key, value }));
   beforeEach(() => onFile(first));
 
-  it("writes nothing for the same amounts, and names the way for a couple's other form", async () => {
+  it("counts the same form once, and names the way for a couple's other form", async () => {
     const again = await ingest(LAKESHORE);
     expect(again).toMatchObject({ factKey: KEY, saleId: saleIdOfForm(KEY), salesTakenBack: [] });
     expect(again.note).toMatch(/^Already recorded.*transferor "spouse"/);
-    expect(written()).toEqual([]);
+    expect(written()).toEqual([{ key: KEY, value: first.value }]);
   });
 
   it("never takes the place of a form in silence", async () => {
@@ -150,7 +150,9 @@ describe("ingest-1099-s with a form on file", () => {
   it("records the other spouse's form and the form of another property on their own keys", async () => {
     for (const more of [{ transferor: "spouse" as const }, { formId: "Escrow 77-B" }]) {
       onFile(first);
-      const { factKey } = await ingest({ ...LAKESHORE, ...more });
+      const form = { ...LAKESHORE, ...more };
+      await expect(ingest(form)).rejects.toThrow(/already recorded under .*anotherForm: true/);
+      const { factKey } = await ingest({ ...form, anotherForm: true });
       expect(factKey).not.toBe(KEY);
       expect(written().map((each) => each.key)).toEqual([factKey]);
     }
@@ -170,11 +172,15 @@ describe("ingest-1099-s with a form on file", () => {
     // The copy was already recorded as one more form.
     onFile(first, recorded(address));
     await ingest(address);
-    expect(written(2)).toEqual([moved]);
+    expect(written(2)).toMatchObject([{ key: NEW_KEY }, moved]);
     onFile(first, recorded(address));
     await expect(ingest({ ...address, box2: 1 })).rejects.toThrow(/holds another form/);
 
+    // With none on file the corrected form is the first one; else the refusal says what to pass.
     onFile();
+    await ingest(amount);
+    expect(written(0)).toMatchObject([{ key: KEY, value: { box2: 600_000 } }]);
+    onFile(recorded({ ...LAKESHORE, box3: "Lot 4" }));
     await expect(ingest(amount)).rejects.toThrow(/No Form 1099-S is recorded/);
   });
 
