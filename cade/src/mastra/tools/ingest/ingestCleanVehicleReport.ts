@@ -1,5 +1,9 @@
 import { createTool } from "@mastra/core/tools";
-import { makeCleanVehicleFactKey, type CleanVehicleFactValue } from "@openreturn/engine/facts";
+import {
+  isCleanVehicleFactKey,
+  makeCleanVehicleFactKey,
+  type CleanVehicleFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
@@ -123,13 +127,12 @@ export const ingestCleanVehicleReport = createTool({
       sourceNote: input.sourceNote,
     };
     const { key, value } = cleanVehicleFactOf(input);
-    const { note } = await recordDocument(ctx, {
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Clean vehicle report for the ${input.make} ${input.model}`,
       facts: [{ category: "other", key, value }],
-      ifAnother: "call again with a new vehicleSlug",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf: makeCleanVehicleFactKey,
+      isForm: isCleanVehicleFactKey,
     });
-    return { factKey: key, note };
+    return { factKey, note };
   },
 });

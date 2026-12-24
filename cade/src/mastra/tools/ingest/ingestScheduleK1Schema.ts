@@ -222,7 +222,7 @@ export const ingestScheduleK1Input = z.object({
     .string()
     .optional()
     .describe(
-      "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the same id to correct this K-1 (with corrects: true) and to record-k1-holding.",
+      "A short stable id for the entity, such as 'kore-springs-stables'. Defaults to the slugified name. Pass the returned id to record-k1-holding.",
     ),
   entityName: z.string().describe("Part I: the entity's name as printed"),
   entityEin: z.string().describe("Part I item A: the entity's EIN"),

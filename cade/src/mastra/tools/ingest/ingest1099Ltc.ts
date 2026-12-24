@@ -1,5 +1,9 @@
 import { createTool } from "@mastra/core/tools";
-import { makeLtcBenefitsFactKey, type LtcBenefitsFactValue } from "@openreturn/engine/facts";
+import {
+  isLtcBenefitsFactKey,
+  makeLtcBenefitsFactKey,
+  type LtcBenefitsFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
@@ -91,13 +95,12 @@ export const ingest1099Ltc = createTool({
       sourceNote: input.sourceNote,
     };
     const { key, value } = form1099LtcFact(input);
-    const { note } = await recordDocument(ctx, {
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1099-LTC from ${input.payer.name}`,
       facts: [{ category: "medical", key, value }],
-      ifAnother: "call again with a new formId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      keyOf: (formId) => form1099LtcFact({ ...input, formId }).key,
+      isForm: isLtcBenefitsFactKey,
     });
-    return { factKey: key, note };
+    return { factKey, note };
   },
 });

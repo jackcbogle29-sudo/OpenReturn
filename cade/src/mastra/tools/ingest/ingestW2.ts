@@ -1,17 +1,16 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { SPOUSE_KEYS, makeW2FactKey, type W2FactValue } from "@openreturn/engine/facts";
+import {
+  isW2FactKey,
+  makeW2FactKey,
+  SPOUSE_KEYS,
+  type W2FactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { AddressSchema, slugify, type FactInput, type IngestCtx } from "./ingestShared";
-import {
-  correctsField,
-  defaultIdOf,
-  noteField,
-  recordDocument,
-  recordedIdFor,
-} from "./recordDocument";
+import { correctsField, idIn, noteField, recordDocument, recordedIdFor } from "./recordDocument";
 
 function toW2FactValue(input: {
   owner?: W2FactValue["owner"];
@@ -94,7 +93,7 @@ export const ingestW2 = createTool({
       .string()
       .optional()
       .describe(
-        "Stable slug for this employer in the fact key. Defaults to slugified employer name, with 'spouse-' first for the spouse's W-2; falls back to ein-based slug if name doesn't slugify cleanly.",
+        "Stable slug for this employer in the fact key. Defaults to slugified employer name; falls back to ein-based slug if name doesn't slugify cleanly.",
       ),
     box1: z.number().describe("Wages, tips, other compensation"),
     box2: z.number().describe("Federal income tax withheld"),
@@ -142,18 +141,15 @@ export const ingestW2 = createTool({
     const ctx: IngestCtx = { scope, userId, filingId, year, sourceNote };
     const w2 = toW2FactValue(input);
     const employerId = slugify(employer.name) || `ein-${employer.ein.replace(/-/g, "")}`;
-    const defaultSlug = await defaultIdOf(ctx, w2, employerId, makeW2FactKey);
-    const employerSlug = await recordedIdFor(ctx, makeW2FactKey, input.employerSlug, defaultSlug);
-    const factKey = makeW2FactKey(employerSlug);
-    const { note, factsWritten } = await recordDocument(ctx, {
+    const givenId = await recordedIdFor(ctx, makeW2FactKey, input.employerSlug, employerId);
+    const { factKey, note, factsWritten } = await recordDocument(ctx, input, {
       name: `W-2 from ${employer.name}`,
-      facts: [{ category: "wages", key: factKey, value: w2 }],
-      ifAnother: "set owner if it was left out, or call again with a new employerSlug",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "wages", key: makeW2FactKey(givenId), value: w2 }],
+      keyOf: makeW2FactKey,
+      isForm: isW2FactKey,
       alongside: () => identityFactsOf(w2),
     });
-    return { factsWritten, employerSlug, factKey, note };
+    return { factsWritten, employerSlug: idIn(factKey, makeW2FactKey), factKey, note };
   },
 });
 

@@ -97,12 +97,10 @@ export const ingestMortgageCreditCertificate = createTool({
       sourceNote: `${input.sourceNote} (Mortgage Credit Certificate from ${input.certificate.issuerName})`,
     };
     const { key, value } = mortgageCreditCertificateFact(input);
-    const { note } = await recordDocument(ctx, {
+    const { note } = await recordDocument(ctx, input, {
       name: `Mortgage Credit Certificate from ${input.certificate.issuerName}`,
       facts: [{ category: "mortgage", key, value }],
-      ifAnother: "do not record it: tell the user that a second certificate is not supported yet",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      onlyOne: "The return holds one certificate: a second one is not supported yet.",
     });
     return { factKey: key, note };
   },

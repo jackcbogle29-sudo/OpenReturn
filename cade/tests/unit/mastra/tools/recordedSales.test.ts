@@ -21,6 +21,7 @@ const trade = (value: Partial<TradeFactValue> = {}): TradeFactValue => {
   return { ...sale, tradeId: baseTradeId(sale) };
 };
 const sale = (value?: Partial<TradeFactValue>, correctsTradeId?: string): Sale => ({
+  input: {},
   trade: trade(value),
   box: "partII.boxD",
   correctsTradeId,
@@ -55,7 +56,7 @@ describe("baseTradeId", () => {
 
 describe("matchSales", () => {
   const ids = (sales: Sale[], before: RecordedSale[], additionalLots = false) =>
-    matchSales(sales, before, additionalLots).map((match) => match?.tradeId);
+    matchSales(sales, before, additionalLots, "example-broker").map((match) => match?.tradeId);
 
   it("pairs each row with one recorded sale", () => {
     const lots = [recorded(BASE), recorded(`${BASE}-2`, { proceeds: 3100 })];
@@ -77,7 +78,7 @@ describe("matchSales", () => {
       sale({ symbol: "OTHR", proceeds: 1 }),
       sale({ symbol: "" }),
     ];
-    const refusal = () => matchSales(call, lots, false);
+    const refusal = () => matchSales(call, lots, false, "example-broker");
     expect(refusal).toThrow(`recorded as ${BASE}, one of 2 such sales (the same amounts).`);
     expect(refusal).toThrow("(costBasis 1000 recorded, blank in this call).");
     expect(refusal).toThrow("(security acme recorded, acme-inc in this call).");

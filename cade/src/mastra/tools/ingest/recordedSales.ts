@@ -18,10 +18,12 @@ import {
 import { listDecisions } from "../../db/aiDecisions";
 import type { Scope } from "../../db/appDb";
 import { listFacts } from "../../db/taxFacts";
-import { slugify } from "./ingestShared";
+import { dayOf, IngestQuestion, slugify } from "./ingestShared";
 
 /* A sale of the call. Its trade holds the base id until it gets one no other sale has. */
 export interface Sale {
+  /* Its row in the call. */
+  input: object;
   trade: TradeFactValue;
   box: Form8949Box;
   /* The id of the recorded sale it replaces. */
@@ -37,14 +39,6 @@ export interface SaleOnReturn extends TradeFact {
 export interface RecordedSale extends SaleOnReturn {
   box: unknown;
 }
-
-/* "06/02/25" and "6/2/2025" are one day: two readings of a statement give one id. */
-const dayOf = (date = ""): string => {
-  const match = /^(\d{1,2})\/(\d{1,2})\/(?:20)?(\d{2})$/.exec(date.trim());
-  if (!match) return slugify(date);
-  const [, month, day, year] = match;
-  return `20${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-};
 
 const securityOf = (trade: Partial<TradeFactValue>): string =>
   slugify(trade.symbol || trade.cusip || trade.description || "");
@@ -179,7 +173,7 @@ function correctedSales(sales: Sale[], recorded: RecordedSale[]): Map<string, Re
   );
 }
 
-const WHERE_IDS_ARE =
+export const WHERE_IDS_ARE =
   'An earlier call returned it in tradeIds. list-ai-decisions, decisionKey decisions.scope.has_reportable_sales, shows it too: it is what follows ".trades." in each of supportingFactKeys.';
 
 const HOW_TO_CALL_AGAIN = `Read the statement again, then call again. For each sale above:
@@ -188,6 +182,59 @@ const HOW_TO_CALL_AGAIN = `Read the statement again, then call again. For each s
 - It is another sale, which the statement lists besides the recorded one: pass additionalLots: true. When the rows have the same amounts (but for an adjustment or tax withheld), or the recorded one was replaced since, send all of them in that call, the recorded one too.
 - It is a sale in another account of the same broker: send that account's sales with an accountSlug of its own.
 Any other sale of this call counts as new. If it is a recorded sale whose security, sale date or quantity was wrong, add correctsTradeId with that sale's id to it.`;
+
+/* The names of the sales a question is about, for a person: a statement can hold hundreds. */
+function namesOf(sales: Sale[]): string {
+  const names = [...new Set(sales.map(({ trade }) => trade.description))];
+  return names.length > 3 ? `${names.slice(0, 3).join(", ")} and others` : names.join(", ");
+}
+
+/* A sale of the call that looks like a recorded one, and the one that it can correct. */
+interface AlikeSale {
+  sale: Sale;
+  line: string;
+  corrects?: RecordedSale;
+}
+
+function questionAbout(
+  sales: Sale[],
+  alike: AlikeSale[],
+  additionalLots: boolean,
+  slug: string,
+): IngestQuestion {
+  const corrected = new Map(alike.map(({ sale, corrects }) => [sale, corrects?.tradeId]));
+  const trades = sales.map((sale) => ({
+    ...sale.input,
+    correctsTradeId: corrected.get(sale) ?? sale.correctsTradeId,
+  }));
+  /* Else the call holds recorded sales as they are, next to new ones. */
+  const canCorrect = alike.some(({ corrects }) => corrects);
+  const lots = { additionalLots: true };
+  return new IngestQuestion(
+    [
+      "Nothing was recorded. The return already has:",
+      ...alike.map(({ line }) => line),
+      HOW_TO_CALL_AGAIN,
+    ].join("\n"),
+    `The return already has sales like ${alike.length} of these ${sales.length} (${namesOf(alike.map(({ sale }) => sale))}).`,
+    [
+      ...(canCorrect
+        ? [{ label: "This statement corrects them", input: { ...lots, trades } }]
+        : []),
+      ...(additionalLots
+        ? []
+        : [
+            {
+              label: canCorrect
+                ? "They are other sales in that account"
+                : "Add only the other sales",
+              input: lots,
+            },
+          ]),
+      { label: "It is another account", input: { ...lots, accountSlug: `${slug}-2` } },
+    ],
+  );
+}
 
 /*
  * The recorded sale that each sale of the call is or corrects, or undefined for
@@ -202,6 +249,7 @@ export function matchSales(
   sales: Sale[],
   recorded: RecordedSale[],
   additionalLots: boolean,
+  slug: string,
 ): (RecordedSale | undefined)[] {
   const corrected = correctedSales(sales, recorded);
   const others = recorded.filter((each) => corrected.get(each.tradeId) !== each);
@@ -213,6 +261,7 @@ export function matchSales(
   });
   if (!matches.includes(undefined)) return matches;
 
+  const correctable = [...left];
   const alike = sales.flatMap((sale, i) => {
     if (sale.correctsTradeId !== undefined) return [];
     const unmatched = matches[i] ? [] : left;
@@ -225,12 +274,13 @@ export function matchSales(
     const { description, dateSold } = sale.trade;
     const more = lots.length > 1 ? `, one of ${lots.length} such sales` : "";
     const since = replaced ? ", replaced since" : "";
-    return `- "${description}" sold ${dateSold}: recorded as ${first.tradeId}${more}${since} (${differences(first, sale) || "the same amounts"}).`;
+    const line = `- "${description}" sold ${dateSold}: recorded as ${first.tradeId}${more}${since} (${differences(first, sale) || "the same amounts"}).`;
+    const index = matches[i] ? -1 : correctable.findIndex((each) => isAlike(each, sale));
+    const [corrects] = index < 0 ? [] : correctable.splice(index, 1);
+    return { sale, line, corrects };
   });
   if (alike.length === 0) return matches;
-  throw new Error(
-    ["Nothing was recorded. The return already has:", ...alike, HOW_TO_CALL_AGAIN].join("\n"),
-  );
+  throw questionAbout(sales, alike, additionalLots, slug);
 }
 
 /*
@@ -246,15 +296,21 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
     const { description, dateSold } = sale.trade;
     const { tradeId, accountSlug, trade } = same;
     const differs = differences({ trade, box: sale.box }, sale) || "the same amounts";
-    return `- "${description}" sold ${dateSold}: recorded as ${tradeId} of the account ${accountSlug} (${differs}).`;
+    const line = `- "${description}" sold ${dateSold}: recorded as ${tradeId} of the account ${accountSlug} (${differs}).`;
+    return { sale, accountSlug, line };
   });
   if (found.length === 0) return;
-  throw new Error(
+  throw new IngestQuestion(
     [
       `Nothing was recorded. This call is for the account ${slug}, and another account on the return has sales like these:`,
-      ...found,
+      ...found.map(({ line }) => line),
       "If this is the same statement, use that account's accountSlug: leave out the sales that are recorded and right, and give a corrected one its correctsTradeId. If this account made these sales too, call again with additionalLots: true.",
     ].join("\n"),
+    `Another account on the return has sales like ${found.length} of these ${sales.length} (${namesOf(found.map(({ sale }) => sale))}).`,
+    [
+      { label: "It is the same account", input: { accountSlug: found[0].accountSlug } },
+      { label: "It is another account", input: { additionalLots: true } },
+    ],
   );
 }
 

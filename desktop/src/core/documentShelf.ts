@@ -394,6 +394,18 @@ export class DocumentShelf {
     );
   }
 
+  /** Takes a reading back out of a return: it is about to be recorded there another way. */
+  async withdraw(reading: ShelfReading, filingId: string): Promise<void> {
+    const from = `reading_id = ? AND filing_id = ?`;
+    for (const statement of [
+      `DELETE FROM tax_facts WHERE id IN (SELECT fact_id FROM shelf_fact_sources WHERE ${from})`,
+      `DELETE FROM shelf_fact_sources WHERE ${from}`,
+      `DELETE FROM shelf_uses WHERE ${from}`,
+    ]) {
+      await this.kernel.db.execute(statement, [reading.id, filingId]);
+    }
+  }
+
   /** Takes the file off the shelf. Facts a return already took from it stay in that return. */
   /** Removes a document: its file, its readings, and the facts they recorded in a return. */
   async remove(document: ShelfDocument): Promise<void> {

@@ -1,5 +1,9 @@
 import { createTool } from "@mastra/core/tools";
-import { makeIsoExerciseFactKey, type IsoExerciseFactValue } from "@openreturn/engine/facts";
+import {
+  isIsoExerciseFactKey,
+  makeIsoExerciseFactKey,
+  type IsoExerciseFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
@@ -58,13 +62,12 @@ export const ingest3921 = createTool({
     };
     /* No idFor: the engine reads this key with a dot in the slug too. */
     const slug = input.employerSlug || slugify(input.employer.name) || "employer";
-    const factKey = makeIsoExerciseFactKey(slug, keyDateOf(input.box2));
-    const { note } = await recordDocument(ctx, {
+    const keyOf = (id: string) => makeIsoExerciseFactKey(id, keyDateOf(input.box2));
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 3921 from ${input.employer.name}`,
-      facts: [{ category: "other", key: factKey, value }],
-      ifAnother: "call again with a new employerSlug",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "other", key: keyOf(slug), value }],
+      keyOf,
+      isForm: isIsoExerciseFactKey,
     });
     return { factKey, note };
   },

@@ -12,7 +12,7 @@ import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFact
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { factRow, type FactInput, type IngestCtx } from "../ingest/ingestShared";
-import { NEW_ACCOUNT_SLUG, recordDocument } from "../ingest/recordDocument";
+import { idIn, recordDocument, type FormInput } from "../ingest/recordDocument";
 
 /*
  * A child's Form 1099-INT or 1099-DIV (Form 8814, FTB 3803). The engine reads
@@ -176,44 +176,59 @@ async function requireDependent(ctx: IngestCtx, dependentSlug: string): Promise<
   );
 }
 
-type ChildFormInput = { dependentSlug: string; payerSlug: string } & ChildFormValue;
-
-const formKeyOf = (input: ChildFormInput) =>
-  childFormFactKey(input.dependentSlug, input.form, input.payerSlug);
-
 /* The child's fact added up again, with this form in place of what its key held. */
-async function childIncomeFact(ctx: IngestCtx, input: ChildFormInput): Promise<FactInput> {
-  const { rows, previous } = await childRows(ctx, input.dependentSlug);
+async function childIncomeFact(
+  ctx: IngestCtx,
+  dependentSlug: string,
+  form: ChildForm,
+  { key, value }: FactInput,
+): Promise<FactInput> {
+  const { rows, previous } = await childRows(ctx, dependentSlug);
   const forms = rows
-    .filter((row) => row.key !== formKeyOf(input))
+    .filter((row) => row.key !== key)
     .flatMap((row) => {
-      const form = childFormOf(input.dependentSlug, row.key);
-      return form ? [{ form, value: row.value as ChildFormValue["value"] }] : [];
+      const each = childFormOf(dependentSlug, row.key);
+      return each ? [{ form: each, value: row.value as ChildFormValue["value"] }] : [];
     });
   return {
     category: CATEGORY,
-    key: makeChildInvestmentIncomeFactKey(input.dependentSlug),
-    value: childIncomeOf(previous, [...forms, { form: input.form, value: input.value }]),
+    key: makeChildInvestmentIncomeFactKey(dependentSlug),
+    value: childIncomeOf(previous, [...forms, { form, value: value as ChildFormValue["value"] }]),
   };
 }
 
 /* Records the form as printed and the child's fact added up again, in one transaction. */
 export async function recordChildForm(
   ctx: IngestCtx,
-  input: ChildFormInput & { corrects?: boolean; anotherForm?: boolean },
-): Promise<{ factKey: string; boxesNotOnChildFact: string[]; note?: string }> {
-  await requireDependent(ctx, input.dependentSlug);
-  const { note } = await recordDocument(ctx, {
-    name: `The child's Form ${input.form} from ${input.value.payerName}`,
-    facts: [{ category: CATEGORY, key: formKeyOf(input), value: input.value }],
-    ifAnother: NEW_ACCOUNT_SLUG,
-    corrects: input.corrects,
-    anotherForm: input.anotherForm,
-    alongside: async () => [await childIncomeFact(ctx, input)],
+  input: FormInput,
+  {
+    dependentSlug,
+    payerSlug,
+    form,
+    value,
+  }: ChildFormValue & {
+    dependentSlug: string;
+    payerSlug: string;
+  },
+): Promise<{
+  accountSlug: string;
+  factKey: string;
+  boxesNotOnChildFact: string[];
+  note?: string;
+}> {
+  await requireDependent(ctx, dependentSlug);
+  const keyOf = (slug: string) => childFormFactKey(dependentSlug, form, slug);
+  const { factKey, note } = await recordDocument(ctx, input, {
+    name: `The child's Form ${form} from ${value.payerName}`,
+    facts: [{ category: CATEGORY, key: keyOf(payerSlug), value }],
+    keyOf,
+    isForm: (key) => childFormOf(dependentSlug, key) === form,
+    alongside: async (recorded) => [await childIncomeFact(ctx, dependentSlug, form, recorded)],
   });
   return {
-    factKey: makeChildInvestmentIncomeFactKey(input.dependentSlug),
-    boxesNotOnChildFact: boxesNotOnChildFact(input.form, input.value),
+    accountSlug: idIn(factKey, keyOf),
+    factKey: makeChildInvestmentIncomeFactKey(dependentSlug),
+    boxesNotOnChildFact: boxesNotOnChildFact(form, value),
     note,
   };
 }

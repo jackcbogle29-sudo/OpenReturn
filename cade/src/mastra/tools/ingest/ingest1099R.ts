@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isRetirementDistributionFactKey,
   makeRetirementDistributionFactKey,
   type RetirementDistributionFactValue,
 } from "@openreturn/engine/facts";
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
-import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
+import { correctsField, noteField, otherSpouse, recordDocument } from "./recordDocument";
 
 const BoxesSchema = z.object({
   box1: z.number().describe("Gross distribution"),
@@ -54,13 +55,16 @@ interface DistributionIdInput {
 
 /*
  * The box 7 code, then the account number, else box 1 in cents. A spouse's form
- * starts with "spouse" (defaultIdOf), as Form 1099-SA does (distributionIdOf),
- * so the two spouses' matching forms from one payer keep two facts on a joint
- * return.
+ * starts with "spouse", as Form 1099-SA does (distributionIdOf), so the two
+ * spouses' matching forms from one payer keep two facts on a joint return.
  */
-function defaultDistributionId(input: DistributionIdInput): string {
+function defaultDistributionId(
+  input: DistributionIdInput,
+  owner: "taxpayer" | "spouse" | undefined,
+): string {
+  const ownerPart = owner === "spouse" ? "spouse-" : "";
   const suffix = input.accountNumber ?? String(Math.round(input.boxes.box1 * 100));
-  return slugify(`code-${input.boxes.box7}-${suffix}`);
+  return slugify(`${ownerPart}code-${input.boxes.box7}-${suffix}`);
 }
 
 export const ingest1099R = createTool({
@@ -81,7 +85,7 @@ export const ingest1099R = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'. Pass the returned distributionId, with corrects: true, to correct the form.",
+        "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'.",
       ),
     boxes: BoxesSchema,
     ...correctsField,
@@ -112,16 +116,16 @@ export const ingest1099R = createTool({
       ...input.boxes,
     };
     const keyOf = (id: string) => makeRetirementDistributionFactKey(payerSlug, id);
-    const defaultId = await defaultIdOf(ctx, value, defaultDistributionId(input), keyOf);
-    const distributionId = idFor(input.distributionId, defaultId);
-    const factKey = keyOf(distributionId);
-    const { note } = await recordDocument(ctx, {
+    const givenKey = keyOf(idFor(input.distributionId, defaultDistributionId(input, input.owner)));
+    const { factKey, note } = await recordDocument(ctx, input, {
       name: `Form 1099-R from ${input.payer.name}`,
-      facts: [{ category: "retirement", key: factKey, value }],
-      ifAnother: "set owner if it was left out, or call again with a new distributionId",
-      corrects: input.corrects,
-      anotherForm: input.anotherForm,
+      facts: [{ category: "retirement", key: givenKey, value }],
+      keyOf,
+      isForm: isRetirementDistributionFactKey,
+      otherSpousesKey: keyOf(defaultDistributionId(input, otherSpouse(input.owner))),
     });
-    return { factKey, payerSlug, distributionId, note };
+    /* The key that holds the form can spell the payer another way. */
+    const [, recordedPayer, , distributionId] = factKey.split(".");
+    return { factKey, payerSlug: recordedPayer, distributionId, note };
   },
 });
