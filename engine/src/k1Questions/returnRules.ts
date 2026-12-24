@@ -34,6 +34,7 @@ import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import {
   amountsOf,
+  entityWord,
   has,
   holdingKeyOf,
   isShareholder,
@@ -41,6 +42,7 @@ import {
   itemsOfType,
   itemsOnRoute,
   listed,
+  ofHolding,
   type Counts,
   type HeldK1,
   type K1Case,
