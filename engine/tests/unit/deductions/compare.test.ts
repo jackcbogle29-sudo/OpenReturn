@@ -32,6 +32,13 @@ describe("compareDeductions", () => {
     expect(result.federal?.recommendation).toBe("standard");
   });
 
+  it("compares whole dollars, as the forms print them: 40 cents more is a tie", () => {
+    const totals = { federal: 31500.4, ca: 11412.5 };
+    const { federal, ca } = compareDeductions(input({ totals }));
+    expect(federal).toMatchObject({ itemized: 31500, margin: 0, recommendation: "standard" });
+    expect(ca).toMatchObject({ itemized: 11413, margin: 1, recommendation: "itemize" });
+  });
+
   it("names an item deciding when its 0 or its double flips the result on that return", () => {
     const result = compareDeductions(
       input({
