@@ -33,9 +33,22 @@ export default defineConfig({
   resolve: {
     alias: sharedAliases,
   },
+  /*
+   * The document reader's packages, which are CommonJS. Vite would find them only when the
+   * first file is read, and load the page anew in the middle of it.
+   */
+  optimizeDeps: {
+    include: [
+      "tesseract.js-core/tesseract-core-simd-lstm.js",
+      "tesseract.js/src/worker-script/index.js",
+      "unpdf",
+      "unpdf/pdfjs",
+    ],
+  },
   worker: {
     format: "es",
-    plugins: () => [],
+    /* The document reader's worker runs Cade's code too. */
+    plugins: () => [cadeBundlePlugin()],
     rollupOptions: {
       output: {
         inlineDynamicImports: true,

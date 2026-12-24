@@ -6,6 +6,9 @@
  *   modules become the small stand-ins in src/shims/mastra.
  * - Modules that need Node (files, the Canon MCP client, the library files)
  *   become the files in src/cadeHost and src/canonHost with the same exports.
+ * - The parts of the document reader that need Node (the process it runs in, the
+ *   library that draws, the OCR engine's files) become a Web Worker and what a
+ *   browser has: src/cadeHost/apart.ts, canvas.ts, ocrEngine.ts.
  * - Node built-ins imported by cade/, canon/ or engine/ become stubs: they are only
  *   read for default paths that the desktop never uses.
  *
@@ -44,6 +47,9 @@ const replacedModules: Record<string, string> = {
   [resolve(cade, "db/blobStore")]: resolve(host, "blobStore.ts"),
   [resolve(cade, "formAssets")]: resolve(host, "formAssets.ts"),
   [resolve(cade, "canon/client")]: resolve(host, "canonClient.ts"),
+  [resolve(cade, "documents/apart")]: resolve(host, "apart.ts"),
+  [resolve(cade, "documents/canvas")]: resolve(host, "canvas.ts"),
+  [resolve(cade, "documents/ocrEngine")]: resolve(host, "ocrEngine.ts"),
   [resolve(canon, "db/libsql")]: resolve(canonHost, "libraryDb.ts"),
 };
 

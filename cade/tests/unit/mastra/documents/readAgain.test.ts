@@ -65,6 +65,7 @@ it("goes on for one who still waits when another who asked before is gone", asyn
   const call = new AbortController();
   const gone = readDocument(bytes, undefined, call.signal);
   const waits = readDocument(bytes);
+  await vi.waitFor(() => expect(readApart).toHaveBeenCalledTimes(1));
   call.abort();
   await expect(gone).rejects.toThrow("aborted");
   expect(await waits).toEqual(READ);

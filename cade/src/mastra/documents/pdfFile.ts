@@ -1,5 +1,7 @@
+import { drawing } from "./canvas";
+
 /*
- * Opens a PDF with pdf.js, in the process that reads files (readerProcess.ts): a broken or
+ * Opens a PDF with pdf.js, apart from the server (reader.ts): a broken or
  * hostile file can keep the parser busy for hours or make it fill the memory, and there it
  * is stopped.
  */
@@ -51,7 +53,7 @@ function listen() {
 }
 
 export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
-  const { createIsomorphicCanvasFactory, getDocumentProxy } = await import("unpdf");
+  const { getDocumentProxy } = await import("unpdf");
   const heard = listen();
   try {
     const pdf = await getDocumentProxy(new Uint8Array(bytes), {
@@ -60,7 +62,7 @@ export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
       fontExtraProperties: true,
       maxImageSize: PIXELS,
       /* A page is drawn on it where it must be looked at; pdf.js wants it from the start. */
-      CanvasFactory: await createIsomorphicCanvasFactory(() => import("@napi-rs/canvas")),
+      ...(await drawing()),
     });
     const page = (number: number) => {
       heard.hasLost = false;

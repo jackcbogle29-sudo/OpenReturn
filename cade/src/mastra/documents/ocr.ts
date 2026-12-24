@@ -1,9 +1,6 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { gunzipSync } from "node:zlib";
 import { Missing } from "./faults";
 import type { Gray } from "./gray";
-import { engineFiles } from "./install";
+import { newEngine } from "./ocrEngine";
 
 /*
  * Reads print from a picture with Tesseract. The engine and the language data are files of
@@ -32,25 +29,12 @@ export interface Print {
   y1: number;
 }
 
-type Answer = { status: "resolve" | "reject" | "progress"; data: unknown };
-interface Script {
-  setAdapter(adapter: { getCore: unknown }): void;
-  dispatchHandlers(packet: object, answer: (answer: Answer) => void): void;
-}
 type Ask = (action: string, payload: object) => Promise<unknown>;
 
-const load = createRequire(import.meta.url);
 /* The packages are looked for when there is a picture to read: a server without them can do everything else. */
 async function files() {
   try {
-    const { script, core, language } = engineFiles();
-    /* The script is the engine that it holds, so a new engine is a new copy of it. */
-    delete load.cache[script];
-    const [engine, getCore] = [load(script) as Script, load(core)];
-    /* It keeps the core that it finds here, and would keep to itself that there is none. */
-    await getCore(1, undefined, { progress: () => {} });
-    engine.setAdapter({ getCore });
-    return { engine, data: gunzipSync(readFileSync(language)) };
+    return await newEngine();
   } catch (error) {
     const [reason] = String(error).split("\n");
     throw new Missing(`the OCR engine is not installed as a whole (${reason})`);
@@ -113,9 +97,12 @@ export async function printIn(
   look: keyof typeof MODES,
 ): Promise<Print[]> {
   /* A gray picture as a file with no compression, which costs nothing to write or read. */
-  const image = Buffer.concat([Buffer.from(`P5 ${width} ${height} 255\n`), data]);
+  const head = new TextEncoder().encode(`P5 ${width} ${height} 255\n`);
+  const image = new Uint8Array(head.length + data.length);
+  image.set(head);
+  image.set(data, head.length);
   const job = {
-    image: new Uint8Array(image),
+    image,
     options: { tessedit_pageseg_mode: MODES[look], user_defined_dpi: "300" },
     output: { text: false, blocks: true },
   };
