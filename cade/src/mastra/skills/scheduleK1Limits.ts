@@ -36,6 +36,18 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "You may have a gain or a loss on this. A CPA must figure it.",
   },
   {
+    item: "Units of one publicly traded partnership in two accounts: all of one account sold at a loss, units left in the other, and more loss than income from the partnership this year",
+    say: "You can deduct the loss on these units only up to what the partnership earned you this year. A CPA must split it.",
+  },
+  {
+    item: "A partnership interest sold through a broker, when the owner's share of its debts is more than the basis",
+    say: "The gain on this sale is more than the price on your Form 1099-B. A CPA must figure it.",
+  },
+  {
+    item: "A partnership that closed with a loss, this year's or an earlier year's, from a rental or a business the owner does not work in",
+    say: "A CPA must decide whether you can take the losses that are left.",
+  },
+  {
     item: "A sold partnership interest with an amount in 1065 box 20 codes AB to AD",
     say: "Part of the gain on this sale is taxed in another way. The partnership's sale schedule goes to a CPA.",
   },
