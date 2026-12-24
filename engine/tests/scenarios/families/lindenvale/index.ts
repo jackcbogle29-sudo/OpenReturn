@@ -40,7 +40,7 @@ export const lindenvale = defineFamily(
     phone: "562-555-0183",
     address: {
       street: "655 Cormorant Bell Avenue",
-      apt: "Unit 14",
+      apt: "Unit 6",
       city: "Long Beach",
       state: "CA",
       zip: "90802",
