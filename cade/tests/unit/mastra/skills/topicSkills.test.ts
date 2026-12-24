@@ -22,6 +22,7 @@ import { creditQuestionsSkill } from "../../../../src/mastra/skills/creditQuesti
 import { form1099OidSkill } from "../../../../src/mastra/skills/form1099Oid";
 import { form1099RSkill } from "../../../../src/mastra/skills/form1099R";
 import { realEstateSaleSkill } from "../../../../src/mastra/skills/realEstateSale";
+import { rentalSkill } from "../../../../src/mastra/skills/rental";
 import type { MainHomeAnswers } from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
 import { ingestTools, ingestToolSet } from "../../../../src/mastra/tools/ingest/ingestTools";
 
@@ -174,6 +175,14 @@ describe("topic skills", () => {
     const unnamed = Object.keys(answers).filter((name) => !instructions.includes(`\`${name}\``));
     expect(unnamed).toEqual([]);
     expect(instructions).toContain(`\`${CA_RETURN_AMOUNT_KEYS.withholding593}\``);
+  });
+
+  /* A rental's fact is pending for several answers: the skill says which form asks for which. */
+  it("says what a pending rental waits for, and names no decision that is never pending", () => {
+    const { instructions } = rentalSkill.skill;
+    expect(instructions).toContain("Form 461");
+    expect(instructions).toContain("`ownerDiedThisYear`");
+    expect(instructions).not.toMatch(/`pendingDecisions` lists[^.]*must_file_3801`/);
   });
 
   it("gives each skill its own name", () => {

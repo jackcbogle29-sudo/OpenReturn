@@ -35,6 +35,12 @@ function rentalsWithNoSale(scenario: EvaluatedScenario): string[] {
     .filter((propertyId) => pending.has(makeBusinessPropertySaleFactKey(propertyId)));
 }
 
+/* The rentals kept with losses of earlier years, when the sale says that a spouse died in 2025 (engine rentals/lateOwner.ts). */
+const rentalsOfLateOwner = ({ filingInfo }: EvaluatedScenario): string[] =>
+  [...(filingInfo.lateOwnerRentals?.asks ?? [])].map((key) =>
+    key.slice(makeRentalFactKey("").length),
+  );
+
 export interface SaleOutcome {
   stillNeeded: string[];
   needsCpa: string[];
@@ -70,6 +76,10 @@ export function saleOutcome(inputs: ScenarioInputs): SaleOutcome {
       ...rentalsWithNoSale(withSales).map(
         (propertyId) =>
           `The rental ${propertyId} says that it was sold, and no sale names it: record its sale with rentalId ${propertyId}, or, when it was no rental when sold, record the rental again with disposedOfEntirely false.`,
+      ),
+      ...rentalsOfLateOwner(withSales).map(
+        (propertyId) =>
+          `The rental ${propertyId} has losses that were not allowed in earlier years, and a spouse died in 2025: ask whether that spouse owned any part of it, and record the rental again with ownerDiedThisYear.`,
       ),
     ],
     needsCpa: gaps.filter((reason) => !otherGaps.has(reason)),

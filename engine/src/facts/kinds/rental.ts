@@ -179,6 +179,12 @@ export interface RentalFactValue {
   rentalActivityException?: RentalActivityException;
   /* Form 8582: the owner sold or disposed of the entire interest this year. */
   disposedOfEntirely?: boolean;
+  /*
+   * The spouse who died this year owned a part of it: a part of its losses of earlier
+   * years ends with the death (federal/rentals/lateOwner.ts). Asked of a rental with
+   * such losses when the return shows the death.
+   */
+  ownerDiedThisYear?: boolean;
   /* Royalties only: how the royalty counts under the passive activity rules. */
   royaltyActivity?: RoyaltyActivityKind;
   /* Form 8995-A: the property is a trade or business for the QBI deduction. */
@@ -280,6 +286,7 @@ function isRental(value: unknown): value is RentalFactValue {
     isDays(fields.mainHomeDays) &&
     isAmount(fields.averageCustomerUseDays) &&
     isOptionalBoolean(fields.significantPersonalServices) &&
+    isOptionalBoolean(fields.ownerDiedThisYear) &&
     (fields.rentalActivityException === undefined ||
       RENTAL_ACTIVITY_EXCEPTIONS.includes(String(fields.rentalActivityException))) &&
     typeof expenses === "object" &&

@@ -20,7 +20,7 @@ import { resolve4835Info } from "../../../federal/4835/resolveInfo.js";
 import { buildingDeductionsByActivity } from "../../../federal/7205/figures.js";
 import { passThroughEntitiesOnReturn } from "../../../federal/passThrough/items.js";
 import { limitContextOf } from "../../../federal/passThrough/receipts.js";
-import { lateOwnerGaps } from "../../../federal/rentals/lateOwner.js";
+import { lateOwnersOf } from "../../../federal/rentals/lateOwner.js";
 import { booleanFact, spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { rentalColumnsOf } from "../../../federal/schedule-e/columns.js";
 import { filingStatusOf, type ResolverInputs } from "../../../resolverInputs.js";
@@ -153,10 +153,12 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
   const status = filingStatusOf(inputs);
   const joint = spousePropertiesOnReturn(status);
   const columns = rentalColumnsOf(inputs);
-  const malformedKeys = rentalsOnReturn(inputs.facts, joint).malformedKeys;
+  const rentals = rentalsOnReturn(inputs.facts, joint);
+  const { malformedKeys } = rentals;
   // A rental's Form 7205 deduction (a gap on it already makes its line 21 a gap).
   const buildings = buildingDeductionsByActivity(inputs.facts, joint);
   const rentalGains = californiaRentalGains(inputs.facts);
+  const lateOwners = lateOwnersOf(inputs.facts, rentals.properties);
   const outcomes = (columns.properties ?? []).map((property) =>
     californiaProperty(property, {
       filingStatus: status,
@@ -165,7 +167,7 @@ export function form3801Scope(inputs: ResolverInputs): Form3801Scope {
       carryoverKey: makeCaPassiveCarryoverKey,
       buildingDeduction: (factKey) => buildings.get(factKey)?.deduction ?? 0,
       form4797Activities: rentalGains,
-      lateOwnerGaps: lateOwnerGaps(inputs.facts),
+      lateOwners,
     }),
   );
   const k1 = k1Scope(inputs, joint);

@@ -16,6 +16,7 @@ import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
 import type { Form4797Activities } from "../4797/activities.js";
 import { saleAmounts } from "../4797/saleAmount.js";
 import { basisIncreasesBySale } from "../8582-cr/basisIncrease.js";
+import { lateOwnersOnForm8582 } from "../rentals/lateOwner.js";
 import { booleanFact } from "../rentals/passive.js";
 import { rentalColumnsOf } from "../schedule-e/columns.js";
 import { line21Amount } from "../schedule-e/lines.js";
@@ -71,6 +72,10 @@ export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undef
   if (form4797Activities === undefined) return undefined;
   const filingStatus = filingStatusOf(inputs);
   const livedApart = booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear));
+  const lateOwnerRentals = lateOwnersOnForm8582(
+    inputs.facts,
+    (columns.properties ?? []).map(({ factKey, value }) => ({ key: factKey, value })),
+  );
   const parts = activitiesByPart(
     {
       rentalProperties: columns.properties,
@@ -78,6 +83,7 @@ export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undef
       filingStatus,
       livedApartFromSpouseAllYear: livedApart,
       form4797Activities,
+      lateOwnerRentals,
     },
     (_, property) => line21Amount(property.value),
   );

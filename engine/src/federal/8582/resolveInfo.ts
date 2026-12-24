@@ -19,6 +19,7 @@ import { saleAmounts } from "../4797/saleAmount.js";
 import { form8582K1Activities, hasPassiveDeductions } from "../passThrough/form8582Rows.js";
 import { passThroughEntitiesOnReturn } from "../passThrough/items.js";
 import { limitContextOf } from "../passThrough/receipts.js";
+import { lateOwnersOnForm8582 } from "../rentals/lateOwner.js";
 import {
   booleanFact,
   isPassiveActivity,
@@ -177,6 +178,7 @@ export function resolve8582Info(inputs: ResolverInputs): Form8582FilingInfo {
   const hasRental = needsProfessionalAnswer(properties.map((property) => property.value));
   const livedApart = booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear));
   const info: ActivitiesInfo = { filingStatus: status, livedApartFromSpouseAllYear: livedApart };
+  const lateOwnerRentals = lateOwnersOnForm8582(inputs.facts, properties);
   // MANUAL EDIT: MFS spouses who lived together at any time use Part V, not Part IV (part-iv-2::b01).
   const asksLivedApart =
     status === "married_filing_separately" &&
@@ -189,6 +191,7 @@ export function resolve8582Info(inputs: ResolverInputs): Form8582FilingInfo {
     );
   return {
     adoptionBenefits: adoptionBenefits(inputs),
+    lateOwnerRentals,
     mustFile: {
       "form-8582": resolveMustFile(inputs.decisionByKey, {
         explicitKey: MUST_FILE_KEY,
@@ -215,6 +218,7 @@ export function resolve8582Info(inputs: ResolverInputs): Form8582FilingInfo {
             undefined,
           ]),
         ),
+        ...Object.fromEntries([...lateOwnerRentals.asks].map((key) => [key, undefined])),
         ...(asksLivedApart ? { [SPOUSE_KEYS.livedApartAllYear]: livedApart } : {}),
       }),
     },

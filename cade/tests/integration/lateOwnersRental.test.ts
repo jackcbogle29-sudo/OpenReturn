@@ -103,3 +103,53 @@ describe(
     });
   },
 );
+
+/* The couple paid 550,000 and it was worth that at the death, so the gain is the one above. */
+describe(
+  "another rental, kept, when the sale says that a spouse died in 2025",
+  { timeout: 60_000 },
+  () => {
+    it("is asked about by the sale, and its losses count once it was the survivor's alone", async () => {
+      const filing = await unsold("late-owner-kept");
+      await carry(filing, 0, 0);
+      const kept = {
+        propertyType: "single_family",
+        address: { street: "9 Elm Street", city: "Reno", state: "NV", zip: "89501" },
+        fairRentalDays: 365,
+        personalUseDays: 0,
+        rentsReceived: 12_000,
+        expenses: { repairs: 12_000 },
+        activeParticipation: true,
+        activeParticipationWhenLossArose: true,
+        allInvestmentAtRisk: true,
+        priorYearUnallowedLoss: 10_000,
+        disposedOfEntirely: false,
+        qualifiedBusiness: false,
+      };
+      const { propertyId } = await call<{ propertyId: string }>(recordRental, filing, kept);
+      const key = `ca_passive.prior_year_unallowed_loss.${propertyId}`;
+      const fact = { category: "rental", key, value: 10_000, sourceNote: "Stated" };
+      await call(recordTaxFacts, filing, { facts: [fact] });
+
+      const { stillNeeded } = await sell(filing, {
+        ownedWithLateSpouse: true,
+        lateSpouse: {
+          diedOn: "2025-03-10",
+          communityProperty: false,
+          valueAtDeath: 550_000,
+          landValueAtDeath: 150_000,
+          depreciationAfterDeath: 5_000,
+        },
+        howAcquired: "bought",
+        dateAcquired: "2015-05-01",
+      });
+      expect(stillNeeded).toEqual([expect.stringContaining(`${propertyId} has losses`)]);
+      expect(await agiOf(filing)).toEqual([undefined, undefined]);
+
+      await call(recordRental, filing, { ...kept, propertyId, ownerDiedThisYear: false });
+      expect(await agiOf(filing)).toEqual([AGI - 10_000, AGI - 10_000]);
+      await call(recordRental, filing, { ...kept, propertyId, ownerDiedThisYear: true });
+      expect(await agiOf(filing)).toEqual([undefined, undefined]);
+    });
+  },
+);

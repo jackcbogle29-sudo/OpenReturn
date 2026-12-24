@@ -39,6 +39,7 @@ import {
   type PassiveActivity,
   type Placement,
 } from "../../../federal/8582/activities.js";
+import type { LateOwners } from "../../../federal/rentals/lateOwner.js";
 import { isRentalActivity, selfRentalState } from "../../../federal/rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
 import { line21Amount, rentalLine21Gap } from "../../../federal/schedule-e/lines.js";
@@ -85,8 +86,8 @@ export interface PlacementAnswers {
   buildingDeduction?: (factKey: string) => number;
   /* The rentals' gains on property sold, in California amounts (rentalSales.ts). */
   form4797Activities?: Form4797Activities;
-  /* Why the losses a rental carries cannot be figured, by fact key: an owner died this year (federal/rentals/lateOwner.ts). */
-  lateOwnerGaps?: ReadonlyMap<string, string>;
+  /* The rentals whose carried losses wait, or cannot be figured: an owner died this year (federal/rentals/lateOwner.ts). */
+  lateOwners?: LateOwners;
 }
 
 export type PropertyOutcome =
@@ -282,8 +283,12 @@ export function californiaProperty(
   const { federalNet, adjustment, passive, carryover } = amounts;
   const californiaNet = federalNet + adjustment;
   const producesLoss = needsForm(property, passive, californiaNet, carryover);
-  const lateOwnerGap = carryover > 0 ? answers.lateOwnerGaps?.get(property.factKey) : undefined;
+  const lateOwners = carryover > 0 ? answers.lateOwners : undefined;
+  const lateOwnerGap = lateOwners?.gaps.get(property.factKey);
   if (lateOwnerGap) return { kind: "gap", reason: lateOwnerGap, producesLoss };
+  if (lateOwners?.asks.has(property.factKey)) {
+    return { kind: "waits", keys: [property.factKey], producesLoss };
+  }
   const view: RentalProperty = {
     ...property,
     value: { ...property.value, priorYearUnallowedLoss: carryover },
