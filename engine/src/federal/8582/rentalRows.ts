@@ -11,6 +11,7 @@ import {
   SPOUSE_KEYS,
 } from "../../facts/index.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
+import { lateOwnersOnForm8582 } from "../rentals/lateOwner.js";
 import { booleanFact } from "../rentals/passive.js";
 import { rentalColumnsOf } from "../schedule-e/columns.js";
 import { line21Amount } from "../schedule-e/lines.js";
@@ -29,7 +30,8 @@ export interface PassiveRentals {
 /*
  * Undefined when a property on the return sold property on Form 4797: its row
  * takes the Form 4797 amounts (activities.ts), which Form 4797's resolver
- * figures after this one, so the K-1 stage cannot know the rows.
+ * figures after this one, so the K-1 stage cannot know the rows. The same when
+ * the losses of a late owner are a gap (rentals/lateOwner.ts).
  */
 export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undefined {
   const columns = rentalColumnsOf(inputs);
@@ -39,6 +41,11 @@ export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undef
     ),
   );
   if ((columns.properties ?? []).some((property) => sold.has(property.factKey))) return undefined;
+  const lateOwnerRentals = lateOwnersOnForm8582(
+    inputs.facts,
+    (columns.properties ?? []).map(({ factKey, value }) => ({ key: factKey, value })),
+  );
+  if (lateOwnerRentals.gap) return undefined;
   const filingStatus = filingStatusOf(inputs);
   const livedApart = booleanFact(inputs.factByKey.get(SPOUSE_KEYS.livedApartAllYear));
   const parts = activitiesByPart(
@@ -47,6 +54,7 @@ export function passiveRentalsOf(inputs: ResolverInputs): PassiveRentals | undef
       rentalPropertiesOverflow: columns.overflow,
       filingStatus,
       livedApartFromSpouseAllYear: livedApart,
+      lateOwnerRentals,
     },
     (_, property) => line21Amount(property.value),
   );

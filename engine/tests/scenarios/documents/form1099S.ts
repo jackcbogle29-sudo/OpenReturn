@@ -1,7 +1,7 @@
 /*
  * Form 1099-S, Proceeds From Real Estate Transactions, Copy B for Transferor.
- * The box numbers, labels and places follow the official form for 2025, Rev.
- * January 2022: https://www.irs.gov/pub/irs-prior/f1099s--2022.pdf
+ * The box numbers and labels follow the official form for 2025, Rev. April
+ * 2025: https://www.irs.gov/pub/irs-prior/f1099s--2025.pdf
  * (The current https://www.irs.gov/pub/irs-pdf/f1099s.pdf is Rev. December
  * 2026, for 2026 and later: it numbers gross proceeds 2a and moves the
  * buyer's real estate tax to box 4.)
@@ -133,7 +133,7 @@ function drawParties(ctx: Ctx, form: Form1099SFactValue, parties: Form1099SParti
 
 function drawTitle(ctx: Ctx, taxYear: number) {
   const yBottom = Y_TOP + 240 + 8;
-  drawText(ctx, `Form 1099-S (Rev. January 2022)   For calendar year ${taxYear}`, X_LEFT, yBottom, {
+  drawText(ctx, `Form 1099-S (Rev. April 2025)   For calendar year ${taxYear}`, X_LEFT, yBottom, {
     size: 8,
     bold: true,
   });

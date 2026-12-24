@@ -23,6 +23,8 @@ export interface Form8582FilingInfo
     Pick<Form4797FilingInfo, "form4797Activities"> {
   // MANUAL EDIT: line 6. W-2 box 12 code T total; undefined with none.
   adoptionBenefits?: number;
+  /* The rentals whose losses of earlier years wait, or are a gap, because an owner died this year (rentals/lateOwner.ts). */
+  lateOwnerRentals?: { gap?: string; asks: ReadonlySet<string> };
   /* Which copy this render prints: copy n holds the nth Part IX activity (spec.ts); absent means the first. */
   form8582CopyIndex?: number;
 }

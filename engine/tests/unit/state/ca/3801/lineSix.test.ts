@@ -69,6 +69,41 @@ describe("FTB 3801 line 6 with federal net passive income (3801-F3)", () => {
     expect(lines.line9).toBe(0);
   });
 
+  /* The house's equipment, depreciated in full, sold for 8,000 of ordinary income: 135,000 + 20,000 + 8,000. */
+  it("counts a sold asset's gain once when Form 8582 does not file", () => {
+    const sold = { description: "Laundry", dateAcquired: "", dateSold: "", gainOrLoss: 8000 };
+    const row = { ...sold, grossSalesPrice: 8000, costPlusExpense: 0 };
+    const form4797Activities = {
+      amounts: [{ key: property.factKey, ordinary: 8000, total: 8000 }],
+      section1231: [{ key: property.factKey, amount: 0 }],
+      waiting: false,
+      figuredFrom: {
+        inputs: {
+          properties: [{ part: "part_ii" as const, row }],
+          reportedProceeds: [],
+          recaptures: [],
+        },
+        activities: [property.factKey],
+        exchanges: [],
+      },
+    };
+    const fields = { ...form, "schedule-1.0.line.4": 8000 };
+    expect(linesOf(infoWith(false, { form4797Activities }), fields).line6).toBe(163000);
+  });
+
+  /* Its loss is already in modified AGI (irs-8582-inst-2025, the entire disposition): 135,000 + 20,000 - 4,000. */
+  it("counts a rental sold whole at an overall loss once", () => {
+    const sold: RentalProperty = {
+      ...property,
+      factKey: "rental.property.oak",
+      column: "b",
+      value: { ...house, disposedOfEntirely: true },
+    };
+    const fields = { ...form, "schedule-e.0.line.21_income_or_loss_b": -4000 };
+    const info = infoWith(false, { rentalProperties: [property, sold] });
+    expect(linesOf(info, fields).line6).toBe(151000);
+  });
+
   it("takes Form 8582 line 3 when it is income", () => {
     const lines = linesOf(infoWith(true), { ...form, "form-8582.0.line.3_combined": 20000 });
     expect(lines.line6).toBe(155000);

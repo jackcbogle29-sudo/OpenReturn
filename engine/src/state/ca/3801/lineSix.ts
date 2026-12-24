@@ -7,6 +7,7 @@
  * come with federal net passive income: that income stays in.
  */
 
+import { form4797AmountsOf, rentalDispositionState } from "../../../federal/8582/activities.js";
 import { modifiedAgiBeforeFloor, type MagiFields } from "../../../federal/8582/magi.js";
 import { selfRentalState } from "../../../federal/rentals/passive.js";
 import type { RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
@@ -16,20 +17,33 @@ import type { Form3801FilingInfo } from "./filingInfo.js";
 
 const files8582 = (info: Form3801FilingInfo) => info.mustFile?.["form-8582"]?.value === true;
 
-/* A federally passive property's line 21 as passive income or loss; 0 for a recharacterized self-rental (already in line 6). */
-function passiveLine21(form: MagiFields, property: RentalProperty): number | undefined {
+/*
+ * A federally passive property's line 21 and Form 4797 amounts; 0 for one that
+ * line 6 already counts: a recharacterized self-rental, or a rental sold whole at
+ * an overall loss.
+ */
+function passiveNet(
+  form: MagiFields,
+  info: Form3801FilingInfo,
+  property: RentalProperty,
+): number | undefined {
   if (property.passive === false) return 0;
   const net = line21OfProperty((fieldId) => form[fieldId], property);
   if (property.passive === undefined || net === undefined) return undefined;
-  return selfRentalState(property.value, net) === "recharacterized" ? 0 : net;
+  const disposition = rentalDispositionState(property, info, net);
+  if (disposition === "waits") return undefined;
+  const counted =
+    disposition === "overall_loss" || selfRentalState(property.value, net) === "recharacterized";
+  if (counted) return 0;
+  return net + sum(...form4797AmountsOf(info, property.factKey).map((entry) => entry.net));
 }
 
 /*
  * Federal net passive income, 0 with a net passive loss; undefined while it
  * waits. With Form 8582, its line 3. Without it no passive activity has a
  * federal loss or carryover that Form 8582 limits, so it is the passive
- * properties' line 21. A K-1 or a farm rental is a gap on line 6 before this
- * (context.ts, formScope.ts).
+ * properties' line 21 and Form 4797 amounts. A K-1 or a farm rental is a gap
+ * on line 6 before this (context.ts, formScope.ts).
  */
 export function federalNetPassiveIncome(
   form: MagiFields,
@@ -39,7 +53,7 @@ export function federalNetPassiveIncome(
     const line3 = numberOrBlank(form["form-8582.0.line.3_combined"]);
     return line3 === undefined ? undefined : atLeast(0, line3);
   }
-  const amounts = (info.rentalProperties ?? []).map((property) => passiveLine21(form, property));
+  const amounts = (info.rentalProperties ?? []).map((property) => passiveNet(form, info, property));
   if (amounts.includes(undefined)) return undefined;
   return atLeast(0, sum(...amounts));
 }

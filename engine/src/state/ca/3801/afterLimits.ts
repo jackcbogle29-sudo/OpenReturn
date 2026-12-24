@@ -4,7 +4,11 @@
  * and in federal amounts (ca-3801-inst-2025::sec::step-4-figuring-the-california-adjustment::b02–b03).
  */
 
-import type { PassiveActivities } from "../../../federal/8582/activities.js";
+import {
+  scheduleIncome,
+  scheduleLoss,
+  type PassiveActivities,
+} from "../../../federal/8582/activities.js";
 import {
   allowedLossForProperty,
   type FieldReader,
@@ -19,18 +23,18 @@ import type { Form3801FilingInfo } from "./filingInfo.js";
 /*
  * Column (c): "the amount of any overall gain from Part IV and Part V and
  * allowed losses from Part VIII and Part IX" (step-4-figuring-the-california-adjustment::b02).
- * A passive activity keeps its income (column (a)) less the part of its
- * losses (columns (b) and (c)) that the form allows: Part VIII column (c) when
- * it is listed there, all of them otherwise (an overall gain, or line 3 income
- * or zero). A nonpassive activity keeps its California net income or loss.
+ * A passive activity keeps its income (column (a)) less the part of its losses
+ * (columns (b) and (c)) that the form allows: Part VIII column (c) when it is
+ * listed there, all of them otherwise (an overall gain, or line 3 income or
+ * zero). A sale's gain or loss is not in it: Schedule D-1 or Form 4797 has it. A nonpassive activity keeps its California net income or loss.
  */
 export function californiaAfterLimits(
   activity: CaScheduleEActivity,
   allocation: LossAllocation,
 ): number {
   if (!activity.passive) return activity.californiaNet;
-  const income = sum(...activity.rows.map((row) => row.netIncome));
-  const losses = sum(...activity.rows.map((row) => row.netLoss + row.priorUnallowedLoss));
+  const income = sum(...activity.rows.map(scheduleIncome));
+  const losses = sum(...activity.rows.map((row) => scheduleLoss(row) + row.priorUnallowedLoss));
   const listed = allocation.part8.find((row) => row.factKey === activity.factKey);
   return income - (listed ? listed.allowed : losses);
 }

@@ -95,11 +95,13 @@ a change to how the engine works.
     (`how-to-report-allowed-losses::b05`). Form 4797's rows and lines 7 to 18b,
     and Schedule 1 line 4, read this form's allocation at evaluation through
     `4797/passiveLimit.ts`, which calls `lossAllocation` and the gaps of
-    `formGaps.ts`: one computation of the limit. Line 6 reads Schedule 1 line
-    4, so a passive rental's Form 4797 amount keeps line 6 a gap
-    (`magiGap.ts`, now also for a Part I amount that a Part II amount offsets)
-    and the allowed loss waits on it; leaving those amounts out of Schedule 1
-    line 4 and Form 1040 line 7a needs Form 4797 and Schedule D figured twice.
+    `formGaps.ts`: one computation of the limit. Line 6 leaves a passive
+    activity's Form 4797 amounts out (done 2026-12-24, `form4797Income.ts`):
+    Form 4797 is figured again without its properties, and the difference
+    comes out of Schedule 1 line 4 and Form 1040 line 7a. Still a gap
+    (`magiGap.ts`): a passive loss that this form limits, since Schedule 1 line
+    4 then reads line 9; a self-rental's sale; and a passive loss without which
+    line 7 is a gain.
     The gaps that remain are listed in `4797/QUESTIONS.md` item 22.
 
 ## Pattern change: proposals for a discussion

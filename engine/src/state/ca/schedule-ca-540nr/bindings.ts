@@ -11,6 +11,7 @@ import { defineForm, type FormSpec } from "../../../defineForm.js";
 import { numberOrBlank } from "../../../money.js";
 import { unsupported } from "../../../types.js";
 import { gapFor } from "../540nr/form540NRBinding.js";
+import { californiaHomeSaleGap } from "../schedule-ca/capitalGain.js";
 import { gapsOnRdpFiling, RDP_ON_FORM_540NR } from "../schedule-rdp/rdpFiling.js";
 import catalog from "./catalog.json";
 import { columnDOf, columnEOf, columnEValue, type PartIILine } from "./columns.js";
@@ -62,13 +63,16 @@ const TAKES_FORM_540_FORM: Readonly<Record<string, readonly string[]>> = {
  * (ca-540nr-sched-d-inst-2025::sec::line-12a::b01, ::line-12b::b01). A gap of
  * the schedule is the column's gap. With a capital gain or loss and no
  * Schedule D (540NR) (its decision says no), the column is a named gap, as
- * Schedule CA (540) line 7a is without Schedule D (540).
+ * Schedule CA (540) line 7a is without Schedule D (540). A home sale whose
+ * California exclusion may differ is column B's gap on both schedules.
  */
 const NO_SCHEDULE_D_540NR =
   "Line 7a columns B and C come from Schedule D (540NR), California Capital Gain or Loss Adjustment, which does not file on this return (its decision says no).";
 const line7aAdjustment =
   (line: "12a" | "12b"): Bind =>
   (form, info) => {
+    const homeGap = californiaHomeSaleGap(info, line);
+    if (homeGap !== undefined) return homeGap;
     if (info.mustFile?.["schedule-d-540nr"]?.value !== true) {
       return numberOrBlank(form["0.line.7a_federal"])
         ? unsupported(NO_SCHEDULE_D_540NR)

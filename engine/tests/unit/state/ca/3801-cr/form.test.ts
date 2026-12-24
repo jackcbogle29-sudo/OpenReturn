@@ -10,10 +10,12 @@ import {
   CA_PTE_CREDIT_CARRYOVER_KEY,
   isCaPassiveCreditFactKey,
   isW2FactKey,
+  makeBusinessPropertySaleFactKey,
   makeCaPassiveCreditFactKey,
   makeCaPteElectiveCreditFactKey,
   makeOtherStateTaxFactKey,
   SPOUSE_KEYS,
+  type BusinessPropertySaleFactValue,
   type CaPassiveCreditFactValue,
   type W2FactValue,
 } from "../../../../../src/facts/index.js";
@@ -43,6 +45,24 @@ const creditFact = (
   sourceNote: "test",
   createdAt: "2026-11-26T00:00:00Z",
 });
+
+const LINE_10 = "0.line.10_federal_modified_agi";
+
+/* Equipment of a rental, depreciated in full and sold for its cost of $8,000. */
+function soldLaundry(base: Scenario, rentalId: string): TaxFactRow {
+  const value: BusinessPropertySaleFactValue = {
+    description: "Laundry equipment",
+    kind: "section_1245",
+    dateAcquired: "2018-05-01",
+    dateSold: "2025-05-01",
+    grossSalesPrice: 8000,
+    costOrOtherBasis: 8000,
+    depreciationAllowed: 8000,
+    rentalId,
+  };
+  const key = makeBusinessPropertySaleFactKey("laundry");
+  return { ...base.facts[0], id: "f-laundry", category: "other", key, value };
+}
 
 const withoutCredits = (facts: TaxFactRow[]) =>
   facts.filter((fact) => !isCaPassiveCreditFactKey(fact.key));
@@ -151,6 +171,17 @@ describe("FTB 3801-CR on the kiruna return (net passive income, Schedule P)", ()
     expect(run.line("1.line.17_passive_activity_credits_allowed")).toBe(2046 + 465 + 5500);
   });
 
+  /* The gain is in Form 1040's income and in net passive income: line 10 counts it once (8582-cr/returnInputs.ts). */
+  it("an $8,000 gain on a rental's sold equipment is on line 6, and once on line 10", () => {
+    const run = evaluate(kiruna, [...kiruna.facts, soldLaundry(kiruna, "almaden-duplex")]);
+    // 9.3% of 22,000 + 8,000.
+    expect(run.line("0.line.6_tax_on_net_passive_income")).toBe(2790);
+    // AGI of 140,000 + 8,000. Line 14: half of 150,000 - 148,000, at 9.3%.
+    expect(run.line(LINE_10)).toBe(148000);
+    expect(run.line("0.line.15_tax_on_line_14_amount")).toBe(93);
+    expect(run.line("1.line.17_passive_activity_credits_allowed")).toBe(2790 + 93 + 5500);
+  });
+
   it("Schedule P (540) lines 16 to 18 take the credits in the order of use; Form 540 line 45 adds them", () => {
     const run = evaluate(kiruna);
     const row = (line: number, column: string) =>
@@ -250,6 +281,18 @@ describe("FTB 3801-CR on the leonin return (no FTB 3801, no Schedule P)", () => 
     expect([run.form540("43_credit_code"), run.form540("43_credit_amount")]).toEqual(["183", 1200]);
     expect([run.form540("44_credit_code"), run.form540("44_credit_amount")]).toEqual(["172", 2400]);
     expect(run.form540("47_total_credits")).toBe(3600);
+  });
+
+  /* A sale's gain is passive income too (decision 3801-2). With no credit on line 1c, Part II is not figured: line 10 is blank. */
+  it("line 6 counts an $8,000 gain on the rental's sold equipment; line 10 is blank", () => {
+    const run = evaluate(leonin, [...leonin.facts, soldLaundry(leonin, "olive-house")]);
+    expect(run.files("form-3801")).toBe(false);
+    // 9.3% of 14,000 + 8,000.
+    expect(run.line("0.line.6_tax_on_net_passive_income")).toBe(2046);
+    const line10 = run.field("form-3801-cr", LINE_10);
+    expect(line10?.ok).toBe(false);
+    expect(isGap(line10)).toBe(false);
+    expect(line10).not.toHaveProperty("behindGap");
   });
 
   it("with no Schedule P, a credit stops at the tax left", () => {

@@ -11,7 +11,8 @@
  * exclusion (Pub. 925 MAGI is figured without it), so the two forms do not
  * read each other. The FDII/GILTI deduction is not modeled, so nothing is
  * added back for it. A Form 4835 farm rental counts only when a real estate
- * professional materially participated in it (nonpassiveFarmRentals).
+ * professional materially participated in it (nonpassiveFarmRentals). The
+ * passive rentals' part of Form 4797 comes out too (form4797Income.ts).
  */
 
 import { atLeast, numberOrBlank, roundDollars, sum } from "../../money.js";
@@ -22,10 +23,12 @@ import { isPassiveItem, releasedOnDisposition } from "../passThrough/passiveActi
 import { allowedWithRoute, routeEntities } from "../passThrough/routing.js";
 import { isRentalActivity, selfRentalState } from "../rentals/passive.js";
 import { educatorExpensesBeforeExclusion } from "../schedule-1/adjustments.js";
+import { allowableLoss, form1040Line7a } from "../schedule-d/lines.js";
 import type { RentalProperty } from "../schedule-e/filingInfo.js";
 import { line21OfProperty } from "../schedule-e/lines.js";
 import { rentalDispositionState } from "./activities.js";
 import type { Form8582FilingInfo } from "./filingInfo.js";
+import { passiveForm4797Income } from "./form4797Income.js";
 
 /*
  * What line 6 reads: other forms' fields by full id (form-1040.line.1z), so
@@ -48,8 +51,11 @@ export type MagiInfo = Pick<
 > &
   Pick<Form4835FilingInfo, "farmRentals">;
 
-/* Form 1040 income lines with no passive activity amount; line 2b is interestBeforeExclusion. */
-const FORM_1040_INCOME = ["line.3b", "line.4b", "line.5b", "line.7a"];
+/*
+ * Form 1040 income lines with no passive activity amount; line 2b is
+ * interestBeforeExclusion and line 7a is line7aWithoutPassiveSales.
+ */
+const FORM_1040_INCOME = ["line.3b", "line.4b", "line.5b"];
 
 /* Line 1z's parts but line 1f, the taxable employer adoption benefits (Form 8839 line 31). */
 const WAGES_WITHOUT_LINE_1F = [
@@ -225,6 +231,25 @@ function nonpassivePartII(form: MagiFields, info: MagiInfo) {
   );
 }
 
+/*
+ * Form 1040 line 7a without the passive rentals' gain in Schedule D line 11:
+ * Form 8582 takes that gain as passive income (Parts IV and V column (a)), and
+ * line 6 leaves passive income out (irs-pub-925-2025::sec::rental-activities::b10).
+ * Schedule D holds the gain with the return's other sales, so line 7a is figured
+ * again without it, with the same limit on a net loss. Undefined while Schedule D
+ * line 16 waits.
+ */
+function line7aWithoutPassiveSales(
+  form: MagiFields,
+  info: MagiInfo,
+  gain: number,
+): number | undefined {
+  if (gain === 0) return numberOrBlank(form["form-1040.line.7a"]) ?? 0;
+  const line16 = numberOrBlank(form["schedule-d.1.line.16_combined_gain_loss"]);
+  if (line16 === undefined) return undefined;
+  return form1040Line7a(line16 - gain, allowableLoss(line16 - gain, info.filingStatus));
+}
+
 /* Line 6, not less than zero; undefined while a part of it is unknown. */
 export function modifiedAgi(form: MagiFields, info: MagiInfo): number | undefined {
   const combined = modifiedAgiBeforeFloor(form, info);
@@ -242,7 +267,10 @@ export function modifiedAgiBeforeFloor(form: MagiFields, info: MagiInfo): number
   const scheduleE = nonpassiveScheduleE(form, info);
   const partII = nonpassivePartII(form, info);
   const farms = nonpassiveFarmRentals(form, info);
-  if (scheduleE === undefined || partII === undefined || farms === undefined) return undefined;
+  const sold = passiveForm4797Income((fieldId) => form[fieldId], info);
+  if (sold === undefined || sold === "gap") return undefined;
+  const parts = [scheduleE, partII, farms, line7aWithoutPassiveSales(form, info, sold.capital)];
+  if (parts.includes(undefined)) return undefined;
   /*
    * MANUAL EDIT: Form 2555 lines 45 and 50 stay subtracted (Schedule 1 lines 8d and 24j):
    * neither line-6::b01 nor Pub. 925 (rental-activities::b09, ::b10) lists the
@@ -253,9 +281,7 @@ export function modifiedAgiBeforeFloor(form: MagiFields, info: MagiInfo): number
     ...FORM_1040_INCOME.map((line) => form[`form-1040.${line}`]),
     interestBeforeExclusion(form, info),
     ...SCHEDULE_1_INCOME.map((line) => form[`schedule-1.${line}`]),
-    scheduleE,
-    partII,
-    farms,
+    ...parts,
   );
   // Line 11 before Form 8815's exclusion: AGI "determined without regard to" section 135 (usc-26-2025::sec::s469::i-3-E).
   const adjustments =
@@ -263,5 +289,5 @@ export function modifiedAgiBeforeFloor(form: MagiFields, info: MagiInfo): number
       educatorExpensesBeforeExclusion(info),
       ...SCHEDULE_1_ADJUSTMENTS.map((line) => form[`schedule-1.${line}`]),
     ) - sum(form["schedule-1.1.line.24f"]);
-  return income - adjustments;
+  return income - sold.ordinary - adjustments;
 }

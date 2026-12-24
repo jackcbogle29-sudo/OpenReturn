@@ -13,8 +13,11 @@ import {
   SPOUSE_KEYS,
   caCaliforniaAmountKey,
   makeK1HoldingFactKey,
+  makeRealEstateSaleFactKey,
   makeSection1256StatementFactKey,
   makeTrustK1FactKey,
+  type MainHomeExclusion,
+  type RealEstateSaleFactValue,
 } from "../../../../../src/facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../../../../../src/facts/rows.js";
 import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
@@ -116,6 +119,39 @@ function evaluate(facts: TaxFactRow[], extraDecisions: AIDecisionRow[] = []) {
 const SD = "schedule-d-540nr";
 const CA = "schedule-ca-540nr";
 const LINES = ["1a.gain", "1b.loss", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12a"];
+
+/* ca-rtc-2025::sec::s17152::a: Peace Corps service shortens California's 2 years, so its exclusion may be more. */
+describe("a home sale whose California exclusion may differ", () => {
+  const mainHome: MainHomeExclusion = {
+    ownershipTestMet: true,
+    useTestMet: false,
+    excludedGainOnAnotherHomeWithinTwoYears: false,
+    depreciationAfterMay1997: 0,
+    nonqualifiedUseAfter2008: false,
+    claimsPartialExclusion: false,
+  };
+  const home = (peaceCorpsServiceWithinFiveYears: boolean) => {
+    const value: RealEstateSaleFactValue = {
+      description: "12 Alder Ct",
+      dateAcquired: "03/01/2022",
+      dateSold: "06/30/2025",
+      grossProceeds: 700000,
+      basis: 400000,
+      use: "main_home",
+      mainHome: { ...mainHome, peaceCorpsServiceWithinFiveYears },
+    };
+    const sale = numberFact("capital_gains", makeRealEstateSaleFactKey("alder"), value);
+    return evaluate([...base.facts, sale]).field(CA, "0.line.7a_subtractions");
+  };
+
+  it("is Schedule CA (540NR) line 7a column B's gap, as on Schedule CA (540)", () => {
+    expect(home(true)).toMatchObject({
+      unsupported: true,
+      reason: expect.stringContaining("Peace Corps"),
+    });
+    expect(home(false)).toMatchObject({ ok: true });
+  });
+});
 
 describe("Schedule D (540NR) on the nildra return", () => {
   const run = evaluate(base.facts);

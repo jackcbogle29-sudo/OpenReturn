@@ -157,6 +157,7 @@ export type ActivitiesInfo = Pick<
   | "livedApartFromSpouseAllYear"
   | "passiveK1Activities"
   | "form4797Activities"
+  | "lateOwnerRentals"
 >;
 
 /* Schedule E line 21 for a property: signed whole dollars; not a number while blocked. */
@@ -319,7 +320,8 @@ function collectRows(info: ActivitiesInfo, line21: Line21Reader) {
   const waiting = new Set<ActivityPart>();
   for (const property of info.rentalProperties ?? []) {
     const net = numberOrBlank(line21(property.column, property));
-    const placement = placementOf(property, info, net);
+    const asksOwner = info.lateOwnerRentals?.asks.has(property.factKey) === true;
+    const placement = asksOwner ? "property" : placementOf(property, info, net);
     if (placement === null) continue;
     if (typeof placement === "string" || net === undefined) {
       for (const part of possibleParts(property, placement)) waiting.add(part);

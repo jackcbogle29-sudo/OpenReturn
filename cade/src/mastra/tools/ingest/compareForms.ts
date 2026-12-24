@@ -5,6 +5,7 @@
  * wrong, a name spelled another way, a field left out.
  */
 
+import { isReplacedSale } from "@openreturn/engine/facts";
 import { dayOf, slugify } from "./ingestShared";
 
 export type Fields = Record<string, unknown>;
@@ -15,8 +16,15 @@ export const isObject = (value: unknown): value is Fields =>
 export const isBlank = (value: unknown): boolean =>
   isObject(value) ? Object.values(value).every(isBlank) : !value;
 
+/* A fact has no delete: this value takes a recorded form off the return. */
+export const isTakenBack = (value: unknown): boolean => value === null || isReplacedSale(value);
+
 export const isMarkedCorrected = (value: unknown): boolean =>
   isObject(value) && Boolean(value.corrected || value.amendedK1);
+
+/* The call says whose form it is, on a joint return. */
+export const saysWhose = (forms: ReadonlyArray<{ value: unknown }>): boolean =>
+  forms.some(({ value }) => isObject(value) && value.owner !== undefined);
 
 /* By path: "employee.ssn", "donee.name". */
 const COMPANY_NUMBER = /(^|\.)(payer|filer|employer|entity)?(tin|ein)$/i;

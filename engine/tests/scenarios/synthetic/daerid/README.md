@@ -2,7 +2,7 @@
 
 Daerid and Lyra Ashwell are married and file jointly. They live in Bellevue, Washington. Every name and amount here is made up. There is no outside source and no answer key: the expected values are the engine's output, checked by hand against the form instructions, then locked (`verification: "unverified"`).
 
-Each spouse has one W-2. In June 2014 they bought a house in Seattle for $780,000 and spent $95,000 on a new roof and kitchen. They lived in it as their main home until they sold it on July 18, 2025 for $1,520,000. The escrow company sent a Form 1099-S. Their selling expenses (agents' commissions, the real estate excise tax, escrow fees) were $98,400, none of them on the form. Both owned and lived in the home for more than 2 of the last 5 years, neither sold another home in the 2 years before, and the home had no business or rental use. So they exclude $500,000 of the $546,600 gain, and $46,600 is a long-term capital gain.
+Each spouse has one W-2. In June 2014 they bought a house in Seattle for $780,000 and spent $95,000 on a new roof and kitchen. They lived in it as their main home until they sold it on July 18, 2025 for $1,520,000. The escrow company sent a Form 1099-S. Their selling expenses (agents' commissions, the real estate excise tax, escrow fees) were $98,400, none of them on the form. The Form 1099-S is an input document (`generate-docs.ts` draws it); the two W-2s have no PDF. Both owned and lived in the home for more than 2 of the last 5 years, neither sold another home in the 2 years before, and the home had no business or rental use. So they exclude $500,000 of the $546,600 gain, and $46,600 is a long-term capital gain.
 
 The sale is a Form 8949 row in Part II, box F (no Form 1099-B), with codes E and H. The taxable gain is net investment income, so Form 8960 files; the excluded gain is not. Their wages are over $250,000, so Form 8959 files too. They take the standard deduction (no mortgage). Washington has no income tax, so the return is federal only.
 
@@ -14,7 +14,7 @@ Forms that file: Form 8949, Schedule D, Form 8959, Form 8960, Schedule 2, Form 1
 | --- | --- |
 | W-2, Cascade Freight Systems (Daerid) | box 1 $245,000, box 2 $58,000, box 6 $3,957.50 |
 | W-2, Puget Sound Pediatrics (Lyra) | box 1 $182,000, box 2 $38,000, box 6 $2,639 |
-| Form 1099-S, Lakeshore Escrow Services | box 1 2025-07-18, box 2 $1,520,000 |
+| Form 1099-S, Lakeshore Escrow Services (`docs/01-1099-s-lakeshore-escrow.pdf`) | box 1 2025-07-18, box 2 $1,520,000 |
 | The home sale (stated) | acquired 06/16/2014, adjusted basis $875,000, selling expenses $98,400, main home |
 | Exclusion answers (stated) | ownership and residence met by both, no exclusion in the 2 years before, no depreciation, no nonqualified use |
 

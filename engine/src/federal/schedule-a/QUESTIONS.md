@@ -4,7 +4,7 @@ Doubts about the line 8 box and the seller's identification next to line 8b, lin
 
 ## Two texts conflict
 
-None. No doubt below has two official texts that point different ways, so this form has no `DECISIONS.md` row for these fields.
+**California tax withheld on a sale or a pass-through payment** (decision schedule-a-1). Line 5a's list names neither Form 593 nor Form 592-B; section 164(a)(3) deducts state income tax in the year paid. The engine adds both to line 5a.
 
 ## Should we do this now
 
@@ -37,6 +37,8 @@ None. No doubt below has two official texts that point different ways, so this f
 14. **W-2 box 14 labels for the state funds.** Done for the labels listed in `stateIncomeTax.ts` (SDI, CA SDI, NJ SDI, NJ FLI, NY SDI, NY PFL, RI TDI). The instructions also name Alaska, New Jersey and Pennsylvania unemployment funds and Washington's funds; their box 14 labels vary by employer, so they are not counted. VPDI (a voluntary plan) is not the state fund. Changes dollars: yes, for those other funds; the taxpayer would state them.
 
 15. **California estimated payments as a separate answer.** Done. Line 5a takes estimated payments made during 2025 (`state-and-local-income-taxes::b01`); Form 540 line 72 takes the 2025 estimated tax, which counts a payment made in January 2026 and not one made in January 2025 for 2024. So the answers differ, and Schedule A asks its own (`state_local_tax.estimated_payments`). California's 2024 overpayment credited to 2025 is one answer for both forms (`ca_payments.prior_year_overpayment_applied`).
+
+16. **The buyer's part of real estate tax (Form 1099-S box 6).** Done. `state_local_tax.real_estate` is the tax paid in 2025, and line 5b takes off box 6 of each form that a real estate sale names (`resolveInfo.ts` realEstateTaxes), at least 0. With no Form 1099-S the taxpayer states the tax for the days they owned the property (`irs-pub-523-2025::sec::reporting-deductions-related-to-your::b01`). A buyer's part of tax paid in an earlier year is income, not a smaller deduction (`irs-1040sa-inst-2025::sec::line-5b::b03`): Cade says that a CPA must check it.
 
 ## Pattern change
 

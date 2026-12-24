@@ -43,15 +43,13 @@ describe("record-tax-facts", () => {
     await expect(run(MAX_FACTS_PER_CALL)).rejects.toThrow(/filing lookup reached/);
   });
 
-  const recordSsn = (key: string, value: unknown) =>
+  const record = (key: string, value: unknown, category = "other") =>
     (
       recordTaxFacts as unknown as {
         execute: (input: unknown, context: unknown) => Promise<unknown>;
       }
-    ).execute(
-      { year: 2025, facts: [{ category: "identity", key, value, sourceNote: "test" }] },
-      context,
-    );
+    ).execute({ year: 2025, facts: [{ category, key, value, sourceNote: "test" }] }, context);
+  const recordSsn = (key: string, value: unknown) => record(key, value, "identity");
 
   it.each(["###-##-####", "123-45-678", ""])(
     "refuses the SSN %j and records nothing",
@@ -69,6 +67,22 @@ describe("record-tax-facts", () => {
   it.each(["123-45-6789", "123456789"])("accepts the SSN %j", async (value) => {
     /* Past the SSN check, the next step is the filing lookup (stubbed above). */
     await expect(recordSsn("identity.ssn", value)).rejects.toThrow(/filing lookup reached/);
+  });
+
+  it.each([
+    ["real_estate_sale.lot-9", null],
+    ["real_estate_sale.a.b", { use: "investment" }],
+    ["payer.quail-title.1099s.2025-07-18-lot-9", { box2: 1 }],
+    ["business_property_sale.elm-land", { kind: "land" }],
+  ])("refuses %s and names the sale's own tools", async (key, value) => {
+    await expect(record(key, value)).rejects.toThrow(/Nothing was recorded.*ingest-1099-s/);
+  });
+
+  it.each([
+    ["business_property_sale.nonrecaptured_section_1231_losses", 0],
+    ["business_property_sale.truck", { kind: "section_1245" }],
+  ])("accepts %s", async (key, value) => {
+    await expect(record(key, value)).rejects.toThrow(/filing lookup reached/);
   });
 
   /* A document id written by the model could be made up: only attach-document records one. */

@@ -18,7 +18,7 @@ const steps = `## What each step means
 
 - **ask_life_questions**: ask the listed questions, in the words given, in one message. They are yes or no questions about the taxpayer's year. Record each answer with \`answer-life-questions\`. An unclear answer is not a no: ask again. The tool says what to do when it returns \`conflicts\`.
 - **ask_anything_else**: the open door. Ask \`ask\` in the words given, and say \`why\` when the step has it. Record each expense the taxpayer names with \`record-named-expenses\`: their words and one of the four outcomes. Tell the taxpayer each outcome in one plain sentence. Never ask an amount at this step: \`next\` asks it when an expense counts here. When the taxpayer says that nothing else is left, set \`nothingElse\`.
-- **ask_amounts**: for each item, ask the amount of each key listed. 0 is an answer.
+- **ask_amounts**: for each item, ask the amount of each key listed. 0 is an answer. Real estate tax in a year they sold the property: with a Form 1099-S, what they paid, before any part the buyer paid back at closing (the return takes that part off); with no form, the tax for the days they owned it.
   - The taxpayer knows the amount: record it with \`record-tax-facts\`, under the key and category listed.
   - The taxpayer gives a rough amount ("about $12,000") and the key has \`roughAllowed\`: record it with \`record-assumptions\`. A rough amount is for the comparison only; it never goes on the return.
   - Mortgage interest: ask for the Form 1098 first (\`request-document-upload\`), and read it with \`ingest-1098\`. Without the form, ask the interest paid and how much they still owe on the loan, and record both in one call.
