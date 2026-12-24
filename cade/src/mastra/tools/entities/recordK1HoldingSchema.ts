@@ -6,6 +6,7 @@ import {
   type K1CarriedPassiveLosses,
   type K1HoldingFactValue,
   type K1Section163jAnswers,
+  type PaidByEntity,
   type PartnerLiabilities,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
@@ -108,6 +109,30 @@ const liabilities: { [K in keyof PartnerLiabilities]-?: z.ZodType<PartnerLiabili
   qualifiedNonrecourseFinancing: amount.optional(),
   recourse: amount.optional(),
 };
+
+/* Schedule S (California) needs the kind of tax for these (engine schedule-s/lines.ts asksTaxKind). */
+const KIND_STATES = ["DC", "NH", "TN"];
+const otherStateTax: z.ZodType<PaidByEntity> = z
+  .object({
+    state: z.string().length(2).toUpperCase().describe("The state's two letters"),
+    taxPaid: amount.describe("The owner's share of the income tax paid to it for 2025"),
+    incomeTaxed: z.number().describe("The owner's share of the income that the state taxed"),
+    californiaIncome: z
+      .number()
+      .optional()
+      .describe("What California counts of that same income; leave out when it is the same amount"),
+    groupNonresidentReturn: z
+      .boolean()
+      .optional()
+      .describe("True when the entity filed one return there for its owners together"),
+    taxKind: z
+      .enum(["income", "unincorporated_business", "business_profits", "excise", "other"])
+      .optional()
+      .describe("Only for DC, NH and TN, and needed there: the tax that was paid"),
+  })
+  .refine(({ state, taxKind }) => taxKind !== undefined || !KIND_STATES.includes(state), {
+    message: "taxKind is needed for DC, NH and TN: ask which tax the entity paid there.",
+  });
 
 /* The holding fields that can be several printed amounts: the tool adds them, not the model. */
 export const ADDED_FIELDS = [
@@ -323,6 +348,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .optional()
     .describe(
       "California return: column (c) of the dividend line of the California Schedule K-1 (565 and 568 line 6, 100S line 5, 541 line 2), signed: negative when California taxes less; 0 when none",
+    ),
+  otherStateTaxes: z
+    .array(otherStateTax)
+    .optional()
+    .describe(
+      "California return: the income tax that the entity paid to other states for the owner, as the K-1 or its statement shows it, one entry for each state; an empty list when it shows none. Pass every state each time. Not a city's or a county's tax, not a withholding that the owner gets back on their own return there",
     ),
   section163j: z.object(section163j).optional().describe(section163jDescription),
 };

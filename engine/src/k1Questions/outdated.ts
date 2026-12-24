@@ -32,8 +32,9 @@ const TAX_EXEMPT_INTEREST: CountedAnswer = {
 };
 
 /*
- * One fact for each other state, over every K-1 with income there. What a K-1 can
- * have changed in it goes; with the state alone, Schedule S waits for the amounts.
+ * The owner's own return to another state, one fact for each state: income of every
+ * K-1 can be on it. What a K-1 can have changed in it goes; with the state alone,
+ * Schedule S waits for the amounts. The tax that an entity paid is on its holding.
  */
 const OTHER_STATE_AMOUNTS = [
   "items",

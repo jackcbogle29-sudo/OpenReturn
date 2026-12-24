@@ -255,6 +255,27 @@ describe("an answer that is a total over all K-1s", () => {
     expect((await evaluated()).filingInfo.missingInputs?.["schedule-s"]).toEqual([NEW_YORK]);
   });
 
+  it("the tax that two partnerships paid to one state counts both, and a corrected K-1 asks for its own part", async () => {
+    const alder = await ingest(rental("Alder Rentals LP", "00-0001071", 60000));
+    const cedar = await ingest(rental("Cedar Rentals LP", "00-0001072", 40000));
+    expect(cedar.openQuestions.some(({ record }) => record.includes("otherStateTaxes"))).toBe(true);
+    const newYork = (taxPaid: number, incomeTaxed: number) => ({
+      otherStateTaxes: [{ state: "NY", taxPaid, incomeTaxed }],
+    });
+    await answer(alder.entityId, newYork(3900, 60000));
+    const told = await answer(cedar.entityId, newYork(2600, 40000));
+    expect(told.openQuestions.some(({ record }) => record.includes("otherStateTaxes"))).toBe(false);
+    const credits = async () => (await evaluated()).filingInfo.otherStateCredits;
+    expect(await credits()).toMatchObject([{ state: "NY", taxPaid: 6500 }]);
+
+    const { askAgain } = await ingest({
+      ...rental("Cedar Rentals LP", "00-0001072", 50000),
+      corrects: "k1.partnership.cedar-rentals-lp",
+    });
+    expect(askAgain).toEqual([`k1.holding.${cedar.entityId}.otherStateTaxes`]);
+    expect(await credits()).toMatchObject([{ state: "NY", taxPaid: 3900 }]);
+  });
+
   it("the trusts' minimum tax line waits for a second trust with box 12A, not for one without", async () => {
     const LINE = CA_AMT_ADJUSTMENT_KEYS.estateOrTrustBeneficiary;
     await ingest(trust(box("1", 100), box("12", 100000, "A")));

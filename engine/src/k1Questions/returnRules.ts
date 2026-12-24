@@ -7,6 +7,8 @@ import {
   BUSINESS_INTEREST_LIMIT_KEY,
   BUSINESS_LOSS_LIMIT_KEYS,
   CA_PAYMENT_KEYS,
+  CA_PTE_CREDIT_CARRYOVER_KEY,
+  CA_PTE_CREDIT_CARRYOVER_SMLLC_KEY,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
@@ -162,6 +164,8 @@ const mayBeOnA1099: Counts = (k1) =>
 /*
  * This year's income of the K-1 from a business, a rental or a royalty: what
  * California's elective tax and withholding, and another state's tax, are on.
+ * Box 5 of a trust's K-1 is part of it: "royalties, annuities, and other income"
+ * (irs-1041k1-inst-2025::sec::box-5-other-portfolio-and-nonbusiness-income::b01).
  */
 export const businessIncome = itemsOnRoute(...SCHEDULE_E_ROUTES, "form_4797_line_2");
 
@@ -231,8 +235,35 @@ const CALIFORNIA_CREDIT_RULES: ReadonlyArray<QuestionRule> = [
     creditKeyOf,
     (k1) =>
       k1.california && businessIncome(k1).length > 0 && k1.valueOf(creditKeyOf(k1)) === undefined,
-    "Two things on the California Schedule K-1 or its statement can lower your California tax. Does it show a pass-through entity elective tax credit, and how much? 0 if none. And does it show income tax that was paid to another state for you: which state, how much tax, and on how much income?",
+    "Does the California Schedule K-1 or its statement show a pass-through entity elective tax credit, and how much? It lowers your California tax. 0 if none.",
     { always: true, counts: businessIncome },
+  ),
+  /* FTB 3804-CR line 2, which waits for it once a K-1 has the credit. */
+  ofReturn(
+    CA_PTE_CREDIT_CARRYOVER_KEY,
+    () => true,
+    "Was a part of last year's pass-through entity elective tax credit left over? Last year's California form FTB 3804-CR shows it in Part II, line 5. 0 if none, or if you had no such form.",
+  ),
+  ofReturn(
+    CA_PTE_CREDIT_CARRYOVER_SMLLC_KEY,
+    () => true,
+    "Did you get the elective tax credit that was left over from last year through an LLC that you own alone?",
+  ),
+  ofHolding(
+    ["otherStateTaxes"],
+    (k1) =>
+      k1.california && businessIncome(k1).length > 0 && k1.holding.otherStateTaxes === undefined,
+    (k1) =>
+      `Does the K-1, or a statement with it, show income tax that ${entityWord(k1)} paid to another state for you? It can lower your California tax. For each state: how much tax, and on how much income? If it shows nothing like that, the answer is no.`,
+    {
+      always: true,
+      whenStopped: true,
+      counted: {
+        keys: (k1) => [holdingKeyOf(k1)],
+        fields: ["otherStateTaxes"],
+        counts: businessIncome,
+      },
+    },
   ),
   ofTotal(
     CA_RETURN_AMOUNT_KEYS.withholding592B,

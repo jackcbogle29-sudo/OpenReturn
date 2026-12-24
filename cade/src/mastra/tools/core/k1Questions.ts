@@ -19,6 +19,8 @@ import {
   CA_AMT_CALIFORNIA_CATEGORY,
   CA_AMT_KEYS,
   CA_PAYMENT_KEYS,
+  CA_PTE_CREDIT_CARRYOVER_KEY,
+  CA_PTE_CREDIT_CARRYOVER_SMLLC_KEY,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
   FOREIGN_PARTNERSHIP_1099_OVERLAP_KEY,
@@ -43,6 +45,7 @@ import { loadAndEvaluateScenario } from "../../loadScenario";
 
 const PAPER = "ingest-schedule-k1 with onlyChanges true";
 const OWNER = "record-k1-holding";
+const TAX_FACTS = "record-tax-facts";
 
 /* The answers whose path is the path of their field in record-k1-holding. */
 type OwnerPath =
@@ -52,6 +55,7 @@ type OwnerPath =
 /* The other answers, and the owner's with more to say. A new kind of answer does not compile until it has its line here. */
 export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, string> &
   Partial<Record<OwnerPath, string>> = {
+  owner: `${OWNER}: owner; when Part II names an IRA or another retirement account, notOnReturn alone, once the user has confirmed it`,
   "boxes.amount": `${PAPER}: boxes, each of these boxes with its amount`,
   tradesFinancialInstruments: `${OWNER}: tradesFinancialInstruments; when the statement's line is not trading after all, ${PAPER}, boxes, that box again with the right kind`,
   "boxes.kind": `${PAPER}: boxes, one entry for each line of the statement, with its amount, kind and description`,
@@ -67,9 +71,9 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
   foreignLiabilitiesAtStart: `${OWNER}: foreignLiabilitiesAtStart and foreignLiabilitiesAtEnd; an empty object for no debts`,
   "stockBasis.loans": `${OWNER}: stockBasis.loans, one entry for each loan`,
   "atRisk.simplified": `${OWNER}: atRisk`,
+  otherStateTaxes: `${OWNER}: otherStateTaxes, one entry for each state; an empty list for none. Tax on the user's own return to another state is not here: ${TAX_FACTS}, key other_state_tax.<two letters of the state>, category state_local_tax, value { state, taxPaid, otherStateAdjustedGrossIncome: the income that state taxed, items: [{ description, californiaAmount, otherStateAmount }] }, without the income of an entity that has its own entry for that state`,
 };
 
-const TAX_FACTS = "record-tax-facts";
 /* The start of every key of Schedule CA (540NR) column E: "ca_540nr.california_amount.". */
 const CALIFORNIA_AMOUNTS = caCaliforniaAmountKey("2b").slice(0, -"2b".length);
 
@@ -117,8 +121,10 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: strin
   [
     makeCaPteElectiveCreditFactKey(""),
     "state_local_tax",
-    "{ entityName: string, entityId: the entity's California corporation number, or its Secretary of State file number or EIN, credit: number (0 if none) }. Tax paid to another state is a fact of its own: key other_state_tax.<two letters of the state>, category state_local_tax, value { state, taxPaid, otherStateAdjustedGrossIncome: the income that state taxed, items: [{ description, californiaAmount, otherStateAmount }], groupNonresidentReturn: true when the entity filed one return there for its owners }",
+    "{ entityName: string, entityId: the entity's California corporation number, or its Secretary of State file number or EIN, credit: number (0 if none) }",
   ],
+  [CA_PTE_CREDIT_CARRYOVER_SMLLC_KEY, "state_local_tax", "true or false"],
+  [CA_PTE_CREDIT_CARRYOVER_KEY, "state_local_tax", "the amount, 0 for none"],
   [CA_RETURN_AMOUNT_KEYS.withholding592B, "estimated_payments", "the amount"],
   [CALIFORNIA_AMOUNTS, "state_local_tax", "the amount"],
   [makeK1RentalTradeOrBusinessKey(""), "other", "true or false"],

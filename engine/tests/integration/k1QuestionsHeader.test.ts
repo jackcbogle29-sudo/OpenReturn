@@ -220,6 +220,9 @@ const CASES: Case[] = [
     asks: [
       "californiaScheduleEAdjustment",
       "ca_pte_elective_credit.acme",
+      "prior_year.ca_pte_elective_credit_carryover",
+      "prior_year.ca_pte_elective_credit_carryover_through_smllc",
+      "otherStateTaxes",
       "ca_withholding.form_592b",
     ],
   },

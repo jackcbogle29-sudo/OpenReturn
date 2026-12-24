@@ -63,6 +63,7 @@ export const QUIET: Owner = {
   californiaInterestAdjustment: 0,
   californiaTaxExemptInterestAdjustment: 0,
   californiaDividendAdjustment: 0,
+  otherStateTaxes: [],
 };
 
 /* What the paper says, and the answers that are facts of their own. */
@@ -118,7 +119,9 @@ const WHOLE_FACTS: ReadonlyArray<[prefix: string, category: string, value: unkno
   ["capital_gains.form_6781_loss_carryback", "capital_gains", { elects: false }],
   ["foreign_tax_credit.some_tax_not_creditable", "foreign", false],
   ["foreign_tax_credit.tax_not_creditable.", "foreign", 100],
-  ["ca_pte_elective_credit.", "state_local_tax", { entityName: "Acme", entityId: "1", credit: 0 }],
+  ["ca_pte_elective_credit.", "state_local_tax", { entityName: "Acme", entityId: "1", credit: 90 }],
+  ["prior_year.ca_pte_elective_credit_carryover_through_smllc", "state_local_tax", false],
+  ["prior_year.ca_pte_elective_credit_carryover", "state_local_tax", 40],
   ["ca_withholding.", "estimated_payments", 0],
   ["ca_amt.adjustment.", "other", 0],
   ["ca_passive.prior_year_unallowed_loss.", "rental", 0],

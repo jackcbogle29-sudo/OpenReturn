@@ -141,13 +141,13 @@ const isUnsupported = (value: unknown): value is Unsupported =>
  * Undefined while line 17 waits.
  */
 function taxPaidShare(read: ReadField, input: OtherStateCreditInput, taxPaid: number) {
-  const spouseIncome = input.spouseCaliforniaIncome;
+  const { spouseCaliforniaIncome: spouseIncome, ownTaxPaid = 0 } = input;
   if (spouseIncome === undefined) return taxPaid;
   const ownIncome = numberOrBlank(read("form-540.line.17_ca_agi"));
   if (ownIncome === undefined) return undefined;
-  if (ownIncome <= 0) return 0;
+  if (ownIncome <= 0) return ownTaxPaid;
   const bothIncomes = ownIncome + atLeast(0, spouseIncome);
-  return roundDollars((taxPaid * ownIncome) / bothIncomes);
+  return sum(ownTaxPaid, roundDollars(((taxPaid - ownTaxPaid) * ownIncome) / bothIncomes));
 }
 
 /* One copy's lines; undefined while a stated answer or a return amount waits. */

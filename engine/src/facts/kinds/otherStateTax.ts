@@ -1,6 +1,8 @@
 /*
  * Schedule S (California): net income tax a full-year California resident paid
- * to another state on income California also taxes. One fact per state: "If you
+ * to another state on income California also taxes. One fact for each state that
+ * the taxpayer filed a return with; the tax that a K-1's entity paid there is on
+ * the K-1's holding (PaidByEntity, below), and one Schedule S adds them: "If you
  * have a credit from more than one state, figure the credit separately by
  * completing a separate Schedule S for each state"
  * (ca-540-sched-s-inst-2025::sec::specific-line-instructions::b01). The other
@@ -87,6 +89,37 @@ export interface OtherStateTaxFactValue {
    * taxpayer's own return.
    */
   groupNonresidentReturn?: boolean;
+}
+
+/*
+ * The tax that a partnership, an S corporation, an estate or a trust paid to
+ * another state for this owner: "A partner is allowed a credit for the partner's
+ * share of net income taxes paid by the partnership to another state"
+ * (ca-540-sched-s-inst-2025::sec::g-pass-through-entities::b01;
+ * ::beneficiary-of-an-estate-or-trust::b01). One entry for each state, as the
+ * K-1 or its statement shows it.
+ */
+export interface PaidByEntity extends Pick<
+  OtherStateTaxFactValue,
+  "state" | "taxPaid" | "taxKind" | "groupNonresidentReturn"
+> {
+  /* The owner's share of the entity's income that the state taxed: column (c) and line 9. */
+  incomeTaxed: number;
+  /* Column (b), the part of that income that California taxes; absent when it is the same amount. */
+  californiaIncome?: number;
+}
+
+export function isPaidByEntity(value: unknown): value is PaidByEntity {
+  const entry = value as Partial<PaidByEntity> | null;
+  const isAmount = (amount: unknown) => typeof amount === "number" && Number.isFinite(amount);
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    typeof entry.state === "string" &&
+    isAmount(entry.taxPaid) &&
+    isAmount(entry.incomeTaxed) &&
+    (entry.californiaIncome === undefined || isAmount(entry.californiaIncome))
+  );
 }
 
 export interface OtherStateTaxFact {

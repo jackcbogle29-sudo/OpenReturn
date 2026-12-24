@@ -225,6 +225,10 @@ recorded sale (`<sale key>.california_basis`): Schedule D (540 or 540NR) line 1,
 CA line 7a and FTB 3526 wait for it, and the federal basis is an answer
 (`state/ca/k1SaleBasis.ts`).
 
+The tax that an entity paid to another state for the owner is on the holding too
+(`otherStateTaxes`): Schedule S adds every K-1's part and the owner's own return to that
+state on one copy for each state (`state/ca/schedule-s/otherStateTaxes.ts`).
+
 The routes `schedule_1_line_8c`, `schedule_1_line_8z` and `form_6781_line_1` have
 no answer yet: California takes the federal amount (`schedule-ca/QUESTIONS.md`
 item 15).

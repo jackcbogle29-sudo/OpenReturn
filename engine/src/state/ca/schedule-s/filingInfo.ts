@@ -26,6 +26,8 @@ export interface OtherStateCreditInput {
    * spouse's/RDP's California AGI. Line 7 takes this return's share of the tax.
    */
   spouseCaliforniaIncome?: number;
+  /* The part of taxPaid that is not on that joint return: this owner's share of an entity's tax. */
+  ownTaxPaid?: number;
 }
 
 /*

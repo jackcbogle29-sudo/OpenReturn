@@ -20,10 +20,10 @@
 import {
   CA_RESIDENCY,
   CA_RESIDENCY_DECISION_KEY,
-  getOtherStateTaxFacts,
   type OtherStateTaxFact,
 } from "../../../facts/index.js";
 import type { ResolverInputs } from "../../../resolverInputs.js";
+import { otherStateTaxesOnReturn } from "../schedule-s/otherStateTaxes.js";
 import { resolveScheduleSInfo } from "../schedule-s/resolveInfo.js";
 
 const SCHEDULE_S_KEY = "decisions.scope.must_file_schedule_s";
@@ -41,9 +41,7 @@ const inNonresidentList = (fact: OtherStateTaxFact) =>
 
 /* A nonresident's credit: tax paid to a state of the nonresidents' list. */
 const nonresidentCredit = (inputs: ResolverInputs) =>
-  getOtherStateTaxFacts(inputs.facts).some(
-    (fact) => inNonresidentList(fact) && taxPaidOrAsked(fact),
-  );
+  otherStateTaxesOnReturn(inputs).some((fact) => inNonresidentList(fact) && taxPaidOrAsked(fact));
 
 /*
  * Schedule S's own decision decides. Without it, a nonresident needs the

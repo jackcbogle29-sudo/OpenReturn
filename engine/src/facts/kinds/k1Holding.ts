@@ -15,6 +15,7 @@
 
 import { isIsoDate } from "./depreciation.js";
 import { isK1Section163jAnswers, type K1Section163jAnswers } from "./k1Section163j.js";
+import { isPaidByEntity, type PaidByEntity } from "./otherStateTax.js";
 import type { PartnerLiabilities } from "./scheduleK1.js";
 
 type FactRow = { key: string; value: unknown; category: string };
@@ -439,6 +440,13 @@ export interface K1HoldingFactValue {
    * Schedule CA (540) line 3 column B or C. 0 when there is no difference.
    */
   californiaDividendAdjustment?: number;
+  /*
+   * California return: the tax that the entity paid to other states for this owner,
+   * for Schedule S (state/ca/schedule-s/otherStateTaxes.ts). An empty list: none.
+   * Always asked of a K-1 with business income, because the return is complete
+   * without it.
+   */
+  otherStateTaxes?: PaidByEntity[];
   /* Form 8990: the entity's statement amounts that no K-1 box prints (k1Section163j.ts). */
   section163j?: K1Section163jAnswers;
 }
@@ -611,6 +619,8 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     isLiabilities(value.foreignLiabilitiesAtEnd) &&
     isCarriedLossYears(value.carriedLossYears) &&
     isPartialDisposal(value.partialDisposal) &&
+    (value.otherStateTaxes === undefined ||
+      (Array.isArray(value.otherStateTaxes) && value.otherStateTaxes.every(isPaidByEntity))) &&
     isK1Section163jAnswers(value.section163j)
   );
 }

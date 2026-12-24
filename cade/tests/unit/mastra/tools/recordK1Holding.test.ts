@@ -31,6 +31,8 @@ vi.mock(
 );
 
 const { recordK1Holding } = await import("../../../../src/mastra/tools/entities/recordK1Holding");
+const { recordK1HoldingInput } =
+  await import("../../../../src/mastra/tools/entities/recordK1HoldingSchema");
 const { loadAndEvaluateScenario } = await import("../../../../src/mastra/loadScenario");
 
 const record = (entityId: string, answers: object) =>
@@ -64,6 +66,16 @@ async function evaluated() {
 beforeEach(clearStore);
 
 describe("record-k1-holding", () => {
+  it("takes no tax of New Hampshire without its kind", () => {
+    const paid = { state: "nh", taxPaid: 90, incomeTaxed: 1000 };
+    const read = (entry: object) =>
+      recordK1HoldingInput.safeParse({ year: 2025, entityId: "a", otherStateTaxes: [entry] });
+    expect(read(paid).error?.message).toContain("ask which tax");
+    expect(read({ ...paid, taxKind: "business_profits" }).data?.otherStateTaxes).toEqual([
+      { ...paid, state: "NH", taxKind: "business_profits" },
+    ]);
+  });
+
   it.each(["gareth", "elaida"])("records the holding fact of scenario %s", async (name) => {
     const { facts } = await loadScenario(name);
     const [k1] = readK1Facts(facts).k1s;

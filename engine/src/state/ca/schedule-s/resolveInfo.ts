@@ -1,4 +1,4 @@
-import { getOtherStateTaxFacts, type OtherStateTaxFact } from "../../../facts/index.js";
+import type { OtherStateTaxFact } from "../../../facts/index.js";
 import {
   californiaFilingStatusOf,
   resolveMustFile,
@@ -6,6 +6,7 @@ import {
 } from "../../../resolverInputs.js";
 import type { OtherStateCreditInput, ScheduleSFilingInfo } from "./filingInfo.js";
 import { asksTaxKind, residentCreditAllowed } from "./lines.js";
+import { byState, isComplete, otherStateTaxesOnReturn } from "./otherStateTaxes.js";
 
 const finite = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
@@ -57,22 +58,17 @@ function creditInput(fact: OtherStateTaxFact, separateReturn: boolean): OtherSta
   };
 }
 
-const complete = (input: OtherStateCreditInput) =>
-  input.items !== undefined &&
-  input.taxPaid !== undefined &&
-  input.otherStateAdjustedGrossIncome !== undefined &&
-  input.answersMissing !== true;
-
 /*
  * The states California allows the credit for, with tax paid above 0 or not
  * stated yet: one copy each. Schedule P (540) counts the credit from them.
  */
 export function otherStateCreditInputs(inputs: ResolverInputs): OtherStateCreditInput[] {
   const separateReturn = californiaFilingStatusOf(inputs) === "married_filing_separately";
-  return getOtherStateTaxFacts(inputs.facts)
+  const paid = otherStateTaxesOnReturn(inputs)
     .filter((fact) => typeof fact.value?.state === "string" && residentCreditAllowed(fact.value))
     .map((fact) => creditInput(fact, separateReturn))
     .filter((input) => input.taxPaid === undefined || input.taxPaid > 0);
+  return byState(paid);
 }
 
 /*
@@ -102,7 +98,7 @@ export function resolveScheduleSInfo(inputs: ResolverInputs): ScheduleSFilingInf
     mustFile: { "schedule-s": resolution },
     missingInputs: {
       "schedule-s": filed
-        ? credits.filter((input) => !complete(input)).map((input) => input.factKey)
+        ? credits.filter((input) => !isComplete(input)).map((input) => input.factKey)
         : [],
     },
     otherStateCredits: filed ? credits : [],
