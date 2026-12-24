@@ -33,8 +33,10 @@ import {
  *   - alike in every field, the CORRECTED mark too: one form read twice. It
  *     counts once;
  *   - neither marked CORRECTED, and of two accounts, persons or days, or with
- *     two ids and two first amounts: two forms. Both count. So do two with
- *     other numbers and other first amounts, CORRECTED or not;
+ *     two ids, two first amounts and no number in common: two forms. Both
+ *     count;
+ *   - one marked CORRECTED, and of two accounts or persons with two first
+ *     amounts: two forms as well;
  *   - anything else is a question: nothing is recorded, and the caller answers
  *     with `corrects` or `anotherForm`.
  */
@@ -264,9 +266,9 @@ function repeatForm(found: Search, rows: TaxFactRow[]): PlacedDocument | undefin
   });
   if (again.length === 0 || again.length < facts.length) return undefined;
   /* A corrected record with fewer bonds than the one on file drops the others. */
-  const form = found.forms.find((each) => each.some((row) => row.key === again[0].key));
-  const isWhole = !isMarkedCorrected(facts[0].value) || form?.length === facts.length;
-  if (found.document.isRecord && !isWhole) return undefined;
+  const form = found.forms.find((each) => each.some((row) => row.key === again[0].key)) ?? [];
+  const isCorrection = found.document.isRecord && isMarkedCorrected(facts[0].value);
+  if (isCorrection && form.length > facts.length) return undefined;
   const note = `Already recorded under ${again[0].key} with the same amounts, so it counts once. ${howToAdd(found, " with the same amounts")}`;
   return { facts: again, repeated: true, note };
 }

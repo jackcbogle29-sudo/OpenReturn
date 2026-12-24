@@ -120,13 +120,14 @@ const numbersOf = (one: unknown, other: unknown): string[][] =>
 const haveTwoAmounts = (one: unknown, other: unknown): boolean =>
   amountsIn(one)[0] !== amountsIn(other)[0];
 
-/* A correction changes the number of a form or its first amount. With both another, it is of another form. */
+/* A CORRECTED form can have another number or another first amount than its original, hardly ever both. */
 export const isOfAnother = (one: unknown, other: unknown): boolean =>
   haveTwoAmounts(one, other) && numbersOf(one, other).some(isClearlyOther);
 
 /*
  * Two forms of one company, neither marked CORRECTED, that are two for sure:
- * of two accounts, persons or days, or with two ids and two first amounts.
+ * of two accounts, persons or days, or with two ids, two first amounts and no
+ * number in common.
  */
 export function areTwo(one: unknown, other: unknown, hasOneId: boolean): boolean {
   if (!isObject(one) || !isObject(other)) return false;
@@ -134,8 +135,9 @@ export function areTwo(one: unknown, other: unknown, hasOneId: boolean): boolean
   /* One number is one account or one person, whatever the id, the name and the owner say. */
   if (numbers.some(isOneNumber)) return numbers.some(isClearlyOther);
   const persons = pairsOf(one, other, PERSON).map((pair) => pair.map(wordsOf));
-  const days = pairsOf(one, other, /./).filter((pair) => pair.every(isDay));
-  if ([...numbers, ...persons, ...days.map((pair) => pair.map(dayOf))].some(isClearlyOther))
-    return true;
+  const days = pairsOf(one, other, /./)
+    .filter((pair) => pair.every(isDay))
+    .map((pair) => pair.map(dayOf));
+  if ([...numbers, ...persons, ...days].some(isClearlyOther)) return true;
   return (!hasOneId || numbers.length > 0) && haveTwoAmounts(one, other);
 }

@@ -340,7 +340,7 @@ export function DocumentsView(props: {
     readings.some(({ id }) => id === reading.id),
   );
 
-  /* The person leaves a reading out: this return does not offer it again while it has the others. */
+  /* The person leaves a reading out: this return offers it again only when a file it uses is removed. */
   async function leaveOut(filing: FilingRecord, reading: ShelfReading) {
     setQuestions((open) =>
       open.filter((each) => each.filing.id !== filing.id || each.reading.id !== reading.id),

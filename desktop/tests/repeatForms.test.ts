@@ -284,6 +284,22 @@ describe("a form and its CORRECTED one", () => {
     expect((await box("box2")).filter(Boolean)).toEqual([5500]);
   });
 
+  it("a W-2c that was read without its mark: is asked about before the wages go", async () => {
+    const { add, press, box } = await openShelf();
+    const blank = { box1: 0, box3: 0, box4: 0, box5: 0, box6: 0, box16: 0, box17: 0 };
+    await add("w2.pdf", ["ingest-w2-structured", W2]);
+    const { questions } = await add("w2c.pdf", [
+      "ingest-w2-structured",
+      { ...W2, ...blank, box2: 5500 },
+    ]);
+    const next = await press(questions[0], "It corrects that one");
+    expect(next.questions[0].question).toMatch(/^It shows nothing in box 1, .*amounts there/);
+    expect((await box("box1")).filter(Boolean)).toEqual([52000]);
+    await press(next.questions[0], "It is a W-2c: those amounts stay");
+    expect((await box("box1")).filter(Boolean)).toEqual([52000]);
+    expect((await box("box2")).filter(Boolean)).toEqual([5500]);
+  });
+
   it("a record of three savings bonds and its correction with two: one answer", async () => {
     const { add, press, remove, box } = await openShelf();
     const bonds = (...proceeds: number[]) => ({
