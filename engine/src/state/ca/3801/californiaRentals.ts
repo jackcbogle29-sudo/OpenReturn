@@ -42,9 +42,9 @@ import {
 import { isRentalActivity, selfRentalState } from "../../../federal/rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
 import { line21Amount, rentalLine21Gap } from "../../../federal/schedule-e/lines.js";
-import { sum } from "../../../money.js";
 import type { FilingStatus } from "../../../values.js";
 import { californiaAdjustment, form3885AFigures } from "../3885a/lines.js";
+import { statedRentalDepreciation } from "../schedule-ca/statedDepreciation.js";
 
 /* One Schedule E Part I property, for both worksheets on Side 2 and Parts IV and V. */
 export interface CaScheduleEActivity {
@@ -160,8 +160,8 @@ function worksheetName(property: RentalProperty): string {
  */
 function depreciationDifference(value: RentalFactValue): number | string | undefined {
   if (!value.depreciation) {
-    const federal = value.expenses?.depreciationOrDepletion ?? 0;
-    return federal > 0 ? sum(federal, -(value.californiaDepreciation ?? federal)) : 0;
+    const stated = statedRentalDepreciation(value);
+    return stated === undefined ? 0 : stated.federal - (stated.california ?? stated.federal);
   }
   const gap = form3885AFigures(value.depreciation).gap;
   if (gap) return gap;
