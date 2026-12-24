@@ -84,7 +84,7 @@ export function paymentConflicts(
     if (corrects) {
       return held.has(key)
         ? []
-        : `"${key}" holds nothing to correct. Use the key of the payment (list-tax-facts shows it), or leave out corrects for a new payment.`;
+        : `"${key}" holds nothing to correct. Payments on file: ${[...held.keys()].join(", ") || "none"}. Use the key of the payment, or leave out corrects for a new payment.`;
     }
     if (!before?.amount || !given.get(key)?.amount) return [];
     return `"${key}" already holds a payment of ${inWords(before)}. The same payment needs no second call. To correct it or add its day, call again with this key and corrects: true. Another payment, such as the spouse's, gets a key of its own.`;
