@@ -27,13 +27,15 @@ const toRow = (fact: TaxFact): TaxFactRow => ({
 });
 
 vi.mock("../../../../src/mastra/db/taxFacts", () => ({
-  recordFact: async (_scope: unknown, fact: TaxFact) => void store.push(toRow(fact)),
-  recordFacts: async (_scope: unknown, facts: TaxFact[]) =>
-    void facts.forEach((fact) => store.push(toRow(fact))),
+  recordPlannedFacts: async (_scope: unknown, plan: () => Promise<{ facts: TaxFact[] }>) => {
+    const planned = await plan();
+    planned.facts.forEach((fact) => store.push(toRow(fact)));
+    return planned;
+  },
   listFacts: async (_scope: unknown, opts: { category?: string }) =>
     [...store].reverse().filter((row) => !opts.category || row.category === opts.category),
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
-    store.filter((row) => keys.includes(row.key)),
+    keys.flatMap((key) => store.filter((row) => row.key === key).slice(-1)),
 }));
 
 vi.mock("../../../../src/mastra/tools/core/userContext", () => ({

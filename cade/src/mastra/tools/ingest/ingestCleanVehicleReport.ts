@@ -3,7 +3,8 @@ import { makeCleanVehicleFactKey, type CleanVehicleFactValue } from "@openreturn
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /* "02/08/2025" as the fact holds it: "2025-02-08". A date already in that shape is kept. */
 export function isoDateOf(printed: string): string {
@@ -17,7 +18,7 @@ const firstWordOf = (text: string) => text.trim().split(" ")[0] ?? "";
 
 /* "Aurelle" + "Sona S2" → "aurelle-sona". */
 export const vehicleSlugOf = (input: { make: string; model: string; vehicleSlug?: string }) =>
-  input.vehicleSlug || slugify(`${input.make} ${firstWordOf(input.model)}`) || "vehicle";
+  idFor(input.vehicleSlug, slugify(`${input.make} ${firstWordOf(input.model)}`), "vehicle");
 
 const AnswersSchema = z.object({
   acquiredForUse: z
@@ -74,6 +75,7 @@ export const CleanVehicleReportSchema = z.object({
     .optional()
     .describe("Amount of credit transferred to the dealer. Leave it out when the report says No."),
   answers: AnswersSchema.describe("The taxpayer's answers; the report does not print them"),
+  ...correctsField,
   sourceNote: z.string().default("Clean vehicle seller report ingested via structured payload"),
 });
 
@@ -108,9 +110,9 @@ export const ingestCleanVehicleReport = createTool({
   id: "ingest-clean-vehicle-report",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one clean vehicle seller report (the dealer's time-of-sale report for a new or previously owned clean vehicle; Form 8936). Call ONCE per vehicle. Writes one fact under category 'other'. Copy the values as printed; do not work out a credit. Ask the taxpayer's answers before the call: the fact holds them too. Calling again with the same vehicleSlug replaces the vehicle.",
+    "Ingest one clean vehicle seller report (the dealer's time-of-sale report for a new or previously owned clean vehicle; Form 8936). Call ONCE per vehicle. Writes one fact under category 'other'. Copy the values as printed; do not work out a credit. Ask the taxpayer's answers before the call: the fact holds them too.",
   inputSchema: CleanVehicleReportSchema,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -121,7 +123,12 @@ export const ingestCleanVehicleReport = createTool({
       sourceNote: input.sourceNote,
     };
     const { key, value } = cleanVehicleFactOf(input);
-    await recordIngestFact(ctx, "other", key, value);
-    return { factKey: key };
+    const { note } = await recordDocument(ctx, {
+      name: `Clean vehicle report for the ${input.make} ${input.model}`,
+      facts: [{ category: "other", key, value }],
+      ifAnother: "call again with a new vehicleSlug",
+      corrects: input.corrects,
+    });
+    return { factKey: key, note };
   },
 });

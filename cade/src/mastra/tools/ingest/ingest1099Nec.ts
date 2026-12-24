@@ -6,13 +6,14 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify } from "./ingestShared";
+import { idFor, PayerSchema, slugify } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 export const ingest1099Nec = createTool({
   id: "ingest-1099-nec",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-NEC (nonemployee compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned.",
+    "Ingest one Form 1099-NEC (nonemployee compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'self_employment'. To correct a form, call again with the formId this call returned and corrects: true.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema.describe("The PAYER block of the form"),
@@ -26,7 +27,7 @@ export const ingest1099Nec = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId when you correct the form.",
+        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId, with corrects: true, to correct the form.",
       ),
     accountNumber: z.string().optional(),
     box1: z.number().optional().describe("Nonemployee compensation"),
@@ -39,12 +40,13 @@ export const ingest1099Nec = createTool({
     box5: z.number().optional().describe("State tax withheld"),
     box6: z.string().optional().describe("State/Payer's state no."),
     box7: z.number().optional().describe("State income"),
+    ...correctsField,
     sourceNote: z.string().default("Form 1099-NEC ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string(), formId: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), formId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, payer, formId: givenFormId, sourceNote, ...fields } = input;
+    const { year, payer, formId: givenFormId, corrects, sourceNote, ...fields } = input;
     const value: NonemployeeCompensationFactValue = {
       payerName: payer.name,
       payerTin: payer.tin,
@@ -52,15 +54,18 @@ export const ingest1099Nec = createTool({
     };
     // The payer's TIN, not its name: a name can be spelled two ways on two forms.
     const payerSlug = `tin-${slugify(payer.tin)}`;
-    const formId = givenFormId ?? default1099NecFormId(fields);
+    const formId = idFor(givenFormId, default1099NecFormId(fields));
     const factKey = makeNonemployeeCompensationFactKey(payerSlug, formId);
-    await recordIngestFact(
+    const { note } = await recordDocument(
       { scope, userId, filingId, year, sourceNote },
-      "self_employment",
-      factKey,
-      value,
+      {
+        name: `Form 1099-NEC from ${payer.name}`,
+        facts: [{ category: "self_employment", key: factKey, value }],
+        ifAnother: "call again with a new formId",
+        corrects,
+      },
     );
-    return { factKey, formId };
+    return { factKey, formId, note };
   },
 });
 

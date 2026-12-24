@@ -1,0 +1,243 @@
+import type { TaxFactRow } from "@openreturn/engine/facts";
+import { z } from "zod";
+import { listFacts, listFactsByKeys, recordPlannedFacts } from "../../db/taxFacts";
+import { factRow, idFor, slugify, type FactInput, type IngestCtx } from "./ingestShared";
+
+/*
+ * The one place an ingest tool writes a document. A document's fact key comes
+ * from what the form prints (the company, a date), and two real forms can print
+ * the same: both spouses' W-2s from one employer, two accounts at one bank. The
+ * newest fact of a key wins, so a plain write would drop the first form with no
+ * word. Code cannot tell a second form from a correction of the first, so a
+ * recorded form with other values is never replaced unless the call says so.
+ */
+
+export const correctsField = {
+  corrects: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only when this call corrects or completes the same form recorded before (a W-2c, a form marked CORRECTED, an amended K-1, an answer that came later): it then replaces that one. Leave it out for a first form and for another form from the same company.",
+    ),
+};
+
+/* For a tool whose key had no id of its own to vary. */
+export const formIdField = {
+  formId: z
+    .string()
+    .optional()
+    .describe(
+      "Leave it out for the first form. For another form that the tool says is already recorded: a short id, such as '2'. Pass it again, with corrects: true, to correct that form.",
+    ),
+};
+
+export const withFormId = (id: string, formId: string | undefined): string =>
+  formId === undefined ? id : slugify(`${id}-${formId}`);
+
+export const noteField = {
+  note: z
+    .string()
+    .optional()
+    .describe("Set when the call did not simply record a new form: read it before going on"),
+};
+
+/* The ifAnother of a tool whose id is the account's (statementFields). */
+export const NEW_ACCOUNT_SLUG =
+  "call again with a new accountSlug, and use it for every form of that account";
+
+export interface IngestedDocument {
+  /* The document as a message names it: "Form 1098-E from Loan Servicer". */
+  name: string;
+  facts: FactInput[];
+  /* What to do when it is another form, after "If it is another form, ": "call again with a new formId". */
+  ifAnother: string;
+  corrects?: boolean;
+  /* Facts that go in only with the document, over what they held: the identity facts of a W-2. */
+  alongside?: () => FactInput[] | Promise<FactInput[]>;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/* The value as the database keeps it (no undefined fields), with its fields in one order. */
+const asText = (value: unknown): string =>
+  JSON.stringify(value ?? null, (_, field: unknown) =>
+    isRecord(field) ? Object.fromEntries(Object.entries(field).sort()) : field,
+  );
+
+const sameValue = (left: unknown, right: unknown): boolean => asText(left) === asText(right);
+
+/* "box1, box2": the fields that differ. Names only: a value can hold an SSN. */
+function differencesOf(document: IngestedDocument, recorded: TaxFactRow): string {
+  const given = document.facts.find((fact) => fact.key === recorded.key)?.value;
+  if (!isRecord(recorded.value) || !isRecord(given)) return "the value";
+  const old = recorded.value;
+  const fields = [...new Set([...Object.keys(old), ...Object.keys(given)])];
+  return fields.filter((field) => !sameValue(old[field], given[field])).join(", ");
+}
+
+const nothingToCorrect = (document: IngestedDocument): Error =>
+  new Error(
+    `${document.name}: corrects is true, but nothing is recorded under ${document.facts[0].key}. Nothing was recorded. If the form is recorded under another key (list-tax-facts shows them), pass the id in that key. If it was never recorded, call again without corrects.`,
+  );
+
+const wouldReplace = (document: IngestedDocument, recorded: TaxFactRow): Error =>
+  new Error(
+    `${document.name}: ${recorded.key} already holds other values (${recorded.sourceNote ?? "no source note"}). Different: ${differencesOf(document, recorded)}. Nothing was recorded. If this is the same form, corrected or completed, call again with corrects: true. If it is another form, ${document.ifAnother}. If you cannot tell, ask the user.`,
+  );
+
+/*
+ * A form whose key holds other values can still be on file: under another id
+ * (the second account at a bank), or replaced since by its correction. A second
+ * read of it must not count twice, or undo the correction.
+ */
+async function throwIfOnFile(ctx: IngestCtx, document: IngestedDocument): Promise<void> {
+  const [{ category, key, value }] = document.facts;
+  const rows = await listFacts(ctx.scope, { taxYear: ctx.year, category, limit: 2000 });
+  const same = rows.find((row) => sameValue(row.value, value));
+  if (same === undefined) return;
+  const isLatest = rows.find((row) => row.key === same.key) === same;
+  const found = isLatest
+    ? `this form is already recorded under ${same.key}`
+    : `${same.key} held these values until a correction replaced them`;
+  throw new Error(
+    `${document.name}: ${found}. Nothing was recorded. Leave this form out, unless it corrects the form that ${key} holds (call again with corrects: true) or is another form with the same numbers (${document.ifAnother}).`,
+  );
+}
+
+const sameAgain = (document: IngestedDocument): string =>
+  `Already recorded under ${document.facts[0].key} with the same values, so the return stays as it was. If it is another form with the same numbers, ${document.ifAnother}.`;
+
+const replacedForm = (document: IngestedDocument, recorded: TaxFactRow): string =>
+  `Replaced the form recorded under ${recorded.key}. Different: ${differencesOf(document, recorded)}. If that was another form, record that one again with corrects: true, then this one under its own id, if the tool takes one.`;
+
+const holds = (recorded: TaxFactRow[], fact: FactInput): boolean =>
+  recorded.some(
+    (row) =>
+      row.key === fact.key && row.category === fact.category && sameValue(row.value, fact.value),
+  );
+
+/* What to tell Cade about a form the return already has, or an error that says how to call again. */
+function planFor(
+  document: IngestedDocument,
+  recorded: TaxFactRow[],
+): { repeated: boolean; note?: string } {
+  if (document.corrects && recorded.length === 0) throw nothingToCorrect(document);
+  const changed = document.facts.filter((fact) => !holds(recorded, fact));
+  if (changed.length === 0) return { repeated: true, note: sameAgain(document) };
+  const replaced = recorded.find((row) =>
+    changed.some((fact) => fact.key === row.key && !sameValue(row.value, fact.value)),
+  );
+  if (replaced === undefined) return { repeated: false };
+  if (!document.corrects) throw wouldReplace(document, replaced);
+  return { repeated: false, note: replacedForm(document, replaced) };
+}
+
+/* Of a form read again, the facts that still hold: a value stated since then stays. */
+async function stillHeld(ctx: IngestCtx, facts: FactInput[]): Promise<FactInput[]> {
+  if (facts.length === 0) return [];
+  const keys = facts.map((fact) => fact.key);
+  const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
+  return facts.filter((fact) => holds(recorded, fact));
+}
+
+/*
+ * Records the document with every fact of it, or throws with nothing written.
+ * A form the return already has is written again under its own key, and still
+ * counts once. The desktop removes a document with the rows that its reading
+ * wrote: a second copy of the form then keeps it on the return.
+ */
+export async function recordDocument(
+  ctx: IngestCtx,
+  document: IngestedDocument,
+): Promise<{ note?: string; factsWritten: number }> {
+  const keys = document.facts.map((fact) => fact.key);
+  const { facts, note } = await recordPlannedFacts(ctx.scope, async () => {
+    const recorded = await listFactsByKeys(ctx.scope, ctx.year, keys);
+    if (!document.corrects && recorded.length > 0 && !holds(recorded, document.facts[0])) {
+      await throwIfOnFile(ctx, document);
+    }
+    const { repeated, note } = planFor(document, recorded);
+    const given = (await document.alongside?.()) ?? [];
+    const alongside = repeated ? await stillHeld(ctx, given) : given;
+    return { facts: [...document.facts, ...alongside].map((fact) => factRow(ctx, fact)), note };
+  });
+  return { note, factsWritten: facts.length };
+}
+
+type Owner = "taxpayer" | "spouse";
+
+interface OwnedForm {
+  owner?: Owner;
+  employee?: { ssn?: string };
+}
+
+const isW2 = (form: OwnedForm): boolean => "employerEin" in form;
+
+/* An employee's copy can print the last four digits alone. */
+const lastDigitsOf = (ssn: string): string => ssn.replace(/\D/g, "").slice(-4);
+
+/*
+ * By the SSN when both print one (a W-2), else by the owner. A form with no owner can be either
+ * spouse's. Every box equal is one form read twice: the call then has to say that it is not.
+ */
+function canBeOnePersons(recorded: OwnedForm, form: OwnedForm): boolean {
+  const { owner, employee } = form;
+  if (isW2(form) && sameValue({ ...recorded, owner, employee }, form)) return true;
+  const [recordedSsn, ssn] = [recorded.employee?.ssn, form.employee?.ssn];
+  if (recordedSsn && ssn) return lastDigitsOf(recordedSsn) === lastDigitsOf(ssn);
+  return !recorded.owner || !form.owner || recorded.owner === form.owner;
+}
+
+/*
+ * The default id of a form with an owner. The spouse's starts with "spouse-",
+ * so both spouses' forms from one company are kept. But a form that can be the
+ * same person's keeps the id it was recorded under, whoever it was read as
+ * then: a second copy under the other id would count twice.
+ */
+export async function defaultIdOf(
+  ctx: IngestCtx,
+  form: OwnedForm,
+  id: string,
+  keyOf: (id: string) => string,
+): Promise<string> {
+  const ids = form.owner === "spouse" ? [`spouse-${id}`, id] : [id, `spouse-${id}`];
+  const recorded = (await listFactsByKeys(ctx.scope, ctx.year, ids.map(keyOf)))
+    .filter((row) => canBeOnePersons(row.value as OwnedForm, form))
+    .map((row) => row.key);
+  return ids.find((each) => recorded.includes(keyOf(each))) ?? ids[0];
+}
+
+/*
+ * For a form whose fact holds no owner: the other spouse's key when it
+ * holds these very values. The form was then read before Cade knew whose it was.
+ */
+export async function ownersKeyOf(
+  ctx: IngestCtx,
+  [own, other]: string[],
+  value: object,
+): Promise<string> {
+  const [held, both] = await listFactsByKeys(ctx.scope, ctx.year, [own, other]);
+  return !both && held?.key === other && sameValue(held.value, value) ? other : own;
+}
+
+export const ownerFirst = (owner: Owner): Owner[] =>
+  owner === "spouse" ? ["spouse", "taxpayer"] : ["taxpayer", "spouse"];
+
+/*
+ * As idFor, but an id with a dot stays when a saved fact holds it. The engine
+ * sums some boxes over every fact of a category (dividends, the withholding on
+ * W-2s), so a copy under the cleaned id would count twice.
+ */
+export async function recordedIdFor(
+  ctx: IngestCtx,
+  keyOf: (id: string) => string,
+  given: string | undefined,
+  otherwise: string,
+): Promise<string> {
+  if (given?.includes(".")) {
+    const saved = await listFactsByKeys(ctx.scope, ctx.year, [keyOf(given)]);
+    if (saved.length > 0) return given;
+  }
+  return idFor(given, otherwise);
+}

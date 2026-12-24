@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, defaultIdOf, noteField, recordDocument } from "./recordDocument";
 
 /*
  * "Paid qualified medical expenses" is a verbal fact (hsa.distributions_all_qualified).
@@ -38,6 +39,7 @@ export const form1099SAInput = z.object({
   box3: z.string().describe("Distribution code, e.g. '1' (normal distribution)"),
   box4: z.number().optional().describe("FMV on date of death"),
   box5: z.enum(ACCOUNT_TYPES).describe("Account type checkbox"),
+  ...correctsField,
   sourceNote: z.string().default("Form 1099-SA ingested via structured payload"),
 });
 
@@ -58,11 +60,13 @@ const withoutBlanks = <T extends object>(value: T): T =>
 
 const tinSlug = (tin: string | undefined) => (tin ? `tin-${tin.split("-").join("")}` : "payer");
 
+const accountOf = ({ accountSlug, payer }: Form1099SAInput): string =>
+  idFor(accountSlug, slugify(payer.name), tinSlug(payer.tin));
+
 export function form1099SAFact(input: Form1099SAInput): {
   key: string;
   value: HsaDistributionFactValue;
 } {
-  const slug = input.accountSlug || slugify(input.payer.name) || tinSlug(input.payer.tin);
   const value = withoutBlanks<HsaDistributionFactValue>({
     payerName: input.payer.name,
     payerTin: input.payer.tin,
@@ -73,7 +77,8 @@ export function form1099SAFact(input: Form1099SAInput): {
     box5: input.box5,
     owner: input.owner,
   });
-  const key = makeHsaDistributionFactKey(slug, input.distributionId || distributionIdOf(input));
+  const distributionId = idFor(input.distributionId, distributionIdOf(input));
+  const key = makeHsaDistributionFactKey(accountOf(input), distributionId);
   return { key, value };
 }
 
@@ -83,7 +88,7 @@ export const ingest1099SA = createTool({
   description:
     "Ingest one Form 1099-SA (HSA, Archer MSA or Medicare Advantage MSA distribution). Call ONCE per form. Writes one fact under category 'hsa'. On a joint return, set owner from the recipient's name. Then ask the user whether every distribution paid qualified medical expenses, if not yet known.",
   inputSchema: form1099SAInput,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -93,8 +98,22 @@ export const ingest1099SA = createTool({
       year: input.year,
       sourceNote: input.sourceNote,
     };
-    const { key, value } = form1099SAFact(input);
-    await recordIngestFact(ctx, "hsa", key, value);
-    return { factKey: key };
+    const defaultId = await defaultIdOf(
+      ctx,
+      input,
+      distributionIdOf({ ...input, owner: undefined }),
+      (id) => makeHsaDistributionFactKey(accountOf(input), id),
+    );
+    const { key, value } = form1099SAFact({
+      ...input,
+      distributionId: input.distributionId || defaultId,
+    });
+    const { note } = await recordDocument(ctx, {
+      name: `Form 1099-SA from ${input.payer.name}`,
+      facts: [{ category: "hsa", key, value }],
+      ifAnother: "set owner when it is the spouse's, or call again with a new distributionId",
+      corrects: input.corrects,
+    });
+    return { factKey: key, note };
   },
 });

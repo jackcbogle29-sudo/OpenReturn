@@ -6,13 +6,14 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify } from "./ingestShared";
+import { idFor, PayerSchema, slugify } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 export const ingest1099G = createTool({
   id: "ingest-1099-g",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form 1099-G (certain government payments, such as unemployment compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'other'. To correct a form, call again with the formId this call returned.",
+    "Ingest one Form 1099-G (certain government payments, such as unemployment compensation). Call ONCE per form. Pass only the boxes that have values. Writes one fact under category 'other'. To correct a form, call again with the formId this call returned and corrects: true.",
   inputSchema: z.object({
     year: z.number().int(),
     payer: PayerSchema.describe("The PAYER block of the form"),
@@ -20,7 +21,7 @@ export const ingest1099G = createTool({
       .string()
       .optional()
       .describe(
-        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId when you correct the form.",
+        "Stable id for this form. Defaults to the account number, or to the box 1 cents. Pass the returned formId, with corrects: true, to correct the form.",
       ),
     accountNumber: z.string().optional(),
     farmId: z
@@ -47,12 +48,13 @@ export const ingest1099G = createTool({
     box10a: z.string().optional().describe("State"),
     box10b: z.string().optional().describe("State identification no."),
     box11: z.number().optional().describe("State income tax withheld"),
+    ...correctsField,
     sourceNote: z.string().default("Form 1099-G ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string(), formId: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), formId: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, payer, formId: givenFormId, sourceNote, ...fields } = input;
+    const { year, payer, formId: givenFormId, corrects, sourceNote, ...fields } = input;
     const value: GovernmentPaymentsFactValue = {
       payerName: payer.name,
       payerTin: payer.tin,
@@ -60,10 +62,18 @@ export const ingest1099G = createTool({
     };
     // The payer's TIN, not its name: a name can be spelled two ways on two forms.
     const payerSlug = `tin-${slugify(payer.tin)}`;
-    const formId = givenFormId ?? default1099GFormId(fields);
+    const formId = idFor(givenFormId, default1099GFormId(fields));
     const factKey = makeGovernmentPaymentsFactKey(payerSlug, formId);
-    await recordIngestFact({ scope, userId, filingId, year, sourceNote }, "other", factKey, value);
-    return { factKey, formId };
+    const { note } = await recordDocument(
+      { scope, userId, filingId, year, sourceNote },
+      {
+        name: `Form 1099-G from ${payer.name}`,
+        facts: [{ category: "other", key: factKey, value }],
+        ifAnother: "call again with a new formId",
+        corrects,
+      },
+    );
+    return { factKey, formId, note };
   },
 });
 

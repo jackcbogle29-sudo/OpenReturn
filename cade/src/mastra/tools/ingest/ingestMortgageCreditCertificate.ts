@@ -6,7 +6,8 @@ import {
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, type IngestCtx } from "./ingestShared";
+import type { IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /* What the certificate prints. */
 const printedCertificate = z.object({
@@ -54,6 +55,7 @@ export const mortgageCreditCertificateInput = z.object({
     })
     .optional()
     .describe("Only when the loan was refinanced and the certificate reissued."),
+  ...correctsField,
   sourceNote: z.string().default("Mortgage Credit Certificate ingested via structured payload"),
 });
 
@@ -84,7 +86,7 @@ export const ingestMortgageCreditCertificate = createTool({
   description:
     "Ingest one Mortgage Credit Certificate (MCC) from a state or local housing agency (Form 8396). Call ONCE; a second certificate is not supported (say so). Writes one fact under category 'mortgage'. Copy the certificate's values as printed. Two amounts are not on it and must come first: the interest paid (Form 1098 box 1) and the loan's original amount (ask). Never fill either from a guess.",
   inputSchema: mortgageCreditCertificateInput,
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -95,7 +97,12 @@ export const ingestMortgageCreditCertificate = createTool({
       sourceNote: `${input.sourceNote} (Mortgage Credit Certificate from ${input.certificate.issuerName})`,
     };
     const { key, value } = mortgageCreditCertificateFact(input);
-    await recordIngestFact(ctx, "mortgage", key, value);
-    return { factKey: key };
+    const { note } = await recordDocument(ctx, {
+      name: `Mortgage Credit Certificate from ${input.certificate.issuerName}`,
+      facts: [{ category: "mortgage", key, value }],
+      ifAnother: "do not record it: tell the user that a second certificate is not supported yet",
+      corrects: input.corrects,
+    });
+    return { factKey: key, note };
   },
 });
