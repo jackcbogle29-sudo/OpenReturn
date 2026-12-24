@@ -11,7 +11,14 @@ import {
 } from "../facts/index.js";
 import { sum } from "../money.js";
 import { HALVED, WAGES_FELL } from "./lines.js";
-import { addressWords, isSameStreet, isShortForm, yearOverYearSlug } from "./payerNames.js";
+import {
+  addressWords,
+  hasHouseNumber,
+  isNearlyTheLease,
+  isSameStreet,
+  isShortForm,
+  yearOverYearSlug,
+} from "./payerNames.js";
 import {
   changeOf,
   dollars,
@@ -61,6 +68,7 @@ const PASSES: ReadonlyArray<(last: Source, now: Source) => boolean> = [
   sameName,
   (last, now) => last.family === "rental" && isSameStreet(last.words, now.words),
   shortOf,
+  (last, now) => last.family === "rental" && isNearlyTheLease(last.name, now.name),
   (last, now) => last.isUnnamed && now.isUnnamed && canBeCounted(last, now),
   (last, now) => (last.isUnnamed || now.isUnnamed) && canBeCounted(last, now),
 ];
@@ -131,7 +139,7 @@ function inWords(one: Source, total: number | null): string {
   const { family, name, words, amounts, isUnnamed } = one;
   if (family === "k1") return isUnnamed ? "a K-1" : `${name} (a K-1)`;
   if (family === "rental") {
-    if (!isUnnamed) return `the rental property ${name}`;
+    if (hasHouseNumber(name)) return `the rental property ${name}`;
     /* An oil lease has a name and no house number. "Royalty" alone names none. */
     return words.length > 1 ? `the property ${name}` : "a rental property";
   }
@@ -262,7 +270,7 @@ export interface ComparedSources {
 /* Which rental a sale explains: the one that it names, or else any building, or one with no address. */
 const SALE_FITS: ReadonlyArray<(sold: readonly string[], gone: Source) => boolean> = [
   (sold, { words }) => isSameStreet(sold, words),
-  (_sold, { isUnnamed }) => !isUnnamed,
+  (_sold, { name }) => hasHouseNumber(name),
   () => true,
 ];
 

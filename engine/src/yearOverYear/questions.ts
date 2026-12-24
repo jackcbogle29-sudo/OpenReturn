@@ -66,11 +66,12 @@ function askAboutForms(changes: readonly Change[], { year, fresh, filers }: Aski
   return sentences.flatMap((part) => part || []).join(" ");
 }
 
-/* A sale during the year, and the rent or the income before it, belong on this return. */
+/* A sale during the year, and the income before it, belong on this return. An oil lease is not rented out. */
 function howItEnded(changes: readonly Change[]): string {
   const isRental = ({ id }: Change) => id.startsWith("form.rental.");
-  if (changes.every(isRental)) return "did you sell it or stop renting it out, and when?";
-  if (changes.some(isRental)) return "did you sell it, close it or stop renting it out, and when?";
+  if (changes.every(isRental)) return "did you sell it or stop getting income from it, and when?";
+  if (changes.some(isRental))
+    return "did you sell it, close it or stop getting income from it, and when?";
   return "did you close or sell it, and when?";
 }
 
