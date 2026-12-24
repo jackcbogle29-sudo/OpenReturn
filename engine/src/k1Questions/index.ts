@@ -121,7 +121,13 @@ const LAST_RESORT: ReadonlyArray<QuestionRule> = [
 const waitKeyOf = (rule: QuestionRule, k1: K1Case) => (rule.waitsFor ?? rule.factKey)(k1);
 
 function questionOf(rule: QuestionRule, k1: K1Case): K1Question {
-  return { factKey: rule.factKey(k1), fields: rule.fields, question: textOf(rule, k1) };
+  const saleKeys = rule.saleKeys?.(k1);
+  return {
+    factKey: rule.factKey(k1),
+    fields: rule.fields,
+    question: textOf(rule, k1),
+    ...(saleKeys && { saleKeys }),
+  };
 }
 
 /*

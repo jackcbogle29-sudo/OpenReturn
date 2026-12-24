@@ -579,16 +579,11 @@ describe("a return saved by an earlier version", () => {
     expect(await gains(filing)).toEqual({ short: 5000, long: 0 });
   });
 
-  it("is refused when it is the sale of a K-1's interest that the owner told of, on another basis", async () => {
+  /* Its K-1 asks if they are one (engine, passThrough/brokerSales.ts); the owner's account is no broker's. */
+  it("is recorded beside the same sale of a K-1's interest that the owner told of", async () => {
     const filing = await alexFiling();
-    await saveSale(filing, "k1-interests", { ...LONG, costBasis: 4000 }, "partII.boxF");
-    await expect(ingest(filing, [LONG, OTHER])).rejects.toThrow(
-      /Nothing was recorded.*K-1's interest.*brokerSales/s,
-    );
-    expect(await ingest(filing, [OTHER])).toMatchObject({ factsWritten: 1 });
-    expect(await ingest(filing, [LONG], { additionalLots: true })).toMatchObject({
-      factsWritten: 1,
-    });
+    await saveSale(filing, "k1-interests", LONG, "partII.boxF");
+    expect(await ingest(filing, [LONG, OTHER])).toMatchObject({ factsWritten: 2 });
   });
 
   it("can be put right when two brokers' sales share an id, and so one box", async () => {

@@ -17,7 +17,7 @@
  * price on Form 1099-B is the money alone.
  */
 
-import { K1_INTEREST_ACCOUNT, makeTradeFactKey } from "../../facts/kinds/trade.js";
+import { isOwnersSaleKey } from "../../facts/kinds/trade.js";
 import { atLeast, sum } from "../../money.js";
 import { figureBasis, figureDisposalBasis } from "./basis.js";
 import { disposedOfPart } from "./disposal.js";
@@ -32,8 +32,6 @@ interface BasisAtSale {
   debts: number;
   countsDebts: boolean;
 }
-
-const OWNERS_SALE = makeTradeFactKey(K1_INTEREST_ACCOUNT, "");
 
 /*
  * A partner's is line 18, with the share of the debts at the sale in it (line 3a;
@@ -56,7 +54,7 @@ function basisAtSale(entity: PassThroughEntity): BasisAtSale | undefined {
   if (worksheet.kind !== "figured") return undefined;
   const { line18, line3a } = worksheet.figures.lines;
   const keys = entity.holding?.dispositionSaleKeys ?? [];
-  const countsDebts = keys.some((key) => key.startsWith(OWNERS_SALE));
+  const countsDebts = keys.some(isOwnersSaleKey);
   return { basis: countsDebts ? line18 : line18 - line3a, debts: line3a, countsDebts };
 }
 
@@ -104,6 +102,10 @@ export function saleBasisDifference(entity: PassThroughEntity): SaleBasisDiffere
 export function saleBasisGap(entity: PassThroughEntity): string | undefined {
   if (entity.holding?.disposedOfEntirely !== true) return undefined;
   const { basis, debts } = basisAtSale(entity) ?? { basis: 0, debts: 0 };
+  const keys = entity.holding.dispositionSaleKeys ?? [];
+  if (debts > 0 && keys.some(isOwnersSaleKey) && !keys.every(isOwnersSaleKey)) {
+    return `a part of the interest was sold through a broker and a part without one. The broker's price leaves out your share of the partnership's debts, $${debts} in all (item K1), the other price has it, and nothing says how much of it goes with each part.`;
+  }
   if (basis >= -BASIS_ROUNDING || saleBasisDifference(entity)?.startWithDebts !== undefined) {
     return undefined;
   }

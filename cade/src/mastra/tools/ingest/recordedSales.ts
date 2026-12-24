@@ -8,8 +8,8 @@
  */
 
 import {
+  isOwnersSaleKey,
   isResavedTradeKey,
-  K1_INTEREST_ACCOUNT,
   makeForm8949BoxDecisionKey,
   parseTradeFact,
   type Form8949Box,
@@ -304,7 +304,10 @@ const isNewTo = (sale: Sale, onReturn: SaleOnReturn[], slug: string): boolean =>
  * that one: two accounts seldom sell alike.
  */
 export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
-  const others = onReturn.filter((each) => !isInAccount(each, slug));
+  /* The sale of a K-1's interest that its owner told of is no broker's: its K-1 asks about it (passThrough/brokerSales.ts). */
+  const others = onReturn.filter(
+    (each) => !isInAccount(each, slug) && !isOwnersSaleKey(each.sourceFact.key),
+  );
   const found = sales.flatMap((sale) => {
     if (!isNewTo(sale, onReturn, slug)) return [];
     const same = others.find((each) => isAlike(each, sale));
@@ -327,38 +330,6 @@ export function throwIfInOtherAccount(sales: Sale[], onReturn: SaleOnReturn[], s
       { label: "It is the same account", input: { accountSlug: found[0].accountSlug } },
       anotherAccount(slug),
     ],
-  );
-}
-
-/*
- * The owner can tell of the sale of a K-1's interest before its Form 1099-B is
- * read, and it would then count twice. The broker's basis is not the owner's, so
- * the day and the proceeds alone show it. K1_INTEREST_ACCOUNT holds the sales that
- * record-k1-holding writes: those that no Form 1099-B reported.
- */
-export function throwIfK1Interest(sales: Sale[], onReturn: SaleOnReturn[], slug: string): void {
-  const told = onReturn.filter((each) => each.accountSlug === K1_INTEREST_ACCOUNT);
-  const found = sales.flatMap((sale) => {
-    if (!isNewTo(sale, onReturn, slug)) return [];
-    const { trade } = sale;
-    const same = told.find(
-      (each) =>
-        dayOf(each.trade.dateSold) === dayOf(trade.dateSold) &&
-        each.trade.proceeds === trade.proceeds,
-    );
-    return same === undefined
-      ? []
-      : [
-          `- "${trade.description}" sold ${trade.dateSold}: recorded as "${same.trade.description}".`,
-        ];
-  });
-  if (found.length === 0) return;
-  throw new Error(
-    [
-      "Nothing was recorded. The return already has the sale of a K-1's interest with the same day and proceeds:",
-      ...found,
-      "If this is that sale, call again with additionalLots: true, and then call record-k1-holding for that K-1 with brokerSales, which takes the place of the recorded one: until then it counts twice. If it is another sale, call again with additionalLots: true.",
-    ].join("\n"),
   );
 }
 

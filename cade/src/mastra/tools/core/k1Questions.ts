@@ -61,6 +61,7 @@ export const RECORD: Record<Exclude<K1AnswerField, OwnerPath | "whole_fact">, st
   "carriedLosses.passiveByItem": `${OWNER}: carriedLosses, every carried amount again, with passiveByItem`,
   gainOnDisposition: `${OWNER}: interestSales, one entry for each purchase. When a Form 1099-B reported the sale, ingest that form first and pass brokerSales instead: each sale's fact key with the owner's tax basis, not the form's basis. When nothing was paid and there is no gain or loss, gainOnDisposition 0`,
   dispositionSaleKeys: `${OWNER}: interestSales or brokerSales, the same sales again with the right tax basis; or partnershipBasisAtStart, stockBasisAtStart, partialDisposal.basisAtStart or capitalContributions, when the recorded sale is right`,
+  unrelatedSaleKeys: `${OWNER}: for a sale of the interest, brokerSales with its key and the owner's tax basis (with disposedOfEntirely true, or partialDisposal for a part of the stock), which takes the place of an earlier interestSales; interestSales again in the same call only when the owner sold another part without a broker. For a sale of a part of a partnership interest, ${PAPER}: partnership.decreasedBySale true. When it is not a sale of the interest, unrelatedSaleKeys with its key`,
   partialDisposal: `${OWNER}: partialDisposal; for a sale also interestSales, or brokerSales when a Form 1099-B reported it; for a gift gainOnDisposition 0`,
   foreignLiabilitiesAtStart: `${OWNER}: foreignLiabilitiesAtStart and foreignLiabilitiesAtEnd; an empty object for no debts`,
   "stockBasis.loans": `${OWNER}: stockBasis.loans, one entry for each loan`,
@@ -140,10 +141,11 @@ function wholeFactRecord(factKey: string): string {
 }
 
 /* Where the answer to one question goes. */
-export function recordOf({ fields, factKey }: K1Question): string {
+export function recordOf({ fields, factKey, saleKeys = [] }: K1Question): string {
   const [first] = fields;
   if (first === "whole_fact") return wholeFactRecord(factKey);
-  return RECORD[first as keyof typeof RECORD] ?? `${OWNER}: ${fields.join(" and ")}`;
+  const record = RECORD[first as keyof typeof RECORD] ?? `${OWNER}: ${fields.join(" and ")}`;
+  return saleKeys.length === 0 ? record : `${record}. The keys: ${saleKeys.join(", ")}`;
 }
 
 const openQuestion = z.object({ question: z.string(), record: z.string() });

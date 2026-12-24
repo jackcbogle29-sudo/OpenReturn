@@ -62,7 +62,10 @@ layers, and each layer reads only the one before it.
    recorded sale's basis is not the worksheet's (`saleBasis.ts`): a Form 1099-B shows
    what the interest cost, not what is left of it. The right basis is one amount,
    with the partner's share of the debts in it when the price counts them (the owner's
-   own sale) and without it for a broker's sale. The passive stage
+   own sale) and without it for a broker's sale. The K-1 waits too while the return holds
+   a broker's sale that may be the one the owner told of, or a sale of the interest that
+   nobody told of: the day or the security's name is enough, whatever the amounts
+   (`brokerSales.ts`; `unrelatedSaleKeys` is the answer that it is another one). The passive stage
    puts each passive activity of a partnership or an S corporation K-1 on
    Form 8582 Part IV or V with the return's rentals and allows what Part VIII
    allows: `passiveGroups.ts` finds the activities, `passiveActivity.ts` makes

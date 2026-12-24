@@ -4,6 +4,7 @@
  * (federal/passThrough/openFacts.ts, disposal.ts).
  */
 
+import { isOwnersSaleKey } from "../facts/index.js";
 import { disposedOfAllStock, disposedOfPart } from "../federal/passThrough/disposal.js";
 import { endsInLiquidation, partnerDebtsOf } from "../federal/passThrough/partnerBasis.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
@@ -103,6 +104,43 @@ function whichBasis({ entity }: K1Case): string {
   return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but ${start} on January 1 with this year's K-1 gives $${formatDollars(atLeast(0, basis))}.${debts > 0 ? withDebts : ""} Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
 }
 
+const possibleSales = ({ entity }: K1Case) => entity.possibleSales ?? [];
+
+/*
+ * A recorded sale may be this interest's (brokerSales.ts), and no other question asks
+ * how the interest was sold.
+ */
+function saleUnplaced(k1: K1Case): boolean {
+  const { entity, holding } = k1;
+  const askedOfSale =
+    saleUnknown(k1) ||
+    (holding.disposedOfEntirely === undefined && mayHaveEnded(k1)) ||
+    (disposedOfPart(entity) && holding.partialDisposal === undefined);
+  return !askedOfSale && possibleSales(k1).length > 0;
+}
+
+/* A day with many sales: enough of them to know the statement by. */
+const NAMED_SALES = 3;
+
+/* The two seldom have the same amounts, so the question says why. */
+function whichSale(k1: K1Case): string {
+  const sales = possibleSales(k1);
+  const named = sales
+    .slice(0, NAMED_SALES)
+    .map(
+      ({ description, dateSold, proceeds }) =>
+        `"${description}", sold ${dateSold} for $${formatDollars(proceeds)}`,
+    );
+  const more = sales.length - named.length;
+  const all = [...named, ...(more > 0 ? [`${more} more`] : [])].join("; ");
+  const which = sales.length > 1 ? "one of these" : "this";
+  const interest = `your interest in ${k1.entity.name}`;
+  const recorded = `The return has a sale from a Form 1099-B that may be of ${interest}: ${all}.`;
+  return k1.holding.dispositionSaleKeys?.some(isOwnersSaleKey) === true
+    ? `${recorded} You also told me about a sale of it yourself. Is ${which} that same sale? The amounts can differ, because a broker can split a sale${isPartner(k1) ? " and leaves out the partnership's debts" : ""}. Or did you sell one part through the broker and another part without one? Or is it something else that you sold?`
+    : `${recorded} Is ${which} a sale of it? If so, did you sell all of the interest or a part, and what was your tax basis in what you sold on that day? A broker shows what you paid, and your tax basis changes each year.`;
+}
+
 /* Asked first: an interest that ended without a sale can be more than the return takes. */
 export const ENDED_RULES: ReadonlyArray<QuestionRule> = [
   ofHolding(
@@ -132,6 +170,9 @@ export const SALE_RULES: ReadonlyArray<QuestionRule> = [
     { always: true },
   ),
   ofHolding(["gainOnDisposition", "dispositionSaleKeys"], saleUnknown, aboutTheSale),
+  ofHolding(["unrelatedSaleKeys"], saleUnplaced, whichSale, {
+    saleKeys: (k1) => possibleSales(k1).map(({ key }) => key),
+  }),
   ofHolding(
     ["partnershipBasisAtStart", "dispositionSaleKeys"],
     (k1) => saleBasisDifference(k1.entity)?.startWithDebts !== undefined,

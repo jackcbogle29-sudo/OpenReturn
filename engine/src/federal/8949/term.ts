@@ -7,7 +7,7 @@
  * heldMoreThanOneYear (4797/dates.ts), the one rule for every form.
  */
 
-import { INHERITED } from "../../facts/index.js";
+import { INHERITED } from "../../facts/kinds/businessPropertySale.js";
 import { heldMoreThanOneYear } from "../4797/dates.js";
 
 export type Term = "short" | "long";

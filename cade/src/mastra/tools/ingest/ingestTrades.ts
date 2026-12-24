@@ -15,7 +15,6 @@ import {
   repeatedSalesNote,
   salesOnReturn,
   throwIfInOtherAccount,
-  throwIfK1Interest,
   type Sale,
   type SaleOnReturn,
 } from "./recordedSales";
@@ -235,10 +234,7 @@ async function placeSales(
   if (refusals.length > 0) throw new Error(["Nothing was recorded.", ...refusals].join("\n"));
   const onReturn = await salesOnReturn(ctx.scope);
   /* First: the answer to the question of matchSales adds the sales that this account has none like. */
-  if (!additionalLots) {
-    throwIfK1Interest(sales, onReturn, slug);
-    throwIfInOtherAccount(sales, onReturn, slug);
-  }
+  if (!additionalLots) throwIfInOtherAccount(sales, onReturn, slug);
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
   const matches = matchSales(sales, recorded, additionalLots === true, slug);
   const used = new Set(onReturn.flatMap((sale) => [sale.tradeId, sale.trade.tradeId]));

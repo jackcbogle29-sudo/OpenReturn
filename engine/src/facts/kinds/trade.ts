@@ -248,6 +248,10 @@ export function isResavedTradeKey(key: string, keys: { has(key: string): boolean
   return keys.has(makeTradeFactKey(words.filter(Boolean).join("-"), tradeId));
 }
 
+/* A sale of a K-1's interest that its owner told of (K1_INTEREST_ACCOUNT). */
+export const isOwnersSaleKey = (key: string): boolean =>
+  key.startsWith(makeTradeFactKey(K1_INTEREST_ACCOUNT, ""));
+
 /* Every sale on the return, each once. */
 export function tradeRowsOf<Row extends Pick<TaxFactRow, "key" | "category">>(
   facts: ReadonlyArray<Row>,

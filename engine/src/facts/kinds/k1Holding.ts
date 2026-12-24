@@ -374,6 +374,12 @@ export interface K1HoldingFactValue {
    */
   dispositionSaleKeys?: string[];
   /*
+   * The fact keys of recorded sales that are not of this interest, though the day or the
+   * security's name is that of one: the owner's answer when the return holds such a sale
+   * and dispositionSaleKeys does not name it (federal/passThrough/brokerSales.ts).
+   */
+  unrelatedSaleKeys?: string[];
+  /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
    * line 2 combines: "Combine gain(s) and loss(es) from all California
@@ -600,6 +606,7 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     AMOUNT_FIELDS.every((field) => isOptionalAmount(value[field])) &&
     SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
     isOptionalFactKeys(value.dispositionSaleKeys) &&
+    isOptionalFactKeys(value.unrelatedSaleKeys) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.soldActivity === undefined ||

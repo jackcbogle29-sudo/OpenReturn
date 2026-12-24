@@ -1,4 +1,5 @@
 import { createTool } from "@mastra/core/tools";
+import { sum } from "@openreturn/engine";
 import {
   K1_CATEGORY,
   makeAtRiskFactKey,
@@ -46,7 +47,12 @@ export function mergeHolding(
   previous: K1HoldingFactValue | undefined,
   given: K1HoldingFactValue,
 ): K1HoldingFactValue {
-  const merged = { ...previous, ...definedOnly(given) };
+  const unrelated = [previous, given].flatMap((answers) => answers?.unrelatedSaleKeys ?? []);
+  const merged = {
+    ...previous,
+    ...definedOnly(given),
+    ...(unrelated.length > 0 && { unrelatedSaleKeys: [...new Set(unrelated)] }),
+  };
   // The Form 8990 answers merge one level down, so a later answer keeps the earlier ones.
   if (previous?.section163j === undefined || given.section163j === undefined) return merged;
   return { ...merged, section163j: { ...previous.section163j, ...definedOnly(given.section163j) } };
@@ -91,13 +97,21 @@ const valueOf = <T>(rows: ReadonlyArray<TaxFactRow>, key: string): T | undefined
 
 const notRecorded = (why: string) => new Error(`${why} Nothing was recorded.`);
 
-/* The recorded Form 1099-B sales that the call names. */
+/* The recorded Form 1099-B sales of the interest that the call names. */
 const brokerKeysOf = ({ brokerSales = [] }: Pick<RecordK1HoldingInput, "brokerSales">) =>
   brokerSales.map(({ saleKey }) => saleKey);
 
+/* The answer that a sale is another one holds for that sale only, so its key must be a recorded one. */
+function throwIfNotRecorded(keys: string[], rows: ReadonlyArray<TaxFactRow>): void {
+  const unknown = keys.filter((key) => valueOf(rows, key) === undefined);
+  if (unknown.length === 0) return;
+  throw notRecorded(`unrelatedSaleKeys: no sale is recorded under ${unknown.join(", ")}.`);
+}
+
 /*
  * The sales the tool writes: this call's; none, when a Form 1099-B takes their
- * place or the owner takes "I sold it" back; undefined leaves them as they are.
+ * place or the owner takes "I sold it" back; undefined leaves them as they are. A call
+ * with both has the part sold through a broker and the part sold without one.
  */
 function salesOf(
   { entityId, year, interestSales, brokerSales = [] }: RecordK1HoldingInput,
@@ -117,18 +131,22 @@ function gainFieldsOf(
   sales: SaleRow[] | undefined,
   { keys, rows }: { keys: string[]; rows: Parameters<typeof recordedSaleGain>[0] },
 ): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys"> {
-  if (sales !== undefined && sales.length > 0) {
-    if (holding.disposedOfEntirely === true || holding.partialDisposal !== undefined) {
-      return { gainOnDisposition: gainOf(sales), dispositionSaleKeys: sales.map(({ key }) => key) };
-    }
+  const told = sales ?? [];
+  const isSold = holding.disposedOfEntirely === true || holding.partialDisposal !== undefined;
+  if (told.length > 0 && !isSold) {
     throw notRecorded(
       "interestSales needs disposedOfEntirely true (the whole interest) or partialDisposal (a part of the stock).",
     );
   }
-  if (keys.length > 0) {
-    const gain = recordedSaleGain(rows, keys);
-    if (gain !== undefined) return { gainOnDisposition: gain, dispositionSaleKeys: keys };
+  const brokersGain = keys.length > 0 ? recordedSaleGain(rows, keys) : 0;
+  if (brokersGain === undefined) {
     throw notRecorded(`${keys.join(", ")}: a sale in a foreign currency is not handled.`);
+  }
+  if (told.length + keys.length > 0) {
+    return {
+      gainOnDisposition: sum(gainOf(told), brokersGain),
+      dispositionSaleKeys: [...told.map(({ key }) => key), ...keys],
+    };
   }
   return sales === undefined
     ? {}
@@ -155,6 +173,7 @@ function factsOf(
   const answers = mergeHolding(before, given);
   const sales = salesOf(input, k1.value, given, before);
   const bases = correctBasesOf(input.brokerSales ?? [], rows);
+  throwIfNotRecorded(input.unrelatedSaleKeys ?? [], rows);
   const broker = { keys: brokerKeysOf(input), rows: [...bases, ...rows] };
   const holding = { ...answers, ...gainFieldsOf(given, answers, sales, broker) };
   const basisKey = makeStockBasisFactKey(k1.key);
@@ -233,7 +252,14 @@ export const recordK1Holding = createTool({
     const { sales, holding, askAgain } = await recordPlannedFacts(scope, async () => {
       const planned = notOnReturn
         ? { facts: await offReturn(ctx, k1, entityId), sales: [], holding: {} }
-        : factsOf(input, k1, await rowsOf(ctx, k1, entityId, brokerKeysOf(input)));
+        : factsOf(
+            input,
+            k1,
+            await rowsOf(ctx, k1, entityId, [
+              ...brokerKeysOf(input),
+              ...(input.unrelatedSaleKeys ?? []),
+            ]),
+          );
       const { facts: outdated, askAgain } = await k1AnswersTakenBack(
         ctx,
         planned.facts,

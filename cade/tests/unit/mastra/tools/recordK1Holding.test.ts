@@ -301,6 +301,62 @@ describe("the sale of an interest with no Form 1099-B", () => {
     });
   });
 
+  /* The same sale as the broker reports it: another price, lot and basis. */
+  const AS_BROKER = { description: "AMADOR PARTNERS L P", dateSold: "11/14/25", proceeds: 8400 };
+  const asked = { question: expect.stringContaining("Is this that same sale?") };
+
+  it.each(["before", "after"])(
+    "asks about a Form 1099-B that comes %s the owner tells",
+    async (when) => {
+      putFund(undefined, { finalK1: true });
+      if (when === "before") putBrokerSale("partII.boxD", AS_BROKER);
+      const told = await sell([long, short]);
+      expect(told.openQuestions).toEqual(when === "before" ? [expect.objectContaining(asked)] : []);
+      if (when === "after") putBrokerSale("partII.boxD", AS_BROKER);
+      const { openQuestions } = await record("amador", {});
+      const forTheTool = expect.stringMatching(
+        /brokerSales with its key.* The keys: account\.apex/s,
+      );
+      expect(openQuestions).toEqual([{ ...asked, record: forTheTool }]);
+      // The K-1's basis at the sale is 5,500.
+      const one = await record("amador", { brokerSales: [{ saleKey: UNITS, taxBasis: 5500 }] });
+      expect(one.openQuestions).toEqual([]);
+      expect([LOT_1, LOT_2].map(valueOf)).toEqual([null, null]);
+      expect(valueOf(HOLDING)).toMatchObject({
+        gainOnDisposition: 2900,
+        dispositionSaleKeys: [UNITS],
+      });
+    },
+  );
+
+  it("keeps a sale of something else beside it, until the owner says otherwise", async () => {
+    putFund(undefined, { finalK1: true });
+    putBrokerSale("partII.boxD", AS_BROKER);
+    await sell([long, short]);
+    const other = await record("amador", { unrelatedSaleKeys: [UNITS] });
+    expect(other.openQuestions).toEqual([]);
+    expect(valueOf(HOLDING)).toMatchObject({ dispositionSaleKeys: [LOT_1, LOT_2] });
+    await record("amador", { unrelatedSaleKeys: [LOT_1] });
+    expect(valueOf(HOLDING)).toMatchObject({ unrelatedSaleKeys: [UNITS, LOT_1] });
+    await expect(
+      record("amador", { unrelatedSaleKeys: ["account.apex.trades.x"] }),
+    ).rejects.toThrow(/no sale is recorded under account.apex.trades.x. Nothing was recorded/);
+  });
+
+  it("counts a part sold without a broker and a part sold through one", async () => {
+    putFund(undefined, { finalK1: true });
+    putBrokerSale("partII.boxD", AS_BROKER);
+    await sell([long, short]);
+    const parts = { interestSales: [long], brokerSales: [{ saleKey: UNITS, taxBasis: 1500 }] };
+    const { openQuestions } = await record("amador", parts);
+    expect(openQuestions).toEqual([]);
+    expect(valueOf(LOT_2)).toBeNull();
+    expect(valueOf(HOLDING)).toMatchObject({
+      gainOnDisposition: 11900,
+      dispositionSaleKeys: [LOT_1, UNITS],
+    });
+  });
+
   it("refuses a sale with no word on how much was sold, and a date outside the year", async () => {
     putFund();
     await expect(record("amador", { interestSales: [long] })).rejects.toThrow(/disposedOfEntirely/);

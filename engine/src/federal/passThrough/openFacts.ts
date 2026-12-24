@@ -1,8 +1,8 @@
 /*
  * The facts a K-1 waits on before its first loss limit (limits.ts): an amount
  * the K-1 prints only as "STMT", what its statement says an amount is, the
- * activity of a section 1231 amount, and the recorded sale of an interest the
- * owner disposed of. Each would otherwise be read as 0, left out or guessed,
+ * activity of a section 1231 amount, the recorded sale of an interest the
+ * owner disposed of, and a recorded sale that may be that one a second time. Each would otherwise be read as 0, left out or guessed,
  * with no question to the owner.
  */
 
@@ -128,11 +128,17 @@ const servicesUnanswered = (entity: PassThroughEntity): boolean =>
   carriedInterestInformation(entity) !== undefined &&
   entity.holding?.receivedForServices === undefined;
 
+/* A recorded sale may be the one that the owner told of, or a sale that nobody told of (brokerSales.ts). */
+const saleUnplaced = ({ possibleSales = [] }: PassThroughEntity): boolean =>
+  possibleSales.length > 0;
+
 /* The K-1's open facts, each once: the K-1 for its statement, the holding for the owner's answers. */
 export function openFactsOf(entity: PassThroughEntity): string[] {
   return [
     ...(statementUnread(entity) ? [entity.key] : []),
-    ...(saleMissing(entity) || traderUnsettled(entity) || servicesUnanswered(entity)
+    ...([saleMissing, saleUnplaced, traderUnsettled, servicesUnanswered].some((open) =>
+      open(entity),
+    )
       ? [entity.holdingKey]
       : []),
   ];

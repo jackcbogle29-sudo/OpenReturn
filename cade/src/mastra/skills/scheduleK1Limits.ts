@@ -44,6 +44,10 @@ export const K1_LIMITS: ReadonlyArray<K1Limit> = [
     say: "The gain on this sale is more than the price on your Form 1099-B. A CPA must figure it.",
   },
   {
+    item: "A partnership interest sold in part through a broker and in part without one, when the partnership has debts",
+    say: "One price has your share of the partnership's debts in it and the other has not. A CPA must figure the gain.",
+  },
+  {
     item: "A partnership that closed with a loss, this year's or an earlier year's, from a rental or a business the owner does not work in",
     say: "A CPA must decide whether you can take the losses that are left.",
   },

@@ -51,6 +51,8 @@ export interface K1Question {
   factKey: string;
   fields: K1AnswerField[];
   question: string;
+  /* The recorded sales it is about, by fact key: the answer names them. */
+  saleKeys?: string[];
 }
 
 /* One K-1 on the return, as the rules see it. */
@@ -117,6 +119,8 @@ export interface QuestionRule {
   whenStopped?: true;
   /* Set when the answer is about amounts of the K-1s. */
   counted?: CountedAnswer;
+  /* Set when the answer names recorded sales (K1Question). */
+  saleKeys?: (k1: K1Case) => string[];
   text: string | ((k1: K1Case) => string);
 }
 
@@ -130,7 +134,7 @@ export const ofHolding = (
   fields: K1AnswerField[],
   open: QuestionRule["open"],
   text: QuestionRule["text"],
-  more: Pick<QuestionRule, "always" | "whenStopped" | "counted"> = {},
+  more: Pick<QuestionRule, "always" | "whenStopped" | "counted" | "saleKeys"> = {},
 ): QuestionRule => ({ fields, factKey: holdingKeyOf, open, text, ...more });
 
 /* A rule for what the K-1 or its statements print. */

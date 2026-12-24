@@ -281,6 +281,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .describe(
       "The interest was sold at a gain and the K-1 has nothing in its business and rental boxes: what the entity did. Only when openQuestions asks",
     ),
+  unrelatedSaleKeys: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "Fact keys of recorded Form 1099-B sales that are not a sale of this interest, after the user said so. Only when openQuestions asks about them; they add to the ones given earlier",
+    ),
   paidOverTime: z
     .boolean()
     .optional()
@@ -335,13 +341,13 @@ export const recordK1HoldingInput = z.object({
     .array(interestSale)
     .optional()
     .describe(
-      "The owner sold the interest, with disposedOfEntirely true, or a part of the stock, with partialDisposal, and no Form 1099-B reported it: one entry for each purchase, every entry again in a correction, an empty list to take them all back. The tool puts them on Form 8949 and figures the gain",
+      "The owner sold the interest, with disposedOfEntirely true, or a part of the stock, with partialDisposal, and no Form 1099-B reported it (when one reported another part of it, with brokerSales in the same call): one entry for each purchase, every entry again in a correction, an empty list to take them all back. The tool puts them on Form 8949 and figures the gain",
     ),
   brokerSales: z
     .array(brokerSale)
     .optional()
     .describe(
-      "Only when a Form 1099-B reported the sale of the entire interest, or of a part of the stock with partialDisposal: every recorded sale of it, one for each Form 8949 row, with the owner's tax basis. The tool corrects the basis on Form 8949 and figures the gain. With no Form 1099-B, use interestSales",
+      "Only when a Form 1099-B reported the sale of the entire interest, or of a part of the stock with partialDisposal: every recorded sale of it, one for each Form 8949 row, with the owner's tax basis. The tool corrects the basis on Form 8949, figures the gain and takes back an earlier interestSales. With no Form 1099-B, use interestSales",
     ),
   stockBasis: stockBasisInput
     .optional()
