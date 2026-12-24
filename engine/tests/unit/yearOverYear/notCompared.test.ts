@@ -116,14 +116,14 @@ describe("two years that are not compared", () => {
     });
 
     it.each<[string, string, string, string]>([
-      ["asks about a namesake", "300-12-4567", "400-00-0001", "nothing"],
-      ["asks with the same last four digits", "123-45-0001", "400-00-0001", "nothing"],
+      ["asks about a namesake", "666-00-4567", "400-00-0001", "nothing"],
+      ["asks with the same last four digits", "666-00-0001", "400-00-0001", "nothing"],
       ["asks about three other digits", "400-00-0234", "400-00-0001", "nothing"],
       ["takes two other digits for a misread", "400-00-0023", "400-00-0001", "all"],
       ["takes a masked number for theirs", "XXX-XX-4567", "400-00-0001", "all"],
       [
         "knows that an ITIN can become a Social Security number",
-        "900-70-4567",
+        "900-00-4567",
         "400-00-0001",
         "all",
       ],
