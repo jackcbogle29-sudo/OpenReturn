@@ -86,7 +86,7 @@ interface IngestedTrades {
   tradeIds: string[];
   factsWritten: number;
   decisionsWritten: number;
-  /* What the call did not record again. */
+  /* The sales of the call that the return already had. */
   note?: string;
 }
 
@@ -150,7 +150,7 @@ interface PlacedSale {
   /* Its own tradeId names the box decision (boxIdOf). */
   trade: TradeFactValue;
   box: Form8949Box;
-  /* The return already has it with the same figures: nothing to write. */
+  /* The return already has it with the same figures. */
   repeated: boolean;
 }
 
@@ -249,11 +249,13 @@ async function ingestInTurn(
   const tradeIds = placed.map((sale) => sale.tradeId);
   const repeatedIds = tradeIds.filter((_, i) => placed[i].repeated);
   const note = repeatedIds.length > 0 ? repeatedSalesNote(repeatedIds) : undefined;
-  const written = placed.filter((sale) => !sale.repeated);
-  if (written.length === 0) return { tradeIds, factsWritten: 0, decisionsWritten: 0, note };
-
   const form = opts.digitalAsset ? "1099-DA" : "1099-B";
-  const facts = written.map(({ factKey, trade }) => ({
+  /*
+   * A sale that the return already has is written again under its own key, and
+   * still counts once. The desktop removes a document with the rows that its
+   * reading wrote: a second copy of the statement then keeps the sales.
+   */
+  const facts = placed.map(({ factKey, trade }) => ({
     ...rowOf(ctx),
     category: "investment_income",
     key: factKey,
@@ -262,11 +264,11 @@ async function ingestInTurn(
   }));
   const factKeys = facts.map((fact) => fact.key);
   const decisions = [
-    ...written.map((sale) => boxDecision(ctx, sale, form)),
+    ...placed.map((sale) => boxDecision(ctx, sale, form)),
     scopeDecision(
       ctx,
       "decisions.scope.has_reportable_sales",
-      `${form} from ${payerName} reports ${written.length} sale(s).`,
+      `${form} from ${payerName} reports ${trades.length} sale(s).`,
       factKeys,
     ),
   ];
@@ -275,7 +277,7 @@ async function ingestInTurn(
       scopeDecision(
         ctx,
         "decisions.scope.has_digital_assets",
-        `1099-DA from ${payerName} reports ${written.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
+        `1099-DA from ${payerName} reports ${trades.length} digital asset sale(s), so the 1040 digital asset question is Yes.`,
         factKeys,
       ),
     );

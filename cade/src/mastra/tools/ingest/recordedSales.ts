@@ -109,7 +109,7 @@ export function recordedSales(
 
 /*
  * What makes two rows one sale. The name, the CUSIP and the format of a date
- * can differ between two readings of one row.
+ * can differ between two readings of one row, and a blank box can be read as 0.
  */
 const figuresOf = ({
   trade,
@@ -120,6 +120,12 @@ const figuresOf = ({
   security: securityOf(trade),
   dateAcquired: dayOf(trade.dateAcquired),
   dateSold: dayOf(trade.dateSold),
+  adjustmentCode: trade.adjustmentCode || undefined,
+  /* 0 next to a code is an amount: some codes need one (zeroAmountAllowed in the engine). */
+  adjustmentAmount: trade.adjustmentCode
+    ? trade.adjustmentAmount
+    : trade.adjustmentAmount || undefined,
+  federalIncomeTaxWithheld: trade.federalIncomeTaxWithheld || undefined,
   tradeId: undefined,
   description: undefined,
   cusip: undefined,
@@ -140,6 +146,23 @@ function differences(recorded: Pick<RecordedSale, "trade" | "box">, sale: Sale):
 const wasReplaced = (recorded: SaleOnReturn, sale: Sale): boolean =>
   recorded.earlier.some((trade) => differences({ trade, box: sale.box }, sale) === "");
 
+const withoutAdjustment = <Row extends { trade: TradeFactValue }>(row: Row): Row => ({
+  ...row,
+  trade: {
+    ...row.trade,
+    adjustmentCode: undefined,
+    adjustmentAmount: undefined,
+    federalIncomeTaxWithheld: undefined,
+  },
+});
+
+/*
+ * Only the adjustment or the withholding differs: another lot, or the recorded
+ * row read again. Earlier versions kept no wash sale amount and no withholding.
+ */
+const differsInAdjustment = (recorded: RecordedSale, sale: Sale): boolean =>
+  differences(withoutAdjustment(recorded), withoutAdjustment(sale)) === "";
+
 /* The recorded sales that the call corrects, by id. */
 function correctedSales(sales: Sale[], recorded: RecordedSale[]): Map<string, RecordedSale> {
   const ids = sales.flatMap((sale) => sale.correctsTradeId ?? []);
@@ -157,12 +180,12 @@ function correctedSales(sales: Sale[], recorded: RecordedSale[]): Map<string, Re
 }
 
 export const WHERE_IDS_ARE =
-  'An earlier call returned it in tradeIds. list-tax-facts, category investment_income, shows it too: it is what follows ".trades." in the key.';
+  'An earlier call returned it in tradeIds. list-ai-decisions, decisionKey decisions.scope.has_reportable_sales, shows it too: it is what follows ".trades." in each of supportingFactKeys.';
 
 const HOW_TO_CALL_AGAIN = `Read the statement again, then call again. For each sale above:
 - It is recorded and right: leave it out.
 - It corrects the recorded sale: add correctsTradeId with the recorded id to it.
-- It is another sale, which the statement lists besides the recorded one: pass additionalLots: true. When the rows have the same amounts, or the recorded one was replaced since, send all of them in that call, the recorded one too.
+- It is another sale, which the statement lists besides the recorded one: pass additionalLots: true. When the rows have the same amounts (but for an adjustment or tax withheld), or the recorded one was replaced since, send all of them in that call, the recorded one too.
 - It is a sale in another account of the same broker: send that account's sales with an accountSlug of its own.
 Any other sale of this call counts as new. If it is a recorded sale whose security, sale date or quantity was wrong, add correctsTradeId with that sale's id to it.`;
 
@@ -172,7 +195,8 @@ Any other sale of this call counts as new. If it is a recorded sale whose securi
  * recorded sale is never added again, so a call that comes twice counts once.
  * Throws when a call that adds a sale also has one like a recorded sale, unless
  * the caller says that the statement lists both (additionalLots). That does not
- * cover a sale corrected since: the same call can come again after a correction.
+ * cover a sale corrected since, for the same call can come again after a
+ * correction, nor one that differs only in its adjustment or withholding.
  */
 export function matchSales(
   sales: Sale[],
@@ -191,10 +215,12 @@ export function matchSales(
 
   const alike = sales.flatMap((sale, i) => {
     if (sale.correctsTradeId !== undefined) return [];
-    const replaced = matches[i] ? undefined : left.find((each) => wasReplaced(each, sale));
-    if (additionalLots && replaced === undefined) return [];
+    const unmatched = matches[i] ? [] : left;
+    const replaced = unmatched.find((each) => wasReplaced(each, sale));
+    const reread = replaced ?? unmatched.find((each) => differsInAdjustment(each, sale));
+    if (additionalLots && reread === undefined) return [];
     const lots = others.filter((each) => isAlike(each, sale));
-    const first = matches[i] ?? replaced ?? lots[0];
+    const first = matches[i] ?? reread ?? lots[0];
     if (first === undefined) return [];
     const { description, dateSold } = sale.trade;
     const more = lots.length > 1 ? `, one of ${lots.length} such sales` : "";
@@ -208,4 +234,4 @@ export function matchSales(
 }
 
 export const repeatedSalesNote = (tradeIds: string[]): string =>
-  `Already recorded with the same amounts, so not recorded again: ${tradeIds.join(", ")}. If the statement lists one of these sales more than once, send all of its identical rows in one call with additionalLots: true.`;
+  `Already recorded with the same amounts, so each still counts once: ${tradeIds.join(", ")}. If the statement lists one of these sales more than once, send all of its identical rows in one call with additionalLots: true.`;

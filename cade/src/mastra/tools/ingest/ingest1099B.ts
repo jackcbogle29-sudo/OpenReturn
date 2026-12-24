@@ -30,7 +30,7 @@ function refuseCorrects(
 export const ingest1099B = createTool({
   id: "ingest-1099-b",
   requestContextSchema: cadeRequestContextSchema,
-  description: `Ingest the sales on a 1099-B (standalone, or the 1099-B section of a consolidated statement) or a 1099-DA. Pass at most ${MAX_TRADES_PER_CALL} sales per call. For more, call again with the next ${MAX_TRADES_PER_CALL} and the same payer and accountSlug; each call adds to the earlier ones. A sale that is already recorded with the same amounts is not recorded again; one that looks like a recorded sale with other amounts gives an error that says how to call again. To correct recorded sales, send only those sales, each with its correctsTradeId.`,
+  description: `Ingest the sales on a 1099-B (standalone, or the 1099-B section of a consolidated statement) or a 1099-DA. Pass at most ${MAX_TRADES_PER_CALL} sales per call. For more, call again with the next ${MAX_TRADES_PER_CALL} and the same payer and accountSlug; each call adds to the earlier ones. A sale that is already recorded with the same amounts still counts once; one that looks like a recorded sale with other amounts gives an error that says how to call again. To correct recorded sales, send only those sales, each with its correctsTradeId.`,
   inputSchema: z.looseObject({
     ...statementFields,
     form: z
@@ -45,7 +45,7 @@ export const ingest1099B = createTool({
       .boolean()
       .optional()
       .describe(
-        "True when the statement lists sales of this call besides the recorded ones they look like. A statement with several sales of one security on one day needs it on each call after the first. Omit otherwise; an error says when a sale looks like a recorded one.",
+        "True when the statement lists sales of this call besides the recorded ones they look like. A statement with several sales of one security on one day needs it on each call after the first, never on the first. Omit otherwise; an error says when a sale looks like a recorded one.",
       ),
   }),
   outputSchema: z.object({
@@ -53,7 +53,10 @@ export const ingest1099B = createTool({
     factsWritten: z.number(),
     decisionsWritten: z.number(),
     tradeIds: z.array(z.string()),
-    note: z.string().optional().describe("Sales that were already recorded, and so were not again"),
+    note: z
+      .string()
+      .optional()
+      .describe("Sales that the return already had, and that still count once"),
   }),
   execute: async (input, context) => {
     refuseCorrects(input);
