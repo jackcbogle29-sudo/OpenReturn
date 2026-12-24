@@ -18,6 +18,7 @@ import {
   priorYearWorkpaper,
   readyToFile,
   resolvePriorYearFacts,
+  yearOverYear,
 } from "../../../../src/index.js";
 import type { FilingStatus } from "../../../../src/values.js";
 import { amountInWords } from "../../../../src/worksheets/priorYear/index.js";
@@ -319,6 +320,9 @@ describe("a joint return last year, not a joint one this year (priorYear-1)", ()
     expect(priorYearWorkpaper(scenario).warnings.join()).toContain(
       "a CPA must divide them: the 2024 federal tax ($75,000).",
     );
+    const { answered, questions } = yearOverYear(scenario);
+    expect(answered.map(({ id }) => id)).toEqual(["household.joint_split"]);
+    expect(questions).toEqual([]);
   });
 
   it("asks for no federal amount on a California return alone", () => {
