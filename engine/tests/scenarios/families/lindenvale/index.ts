@@ -138,7 +138,8 @@ export const lindenvale = defineFamily(
           },
           thisYear: {
             dividends: { box1a: 988.71, box1b: 846.3 },
-            interest: { box1: 236.09 },
+            /* 15% and 24% of this income give 26,932 with cents and in whole dollars. */
+            interest: { box1: 238.09 },
           },
         },
         { layout: "ledger" },

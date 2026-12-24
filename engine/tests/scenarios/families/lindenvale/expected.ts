@@ -41,7 +41,7 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_1040}1::b04`, work: "line 1a alone" },
     ],
-    "form-1040.line.2b": [236, { cite: ROUNDING, work: "Stonequay, box 1: 236.09" }],
+    "form-1040.line.2b": [238, { cite: ROUNDING, work: "Stonequay, box 1: 238.09" }],
     "form-1040.line.3a": [846, { cite: ROUNDING, work: "Stonequay, box 1b: 846.30" }],
     "form-1040.line.3b": [989, { cite: ROUNDING, work: "Stonequay, box 1a: 988.71" }],
 
@@ -179,30 +179,29 @@ export const expected: FamilyExpected = {
       "tenforty",
       { cite: `${FORM_1040}1::b04`, work: "Schedule 1, line 10" },
     ],
-    "form-1040.line.9": [174_967, "taxcalc", "tenforty"], // 125,501 + 236 + 989 + 45,016 + 3,225
-    "form-1040.line.11a": [174_967, "taxcalc", "tenforty", "policyengine"],
-    "form-1040.line.11b": [174_967, "taxcalc", "tenforty", "policyengine"],
+    "form-1040.line.9": [174_969, "taxcalc", "tenforty"], // 125,501 + 238 + 989 + 45,016 + 3,225
+    "form-1040.line.11a": [174_969, "taxcalc", "tenforty", "policyengine"],
+    "form-1040.line.11b": [174_969, "taxcalc", "tenforty", "policyengine"],
     "form-1040.line.12e": [15_750, "taxcalc", "tenforty", "policyengine"],
     "form-1040.line.14": [
       15_750,
       "tenforty",
       { cite: `${FORM_1040}2::b01`, work: "line 12e alone" },
     ],
-    "form-1040.line.15": [159_217, "taxcalc", "tenforty", "policyengine"], // 174,967 - 15,750
-    /* With cents 6,879.30 + 20,052.20 = 26,931.50: the worksheet's lines are whole dollars here. */
+    "form-1040.line.15": [159_219, "taxcalc", "tenforty", "policyengine"], // 174,969 - 15,750
     "form-1040.line.16": [
-      26_931,
+      26_932,
       "taxcalc",
       "tenforty",
       "policyengine",
       {
         cite: TAX_WORKSHEET,
-        work: "gains and dividends 45,016 + 846 = 45,862, all at 15%: 6,879; on 159,217 - 45,862 = 113,355: 24% - 7,153 = 20,052 (irs-1040-inst-2025::sec::2025-tax-computation-worksheet-line-16::b02)",
+        work: "gains and dividends 45,016 + 846 = 45,862, all at 15%: 6,879.30; on 159,219 - 45,862 = 113,357: 24% - 7,153 = 20,052.68 (irs-1040-inst-2025::sec::2025-tax-computation-worksheet-line-16::b02)",
       },
     ],
-    "form-1040.line.18": [26_931, "taxcalc", "tenforty", "policyengine"],
-    "form-1040.line.22": [26_931, "taxcalc", "tenforty"],
-    "form-1040.line.24": [26_931, "taxcalc", "tenforty"],
+    "form-1040.line.18": [26_932, "taxcalc", "tenforty", "policyengine"],
+    "form-1040.line.22": [26_932, "taxcalc", "tenforty"],
+    "form-1040.line.24": [26_932, "taxcalc", "tenforty"],
     "form-1040.line.25a": [20_407, { cite: ROUNDING, work: "box 2: 20,406.88" }],
     "form-1040.line.25d": [
       20_407,
@@ -215,9 +214,9 @@ export const expected: FamilyExpected = {
       { cite: `${FORM_1040}2::b02`, work: "line 25d alone" },
     ],
     "form-1040.line.37": [
-      6524,
+      6525,
       "tenforty",
-      { cite: `${FORM_1040}2::b03`, work: "26,931 - 20,407 = 6,524" },
+      { cite: `${FORM_1040}2::b03`, work: "26,932 - 20,407 = 6,525" },
     ],
 
     /*
@@ -226,8 +225,12 @@ export const expected: FamilyExpected = {
      * nothing in the instructions of lines 7a and 8v asks for an adjustment.
      */
     "schedule-ca.0.line.1a_federal": [125_501, { cite: SAME_AS_FEDERAL, work: "Form 1040, 1a" }],
-    "schedule-ca.0.line.1z_federal": [125_501, { cite: `${SCHEDULE_CA}1`, work: "line 1a alone" }],
-    "schedule-ca.0.line.2b_federal": [236, { cite: SAME_AS_FEDERAL, work: "Form 1040, 2b" }],
+    "schedule-ca.0.line.1z_federal": [
+      125_501,
+      "tenforty",
+      { cite: `${SCHEDULE_CA}1`, work: "line 1a alone" },
+    ],
+    "schedule-ca.0.line.2b_federal": [238, { cite: SAME_AS_FEDERAL, work: "Form 1040, 2b" }],
     "schedule-ca.0.line.3b_federal": [989, { cite: SAME_AS_FEDERAL, work: "Form 1040, 3b" }],
     "schedule-ca.0.line.7a_federal": [45_016, { cite: SAME_AS_FEDERAL, work: "Form 1040, 7a" }],
     "schedule-ca.0.line.b1_federal": [1163, { cite: SAME_AS_FEDERAL, work: "Schedule 1, line 1" }],
@@ -238,9 +241,9 @@ export const expected: FamilyExpected = {
     "schedule-ca.1.line.b8v_federal": [2062, { cite: SAME_AS_FEDERAL, work: "Schedule 1, 8v" }],
     "schedule-ca.2.line.b9a_federal": [2062, { cite: `${SCHEDULE_CA}5`, work: "line 8v alone" }],
     "schedule-ca.2.line.b10_federal": [
-      174_967,
+      174_969,
       "tenforty",
-      { cite: `${SCHEDULE_CA}5`, work: "125,501 + 236 + 989 + 45,016 + 1,163 + 2,062 = 174,967" },
+      { cite: `${SCHEDULE_CA}5`, work: "125,501 + 238 + 989 + 45,016 + 1,163 + 2,062 = 174,969" },
     ],
     "schedule-ca.2.line.b10_subtractions": [
       1163,
@@ -248,9 +251,9 @@ export const expected: FamilyExpected = {
       { cite: `${SCHEDULE_CA}5`, work: "line 1 alone" },
     ],
     "schedule-ca.3.line.c27_federal": [
-      174_967,
+      174_969,
       "tenforty",
-      { cite: `${SCHEDULE_CA}8`, work: "174,967 - 0 = 174,967" },
+      { cite: `${SCHEDULE_CA}8`, work: "174,969 - 0 = 174,969" },
     ],
     "schedule-ca.3.line.c27_subtractions": [
       1163,
@@ -276,28 +279,28 @@ export const expected: FamilyExpected = {
       125_501,
       { cite: "ca-540-inst-2025::sec::line-12-state-wages::b01", work: "box 16: 125,500.96" },
     ],
-    "form-540.line.13_federal_agi": [174_967, "tenforty", "policyengine"],
+    "form-540.line.13_federal_agi": [174_969, "tenforty", "policyengine"],
     "form-540.line.14_ca_adjustments_subtractions": [
       1163,
       "tenforty",
       { cite: `${FORM_540}2::b01`, work: "Schedule CA, line 27, column B" },
     ],
     "form-540.line.15_ca_agi_before_additions": [
-      173_804,
+      173_806,
       "tenforty",
-      { cite: `${FORM_540}2::b01`, work: "174,967 - 1,163 = 173,804" },
+      { cite: `${FORM_540}2::b01`, work: "174,969 - 1,163 = 173,806" },
     ],
-    "form-540.line.17_ca_agi": [173_804, "tenforty", "policyengine"],
+    "form-540.line.17_ca_agi": [173_806, "tenforty", "policyengine"],
     /* His own deductions, 171 for the car and 2,150 of gifts, are 2,321. */
     "form-540.line.18_deductions": [5706, "tenforty", "policyengine"],
-    "form-540.line.19_taxable_income": [168_098, "tenforty", "policyengine"], // 173,804 - 5,706
+    "form-540.line.19_taxable_income": [168_100, "tenforty", "policyengine"], // 173,806 - 5,706
     "form-540.line.31_tax_amount": [
       12_072,
       "tenforty",
       "policyengine",
       {
         cite: "ca-540nr-booklet-2025::sec::schedule-x::b01",
-        work: "3,201.97 + 9.3% x (168,098 - 72,724 = 95,374) = 12,071.75",
+        work: "3,201.97 + 9.3% x (168,100 - 72,724 = 95,376) = 12,071.94",
       },
     ],
     "form-540.line.32_exemption_credits": [153, "tenforty", "policyengine"],
@@ -341,6 +344,7 @@ export const expected: FamilyExpected = {
     ],
     "form-540.line.114_total_amount_due": [
       2443,
+      "tenforty",
       { cite: `${FORM_540}5::b01`, work: "2,443 with no penalty" },
     ],
   },
