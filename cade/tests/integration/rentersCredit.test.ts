@@ -154,6 +154,8 @@ describe("the rent answers, as Cade's instructions say to record them", () => {
   it("names the tool, the category and the key", () => {
     expect(rentRow).toContain("`record-tax-facts` category `other`");
     expect(rentRow).toContain(`\`${CA_RENTERS_CREDIT_KEY}\``);
+    expect(recordedFor("No")).toEqual({ paidRentHalfYear: false });
+    expect(recordedFor("Yes")).toEqual({ paidRentHalfYear: true });
   });
 
   it("comes before the documents at the hand-off", () => {
@@ -164,6 +166,9 @@ describe("the rent answers, as Cade's instructions say to record them", () => {
 
   it("a no closes the question in one answer", async () => {
     expect(await stateNow()).toMatchObject({ askAboutRent: true, money: { stateTax: 1040 } });
+    // The engine reads an object only: a bare yes is no answer.
+    await record(true);
+    expect(await stateNow()).toMatchObject({ askAboutRent: true });
     await record(recordedFor("No"));
     expect(await stateNow()).toMatchObject({
       askAboutRent: false,

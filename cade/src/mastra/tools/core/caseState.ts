@@ -7,7 +7,6 @@ import {
   rentersCreditAgiLimit,
   type EvaluatedScenario,
 } from "@openreturn/engine";
-import { CA_RENTERS_CREDIT_KEY } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { loadAndEvaluateScenario } from "../../loadScenario";
 import { cadeRequestContextSchema } from "../../server/requestContext";
@@ -72,18 +71,18 @@ function extractMoney(
  * return is figured (engine/src/state/ca/540/QUESTIONS.md, item 4). Here it is
  * figured, so Cade asks only a taxpayer whose tax the answer can change: line 17
  * is within the credit's limit, and line 48 has tax left for the credit to
- * reduce. An answer on file, yes or no, ends it. Both lines are blank when Form
- * 540 does not file.
+ * reduce. An answer that the engine can read, yes or no, ends it. Both lines are
+ * blank when Form 540 does not file.
  */
 function rentCanLowerTax(
-  { facts, filingInfo }: EvaluatedScenario,
+  { filingInfo }: EvaluatedScenario,
   form540: EvaluatedForm<BaseFormField>,
 ): boolean {
   const status = filingInfo.californiaFilingStatus;
   const agi = numericField(form540.fields, "form-540.line.17_ca_agi");
   const taxLeft = numericField(form540.fields, "form-540.line.48_tax_after_credits");
   if (status === undefined || agi === null || taxLeft === null) return false;
-  const answered = facts.some((fact) => fact.key === CA_RENTERS_CREDIT_KEY);
+  const answered = filingInfo.form540Answers?.rentersRecord !== undefined;
   return !answered && agi <= rentersCreditAgiLimit(status) && taxLeft > 0;
 }
 
