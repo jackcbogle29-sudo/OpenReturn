@@ -27,7 +27,11 @@ export const expected: FamilyExpected = {
       189_994,
       { cite: `${INSTRUCTIONS}line-1a::b01`, work: "box 1 of the Form W-2: 189,993.72" },
     ],
-    "form-1040.line.1z": [189_994, { cite: `${FORM_1040}1::b04`, work: "line 1a alone" }],
+    "form-1040.line.1z": [
+      189_994,
+      "tenforty",
+      { cite: `${FORM_1040}1::b04`, work: "line 1a alone" },
+    ],
     "form-1040.line.2b": [
       1358,
       {
@@ -48,40 +52,81 @@ export const expected: FamilyExpected = {
     ],
     "form-1040.line.9": [
       208_352,
+      "taxcalc",
+      "tenforty",
       { cite: `${FORM_1040}1::b04`, work: "189,994 + 1,358 + 17,000 = 208,352" },
     ],
     /* No deduction for the IRA: a separate return with a plan at work ends it at $10,000 of income. */
     "form-1040.line.11a": [
       208_352,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: "irs-pub-590a-2025::sec::deduction-phaseout::b04",
         work: "line 9; no IRA deduction: $10,000 or more of income, filing apart and living together",
       },
     ],
-    "form-1040.line.11b": [208_352, { cite: `${FORM_1040}2::b01`, work: "line 11a" }],
+    "form-1040.line.11b": [
+      208_352,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 11a" },
+    ],
     "form-1040.line.12e": [
       8844,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: `${INSTRUCTIONS}exception-1-dependent-line-12a-if::b01`,
         work: "her standard deduction is zero, because Desmond itemizes: Schedule A line 17",
       },
     ],
-    "form-1040.line.14": [8844, { cite: `${FORM_1040}2::b01`, work: "line 12e alone" }],
+    "form-1040.line.14": [8844, "tenforty", { cite: `${FORM_1040}2::b01`, work: "line 12e alone" }],
     "form-1040.line.15": [
       199_508,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${FORM_1040}2::b01`, work: "208,352 - 8,844 = 199,508" },
     ],
     "form-1040.line.16": [
       40_906,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: `${INSTRUCTIONS}2025-tax-computation-worksheet-line-16::b03`,
         work: "Tax Computation Worksheet, filing apart, 197,300 to 250,525: 199,508 x 32% - 22,937 = 40,905.56",
       },
     ],
-    "form-1040.line.18": [40_906, { cite: `${FORM_1040}2::b01`, work: "line 16 alone" }],
-    "form-1040.line.22": [40_906, { cite: `${FORM_1040}2::b01`, work: "no credits" }],
-    "form-1040.line.23": [848, { cite: `${FORM_1040}2::b01`, work: "Schedule 2 line 21" }],
-    "form-1040.line.24": [41_754, { cite: `${FORM_1040}2::b02`, work: "40,906 + 848 = 41,754" }],
+    "form-1040.line.18": [
+      40_906,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${FORM_1040}2::b01`, work: "line 16 alone" },
+    ],
+    "form-1040.line.22": [
+      40_906,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "no credits" },
+    ],
+    "form-1040.line.23": [
+      848,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b01`, work: "Schedule 2 line 21" },
+    ],
+    "form-1040.line.24": [
+      41_754,
+      "taxcalc",
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "40,906 + 848 = 41,754" },
+    ],
     "form-1040.line.25a": [
       40_866,
       { cite: `${INSTRUCTIONS}line-25a-form-s-w-2::b01`, work: "box 2 of the Form W-2: 40,866.28" },
@@ -90,10 +135,19 @@ export const expected: FamilyExpected = {
       121,
       { cite: `${INSTRUCTIONS}line-25c-other-forms::b01`, work: "Form 8959 line 24" },
     ],
-    "form-1040.line.25d": [40_987, { cite: `${FORM_1040}2::b02`, work: "40,866 + 121 = 40,987" }],
-    "form-1040.line.33": [40_987, { cite: `${FORM_1040}2::b02`, work: "line 25d alone" }],
+    "form-1040.line.25d": [
+      40_987,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "40,866 + 121 = 40,987" },
+    ],
+    "form-1040.line.33": [
+      40_987,
+      "tenforty",
+      { cite: `${FORM_1040}2::b02`, work: "line 25d alone" },
+    ],
     "form-1040.line.37": [
       767,
+      "tenforty",
       { cite: `${FORM_1040}2::b03`, work: "41,754 - 40,987 = 767; under $1,000, so no penalty" },
     ],
 
@@ -173,6 +227,7 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.3_agi_multiplied": [
       15_626,
+      "tenforty",
       { cite: `${SCHEDULE_A}b01`, work: "208,352 x 7.5% = 15,626.40" },
     ],
     "schedule-a.0.line.4_net_medical_dental": [
@@ -197,36 +252,59 @@ export const expected: FamilyExpected = {
     ],
     "schedule-a.0.line.5d_total_state_local_taxes": [
       7494,
+      "tenforty",
       { cite: `${SCHEDULE_A}b01`, work: "1,392 + 6,102" },
     ],
     "schedule-a.0.line.5e_salt_cap": [
       7494,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       {
         cite: "irs-1040sa-inst-2025::sec::line-5e::b01",
         work: "filing apart, income under 250,000: the smaller of 7,494 and 20,000",
       },
     ],
-    "schedule-a.0.line.7_total_taxes": [7494, { cite: `${SCHEDULE_A}b02`, work: "7,494 + 0" }],
+    "schedule-a.0.line.7_total_taxes": [
+      7494,
+      "tenforty",
+      { cite: `${SCHEDULE_A}b02`, work: "7,494 + 0" },
+    ],
     "schedule-a.0.line.11_gifts_cash_check": [
       1350,
       { cite: "irs-1040sa-inst-2025::sec::line-11::b01", work: "1,350, far below 60% of income" },
     ],
-    "schedule-a.0.line.14_total_gifts": [1350, { cite: `${SCHEDULE_A}b03`, work: "line 11 alone" }],
+    "schedule-a.0.line.14_total_gifts": [
+      1350,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
+      { cite: `${SCHEDULE_A}b03`, work: "line 11 alone" },
+    ],
     "schedule-a.0.line.17_total_itemized_deductions": [
       8844,
+      "taxcalc",
+      "tenforty",
+      "policyengine",
       { cite: `${SCHEDULE_A}b03`, work: "0 + 7,494 + 0 + 1,350 = 8,844" },
     ],
 
     "schedule-2.0.line.11_additional_medicare_tax": [
       796,
+      "taxcalc",
+      "policyengine",
       { cite: `${SCHEDULE_2}::b01`, work: "Form 8959 line 18" },
     ],
     "schedule-2.0.line.12_net_investment_income_tax": [
       52,
+      "taxcalc",
+      "policyengine",
       { cite: `${SCHEDULE_2}::b01`, work: "Form 8960 line 17" },
     ],
     "schedule-2.1.line.21_total_other_taxes": [
       848,
+      "taxcalc",
+      "tenforty",
       { cite: `${SCHEDULE_2}-2::b02`, work: "796 + 52" },
     ],
 
@@ -252,6 +330,8 @@ export const expected: FamilyExpected = {
     ],
     "form-8959.0.line.18_total_additional_medicare_tax": [
       796,
+      "taxcalc",
+      "policyengine",
       { cite: `${FORM_8959}iv::b01`, work: "line 7 alone" },
     ],
     "form-8959.0.line.19_medicare_tax_withheld": [
@@ -298,6 +378,11 @@ export const expected: FamilyExpected = {
       1358,
       { cite: `${FORM_8960}iii::b01`, work: "the smaller of 1,358 and 83,352" },
     ],
-    "form-8960.0.line.17": [52, { cite: `${FORM_8960}iii::b01`, work: "1,358 x 3.8% = 51.60" }],
+    "form-8960.0.line.17": [
+      52,
+      "taxcalc",
+      "policyengine",
+      { cite: `${FORM_8960}iii::b01`, work: "1,358 x 3.8% = 51.60" },
+    ],
   },
 };
