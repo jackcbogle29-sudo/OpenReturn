@@ -45,7 +45,8 @@ export function paymentRefusal({ key, value }: StatedFact): string | undefined {
     if (!PAYMENT_FAMILY.test(key) || PAYMENT_KEYS.includes(key)) return undefined;
     return `No form reads "${key}". The payment keys are ${PAYMENT_KEYS.join(", ")}.`;
   }
-  const payment = estimatedTaxPaymentOf(value);
+  /* The forms read a saved null, false or "" as none. A new payment says none with a 0. */
+  const payment = value || value === 0 ? estimatedTaxPaymentOf(value) : undefined;
   if (!payment || !DAY.safeParse(payment.date).success) {
     return `"${key}" holds a payment for 2025: { date: "YYYY-MM-DD", amount }, or the amount alone when the user does not know the day. An amount is a number in dollars, 0 for none. ${got}`;
   }
