@@ -38,11 +38,11 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
     engineFields: {
       // Line 1b — Rental real estate activities with active participation: activities with net los
       "form-8582.0.line.1b_rental_net_loss": 30000,
-      // Line 1c — Rental real estate activities with active participation: prior years' unallowed 
+      // Line 1c — Rental real estate activities with active participation: prior years' unallowed
       "form-8582.0.line.1c_rental_prior_unallowed": 4000,
       // Line 1d — Combine lines 1a, 1b, and 1c
       "form-8582.0.line.1d_rental_combined": -34000,
-      // Line 2a — All other passive activities: activities with net income (enter the amount from 
+      // Line 2a — All other passive activities: activities with net income (enter the amount from
       "form-8582.0.line.2a_other_net_income": 20000,
       // Line 2d — Combine lines 2a, 2b, and 2c
       "form-8582.0.line.2d_other_combined": 20000,
@@ -126,7 +126,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
   },
   "schedule-1": {
     engineFields: {
-      // Line 5 — Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach 
+      // Line 5 — Rental real estate, royalties, partnerships, S corporations, trusts, etc. Attach
       "schedule-1.0.line.5": 4500,
       // Line 10 — Combine lines 1 through 7 and 9. This is your additional income
       "schedule-1.0.line.10": 4500,
@@ -272,7 +272,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-3801.0.line.1c_rental_real_estate_prior_unallowed_losses": 2500,
       // Line 1 d. Combine line 1 a, line 1 b, and line 1 c.
       "form-3801.0.line.1d_rental_real_estate_combined": -26500,
-      // All Other Passive Activities. Line 2 a. Activities with net income from Part five, column 
+      // All Other Passive Activities. Line 2 a. Activities with net income from Part five, column
       "form-3801.0.line.2a_other_passive_net_income": 19000,
       // Line 2 d. Combine line 2 a, line 2 b, and line 2 c.
       "form-3801.0.line.2d_other_passive_combined": 19000,
@@ -284,7 +284,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-3801.0.line.5_special_allowance_income_limit": 150000,
       // Line 6. Enter federal modified adjusted gross income, but not less than zero. See instruct
       "form-3801.0.line.6_federal_modified_agi": 335300,
-      // Part three. Total Losses Allowed. Line 10. Add the income, if any, from line 1 a and line 
+      // Part three. Total Losses Allowed. Line 10. Add the income, if any, from line 1 a and line
       "form-3801.0.line.10_passive_income_total": 19000,
       // Line 11. Total losses allowed from all passive activities for 2025. Add line 9 and line 10
       "form-3801.0.line.11_total_losses_allowed": 19000,
@@ -380,9 +380,9 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
   },
   "form-540": {
     engineFields: {
-      // Exemptions. For line 7, line 8, line 9, and line 10: Multiply the number you enter in the 
+      // Exemptions. For line 7, line 8, line 9, and line 10: Multiply the number you enter in the
       "form-540.line.7_personal_exemption_count": 2,
-      // Multiply the number you put in the line 7 box by $153. Enter this number into this field. 
+      // Multiply the number you put in the line 7 box by $153. Enter this number into this field.
       "form-540.line.7_personal_exemption_amount": 306,
       // Line 11. Exemption amount: Add line 7 through line 10. Transfer this amount to line 32. Wh
       "form-540.line.11_total_exemption_amount": 306,
@@ -404,7 +404,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-540.line.19_taxable_income": 328088,
       // Line 31. Tax amount.
       "form-540.line.31_tax_amount": 23389,
-      // Line 32. Exemption credits. Enter the amount from line 11. If your federal adjusted gross 
+      // Line 32. Exemption credits. Enter the amount from line 11. If your federal adjusted gross
       "form-540.line.32_exemption_credits": 306,
       // Line 33. Subtract line 32 from line 31. If less than zero, enter 0.
       "form-540.line.33_tax_after_exemption_credits": 23083,
@@ -420,7 +420,7 @@ const EXPECTED: Record<string, Partial<ExpectedResults>> = {
       "form-540.line.78_total_payments": 21000,
       // Overpaid Tax or Tax Due. Line 93 Payments balance. If line 78 is more than line 91, subtra
       "form-540.line.93_payments_balance": 21000,
-      // Line 95. Payments after Individual Shared Responsibility penalty. If line 93 is more than 
+      // Line 95. Payments after Individual Shared Responsibility penalty. If line 93 is more than
       "form-540.line.95_payments_after_isr_penalty": 21000,
       // Line 100. Tax due. If line 95 is less than line 64, subtract line 95 from line 64.
       "form-540.line.100_tax_due": 2083,

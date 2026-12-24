@@ -59,14 +59,15 @@ export const partyLines = (party: K1Party): string[] => [
   party.cityStateZip,
 ];
 
+export const embedK1Fonts = async (doc: PDFDocument): Promise<Omit<Ctx, "page">> => ({
+  reg: await doc.embedFont(StandardFonts.Helvetica),
+  bold: await doc.embedFont(StandardFonts.HelveticaBold),
+  italic: await doc.embedFont(StandardFonts.HelveticaOblique),
+});
+
 export async function newK1Doc(): Promise<{ doc: PDFDocument; fonts: Omit<Ctx, "page"> }> {
   const doc = await PDFDocument.create();
-  const fonts = {
-    reg: await doc.embedFont(StandardFonts.Helvetica),
-    bold: await doc.embedFont(StandardFonts.HelveticaBold),
-    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-  };
-  return { doc, fonts };
+  return { doc, fonts: await embedK1Fonts(doc) };
 }
 
 export const addPage = (doc: PDFDocument, fonts: Omit<Ctx, "page">): Ctx => ({
