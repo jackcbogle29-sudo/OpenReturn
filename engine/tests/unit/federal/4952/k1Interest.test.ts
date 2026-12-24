@@ -321,6 +321,18 @@ describe("codes A and B: the investment income and expenses the K-1 states", () 
     expect(result.value(LINE.expenses)).toBe(300);
   });
 
+  /* Code A is lines 5, 6, 7 and 11 of the K-1's own form: no gain of boxes 8 and 9a (decision passThrough-6). */
+  it("takes no gain of boxes 8 and 9a off code A", () => {
+    const boxes = [
+      { box: "5", amount: 6000 },
+      { box: "8", amount: 1500 },
+      { box: "9a", amount: 5000 },
+      { box: "20", code: "A", amount: 8000 },
+      interest,
+    ];
+    expect(fundReturn({ boxes, holding: INVESTS }).value(LINE.income)).toBe(8000);
+  });
+
   it("counts a box 11 gain that code A has too once: on line 4d", () => {
     const boxes = (investmentIncome: number) => [
       { box: "1", amount: -4000 },

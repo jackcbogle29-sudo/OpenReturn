@@ -7,7 +7,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { INVESTMENT_INTEREST_KEYS } from "../../../../src/facts/index.js";
+import {
+  INVESTMENT_INTEREST_KEYS,
+  type PartnershipK1FactValue,
+} from "../../../../src/facts/index.js";
 import { fundFact, fundReturn, INVESTS, type FundCase } from "../passThrough/fundReturn.js";
 import { ITEMIZED, itemizedFacts } from "../passThrough/trustReturn.js";
 
@@ -30,6 +33,16 @@ const ANSWERS = [
   ...itemizedFacts(9000),
 ];
 
+const K1 = {
+  scheduleK3Attached: true,
+  scheduleK3: {
+    foreignIncome: [JAPAN],
+    relatedDeductions: 900,
+    totalGrossIncome: 28000,
+    otherParts: false,
+  },
+};
+
 const run = (interest: number, given: Partial<FundCase> = {}) =>
   fundReturn({
     boxes: [
@@ -40,16 +53,7 @@ const run = (interest: number, given: Partial<FundCase> = {}) =>
       { box: "13", code: "H", amount: interest },
       { box: "21", amount: 450 },
     ],
-    k1: {
-      scheduleK3Attached: true,
-      scheduleK3: {
-        foreignIncome: [JAPAN],
-        relatedDeductions: 900,
-        interestExpense: interest,
-        totalGrossIncome: 28000,
-        otherParts: false,
-      },
-    },
+    k1: { ...K1, scheduleK3: { ...K1.scheduleK3, interestExpense: interest } },
     holding: INVESTS,
     facts: ANSWERS,
     decisions: ITEMIZED,
@@ -81,5 +85,16 @@ describe("a small limited partner who itemizes", () => {
     const result = run(3000, { facts: [...ANSWERS, own] });
     expect(result.value(LINE_9)).toBe(3100);
     expect(result.gap("form-1116.0.line.1a_gross_foreign_income_col_a")).toContain("asset method");
+  });
+
+  /* The schedule's own interest is 0, so only the investment interest of box 13 is in question. */
+  it("shares it by gross income only for a limited partner with less than 10%", () => {
+    const gapOf = (partner: Partial<PartnershipK1FactValue>) => {
+      const k1 = { ...K1, ...partner, scheduleK3: { ...K1.scheduleK3, interestExpense: 0 } };
+      return run(3000, { k1 }).gap("form-1116.0.line.1a_gross_foreign_income_col_a");
+    };
+    expect(gapOf({})).toBeUndefined();
+    expect(gapOf({ partnerType: "general" })).toContain("asset method");
+    expect(gapOf({ profitPercent: 12 })).toContain("asset method");
   });
 });

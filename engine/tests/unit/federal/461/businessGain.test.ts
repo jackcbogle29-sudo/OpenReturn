@@ -83,6 +83,17 @@ describe("a section 1231 gain on a K-1", () => {
     expect(result.value(AGI)).toBe(87000);
   });
 
+  /* 30,000 of it is on Schedule D, next to a 60,000 gain on stocks: 90,000 - 60,000, and 20,000 on line 4. */
+  it("is no more than its part on Schedule D, next to a gain on investments", () => {
+    const boxes = [
+      { box: "8a", amount: 60000 },
+      { box: "9", amount: 50000 },
+    ];
+    const result = sCorporation(boxes, { facts: [earlierLosses(20000)] });
+    expect(result.value(LINE_10)).toBe(60000);
+    expect(result.value(LINE_14)).toBe(-450000);
+  });
+
   it("of a rental waits for whether the rental is a business", () => {
     const boxes: K1Box[] = [
       { box: "2", amount: 1000 },
