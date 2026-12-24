@@ -164,7 +164,7 @@ describe("the sale of an interest with no Form 1099-B", () => {
     costBasis: 1500,
   };
 
-  const sell = (interestSales: object[]) =>
+  const sell = (interestSales: object[], more: object = {}) =>
     record("amador", {
       owner: "taxpayer",
       materiallyParticipated: true,
@@ -175,6 +175,7 @@ describe("the sale of an interest with no Form 1099-B", () => {
       disposedOfEntirely: true,
       paidOverTime: false,
       interestSales,
+      ...more,
     });
 
   it("puts each purchase on Form 8949 and figures the gain", async () => {
@@ -240,6 +241,47 @@ describe("the sale of an interest with no Form 1099-B", () => {
         record: expect.stringMatching(/^record-k1-holding: interestSales or brokerSales/),
       }),
     ]);
+  });
+
+  /* The partnership owes 2,000 for the partner on January 1, and the K-1 prints the 0 after the sale. */
+  const DEBTS = {
+    finalK1: true,
+    liabilitiesAtStart: { recourse: 2000 },
+    liabilitiesAtEnd: { recourse: 0 },
+  };
+  const inBoth = {
+    ...long,
+    proceeds: [long.proceeds, 2000],
+    costBasis: [long.costBasis, 2000],
+  };
+
+  it("takes a price and a basis that both leave the partnership's debts out", async () => {
+    putFund(undefined, DEBTS);
+    const { openQuestions } = await sell([long, short], { partnershipBasisAtStart: 2500 });
+    expect(openQuestions).toEqual([
+      {
+        question: expect.stringContaining("Does the $10,000 have that share in it?"),
+        record: expect.stringMatching(/priceLeavesOutDebts true .* added to costBasis/),
+      },
+    ]);
+    const out = await record("amador", { priceLeavesOutDebts: true });
+    expect(out.openQuestions).toEqual([]);
+    /* The answer was about those amounts. */
+    const again = await sell([inBoth, short], { partnershipBasisAtStart: 2500 });
+    expect(again.openQuestions).toEqual([]);
+    expect(valueOf(HOLDING)).toMatchObject({ gainOnDisposition: 4500 });
+    expect(valueOf(HOLDING)).toHaveProperty("priceLeavesOutDebts", undefined);
+  });
+
+  it("names the fields that the tool has when the basis of January 1 leaves the debts out", async () => {
+    putFund(undefined, DEBTS);
+    const { openQuestions } = await sell([inBoth, short]);
+    const [{ question, record: how }] = openQuestions as { question: string; record: string }[];
+    expect(question).toContain("Does the $500 that you gave for January 1 have those debts in it?");
+    expect(how).toMatch(
+      /^record-k1-holding: interestSales or brokerSales.*partnershipBasisAtStart/,
+    );
+    expect(how).not.toContain("dispositionSaleKeys");
   });
 
   /* A broker's row: units bought for 45,000 and sold for 34,000. */

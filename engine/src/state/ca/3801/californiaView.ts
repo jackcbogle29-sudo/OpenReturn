@@ -279,7 +279,7 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   if (entity.priorYearItems.length + carriedAtRiskItems(entity).length > 0) return gap(LIMITS);
   const items = withCaliforniaGains(entity, adjusted);
   // The recorded sale has the federal basis: the two are not compared (saleBasis.ts).
-  const own = { ...entity, items, dispositionSaleBasis: undefined };
+  const own = { ...entity, items, dispositionSaleBases: undefined };
   if (!passive) return { kind: "ready", passive, view: own, differs };
   if (has1231Gap(entity)) return gap(SECTION_1231);
   const carriedLosses = californiaCarriedLosses(entity, items, californiaCarried);

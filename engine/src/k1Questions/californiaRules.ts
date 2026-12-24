@@ -15,10 +15,11 @@ import {
   type TradeFactValue,
 } from "../facts/index.js";
 import { roleOf, type ItemType } from "../federal/passThrough/itemTypes.js";
+import { partnerDebtsOf } from "../federal/passThrough/partnerBasis.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
-import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
+import { priceCountsDebts, saleBasisDifference } from "../federal/passThrough/saleBasis.js";
 import { formatDollars, sum } from "../money.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
 import { californiaAmtLine } from "../state/ca/schedule-p/k1Adjustments.js";
@@ -194,26 +195,46 @@ const basisItems: Counts = ({ entity }) => [
   ...amountsOf(
     entity.items.filter(({ type }) => !["subset", "information", "payment"].includes(roleOf(type))),
   ),
-  entity.dispositionSaleBasis,
+  ...(entity.dispositionSaleBases ?? []),
 ];
+
+/* The federal basis of one of the sales, as Form 8949 uses it. */
+const federalBasisOf = ({ entity, holding }: K1Case, saleKey: string) =>
+  entity.dispositionSaleBases?.[[...new Set(holding.dispositionSaleKeys)].indexOf(saleKey)];
+
+/*
+ * The price is the same on both returns, so California's basis has the partner's share of
+ * the debts in it, or leaves it out, as the federal one does (saleBasis.ts). A sales
+ * schedule leaves it out.
+ */
+function withTheDebts({ entity, holding }: K1Case): string {
+  const debts = partnerDebtsOf(entity)?.end ?? 0;
+  if (debts === 0) return "";
+  const whole = `your $${formatDollars(debts)} share of the partnership's debts`;
+  const share = holding.dispositionSaleKeys?.length === 1 ? whole : `this part's piece of ${whole}`;
+  return priceCountsDebts(entity)
+    ? ` Give it with ${share} in it, because the price has it: a sales schedule leaves it out, so add it to the schedule's number.`
+    : ` Give it without ${share}, because the price leaves it out.`;
+}
 
 /* The basis when nothing else differed before this year; with one sale of the whole interest the engine has both amounts, and several purchases share the difference. */
 function basisWithWhatDiffers(k1: K1Case): string {
-  const { entity, holding } = k1;
-  const federal = entity.dispositionSaleBasis;
+  const { holding } = k1;
+  const federal = federalBasisOf(k1, nextSale(k1));
+  const known = federal === undefined ? "" : `The federal basis is $${formatDollars(federal)}. `;
   const thisYear = thisYearsDifference(k1);
   const carried = carriedLossDifference(k1);
   if (thisYear === 0 && carried === 0)
-    return "If California never counted anything differently, it is the federal basis.";
+    return `${known}If California never counted anything differently, its basis is the same.`;
   const whole = holding.disposedOfEntirely === true && holding.dispositionSaleKeys?.length === 1;
   if (!whole || federal === undefined)
-    return "The California amounts on file already make it another one than the federal basis.";
+    return `${known}The California amounts on file already make California's basis another one.`;
   const [nothing, withAmounts] =
     carried === 0
       ? ["nothing", "with this year's amounts"]
       : ["nothing else", "with this year's amounts and the losses carried from earlier years"];
   const california = formatDollars(sum(federal, thisYear, -carried));
-  return `The federal basis is $${formatDollars(federal)}. If California counted ${nothing} differently in the years before 2025, its basis is $${california}, ${withAmounts}.`;
+  return `${known}If California counted ${nothing} differently in the years before 2025, its basis is $${california}, ${withAmounts}.`;
 }
 
 /* Asked last: the federal basis of the sale is settled, and the California amounts of this year and its carried loss are read. */
@@ -235,7 +256,7 @@ export const CALIFORNIA_SALE_BASIS_RULE: QuestionRule = {
     const { dateAcquired } = (k1.valueOf(nextSale(k1)) ?? {}) as Partial<TradeFactValue>;
     const several = (k1.holding.dispositionSaleKeys?.length ?? 0) > 1;
     const which = several && dateAcquired ? `the part that you got on ${dateAcquired}` : "it";
-    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? A sales schedule often has a column for states. ${basisWithWhatDiffers(k1)}`;
+    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? A sales schedule often has a column for states.${withTheDebts(k1)} ${basisWithWhatDiffers(k1)}`;
   },
 };
 

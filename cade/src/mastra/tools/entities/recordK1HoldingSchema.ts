@@ -281,6 +281,12 @@ const answers: { [K in keyof HoldingAnswers]-?: z.ZodType<HoldingAnswers[K]> } =
     .describe(
       "The interest was sold at a gain and the K-1 has nothing in its business and rental boxes: what the entity did. Only when openQuestions asks",
     ),
+  priceLeavesOutDebts: z
+    .boolean()
+    .optional()
+    .describe(
+      "interestSales of a partnership interest: true when neither the price nor the basis in it has the owner's share of the partnership's debts, because the user gave only the money, or no debts were left on the day of the sale. Only when openQuestions asks",
+    ),
   unrelatedSaleKeys: z
     .array(z.string())
     .optional()

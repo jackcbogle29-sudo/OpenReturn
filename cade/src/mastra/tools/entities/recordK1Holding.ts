@@ -130,7 +130,7 @@ function gainFieldsOf(
   holding: K1HoldingFactValue,
   sales: SaleRow[] | undefined,
   { keys, rows }: { keys: string[]; rows: Parameters<typeof recordedSaleGain>[0] },
-): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys"> {
+): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys" | "priceLeavesOutDebts"> {
   const told = sales ?? [];
   const isSold = holding.disposedOfEntirely === true || holding.partialDisposal !== undefined;
   if (told.length > 0 && !isSold) {
@@ -146,6 +146,8 @@ function gainFieldsOf(
     return {
       gainOnDisposition: sum(gainOf(told), brokersGain),
       dispositionSaleKeys: [...told.map(({ key }) => key), ...keys],
+      /* An answer about the amounts of the sale that this one takes the place of. */
+      priceLeavesOutDebts: given.priceLeavesOutDebts,
     };
   }
   return sales === undefined

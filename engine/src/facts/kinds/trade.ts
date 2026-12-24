@@ -325,13 +325,19 @@ export function recordedSaleGain(
   return sales && sum(...sales.map(({ gain }) => gain));
 }
 
+/* The basis of each, in the order of the keys. */
+export const recordedSaleBases = (
+  facts: FactRows,
+  keys: ReadonlyArray<string> | undefined,
+): number[] | undefined => recordedSales(facts, keys)?.map(({ basis }) => basis);
+
 /* Their basis, added up. */
 export function recordedSaleBasis(
   facts: FactRows,
   keys: ReadonlyArray<string> | undefined,
 ): number | undefined {
-  const sales = recordedSales(facts, keys);
-  return sales && sum(...sales.map(({ basis }) => basis));
+  const bases = recordedSaleBases(facts, keys);
+  return bases && sum(...bases);
 }
 
 export function getTradeFacts(facts: FactsView): TradeFact[] {

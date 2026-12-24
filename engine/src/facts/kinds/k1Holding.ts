@@ -374,6 +374,14 @@ export interface K1HoldingFactValue {
    */
   dispositionSaleKeys?: string[];
   /*
+   * The owner's own sale of a partnership interest: the price and the basis recorded for it
+   * leave out the partner's share of the partnership's debts, or none was left on the day
+   * of the sale. Absent or false: both have it in them, as the owner is asked to tell the
+   * sale. The gain is the same (usc-26-2025::sec::s752::d). Asked when the basis is the
+   * worksheet's without that share (federal/passThrough/saleBasis.ts).
+   */
+  priceLeavesOutDebts?: boolean;
+  /*
    * The fact keys of recorded sales that are not of this interest, though the day or the
    * security's name is that of one: the owner's answer when the return holds such a sale
    * and dispositionSaleKeys does not name it (federal/passThrough/brokerSales.ts).
@@ -588,6 +596,7 @@ const BOOLEAN_FIELDS = [
   "allInvestmentAtRisk",
   "disposedOfEntirely",
   "paidOverTime",
+  "priceLeavesOutDebts",
 ] as const;
 
 const isPartialDisposal = (value: unknown): boolean =>

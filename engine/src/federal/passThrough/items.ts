@@ -45,7 +45,7 @@ import {
   readStockBasisFacts,
   type StockBasisAnswers,
 } from "../../facts/kinds/stockBasisAnswers.js";
-import { recordedSaleBasis, recordedSaleGain } from "../../facts/kinds/trade.js";
+import { recordedSaleBases, recordedSaleGain } from "../../facts/kinds/trade.js";
 import { sum } from "../../money.js";
 import { activityTypeOf, isSection1231, withSection1231Kind } from "./activityType.js";
 import { rowFor, type BoxTable, type StatementBox } from "./boxTable.js";
@@ -183,8 +183,8 @@ export interface PassThroughEntity {
   stockBasis?: StockBasisAnswers;
   /* The gain or loss of the recorded sales the holding names (dispositionSaleKeys); absent while one is missing. */
   dispositionSaleGain?: number;
-  /* The basis of those sales, as Form 8949 uses it. */
-  dispositionSaleBasis?: number;
+  /* The basis of each of those sales, as Form 8949 uses it. */
+  dispositionSaleBases?: number[];
   /* Recorded sales that may be of this interest too: the K-1 waits until the holding says (brokerSales.ts). */
   possibleSales?: RecordedInterestSale[];
 }
@@ -453,7 +453,7 @@ export function passThroughEntitiesOnReturn(
       propertyDistributions: distributions.filter((fact) => fact.value.k1Key === key),
       stockBasis: stockBasis.get(makeStockBasisFactKey(key)),
       dispositionSaleGain: recordedSaleGain(facts, holding?.dispositionSaleKeys),
-      dispositionSaleBasis: recordedSaleBasis(facts, holding?.dispositionSaleKeys),
+      dispositionSaleBases: recordedSaleBases(facts, holding?.dispositionSaleKeys),
       possibleSales: possibleSalesOf(sales, value, holding),
     };
   });

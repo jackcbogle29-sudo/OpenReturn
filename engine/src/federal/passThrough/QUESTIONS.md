@@ -225,9 +225,9 @@ Each question has its source and the default the code uses now.
       must file the form is "determined by you and the partnership";
     - codes AO, AX and AY, for a partner that is a publicly traded
       partnership, a corporation or a foreign person (part-xiii::b07, ::b10, ::b11).
-    Code AR is not one of them. It gives "an IRA partner's unique EIN"
-    (part-xiii::b09): the partner is the IRA and the income is not its owner's,
-    so the K-1 is a gap that says to take it off the return.
+      Code AR is not one of them. It gives "an IRA partner's unique EIN"
+      (part-xiii::b09): the partner is the IRA and the income is not its owner's,
+      so the K-1 is a gap that says to take it off the return.
 25. **Splitting an allowed amount between this year's item and a carried one.**
     Form 7203 Part III prorates each line's columns (a) plus (b) together
     (irs-7203-inst-2025::sec::part-iii::b01, ::b02). The routes need the two
@@ -668,11 +668,16 @@ Each question has its source and the default the code uses now.
     before the total disposition" (irs-1065k1-inst-2025::sec::item-k1::b01), and many
     K-1s print 0. Default (`partnerBasis.ts` shareAtTheEnd): a printed 0 next to a
     sale is read as the share after it, so the share of January 1 went with the
-    interest. If the partnership paid its debts off before the sale the owner counts
-    that share in the price and in the basis: the gain is the same.
+    interest. If the partnership paid its debts off before the sale, the owner's price
+    and basis have no debts in them (item 62): the gain is the same.
 62. **The price of a sale and the debts.** The owner's own sale counts the share of the
     debts in the price (the question asks for it so), a Form 1099-B's price is money.
-    The basis follows the price (`saleBasis.ts`). A broker's sale with debts above
+    The basis follows the price (`saleBasis.ts`). When only the owner's basis leaves
+    them out, the price is asked about, and an answer that it has none takes the sale as
+    it is (`priceLeavesOutDebts`): "in both or in neither" gives the same gain
+    (usc-26-2025::sec::s752::d). California's basis is asked for with the debts or
+    without them, as the price is. A part sold through a broker and a part without one,
+    next to debts, is a gap: nothing says how much of them goes with each. A broker's sale with debts above
     the basis needs an amount realized above the form's proceeds: a gap.
 63. **A loss on the units of one account** of a publicly traded partnership, units left
     in another, overall loss: the allowed part goes on Form 8949 with "PAL" in column
