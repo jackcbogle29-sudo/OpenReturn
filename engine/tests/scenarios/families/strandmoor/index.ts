@@ -267,13 +267,13 @@ export const strandmoor = defineFamily(
       ["use_tax", "use_tax.owed_amount", 94],
       ["foreign", "foreign_tax_credit.some_tax_not_creditable", false],
       ["medical", "medical.expenses_total", 3480.15],
-      /* $11,622.11 from escrow, and a supplemental bill of $1,084.20 for the new room, paid in October. */
-      ["state_local_tax", "state_local_tax.real_estate", 12_706.31],
+      /* $11,622.11 from escrow, and a supplemental bill of $1,084.00 for the new room, paid in October. */
+      ["state_local_tax", "state_local_tax.real_estate", 12_706.11],
       ["state_local_tax", "state_local_tax.personal_property", 611],
       ["state_local_tax", "state_local_tax.estimated_payments", 0],
       ["state_local_tax", "state_local_tax.prior_year_balance_paid", 11_084],
       ["state_local_tax", "state_local_tax.allocable_to_investment_income", 0],
-      ["charitable", "charitable.cash", 5340],
+      ["charitable", "charitable.cash", 5350],
       ["charitable", "charitable.noncash", 0],
       ["charitable", "charitable.carryover", 0],
       ["charitable", "charitable.all_to_fifty_percent_organizations", true],
