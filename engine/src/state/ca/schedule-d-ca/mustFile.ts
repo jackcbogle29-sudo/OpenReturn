@@ -22,6 +22,7 @@ import { differsThisYear } from "../3805e/sale.js";
 import type { ScheduleD1FilingInfo } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import type { CaliforniaSale } from "./lines.js";
+import { saleBases } from "./stockAdjustments.js";
 
 const MUST_FILE_KEY = "decisions.scope.must_file_schedule_d_ca";
 export const FILES_540_KEY = "decisions.scope.must_file_ca_540";
@@ -87,16 +88,18 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
     const factKey = inputs.trades.factKeys[index];
     const californiaBasisKey = californiaBasisKeyOf(factKey);
-    const californiaBasis = num(inputs, californiaBasisKey);
+    const { federalBasis, californiaBasis, ...columns } = saleBases(
+      boxed,
+      num(inputs, californiaBasisKey),
+    );
     return {
       californiaBasisKey,
-      federalBasis: boxed.basis,
+      federalBasis,
       californiaBasis,
       sale: {
         description: describeSale(boxed.trade),
         salesPrice: boxed.trade.proceeds,
-        basis: californiaBasis ?? boxed.basis,
-        adjusted: (boxed.trade.adjustmentAmount ?? 0) !== 0,
+        ...columns,
         ...(isRealEstateSaleRow(factKey) && realEstateAmounts(boxed, californiaBasis)),
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,

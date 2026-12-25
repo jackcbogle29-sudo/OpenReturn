@@ -151,7 +151,7 @@ describe("Schedule D (540) when it files", () => {
     expect(line("schedule-d-ca", "schedule-d-ca.3.line.12a")).toBe(2500);
   });
 
-  it("is unsupported past line 3 for a sale with a federal adjustment", () => {
+  it("a fully disallowed wash sale leaves the carryover difference alone", () => {
     const adjusted = tradeFact({
       tradeId: "smt-w-01",
       description: "EPSILON INC",
@@ -165,12 +165,8 @@ describe("Schedule D (540) when it files", () => {
     });
     const line = evaluate([...base.facts, adjusted]);
     expect(line("schedule-d-ca", "schedule-d-ca.3.line.3")).toBe(800);
-    expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
-      `unsupported: ${ADJUSTED_SALE_GAP}`,
-    );
-    expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(
-      `unsupported: ${ADJUSTED_SALE_GAP}`,
-    );
+    expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(1800);
+    expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(2500);
   });
 
   /* Decision schedule-d-ca-1: the federal column (h), with columns (b) and (c) blank. */
