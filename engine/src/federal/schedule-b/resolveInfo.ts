@@ -3,7 +3,7 @@
  * and who must file.
  */
 
-import { isDividendFactKey, isInterestFactKey } from "../../facts/index.js";
+import { isDividendFactKey, isForm1099IntKey } from "../../facts/index.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
 import { sum } from "../../money.js";
 import {
@@ -21,6 +21,7 @@ import { foreignAccountsOnReturn, unansweredOtherAssetKeys } from "../8938/resol
 import { receivedAmounts, receivedOnReturn, type Receipt } from "../passThrough/receipts.js";
 import { bondPremium } from "./bondPremium.js";
 import type { ForeignAccountFacts, PayerAmount, ScheduleBFilingInfo } from "./filingInfo.js";
+import { oidAdjustment, oidPayerRows } from "./oidRows.js";
 
 /*
  * FinCEN Form 114 is required "if the aggregate value of foreign financial
@@ -108,6 +109,7 @@ export function resolveScheduleBInfo(inputs: ResolverInputs): ScheduleBFilingInf
   const k1Dividends = receivedOnReturn(inputs, "dividend_list");
   // A held tax credit bond's credit that no Form 1099-INT reports is interest (federal/8912/interest.ts).
   const bondInterest = bondCreditInterest(inputs);
+  const oid = oidAdjustment(inputs);
   const premium = bondPremium(inputs);
   /*
    * Box 10 is accrued market discount the taxpayer includes currently under
@@ -116,9 +118,11 @@ export function resolveScheduleBInfo(inputs: ResolverInputs): ScheduleBFilingInf
    * income", taxable also on a tax-exempt bond (irs-1040sb-inst-2025::sec::line-1::b01).
    */
   const interestPayers = [
-    ...payerAmounts(inputs, isInterestFactKey, (value) => sum(value.box1, value.box3, value.box10)),
+    ...payerAmounts(inputs, isForm1099IntKey, (value) => sum(value.box1, value.box3, value.box10)),
+    ...oidPayerRows(inputs),
     ...k1PayerRows(k1Interest),
     ...bondInterest,
+    ...oid.rows,
     ...premium.rows,
   ];
   const dividendPayers = scheduleBDividendPayers(inputs, k1Dividends);
@@ -160,6 +164,12 @@ export function resolveScheduleBInfo(inputs: ResolverInputs): ScheduleBFilingInf
       {
         rule: "fallback: a tax credit bond's interest is an engine gap (line 1)",
         value: bondInterest.some((row) => row.gap !== undefined),
+      },
+      // "You are reporting original issue discount (OID) of less than the amount shown on Form 1099-OID" (general-instructions::b01).
+      {
+        rule: "fallback: the OID to report is not the OID a Form 1099-OID prints, or is a gap (the OID Adjustment, line 1)",
+        value: oid.factKeys.length > 0,
+        triggeredByFactKeys: oid.factKeys,
       },
       // "interest income of less than the amount shown on a Form 1099 due to amortizable bond premium" (general-instructions::b01).
       {

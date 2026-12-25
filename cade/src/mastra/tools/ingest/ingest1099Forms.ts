@@ -1,7 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import {
   isDividendFactKey,
-  isInterestFactKey,
+  isForm1099IntKey,
   isMiscIncomeFactKey,
   makeDividendFactKey,
   makeInterestFactKey,
@@ -12,9 +12,21 @@ import {
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
-import { dependentSlugField, recordChildForm, type ChildForm } from "../entities/ingestChild1099";
+import {
+  boxesNotOnChildFactField,
+  dependentSlugField,
+  recordChildForms,
+  type ChildForm,
+} from "../entities/ingestChild1099";
 import { statementContext, statementFields } from "./ingestShared";
-import { correctsField, idIn, noteField, recordDocument, recordedIdFor } from "./recordDocument";
+import {
+  askAgainField,
+  correctsField,
+  idIn,
+  noteField,
+  recordDocument,
+  recordedIdFor,
+} from "./recordDocument";
 
 /*
  * One call per form, not per statement: after a long trade list, local models
@@ -46,10 +58,8 @@ interface FormSpec<V> {
 const outputSchema = z.object({
   accountSlug: z.string(),
   factKey: z.string(),
-  boxesNotOnChildFact: z
-    .array(z.string())
-    .optional()
-    .describe("A child's form only: boxes with an amount that Form 8814 does not take"),
+  boxesNotOnChildFact: boxesNotOnChildFactField,
+  askAgain: askAgainField,
   ...noteField,
 });
 
@@ -84,8 +94,12 @@ function formTool<V extends { payerName: string; payerTin?: string }>(spec: Form
       const value = formValueOf(spec, input);
       const { dependentSlug } = input as { dependentSlug?: string };
       if (spec.child && dependentSlug) {
-        const child = { dependentSlug, payerSlug: slug, form: spec.child, value };
-        return recordChildForm(ctx, input, child);
+        const { ids, ...child } = await recordChildForms(ctx, input, dependentSlug, {
+          name: `Form ${spec.form} from ${input.payer.name}`,
+          form: spec.child,
+          forms: [{ id: slug, value }],
+        });
+        return { accountSlug: ids[0], ...child };
       }
       const givenSlug = await recordedIdFor(ctx, spec.factKey, input.accountSlug, slug);
       const { factKey, note } = await recordDocument(ctx, input, {
@@ -104,7 +118,7 @@ export const ingest1099Int = formTool<InterestFactValue>({
   form: "1099-INT",
   category: "investment_income",
   factKey: makeInterestFactKey,
-  isForm: isInterestFactKey,
+  isForm: isForm1099IntKey,
   child: "1099-INT",
   description:
     "Ingest one 1099-INT: a standalone form, or the 1099-INT section of a consolidated statement.",

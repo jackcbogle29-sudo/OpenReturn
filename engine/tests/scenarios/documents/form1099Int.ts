@@ -18,6 +18,7 @@ import {
   type Ctx,
 } from "./draw.js";
 
+/* The payer's and the recipient's part, which Form 1099-OID (form1099Oid.ts) prints too. */
 export interface Form1099IntParties {
   payerStreet: string;
   payerCityStateZip: string;
@@ -36,12 +37,20 @@ const Y_TOP = 40;
 const ROW = 30;
 const LABEL = { size: 6.5, lineGap: 1 };
 
-function cell(ctx: Ctx, xPos: number, yPos: number, xEnd: number, height: number, label: string) {
+export function cell(
+  ctx: Ctx,
+  xPos: number,
+  yPos: number,
+  xEnd: number,
+  height: number,
+  label: string,
+) {
   drawBox(ctx, xPos, yPos, xEnd - xPos, height);
   drawWrapped(ctx, label, xPos + 3, yPos + 3, xEnd - xPos - 6, LABEL);
 }
 
-const money = (amount: number | undefined) => (amount === undefined ? "" : `$ ${fmtMoney(amount)}`);
+export const money = (amount: number | undefined) =>
+  amount === undefined ? "" : `$ ${fmtMoney(amount)}`;
 
 /* The boxes, two to a row, in the official order. Box 14 (CUSIP) has no field: it prints blank. */
 function boxRows(form: InterestFactValue): Array<Array<[string, string]>> {
@@ -94,7 +103,11 @@ function drawBoxes(ctx: Ctx, form: InterestFactValue) {
   });
 }
 
-function drawParties(ctx: Ctx, form: InterestFactValue, parties: Form1099IntParties) {
+export function drawParties(
+  ctx: Ctx,
+  form: Pick<InterestFactValue, "payerName" | "payerTin">,
+  parties: Form1099IntParties,
+) {
   cell(
     ctx,
     X_LEFT,

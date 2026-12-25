@@ -328,7 +328,7 @@ The list has 65 rows, and 62 are forms and schedules to compute. The engine has 
 
 ## Input documents
 
-Cade reads 28 kinds of input document. This list is our own, kept by hand in `engine/scripts/formLists`. No publisher lists every document that a taxpayer can bring.
+Cade reads 29 kinds of input document. This list is our own, kept by hand in `engine/scripts/formLists`. No publisher lists every document that a taxpayer can bring.
 
 | Document | Title |
 | --- | --- |
@@ -336,6 +336,7 @@ Cade reads 28 kinds of input document. This list is our own, kept by hand in `en
 | Form W-2 (household employee) | The Form W-2 that the taxpayer gives a household employee |
 | Form W-2G | Certain Gambling Winnings |
 | Form 1099-INT | Interest Income |
+| Form 1099-OID | Original Issue Discount |
 | Form 1099-DIV | Dividends and Distributions |
 | Form 1099-B | Proceeds From Broker and Barter Exchange Transactions |
 | Form 1099-MISC | Miscellaneous Information |

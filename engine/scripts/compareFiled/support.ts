@@ -8,6 +8,7 @@ import {
   ADJUSTMENT_KEYS,
   AMT_ADJUSTMENT_KEYS,
   AMT_KEYS,
+  BOND_PREMIUM_ELECTION_KEY,
   CAPITAL_LOSS_CARRYOVER_KEYS,
   CARRYOVER_FILING_STATUS_CHANGED_KEY,
   CA_EITC_KEYS,
@@ -33,12 +34,14 @@ import {
   ITEMIZED_OTHER_KEYS,
   MORTGAGE_KEYS,
   NET_INVESTMENT_INCOME_KEYS,
+  OID_AS_PRINTED_KEY,
   OTHER_INCOME_KEYS,
   PREMIUM_TAX_CREDIT_KEYS,
   PRIOR_YEAR_KEYS,
   RENTAL_KEYS,
   SPOUSE_KEYS,
   STUDENT_LOAN_KEYS,
+  caScheduleCaAdditionKey,
   isBusinessFactKey,
   isCasualtyEventFactKey,
   isDependentCareProviderFactKey,
@@ -63,6 +66,7 @@ import {
   isMiscIncomeFact,
   isNondividendDistributionFactKey,
   isNonemployeeCompensationFactKey,
+  isOidFactKey,
   isPaymentTransactionsFactKey,
   isPlanDistributionAnswerKey,
   isRealEstateSaleFactKey,
@@ -73,6 +77,7 @@ import {
   isStatedQuantityFact,
   isStudentLoanInterestFactKey,
   isTaxNotCreditableKey,
+  isTaxableOidKey,
   isTradeFact,
   isTrustAccumulationDistributionFactKey,
   isW2Fact,
@@ -103,6 +108,7 @@ const DOCUMENT_FACTS = [
   isHouseholdEmployeeFact,
   isEnergyInvoiceFact,
   isDependentFact,
+  (fact: TaxFactRow) => isOidFactKey(fact.key) || isTaxableOidKey(fact.key),
   (fact: TaxFactRow) => isGamblingWinningsFactKey(fact.key),
   (fact: TaxFactRow) => isPaymentTransactionsFactKey(fact.key),
   (fact: TaxFactRow) => isNonemployeeCompensationFactKey(fact.key),
@@ -145,6 +151,9 @@ export const SIMPLE_FACT_KEYS = new Set<string>([
   ...Object.values(HOME_ENERGY_KEYS),
   ...Object.values(INVESTMENT_INTEREST_KEYS),
   ...Object.values(AMT_KEYS),
+  BOND_PREMIUM_ELECTION_KEY,
+  OID_AS_PRINTED_KEY,
+  caScheduleCaAdditionKey("2b"),
   AMT_ADJUSTMENT_KEYS.gstTaxOnIncomeDistributions,
   ...Object.values(CA_MISC_DEDUCTION_KEYS),
   ...Object.values(CAPITAL_LOSS_CARRYOVER_KEYS),
@@ -252,6 +261,7 @@ const OUT_OF_SCOPE: { key: string; supported: (v: unknown) => boolean; detail: s
 export function maskKey(key: string): string {
   return key
     .replace(/^account\..+\.trades\.[^.]+(\.\d[^.]*)?/, "account.<name>.trades.<id>")
+    .replace(/^account\..+\.oid\.[^.]+/, "account.<name>.oid.<id>")
     .replace(/^(account|employer|payer)\.[^.]+/, "$1.<name>")
     .replace(/^decisions\.trade\.[^.]+(\.\d[^.]*)?/, "decisions.trade.<id>");
 }

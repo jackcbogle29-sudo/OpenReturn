@@ -1,11 +1,18 @@
 /*
  * MANUAL EDIT: written by hand; the generator cannot bind payer lists row by row.
- * Rows are whole dollars (IRS: "if you round, round all amounts"). With more
- * payers than rows, the total still covers every payer (no attached statement).
+ * Row amounts are whole dollars (IRS: "if you round, round all amounts"). With
+ * more payers than rows, several payers share a row (sharedRows).
  */
 
 import { defineForm, type BindingFn, type FormAccessor } from "../../defineForm.js";
-import { numberOrBlank, roundDollars, sum } from "../../money.js";
+import {
+  atLeast,
+  formatDollars,
+  formatWithCents,
+  numberOrBlank,
+  roundDollars,
+  sum,
+} from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { withForm8814 } from "../8814/totals.js";
 import type { Receipt } from "../passThrough/receipts.js";
@@ -19,9 +26,15 @@ type Bindings = Partial<{ [K in keyof ScheduleB]: BindingFn<ScheduleB, ScheduleB
 const INTEREST_ROWS = 14;
 const DIVIDEND_ROWS = 15;
 
+/* The characters that fit a payer box (331 points wide) at 6 points; the renderer shrinks a longer text further. */
+const ROW_CHARACTERS = 99;
+
+export const MORE_PAYERS_GAP =
+  "Schedule B has more payers than its rows hold, and the rest go on separate statements in the same format (irs-1040sb-inst-2025::sec::general-instructions::b02), which the engine does not print. The totals count every payer.";
+
 /* A row as it prints: whole dollars, or the row's gap. */
 interface PrintedRow {
-  payerName: string;
+  payerName: string | Unsupported;
   amount: number | Unsupported | undefined;
 }
 
@@ -30,9 +43,87 @@ const printed = (payer: PayerAmount): PrintedRow => ({
   amount: payer.gap !== undefined ? unsupported(payer.gap) : roundDollars(payer.amount),
 });
 
-/* An adjustment prints as the amount subtracted: "Subtract this amount from the subtotal". */
+/*
+ * Each payer's name with the amount paid, and their total. The amounts keep
+ * their cents: "include cents when adding the amounts and round off only the
+ * total" (irs-1040-inst-2025::sec::rounding-off-to-whole::b01). So the row's
+ * amount is the sum of what it lists, rounded as the subtotal is. With
+ * "sum_rounded_rows" both round each payer first.
+ */
+function sharedRow(payers: PayerAmount[], rounding: ScheduleBRounding | undefined): PrintedRow {
+  const format = rounding === "sum_rounded_rows" ? formatDollars : formatWithCents;
+  const names = payers.map(({ payerName, amount }) =>
+    amount === undefined ? payerName : `${payerName} $${format(amount)}`,
+  );
+  const text = names.join("; ");
+  return {
+    payerName: text.length > ROW_CHARACTERS ? unsupported(MORE_PAYERS_GAP) : text,
+    amount: payerTotal(payers, rounding),
+  };
+}
+
+/*
+ * Two payers at $100.50 and $200.50 would print $101 + $201 above a $301
+ * subtotal. List those payers together with their cents instead. Join the
+ * shortest run that fits and brings the rows closer to the subtotal. If no
+ * such run fits, keep the names and let the rounded rows differ from the
+ * subtotal, which is still rounded only once.
+ */
+function balanceRows(groups: PayerAmount[][]) {
+  const dollars = (group: PayerAmount[]) =>
+    roundDollars(sum(...group.map((payer) => payer.amount)));
+  const listed = (rows: PayerAmount[][]) => sum(...rows.map(dollars));
+  const target = dollars(groups.flat());
+  let difference = target - listed(groups);
+  for (let width = 2; width <= groups.length && difference !== 0; width++) {
+    for (let start = 0; start + width <= groups.length; start++) {
+      const run = groups.slice(start, start + width);
+      const joined = run.flat();
+      const change = dollars(joined) - listed(run);
+      if (change * difference <= 0) continue;
+      if (typeof sharedRow(joined, "round_total").payerName !== "string") continue;
+      groups.splice(start, width, joined);
+      difference -= change;
+      width = 1;
+      break;
+    }
+  }
+}
+
+/*
+ * One payer to a row while they fit and add up. Else the last rows hold one more payer
+ * than the first ones: "You can list more than one payer on each entry space
+ * for lines 1 and 5, but be sure to clearly show the amount paid next to each
+ * payer's name. Add the separate amounts paid by the payers listed on an entry
+ * space and enter the total in the “Amount” column"
+ * (irs-1040sb-inst-2025::sec::general-instructions::b01).
+ */
+function sharedRows(
+  payers: PayerAmount[],
+  rows: number,
+  rounding: ScheduleBRounding | undefined,
+): PrintedRow[] {
+  if (!payers.some((payer) => payer.fromOid)) return payers.map(printed);
+  if (payers.length <= rows) rows = payers.length;
+  const fuller = payers.length % rows;
+  const each = (payers.length - fuller) / rows;
+  const startOf = (row: number) => row * each + atLeast(0, row - (rows - fuller));
+  const groups = Array.from({ length: rows }, (_, row) =>
+    payers.slice(startOf(row), startOf(row + 1)),
+  );
+  if (
+    rounding !== "sum_rounded_rows" &&
+    payers.every((payer) => payer.amount !== undefined && payer.gap === undefined)
+  )
+    balanceRows(groups);
+  return groups.map((group) =>
+    group.length === 1 ? printed(group[0]) : sharedRow(group, rounding),
+  );
+}
+
+/* An adjustment prints with no sign: "Subtract this amount from the subtotal". */
 const printedBelowSubtotal = (payer: PayerAmount): PrintedRow =>
-  printed({ ...payer, amount: payer.amount === undefined ? undefined : -payer.amount });
+  printed({ ...payer, amount: payer.amount === undefined ? undefined : Math.abs(payer.amount) });
 
 function payerRows(
   line: string,
@@ -50,7 +141,7 @@ function payerRows(
 }
 
 /*
- * MANUAL EDIT: line 1 with an ABP Adjustment: "Under your last entry on line 1,
+ * MANUAL EDIT: line 1 with an OID or ABP Adjustment: "Under your last entry on line 1,
  * put a subtotal of all interest listed on line 1. Below this subtotal, enter"
  * the adjustment (irs-1040sb-inst-2025::sec::line-1::b02, b04). The subtotal
  * is line 2 before the adjustment, rounded the same way.
@@ -58,14 +149,15 @@ function payerRows(
 function interestRows(info: ScheduleBFilingInfo): PrintedRow[] | undefined {
   const payers = info.interestPayers;
   if (!payers) return undefined;
-  const listed = payers.filter((payer) => payer.subtracted !== true);
-  const adjustments = payers.filter((payer) => payer.subtracted === true);
-  if (adjustments.length === 0) return listed.map(printed);
+  const listed = payers.filter((payer) => payer.belowSubtotal !== true);
+  const adjustments = payers.filter((payer) => payer.belowSubtotal === true);
+  if (adjustments.length === 0) return sharedRows(listed, INTEREST_ROWS, info.rounding);
   const subtotal = withPassThrough(info.passThroughInterest, () =>
     payerTotal(listed, info.rounding),
   );
+  // The subtotal and each adjustment keep a row of their own.
   return [
-    ...listed.map(printed),
+    ...sharedRows(listed, INTEREST_ROWS - 1 - adjustments.length, info.rounding),
     { payerName: "Subtotal", amount: subtotal },
     ...adjustments.map(printedBelowSubtotal),
   ];

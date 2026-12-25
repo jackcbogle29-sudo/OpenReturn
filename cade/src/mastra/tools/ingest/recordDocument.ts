@@ -3,9 +3,7 @@ import { z } from "zod";
 import { inTurn } from "../../db/inTurn";
 import { listFacts, listFactsByKeys, recordFacts } from "../../db/taxFacts";
 import {
-  amountsIn,
   areTwo,
-  differences,
   isBlank,
   isMarkedCorrected,
   isObject,
@@ -14,14 +12,8 @@ import {
   isSame,
   type Fields,
 } from "./compareForms";
-import {
-  factRow,
-  idFor,
-  IngestQuestion,
-  ownNumber,
-  type FactInput,
-  type IngestCtx,
-} from "./ingestShared";
+import { howToAdd, questionAbout, whatDiffers } from "./formQuestions";
+import { factRow, idFor, IngestQuestion, type FactInput, type IngestCtx } from "./ingestShared";
 
 /*
  * The one place an ingest tool writes a document, and its one question: is this
@@ -69,6 +61,13 @@ export const noteField = {
     .describe("Set when the call did not simply record a new form: read it before going on"),
 };
 
+export const askAgainField = z
+  .array(z.string())
+  .optional()
+  .describe(
+    "Answers from before this change that did not count it. They are taken back: ask each one that `pendingFacts` lists, again, about all the forms on file. For a child's form it names a field of `record-child-investment-answers`, about all the child's forms.",
+  );
+
 type Owner = "taxpayer" | "spouse";
 
 /* The fields of a call that say which form it is: the answers above, and what tells two forms apart. */
@@ -100,6 +99,8 @@ export interface IngestedDocument {
   isForm?: (key: string) => boolean;
   /* In place of keyOf and isForm, when the return holds one such form: what to do with a second. */
   onlyOne?: string;
+  /* One statement can carry a separate form for each bond. */
+  eachIsAForm?: boolean;
   /* One fact for each row of the document (savings bonds): a correction replaces them all. */
   isRecord?: boolean;
   /* For a form that prints only what changed (w2c.ts). */
@@ -110,7 +111,15 @@ export interface IngestedDocument {
     alone?: IngestQuestion;
   };
   /* Facts that go in only with the document: the identity facts of a W-2. */
-  alongside?: (form: FactInput) => FactInput[] | Promise<FactInput[]>;
+  alongside?: (first: FactInput, forms: FactInput[]) => FactInput[] | Promise<FactInput[]>;
+  takesBack?: (forms: FactInput[]) => Promise<TakenBack>;
+}
+
+export interface TakenBack {
+  /* The facts that take them back, stored with the document. */
+  facts: FactInput[];
+  /* Their names, for askAgainField. */
+  askAgain: string[];
 }
 
 /* The id in a key that keyOf made. */
@@ -127,7 +136,7 @@ interface PlacedDocument {
 }
 
 /* A call's document against the forms of its kind on file. */
-interface Search {
+export interface Search {
   document: IngestedDocument;
   /* The facts of the call. */
   given: FactInput[];
@@ -135,6 +144,7 @@ interface Search {
   rows: TaxFactRow[];
   /* The rows that count, by form: a form of more than one fact has more than one. */
   forms: TaxFactRow[][];
+  taken: string[];
 }
 
 async function search(
@@ -164,7 +174,7 @@ async function search(
   const forms = [...new Set(onFile.map(formOf))].map((form) =>
     onFile.filter((row) => formOf(row) === form),
   );
-  return { document, given, rows, forms };
+  return { document, given, rows, forms, taken: [] };
 }
 
 /* The facts under their id with a number: "acme-2". The return holds one form of a kind with no ids. */
@@ -173,37 +183,26 @@ function numbered({ document: { keyOf }, given }: Search, number: number): FactI
   return given.map((fact) => ({ ...fact, key: keyOf(`${idIn(fact.key, keyOf)}-${number}`) }));
 }
 
-const isFree = ({ forms }: Search, facts: FactInput[]): boolean =>
-  forms.flat().every((row) => facts.every((fact) => fact.key !== row.key));
+const isFree = ({ forms, taken }: Search, facts: FactInput[]): boolean =>
+  facts.every(
+    ({ key }) =>
+      !taken.includes(key) && forms.every((form) => form.every((row) => row.key !== key)),
+  );
 
 function nextNumber(found: Search): number {
   let number = 2;
+  if (found.document.keyOf === undefined) return number;
   while (!isFree(found, numbered(found, number))) number += 1;
   return number;
 }
-
-const howToAdd = (found: Search, form: string): string =>
-  found.document.onlyOne ??
-  `If it is another form${form}, call again with anotherForm: ${nextNumber(found)}.`;
 
 /* What the fact holds once it has replaced the row. */
 const valueOver = ({ document }: Search, fact: FactInput, row: TaxFactRow): unknown =>
   document.changes?.over(row.value as Fields, fact.value as Fields) ?? fact.value;
 
-/* "box1", "box2": the fields that differ. Names only: a value can hold an SSN. */
-function whatDiffers(found: Search, form: TaxFactRow[]): string[] {
-  const { document, given } = found;
-  const fields = form.flatMap((row, index) => {
-    const byKey = given.find((fact) => fact.key === row.key);
-    const fact = byKey ?? (document.onlyOne ? undefined : given[index]);
-    if (fact === undefined) return [];
-    const value = valueOver(found, fact, row);
-    if (isObject(row.value) && isObject(value)) return differences(row.value, value);
-    return isSame(row.value, value) ? [] : [row.key.split(".").at(-1)!];
-  });
-  if (document.isRecord && form.length !== given.length) fields.push("rows");
-  return [...new Set(fields)].filter((field) => !/^(corrected|amendedK1)$/.test(field));
-}
+/* What is different, once the call's facts have replaced the form. */
+const differencesFrom = (found: Search, form: TaxFactRow[]): string[] =>
+  whatDiffers(found, form, (fact, row) => valueOver(found, fact, row));
 
 /* A form that goes in under these keys. The rows of a record know each other by the first key. */
 const formAt = ({ document }: Search, facts: FactInput[]): FactInput[] =>
@@ -213,6 +212,16 @@ const formAt = ({ document }: Search, facts: FactInput[]): FactInput[] =>
         value: { ...(fact.value as Fields), record: facts[0].key },
       }))
     : facts;
+
+/* One entry's form in place of the one that it corrects, and the others of the call under their own keys. */
+function replaceEntry(found: Search, key: string): FactInput[] {
+  const { document, given } = found;
+  if (given.some((fact) => fact.key === key)) return given;
+  if (given.length === 1) return [{ ...given[0], key }];
+  throw new Error(
+    `${document.name}: no entry of this call has the key ${key}. Nothing was recorded. Send the entry that corrects it in a call of its own.`,
+  );
+}
 
 /* The document in place of the form that it corrects: under that one's keys, for answers name them. */
 function replaceForm(found: Search, key: string): PlacedDocument {
@@ -224,7 +233,19 @@ function replaceForm(found: Search, key: string): PlacedDocument {
       `${document.name}: corrects takes the key of a recorded form, and ${key} is none. Nothing was recorded. On file: ${onFile.join(", ") || "none, so leave corrects out"}.`,
     );
   }
-  const note = `Replaced the form recorded under ${key}. Different: ${whatDiffers(found, form).join(", ") || "nothing"}.`;
+  if (document.eachIsAForm) {
+    const facts = replaceEntry(found, key);
+    const at = { ...found, given: facts };
+    const others = forms.filter(
+      ([row]) => row.key !== key && facts.some((fact) => fact.key === row.key),
+    );
+    const changes = [form, ...others].flatMap(([row]) => {
+      const fields = differencesFrom(at, [row]).join(", ");
+      return fields || row.key === key ? [`${row.key}. Different: ${fields || "nothing"}.`] : [];
+    });
+    return { facts, note: `Replaced the form recorded under ${changes.join(" Also ")}` };
+  }
+  const note = `Replaced the form recorded under ${key}. Different: ${differencesFrom(found, form).join(", ") || "nothing"}.`;
   if (document.onlyOne) return { facts: given, note };
   const more = numbered(found, nextNumber(found));
   const facts = given.map((fact, index) => {
@@ -236,18 +257,12 @@ function replaceForm(found: Search, key: string): PlacedDocument {
   return { facts: [...formAt(found, facts), ...dropped], note };
 }
 
-/* The document as a new form. One that prints only what changed is none by itself. */
-function addForm(found: Search, facts: FactInput[]): PlacedDocument {
-  if (found.document.changes?.alone) throw found.document.changes.alone;
-  return { facts: formAt(found, facts) };
-}
-
 /*
- * The document where the rows hold it already: one row for each fact, for a
- * record of two equal bonds has both. What was recorded stays, and a box that
- * it left blank is filled in.
+ * The form where the rows hold it already: one row for each fact, for a record
+ * of two equal bonds has both. What was recorded stays, and a box that it left
+ * blank is filled in.
  */
-function repeatForm(found: Search, rows: TaxFactRow[]): PlacedDocument | undefined {
+function readAgain(found: Search, rows: TaxFactRow[]): FactInput[] | undefined {
   const left = [...rows];
   const facts = found.given.filter((fact) => !isBlank(fact.value));
   const again = facts.flatMap((fact) => {
@@ -268,99 +283,30 @@ function repeatForm(found: Search, rows: TaxFactRow[]): PlacedDocument | undefin
   /* A corrected record with fewer bonds than the one on file drops the others. */
   const form = found.forms.find((each) => each.some((row) => row.key === again[0].key)) ?? [];
   const isCorrection = found.document.isRecord && isMarkedCorrected(facts[0].value);
-  if (isCorrection && form.length > facts.length) return undefined;
-  const note = `Already recorded under ${again[0].key} with the same amounts, so it counts once. ${howToAdd(found, " with the same amounts")}`;
-  return { facts: again, repeated: true, note };
+  return isCorrection && form.length > facts.length ? undefined : again;
 }
 
-/* "box2a" is "box 2a", "accountNumber" is "account number". */
-const inWords = (field: string): string => field.replace(/_?([A-Z]|\d+)|_/g, " $1").toLowerCase();
+/* Where one form goes, or the recorded forms that it can be a copy or a correction of. */
+type Place =
+  | { kind: "again" | "new"; facts: FactInput[] }
+  | { kind: "doubt"; found: Search; forms: TaxFactRow[][] };
 
-const DOLLARS = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-/* How a person knows a form: "$61,000.00, marked CORRECTED". */
-function looksOf(values: unknown[]): string {
-  const [amount] = values.flatMap(amountsIn);
-  const mark = values.some(isMarkedCorrected) ? ", marked CORRECTED" : "";
-  return `${amount === undefined ? "no amount" : DOLLARS.format(amount)}${mark}`;
-}
-
-/* The question, for Cade and for a person: is it one of these forms, or does it correct one? */
-function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
-  const { document, given, rows } = found;
-  const looks = looksOf(given.map((fact) => fact.value));
-  const recorded = forms
-    .map((form) => ({
-      key: form[0].key,
-      /* A bond's note ends in its row. */
-      source: (form[0].sourceNote ?? form[0].key).replace(/, row \d+\)$/, ")"),
-      looks: looksOf(form.map((row) => row.value)),
-      differs: whatDiffers(found, form),
-    }))
-    .sort((one, other) => one.differs.length - other.differs.length);
-  const keys = recorded.map(({ key }) => key);
-  const isOriginal =
-    !given.some((fact) => isMarkedCorrected(fact.value)) &&
-    rows.some((row) => keys.includes(row.key) && isMarkedCorrected(row.value));
-  const hints = [
-    `Leave it out if it is the same paper${isOriginal ? ", or the one that a corrected form replaced" : ""}.`,
-    document.changes?.alone?.question ??
-      (document.changes &&
-        "Where this one shows nothing, the form that it corrects stays as it is."),
-    document.onlyOne,
-  ].filter((hint) => hint);
-  const list = recorded.map((each) => {
-    const differs = each.differs.map(inWords).join(", ") || "nothing";
-    return `${each.source} (${each.looks}; different: ${differs})`;
-  });
-  const anotherForm = { label: "It is another form", input: { anotherForm: ownNumber() } };
-  const otherAnswers = document.changes?.alone?.answers ?? (document.onlyOne ? [] : [anotherForm]);
-  return new IngestQuestion(
-    [
-      `${document.name}: a form like it is already recorded. Nothing was recorded. On file:`,
-      ...recorded.map(
-        ({ key, source, looks: looksLike, differs }) =>
-          `- ${key} (${source}; ${looksLike}). Different: ${differs.join(", ") || "nothing"}.`,
-      ),
-      `If this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${keys[0]}". ${howToAdd(found, "")} If you cannot tell, ask the user.`,
-    ].join("\n"),
-    `This form (${looks}) is like ${list.length === 1 ? "one" : list.length} on the return: ${[`${list.join("; ")}.`, ...hints].join(" ")}`,
-    [
-      ...recorded.map((each) => ({
-        label:
-          recorded.length === 1
-            ? "It corrects that one"
-            : `It corrects this one: ${each.source} (${each.looks})`,
-        input: { corrects: each.key },
-      })),
-      ...otherAnswers,
-    ],
+/* The form as another one, under the number of the call or, after an equal entry of it, the next. */
+function placeAnother(found: Search, number: number): Place {
+  const facts = numbered(found, number);
+  if (facts.some(({ key }) => found.taken.includes(key))) return placeAnother(found, number + 1);
+  if (isFree(found, facts)) return { kind: "new", facts: formAt(found, facts) };
+  /* The same call again, or a number that another form has. */
+  const again = readAgain(
+    found,
+    found.forms.flat().filter((row) => facts.some((fact) => fact.key === row.key)),
   );
+  return again ? { kind: "again", facts: again } : { kind: "doubt", found, forms: found.forms };
 }
 
-/* Where the form goes: the key of the form it corrects, the keys that hold it already, or a free id. */
-async function placeDocument(
-  ctx: IngestCtx,
-  input: FormInput,
-  document: IngestedDocument,
-): Promise<PlacedDocument> {
-  const found = await search(ctx, input, document);
-  const { given, rows, forms } = found;
+function placeForm(found: Search): Place {
+  const { document, given, rows, forms } = found;
   const { keyOf } = document;
-  if (input.corrects) return replaceForm(found, input.corrects);
-
-  if (input.anotherForm && keyOf) {
-    const facts = numbered(found, input.anotherForm);
-    if (isFree(found, facts)) return addForm(found, facts);
-    /* The same call again, or a number that another form has. */
-    const again = repeatForm(
-      found,
-      forms.flat().filter((row) => facts.some((fact) => fact.key === row.key)),
-    );
-    if (again) return again;
-    throw questionAbout(found, forms);
-  }
-
   const isOwn = ({ key }: { key: string }) => given.some((fact) => fact.key === key);
   const hasOneId = (row: TaxFactRow, { key }: FactInput) =>
     row.key === key || keyOf?.(idIn(row.key, keyOf).replace(/-\d+$/, "")) === key;
@@ -374,9 +320,10 @@ async function placeDocument(
   const maybeSame = pick(ofCompany, (row, fact) =>
     valuesOf(row).some((value) => !areTwo(value, fact.value, hasOneId(row, fact))),
   );
-  const again = repeatForm(found, maybeSame.flat());
+  const again = readAgain(found, maybeSame.flat());
   /* With another form under its own id, it can be a correction that made the two alike. */
-  if (again && (again.facts.some(isOwn) || !maybeSame.flat().some(isOwn))) return again;
+  if (again && (again.some(isOwn) || !maybeSame.flat().some(isOwn)))
+    return { kind: "again", facts: again };
 
   /* A correction can change what tells two forms apart, and the form it corrected can be missing. */
   const canCorrect = (row: TaxFactRow, fact: FactInput) =>
@@ -386,8 +333,114 @@ async function placeDocument(
     ofCompany,
     (row, fact) => maybeSame.flat().includes(row) || canCorrect(row, fact),
   );
-  if (alike.length > 0) throw questionAbout(found, alike);
-  return addForm(found, isFree(found, given) ? given : numbered(found, nextNumber(found)));
+  if (alike.length > 0) return { kind: "doubt", found, forms: alike };
+  const facts = isFree(found, given) ? given : numbered(found, nextNumber(found));
+  return { kind: "new", facts: formAt(found, facts) };
+}
+
+/*
+ * A place for each form of the call. The ones read again come first: a second
+ * lot next to one of them in the call is then another.
+ */
+function placeEach(all: Search, place: (found: Search) => Place): Place[] {
+  const { document, given } = all;
+  if (!document.eachIsAForm) return [place(all)];
+  const entries = given.map((fact) => [fact]);
+  let { forms } = all;
+  const taken: string[] = [];
+  const claim = (placed: Place): Place => {
+    if (placed.kind === "doubt") return placed;
+    const keys = placed.facts.map((fact) => fact.key);
+    taken.push(...keys);
+    forms = forms.filter((form) => !form.some((row) => keys.includes(row.key)));
+    return placed;
+  };
+  const placeEntry = (entry: FactInput[]) => place({ ...all, given: entry, forms, taken });
+  const again = entries.map((entry) => {
+    const placed = placeEntry(entry);
+    return placed.kind === "again" ? claim(placed) : undefined;
+  });
+  return entries.map((entry, index) => again[index] ?? claim(placeEntry(entry)));
+}
+
+/* `anotherForm` answers the question about the entries in doubt; with none, the note about those read again. */
+function answered(places: Place[], number: number): (found: Search) => Place {
+  const isAsked = places.some(({ kind }) => kind === "doubt");
+  return (found) => {
+    const place = placeForm(found);
+    return isAsked && place.kind !== "doubt" ? place : placeAnother(found, number);
+  };
+}
+
+/* Where the document goes: the keys that hold it already, the key of the form it corrects, or a free id. */
+async function placeDocument(
+  ctx: IngestCtx,
+  input: FormInput,
+  document: IngestedDocument,
+): Promise<PlacedDocument> {
+  const found = await search(ctx, input, document);
+  if (input.corrects) return replaceForm(found, input.corrects);
+
+  const number = document.keyOf && input.anotherForm;
+  const asPrinted = number && !document.eachIsAForm ? [] : placeEach(found, placeForm);
+  const places = number
+    ? placeEach(
+        found,
+        document.eachIsAForm ? answered(asPrinted, number) : (one) => placeAnother(one, number),
+      )
+    : asPrinted;
+  const doubts = places.flatMap((place) => (place.kind === "doubt" ? [place] : []));
+  if (doubts.length > 0) {
+    throw questionAbout(
+      found,
+      nextNumber(found),
+      doubts.flatMap((doubt) =>
+        doubt.forms.map((form) => ({ form, differs: differencesFrom(doubt.found, form) })),
+      ),
+    );
+  }
+  const placed = places.flatMap((place) => (place.kind === "doubt" ? [] : [place]));
+  const added = placed.filter(({ kind }) => kind === "new");
+  /* One that prints only what changed is no form by itself. */
+  if (added.length > 0 && document.changes?.alone) throw document.changes.alone;
+
+  const facts = placed.flatMap((place) => place.facts);
+  const repeated = placed.flatMap((place) => (place.kind === "again" ? [place.facts[0].key] : []));
+  if (repeated.length === 0) return { facts };
+  return {
+    facts,
+    repeated: added.length === 0,
+    note: `Already recorded under ${document.eachIsAForm ? repeated.join(", ") : repeated[0]} with the same amounts, so it counts once. ${howToAdd(document, nextNumber(found), " with the same amounts")}`,
+  };
+}
+
+/*
+ * takesBack for a total that counts one kind of form: `answersAbout` gives the
+ * keys of the answers that do not count a form, whose key held `before`. Each is
+ * recorded as null, so its key is pending again and the return waits for it. A
+ * false "as printed" (interest.oid_as_printed) stands, because each bond then has
+ * a question of its own.
+ */
+export async function answersTakenBack(
+  ctx: IngestCtx,
+  name: string,
+  forms: FactInput[],
+  answersAbout: (form: FactInput, before: unknown) => string[],
+): Promise<TakenBack> {
+  const recorded = await listFactsByKeys(
+    ctx.scope,
+    ctx.year,
+    forms.map((form) => form.key),
+  );
+  const valueOf = (key: string) => recorded.find((row) => row.key === key)?.value;
+  const keys = forms.flatMap((form) => answersAbout(form, valueOf(form.key)));
+  const given = await listFactsByKeys(ctx.scope, ctx.year, [...new Set(keys)]);
+  const sourceNote = `Taken back: ${name} came in or changed after it`;
+  const facts = given
+    /* A California answer bound to its total is checked by the engine across every form. */
+    .filter((row) => typeof row.value === "number" || row.value === true)
+    .map(({ category, key }) => ({ category, key, value: null, sourceNote }));
+  return { facts, askAgain: facts.map((fact) => fact.key) };
 }
 
 /* The facts beside a form read again, as they stand now. A value stated since then stays. */
@@ -411,15 +464,30 @@ export async function recordDocument(
   ctx: IngestCtx,
   input: FormInput,
   document: IngestedDocument,
-): Promise<{ factKey: string; factKeys: string[]; note?: string; factsWritten: number }> {
+): Promise<{
+  factKey: string;
+  factKeys: string[];
+  note?: string;
+  factsWritten: number;
+  askAgain?: string[];
+}> {
   return inTurn(async () => {
     const placed = await placeDocument(ctx, input, document);
-    const given = (await document.alongside?.(placed.facts[0])) ?? [];
+    const given = (await document.alongside?.(placed.facts[0], placed.facts)) ?? [];
     const alongside = placed.repeated ? await stillHeld(ctx, given) : given;
-    const rows = [...placed.facts, ...alongside].map((fact) => factRow(ctx, fact));
+    const taken = await document.takesBack?.(placed.facts);
+    const rows = [...placed.facts, ...alongside, ...(taken?.facts ?? [])].map((fact) =>
+      factRow(ctx, fact),
+    );
     await recordFacts(ctx.scope, rows);
     const factKeys = placed.facts.filter((fact) => fact.value !== null).map((fact) => fact.key);
-    return { factKey: factKeys[0], factKeys, note: placed.note, factsWritten: rows.length };
+    return {
+      factKey: factKeys[0],
+      factKeys,
+      note: placed.note,
+      factsWritten: rows.length,
+      ...(taken?.askAgain.length && { askAgain: taken.askAgain }),
+    };
   });
 }
 

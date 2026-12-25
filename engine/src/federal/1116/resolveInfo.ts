@@ -5,7 +5,7 @@ import {
   electedOnEarlierReturn,
   getContestedForeignTaxFacts,
   isDividendFactKey,
-  isInterestFactKey,
+  isForm1099IntKey,
   makeProvisionalCreditElectionKey,
 } from "../../facts/index.js";
 import {
@@ -165,7 +165,7 @@ function requiredAnswers(categories: Form1116CategoryInfo[], inputs: ResolverInp
  * amounts (incomeInDollars.ts): its foreign tax is not known, so the credit waits.
  */
 const incomeFacts = (inputs: ResolverInputs) =>
-  inputs.facts.filter((fact) => isInterestFactKey(fact.key) || isDividendFactKey(fact.key));
+  inputs.facts.filter((fact) => isForm1099IntKey(fact.key) || isDividendFactKey(fact.key));
 
 const foreignIncomeWaits = (inputs: ResolverInputs) =>
   incomeFacts(inputs).some((fact) => waitsForExchangeRate(fact.value));

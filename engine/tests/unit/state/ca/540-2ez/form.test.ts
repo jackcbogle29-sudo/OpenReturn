@@ -13,7 +13,9 @@ import {
   makeCaContributionFactKey,
   makeDependentFactKey,
   makeInterestFactKey,
+  makeOidFactKey,
   makeW2FactKey,
+  OID_AS_PRINTED_KEY,
   type DependentFactValue,
   type InterestFactValue,
   type W2FactValue,
@@ -194,6 +196,15 @@ describe("a return that does not qualify is a named gap, never a wrong amount", 
     const key = makeInterestFactKey("delta-river-cu");
     const form = { ...(factOf(key).value as InterestFactValue), box8: 3000 };
     expect(gapOf(factsWith({ [key]: form }))).toMatch(/box 8/);
+  });
+
+  it("any interest on a Form 1099-OID", () => {
+    const oid = added("investment_income", makeOidFactKey("delta-river-cu", "cd"), {
+      payerName: "Delta River Credit Union",
+      box1: 12,
+    });
+    const asPrinted = added("investment_income", OID_AS_PRINTED_KEY, true);
+    expect(gapOf(factsWith({}, [oid, asPrinted]))).toMatch(/1099-OID/);
   });
 
   it("a fourth dependent", () => {

@@ -115,6 +115,12 @@ export async function listFacts(
   return res.rows.map(rowToFact);
 }
 
+/* The newest row of each key: tax_facts is append-only, and listFacts gives the newest first. */
+export function newestFacts(rows: readonly TaxFactRow[]): TaxFactRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(row.key) && seen.add(row.key));
+}
+
 export async function listFactsByKeys(
   scope: Scope,
   taxYear: number,

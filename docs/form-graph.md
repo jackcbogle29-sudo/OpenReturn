@@ -17,24 +17,24 @@ The dependencies come from two places. A scenario run records each field that a 
 
 ## Summary
 
-The golden suite ran 389 scenarios.
+The golden suite ran 391 scenarios.
 
 | Form | Jurisdiction | Tier 1 | Scenarios | Fields | Verified | Locked | Not run | Unsupported | Reads forms | Feeds forms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Form 8949 | Federal 2025 | Yes | 30 | 200 | 129 | 29 | 42 | 0 | 1 | 2 |
 | Schedule D | Federal 2025 | Yes | 60 | 53 | 42 | 5 | 6 | 0 | 10 | 30 |
-| Form 1040 | Federal 2025 | Yes | 388 | 199 | 125 | 55 | 19 | 0 | 56 | 88 |
+| Form 1040 | Federal 2025 | Yes | 390 | 199 | 125 | 55 | 19 | 0 | 56 | 88 |
 | Schedule A | Federal 2025 | Yes | 36 | 32 | 28 | 2 | 2 | 0 | 13 | 15 |
-| Schedule B | Federal 2025 | Yes | 55 | 72 | 21 | 5 | 46 | 0 | 6 | 9 |
+| Schedule B | Federal 2025 | Yes | 57 | 72 | 21 | 9 | 42 | 0 | 6 | 9 |
 | Form 4562 | Federal 2025 | Yes | 8 | 240 | 19 | 131 | 90 | 0 | 2 | 9 |
 | Form 8829 | Federal 2025 |  | 4 | 58 | 25 | 14 | 19 | 0 | 1 | 2 |
 | Schedule C | Federal 2025 | Yes | 116 | 105 | 81 | 9 | 15 | 0 | 10 | 37 |
 | Schedule SE | Federal 2025 | Yes | 123 | 25 | 14 | 8 | 3 | 0 | 5 | 25 |
 | Form 8582 | Federal 2025 | Yes | 16 | 198 | 65 | 47 | 86 | 0 | 10 | 13 |
 | Schedule E | Federal 2025 | Yes | 80 | 176 | 102 | 26 | 48 | 0 | 12 | 30 |
-| Schedule 1 | Federal 2025 | Yes | 229 | 72 | 42 | 25 | 5 | 0 | 27 | 53 |
+| Schedule 1 | Federal 2025 | Yes | 230 | 72 | 42 | 25 | 5 | 0 | 27 | 53 |
 | Schedule 1-A | Federal 2025 | Yes | 27 | 54 | 37 | 14 | 3 | 0 | 5 | 13 |
-| Schedule 2 | Federal 2025 | Yes | 211 | 62 | 15 | 43 | 4 | 0 | 33 | 20 |
+| Schedule 2 | Federal 2025 | Yes | 212 | 62 | 15 | 43 | 4 | 0 | 33 | 20 |
 | Schedule 3 | Federal 2025 | Yes | 100 | 37 | 11 | 21 | 5 | 0 | 33 | 20 |
 | Form 2441 | Federal 2025 | Yes | 4 | 72 | 59 | 2 | 11 | 0 | 6 | 16 |
 | Schedule R | Federal 2025 |  | 2 | 27 | 18 | 0 | 9 | 0 | 7 | 3 |
@@ -44,8 +44,8 @@ The golden suite ran 389 scenarios.
 | Form 8889 | Federal 2025 | Yes | 8 | 27 | 20 | 2 | 5 | 0 | 3 | 8 |
 | Form 4952 | Federal 2025 | Yes | 5 | 17 | 17 | 0 | 0 | 0 | 8 | 17 |
 | Schedule 8812 | Federal 2025 | Yes | 42 | 40 | 35 | 4 | 1 | 0 | 14 | 11 |
-| Form 8959 | Federal 2025 | Yes | 92 | 26 | 19 | 7 | 0 | 0 | 3 | 7 |
-| Form 8960 | Federal 2025 | Yes | 42 | 38 | 22 | 5 | 11 | 0 | 21 | 9 |
+| Form 8959 | Federal 2025 | Yes | 93 | 26 | 19 | 7 | 0 | 0 | 3 | 7 |
+| Form 8960 | Federal 2025 | Yes | 43 | 38 | 22 | 5 | 11 | 0 | 21 | 9 |
 | Form 8995-A | Federal 2025 | Yes | 47 | 94 | 74 | 4 | 16 | 0 | 17 | 4 |
 | Form 8995 | Federal 2025 | Yes | 102 | 33 | 28 | 1 | 4 | 0 | 15 | 1 |
 | Form 6251 | Federal 2025 | Yes | 45 | 62 | 38 | 17 | 7 | 0 | 20 | 9 |
@@ -220,11 +220,11 @@ The golden suite ran 389 scenarios.
 | Schedule L (Form 1118) | Federal 2025 |  | 1 | 317 | 0 | 214 | 103 | 0 | 0 | 0 |
 | Schedule D (540) | California 2025 | Yes | 6 | 125 | 0 | 25 | 100 | 0 | 11 | 6 |
 | FTB 3885A | California 2025 | Yes | 3 | 65 | 14 | 1 | 50 | 0 | 3 | 4 |
-| Schedule CA (540) | California 2025 | Yes | 100 | 253 | 100 | 61 | 92 | 0 | 46 | 12 |
+| Schedule CA (540) | California 2025 | Yes | 102 | 253 | 100 | 61 | 92 | 0 | 46 | 12 |
 | FTB 3526 | California 2025 | Yes | 2 | 17 | 17 | 0 | 0 | 0 | 8 | 4 |
 | FTB 3805P | California 2025 | Yes | 3 | 27 | 11 | 4 | 12 | 0 | 5 | 2 |
 | FTB 3514 | California 2025 |  | 6 | 94 | 51 | 6 | 37 | 0 | 7 | 2 |
-| Form 540 | California 2025 | Yes | 104 | 169 | 83 | 56 | 30 | 0 | 48 | 36 |
+| Form 540 | California 2025 | Yes | 106 | 169 | 83 | 56 | 30 | 0 | 48 | 36 |
 | Schedule P (540) | California 2025 | Yes | 32 | 131 | 20 | 89 | 22 | 0 | 30 | 29 |
 | FTB 5805 | California 2025 | Yes | 2 | 111 | 17 | 92 | 2 | 0 | 6 | 1 |
 | FTB 3532 | California 2025 |  | 3 | 16 | 10 | 0 | 6 | 0 | 3 | 0 |
