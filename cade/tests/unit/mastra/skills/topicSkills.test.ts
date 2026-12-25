@@ -150,6 +150,7 @@ describe("topic skills", () => {
       ...Object.keys(bases),
     ];
     const { instructions } = communityPropertySkill.skill;
+    expect(instructions).toContain("one item per period");
     expect(names.filter((name) => !instructions.includes(`\`${name}\``))).toEqual([]);
   });
 

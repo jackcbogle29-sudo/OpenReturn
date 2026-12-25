@@ -45,7 +45,7 @@ export type ShareGroup =
 export type GroupShare =
   | { kind: "waits" }
   | { kind: "gap"; reason: string }
-  | { kind: "amounts"; taxpayerShare: number; ownItems: number | undefined };
+  | { kind: "amounts"; taxpayerShare: number; ownItems: number | undefined; hasSplit?: boolean };
 
 export type Form8958Shares = Partial<Record<ShareGroup, GroupShare>>;
 
@@ -111,16 +111,18 @@ function groupShare(
   if ("waits" in context) return { kind: "waits" };
   if ("gap" in context) return { kind: "gap", reason: context.gap };
   const rows: Array<{ member: Member; row: Form8958Row }> = [];
+  let hasSplit = false;
   for (const member of members) {
     const split = splitOf(member.fact.value, context);
     if ("missing" in split) return { kind: "waits" };
     if ("gap" in split) return { kind: "gap", reason: `${member.fact.key}: ${split.gap}.` };
+    if (member.fact.value.amount !== 0 && split.fraction > 0 && split.fraction < 1) hasSplit = true;
     rows.push({ member, row: member.makeRow(split.fraction) });
   }
   const taxpayerShare = sum(...rows.map(({ row }) => row.b));
   // Joint estimated tax has no owner: the filer's own payments are the stated payment facts.
   const ownItems = group === "estimatedPayments" ? estimatedPaid : ownColumnA(rows);
-  return { kind: "amounts", taxpayerShare, ownItems };
+  return { kind: "amounts", taxpayerShare, ownItems, hasSplit };
 }
 
 export function form8958Shares(

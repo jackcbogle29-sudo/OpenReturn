@@ -142,7 +142,24 @@ function checked(fieldId: string, info: Info): Override {
 function unstated(fieldId: string, info: Info, documents: () => unknown): Override {
   const group = NEEDS_ITEM[fieldId];
   const shares = info.splitsCommunityIncome ? sharesOf(info) : undefined;
-  if (group === undefined || shares === undefined || shares[group]) return undefined;
+  if (group === undefined || shares === undefined) return undefined;
+  const share = shares[group];
+  if (share !== undefined) {
+    // A separate account of the other spouse says nothing about the filer's income.
+    if ((group !== "interest" && group !== "dividends") || share.kind !== "amounts")
+      return undefined;
+    const amount = documents();
+    if (typeof amount === "number" && amount !== 0 && amount !== share.ownItems) {
+      const line = group === "interest" ? "line 2" : "line 3";
+      const income = group === "interest" ? "taxable interest" : "ordinary dividends";
+      return {
+        value: unsupported(
+          `Form 8958 ${line} does not reconcile the filer's ${income} with the reported items. Check both spouses' ${income} with a CPA.`,
+        ),
+      };
+    }
+    return { value: amount };
+  }
   if (fieldId === "line.8" && shares.otherItems) return undefined;
   if (fieldId === "line.12e" && info.useItemizedDeductions !== true) return undefined;
   const amount = documents();
