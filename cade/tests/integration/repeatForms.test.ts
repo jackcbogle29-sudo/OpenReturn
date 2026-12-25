@@ -1307,7 +1307,6 @@ describe("a correction with the same numbers as another form on file", () => {
 
 describe("one form read for the other spouse the second time", () => {
   it.each<[string, Input]>([
-    ["ingest-ssa-1099", { box5: 20000 }],
     ["ingest-1098-e", { lenderName: "Loan Servicer", box1: 900 }],
     ["ingest-1099-sa", { payer, box1: 1200, box3: "1", box5: "HSA" }],
     [W2, { ...kimW2, employee: undefined }],
@@ -1397,5 +1396,76 @@ describe("a child's second form from one bank", () => {
     const corrects = "dependent.lucia.form_1099_int.first-river-bank";
     await call(filing, "ingest-1099-int", { ...child, box1: 1100, corrects });
     expect(await total(filing)).toEqual({ taxableInterest: 1500 });
+  });
+});
+
+describe("SSA-1099 box 1 on a joint return", () => {
+  const tool = "ingest-ssa-1099";
+  const box5 = 20000;
+  async function couple(second = "Riley") {
+    const filing = await jointFiling();
+    await record(filing, "identity", {
+      "identity.name.first": "Rowan",
+      "identity.name.last": "Sample",
+      "identity.spouse.name.first": second,
+      "identity.spouse.name.last": "Sample",
+    });
+    return filing;
+  }
+
+  it("keeps both equal statements once, including when the spouse's arrives first", async () => {
+    const filing = await couple();
+    const spouse = { beneficiaryName: " RILEY   SAMPLE ", box5 };
+    const taxpayer = { beneficiaryName: "Rowan Sample", box5 };
+    for (const form of [spouse, taxpayer, spouse, taxpayer]) await call(filing, tool, form);
+    expect(await factsOf(filing)).toMatchObject({
+      "payer.ssa.social_security": { owner: "taxpayer", box5 },
+      "payer.ssa-spouse.social_security": { owner: "spouse", box5 },
+    });
+    expect(line(await evaluate(filing), "6a")).toBe(40000);
+  });
+
+  it("refuses a guess contradicted by the printed name before writing anything", async () => {
+    const filing = await couple();
+    const wrong = { beneficiaryName: "Riley Sample", owner: "taxpayer", box5 };
+    await expect(call(filing, tool, wrong)).rejects.toThrow(/box 1.*spouse/i);
+    expect((await keysOf(filing)).filter(isSocialSecurityFactKey)).toEqual([]);
+  });
+
+  it.each(["R. Sample", "Sample", "No Match", undefined])(
+    "asks instead of guessing from %s and accepts the answer",
+    async (beneficiaryName) => {
+      const filing = await couple();
+      const form = { beneficiaryName, box5 };
+      await expect(call(filing, tool, form)).rejects.toMatchObject({
+        answers: [{ input: { owner: "taxpayer" } }, { input: { owner: "spouse" } }],
+      });
+      expect((await keysOf(filing)).filter(isSocialSecurityFactKey)).toEqual([]);
+      await call(filing, tool, { ...form, owner: "spouse" });
+      expect((await keysOf(filing)).filter(isSocialSecurityFactKey)).toEqual([
+        "payer.ssa-spouse.social_security",
+      ]);
+    },
+  );
+
+  it("does not add a second form when a reread loses the confirmed owner", async () => {
+    const filing = await jointFiling();
+    await call(filing, tool, { box5, owner: "spouse" });
+    const before = await factsOf(filing);
+    await expect(call(filing, tool, { box5 })).rejects.toThrow(/box 1/i);
+    expect(await factsOf(filing)).toEqual(before);
+  });
+
+  it("asks if the two full names are identical", async () => {
+    const filing = await couple("Rowan");
+    await expect(call(filing, tool, { beneficiaryName: "Rowan Sample", box5 })).rejects.toThrow(
+      /box 1/i,
+    );
+  });
+
+  it("leaves the ordinary single beneficiary alone", async () => {
+    const filing = await newFiling();
+    await call(filing, tool, { beneficiaryName: "Riley Sample", box5 });
+    expect(await keysOf(filing)).toEqual(["payer.ssa.social_security"]);
   });
 });

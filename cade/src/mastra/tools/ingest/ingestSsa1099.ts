@@ -2,29 +2,99 @@ import { createTool } from "@mastra/core/tools";
 import {
   isSocialSecurityFactKey,
   makeSocialSecurityFactKey,
+  SPOUSE_KEYS,
   type SocialSecurityFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
+import { listDecisions } from "../../db/aiDecisions";
+import { listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import type { IngestCtx } from "./ingestShared";
+import { IngestQuestion, type IngestCtx } from "./ingestShared";
 import { correctsField, noteField, recordDocument } from "./recordDocument";
 
+type Owner = "taxpayer" | "spouse";
+
+const normalized = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/*
+ * Pub. 915 (2025), Form SSA-1099 box 1 names the beneficiary. Compare whole
+ * names on this return only. An initial or a family name cannot settle it.
+ */
+async function beneficiary(
+  ctx: IngestCtx,
+  printed?: string,
+  owner?: Owner,
+): Promise<Owner | undefined> {
+  const [status] = await listDecisions(ctx.scope, {
+    taxYear: ctx.year,
+    decisionKey: "decisions.scope.filing_status",
+    limit: 1,
+  });
+  if (status?.decision !== "married_filing_jointly") return owner;
+
+  if (printed) {
+    const first = "identity.name.first";
+    const last = "identity.name.last";
+    const rows = await listFactsByKeys(ctx.scope, ctx.year, [
+      first,
+      last,
+      SPOUSE_KEYS.firstName,
+      SPOUSE_KEYS.lastName,
+    ]);
+    const names = new Map(rows.map(({ key, value }) => [key, value]));
+    const matches = (given: string, family: string) => {
+      const forename = names.get(given);
+      const surname = names.get(family);
+      return (
+        typeof forename === "string" &&
+        typeof surname === "string" &&
+        forename.trim().replace(/\./g, "").length > 1 &&
+        surname.trim() !== "" &&
+        normalized(printed) === normalized(forename + " " + surname)
+      );
+    };
+    const taxpayer = matches(first, last);
+    const spouse = matches(SPOUSE_KEYS.firstName, SPOUSE_KEYS.lastName);
+    if (taxpayer !== spouse) {
+      const found = taxpayer ? "taxpayer" : "spouse";
+      if (owner && owner !== found) {
+        throw new Error(
+          "SSA-1099 box 1 matches the " +
+            found +
+            ", not the selected owner. Check the name and owner before recording it.",
+        );
+      }
+      return found;
+    }
+  }
+
+  if (owner) return owner;
+  throw new IngestQuestion(
+    "SSA-1099 box 1 does not identify exactly one spouse. Ask whose benefits these are and pass owner.",
+    "Whose benefits are on this SSA-1099?",
+    [
+      { label: "The taxpayer's", input: { owner: "taxpayer" } },
+      { label: "The spouse's", input: { owner: "spouse" } },
+    ],
+  );
+}
+
 /* One fact per beneficiary: the spouse's SSA-1099 must not replace the taxpayer's. */
-export const ssaSlug = (owner?: "taxpayer" | "spouse"): string =>
-  owner === "spouse" ? "ssa-spouse" : "ssa";
+export const ssaSlug = (owner?: Owner): string => (owner === "spouse" ? "ssa-spouse" : "ssa");
 
 export const ingestSsa1099 = createTool({
   id: "ingest-ssa-1099",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form SSA-1099. Not for Form RRB-1099 (railroad retirement), which is not supported. Call ONCE per form. Writes one fact under category 'retirement'. On a joint return, set owner from the beneficiary's name: each spouse's form is its own fact. If the filing status is married filing separately, also ask whether the user lived apart from their spouse for all of 2025.",
+    "Ingest one Form SSA-1099. Not for Form RRB-1099 (railroad retirement), which is not supported. Call ONCE per form. Writes one fact under category 'retirement'. Copy the name in box 1. On a joint return, ask whose benefits they are if the name is unclear. If the filing status is married filing separately, also ask whether the user lived apart from their spouse for all of 2025.",
   inputSchema: z.object({
     year: z.number().int(),
+    beneficiaryName: z.string().optional().describe("Box 1: the beneficiary’s name as printed."),
     owner: z
       .enum(["taxpayer", "spouse"])
       .optional()
-      .describe("Whose benefits: the beneficiary named on the form. Pass it on a joint return."),
+      .describe("Whose benefits, if confirmed by the taxpayer. Do not guess from initials."),
     box3: z.number().optional().describe("Benefits paid in the year"),
     box4: z.number().optional().describe("Benefits repaid to SSA in the year"),
     box5: z.number().describe("Net benefits (box 3 minus box 4)"),
@@ -42,6 +112,7 @@ export const ingestSsa1099 = createTool({
       year: input.year,
       sourceNote: input.sourceNote,
     };
+    const owner = await beneficiary(ctx, input.beneficiaryName, input.owner);
     const value: SocialSecurityFactValue = {
       payerName: "Social Security Administration",
       box3: input.box3,
@@ -49,14 +120,16 @@ export const ingestSsa1099 = createTool({
       box5: input.box5,
       box6: input.box6,
     };
-    const { factKey, note } = await recordDocument(ctx, input, {
-      name: "Form SSA-1099",
-      facts: [
-        { category: "retirement", key: makeSocialSecurityFactKey(ssaSlug(input.owner)), value },
-      ],
-      keyOf: makeSocialSecurityFactKey,
-      isForm: isSocialSecurityFactKey,
-    });
+    const { factKey, note } = await recordDocument(
+      ctx,
+      { ...input, owner },
+      {
+        name: "Form SSA-1099",
+        facts: [{ category: "retirement", key: makeSocialSecurityFactKey(ssaSlug(owner)), value }],
+        keyOf: makeSocialSecurityFactKey,
+        isForm: isSocialSecurityFactKey,
+      },
+    );
     return { factKey, note };
   },
 });
