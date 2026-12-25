@@ -135,10 +135,12 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
     filing.taxYear,
     filled.facts,
     decisions,
+    inputs.facts,
   );
   const deductions = evaluateDeductions({
     taxYear: filing.taxYear,
     facts: filled.facts,
+    factHistory: inputs.facts,
     assumedKeys: new Set(filled.assumptionsInUse.map((assumption) => assumption.key)),
     decisions,
   });

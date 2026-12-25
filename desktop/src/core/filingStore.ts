@@ -6,10 +6,13 @@
 
 import { deleteFilingBlobs } from "../../../cade/src/mastra/db/blobStore";
 import { createOwnerFiling, deleteFilingCascade } from "../../../cade/src/mastra/db/filings";
+import { inTurn } from "../../../cade/src/mastra/db/inTurn";
+import { insertFact, newestFacts } from "../../../cade/src/mastra/db/taxFacts";
 import { createDocument } from "../../../cade/src/mastra/db/userDocuments";
 import type { AIDecisionRow, TaxFactRow } from "../../../engine/src/facts/rows";
+import { allocationsToReopen } from "../../../engine/src/state/ca/schedule-ca-540nr/changedAllocations";
 import { alexScenario } from "../../../engine/tests/scenarios/alex/index";
-import type { DesktopKernel, ProviderId } from "../kernel/types";
+import type { DesktopKernel, ProviderId, SqlValue } from "../kernel/types";
 import { forgetFactDeletions } from "./draftStatus";
 
 /* The person at this computer: Ask threads are theirs, not a return's. */
@@ -323,7 +326,94 @@ export class FilingStore {
   }
 
   async deleteFact(factId: string): Promise<void> {
-    await this.kernel.db.execute(`DELETE FROM tax_facts WHERE id = ?`, [factId]);
+    await this.removeFacts({ factId });
+  }
+
+  /*
+   * A reading can supply several returns. Delete its facts and reopen the
+   * affected answers together, without retaining a copy of the reading.
+   */
+  async removeFacts(
+    source: { factId: string } | { documentId: string } | { readingId: string; filingId: string },
+  ): Promise<void> {
+    const [condition, params]: [string, SqlValue[]] =
+      "factId" in source
+        ? ["id = ?", [source.factId]]
+        : "documentId" in source
+          ? [
+              "id IN (SELECT fact_id FROM shelf_fact_sources WHERE document_id = ?)",
+              [source.documentId],
+            ]
+          : [
+              "id IN (SELECT fact_id FROM shelf_fact_sources WHERE reading_id = ? AND filing_id = ?)",
+              [source.readingId, source.filingId],
+            ];
+    await inTurn(async () => {
+      const affected = await this.kernel.db.query(
+        `SELECT id, filing_id, tax_year FROM tax_facts WHERE ${condition}`,
+        params,
+      );
+      if (!affected.length) return;
+      const ids = new Set(affected.map((row) => String(row.id)));
+      const statements = [{ sql: `DELETE FROM tax_facts WHERE ${condition}`, params }];
+      for (const filingId of new Set(affected.map((row) => String(row.filing_id)))) {
+        const facts = await this.listFacts(filingId);
+        const years = facts.filter((row) => ids.has(row.id)).map((row) => row.taxYear);
+        for (const taxYear of new Set(years)) {
+          const rows = facts.filter((row) => row.taxYear === taxYear);
+          const before = newestFacts(rows);
+          const after = newestFacts(rows.filter((row) => !ids.has(row.id)));
+          /*
+           * Deleting a withdrawal isn't confirmation of an older answer.
+           * Keep the key open only if a value would come back, including
+           * zero or false. A corrected form can also blank a document row:
+           * removing the correction should restore that row. Only protect
+           * answer withdrawals, including the older confirmation note.
+           */
+          const needsConfirmation = "needs confirmation after a source was removed";
+          const withdrawn = new Map(
+            before
+              .filter(
+                ({ value, sourceNote }) =>
+                  value === null &&
+                  (sourceNote?.startsWith("Taken back:") ||
+                    sourceNote?.endsWith(needsConfirmation)),
+              )
+              .map((row) => [row.key, row]),
+          );
+          for (const [index, row] of after.entries()) {
+            const empty = withdrawn.get(row.key);
+            if (!empty || row.value === null) continue;
+            after[index] = empty;
+            const { sql, args } = insertFact({
+              id: makeId("fact"),
+              userId: await this.owner(filingId),
+              filingId,
+              taxYear,
+              category: empty.category,
+              key: empty.key,
+              value: null,
+              sourceNote: "Taken back: the earlier answer still needs confirmation",
+            });
+            statements.push({ sql, params: args });
+          }
+          for (const { category, key } of allocationsToReopen(before, after)) {
+            const { sql, args } = insertFact({
+              id: makeId("fact"),
+              userId: await this.owner(filingId),
+              filingId,
+              taxYear,
+              category,
+              key,
+              value: null,
+              sourceNote: `California amount ${needsConfirmation}`,
+            });
+            statements.push({ sql, params: args });
+          }
+        }
+      }
+      await this.kernel.db.batch(statements);
+    });
   }
 
   async listAssumptions(filingId: string): Promise<TaxFactRow[]> {

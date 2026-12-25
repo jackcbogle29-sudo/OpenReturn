@@ -3,12 +3,9 @@ import {
   CA_SEPARATE_RETURN_SPOUSE_KEYS,
   caCaliforniaAmountKey,
   caScheduleCaAdditionKey,
-  isBusinessPropertySaleFactKey,
   isDividendFactKey,
   isEmployerPlanDistribution,
   isInterestFactKey,
-  isRealEstateSaleFactKey,
-  isReplacedSale,
   isRetirementDistributionFactKey,
   isStatutoryEmployeeW2,
   isW2FactKey,
@@ -47,6 +44,7 @@ import { resolveScheduleCaInfo } from "../schedule-ca/resolveInfo.js";
 import { resolveScheduleD540NRInfo } from "../schedule-d-540nr/resolveInfo.js";
 import { militaryPayAnswer } from "../schedule-p-540nr/returnAnswers.js";
 import { resolveScheduleRCaInfo } from "../schedule-r-ca/resolveInfo.js";
+import { changedAllocations } from "./changedAllocations.js";
 import { nonresidentAllYear } from "./figuredColumnE.js";
 import type { ScheduleCa540NRFilingInfo } from "./filingInfo.js";
 
@@ -182,24 +180,6 @@ function linesAsked(inputs: ResolverInputs): CaStatedAmountLine[] {
 }
 
 /*
- * Schedule D (540NR) Worksheet, lines 4–5: column E is the net from all the
- * sales, after its own loss limit. An earlier answer (even zero) cannot be
- * increased by the latest gain. Facts arrive newest first. A sale or its
- * withdrawal changes the worksheet. Reading its Form 1099-S again does not.
- */
-function saleAfterAllocation({ facts }: ResolverInputs): boolean {
-  const answer = caCaliforniaAmountKey("7a");
-  for (const { key, value } of facts) {
-    if (key === answer) return false;
-    if (isRealEstateSaleFactKey(key)) return true;
-    if (!isBusinessPropertySaleFactKey(key)) continue;
-    const kind = (value as { kind?: string } | null)?.kind;
-    if (kind === "section_1250" || kind === "land" || isReplacedSale(value)) return true;
-  }
-  return false;
-}
-
-/*
  * Part III line 30: "If your filing status is married/RDP filing separately
  * and your spouse itemizes, enter the amount from line 29 (even if the
  * standard deduction is larger)"
@@ -266,8 +246,8 @@ export function resolveScheduleCa540NRInfo(inputs: ResolverInputs): ScheduleCa54
   });
   const filed = resolution.value === true;
   const amounts = readCaCaliforniaAmounts(inputs.facts);
-  const refresh = filed && saleAfterAllocation(inputs);
-  if (refresh) delete amounts["7a"];
+  const changed = filed ? changedAllocations(inputs.factHistory ?? []) : [];
+  for (const line of changed) delete amounts[line];
   const asked = filed ? linesAsked(inputs) : [];
   return {
     mustFile: { "schedule-ca-540nr": resolution },
@@ -276,6 +256,6 @@ export function resolveScheduleCa540NRInfo(inputs: ResolverInputs): ScheduleCa54
     caResidencySpouse: readCaResidencyFact(inputs.facts, "spouse"),
     californiaAmounts: amounts,
     californiaAmountLinesAsked: asked,
-    californiaSaleAllocationPending: refresh && asked.includes("7a"),
+    californiaSaleAllocationPending: changed.includes("7a") && asked.includes("7a"),
   };
 }

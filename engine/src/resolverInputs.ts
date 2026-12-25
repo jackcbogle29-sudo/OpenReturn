@@ -2,6 +2,7 @@ import {
   CA_FILING_STATUS_KEY,
   getQofInvestmentFacts,
   isW2FactKey,
+  type TaxFactRow,
   type W2FactValue,
 } from "./facts/index.js";
 import { partitionTrades, type PartitionedTrades } from "./federal/8949/partitionTrades.js";
@@ -13,6 +14,8 @@ import { sum } from "./money.js";
 import { ssnOf, type FilingStatus } from "./values.js";
 
 export interface ResolverInputs {
+  /* Newest first, before superseding, for answers that depend on earlier versions of documents. */
+  factHistory?: readonly TaxFactRow[];
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   factByKey: Map<string, unknown>;
   decisionByKey: Map<string, unknown>;
@@ -20,6 +23,7 @@ export interface ResolverInputs {
 }
 
 export function makeResolverInputs(opts: {
+  factHistory?: readonly TaxFactRow[];
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   decisions: ReadonlyArray<{ decisionKey: string; decision: unknown }>;
 }): ResolverInputs {
@@ -33,6 +37,7 @@ export function makeResolverInputs(opts: {
   const documents = documentSales(facts, decisionByKey);
   return {
     facts,
+    factHistory: opts.factHistory,
     factByKey,
     decisionByKey,
     trades: partitionTrades(

@@ -45,6 +45,7 @@ export function itemizedRun(
   taxYear: number,
   facts: TaxFactRow[],
   decisions: AIDecisionRow[],
+  factHistory?: readonly TaxFactRow[],
 ): ItemizedRun {
   const asIfItemized = [
     itemizeDecision(taxYear),
@@ -57,5 +58,6 @@ export function itemizedRun(
         Object.hasOwn(changes, fact.key) ? { ...fact, value: changes[fact.key] } : fact,
       ),
       asIfItemized,
+      factHistory,
     );
 }
