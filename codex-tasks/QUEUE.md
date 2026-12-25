@@ -1,5 +1,7 @@
 # Queue for Codex
 
+Hold: new jobs. Their files are being rewritten. Review notes may go on.
+
 This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openreturn`. It holds no code. Fetch it again before each job: jobs and review notes are added and reordered here.
 
 ## What to do each time
