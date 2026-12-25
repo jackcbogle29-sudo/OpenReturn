@@ -17,8 +17,6 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-15-round-1.md](reviews/pr-15-round-1.md) | #15, California stock basis (job 09) | as job 09 | `Review answered: pr-15 round 1` |
-| [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | as job 11, and `desktop/src/core/askStructured.ts` | `Review answered: pr-17 round 1` |
 | [reviews/pr-16-round-1.md](reviews/pr-16-round-1.md) | #16, an old business loss (job 10) | as job 10, and `engine/src/federal/6251`. The Schedule K-1 branch has its own changes to the same function in `6251/resolveInfo.ts`: keep yours small and apart | `Review answered: pr-16 round 1` |
 | [reviews/pr-18-round-1.md](reviews/pr-18-round-1.md) | #18, a second Form 1098 (job 12) | as job 12, and `engine/src/deductions/evaluate.ts`. If `cade/src/mastra/tools/core/taxFacts.ts` has to change, keep it to a few lines: job 16, K1 and READER have their own changes there | `Review answered: pr-18 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
@@ -29,6 +27,8 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Closed: [reviews/pr-11-round-1.md](reviews/pr-11-round-1.md) | #11, college savings withdrawals (job 05) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-12-round-1.md](reviews/pr-12-round-1.md) | #12, employee stock purchase shares (job 06) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-13-round-1.md](reviews/pr-13-round-1.md) | #13, bond discount from Form 1099-OID (job 07) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-15-round-1.md](reviews/pr-15-round-1.md) | #15, California stock basis (job 09) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | | Closed. Reviewed again and fit |
 
 A row that says "Closed" is finished: don't take it. It holds none of the three places, even when its pull request lacks the marker line.
 
@@ -43,9 +43,9 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 06 Form 3922, employee stock purchase plan | [jobs/06-form-3922.md](jobs/06-form-3922.md) | 04 | `Queue job: 06` |
 | 07 Form 1099-OID, bonds bought at a discount | [jobs/07-form-1099-oid.md](jobs/07-form-1099-oid.md) | 03 | `Queue job: 07` |
 | Closed: 08 Form 1099-S, the sale of a home, land or a rental | [jobs/08-form-1099-s.md](jobs/08-form-1099-s.md) | nothing | Closed. Pull request #14 is reviewed and fit |
-| 09 California returns that stop at an adjusted sale | [jobs/09-california-adjusted-sale.md](jobs/09-california-adjusted-sale.md) | 08 | `Queue job: 09` |
+| Closed: 09 California returns that stop at an adjusted sale | [jobs/09-california-adjusted-sale.md](jobs/09-california-adjusted-sale.md) | 08 | Closed. Pull request #15 is reviewed and fit |
 | 10 People who still have an old business loss | [jobs/10-old-business-loss.md](jobs/10-old-business-loss.md) | nothing | `Queue job: 10` |
-| 11 Error messages in the desktop app | [jobs/11-desktop-errors.md](jobs/11-desktop-errors.md) | nothing | `Queue job: 11` |
+| Closed: 11 Error messages in the desktop app | [jobs/11-desktop-errors.md](jobs/11-desktop-errors.md) | nothing | Closed. Pull request #17 is reviewed and fit |
 | 12 Spare: a second Form 1098, after a refinance | [jobs/12-second-form-1098.md](jobs/12-second-form-1098.md) | nothing | `Queue job: 12` |
 | K1 Finish pull request #4, Schedule K-1 | [jobs/k1-finish.md](jobs/k1-finish.md) | nothing | `Queue job: K1` |
 | READER Finish pull request #5, reading documents in the desktop app | [jobs/reader-finish.md](jobs/reader-finish.md) | nothing | `Queue job: READER` |
