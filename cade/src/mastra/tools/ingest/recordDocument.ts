@@ -294,11 +294,8 @@ function looksOf(values: unknown[]): string {
   return `${amount === undefined ? "no amount" : DOLLARS.format(amount)}${mark}`;
 }
 
-/* The question, for Cade and for a person: is it one of these forms, or does it correct one? */
-function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
-  const { document, given, rows } = found;
-  const looks = looksOf(given.map((fact) => fact.value));
-  const recorded = forms
+function recordedForms(found: Search, forms: TaxFactRow[][]) {
+  return forms
     .map((form) => ({
       key: form[0].key,
       /* A bond's note ends in its row. */
@@ -307,6 +304,13 @@ function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
       differs: whatDiffers(found, form),
     }))
     .sort((one, other) => one.differs.length - other.differs.length);
+}
+
+/* The question, for Cade and for a person: is it one of these forms, or does it correct one? */
+function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
+  const { document, given, rows } = found;
+  const looks = looksOf(given.map((fact) => fact.value));
+  const recorded = recordedForms(found, forms);
   const keys = recorded.map(({ key }) => key);
   const isOriginal =
     !given.some((fact) => isMarkedCorrected(fact.value)) &&
