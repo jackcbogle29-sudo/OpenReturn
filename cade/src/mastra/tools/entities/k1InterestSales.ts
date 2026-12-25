@@ -2,10 +2,14 @@ import { sum, termOfDates } from "@openreturn/engine";
 import {
   correctBasisKeyOf,
   INHERITED,
+  isOwnersSaleKey,
   isPartnerK1,
+  isTradeFact,
   K1_INTEREST_ACCOUNT,
   makeForm8949BoxDecisionKey,
+  makeK1HoldingFactKey,
   makeTradeFactKey,
+  readK1HoldingFacts,
   type Form8949Box,
   type K1FactValue,
   type TradeFactValue,
@@ -87,8 +91,35 @@ export function saleRowsOf(
   });
 }
 
-export const gainOf = (rows: ReadonlyArray<SaleRow>): number =>
-  sum(...rows.map(({ value }) => sum(value.proceeds, -(value.costBasis ?? 0))));
+/*
+ * The same sale can be split into different lots. Check the sum before dropping
+ * any rows. Form 8949 column (d) normally uses the broker's proceeds, unless the
+ * owner received more (irs-8949-inst-2025::sec::part-ii::b18). Ask which it is.
+ */
+export function checkProceeds(
+  told: string[],
+  broker: string[],
+  rows: ReadonlyArray<TaxFactRow>,
+): void {
+  const total = (keys: string[]) =>
+    sum(
+      ...keys.map((key) => {
+        const sale = rows.find((row) => row.key === key && isTradeFact(row))?.value as
+          TradeFactValue | undefined;
+        if (typeof sale?.proceeds !== "number") {
+          throw new Error(`No proceeds recorded for ${key}. Check the sale. Nothing was recorded.`);
+        }
+        return sale.proceeds;
+      }),
+    );
+  const earlier = total(told);
+  const printed = total(broker);
+  const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  if (Math.abs(earlier - printed) < 0.005) return;
+  throw new Error(
+    `The selected broker rows total ${dollars.format(printed)}. The owner reported ${dollars.format(earlier)}. Nothing was recorded. Ask if any lots are missing, the owner sold part without a broker, or the earlier price included debts or was rounded. Give all the brokerSales together and any separate interestSales. Only if the owner confirms the broker rows give the complete sale and correct cash proceeds, withdraw the earlier account with interestSales: [] in the same call. If more was received, have a CPA check the proceeds.`,
+  );
+}
 
 /*
  * The facts to write: the sales, and a null in another category over each
@@ -98,14 +129,12 @@ export const gainOf = (rows: ReadonlyArray<SaleRow>): number =>
 export function saleFactsOf(
   rows: ReadonlyArray<SaleRow>,
   recorded: ReadonlyArray<TaxFactRow>,
-  named: ReadonlyArray<string>,
+  entityId: string,
 ): Array<{ category: string; key: string; value: unknown }> {
-  const kept = new Set([...rows.map(({ key }) => key), ...named]);
+  const own = new Set(saleKeysOf(entityId));
+  const kept = new Set(rows.map(({ key }) => key));
   const dropped = recorded.filter(
-    ({ key, category }) =>
-      key.startsWith(makeTradeFactKey(K1_INTEREST_ACCOUNT, "")) &&
-      category === TRADE_CATEGORY &&
-      !kept.has(key),
+    ({ key, category }) => own.has(key) && category === TRADE_CATEGORY && !kept.has(key),
   );
   return [
     ...rows.map(({ key, value }) => ({ category: TRADE_CATEGORY, key, value })),
@@ -138,17 +167,29 @@ export async function recordSaleBoxes(ctx: IngestCtx, rows: ReadonlyArray<SaleRo
  * it. A broker's basis is what the interest cost, and a partner's falls with
  * distributions and losses and rises with income (usc-26-2025::sec::s705::a).
  */
-export const correctBasesOf = (
+export function correctBasesOf(
   sales: ReadonlyArray<BrokerSale>,
   rows: ReadonlyArray<TaxFactRow>,
-): Array<{ category: string; key: string; value: unknown }> =>
-  sales.map(({ saleKey, taxBasis }) => {
-    const row = rows.find(({ key, category }) => key === saleKey && category === TRADE_CATEGORY);
-    if (row === undefined) {
+  entityId: string,
+): Array<{ category: string; key: string; value: unknown }> {
+  const claimed = new Set<string>();
+  for (const [key, holding] of readK1HoldingFacts(rows).holdings) {
+    if (key === makeK1HoldingFactKey(entityId)) continue;
+    for (const saleKey of holding.dispositionSaleKeys ?? []) claimed.add(saleKey);
+  }
+  return sales.map(({ saleKey, taxBasis }) => {
+    const row = rows.find((fact) => fact.key === saleKey && isTradeFact(fact));
+    if (row === undefined || isOwnersSaleKey(saleKey)) {
       throw new Error(
         `${saleKey}: no sale is recorded under this key. Nothing was recorded. Ingest the Form 1099-B first and copy its fact keys.`,
       );
     }
+    if (claimed.has(saleKey)) {
+      throw new Error(
+        `${saleKey}: this sale is already named in this call or on another K-1. Name each sale only once. Nothing was recorded.`,
+      );
+    }
+    claimed.add(saleKey);
     const others = (row.value as TradeFactValue).adjustmentCode?.replace(/[^A-Z]|B/gi, "") ?? "";
     if (others !== "") {
       throw new Error(
@@ -157,3 +198,4 @@ export const correctBasesOf = (
     }
     return { category: "capital_gains", key: correctBasisKeyOf(saleKey), value: taxBasis };
   });
+}

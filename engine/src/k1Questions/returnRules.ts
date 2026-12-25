@@ -29,6 +29,7 @@ import {
   type CaStatedAmountLine,
 } from "../facts/index.js";
 import { isForeignPartnership, OVERLAP_ROUTES } from "../federal/passThrough/foreign1099Overlap.js";
+import { roleOf } from "../federal/passThrough/itemTypes.js";
 import type { Route } from "../federal/passThrough/routes.js";
 import { itemsWithRoute } from "../federal/passThrough/routing.js";
 import { SCHEDULE_E_ROUTES } from "../state/ca/k1California.js";
@@ -162,9 +163,37 @@ const mayBeOnA1099: Counts = (k1) =>
  */
 export const businessIncome = itemsOnRoute(...SCHEDULE_E_ROUTES, "form_4797_line_2");
 
-/* California's estimated tax that a trust, an estate or an S corporation paid can go with any amount. */
+/*
+ * California's estimated payments count the payers, not their distributions
+ * or income (ca-540-inst-2025::sec::line-72-2025-california-estimated-tax-and-other-payments::b01).
+ */
 const paidByEntity: Counts = (k1) =>
-  isTrust(k1) || isShareholder(k1) ? [holdingKeyOf(k1), ...amountsOf(k1.entity.items)] : [];
+  isTrust(k1) || isShareholder(k1) ? [k1.entity.key, k1.entity.ein] : [];
+
+/*
+ * Income, deductions and the limits that can change the owner's taxable share
+ * (usc-26-2025::sec::s41::g) or a reasonable allocation of taxes to investment income
+ * (irs-8960-inst-2025::sec::line-9b-state-local-and-foreign-income-tax::b02).
+ */
+export const taxableShare: Counts = ({ entity, holding }) => [
+  ...amountsOf(entity.items.filter(({ type }) => ["income", "deduction"].includes(roleOf(type)))),
+  ...amountsOf(entity.priorYearItems),
+  holding.carriedLosses?.passive,
+  holding.materiallyParticipated,
+  holding.tradesFinancialInstruments,
+  holding.businessCapitalGain,
+  holding.partnershipBasisAtStart,
+  holding.stockBasisAtStart,
+  holding.allInvestmentAtRisk,
+  entity.stockBasis,
+  entity.atRisk,
+  entity.dispositionSaleGain,
+];
+
+const creditAmounts = (k1: HeldK1, credit: string) =>
+  amountsOf(
+    k1.entity.items.filter(({ type, detail }) => type === "business_credit" && detail === credit),
+  );
 
 /* A net gain goes on to Schedule D, line 11; the rest is ordinary (4797/lines.ts). */
 const BUSINESS_PROPERTY: ReadonlyArray<Route> = [
@@ -227,8 +256,10 @@ const CALIFORNIA_CREDIT_RULES: ReadonlyArray<QuestionRule> = [
   ofK1Fact(
     creditKeyOf,
     (k1) =>
-      k1.california && businessIncome(k1).length > 0 && k1.valueOf(creditKeyOf(k1)) === undefined,
-    "Does the California Schedule K-1 or its statement show a pass-through entity elective tax credit, and how much? It lowers your California tax. 0 if none.",
+      k1.california &&
+      businessIncome(k1).length > 0 &&
+      (k1.waits(creditKeyOf(k1)) || k1.valueOf(creditKeyOf(k1)) === undefined),
+    "Does the California Schedule K-1 or its statement show a pass-through entity elective tax credit, and how much? If you file separately, either spouse can claim it or you can split it equally. How much are you claiming here (0 if none)? Did you receive it through a single-member LLC that is disregarded for tax purposes?",
     { always: true, counts: businessIncome },
   ),
   /* FTB 3804-CR line 2, which waits for it once a K-1 has the credit. */
@@ -275,11 +306,13 @@ export const RETURN_RULES: ReadonlyArray<QuestionRule> = [
     (k1) => GENERAL_BUSINESS_CREDIT_KEYS.k1Research(k1.entity.key),
     () => true,
     "This K-1 has a research credit. Did you and the business each have average yearly sales of $50 million or less in the three years before 2025? And how much of your taxable income for 2025 comes from this business?",
+    { counts: (k1) => [...creditAmounts(k1, "research"), ...taxableShare(k1)] },
   ),
   ofK1Fact(
     (k1) => makeK1BiodieselCreditKey(k1.entity.key),
     () => true,
     "This K-1 has a biodiesel credit. Does the attached statement say that a part of it is for sustainable aviation fuel, and how much (0 if none)? Does it give a number of gallons and a yearly capacity for a small agri-biodiesel producer?",
+    { counts: (k1) => creditAmounts(k1, "biodiesel") },
   ),
   ofK1Fact(recaptureKey("section_42j5"), () => true, RECAPTURE),
   ofK1Fact(recaptureKey("other"), () => true, RECAPTURE),

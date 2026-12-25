@@ -145,6 +145,18 @@ describe("the partner's share of the debts in the basis of the sale", () => {
     expect(cost.question).toMatch(/gives \$40,000\. .*without your \$8,000 share/);
   });
 
+  it("uses the owner's price when an amended K-1 changes the basis of a private sale", () => {
+    const amended = sell(
+      { account: OWN_SALE, price: 45000, basis: 40000 },
+      [{ box: "1", amount: -3000 }],
+      { priceLeavesOutDebts: true },
+      nonrecourse(8000, 0),
+    );
+    expect(amended.waits).toBe(true);
+    expect(amended.question).toContain("because your price leaves it out");
+    expect(amended.question).not.toContain("broker's price");
+  });
+
   it("counts debts that fell before the sale as a distribution", () => {
     // 50,000 - 5,000 - 2,000 = 43,000 with the 3,000 that were left.
     expect(partner({ account: OWN_SALE, price: 48000, basis: 43000 }, 3000).agi).toBe(403000);

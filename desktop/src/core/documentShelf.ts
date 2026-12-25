@@ -6,6 +6,7 @@
  */
 import { isMarkedCorrected } from "../../../cade/src/mastra/tools/ingest/compareForms";
 import type { DesktopKernel } from "../kernel/types";
+import { FilingStore } from "./filingStore";
 
 /** Whose shelf: the person's own, or the demo user's. */
 /*
@@ -362,10 +363,7 @@ export class DocumentShelf {
                              AND source.filing_id = shelf_uses.filing_id)`,
       [documentId],
     );
-    await this.kernel.db.execute(
-      `DELETE FROM tax_facts WHERE id IN (SELECT fact_id FROM shelf_fact_sources WHERE document_id = ?)`,
-      [documentId],
-    );
+    await new FilingStore(this.kernel).removeFacts({ documentId });
     await this.kernel.db.execute(`DELETE FROM shelf_fact_sources WHERE document_id = ?`, [
       documentId,
     ]);
@@ -413,8 +411,8 @@ export class DocumentShelf {
   /** Takes a reading back out of a return: it is about to be recorded there another way. */
   async withdraw(reading: ShelfReading, filingId: string): Promise<void> {
     const from = `reading_id = ? AND filing_id = ?`;
+    await new FilingStore(this.kernel).removeFacts({ readingId: reading.id, filingId });
     for (const statement of [
-      `DELETE FROM tax_facts WHERE id IN (SELECT fact_id FROM shelf_fact_sources WHERE ${from})`,
       `DELETE FROM shelf_fact_sources WHERE ${from}`,
       `DELETE FROM shelf_uses WHERE ${from}`,
     ]) {

@@ -1,4 +1,5 @@
 import type { InValue, Row } from "@libsql/client";
+import { outdatedK1Answers } from "@openreturn/engine";
 import {
   asJson,
   asNum,
@@ -10,7 +11,8 @@ import {
   nowIso,
   type Scope,
 } from "./appDb";
-import { insertFact, type TaxFact } from "./taxFacts";
+import { inTurn } from "./inTurn";
+import { insertFact, listFacts, newestFacts, type TaxFact } from "./taxFacts";
 
 /* Explicit Scope everywhere: reads filter on filing_id, writes stamp user_id and filing_id. */
 
@@ -85,8 +87,34 @@ function insertDecision(decision: AIDecision) {
 
 export async function recordDecision(scope: Scope, decision: AIDecision): Promise<void> {
   await ensureAppSchema();
+  if (decision.decisionKey === "decisions.scope.filing_status") {
+    return inTurn(async () => {
+      const { decisionKey, taxYear, filingId, userId } = decision;
+      const [was] = await listDecisions(scope, { decisionKey, taxYear, limit: 1 });
+      // Until the status is known both spouses' K-1s belong to the return.
+      const wasJoint = !was || was.decision === "married_filing_jointly";
+      const joint = decision.decision === "married_filing_jointly";
+      if (wasJoint === joint) {
+        await getAppDb().execute(insertDecision(decision));
+        return;
+      }
+      const rows = newestFacts(await listFacts(scope, { taxYear, limit: null }));
+      const separate = [was?.decision, decision.decision].includes("married_filing_separately");
+      const taken = outdatedK1Answers(rows, rows, { wasJoint, joint, separate });
+      const facts = taken.map(({ category, key, value }) => ({
+        id: crypto.randomUUID(),
+        filingId,
+        userId,
+        taxYear,
+        category,
+        key,
+        value,
+        sourceNote: "Taken back: the filing status changed whose K-1s the return includes",
+      }));
+      await recordFactsAndDecisions(scope, facts, [decision]);
+    });
+  }
   await getAppDb().execute(insertDecision(decision));
-  void scope;
 }
 
 /** One transaction: every fact and decision is stored, or none. */
@@ -134,7 +162,7 @@ export async function listDecisions(
   args.push(opts.limit === null ? NO_LIMIT : Math.min(opts.limit ?? 100, 500));
   const res = await getAppDb().execute({
     sql: `SELECT * FROM ai_decisions WHERE ${conds.join(" AND ")}
-          ORDER BY created_at DESC LIMIT ?`,
+          ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     args,
   });
   return res.rows.map(rowToDecision);

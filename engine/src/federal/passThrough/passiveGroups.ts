@@ -49,6 +49,20 @@ export const passiveItemsOf = (entity: PassThroughEntity, items: ReadonlyArray<P
 export const carriedPassiveLoss = (entity: PassThroughEntity) =>
   roundDollars(entity.holding?.carriedLosses?.passive ?? 0);
 
+/*
+ * A loss with only rental activity does not depend on work in a business.
+ * Keep asking when the K-1 shows no activity and no split identifies one.
+ */
+export function needsBusinessForCarry(entity: PassThroughEntity): boolean {
+  if (carriedPassiveLoss(entity) === 0) return false;
+  const split = entity.holding?.carriedLosses?.passiveByItem;
+  if (split !== undefined) return (split.ordinaryBusinessLoss ?? 0) > 0;
+  return !entity.items.some((item) => {
+    const type = activityWithAmount(item);
+    return type !== undefined && RENTAL_TYPES.includes(type);
+  });
+}
+
 /* One passive activity: the items that reach the passive stage, the K-1's own, and its carried passive loss. */
 export interface PassiveGroup {
   type: ItemType;

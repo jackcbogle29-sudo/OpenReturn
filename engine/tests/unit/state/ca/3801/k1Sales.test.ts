@@ -45,7 +45,7 @@ const basisQuestion = (run: Run) => {
     .find(({ factKey }) => factKey === BASIS_KEY)?.question;
 };
 
-/* Earlier California losses were larger by what is still carried, so the basis is lower by it. */
+/* In this example California counted 2,000 more loss when it arose. */
 const atLoss = (californiaBasis: number | null, header?: object): K1 => ({
   boxes: box1(-1_000),
   adjustment: 200,
@@ -71,8 +71,13 @@ describe.each([
     expect(run.pending.pendingFacts).toContain(BASIS_KEY);
     expect(run.missingOf("form-3801")).toContain(BASIS_KEY);
     expect(californiaAgi(run)).toBeUndefined();
-    // 89,000, 200 more of income this year, 2,000 more of losses still carried.
-    expect(basisQuestion(run)).toMatch(/\$89,000.*\$87,200/);
+    /*
+     * E17: 89,000 plus 200 this year. Subtract 2,000 only if California
+     * actually counted more loss in earlier years (IRC 705(a)(2), 469(b)).
+     */
+    const question = basisQuestion(run);
+    expect(question).toMatch(/\$89,000.*\$87,200/);
+    expect(question).toMatch(/\$89,200.*\$87,200 only if California counted \$2,000 more/);
   });
 });
 

@@ -19,6 +19,7 @@ import type {
 import type { ItemType } from "../federal/passThrough/itemTypes.js";
 import type { LimitContext } from "../federal/passThrough/limits.js";
 import { routeOf, type Route } from "../federal/passThrough/routes.js";
+import { roundToPlaces, sum } from "../money.js";
 
 /*
  * What an answer fills in its fact:
@@ -69,6 +70,7 @@ export interface K1Case {
   limits: LimitContext;
   /* The capital gain that Form 461 counts as a business's. */
   businessCapitalGain: number | undefined;
+  k1MayOweNiit?: boolean;
   /* The return waits for this fact. */
   waits: (factKey: string) => boolean;
   /* The recorded value of a fact outside the K-1 and its holding. */
@@ -83,7 +85,10 @@ export interface K1Case {
 export type K1Facts = Parameters<typeof passThroughEntitiesOnReturn>[0];
 
 /* What a K-1 and its owner's answers say, whatever else is on the return. */
-export type HeldK1 = Pick<K1Case, "entity" | "holding">;
+export type HeldK1 = Pick<K1Case, "entity" | "holding"> & {
+  /* A separate fact used with the holding when checking the basis of a sale. */
+  californiaPassiveLoss?: number;
+};
 
 /*
  * An answer about amounts of the K-1s: one K-1's (California's amount of its
@@ -149,9 +154,23 @@ export const ofPaper = (
 export const has = (k1: HeldK1, ...types: ReadonlyArray<ItemType>) =>
   k1.entity.items.some((item) => types.includes(item.type));
 
-/* The items as an answer counts them: the same amounts give the same list. */
-export const amountsOf = (items: ReadonlyArray<PassThroughItem>): string[] =>
-  items.map(({ type, detail = "", amount = "STMT" }) => `${type} ${detail} ${amount}`).sort();
+/*
+ * An answer counts a type of income once even when the statement splits it
+ * over several rows. Keep unread amounts apart from any known total.
+ */
+export function amountsOf(items: ReadonlyArray<PassThroughItem>): string[] {
+  const totals = new Map<string, number>();
+  const unread = [];
+  for (const { type, detail = "", amount } of items) {
+    const key = `${type} ${detail}`;
+    if (amount === undefined) unread.push(`${key} STMT`);
+    else totals.set(key, sum(totals.get(key), amount));
+  }
+  return [
+    ...unread,
+    ...Array.from(totals, ([key, amount]) => `${key} ${roundToPlaces(amount, 2)}`),
+  ].sort();
+}
 
 /* This year's amounts of these types, or on these routes. */
 export const itemsOfType =

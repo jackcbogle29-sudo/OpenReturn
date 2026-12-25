@@ -37,6 +37,7 @@ import {
   k1RoyaltyExpenses,
   type K1RoyaltyProperty,
 } from "../../../federal/passThrough/royalties.js";
+import { tradingItemsOf } from "../../../federal/passThrough/tradingResults.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import {
   k1AmountsGap,
@@ -54,6 +55,7 @@ import {
   type ResolverInputs,
 } from "../../../resolverInputs.js";
 import { californiaK1s } from "../3801/californiaK1s.js";
+import { californiaLimitsOnReturn } from "../3801/californiaLimits.js";
 import { k1PortfolioDifferences } from "../schedule-ca/k1Differences.js";
 import { exemptInterestAnswer } from "../schedule-ca/statedAdjustments.js";
 
@@ -65,6 +67,46 @@ export interface Figured {
 }
 
 const known = (amount: number): Figured => ({ amount, waitsOn: [] });
+
+/*
+ * FTB 3526 line 1 takes the K-1's California investment interest. Lines
+ * 4b and 5 take a trading fund's gains and losses separately (4952-1,
+ * ca-565-sched-k1-inst-2025::sec::line-20a-and-line-20b-investment-income-and-investment-expenses::b01).
+ * Stop where the Form 4952 amount would use a different deduction or
+ * require a new division of trading gains and expenses.
+ */
+export function k1InvestmentHolds(inputs: ResolverInputs) {
+  const interest = (entity: PassThroughEntity) =>
+    itemsWithRoute(entity, "form_4952_line_1").length > 0;
+  const trading = (entity: PassThroughEntity) => tradingItemsOf(entity).length > 0;
+  const holds: { interest?: Figured; trading?: Figured } = {};
+  if (!entitiesOnReturn(inputs).some((entity) => interest(entity) || trading(entity))) return holds;
+  for (const { entity, limit } of californiaLimitsOnReturn(inputs)) {
+    if (limit.kind !== "allowed") {
+      const hold =
+        limit.kind === "unsupported"
+          ? { waitsOn: [], gap: limit.reason }
+          : { waitsOn: limit.factKeys };
+      if (interest(entity)) holds.interest ??= hold;
+      if (trading(entity)) holds.trading ??= hold;
+      continue;
+    }
+    if (!trading(entity)) continue;
+    const total = (items: PassThroughEntity["items"], sign: number) =>
+      sum(
+        ...tradingItemsOf({ ...entity, items })
+          .filter((item) => sign * (item.amount ?? 0) > 0)
+          .map((item) => roundDollars(item.amount)),
+      );
+    if ([1, -1].some((sign) => total(limit.allowed, sign) !== total(limit.federal, sign))) {
+      holds.trading = {
+        waitsOn: [],
+        gap: `${entityTitle(entity)}: California's trading gains or losses differ from Form 4952. FTB 3526 needs the fund's California split of investment income and expenses.`,
+      };
+    }
+  }
+  return holds;
+}
 
 /* A trust's box 5 other portfolio income: the part of Schedule E Part III that is investment income. */
 const TRUST_PORTFOLIO_TYPE = "other_portfolio_income";

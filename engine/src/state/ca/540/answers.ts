@@ -208,9 +208,14 @@ export function k1PaymentAnswer(inputs: ResolverInputs): Record<string, unknown>
     const form = fact.category === K1_CATEGORY ? k1FormOfKey(fact.key) : undefined;
     return form === "1041" || form === "1120-S";
   });
-  return entityK1
-    ? { [CA_PAYMENT_KEYS.k1EstimatedTax]: num(inputs, CA_PAYMENT_KEYS.k1EstimatedTax) }
-    : {};
+  const withholding = CA_RETURN_AMOUNT_KEYS.withholding592B;
+  return {
+    ...(entityK1
+      ? { [CA_PAYMENT_KEYS.k1EstimatedTax]: num(inputs, CA_PAYMENT_KEYS.k1EstimatedTax) }
+      : {}),
+    // With the last K-1 gone, an explicit 0 also settles this question.
+    ...(inputs.factByKey.get(withholding) === null ? { [withholding]: undefined } : {}),
+  };
 }
 
 /*

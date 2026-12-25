@@ -10,11 +10,16 @@ import {
   K1_INTEREST_ACCOUNT,
   makeForm8949BoxDecisionKey,
   makeTradeFactKey,
+  printedSaleDetails,
   type K1HoldingFactValue,
   type PartnershipK1FactValue,
   type TradeFactValue,
 } from "../../../../src/facts/index.js";
-import { hasNameOf } from "../../../../src/federal/passThrough/brokerSales.js";
+import {
+  hasNameOf,
+  interestSalesOf,
+  possibleSalesOf,
+} from "../../../../src/federal/passThrough/brokerSales.js";
 import { pendingInputs } from "../../../../src/index.js";
 import { k1OpenQuestions } from "../../../../src/k1Questions/index.js";
 import { scenarioHarness } from "../../../helpers/scenarioHarness.js";
@@ -39,6 +44,23 @@ interface Sale extends Partial<TradeFactValue> {
 const keyOf = (sales: Sale[], index: number) =>
   makeTradeFactKey(sales[index].account, `sale-${index}`);
 
+const tradeAt = ({ account: _account, ...trade }: Sale, index: number) => ({
+  tradeId: `sale-${index}`,
+  description: "HARBOR RYLTY FD L P UNITS",
+  dateAcquired: "05/01/18",
+  dateSold: "11/14/25",
+  noShareCount: true,
+  ...trade,
+});
+
+function dismissed(sales: Sale[], index: number) {
+  const key = keyOf(sales, index);
+  return {
+    unrelatedSaleKeys: [key],
+    unrelatedSaleDetails: { [key]: printedSaleDetails(tradeAt(sales[index], index)) },
+  };
+}
+
 /* The return with these recorded sales; `named` are the ones the holding names. */
 function returnWith(
   sales: Sale[],
@@ -61,15 +83,8 @@ function returnWith(
       { ...sold, carriedLosses: {}, capitalContributions: 0, paidOverTime: false, ...holding },
       k1,
     ),
-    ...sales.map(({ account: _account, ...trade }, index) =>
-      row("investment_income", keyOf(sales, index), {
-        tradeId: `sale-${index}`,
-        description: "HARBOR RYLTY FD L P UNITS",
-        dateAcquired: "05/01/18",
-        dateSold: "11/14/25",
-        noShareCount: true,
-        ...trade,
-      }),
+    ...sales.map((sale, index) =>
+      row("investment_income", keyOf(sales, index), tradeAt(sale, index)),
     ),
   ];
   return outcomeOf(facts, sales.length);
@@ -90,6 +105,7 @@ function outcomeOf(facts: ReturnType<typeof row>[], sales: number) {
     agi: run.value("form-1040", "line.11a"),
     waits: pendingFacts.includes(LP_HOLDING_KEY),
     question: asked.find(({ fields }) => fields.includes("unrelatedSaleKeys")),
+    sale: asked.find(({ fields }) => fields.includes("gainOnDisposition")),
     gap: run.gapOf("schedule-e", "1.line.41_total_income_or_loss"),
   };
 }
@@ -105,6 +121,66 @@ const OWN: Sale = {
 const BROKER = "harbor-brokerage";
 
 describe("a sale the owner told of, and a Form 1099-B", () => {
+  it("accounts for every unplaced broker row once, whatever the name, price, day or order of arrival", () => {
+    const k1: PartnershipK1FactValue = {
+      form: "1065",
+      entityName: LP_NAME,
+      entityEin: "00-0008201",
+      boxes: [],
+      publiclyTraded: true,
+    };
+    const trades = [OWN];
+    for (const description of ["HARBOR RYLTY FD", "HFR", "FUND CLASS Z"]) {
+      for (const dateSold of ["11/14/25", "11/13/25", "VARIOUS"]) {
+        for (const proceeds of [62000, 61987.42, 17000]) {
+          trades.push({ account: BROKER, description, dateSold, proceeds, costBasis: 19000 });
+        }
+      }
+    }
+    const rows = trades.map((trade, index) =>
+      row("investment_income", keyOf(trades, index), trade),
+    );
+    const owner = rows[0].key;
+    const claimed = rows[1].key;
+    for (const order of [rows, [...rows].reverse()]) {
+      const answered: string[] = [];
+      const details: Record<string, string> = {};
+      const holding = {
+        dispositionSaleKeys: [owner],
+        unrelatedSaleKeys: answered,
+        unrelatedSaleDetails: details,
+      };
+      const sales = interestSalesOf(order, [holding, { dispositionSaleKeys: [claimed] }]);
+      for (let step = 0; step < rows.length; step += 1) {
+        const open = possibleSalesOf(sales, k1, holding);
+        if (open.length === 0) break;
+        for (const sale of open) {
+          answered.push(sale.key);
+          details[sale.key] = printedSaleDetails(sale);
+        }
+      }
+      expect(answered.sort()).toEqual(
+        rows
+          .slice(2)
+          .map(({ key }) => key)
+          .sort(),
+      );
+      expect(possibleSalesOf(sales, k1, holding)).toEqual([]);
+    }
+  });
+
+  it("identifies a later lot of a linked broker sale even under a different description", () => {
+    const part = {
+      account: BROKER,
+      description: "MARKET NAME",
+      symbol: "HFR",
+      costBasis: 24000,
+      proceeds: 31000,
+    };
+    const lots = [part, { ...part, dateSold: "3/3/25", description: "SECOND PRINTING" }];
+    expect(returnWith(lots, [0]).question?.saleKeys).toEqual([keyOf(lots, 1)]);
+  });
+
   it.each<[string, Sale[]]>([
     ["the same price", [{ account: BROKER, proceeds: 62000, costBasis: 70000 }]],
     ["a price without the debts", [{ account: BROKER, proceeds: 53000, costBasis: 70000 }]],
@@ -140,10 +216,48 @@ describe("a sale the owner told of, and a Form 1099-B", () => {
     expect(returnWith(lots, [0]).question?.saleKeys).toEqual([keyOf(lots, 1)]);
   });
 
+  it("checks a legacy dismissal with no record of which 1099-B figures the owner saw", () => {
+    const sales = [OWN, { account: BROKER, proceeds: 62000, costBasis: 70000 }];
+    const key = keyOf(sales, 1);
+    const result = returnWith(sales, [0], { unrelatedSaleKeys: [key] });
+    expect(result.question?.saleKeys).toEqual([key]);
+    expect(result.agi).toBeUndefined();
+  });
+
+  it("asks again when just one printed detail of a dismissed sale changes", () => {
+    const k1: PartnershipK1FactValue = {
+      form: "1065",
+      entityName: LP_NAME,
+      entityEin: "00-0008201",
+      boxes: [],
+    };
+    const sales = [{ account: BROKER, proceeds: 62000, costBasis: 70000 }];
+    const key = keyOf(sales, 0);
+    const holding = dismissed(sales, 0);
+    const open = (changes: Partial<TradeFactValue>) => {
+      const trade = { ...tradeAt(sales[0], 0), ...changes };
+      const read = interestSalesOf([row("investment_income", key, trade)], [holding]);
+      return possibleSalesOf(read, k1, holding);
+    };
+    expect(open({})).toEqual([]);
+    for (const change of [
+      { description: "500 sh. HARBOR ROYALTY FUND LP" },
+      { dateSold: "11/13/25" },
+      { dateAcquired: "05/01/19" },
+      { proceeds: 62000.01 },
+      { costBasis: 70000.01 },
+      { quantity: 500 },
+      { symbol: "HFR" },
+      { cusip: "000000AA0" },
+    ]) {
+      expect(open(change).map((sale) => sale.key)).toEqual([key]);
+    }
+  });
+
   it("counts both when the broker sold something else, and asks about the next one", () => {
     const other = { account: BROKER, description: "ACME INC", proceeds: 3000, costBasis: 2000 };
     const sales = [OWN, other];
-    const unrelated = { unrelatedSaleKeys: [keyOf(sales, 1)] };
+    const unrelated = dismissed(sales, 1);
     expect(returnWith(sales, [0]).waits).toBe(true);
     expect(returnWith(sales, [0], unrelated).agi).toBe(413000);
     expect(returnWith([...sales, other], [0], unrelated).question?.saleKeys).toHaveLength(1);
@@ -152,6 +266,53 @@ describe("a sale the owner told of, and a Form 1099-B", () => {
   it("asks nothing about a sale of another day and name", () => {
     const other = { account: BROKER, description: "HARBOR FREIGHT INC", dateSold: "11/17/25" };
     expect(returnWith([OWN, { ...other, proceeds: 3000, costBasis: 2000 }], [0]).agi).toBe(413000);
+  });
+
+  it.each([
+    ["ProShares Trust II", "PROSHARES ULTRA SILVER", "11/15/25"],
+    ["United States Oil Fund LP", "USO - US OIL FD LP", "VARIOUS"],
+    ["Harbor Fund LP", "HFR", "07/07/25"],
+  ])(
+    "does not count a second sale under a broker's name for %s",
+    (entityName, description, dateSold) => {
+      const sale = { account: BROKER, description, dateSold, proceeds: 61987.42, costBasis: 70000 };
+      const sales = [OWN, sale];
+      const result = returnWith(sales, [0], {}, { entityName, publiclyTraded: true });
+      expect(result.agi).toBeUndefined();
+      expect(result.question?.saleKeys).toEqual([keyOf(sales, 1)]);
+      expect(result.question?.question).toContain(description);
+      const unrelated = dismissed(sales, 1);
+      const settled = returnWith(sales, [0], unrelated, { entityName, publiclyTraded: true });
+      expect(settled.question).toBeUndefined();
+      expect(settled.waits).toBe(false);
+    },
+  );
+
+  it("checks for an alias on a broker statement even when no date or amount agrees with the PTP sale", () => {
+    const other = {
+      account: BROKER,
+      description: "XYZ",
+      dateSold: "07/07/25",
+      proceeds: 50000,
+      costBasis: 70000,
+    };
+    const sales = [OWN, other];
+    const k1 = { publiclyTraded: true };
+    expect(returnWith(sales, [0], {}, k1).question?.saleKeys).toEqual([keyOf(sales, 1)]);
+    expect(returnWith(sales, [0], dismissed(sales, 1), k1).waits).toBe(false);
+  });
+
+  it("asks about every lot of the same security, even those sold on another day", () => {
+    const security = { account: BROKER, description: "OTHER NAME", costBasis: 30000 };
+    const lots = [
+      { ...security, dateSold: "09/01/25", proceeds: 40000 },
+      { ...security, dateSold: "11/14/25", proceeds: 22000 },
+    ];
+    const sales = [OWN, ...lots];
+    const result = returnWith(sales, [0]);
+    expect(result.question?.saleKeys?.sort()).toEqual([keyOf(sales, 1), keyOf(sales, 2)]);
+    expect(result.question?.question).toContain("09/01/25");
+    expect(result.question?.question).toContain("11/14/25");
   });
 
   it("counts both parts when a broker sold one and the owner the other", () => {
@@ -166,10 +327,37 @@ describe("a sale the owner told of, and a Form 1099-B", () => {
     expect(stopped.agi).toBeUndefined();
     expect(stopped.gap).toMatch(/\$8000 in all \(item K1\)/);
   });
+
+  it("reopens a break-even sale if the named row is corrected or removed", () => {
+    const sales = [{ account: BROKER, proceeds: 48000, costBasis: 48000 }];
+    const held = {
+      disposedOfEntirely: true,
+      gainOnDisposition: 0,
+      dispositionSaleKeys: [keyOf(sales, 0)],
+    };
+    expect(returnWith(sales, [0], held).agi).toBe(398000);
+    for (const rows of [[], [{ ...sales[0], proceeds: 51000 }]]) {
+      const run = returnWith(rows, [], held);
+      expect(run.agi).toBeUndefined();
+      expect(run.sale?.question).toContain("About the sale");
+    }
+  });
 });
 
 describe("a Form 1099-B with the entity's name that nobody told of", () => {
   const HALF = [{ account: BROKER, proceeds: 17000, costBasis: 22500 }];
+
+  it("asks about a partial sale when item J was missed and box 1a starts with a quantity", () => {
+    const sales = [{ ...HALF[0], description: "500 sh. SALTGRASS PIPELINES LP" }];
+    const result = returnWith(
+      sales,
+      [],
+      { carriedLosses: { passive: 6000 } },
+      { entityName: "Saltgrass Pipelines LP", publiclyTraded: true },
+    );
+    expect(result.agi).toBeUndefined();
+    expect(result.question?.saleKeys).toEqual([keyOf(sales, 0)]);
+  });
 
   it("asks if it is this interest, and then for the part that was sold", () => {
     const { agi, question } = returnWith(HALF, []);
@@ -211,6 +399,8 @@ describe("a Form 1099-B with the entity's name that nobody told of", () => {
 describe("hasNameOf", () => {
   it.each([
     ["SALTGRASS PIPELINES LP", "Saltgrass Pipelines LP"],
+    ["500 sh. SALTGRASS PIPELINES LP", "Saltgrass Pipelines LP"],
+    ["1,500.5 shares of SALTGRASS PIPELINES LP", "Saltgrass Pipelines LP"],
     ["SALTGRASS PIPELNS L P COM UNIT", "Saltgrass Pipelines, L.P."],
     ["THE ALDER PRODS PRTNRS LP", "Alder Products Partners L.P."],
     ["ALDER ENERGY HLDGS LLC UNITS", "Alder Energy Holdings LLC"],

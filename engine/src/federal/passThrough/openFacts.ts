@@ -79,16 +79,20 @@ export function amountMissing(form: K1Form, item: PassThroughItem): boolean {
  * schedules normally used"
  * (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01),
  * the sale on Form 8949. The holding's gain decides only what the limits
- * release, so it must be the gain of the recorded sales the holding names; 0
- * needs none. After an entire disposition a partner and a shareholder are
+ * release, so it must be the gain of the recorded sales the holding names.
+ * A gift needs no row, but a break-even sale still needs every row it named.
+ * After an entire disposition a partner and a shareholder are
  * asked for the gain, but not a shareholder whose stock went to a spouse (no
  * gain, usc-26-2025::sec::s1041::a); a beneficiary's holding of a trust that
  * ended has none. A sale paid for over time is a gap (limits.ts), whatever its gain.
  */
-function saleMissing(entity: PassThroughEntity): boolean {
+export function saleMissing(entity: PassThroughEntity): boolean {
   const holding = entity.holding;
   const gain = roundDollars(holding?.gainOnDisposition);
-  if (gain !== undefined) return gain !== 0 && roundDollars(entity.dispositionSaleGain) !== gain;
+  if (gain !== undefined) {
+    const named = (holding?.dispositionSaleKeys?.length ?? 0) > 0;
+    return (named || gain !== 0) && roundDollars(entity.dispositionSaleGain) !== gain;
+  }
   if (holding?.disposedOfEntirely !== true || holding.paidOverTime === true) return false;
   return entity.form !== "1041" && holding.disposedToSpouse !== true;
 }

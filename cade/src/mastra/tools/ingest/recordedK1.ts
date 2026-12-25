@@ -32,10 +32,17 @@ export async function recordedK1(
 }
 
 /* Before anyone has said the filing status, every K-1 is on the return. */
-async function isJoint({ scope }: IngestCtx): Promise<boolean> {
+async function statusOf({ scope }: IngestCtx) {
   const decisionKey = "decisions.scope.filing_status";
   const [status] = await listDecisions(scope, { decisionKey, limit: 1 });
-  return status === undefined || status.decision === "married_filing_jointly";
+  return {
+    joint: status === undefined || status.decision === "married_filing_jointly",
+    separate: status?.decision === "married_filing_separately",
+  };
+}
+
+export async function isJoint(ctx: IngestCtx): Promise<boolean> {
+  return (await statusOf(ctx)).joint;
 }
 
 /*
@@ -50,7 +57,7 @@ export async function k1AnswersTakenBack(
   const before = newestFacts(await listFacts(ctx.scope, { taxYear: ctx.year, limit: null }));
   const changed = new Set(changes.map((fact) => fact.key));
   const after = [...changes, ...before.filter((fact) => !changed.has(fact.key))];
-  const outdated = outdatedK1Answers(before, after, { joint: await isJoint(ctx) });
+  const outdated = outdatedK1Answers(before, after, await statusOf(ctx));
   const sourceNote = `Taken back: ${why}`;
   return {
     facts: outdated.map(({ category, key, value }) => ({ category, key, value, sourceNote })),

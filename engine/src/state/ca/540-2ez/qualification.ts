@@ -102,6 +102,9 @@ function otherWithholdingReason(
     num(inputs, CA_RETURN_AMOUNT_KEYS.withholding592B),
     num(inputs, CA_RETURN_AMOUNT_KEYS.withholding593),
   );
+  if (inputs.factByKey.get(CA_RETURN_AMOUNT_KEYS.withholding592B) === null) {
+    return "Confirm the total on Forms 592-B before choosing Form 540 2EZ. Enter zero if none.";
+  }
   if (realEstateOrOther > 0) {
     return "California withholding from Form 592-B or Form 593 cannot go on Form 540 2EZ (Payments: only W-2 and 1099-R withholding); file Form 540.";
   }

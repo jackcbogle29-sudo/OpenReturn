@@ -7,11 +7,16 @@
 
 import {
   CA_AMT_ADJUSTMENT_KEYS,
+  CA_MISC_DEDUCTION_KEYS,
+  CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
   californiaBasisKeyOf,
+  GENERAL_BUSINESS_CREDIT_KEYS,
+  makeCaPassiveCarryoverKey,
   makeCaPteElectiveCreditFactKey,
   makeOtherStateTaxFactKey,
+  makeSelfEmployedHealthPlanFactKey,
   NET_INVESTMENT_INCOME_KEYS,
 } from "@openreturn/engine/facts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +46,7 @@ const { ingestScheduleK1 } = await import("../../../../src/mastra/tools/ingest/i
 const { recordK1Holding } = await import("../../../../src/mastra/tools/entities/recordK1Holding");
 const { recordTaxFacts } = await import("../../../../src/mastra/tools/core/taxFacts");
 const { loadAndEvaluateScenario } = await import("../../../../src/mastra/loadScenario");
+const { pendingInputs } = await import("@openreturn/engine");
 
 interface Result {
   factKey: string;
@@ -95,6 +101,193 @@ const trust = (...boxes: object[]) => ({
 });
 const ASH = "ash-family-trust";
 const ASH_KEY = `k1.trust.${ASH}`;
+
+describe("amending a K-1 or taking it off the return", () => {
+  const firm = {
+    form: "1120-S",
+    entityName: "Elm Works",
+    entityEin: "00-0008402",
+    boxes: [box("1", 90000)],
+  };
+  const fund = {
+    form: "1065",
+    entityName: "Fir LP",
+    entityEin: "00-0008403",
+    partnership: { partnerType: "limited" },
+    boxes: [box("2", 10000)],
+  };
+  const withheld = CA_RETURN_AMOUNT_KEYS.withholding592B;
+  const pending = async () => pendingInputs(await evaluated()).pendingFacts;
+  const record = (key: string, value: number, category: string) =>
+    call(recordTaxFacts, {
+      year: 2025,
+      facts: [{ category, key, value, sourceNote: "Owner confirmed" }],
+    });
+
+  it("a separate return keeps the rental, drops payments and asks how to split the credit", async () => {
+    const mine = await ingest(fund);
+    await answer(mine.entityId, { owner: "taxpayer" });
+    const hers = await ingest(firm);
+    await answer(hers.entityId, { owner: "spouse" });
+    const credit = makeCaPteElectiveCreditFactKey(hers.entityId);
+    const estimated = CA_PAYMENT_KEYS.k1EstimatedTax;
+    state(credit, { entityName: "Elm Works", entityId: firm.entityEin, credit: 8000 });
+    state(estimated, 3000, "estimated_payments");
+    state(withheld, 5250, "estimated_payments");
+    decide({ "decisions.scope.filing_status": "married_filing_separately" });
+    await answer(hers.entityId, { notOnReturn: "Separate returns" });
+    expect([estimated, withheld].map(valueOf)).toEqual([null, null]);
+    const entity = { entityName: "Elm Works", entityId: firm.entityEin };
+    expect(valueOf(credit)).toEqual(entity);
+    expect(await pending()).toContain(credit);
+    await call(recordTaxFacts, {
+      year: 2025,
+      facts: [
+        {
+          category: "state_local_tax",
+          key: credit,
+          value: { ...entity, credit: 0 },
+          sourceNote: "My spouse claims all the credit",
+        },
+      ],
+    });
+    expect(await pending()).not.toContain(credit);
+    expect(valueOf(mine.factKey)).toBeTruthy();
+    expect(await pending()).toContain(withheld);
+    await record(withheld, 250, "estimated_payments");
+    expect(await line("form-540", "form-540.line.73_withholding_592b_593")).toBe(250);
+  });
+
+  it("takes off only the partnership's plan when the couple files separately", async () => {
+    const hers = await ingest({
+      ...fund,
+      boxes: [box("1", 90000), box("4a", 12000), box("13", 12000, "M"), box("14", 102000, "A")],
+    });
+    await answer(hers.entityId, { owner: "spouse" });
+    const plan = makeSelfEmployedHealthPlanFactKey("partner");
+    state(
+      plan,
+      {
+        description: "Fir",
+        establishedUnder: { kind: "partnership", factKey: hers.factKey },
+        healthPremiums: 12000,
+      },
+      "health_coverage",
+    );
+    decide({ "decisions.scope.filing_status": "married_filing_separately" });
+    await answer(hers.entityId, { notOnReturn: "Separate returns" });
+    expect(valueOf(plan)).toBeNull();
+  });
+
+  it.each(["amend", "remove", "add"] as const)(
+    "asks an itemizer again for fees when funds change (%s)",
+    async (change) => {
+      decide({ "decisions.itemize_vs_standard": "itemized" });
+      const paper = (fee: number) => ({ ...fund, boxes: [box("5", 50000), box("13", fee, "AE")] });
+      const first = await ingest(paper(40000));
+      const fees = CA_MISC_DEDUCTION_KEYS.investmentFees;
+      state(fees, 42000, "other");
+      if (change === "remove") await answer(first.entityId, { notOnReturn: "Not mine" });
+      else if (change === "amend")
+        await ingest({ ...paper(4000), amendedK1: true, corrects: first.factKey });
+      else await ingest({ ...paper(4000), entityName: "Ash LP", entityEin: "00-0008404" });
+      expect(valueOf(fees)).toBeNull();
+      expect(await pending()).toContain(fees);
+      // Personal fees 2,000 plus every fund's code AE, once.
+      const revised = { remove: 2000, amend: 6000, add: 46000 }[change];
+      await record(fees, revised, "other");
+      expect((await evaluated()).filingInfo.caInvestmentFees).toBe(revised);
+      expect(await pending()).not.toContain(fees);
+    },
+  );
+
+  it("asks again for the research credit's income limit when only box 1 changes", async () => {
+    decide({ "decisions.scope.filing_status": "single" });
+    const paper = (income: number) => ({
+      ...firm,
+      boxes: [box("1", income), box("13", 30000, "M")],
+    });
+    const first = await ingest(paper(200000));
+    await answer(first.entityId, { owner: "taxpayer", materiallyParticipated: true });
+    const key = GENERAL_BUSINESS_CREDIT_KEYS.k1Research(first.factKey);
+    state(key, { eligibleSmallBusiness: true, attributableTaxableIncome: 200000 }, "other");
+    const next = await ingest({ ...paper(20000), amendedK1: true, corrects: first.factKey });
+    expect(valueOf(key)).toBeNull();
+    expect(next.openQuestions.some(({ record }) => record.includes(key))).toBe(true);
+    expect(await pending()).toContain(key);
+  });
+
+  it("a new K-1 from the same partnership cannot take the previous owner's California loss", async () => {
+    const first = await ingest({ ...fund, boxes: [box("2", 30000)] });
+    await answer(first.entityId, { owner: "taxpayer", carriedLosses: { passive: 12000 } });
+    const key = makeCaPassiveCarryoverKey(first.factKey);
+    state(key, 12000, "rental");
+    await answer(first.entityId, { notOnReturn: "My brother's" });
+    expect(valueOf(key)).toBeNull();
+    const mine = await ingest({ ...fund, boxes: [box("2", 20000)] });
+    expect(mine.factKey).toBe(first.factKey);
+    expect(valueOf(key)).toBeNull();
+  });
+
+  it.each([CALIFORNIA, TEXAS])(
+    "keeps a Form 592-B question even with the last K-1 gone",
+    async (scope) => {
+      decide(scope);
+      const ira = await ingest({
+        ...fund,
+        partnership: { publiclyTraded: true },
+        boxes: [box("1", 920)],
+      });
+      state(withheld, 5250, "estimated_payments");
+      const off = await answer(ira.entityId, { notOnReturn: "My IRA's" });
+      expect(off.askAgain).toContain(withheld);
+      expect(await pending()).toContain(withheld);
+      const resident = scope === CALIFORNIA;
+      const form = resident ? "form-540" : "form-540nr";
+      const total = resident
+        ? "form-540.line.78_total_payments"
+        : "form-540nr.2.line.88_total_payments";
+      expect(await line(form, total)).toBeUndefined();
+      await record(withheld, 5250, "estimated_payments");
+      expect(await pending()).not.toContain(withheld);
+      const field = resident
+        ? "form-540.line.73_withholding_592b_593"
+        : "form-540nr.2.line.83_withholding_592b_593";
+      expect(await line(form, field)).toBe(5250);
+    },
+  );
+
+  it("a correction via record-tax-facts reopens California's sale basis", async () => {
+    const first = await ingest({ ...fund, finalK1: true, boxes: [box("1", -1000)] });
+    const key = makeCaPassiveCarryoverKey(first.factKey);
+    const sale = `account.k1-interests.trades.k1-${first.entityId}-1`;
+    const basis = californiaBasisKeyOf(sale);
+    await answer(first.entityId, {
+      owner: "taxpayer",
+      materiallyParticipated: false,
+      allInvestmentAtRisk: true,
+      partnershipBasisAtStart: 500000,
+      capitalContributions: 0,
+      carriedLosses: { passive: 8000 },
+      disposedOfEntirely: true,
+      californiaScheduleEAdjustment: 200,
+      interestSales: [
+        { dateAcquired: "05/01/2018", dateSold: "10/01/2025", proceeds: 505000, costBasis: 499000 },
+      ],
+    });
+    state(key, 10000, "rental");
+    state(basis, 497200, "capital_gains");
+    await record(key, 4000, "rental");
+    expect(valueOf(basis)).toBeNull();
+    const asked = await answer(first.entityId, {});
+    expect(asked.openQuestions.find(({ record }) => record.includes(basis))?.question).toMatch(
+      /earlier|prior/,
+    );
+    state(basis, 503200, "capital_gains");
+    await record(`${sale}.correct_basis`, 498000, "capital_gains");
+    expect(valueOf(basis)).toBeNull();
+  });
+});
 
 describe("California's answers about one K-1", () => {
   const given = { californiaInterestAdjustment: -5000, californiaCapitalGain: 20000 };

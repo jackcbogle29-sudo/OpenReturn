@@ -6,10 +6,11 @@
 
 import { isOwnersSaleKey } from "../facts/index.js";
 import { disposedOfAllStock, disposedOfPart } from "../federal/passThrough/disposal.js";
+import { saleMissing } from "../federal/passThrough/openFacts.js";
 import { endsInLiquidation, partnerDebtsOf } from "../federal/passThrough/partnerBasis.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { saleBasisDifference } from "../federal/passThrough/saleBasis.js";
-import { atLeast, formatDollars, roundDollars, sum } from "../money.js";
+import { atLeast, formatDollars, formatWithCents, sum } from "../money.js";
 import {
   isPartner,
   isShareholder,
@@ -31,14 +32,12 @@ function mayHaveEnded({ entity }: K1Case): boolean {
   return k1.finalK1 === true || k1.decreasedBySale === true || k1.decreasedByExchange === true;
 }
 
-/* The interest is gone, not to a spouse, and no recorded sale has the stated gain. */
+/* The sale is missing or no longer gives the stated gain, even after a correction. */
 function saleUnknown(k1: K1Case): boolean {
-  const { disposedOfEntirely, disposedToSpouse, gainOnDisposition } = k1.holding;
-  if (disposedOfEntirely !== true || isTrust(k1)) return false;
-  if (isShareholder(k1) && disposedToSpouse !== false) return false;
-  const gain = roundDollars(gainOnDisposition);
-  if (gain === undefined) return true;
-  return gain !== 0 && roundDollars(k1.entity.dispositionSaleGain) !== gain;
+  if (isTrust(k1)) return false;
+  if (isShareholder(k1) && disposedOfAllStock(k1.entity) && k1.holding.disposedToSpouse !== false)
+    return false;
+  return saleMissing(k1.entity);
 }
 
 /*
@@ -112,9 +111,12 @@ function basesDiffer({ entity }: K1Case): boolean {
 function whichBasis({ entity }: K1Case): string {
   const { sale = 0, basis = 0, debts = 0, countsDebts } = saleBasisDifference(entity) ?? {};
   const share = `your $${formatDollars(debts)} share of the partnership's debts`;
+  const price = entity.holding?.dispositionSaleKeys?.some(isOwnersSaleKey)
+    ? "your price"
+    : "the broker's price";
   const withDebts = countsDebts
     ? ` That is with ${share}, which the price must have in it too.`
-    : ` That is without ${share}, because the broker's price leaves it out.`;
+    : ` That is without ${share}, because ${price} leaves it out.`;
   const start = disposedOfPart(entity) ? "the basis of those shares" : "your basis";
   return `The sale is recorded with a tax basis of $${formatDollars(sale)}, but ${start} on January 1 with this year's K-1 gives $${formatDollars(atLeast(0, basis))}.${debts > 0 ? withDebts : ""} Which one is right? A broker, or your own record of what you paid, often shows the price of the interest and not the tax basis, which goes up with income and down with losses and distributions. If the first one is right, then the basis on January 1, or what you put in during 2025, is not.`;
 }
@@ -134,26 +136,22 @@ function saleUnplaced(k1: K1Case): boolean {
   return !askedOfSale && possibleSales(k1).length > 0;
 }
 
-/* A day with many sales: enough of them to know the statement by. */
-const NAMED_SALES = 3;
-
-/* The two seldom have the same amounts, so the question says why. */
+/* Name every row that the answer could set aside, in the order of the keys. */
 function whichSale(k1: K1Case): string {
   const sales = possibleSales(k1);
-  const named = sales
-    .slice(0, NAMED_SALES)
-    .map(
-      ({ description, dateSold, proceeds }) =>
-        `"${description}", sold ${dateSold} for $${formatDollars(proceeds)}`,
-    );
-  const more = sales.length - named.length;
-  const all = [...named, ...(more > 0 ? [`${more} more`] : [])].join("; ");
-  const which = sales.length > 1 ? "one of these" : "this";
+  const all = sales
+    .map(({ description, quantity, dateAcquired, dateSold, proceeds }) => {
+      const units = quantity === undefined ? "" : ` (quantity ${quantity})`;
+      const bought = dateAcquired ? `acquired ${dateAcquired}, ` : "";
+      return `"${description}"${units}, ${bought}sold ${dateSold} for $${formatWithCents(proceeds)}`;
+    })
+    .join("; ");
+  const which = sales.length > 1 ? "Which of these rows, if any, show" : "Is this";
   const interest = `your interest in ${k1.entity.name}`;
-  const recorded = `The return has a sale from a Form 1099-B that may be of ${interest}: ${all}.`;
+  const recorded = `Please check Form 1099-B for a possible sale of ${interest}. ${all}.`;
   return k1.holding.dispositionSaleKeys?.some(isOwnersSaleKey) === true
-    ? `${recorded} You also told me about a sale of it yourself. Is ${which} that same sale? The amounts can differ, because a broker can split a sale${isPartner(k1) ? " and leaves out the partnership's debts" : ""}. Or did you sell one part through the broker and another part without one? Or is it something else that you sold?`
-    : `${recorded} Is ${which} a sale of it? If so, did you sell all of the interest or a part, and what was your tax basis in what you sold on that day? A broker shows what you paid, and your tax basis changes each year.`;
+    ? `${recorded} You also told me about a sale of it yourself. ${which} that same sale? The amounts can differ, because a broker can split a sale${isPartner(k1) ? " and leaves out the partnership's debts" : ""}. Or did you sell one part through the broker and another part without one?`
+    : `${recorded} ${which} a sale of it? If so, did you sell all of the interest or a part, and what was your tax basis in what you sold on that day? A broker shows what you paid, and your tax basis changes each year.`;
 }
 
 /* Asked first: an interest that ended without a sale can be more than the return takes. */

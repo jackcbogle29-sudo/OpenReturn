@@ -345,7 +345,7 @@ describe("the sale of an interest with no Form 1099-B", () => {
 
   it("gives way to a Form 1099-B that comes later for the same sale", async () => {
     putFund(undefined, { finalK1: true });
-    await sell([long]);
+    await sell([{ ...long, proceeds: 34000 }]);
     putBrokerSale("partII.boxD");
     await record("amador", { brokerSales });
     expect(valueOf(LOT_1)).toBeNull();
@@ -372,8 +372,10 @@ describe("the sale of an interest with no Form 1099-B", () => {
         /brokerSales with its key.* The keys: account\.apex/s,
       );
       expect(openQuestions).toEqual([{ ...asked, record: forTheTool }]);
-      // The K-1's basis at the sale is 5,500.
-      const one = await record("amador", { brokerSales: [{ saleKey: UNITS, taxBasis: 5500 }] });
+      // The K-1's basis at the sale is 5,500. First reconcile the two different prices.
+      const link = { brokerSales: [{ saleKey: UNITS, taxBasis: 5500 }] };
+      await expect(record("amador", link)).rejects.toThrow(/8,400.*10,000/);
+      const one = await record("amador", { ...link, interestSales: [] });
       expect(one.openQuestions).toEqual([]);
       expect([LOT_1, LOT_2].map(valueOf)).toEqual([null, null]);
       expect(valueOf(HOLDING)).toMatchObject({
