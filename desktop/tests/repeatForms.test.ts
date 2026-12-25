@@ -203,16 +203,74 @@ describe("a form that looks like one on the return", () => {
     }
   });
 
-  it("a second Form 1098, of which the return holds one: is not offered as another form", async () => {
-    const { add, facts } = await openShelf();
+  it("two Forms 1098 from different lenders stay on their own documents", async () => {
+    const { add, facts, remove } = await openShelf();
     const loan = { lenderName: "River Mortgage", box1: 12000, box2: 300000, box3: "05/01/2019" };
     await add("one.pdf", ["ingest-1098", loan]);
-    const { questions } = await add("two.pdf", ["ingest-1098", { lenderName: "Lake", box1: 900 }]);
-    expect(questions[0].answers.map(({ label }) => label)).toEqual(["It corrects that one"]);
-    expect(questions[0].question).toMatch(
-      /^This form \(\$900\.00\) is like one on the return: .*from River Mortgage\) \(\$12,000\.00; .*a second one is not supported yet/,
+    const second = {
+      lenderName: "Lake",
+      box1: 900,
+      box2: 300000,
+      box3: loan.box3,
+      box11: "06/01/2025",
+    };
+    expect((await add("two.pdf", ["ingest-1098", second])).questions).toEqual([]);
+    expect(await facts()).toMatchObject({
+      "mortgage.form_1098.river-mortgage": loan,
+      "mortgage.form_1098.lake": second,
+    });
+    await remove("two.pdf");
+    expect((await facts())["mortgage.form_1098.lake"]).toBeUndefined();
+    expect((await facts())["mortgage.form_1098.river-mortgage"]).toMatchObject(loan);
+  });
+
+  it("the first lender's correction and its removal leave the other paper alone", async () => {
+    const { add, press, remove, facts } = await openShelf();
+    const first = { lenderName: "River", box1: 9000, box2: 500000, box3: "04/15/2020" };
+    const second = { lenderName: "Lake", box1: 7000, box2: 300000, box3: "02/03/2020" };
+    await add("first.pdf", ["ingest-1098", first]);
+    await add("second.pdf", ["ingest-1098", second]);
+    const corrected = { ...first, corrected: true, box1: 8500 };
+    const { questions } = await add("correction.pdf", ["ingest-1098", corrected]);
+    await press(questions[0], "It corrects that one");
+    expect(await facts()).toMatchObject({
+      "mortgage.form_1098.river": corrected,
+      "mortgage.interest_form_1098": 8500,
+      "mortgage.form_1098.lake": second,
+    });
+    await remove("correction.pdf");
+    expect(await facts()).toMatchObject({
+      "mortgage.form_1098.river": first,
+      "mortgage.interest_form_1098": 9000,
+      "mortgage.form_1098.lake": second,
+    });
+    await remove("first.pdf");
+    expect((await facts())["mortgage.primary_1098"]).toBeUndefined();
+    expect((await facts())["mortgage.form_1098.lake"]).toMatchObject(second);
+    await add("other-copy.pdf", ["ingest-1098", second]);
+    expect(await facts()).toMatchObject({
+      "mortgage.primary_1098": "mortgage.form_1098.lake",
+      "mortgage.interest_form_1098": 7000,
+    });
+  });
+
+  it("two similar Forms 1098 can be separate papers or a correction", async () => {
+    const { add, press, facts } = await openShelf();
+    const loan = { lenderName: "River", box1: 12000 };
+    await add("one.pdf", ["ingest-1098", loan]);
+    const { questions } = await add("two.pdf", ["ingest-1098", { ...loan, box1: 900 }]);
+    expect(questions[0].answers.map(({ label }) => label)).toEqual([
+      "It corrects that one",
+      "It is another form",
+    ]);
+    await press(questions[0], "It is another form");
+    const papers = Object.entries(await facts()).filter(([key]) =>
+      key.startsWith("mortgage.form_1098."),
     );
-    expect(await facts()).toMatchObject({ "mortgage.interest_form_1098": 12000 });
+    expect(papers).toHaveLength(2);
+    expect(papers.map(([, value]) => value)).toEqual(
+      expect.arrayContaining([loan, { ...loan, box1: 900 }]),
+    );
   });
 });
 

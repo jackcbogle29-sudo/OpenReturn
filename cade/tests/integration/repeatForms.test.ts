@@ -53,6 +53,7 @@ const taxFacts = await import("../../src/mastra/db/taxFacts");
 const decisions = await import("../../src/mastra/db/aiDecisions");
 const { loadAndEvaluateScenario } = await import("../../src/mastra/loadScenario");
 const { ingestTools } = await import("../../src/mastra/tools/ingest/ingestTools");
+const { recordTaxFacts } = await import("../../src/mastra/tools/core/taxFacts");
 
 const YEAR = 2025;
 
@@ -390,7 +391,15 @@ const cases: RepeatCase[] = [
   {
     tool: "ingest-1098",
     form: { lenderName: "River Mortgage", box1: 12000, box2: 400000, box3: "05/01/2019" },
-    other: { lenderName: "Second Lender", box1: 3000, box2: 60000 },
+    other: { box1: 3000, box2: 60000 },
+    isRead: (key) =>
+      key.startsWith("mortgage.form_1098.") ||
+      [
+        "mortgage.primary_1098",
+        "mortgage.interest_form_1098",
+        "mortgage.outstanding_principal_form_1098",
+        "mortgage.origination_date_form_1098",
+      ].includes(key),
   },
   {
     tool: "ingest-mortgage-credit-certificate",
@@ -1397,5 +1406,184 @@ describe("a child's second form from one bank", () => {
     const corrects = "dependent.lucia.form_1099_int.first-river-bank";
     await call(filing, "ingest-1099-int", { ...child, box1: 1100, corrects });
     expect(await total(filing)).toEqual({ taxableInterest: 1500 });
+  });
+});
+
+describe("Form 1098 statements", () => {
+  const loan = { lenderName: "River", box1: 9000, box2: 700000, box3: "02/01/2020" };
+  const next = {
+    lenderName: "Lake",
+    box1: 7000,
+    box2: 700000,
+    box3: loan.box3,
+    box11: "06/01/2025",
+  };
+  const add = (filing: Filing, form: Input) => call(filing, "ingest-1098", form);
+
+  const interest = "mortgage.interest_form_1098";
+  const balance = "mortgage.outstanding_principal_form_1098";
+  const date = "mortgage.origination_date_form_1098";
+
+  async function answer(filing: Filing, amounts: Input, year = YEAR) {
+    await sleep(2);
+    const facts = Object.entries(amounts).map(([key, value]) => ({
+      category: "mortgage",
+      key,
+      value,
+      sourceNote: "Confirmed by borrower",
+    }));
+    const { execute } = recordTaxFacts as unknown as {
+      execute: (input: unknown, context: unknown) => Promise<Result>;
+    };
+    return execute({ year, facts }, filing.context);
+  }
+
+  const item = async (filing: Filing) =>
+    (await evaluate(filing)).deductions.items.find((state) => state.id === "mortgage_interest");
+
+  it.each([
+    [interest, 9500],
+    [interest, 0],
+    [balance, 700000],
+    [date, "01/02/2015"],
+  ] as const)(
+    "refuses an ignored answer to %s (%s) before writing any fact",
+    async (key, value) => {
+      const filing = await newFiling();
+      const corrects = keyIn(await add(filing, { ...loan, box2: 900000 }));
+      const before = await rowsOf(filing);
+      await expect(
+        answer(filing, { "mortgage.points_not_form_1098": 50, [key]: value }),
+      ).rejects.toThrow(corrects);
+      expect(await rowsOf(filing)).toEqual(before);
+      await add(filing, { ...loan, box1: 9500, corrects });
+      expect(await item(filing)).toMatchObject({ status: "exact", amount: 9500 });
+    },
+  );
+
+  it("names both forms, then lets the borrower correct only the second one", async () => {
+    const filing = await newFiling();
+    const first = keyIn(await add(filing, loan));
+    const second = keyIn(await add(filing, next));
+    const before = await rowsOf(filing);
+    const refusal = answer(filing, { [interest]: 9500 });
+    await expect(refusal).rejects.toThrow(first);
+    await expect(refusal).rejects.toThrow(second);
+    await expect(answer(filing, { [balance]: 50000 })).rejects.toThrow(second);
+    expect(await rowsOf(filing)).toEqual(before);
+    await add(filing, { ...next, box1: 7500, corrects: second });
+    await answer(filing, { "mortgage.same_debt.lake.river": true });
+    expect(await item(filing)).toMatchObject({ status: "exact", amount: 16500 });
+    expect(await factsOf(filing)).toMatchObject({ [first]: loan, [second]: { box1: 7500 } });
+  });
+
+  it("accepts the missing principal and date in turn on one form", async () => {
+    const filing = await newFiling();
+    await add(filing, { lenderName: "River", box1: 9000 });
+    expect(await item(filing)).toMatchObject({ status: "open", missing: [balance] });
+    await answer(filing, { [balance]: 900000 });
+    expect(await item(filing)).toMatchObject({ status: "open", missing: [date] });
+    await answer(filing, { [date]: "02/01/2015" });
+    expect(await item(filing)).toMatchObject({ status: "exact", amount: 9000 });
+  });
+
+  it("keeps an unprinted balance answerable after the second statement arrives", async () => {
+    const filing = await newFiling();
+    await add(filing, loan);
+    const second = keyIn(await add(filing, { ...next, box2: undefined }));
+    const key = second + ".principal";
+    expect(await item(filing)).toMatchObject({ status: "open", missing: [key] });
+    await answer(filing, { [key]: 50000 });
+    expect(await item(filing)).toMatchObject({ status: "exact", amount: 16000 });
+  });
+
+  it("keeps earlier single amounts editable in their own filing and year", async () => {
+    const filing = await newFiling();
+    await add(filing, loan);
+    await answer(filing, { [interest]: 5000 }, YEAR - 1);
+    const other = await newFiling();
+    await answer(other, { [interest]: 7000, [balance]: 50000 });
+    await answer(other, { [interest]: 7500 });
+    expect(await item(other)).toMatchObject({ status: "exact", amount: 7500 });
+    await add(other, { ...loan, anotherForm: 2 });
+    await answer(other, { [interest]: 7600 });
+    expect(await item(other)).toMatchObject({ status: "exact", amount: 16600 });
+  });
+
+  it("keeps distinct lenders, repeats and targeted corrections separate in the filing", async () => {
+    const filing = await newFiling();
+    const first = keyIn(await add(filing, loan));
+    const second = keyIn(await add(filing, next));
+    expect(first).toBe("mortgage.form_1098.river");
+    expect(second).toBe("mortgage.form_1098.lake");
+    expect((await add(filing, loan)).note).toMatch(/Already recorded/);
+    expect((await add(filing, next)).note).toMatch(/Already recorded/);
+    const change = { ...next, box1: 7500, corrected: true };
+    const before = await rowsOf(filing);
+    await expect(add(filing, change)).rejects.toThrow(/corrects:/);
+    expect(await rowsOf(filing)).toEqual(before);
+    expect(keyIn(await add(filing, { ...change, corrects: second }))).toBe(second);
+    expect(await factsOf(filing)).toMatchObject({ [first]: loan, [second]: change });
+    await expect(add(filing, next)).rejects.toThrow(/leave it out/);
+    await expect(add(await newFiling(), { ...change, corrects: second })).rejects.toThrow(
+      /On file: none/,
+    );
+  });
+
+  it("a correction can drop the old principal, date and points", async () => {
+    const filing = await newFiling();
+    const corrects = keyIn(await add(filing, { ...loan, box6: 1200 }));
+    const before = await factsOf(filing);
+    expect(before[corrects]).toMatchObject({ box1: 9000, box6: 1200 });
+    await add(filing, { lenderName: loan.lenderName, box1: 7000, corrects });
+    const after = await factsOf(filing);
+    expect(after[corrects]).toEqual({ lenderName: loan.lenderName, box1: 7000 });
+    expect(after["mortgage.interest_form_1098"]).toBe(7000);
+    expect(after["mortgage.outstanding_principal_form_1098"]).toBeNull();
+    expect(after["mortgage.origination_date_form_1098"]).toBeNull();
+  });
+
+  it("preserves the lender's two accounts without putting account numbers into keys", async () => {
+    const filing = await newFiling();
+    const first = keyIn(await add(filing, { ...loan, accountNumber: "EXAMPLE-A111" }));
+    const second = keyIn(await add(filing, { ...loan, accountNumber: "EXAMPLE-B222" }));
+    expect(first).not.toBe(second);
+    expect([first, second].join(",")).not.toMatch(/111|222/);
+    expect(keyIn(await add(filing, { ...loan, accountNumber: "EXAMPLE-B222" }))).toBe(second);
+    expect(await factsOf(filing)).toMatchObject({
+      [first]: { accountNumber: "EXAMPLE-A111" },
+      [second]: { accountNumber: "EXAMPLE-B222" },
+    });
+  });
+
+  it("lets the taxpayer identify an older amount as this paper", async () => {
+    const filing = await newFiling();
+    const legacy = "mortgage.interest_form_1098";
+    await record(filing, "mortgage", { [legacy]: 8500 });
+    const current = keyIn(await add(filing, { ...loan, corrects: legacy }));
+    expect(current).toBe("mortgage.form_1098.river");
+    expect(await factsOf(filing)).toMatchObject({ [current]: loan, [legacy]: 9000 });
+    expect(keyIn(await add(filing, loan))).toBe(current);
+  });
+
+  it("asks whether a prior positive single amount belongs to this paper before recording it", async () => {
+    const filing = await newFiling();
+    const legacy = "mortgage.interest_form_1098";
+    await record(filing, "mortgage", {
+      [legacy]: 9000,
+      "mortgage.outstanding_principal_form_1098": 700000,
+    });
+    const before = await rowsOf(filing);
+    await expect(add(filing, next)).rejects.toThrow(
+      /corrects: "mortgage.interest_form_1098".*anotherForm: 2/s,
+    );
+    expect(await rowsOf(filing)).toEqual(before);
+    const newKey = keyIn(await add(filing, { ...next, anotherForm: 2 }));
+    expect((await factsOf(filing))[legacy]).toBe(9000);
+    expect((await factsOf(filing))[newKey]).toMatchObject(next);
+    expect(keyIn(await add(filing, next))).toBe(newKey);
+    // Removing the first upload must not orphan the surviving copy's confirmation.
+    const links = (await rowsOf(filing)).filter(({ key }) => key === "mortgage.primary_1098");
+    expect(links.map(({ value }) => value)).toEqual([legacy, legacy]);
   });
 });

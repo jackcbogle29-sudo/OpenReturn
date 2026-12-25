@@ -8,8 +8,14 @@
  * balances, which are stated answers.
  */
 
-import { MORTGAGE_KEYS } from "../../facts/index.js";
-import { roundDollars, roundToPlaces } from "../../money.js";
+import {
+  form1098s,
+  MORTGAGE_KEYS,
+  PRIMARY_1098,
+  sameDebtKey,
+  type Form1098Value,
+} from "../../facts/index.js";
+import { roundDollars, roundToPlaces, sum, sumOrBlank } from "../../money.js";
 import { num, text, type ResolverInputs } from "../../resolverInputs.js";
 
 /*
@@ -143,40 +149,207 @@ const WITHIN: MortgageLimit = { share: 1, asks: {} };
  */
 function byPrincipal(
   inputs: ResolverInputs,
-  has1098: boolean,
+  principal1098: number,
+  principalOther: number,
   hasOther: boolean,
   separate: boolean,
+  printedDate?: string,
 ): MortgageLimit {
   const share = separate ? 2 : 1;
-  const principal1098 = has1098 ? num(inputs, MORTGAGE_KEYS.outstandingPrincipalForm1098) : 0;
-  const principalOther = hasOther ? num(inputs, MORTGAGE_KEYS.principalNotForm1098) : 0;
-  const otherAsk = hasOther ? { [MORTGAGE_KEYS.principalNotForm1098]: principalOther } : {};
-  if (principal1098 === undefined || principalOther === undefined) {
-    return { share: undefined, asks: otherAsk };
-  }
   const total = principal1098 + principalOther;
-  if (total <= POST_2017_DEBT_LIMIT / share) return { ...WITHIN, asks: otherAsk };
+  if (total <= POST_2017_DEBT_LIMIT / share) return WITHIN;
   if (hasOther || total > PRE_2018_DEBT_LIMIT / share) return table1(inputs, separate);
-  const originated = text(inputs, MORTGAGE_KEYS.originationDateForm1098);
+  const originated = printedDate ?? text(inputs, MORTGAGE_KEYS.originationDateForm1098);
   if (originated === undefined) {
     return { share: undefined, asks: { [MORTGAGE_KEYS.originationDateForm1098]: undefined } };
   }
   return originatedOnOrBefore(originated, LIMIT_DATE) ? WITHIN : table1(inputs, separate);
 }
 
+type Statement = Omit<Form1098Value, "lenderName"> & { key: string };
+
 /*
- * The decimal for lines 8a to 8c. No interest (a renter's 0) has no debt to
- * limit. The Form 1098's principal is asked with its interest (resolveInfo.ts);
- * the line 8b loans' principal with their interest.
+ * With per-paper records, the old numeric keys describe the first paper.
+ * They are a separate loan only if the taxpayer said the new Form 1098 was
+ * another one. Old returns still use those keys alone.
  */
-export function homeMortgageLimit(inputs: ResolverInputs): MortgageLimit {
-  const has1098 = (num(inputs, MORTGAGE_KEYS.interestForm1098) ?? 0) > 0;
+function statements(inputs: ResolverInputs): Statement[] {
+  const forms: Statement[] = form1098s(inputs.factByKey);
+  const key = MORTGAGE_KEYS.interestForm1098;
+  const interest = num(inputs, key);
+  if (
+    interest !== undefined &&
+    (forms.length === 0 || inputs.factByKey.get(PRIMARY_1098) === key)
+  ) {
+    forms.push({
+      key,
+      box1: interest,
+      box2: num(inputs, MORTGAGE_KEYS.outstandingPrincipalForm1098),
+      box3: text(inputs, MORTGAGE_KEYS.originationDateForm1098),
+    });
+  }
+  return forms;
+}
+
+/*
+ * Form 1098 payer instructions, boxes 3 and 11: an acquisition leaves the
+ * original date on the statement. The date alone cannot identify the loan.
+ * A masked account cannot establish that it is the same account either.
+ */
+function transfer(first: Statement, second: Statement): boolean {
+  const account = first.accountNumber;
+  return !!(
+    account &&
+    !/[*•]|xx/i.test(account) &&
+    account === second.accountNumber &&
+    first.box3 &&
+    first.box3 === second.box3 &&
+    Boolean(first.box11) !== Boolean(second.box11)
+  );
+}
+
+/*
+ * Box 2 is a snapshot (January 1, origination or acquisition). Use the
+ * larger balance once for a transfer or a replacement with no overlap.
+ * For two debts test their sum. Above the threshold, the annual averages
+ * still come from the taxpayer, as for a single mortgage.
+ */
+function pairLimit(
+  inputs: ResolverInputs,
+  forms: Statement[],
+  amounts: number[],
+  other: number,
+  separate: boolean,
+): MortgageLimit {
+  const earlier = forms.every((form) => originatedOnOrBefore(form.box3, LIMIT_DATE));
+  const limit =
+    (earlier && !other ? PRE_2018_DEBT_LIMIT : POST_2017_DEBT_LIMIT) / (separate ? 2 : 1);
+  if (sum(...amounts, other) <= limit) return WITHIN;
+  if (Math.max(...amounts) + other > limit) return table1(inputs, separate);
+  const [first, second] = forms;
+  const key = sameDebtKey(first.key, second.key);
+  const answer = inputs.factByKey.get(key);
+  if (typeof answer === "boolean") return answer ? WITHIN : table1(inputs, separate);
+  if (transfer(first, second)) return WITHIN;
+  if (table1Balances(inputs)) return table1(inputs, separate);
+  return { share: undefined, asks: { [key]: undefined } };
+}
+
+/*
+ * Box 6 is for a purchase. A replacement loan can have points that must
+ * be spread over its life (Pub. 936, "Refinancing"). Ask for this year's
+ * deductible part before applying Table 1. Unreported points go to 8c.
+ */
+function statementAmounts(inputs: ResolverInputs, forms: Statement[]) {
+  const asks: Record<string, unknown> = {};
+  const interest = sumOrBlank(
+    ...forms.map((form) => {
+      const printed = form.box6 ?? 0;
+      if (forms.length === 1 || !printed) return sum(form.box1, printed);
+      const key = form.key + ".deductible_points";
+      const amount = num(inputs, key);
+      const points = amount !== undefined && amount >= 0 && amount <= printed ? amount : undefined;
+      asks[key] = points;
+      return sum(form.box1, points);
+    }),
+  );
+  if (forms.some((form) => form.refinancePoints)) {
+    const key = MORTGAGE_KEYS.pointsNotForm1098;
+    asks[key] = num(inputs, key);
+  }
+  return { interest, asks, waits: Object.values(asks).includes(undefined) };
+}
+
+function principalKey(form: Statement, count: number): string {
+  return count === 1 || form.key === MORTGAGE_KEYS.interestForm1098
+    ? MORTGAGE_KEYS.outstandingPrincipalForm1098
+    : form.key + ".principal";
+}
+
+/* A blank box 2 has its own answer when there are two papers. */
+function limitsFor(
+  inputs: ResolverInputs,
+  forms: Statement[],
+  interest: number | undefined,
+): MortgageLimit {
+  const has1098 = (interest ?? 0) > 0;
   const hasOther = (num(inputs, MORTGAGE_KEYS.interestNotForm1098) ?? 0) > 0;
   if (!has1098 && !hasOther) return WITHIN;
   const separate =
     inputs.decisionByKey.get("decisions.scope.filing_status") === "married_filing_separately";
-  if (mixedUse(inputs, has1098, hasOther)) return table1(inputs, separate);
-  return byPrincipal(inputs, has1098, hasOther, separate);
+  const asks: Record<string, unknown> = {};
+  const principals = has1098
+    ? forms.map((form) => {
+        const key = principalKey(form, forms.length);
+        // A second lender does not undo the first paper's earlier answer.
+        const primary = form.key === inputs.factByKey.get(PRIMARY_1098);
+        const prior = primary ? num(inputs, MORTGAGE_KEYS.outstandingPrincipalForm1098) : undefined;
+        const principal =
+          form.box2 ?? num(inputs, form.key + ".principal") ?? prior ?? num(inputs, key);
+        asks[key] = principal;
+        return principal;
+      })
+    : [];
+  const other = hasOther ? num(inputs, MORTGAGE_KEYS.principalNotForm1098) : 0;
+  if (hasOther) asks[MORTGAGE_KEYS.principalNotForm1098] = other;
+  if (mixedUse(inputs, has1098, hasOther)) {
+    const table = table1(inputs, separate);
+    return { ...table, asks: { ...asks, ...table.asks } };
+  }
+  if (other === undefined || principals.some((amount) => amount === undefined)) {
+    return { share: undefined, asks };
+  }
+  if (principals.length === 2)
+    return pairLimit(inputs, forms, principals as number[], other, separate);
+  return byPrincipal(inputs, principals[0] ?? 0, other, hasOther, separate, forms[0]?.box3);
+}
+
+export interface MortgageAmounts extends MortgageLimit {
+  interest?: number;
+  pointsWait: boolean;
+  gap?: string;
+  acquisition?: { average: number; interest: number };
+}
+
+/* Only pass the full amount on when the statements account for all the acquisition debt. */
+function qualifyingDebt(inputs: ResolverInputs, interest: number | undefined, forms: Statement[]) {
+  const balances = table1Balances(inputs);
+  if (
+    forms.length !== 2 ||
+    interest === undefined ||
+    !balances ||
+    mixedUse(inputs, true, true) ||
+    num(inputs, MORTGAGE_KEYS.interestNotForm1098) ||
+    num(inputs, MORTGAGE_KEYS.pointsNotForm1098) ||
+    balances.grandfathered !== 0 ||
+    sum(balances.acquisitionBefore2018, balances.acquisitionAfter2017) !== balances.allMortgages
+  )
+    return undefined;
+  return { average: balances.allMortgages, interest };
+}
+
+export function homeMortgageLimit(inputs: ResolverInputs): MortgageAmounts {
+  const forms = statements(inputs);
+  if (forms.length > 2) {
+    return {
+      share: undefined,
+      asks: {},
+      pointsWait: false,
+      gap: "Schedule A needs a review of the debts and points for more than two Forms 1098.",
+    };
+  }
+  const { interest, asks, waits } = statementAmounts(inputs, forms);
+  const limit = limitsFor(inputs, forms, interest);
+  return {
+    interest,
+    share: limit.share,
+    asks: { [MORTGAGE_KEYS.interestForm1098]: interest, ...asks, ...limit.asks },
+    pointsWait: waits,
+    acquisition:
+      !waits && limit.share !== undefined && limit.share < 1
+        ? qualifyingDebt(inputs, interest, forms)
+        : undefined,
+  };
 }
 
 /* An amount times the decimal, rounded to the dollar; unchanged at 1. */

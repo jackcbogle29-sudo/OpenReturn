@@ -1,5 +1,5 @@
 /*
- * Home mortgage answers for Schedule A line 8 (one Form 1098 is supported). Cade's
+ * Home mortgage answers for Schedule A line 8 (each lender statement is separate). Cade's
  * ingest-1098 records the lender's boxes; the "not on a 1098" amounts and the
  * answers about the loans are stated by the taxpayer.
  */
@@ -63,3 +63,41 @@ export const MORTGAGE_KEYS = {
    */
   interestOnOtherPersonsForm1098: "mortgage.interest_on_other_persons_form_1098",
 } as const;
+
+/* One lender's paper, with the reported interest and points still separate. */
+export interface Form1098Value {
+  lenderName: string;
+  accountNumber?: string;
+  box1: number;
+  box2?: number;
+  box3?: string;
+  box6?: number;
+  box11?: string;
+  /* From the settlement statement only, not box 6. */
+  refinancePoints?: number;
+}
+
+export const form1098Key = (id: string) => `mortgage.form_1098.${id}`;
+export const isForm1098Key = (key: string) => /^mortgage\.form_1098\.[^.]+$/.test(key);
+
+/*
+ * The original three keys remain the first paper's amounts for deductions
+ * intake and old returns. This key names that paper. Only an explicit answer
+ * that the old amount belongs to another paper keeps it beside the new forms.
+ */
+export const PRIMARY_1098 = "mortgage.primary_1098";
+
+export function form1098s(facts: ReadonlyMap<string, unknown>) {
+  const forms = [];
+  for (const [key, value] of facts) {
+    if (isForm1098Key(key) && value) forms.push({ ...(value as Form1098Value), key });
+  }
+  return forms;
+}
+
+/* A correction stays under its original key. The order the two lenders were read cannot matter. */
+export function sameDebtKey(first: string, second: string): string {
+  const id = (key: string) =>
+    key === MORTGAGE_KEYS.interestForm1098 ? "legacy" : key.split(".").at(-1);
+  return `mortgage.same_debt.${[id(first), id(second)].sort().join(".")}`;
+}
