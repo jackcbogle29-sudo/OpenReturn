@@ -17,9 +17,9 @@ The golden suite ran 361 scenarios. A jurisdiction's code is its forms and the c
 
 | Jurisdiction | Forms | Fields supported | Branches | Lines |
 | --- | --- | --- | --- | --- |
-| Federal 2025 | 197 | 23,399 of 23,399 (100%) | 77.9% (51,358 of 65,969) | 94.6% (200,366 of 211,860) |
+| Federal 2025 | 197 | 23,399 of 23,399 (100%) | 77.9% (51,358 of 65,969) | 94.6% (200,367 of 211,861) |
 | California 2025 | 62 | 5,774 of 5,774 (100%) | 77.5% (17,508 of 22,577) | 96.3% (68,738 of 71,375) |
-| All | 259 | 29,173 of 29,173 (100%) | 77.8% (68,874 of 88,556) | 95.0% (269,117 of 283,248) |
+| All | 259 | 29,173 of 29,173 (100%) | 77.8% (68,874 of 88,556) | 95.0% (269,118 of 283,249) |
 
 ## By form
 
