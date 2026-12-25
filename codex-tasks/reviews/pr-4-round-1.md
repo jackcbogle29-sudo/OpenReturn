@@ -24,10 +24,11 @@ Three things are left. The first is a wrong amount.
 3. **E11 stops where the total is known.** A limited partner has box 1 of 3,000, box 2 of 500, and a California carried loss of 5,000. Everything is passive, so the split can't change the total, and California AGI is 330,000. Now it is a named stop.
    **Success:** 330,000 when every part of the K-1 is passive. It still stops when a part isn't, or when FTB 3801 has to show the split.
 
-**From the queue: keeping `filingStore.ts` apart from #20 and #5.** #20 now has the same method, `removeFacts`, on `codex-job-16`. Somebody will join the two into one method with two rules, so make that easy:
+**From the queue: point 2 is one fix with #20, and #20 owns the code.** `codex-job-16` has the same method, `removeFacts`, with the same fault. Its [round 2](pr-20-round-2.md) writes the rule for an answer that the app has taken back, for any key. Take that code, don't write your own.
 
-- Keep the method's name, its three ways to be called, and the calls to it from `DocumentShelf` and `deleteFact` as they are.
-- Put what point 2 needs in `takeBackK1Answers` or in `engine/src/k1Questions`, not in the body of `removeFacts`. The joined method then calls each rule once with the same `before` and `after`. If your rule needs more than those two lists, pass it in as one more argument.
-- #20 goes through every tax year of the deleted rows. Here a return keeps one year only. Take #20's loop over the years.
+- Do points 1 and 3 first. Then fetch `codex-job-16` and copy the commit that its description names for this. If it isn't there yet, push what you have, keep the note, and look again at the next check.
+- The rule is then the same text on both branches. What is only the K-1's stays in `takeBackK1Answers` and `engine/src/k1Questions`.
+- Point 2's first case, the corrected K-1, may need more than #20's rule. If it does, add that part in `takeBackK1Answers`, not in the copied code.
+- Keep the name `removeFacts`, its three ways to be called, and the calls to it from `DocumentShelf` and `deleteFact` as they are. #20 goes through every tax year of the deleted rows, and here a return keeps one year only: take #20's loop over the years too.
 - #5 changes other parts of the file: the list of returns, the owner's address and the prior-year runs. Leave those alone.
 - Don't merge either branch in, and don't push to them.
