@@ -56,7 +56,7 @@ export const w2: W2FactValue = {
 };
 export const qKey = "payer.example-plan.1099q";
 export const costKey = "education.qtp_student.eri";
-export const q = {
+export const form1099Q = {
   record: "plan-a",
   payerName: "Example Plan",
   payerTin: "00-0000530",
@@ -68,7 +68,7 @@ export const q = {
   box6: true,
 };
 export const costs = {
-  forms: [{ key: qKey, record: q.record, recipient: "taxpayer" }],
+  forms: [{ key: qKey, record: form1099Q.record, recipient: "taxpayer" }],
   tuitionAndFees: 10000,
   roomAndBoard: 6000,
   taxFreeAssistance: 0,
@@ -128,7 +128,7 @@ export const withCredit = [
 ];
 export const eiraFacts = [
   ...withCredit,
-  fact("education", qKey, q, "Example Plan Form 1099-Q"),
+  fact("education", qKey, form1099Q, "Example Plan Form 1099-Q"),
   fact("education", costKey, costs),
 ];
 

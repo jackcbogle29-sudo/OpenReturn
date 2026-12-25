@@ -105,7 +105,7 @@ it("preserves one filing's costs on repeat, asks after a correction and drops an
   const income = async () => {
     const line = (await current()).forms
       .get("schedule-1")
-      ?.fields.find((f) => f.fieldId === "schedule-1.0.line.8z")?.result;
+      ?.fields.find((field) => field.fieldId === "schedule-1.0.line.8z")?.result;
     return line?.ok ? line.value : undefined;
   };
   expect(await income()).toBe(2000);

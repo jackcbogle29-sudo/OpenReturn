@@ -10,12 +10,13 @@ import {
   eiraFacts,
   fact,
   family,
-  q,
+  form1099Q,
   qKey,
   withCredit,
 } from "../../../scenarios/synthetic/eira/facts.js";
 
-const paper = (changes: object = {}, key = qKey) => fact("education", key, { ...q, ...changes });
+const paper = (changes: object = {}, key = qKey) =>
+  fact("education", key, { ...form1099Q, ...changes });
 const answers = (changes: object = {}) => fact("education", costKey, { ...costs, ...changes });
 const noCollege = { tuitionAndFees: 0, roomAndBoard: 0 };
 const federal = "schedule-1.0.line.8z";
@@ -31,14 +32,14 @@ function read(facts = eiraFacts) {
     decisions: eiraDecisions,
   });
   const line = (id: string) =>
-    result.forms.get(id.split(".")[0])?.fields.find((f) => f.fieldId === id)?.result;
+    result.forms.get(id.split(".")[0])?.fields.find((field) => field.fieldId === id)?.result;
   const value = (id: string) => {
-    const r = line(id);
-    return r?.ok ? r.value : undefined;
+    const field = line(id);
+    return field?.ok ? field.value : undefined;
   };
   const files = (id: string) => {
-    const r = result.forms.get(id)?.mustFile;
-    return r?.ok && r.value;
+    const mustFile = result.forms.get(id)?.mustFile;
+    return mustFile?.ok && mustFile.value;
   };
   const pending = pendingInputs(result).pendingFacts.filter((key) => key.includes("qtp"));
   return { value, line, files, pending, info: result.filingInfo };
@@ -317,7 +318,7 @@ describe("529 distributions in a whole return", () => {
       answers({ forms: [{ ...costs.forms[0], recipient: "spouse" }] }),
     ]);
     expect(value(federal)).toBe(2000);
-    expect(info.form5329Filers?.map((f) => f.owner)).toEqual(["spouse"]);
+    expect(info.form5329Filers?.map((filer) => filer.owner)).toEqual(["spouse"]);
     expect(info.educationAbleOwners).toEqual(["spouse"]);
     expect(value("form-3805p.0.header.first_name")).toBe("Teo");
   });

@@ -1,5 +1,7 @@
-/* 2025 Pub. 970 ch. 7, Figuring the Taxable Portion of a Distribution.
- * A single pool of adjusted expenses per beneficiary, even across plans. */
+/*
+ * 2025 Pub. 970 ch. 7, Figuring the Taxable Portion of a Distribution.
+ * A single pool of adjusted expenses per beneficiary, even across plans.
+ */
 import {
   isForm1099QFactKey,
   makeEducationCreditStudentFactKey,
@@ -52,8 +54,10 @@ const specialReasons = {
     "Another special distribution, including a military academy, a sibling loan or overlapping deductions",
 };
 
-/* R&TC §17140.3(e) adopts IRC §529(c)(8) and (9) from 2021. School tuition
- * does not qualify in CA. Pub. L. 119-21 §70413(b)(2) raises the cap in 2026. */
+/*
+ * R&TC §17140.3(e) adopts IRC §529(c)(8) and (9) from 2021. School tuition
+ * does not qualify in CA. Pub. L. 119-21 §70413(b)(2) raises the cap in 2026.
+ */
 const FEDERAL = { schoolLimit: 10000 };
 const CALIFORNIA = { schoolLimit: 0 };
 function qualified(costs: QtpStudent, rules: typeof FEDERAL) {
@@ -84,8 +88,10 @@ function share(
   const before = atLeast(0, qualified(costs, rules) - costs.taxFreeAssistance);
   const adjusted = atLeast(0, before - credit);
   const excess = atLeast(0, gross - adjusted);
-  // §530(d)(4)(B)(iii),(v) via §529(c)(6). Count only the excess caused by the
-  // credit and the part actually withdrawn on account of tax-free assistance.
+  /*
+   * §530(d)(4)(B)(iii),(v) via §529(c)(6). Count only the excess caused by the
+   * credit and the part actually withdrawn on account of tax-free assistance.
+   */
   const ordinary = atLeast(0, gross - before - (costs.scholarshipWithdrawal ?? 0));
   return {
     income: (earnings * excess) / gross,
@@ -126,9 +132,11 @@ function printedTin(paper: Form1099QFactValue) {
   return tin === "000000000" ? undefined : tin;
 }
 
-/* The recipient can be the filer, a spouse, or someone on a different return.
+/*
+ * The recipient can be the filer, a spouse, or someone on a different return.
  * Box 6 identifies a nonbeneficiary. A payment to the school goes to the student
- * (2025 Form 1099-Q instructions, Recipient's Name and TIN). */
+ * (2025 Form 1099-Q instructions, Recipient's Name and TIN).
+ */
 function recipientConflict(inputs: ResolverInputs, entry: Entry, studentSsn?: string) {
   const { paper, recipient } = entry;
   if (recipient === "spouse" && filingStatusOf(inputs) !== "married_filing_jointly") return true;
@@ -155,8 +163,10 @@ function forStudent(
   seen: Set<string>,
 ) {
   const student = key.slice(qtpStudentPrefix.length);
-  // A printed beneficiary TIN can link an existing student even if the
-  // answers use a different name. Do not assign a parent's TIN to a child.
+  /*
+   * A printed beneficiary TIN can link an existing student even if the
+   * answers use a different name. Do not assign a parent's TIN to a child.
+   */
   const tins = new Set(
     entries.flatMap(({ paper }) => {
       const tin = printedTin(paper);
@@ -166,7 +176,9 @@ function forStudent(
   const [tin] = tins;
   const matches =
     figured?.students.filter(
-      (s) => s.factKey === makeEducationCreditStudentFactKey(student) || (tin && s.ssn === tin),
+      (candidate) =>
+        candidate.factKey === makeEducationCreditStudentFactKey(student) ||
+        (tin && candidate.ssn === tin),
     ) ?? [];
   const [part] = matches;
   const identity = part?.ssn ?? tin;
@@ -207,7 +219,7 @@ function forStudent(
       key,
       "Check Form 1098-E. Do not deduct interest paid with tax-free plan earnings.",
     );
-  const gross = sum(...entries.map((e) => e.paper.box1));
+  const gross = sum(...entries.map((entry) => entry.paper.box1));
   if (
     (costs.taxFreeAssistance && costs.scholarshipWithdrawal === undefined) ||
     (costs.scholarshipWithdrawal ?? 0) > Math.min(costs.taxFreeAssistance, gross)
@@ -219,7 +231,7 @@ function forStudent(
     part?.line31 &&
     figured &&
     figured.line10 > LLC_EXPENSE_LIMIT &&
-    figured.students.filter((s) => s.line31).length > 1
+    figured.students.filter((candidate) => candidate.line31).length > 1
   )
     return stop(
       result,
@@ -239,9 +251,9 @@ function forStudent(
   result.creditUsed ||= used > 0;
   const credit = used + costs.otherCreditExpenses;
   for (const recipient of ["taxpayer", "spouse", "other"] as const) {
-    const own = entries.filter((e) => e.recipient === recipient);
+    const own = entries.filter((entry) => entry.recipient === recipient);
     if (!own.length) continue;
-    const earnings = sum(...own.map((e) => e.paper.box2));
+    const earnings = sum(...own.map((entry) => entry.paper.box2));
     const federal = share(earnings, gross, costs, credit, FEDERAL);
     const california = share(earnings, gross, costs, credit, CALIFORNIA);
     if (recipient === "other") {
@@ -262,10 +274,14 @@ function forStudent(
   }
 }
 
-/* Only live documents participate. A changed reference cannot spend an earlier
- * answer, and the same reference can never consume two students' expenses. */
+/*
+ * Only live documents participate. A changed reference cannot spend an earlier
+ * answer, and the same reference can never consume two students' expenses.
+ */
 export function educationPlans(inputs: ResolverInputs): QtpWorksheet | undefined {
-  const documents = inputs.facts.filter((f) => isForm1099QFactKey(f.key) && f.value !== null);
+  const documents = inputs.facts.filter(
+    (fact) => isForm1099QFactKey(fact.key) && fact.value !== null,
+  );
   if (!documents.length) return undefined;
   const result: QtpWorksheet = {
     federal: shares(),
@@ -274,10 +290,10 @@ export function educationPlans(inputs: ResolverInputs): QtpWorksheet | undefined
     pending: [],
     creditUsed: false,
   };
-  const answers = inputs.facts.flatMap((f) => {
-    if (!f.key.startsWith(qtpStudentPrefix)) return [];
-    const parsed = savedQtpStudent.safeParse(f.value);
-    return parsed.success ? [{ key: f.key, costs: parsed.data }] : [];
+  const answers = inputs.facts.flatMap((fact) => {
+    if (!fact.key.startsWith(qtpStudentPrefix)) return [];
+    const parsed = savedQtpStudent.safeParse(fact.value);
+    return parsed.success ? [{ key: fact.key, costs: parsed.data }] : [];
   });
   const byStudent = new Map<string, Entry[]>();
   for (const doc of documents) {
@@ -293,10 +309,10 @@ export function educationPlans(inputs: ResolverInputs): QtpWorksheet | undefined
       stop(result, ask, problem);
       continue;
     }
-    const links = answers.flatMap((a) =>
-      a.costs.forms
+    const links = answers.flatMap((answer) =>
+      answer.costs.forms
         .filter((form) => form.key === doc.key && form.record === paper.record)
-        .map((form) => ({ key: a.key, recipient: form.recipient })),
+        .map((form) => ({ key: answer.key, recipient: form.recipient })),
     );
     if (links.length !== 1) {
       stop(result, ask, "Confirm this Form 1099-Q's student, recipient and 2025 expenses once.");

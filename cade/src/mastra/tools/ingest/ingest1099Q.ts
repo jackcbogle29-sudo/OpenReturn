@@ -68,7 +68,7 @@ export const recordQtpExpenses = createTool({
     const { scope, filingId, userId, taxYear } = await requireUserContext(context);
     const { year, sourceNote, studentSlug, forms, ...expenses } = input;
     if (year !== taxYear) throw new Error("Use the filing for this student's year.");
-    const keys = forms.map((f) => f.key);
+    const keys = forms.map((form) => form.key);
     if (!keys.every(isForm1099QFactKey) || new Set(keys).size !== keys.length)
       throw new Error("List each 1099-Q once, using its recorded fact key.");
     const rows = await listFactsByKeys(scope, year, keys);

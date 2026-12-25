@@ -472,8 +472,10 @@ describe("a second form with the first one's key", () => {
       const recorded = await factsOf(alone);
       const original = await factsOf(first);
       if (tool === "ingest-1099-q") {
-        // Each filing has its own reference for the student's expense answers.
-        // All printed fields must still match across the two filings.
+        /*
+         * Each filing has its own reference for the student's expense answers.
+         * All printed fields must still match across the two filings.
+         */
         const [key] = Object.keys(original);
         const { record } = saved1099Q.parse(recorded[key]);
         expect(record).not.toBe(saved1099Q.parse(original[key]).record);
