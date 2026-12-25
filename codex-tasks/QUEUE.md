@@ -4,22 +4,24 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 ## What to do each time
 
-1. `git fetch origin codex-queue` and read this file from it.
-2. If a job of this queue is already being worked on, in this chat or by another run, do nothing. See "One at a time".
-3. Take the first open **review note**. If there is none, take the first open **job**. Read its file in full, and only that file.
-4. Finish it: code, tests, pull request on this fork, not a draft, with the marker line.
+1. `git fetch origin` and read this file from `origin/codex-queue`.
+2. Count what is taken (see "Taking work"). If three are taken by others, do nothing.
+3. Take the first open **review note**. If there is none, take the first open **job** that isn't taken and doesn't wait for another. Read its file in full.
+4. Finish it: code, tests, a pull request on this fork that is not a draft, with the marker line.
 5. Go back to 1. Don't ask whether to go on.
 6. When nothing is open, stop and say so in one line. A later check starts at 1 again.
 
-If you run low on your usage limit, finish the job in hand and don't start another. Two finished jobs are worth more than ten started ones.
+**At most three at once, each finished before its slot takes a new one.** If you run low on your usage limit, finish the work in hand and start nothing new. Two finished jobs are worth more than ten started ones.
 
 ## Review notes, in this order
 
-| Note | Pull request | Marker line that closes it |
-| --- | --- | --- |
-| [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | `Review answered: pr-3 round 1` |
-| [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | `Review answered: pr-6 round 1` |
-| [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | `Review answered: pr-7 round 1` |
+| Note | Pull request | Owns | Marker line that closes it |
+| --- | --- | --- | --- |
+| [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | `federal/8863`, the Form 1098-T skill | `Review answered: pr-3 round 1` |
+| [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | `federal/2441` | `Review answered: pr-6 round 1` |
+| [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | `federal/1040/communityProperty.ts`, `federal/8958` | `Review answered: pr-7 round 1` |
+
+The three are on separate branches and can run together.
 
 ## Jobs, in this order
 
@@ -38,11 +40,17 @@ The state lives in the pull requests on this fork. Nobody ticks anything here.
 - **Waiting for a person:** if a choice is not yours to make, write the question and the options at the top of the description, add the line `Waiting for an answer: yes` beside the marker line, and go on to the next job. It counts as done until a review note answers it.
 - If the work of a note turns out to be done already, check it against the note, add the marker line, and go on.
 
-## One at a time
+## Taking work
 
-- Before you write code for a new job, push its branch with a first commit and open its pull request as a **draft** with the marker line. That shows other runs that the job is taken.
-- A run that finds a draft with a marker line and no `Waiting for an answer: yes`: if the branch or the pull request changed in the last 90 minutes, another run may be on it, so do nothing. If it is older and this chat is not working on it, that run died: continue that job from its branch before any other. Never start it over.
-- While you work on a job, push at least once an hour.
+Several agents may work from this queue at the same time. The first push wins.
+
+- **A new job** is taken by its branch, `codex-job-<number>`. Before you write code, commit something on it, push it, and open its pull request as a draft with the marker line.
+- **A review note** is taken by an empty commit on the pull request's own branch, "Take review pr-<number> round <round>", pushed before you write code.
+- **If the push is refused, or the branch is already there, someone else has it.** Never force it. Fetch again and take the next one.
+- **It stays yours while you push.** Push at least once an hour. Work that is not done and has had no push for three hours is free again: take it over with a commit that says so, and go on from what is there. Never start it over.
+- **Each agent has its own worktree and its own install.** A linked `node_modules` runs the tests on another agent's code.
+- **Stay in the files that the job owns.** Its file lists them. If you need a file that another open job owns, make the smallest change there and name it in the pull request.
+- Generated files (`docs/coverage.md`, `docs/form-graph.md`, `desktop/src/data/form-graph.json`, `docs/rule-decisions.md` and the like) may differ between jobs. Make them again on your own branch and expect to make them again later.
 
 ## Rules for every job
 

@@ -1,6 +1,8 @@
 # Job 03: California tax on other states' bond interest
 
-**Marker line:** `Queue job: 03`
+**Marker line:** `Queue job: 03`. **Branch:** `codex-job-03`. **Waits for:** nothing.
+
+**Owns:** `engine/src/state/ca/schedule-ca` and `schedule-ca-540nr`; Cade's `ingestShared.ts` and `ingest1099Forms.ts`; in the brokerage skill, only the text on tax-exempt interest.
 
 ## Goal
 
@@ -20,7 +22,7 @@ California taxes interest from other states' bonds, and tax-exempt dividends fro
 
 ## Start and limits
 
-Start your branch from `ca-other-states-municipal-interest`, bring in the maintainer's current `main`, and use that merge, before your own changes, as `codex-base-03`. The author's branch itself stays as it is.
+Start `codex-job-03` from `ca-other-states-municipal-interest`, bring in the maintainer's current `main`, and use that merge, before your own changes, as `codex-base-03`. The author's branch itself stays as it is.
 
 Exception to "hands off": the branch already changes `engine/src/index.ts`, `state/ca/3526/income.ts` and `state/ca/540-2ez/qualification.ts`, which pull request #4 changes too. Keep what is there. Change them further only where the job fails without it, and name each such change in the pull request.
 
