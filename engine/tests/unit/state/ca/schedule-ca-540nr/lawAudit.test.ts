@@ -87,7 +87,12 @@ describe("schedule-ca-540nr-F2: line 8g (Alaska Permanent Fund dividends)", () =
 describe("line 8k: purchase plan income on no W-2 (Form 3922)", () => {
   it("column A copies Schedule 1 line 8k, and column E is asked", () => {
     const plan = leilwin.facts.filter((fact) => /espp|trades/.test(fact.key));
-    const { pending, value } = run([...malenarin.facts, ...plan]);
+    // The answer about wages belongs to the W-2 that reported the discount.
+    const withoutWages = run([...malenarin.facts, ...plan]);
+    expect(withoutWages.pending()).toContain("espp.income_in_w2.brightwater-instruments");
+    expect(withoutWages.value(nr("1.line.b8k_federal"))).toBeUndefined();
+    const wages = leilwin.facts.find((fact) => fact.category === "wages")!;
+    const { pending, value } = run([...malenarin.facts, ...plan, wages]);
     expect(value(nr("1.line.b8k_federal"))).toBe(2250);
     expect(pending()).toContain(caCaliforniaAmountKey("b8k"));
   });

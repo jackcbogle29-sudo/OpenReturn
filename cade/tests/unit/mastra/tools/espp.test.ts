@@ -203,7 +203,7 @@ describe("record-espp-sales", () => {
     const W2_KEY = makeEsppIncomeInW2FactKey("brightwater-instruments-inc");
     const other = makeTradeFactKey("harborline", "s-2");
     const inW2 = (value: number) => store.push({ key: W2_KEY, category: "other", value });
-    const w2Answer = () => store.findLast((row) => row.key === W2_KEY)!.value;
+    const w2Answer = () => store.filter((row) => row.key === W2_KEY).at(-1)!.value;
     const record = (change = {}) =>
       run<{ askAgain?: string[] }>(recordEsppSales, { ...answer, ...change });
     for (const key of [TRADE, other]) {
