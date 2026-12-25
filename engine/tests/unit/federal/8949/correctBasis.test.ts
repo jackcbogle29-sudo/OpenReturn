@@ -227,7 +227,7 @@ describe("partitionTrades with a stated correct basis", () => {
     expect(boxed({ correct: 1100, otherShares: 0 }).row.trade.washSaleLoss).toBeUndefined();
   });
 
-  it("some shares replaced in one of several sales or purchases, or an unknown count sold: a gap", () => {
+  it("some shares replaced in one of several sales or purchases: a gap", () => {
     const gap = (opts: Parameters<typeof boxed>[0]) =>
       boxed({ correct: 1100, ...opts }).row.adjustment?.amountGap;
     /* Lots bought on several days can lose different amounts a share. */
@@ -239,7 +239,12 @@ describe("partitionTrades with a stated correct basis", () => {
     expect(gap({ otherShares: 9, more: [{ ...other, dateSold: "09/30/25" }] })).toBeDefined();
     expect(gap({ otherShares: 9, more: [{ ...other, dateSold: "10/01/25" }] })).toBeUndefined();
     expect(gap({ otherShares: 9, more: [{}] })).toBeDefined();
-    expect(gap({ otherShares: 10, trade: { quantity: undefined } })).toBeDefined();
+    /* The count can be asked. Only the wash calculation waits on it. */
+    const pending = boxed({ correct: 1100, otherShares: 10, trade: { quantity: undefined } });
+    expect(pending.row.waitsForAnswer).toBe(true);
+    expect(pending.row.adjustment?.amountGap).toBeUndefined();
+    expect(pending.result.missingQuantityKeys).toEqual([`${KEY}.quantity`]);
+    expect(pending.asked).toEqual([]);
     const printed = { quantity: undefined, description: "10 sh EXAMPLE INC" };
     expect(gap({ otherShares: 10, trade: printed })).toBeUndefined();
   });

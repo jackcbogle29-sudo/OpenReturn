@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { bindEsppIncome } from "../../../src/espp/w2Answer.js";
 import {
   correctBasisKeyOf,
   makeEsppIncomeInW2FactKey,
@@ -42,9 +43,14 @@ function evaluate(changes: Record<string, unknown> = {}) {
       const category = sale ? "investment_income" : added;
       return { ...base.facts[0]!, id: `f-${key}`, category, key, value };
     });
+  /* The W-2 answer in these cases is for the documents as changed above. */
+  const facts = [...kept, ...added];
+  const answer = typeof changes[IN_W2] === "number" ? changes[IN_W2] : 5800;
   const scenario = evaluateScenario({
     filing: { id: "espp-return-test", taxYear: base.taxYear },
-    facts: [...kept, ...added],
+    facts: facts.map((fact) =>
+      fact.key === IN_W2 ? { ...fact, value: bindEsppIncome(facts, IN_W2, answer) } : fact,
+    ),
     decisions: base.decisions,
     authEmail: null,
   });
@@ -144,6 +150,31 @@ describe("Form 8949", () => {
     expect(run.line(`${ROW}adjustment_amount`)).toBe(-4900);
     expect(run.line(`${ROW}gain_loss`)).toBe(-300);
     expect(run.line(AGI)).toBe(Number(evaluate().line(AGI)) + 900);
+  });
+
+  it("does not total just the long sale while the short sale's wash answer is missing", () => {
+    const key = makeOtherSharesFactKey(MARCH);
+    const waits = evaluate({ [key]: undefined });
+    expect(waits.pending).toEqual([key]);
+    expect(waits.line(`${ROW}gain_loss`)).toBeUndefined();
+    expect(waits.line("schedule-d.1.line.16_combined_gain_loss")).toBeUndefined();
+    expect(waits.line("form-1040.line.7a")).toBeUndefined();
+    expect(waits.line(AGI)).toBeUndefined();
+  });
+
+  it("waits for a missing share count instead of calling a partial wash sale unsupported", () => {
+    const inputs = {
+      [MARCH]: { ...sale(MARCH), quantity: undefined },
+      [makeOtherSharesFactKey(MARCH)]: 150,
+    };
+    const quantity = `${MARCH}.quantity`;
+    const waits = evaluate(inputs);
+    expect(waits.pending).toEqual([quantity]);
+    expect(waits.line(`${ROW}gain_loss`)).toBeUndefined();
+    expect(waits.line(AGI)).toBeUndefined();
+    const complete = evaluate({ ...inputs, [quantity]: 200 });
+    expect(complete.pending).toEqual([]);
+    expect(complete.line(`${ROW}gain_loss`)).toBe(-300);
   });
 
   it("a wash sale the engine cannot figure is a gap on the row and in the capital gain", () => {

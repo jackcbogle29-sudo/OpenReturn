@@ -85,8 +85,10 @@ export const makeEsppSalesFactKey = (purchaseKey: string): string =>
 export const makeEsppIncomeInW2FactKey = (employerSlug: string): string =>
   `${INCOME_IN_W2_KEY_START}${employerSlug}`;
 
+export const isEsppIncomeInW2Key = (key: string): boolean => key.startsWith(INCOME_IN_W2_KEY_START);
+
 export const isEsppAnswerKey = (key: string): boolean =>
-  key.startsWith(SALES_KEY_START) || key.startsWith(INCOME_IN_W2_KEY_START);
+  key.startsWith(SALES_KEY_START) || isEsppIncomeInW2Key(key);
 
 const isAbove0 = (value: unknown): boolean => typeof value === "number" && value > 0;
 

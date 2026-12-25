@@ -35,6 +35,8 @@ export interface PartitionedTrades {
   missingBasisKeys: string[];
   /* The answer each sale with a corrected basis waits for (correctBasis.ts, washSale.ts). */
   missingCorrectionKeys: string[];
+  /* The subset of unanswered corrections and counts holding Schedule D for Form 3922. */
+  pendingPlanKeys: string[];
   /* The stated correct bases that no sale can read, asked again on Form 1040: the sale may be on no form. */
   unreadCorrectBasisKeys: string[];
 }
@@ -178,6 +180,7 @@ export function partitionTrades(
     missingTermKeys: [],
     missingBasisKeys: [],
     missingCorrectionKeys: [],
+    pendingPlanKeys: [],
     unreadCorrectBasisKeys: [...stated.unreadCorrectBases],
   };
   for (const [key, trade] of stated.sales) addTrade(out, key, trade, stated, decisionByKey);
@@ -218,6 +221,10 @@ function corrected(
   if (otherShares === undefined || otherShares < onForms) {
     return { trade: sale, waitsFor: otherSharesKey };
   }
+  /* A partial loss needs the share count already asked for in column (a). */
+  if (otherShares > 0 && trade.quantity === undefined && needsCount(trade, box)) {
+    return { trade: sale, waitsFor: `${key}.quantity` };
+  }
   const otherSales = [...stated.sales].filter(([each]) => each !== key).map(([, each]) => each);
   return { trade: withWashSale(sale, otherShares, otherSales) };
 }
@@ -248,7 +255,10 @@ function addTrade(
     box,
     stated,
   );
-  if (waitsFor !== undefined) out.missingCorrectionKeys.push(waitsFor);
+  if (waitsFor !== undefined) {
+    if (waitsFor !== `${key}.quantity`) out.missingCorrectionKeys.push(waitsFor);
+    if (stated.plan.correctBases.has(key)) out.pendingPlanKeys.push(waitsFor);
+  }
   (longTerm ? out.long : out.short).push(trade);
   const blankColumn = trade.basisColumnBlank === true ? 0 : undefined;
   const basis = trade.costBasis ?? stated.numbers.get(`${key}.reported_basis`) ?? blankColumn;

@@ -5,7 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import { resolveEspp } from "../../../src/espp/resolve.js";
+import { bindEsppIncome } from "../../../src/espp/w2Answer.js";
 import {
+  isEsppIncomeInW2Key,
   makeEsppIncomeInW2FactKey,
   makeEsppPurchaseFactKey,
   makeEsppSalesFactKey,
@@ -85,6 +87,17 @@ const sold = (id: string, shares: number, splitRatio?: number) => ({
   sales: [{ tradeKey: tradeKey(id), shares, ...(splitRatio !== undefined && { splitRatio }) }],
 });
 
+/* These cases give their W-2 answer after the purchases and sales are on file. */
+function withAnswersOnFile(facts: Fact[]) {
+  return resolveEspp(
+    facts.map((fact) =>
+      isEsppIncomeInW2Key(fact.key) && typeof fact.value === "number"
+        ? { ...fact, value: bindEsppIncome(facts, fact.key, fact.value) }
+        : fact,
+    ),
+  );
+}
+
 /* The June purchase and its sale, with one thing changed. */
 function june(
   changes: {
@@ -94,7 +107,7 @@ function june(
     more?: Fact[];
   } = {},
 ) {
-  return resolveEspp([
+  return withAnswersOnFile([
     purchase(JUNE_KEY, { ...JUNE, ...changes.form }),
     trade({ ...septemberSale, ...changes.sale }),
     answer(JUNE_KEY, changes.answer ?? sold("september", 300)),
@@ -129,6 +142,19 @@ describe("the correct basis (espp-4)", () => {
     expect(basisOf(june({ sale: { costBasis: 13470 } }))).toBe(13470);
   });
 
+  it("does not add a small discount again when the corrected basis is within rounding tolerance", () => {
+    /* $25 of income on 3,000 shares is smaller than $1 plus a cent a share. */
+    for (const costBasis of [112200, 112225]) {
+      const result = june({
+        form: { box6: 3000 },
+        sale: { quantity: 3000, costBasis, proceeds: 112225 },
+        answer: sold("september", 3000),
+      });
+      expect(result.unreportedIncome).toBe(25);
+      expect(basisOf(result)).toBe(112225);
+    }
+  });
+
   it("any other box 1e needs a stated basis; the income is known", () => {
     const result = june({ sale: { costBasis: 9000 } });
     expect(result.correctBases.has(tradeKey("september"))).toBe(true);
@@ -145,6 +171,24 @@ describe("the correct basis (espp-4)", () => {
     expect(basisOf(split)).toBe(13470);
   });
 
+  it("a purchase split across two sales counts only the shares sold, once each", () => {
+    const other = { ...marchSale, tradeId: "april", dateSold: "04/18/25" };
+    const result = withAnswersOnFile([
+      purchase(DECEMBER_KEY, { ...DECEMBER, box6: 220 }),
+      trade({ ...marchSale, quantity: 50, proceeds: 3700, costBasis: 2550 }),
+      trade({ ...other, quantity: 150, proceeds: 11100, costBasis: 7650 }),
+      answer(DECEMBER_KEY, {
+        sales: [
+          { tradeKey: tradeKey("march"), shares: 50 },
+          { tradeKey: tradeKey("april"), shares: 150 },
+        ],
+      }),
+      inW2(0),
+    ]);
+    expect(result.unreportedIncome).toBe(5800);
+    expect([basisOf(result, "march"), basisOf(result, "april")]).toEqual([4000, 12000]);
+  });
+
   it("two purchases in one VARIOUS row: each lot by its own form, the proceeds by shares", () => {
     const row: TradeFactValue = {
       ...septemberSale,
@@ -153,7 +197,7 @@ describe("the correct basis (espp-4)", () => {
       proceeds: 35500,
       costBasis: 21420,
     };
-    const result = resolveEspp([
+    const result = withAnswersOnFile([
       purchase(JUNE_KEY, JUNE),
       purchase(DECEMBER_KEY, DECEMBER),
       trade(row),
@@ -167,9 +211,20 @@ describe("the correct basis (espp-4)", () => {
   });
 });
 
+it("asks again for an old number that says nothing about which sales its W-2 covered", () => {
+  const result = resolveEspp([
+    purchase(JUNE_KEY, JUNE),
+    trade(septemberSale),
+    answer(JUNE_KEY, sold("september", 300)),
+    inW2(0),
+  ]);
+  expect(result.missing).toEqual([IN_W2]);
+  expect(result.incomeWaits).toBe(true);
+});
+
 describe("income in no W-2 (espp-2, espp-5)", () => {
   const both = (...more: Fact[]) =>
-    resolveEspp([
+    withAnswersOnFile([
       purchase(JUNE_KEY, JUNE),
       purchase(DECEMBER_KEY, DECEMBER),
       trade(septemberSale),
@@ -202,7 +257,7 @@ describe("income in no W-2 (espp-2, espp-5)", () => {
     /* The basis does not wait for the W-2. */
     expect(more.correctBases.get(tradeKey("september"))).toBe(13470);
 
-    const unsold = resolveEspp([purchase(JUNE_KEY, JUNE), answer(JUNE_KEY, {}), inW2(500)]);
+    const unsold = withAnswersOnFile([purchase(JUNE_KEY, JUNE), answer(JUNE_KEY, {}), inW2(500)]);
     expect(unsold.missing).toEqual([IN_W2]);
     expect(unsold.incomeGap).toContain("the recorded sales make $0");
   });
@@ -237,8 +292,8 @@ describe("income in no W-2 (espp-2, espp-5)", () => {
       inW2(0),
     ];
     const otherW2 = makeEsppIncomeInW2FactKey("tidewater");
-    expect(resolveEspp(facts).missing).toEqual([otherW2]);
-    expect(resolveEspp([...facts, inW2(5800, otherW2)]).unreportedIncome).toBe(2250);
+    expect(withAnswersOnFile(facts).missing).toEqual([otherW2]);
+    expect(withAnswersOnFile([...facts, inW2(5800, otherW2)]).unreportedIncome).toBe(2250);
   });
 
   it("no income (a sale below cost): the W-2 is not asked", () => {
@@ -321,7 +376,7 @@ describe("an answer that does not fit the documents is asked again", () => {
 
   it("but not for a sale saved in two spellings of its account: it is one sale", () => {
     const keys = ["harbor.line", "harbor-line"].map((slug) => makeTradeFactKey(slug, "september"));
-    const { missing } = resolveEspp([
+    const { missing } = withAnswersOnFile([
       purchase(JUNE_KEY, JUNE),
       ...keys.map((key) => ({ ...trade(septemberSale), key })),
       answer(JUNE_KEY, { sales: [{ tradeKey: keys[1]!, shares: 300 }] }),
@@ -342,7 +397,7 @@ describe("shares of other forms bought within 30 days of a sale", () => {
       dateSold,
       costBasis: 0,
     });
-    const { sharesBoughtNear, missing } = resolveEspp([
+    const { sharesBoughtNear, missing } = withAnswersOnFile([
       purchase(DECEMBER_KEY, DECEMBER),
       trade(early),
       trade(vested("before", "01/03/25")),

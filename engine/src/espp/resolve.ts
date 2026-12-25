@@ -31,6 +31,7 @@ import {
   type SaleOnFile,
   type ValueOf,
 } from "./salesOnFile.js";
+import { currentEsppIncome } from "./w2Answer.js";
 
 export interface EsppResult {
   /*
@@ -166,9 +167,15 @@ function figuresOf(links: readonly Link[]): SaleFigures {
   const paid = sum(...links.map(paidFor));
   const tolerance = toleranceFor(sum(...links.map((link) => link.shares)));
   const correctBasis = (() => {
-    if (sale.basis === undefined) return sum(paid, total);
-    if (near(sale.basis, paid, tolerance)) return sum(sale.basis, total);
-    return near(sale.basis, sum(paid, total), tolerance) ? sale.basis : undefined;
+    const adjusted = sum(paid, total);
+    if (sale.basis === undefined) return adjusted;
+    /* With a small discount both figures can be within tolerance. Use the closer one. */
+    if (
+      near(sale.basis, adjusted, tolerance) &&
+      Math.abs(sale.basis - adjusted) < Math.abs(sale.basis - paid)
+    )
+      return sale.basis;
+    return near(sale.basis, paid, tolerance) ? sum(sale.basis, total) : undefined;
   })();
   return { key: sale.key, correctBasis, income };
 }
@@ -216,6 +223,7 @@ function boughtNear(sale: SaleOnFile, purchase: EsppPurchase, links: readonly Li
  * of a sale), and only a corrected W-2 lowers line 1a.
  */
 function incomeOutsideW2s(
+  facts: readonly FactRow[],
   purchases: readonly EsppPurchase[],
   sales: readonly SaleFigures[],
   valueOf: ValueOf,
@@ -229,8 +237,7 @@ function incomeOutsideW2s(
     const total = sum(...own.map((lot) => lot.amount));
     const tolerance = toleranceFor(sum(...own.map((lot) => lot.shares)));
     const key = makeEsppIncomeInW2FactKey(slug);
-    const value = valueOf(key);
-    const inW2 = typeof value === "number" && value >= 0 ? value : undefined;
+    const inW2 = currentEsppIncome(facts, key, valueOf(key));
     if (inW2 === undefined) {
       if (total > 0) missing.push(key);
     } else if (inW2 > total + Math.max(tolerance, total * W2_EXCESS_TOLERANCE)) {
@@ -275,7 +282,7 @@ export function resolveEspp(facts: readonly FactRow[]): EsppResult {
   if (incomeGap !== undefined || waitsForRate) {
     return { ...none, ...bases, incomeGap, incomeWaits: waitsForRate, missing: [] };
   }
-  const outside = incomeOutsideW2s(purchases, sales, valueOf);
+  const outside = incomeOutsideW2s(facts, purchases, sales, valueOf);
   const incomeWaits = outside.incomeGap === undefined && outside.missing.length > 0;
   return { ...bases, ...outside, incomeWaits };
 }

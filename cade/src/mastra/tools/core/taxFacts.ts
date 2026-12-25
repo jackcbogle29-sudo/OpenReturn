@@ -1,8 +1,14 @@
 import { createTool } from "@mastra/core/tools";
-import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey } from "@openreturn/engine/facts";
+import { bindEsppIncome, ssnOf } from "@openreturn/engine";
+import { isAttachmentFactKey, isEsppIncomeInW2Key } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
+import {
+  listFacts,
+  listOpenQuestions,
+  newestFacts,
+  recordFacts,
+  resolveQuestion,
+} from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "./userContext";
 
@@ -105,6 +111,16 @@ export const recordTaxFacts = createTool({
       value: fact.value,
       sourceNote: fact.sourceNote,
     }));
+    const answers = rows.filter(({ key, value }) => isEsppIncomeInW2Key(key) && value !== null);
+    if (answers.length) {
+      const current = newestFacts(await listFacts(scope, { taxYear: year, limit: null }));
+      for (const answer of answers) {
+        if (typeof answer.value !== "number" || answer.value < 0) {
+          throw new Error("Give the amount included in W-2 box 1 as a number, 0 for none.");
+        }
+        answer.value = bindEsppIncome(current, answer.key, answer.value);
+      }
+    }
     await recordFacts(scope, rows);
     return { recorded: rows.map(({ key, id }) => ({ key, id })) };
   },

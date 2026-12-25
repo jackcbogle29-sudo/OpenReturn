@@ -5,6 +5,7 @@
  * and its income is in W-2 box 1. Every document fact has its PDF in docs/.
  */
 
+import { bindEsppIncome } from "../../../../src/espp/w2Answer.js";
 import {
   ESPP_SALES_CATEGORY,
   makeEsppIncomeInW2FactKey,
@@ -162,7 +163,7 @@ const salesFact = (purchase: keyof typeof purchases, value: EsppSalesFactValue, 
 const tradeFact = (sale: TradeFactValue) =>
   fact("investment_income", tradeKey(sale), sale, "Form 1099-B (docs/05-harborline-1099-b.pdf).");
 
-export const leilwinFacts: TaxFactRow[] = [
+const documentsAndSales: TaxFactRow[] = [
   idFact("name.first", HOME.firstName),
   idFact("name.last", HOME.lastName),
   idFact("ssn", HOME.ssn),
@@ -195,10 +196,15 @@ export const leilwinFacts: TaxFactRow[] = [
     { sales: [], otherDisposition: false },
     "Verbal: still owns all 150 shares.",
   ),
+];
+
+const incomeKey = makeEsppIncomeInW2FactKey(EMPLOYER);
+export const leilwinFacts: TaxFactRow[] = [
+  ...documentsAndSales,
   fact(
     "other",
-    makeEsppIncomeInW2FactKey(EMPLOYER),
-    5800,
+    incomeKey,
+    bindEsppIncome(documentsAndSales, incomeKey, 5800),
     "Form W-2 box 14, ESPP DISQ; payroll confirmed it is income from the March sale and is in box 1.",
   ),
   fact(
