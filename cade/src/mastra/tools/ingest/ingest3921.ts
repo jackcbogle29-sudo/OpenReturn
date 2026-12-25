@@ -1,9 +1,14 @@
 import { createTool } from "@mastra/core/tools";
-import { makeIsoExerciseFactKey, type IsoExerciseFactValue } from "@openreturn/engine/facts";
+import {
+  isIsoExerciseFactKey,
+  makeIsoExerciseFactKey,
+  type IsoExerciseFactValue,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 /* "06/16/2025" as it goes in the fact key: "2025-06-16". Another shape is kept as a slug. */
 export function keyDateOf(formDate: string): string {
@@ -33,9 +38,10 @@ export const ingest3921 = createTool({
     box3: z.number().describe("Exercise price per share"),
     box4: z.number().describe("Fair market value per share on exercise date"),
     box5: z.number().describe("No. of shares transferred"),
+    ...correctsField,
     sourceNote: z.string().default("Form 3921 ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -54,9 +60,15 @@ export const ingest3921 = createTool({
       box4: input.box4,
       box5: input.box5,
     };
+    /* No idFor: the engine reads this key with a dot in the slug too. */
     const slug = input.employerSlug || slugify(input.employer.name) || "employer";
-    const factKey = makeIsoExerciseFactKey(slug, keyDateOf(input.box2));
-    await recordIngestFact(ctx, "other", factKey, value);
-    return { factKey };
+    const keyOf = (id: string) => makeIsoExerciseFactKey(id, keyDateOf(input.box2));
+    const { factKey, note } = await recordDocument(ctx, input, {
+      name: `Form 3921 from ${input.employer.name}`,
+      facts: [{ category: "other", key: keyOf(slug), value }],
+      keyOf,
+      isForm: isIsoExerciseFactKey,
+    });
+    return { factKey, note };
   },
 });

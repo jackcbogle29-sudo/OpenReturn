@@ -8,17 +8,19 @@ import {
   type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFacts, listFactsByKeys, recordFacts, type TaxFact } from "../../db/taxFacts";
+import { inTurn } from "../../db/inTurn";
+import { listFacts, listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import type { IngestCtx } from "../ingest/ingestShared";
+import { recordIngestFact, type FactInput, type IngestCtx } from "../ingest/ingestShared";
+import { idIn, recordDocument, type FormInput } from "../ingest/recordDocument";
 
 /*
  * A child's Form 1099-INT or 1099-DIV (Form 8814, FTB 3803). The engine reads
  * one fact per child that holds the sum of the child's forms and the parents'
  * answers. Each form is also kept as printed, under a key the engine does not
  * read, and the child's fact is added up again from those forms. So a second
- * form adds to the first, and the same form read twice replaces itself.
+ * form adds to the first, and the same form read twice counts once.
  */
 
 export type ChildForm = "1099-INT" | "1099-DIV";
@@ -175,35 +177,61 @@ async function requireDependent(ctx: IngestCtx, dependentSlug: string): Promise<
   );
 }
 
-const factRow = (ctx: IngestCtx, key: string, value: unknown): TaxFact => ({
-  id: crypto.randomUUID(),
-  userId: ctx.userId,
-  filingId: ctx.filingId,
-  taxYear: ctx.year,
-  category: CATEGORY,
-  key,
-  value,
-  sourceNote: ctx.sourceNote,
-});
+/* The child's fact added up again, with this form in place of what its key held. */
+async function childIncomeFact(
+  ctx: IngestCtx,
+  dependentSlug: string,
+  form: ChildForm,
+  { key, value }: FactInput,
+): Promise<FactInput> {
+  const { rows, previous } = await childRows(ctx, dependentSlug);
+  const forms = rows
+    .filter((row) => row.key !== key)
+    .flatMap((row) => {
+      const each = childFormOf(dependentSlug, row.key);
+      return each ? [{ form: each, value: row.value as ChildFormValue["value"] }] : [];
+    });
+  return {
+    category: CATEGORY,
+    key: makeChildInvestmentIncomeFactKey(dependentSlug),
+    value: childIncomeOf(previous, [...forms, { form, value: value as ChildFormValue["value"] }]),
+  };
+}
 
 /* Records the form as printed and the child's fact added up again, in one transaction. */
 export async function recordChildForm(
   ctx: IngestCtx,
-  input: { dependentSlug: string; payerSlug: string } & ChildFormValue,
-): Promise<{ factKey: string; boxesNotOnChildFact: string[] }> {
-  await requireDependent(ctx, input.dependentSlug);
-  const { rows, previous } = await childRows(ctx, input.dependentSlug);
-  const formKey = childFormFactKey(input.dependentSlug, input.form, input.payerSlug);
-  const forms = rows
-    .filter((row) => row.key !== formKey)
-    .flatMap((row) => {
-      const form = childFormOf(input.dependentSlug, row.key);
-      return form ? [{ form, value: row.value as ChildFormValue["value"] }] : [];
-    });
-  const factKey = makeChildInvestmentIncomeFactKey(input.dependentSlug);
-  const income = childIncomeOf(previous, [...forms, { form: input.form, value: input.value }]);
-  await recordFacts(ctx.scope, [factRow(ctx, formKey, input.value), factRow(ctx, factKey, income)]);
-  return { factKey, boxesNotOnChildFact: boxesNotOnChildFact(input.form, input.value) };
+  input: FormInput,
+  {
+    dependentSlug,
+    payerSlug,
+    form,
+    value,
+  }: ChildFormValue & {
+    dependentSlug: string;
+    payerSlug: string;
+  },
+): Promise<{
+  accountSlug: string;
+  factKey: string;
+  boxesNotOnChildFact: string[];
+  note?: string;
+}> {
+  await requireDependent(ctx, dependentSlug);
+  const keyOf = (slug: string) => childFormFactKey(dependentSlug, form, slug);
+  const { factKey, note } = await recordDocument(ctx, input, {
+    name: `The child's Form ${form} from ${value.payerName}`,
+    facts: [{ category: CATEGORY, key: keyOf(payerSlug), value }],
+    keyOf,
+    isForm: (key) => childFormOf(dependentSlug, key) === form,
+    alongside: async (recorded) => [await childIncomeFact(ctx, dependentSlug, form, recorded)],
+  });
+  return {
+    accountSlug: idIn(factKey, keyOf),
+    factKey: makeChildInvestmentIncomeFactKey(dependentSlug),
+    boxesNotOnChildFact: boxesNotOnChildFact(form, value),
+    note,
+  };
 }
 
 export const dependentSlugField = z
@@ -306,9 +334,11 @@ export const recordChildInvestmentAnswers = createTool({
     const { year, sourceNote, dependentSlug, ...answers } = input;
     const ctx: IngestCtx = { scope, userId, filingId, year, sourceNote };
     await requireDependent(ctx, dependentSlug);
-    const { previous } = await childRows(ctx, dependentSlug);
     const factKey = makeChildInvestmentIncomeFactKey(dependentSlug);
-    await recordFacts(scope, [factRow(ctx, factKey, { ...previous, ...answers })]);
+    await inTurn(async () => {
+      const { previous } = await childRows(ctx, dependentSlug);
+      await recordIngestFact(ctx, CATEGORY, factKey, { ...previous, ...answers });
+    });
     return { factKey };
   },
 });

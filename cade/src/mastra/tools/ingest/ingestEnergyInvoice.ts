@@ -1,13 +1,15 @@
 import { createTool } from "@mastra/core/tools";
 import {
   ENERGY_ITEM_KINDS,
+  isEnergyInvoiceFactKey,
   makeEnergyInvoiceFactKey,
   type EnergyInvoiceFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 const ItemSchema = z.object({
   kind: z.enum(ENERGY_ITEM_KINDS).describe("Form 5695 property type"),
@@ -69,9 +71,10 @@ export const ingestEnergyInvoice = createTool({
       .describe(
         "Joint return only: true when the spouses owned and lived apart in separate main homes and this invoice is for the spouse's main home. Leave it out otherwise.",
       ),
+    ...correctsField,
     sourceNote: z.string().default("Energy improvement invoice ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const ctx: IngestCtx = {
@@ -89,8 +92,13 @@ export const ingestEnergyInvoice = createTool({
       home: input.home,
       spouseMainHome: input.spouseMainHome,
     };
-    const factKey = makeEnergyInvoiceFactKey(energyInvoiceSlug(input));
-    await recordIngestFact(ctx, "home_energy", factKey, value);
-    return { factKey };
+    const givenKey = makeEnergyInvoiceFactKey(energyInvoiceSlug(input));
+    const { factKey, note } = await recordDocument(ctx, input, {
+      name: `Invoice from ${input.vendorName}`,
+      facts: [{ category: "home_energy", key: givenKey, value }],
+      keyOf: makeEnergyInvoiceFactKey,
+      isForm: isEnergyInvoiceFactKey,
+    });
+    return { factKey, note };
   },
 });

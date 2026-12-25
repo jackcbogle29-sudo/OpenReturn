@@ -81,7 +81,7 @@ interface Form {
   gross: number;
   withheld: number;
   ira: boolean;
-  distributionId?: string;
+  corrects?: string;
 }
 
 const ingest = (filing: Filing, form: Form) =>
@@ -95,7 +95,7 @@ const ingest = (filing: Filing, form: Form) =>
       year: YEAR,
       payer: { name: "Example Retirement Plan", tin: "00-0000001" },
       owner: form.owner,
-      distributionId: form.distributionId,
+      corrects: form.corrects,
       boxes: {
         box1: form.gross,
         box2a: form.gross,
@@ -149,7 +149,7 @@ describe("two spouses' matching Forms 1099-R from one payer", () => {
       gross: 6000,
       withheld: 600,
       ira: false,
-      distributionId: spouse.distributionId,
+      corrects: spouse.factKey,
     });
     const corrected = await evaluate(filing);
     expect(line(corrected, "5b")).toBe(11000);

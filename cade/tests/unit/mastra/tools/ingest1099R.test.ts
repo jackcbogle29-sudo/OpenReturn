@@ -16,9 +16,12 @@ vi.mock("../../../../src/mastra/db/filings", () => ({
   resolveOwnerFilingForYear: async () => ({ id: "filing-test" }),
 }));
 vi.mock("../../../../src/mastra/db/taxFacts", () => ({
-  recordFact: async (_scope: unknown, row: { category: string; key: string; value: unknown }) => {
-    written.push({ category: row.category, key: row.key, value: row.value });
+  recordFacts: async (_scope: unknown, facts: typeof written) => {
+    written.push(...facts.map(({ category, key, value }) => ({ category, key, value })));
   },
+  listFacts: async () => [...written].reverse(),
+  listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
+    keys.flatMap((key) => written.filter((row) => row.key === key).slice(-1)),
 }));
 
 const context = {
@@ -28,7 +31,10 @@ const context = {
   ]),
 };
 
-const execute = ingest1099R.execute as (input: unknown, context: unknown) => Promise<unknown>;
+const execute = ingest1099R.execute as (
+  input: unknown,
+  context: unknown,
+) => Promise<{ factKey: string }>;
 
 /* The call a reader of the printed form makes: payer, plan, owner, and every box. */
 function callFor(distributionId: string, form: RetirementDistributionFactValue) {
@@ -107,8 +113,10 @@ describe("ingest-1099-r: the default distribution id", () => {
   it("keeps the taxpayer's ids as before", async () => {
     const result = await execute(pension(), context);
     expect(result).toMatchObject({ distributionId: "code-7-500000" });
+    written.length = 0;
     const taxpayer = await execute(pension("taxpayer"), context);
     expect(taxpayer).toMatchObject({ distributionId: "code-7-500000" });
+    written.length = 0;
     const withAccount = await execute({ ...pension(), accountNumber: "ACCT 12" }, context);
     expect(withAccount).toMatchObject({ distributionId: "code-7-acct-12" });
   });
@@ -128,9 +136,9 @@ describe("ingest-1099-r: the default distribution id", () => {
     expect(new Set(written.map((row) => row.key)).size).toBe(1);
   });
 
-  it("keeps a given id as it is, so a correction under the returned id replaces the form", async () => {
-    const first = (await execute(pension("spouse"), context)) as { distributionId: string };
-    await execute({ ...pension("spouse", 6000), distributionId: first.distributionId }, context);
+  it("a correction goes under the key of the form it names", async () => {
+    const { factKey: corrects } = await execute(pension("spouse"), context);
+    await execute({ ...pension("spouse", 6000), corrects }, context);
     expect(written.map((row) => row.key)).toEqual([
       makeRetirementDistributionFactKey("example-plan", "spouse-code-7-500000"),
       makeRetirementDistributionFactKey("example-plan", "spouse-code-7-500000"),

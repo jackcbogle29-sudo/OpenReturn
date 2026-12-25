@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Scope } from "../../../cade/src/mastra/db/appDb";
 import {
   accountSlugFor,
+  IngestQuestion,
   slugify,
   statementFields,
 } from "../../../cade/src/mastra/tools/ingest/ingestShared";
@@ -25,6 +26,7 @@ import {
   adjustmentWithWashSale,
   washSaleRefusal,
 } from "../../../cade/src/mastra/tools/ingest/washSale";
+import type { UseResult } from "./documentAnalysis";
 import type { ShelfReading } from "./documentShelf";
 
 const accountSchema = z.object({ ...statementFields, trades: z.array(TradeInputSchema) });
@@ -52,6 +54,7 @@ function forComparison(input: TradeInput): Sale {
   if (refusal) throw new Error(refusal);
   return {
     box,
+    input,
     trade: {
       ...row,
       tradeId: baseTradeId(input),
@@ -78,12 +81,17 @@ async function checkedAccounts(accounts: ShelfReading[], scope: Scope) {
     if (seen.has(slugify(slug))) throw new Error("The accounts could not be told apart.");
     seen.add(slugify(slug));
     const rows = account.trades.map(forComparison);
-    const recorded = await recordedSales(scope, before, slug, rows);
-    const matches = matchSales(rows, recorded, false);
-    const added = rows.filter((_, i) => !matches[i]);
-    throwIfInOtherAccount(added, before, slug);
-    const additionalLots = checked.length > 0 && added.length > 0;
-    checked.push({ ...reading, input: { ...reading.input, additionalLots } });
+    const confirmed = reading.input?.additionalLots === true;
+    try {
+      if (!confirmed) throwIfInOtherAccount(rows, before, slug);
+      const recorded = await recordedSales(scope, before, slug, rows);
+      const matches = matchSales(rows, recorded, confirmed, slug);
+      const additionalLots = confirmed || (checked.length > 0 && matches.includes(undefined));
+      checked.push({ ...reading, input: { ...reading.input, additionalLots } });
+    } catch (err) {
+      if (!(err instanceof IngestQuestion)) throw err;
+      return { reading, question: err.question, answers: err.answers };
+    }
   }
   return checked;
 }
@@ -95,29 +103,40 @@ const brokerSales = (reading: ShelfReading) =>
 export async function* readingsWithSalesChecked(
   readings: ShelfReading[],
   scope: Scope,
-  failed: Array<{ reading: ShelfReading; problem: string }>,
+  result: UseResult,
 ) {
+  const sales = readings.filter(brokerSales);
   const seen = new Set<string>();
   for (const reading of readings) {
-    if (!brokerSales(reading)) {
+    if (seen.has(reading.documentId)) continue;
+    const sameFile = (item: ShelfReading) => item.documentId === reading.documentId;
+    const accounts = sales.filter(sameFile);
+    if (accounts.length < 2) {
       yield reading;
       continue;
     }
-    if (seen.has(reading.documentId)) continue;
     seen.add(reading.documentId);
-    const accounts = readings.filter(
-      (item) => item.documentId === reading.documentId && brokerSales(item),
-    );
-    // A prior reader could save additionalLots on the shelf. It cannot speak for this return.
-    if (accounts.length === 1) {
-      yield { ...reading, input: { ...reading.input, additionalLots: false } };
-      continue;
-    }
+    const file = readings.filter(sameFile);
     try {
-      yield* await checkedAccounts(accounts, scope);
+      const checked = await checkedAccounts(accounts, scope);
+      if (Array.isArray(checked)) {
+        yield* checked;
+        yield* file.filter((item) => !brokerSales(item));
+      } else {
+        const waiting = file.filter((item) => item.id !== checked.reading.id);
+        result.questions.push({ ...checked, waiting });
+        result.failed.push({
+          reading: checked.reading,
+          problem:
+            "No readings from this file were added. Answer the question about sales already on the return.",
+        });
+      }
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
-      failed.push({ reading, problem: "No 1099-B sales from this file were added. " + reason });
+      result.failed.push({
+        reading,
+        problem: "No 1099-B sales from this file were added. " + reason,
+      });
     }
   }
 }

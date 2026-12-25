@@ -142,7 +142,7 @@ function saleOf(input: TradeInput, digitalAsset: boolean): Sale {
     ...(input.notStock === true && { noShareCount: true }),
     ...(input.contingentPaymentDebt === true && { contingentPaymentDebt: true }),
   };
-  return { trade, box, correctsTradeId: input.correctsTradeId || undefined };
+  return { input, trade, box, correctsTradeId: input.correctsTradeId || undefined };
 }
 
 interface PlacedSale {
@@ -221,10 +221,10 @@ async function placeSales(
   const refusals = trades.flatMap((trade, i) => washSaleRefusal(trade, sales[i].box) ?? []);
   if (refusals.length > 0) throw new Error(["Nothing was recorded.", ...refusals].join("\n"));
   const onReturn = await salesOnReturn(ctx.scope);
+  /* First: the answer to the question of matchSales adds the sales that this account has none like. */
+  if (!additionalLots) throwIfInOtherAccount(sales, onReturn, slug);
   const recorded = await recordedSales(ctx.scope, onReturn, slug, sales);
-  const matches = matchSales(sales, recorded, additionalLots === true);
-  const added = sales.filter((_, i) => matches[i] === undefined);
-  if (!additionalLots) throwIfInOtherAccount(added, onReturn, slug);
+  const matches = matchSales(sales, recorded, additionalLots === true, slug);
   const used = new Set(onReturn.flatMap((sale) => [sale.tradeId, sale.trade.tradeId]));
   return sales.map(({ trade, box, correctsTradeId }, i) => {
     const match = matches[i];

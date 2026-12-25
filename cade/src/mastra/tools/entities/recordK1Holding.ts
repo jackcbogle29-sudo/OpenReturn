@@ -13,7 +13,7 @@ import { z } from "zod";
 import { listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact } from "../ingest/ingestShared";
+import { idFor, recordIngestFact } from "../ingest/ingestShared";
 
 const amount = z.number().nonnegative();
 
@@ -269,7 +269,8 @@ export const recordK1Holding = createTool({
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
     const { year, sourceNote, entityId, ...given } = input;
-    const factKey = makeK1HoldingFactKey(entityId);
+    /* As ingest-schedule-k1 spells the id, so the answers stay with their K-1. */
+    const factKey = makeK1HoldingFactKey(idFor(entityId));
     const [previous] = await listFactsByKeys(scope, year, [factKey]);
     const holding = mergeHolding(isRecord(previous?.value) ? previous.value : undefined, given);
     await recordIngestFact(
