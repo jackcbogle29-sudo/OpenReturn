@@ -9,12 +9,15 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { renderPageAsImage } from "unpdf";
+import { fileWith, readerLimitCases } from "../../../cade/tests/unit/mastra/documents/pages.ts";
 import { invoke, openApp, openNewSampleReturn, reloadApp, screenshot } from "../support/app.ts";
 import { desktopDir } from "../support/paths.ts";
 
 /* A made-up W-2, and what of it no model may see. */
 const W2 = join(desktopDir, "../cade/tests/fixtures/halvorsen_ng_2024/pdfs/fw2.pdf");
-const PRIVATE = /3826|2917463|halvorsen|magnus|pinnacle|greenwood|2847|stuart|denver|80212|148273/i;
+// 2847 is a street number. The tool also reports $22,847 withheld as 22847.
+const PRIVATE =
+  /3826|2917463|halvorsen|magnus|pinnacle|greenwood|(?<!\d)2847(?!\d)|stuart|denver|80212|148273/i;
 /* A file in a request: base64 of a PDF, a PNG or a JPEG, or a part that carries one. */
 const FILE = /JVBERi0|iVBORw0|\/9j\/|image_url|"document"/;
 
@@ -30,6 +33,8 @@ function answerTo(body: string): object {
   requests.push(body);
   const { messages } = JSON.parse(body) as Asked;
   const latest = JSON.stringify(messages.at(-1));
+  if (latest.includes("Page 2: not read") && latest.includes("--- Page 3 ---"))
+    return { content: "Read the surrounding pages." };
   const token = /\[SSN-\d+\]/.exec(latest)?.[0];
   if (messages.at(-1)!.role === "tool") {
     const recorded = currentNumber;
@@ -83,8 +88,10 @@ const setting = (key: string, value: string) =>
   });
 
 /* Make the PNG in the test process. The packaged window has no dev server or /src modules. */
-type Kind = "pdf" | "png" | "photo" | "packet";
+type Kind = "pdf" | "png" | "photo" | "packet" | "unreadable";
 async function sample(kind: Kind) {
+  if (kind === "unreadable")
+    return { name: "unreadable.png", type: "image/png", bytes: Buffer.from("No image here") };
   if (kind === "photo")
     return {
       name: "phone.jpg",
@@ -109,8 +116,7 @@ async function sample(kind: Kind) {
   return { name: "packet.pdf", type: "application/pdf", bytes: Buffer.from(await doc.save()) };
 }
 
-async function attach(kind: Kind) {
-  const { name, type, bytes } = await sample(kind);
+async function attach({ name, type, bytes }: Awaited<ReturnType<typeof sample>>) {
   await browser.execute(
     (base64: string, filename: string, mime: string) => {
       const data = new DataTransfer();
@@ -124,6 +130,7 @@ async function attach(kind: Kind) {
     name,
     type,
   );
+  return bytes.toString("base64");
 }
 
 /* Time on the page, independent of the driver or the model server. */
@@ -206,13 +213,22 @@ describe("Read documents on this computer", () => {
     await screenshot("read-here-setting");
   });
 
+  const savedSwitch = async () => {
+    const [saved] = await invoke<{ value: string }[]>("db_query", {
+      sql: "SELECT value FROM desktop_settings WHERE key = 'readHere'",
+      params: [],
+    });
+    return saved?.value === "true";
+  };
+
   for (const kind of ["pdf", "png", "photo", "packet"] as const) {
     it(`gives the model the text of a ${kind}, and a tool the real number`, async () => {
       requests.length = 0;
       currentNumber = undefined;
       const answer = `Recorded …3826, turn ${turns + 1}.`;
       await $("nav").$("button*=Talk to Cade").click();
-      await attach(kind);
+      await browser.waitUntil(savedSwitch, { timeoutMsg: "Local reading was not saved." });
+      const original = await attach(await sample(kind));
       if (kind === "packet") await startClock();
       await $("button=Send").click();
       await browser.waitUntil(async () => (await $("main").getText()).includes(answer), {
@@ -229,9 +245,24 @@ describe("Read documents on this computer", () => {
       expect(requests).toHaveLength(2);
       for (const request of requests) {
         expect(request).toContain("148,500.");
+        expect(request).toContain("22,847.");
+        expect(request).toMatch(/\[SSN-\d+\]/);
+        expect(request.includes(original)).toBe(false);
         expect(request).not.toMatch(FILE);
         expect(request).not.toMatch(PRIVATE);
       }
+      const identified = await invoke<{ value: string }[]>("db_query", {
+        sql: "SELECT value FROM id_vault WHERE filing_id = ?",
+        params: [filingId],
+      });
+      expect(identified.length).toBeGreaterThan(0);
+      // Only report a count, even on failure. A value can be escaped in the JSON body.
+      const exposed = identified.filter(({ value }) =>
+        requests.some(
+          (body) => body.includes(value) || body.includes(JSON.stringify(value).slice(1, -1)),
+        ),
+      );
+      expect(exposed.length).toBe(0);
       expect(await timesStored()).toBe(turns);
       const wages = await invoke<{ fact_value: string }[]>("db_query", {
         sql: "SELECT fact_value FROM tax_facts WHERE filing_id = ? AND fact_key = 'employer.sample'",
@@ -242,4 +273,40 @@ describe("Read documents on this computer", () => {
         expect(JSON.parse(row.fact_value)).toMatchObject({ box1: 148500, box2: 22847 });
     });
   }
+  for (const [description, makePage] of readerLimitCases) {
+    it(`keeps the other pages when the second page ${description}`, async () => {
+      requests.length = 0;
+      const bytes = Buffer.from(await fileWith(makePage));
+      const original = await attach({ name: "statement.pdf", type: "application/pdf", bytes });
+      await startClock();
+      await $("button=Send").click();
+      await browser.waitUntil(
+        async () =>
+          requests.length > 0 &&
+          (await $("main").getText()).includes("Read the surrounding pages."),
+        { timeout: 90_000 },
+      );
+      expect(await stopClock()).toBeLessThan(1000);
+      expect(requests).toHaveLength(1);
+      const asked = JSON.parse(requests[0]) as Asked;
+      const latest = JSON.stringify(asked.messages.at(-1));
+      expect(latest).toContain("--- Page 1 ---");
+      expect(latest).toContain("Page 2: not read");
+      expect(latest).toContain("--- Page 3 ---");
+      expect(requests[0].includes(original)).toBe(false);
+      expect(requests[0]).not.toMatch(FILE);
+      expect(requests[0]).not.toMatch(PRIVATE);
+    });
+  }
+
+  it("lets the person enter the figures by hand without sending an unreadable file", async () => {
+    requests.length = 0;
+    await attach(await sample("unreadable"));
+    await $("button=Send").click();
+    await browser.waitUntil(async () => (await $("main").getText()).includes("Nothing was sent."), {
+      timeout: 20_000,
+    });
+    expect(requests).toHaveLength(0);
+    await screenshot("read-here-refusal");
+  });
 });

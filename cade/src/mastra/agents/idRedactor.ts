@@ -54,17 +54,26 @@ interface FileTokenizer extends Tokenizer {
 }
 
 /* Files out, then IDs out: every string the hooks pass on goes through one of these. */
-async function tokenizerFor(args: {
-  requestContext?: unknown;
-  abortSignal?: AbortSignal;
-}): Promise<FileTokenizer> {
+async function tokenizerFor(
+  args: {
+    requestContext?: unknown;
+    abortSignal?: AbortSignal;
+  },
+  requiredFile?: Uint8Array,
+): Promise<FileTokenizer> {
   const tokenizer = await createTokenizer(await scopeOf(args));
   const own: FileTokenizer = {
     ...tokenizer,
     text: (text, context) => tokenizer.text(withholdDataUrls(text), context),
     deep: (value) => tokenizer.deep(withholdFiles(value) as typeof value),
     modelWrote: (value) => tokenizer.modelWrote(withholdFiles(value) as typeof value),
-    file: (part) => documentMessage(own, fileOf(part), args.abortSignal),
+    file: (part) =>
+      documentMessage(
+        own,
+        fileOf(part),
+        args.abortSignal,
+        requiredFile !== undefined && part.data === requiredFile,
+      ),
   };
   return own;
 }
@@ -292,6 +301,9 @@ async function tokenizePrompt(entries: Prompt, tokenizer: FileTokenizer): Promis
 }
 
 export class IdRedactor implements Processor {
+  /** The desktop can require a readable page in the new upload. A file in history must not block a manual reply. */
+  constructor(private readonly requiredFile?: Uint8Array) {}
+
   readonly id = "id-redactor";
   readonly description =
     "Replaces ID numbers with vault tokens and files with their text before the model sees them";
@@ -311,7 +323,7 @@ export class IdRedactor implements Processor {
   /* Mastra calls this with the completed provider prompt, including tagged system messages. */
   async processLLMRequest(args: ProcessLLMRequestArgs) {
     if (!redactIds()) return;
-    const tokenizer = await tokenizerFor(args);
+    const tokenizer = await tokenizerFor(args, this.requiredFile);
     const prompt = await tokenizer.settled(() => tokenizePrompt(args.prompt, tokenizer));
     /* Last, sharing nothing with the tokenizer: a number the vault holds stops the request. */
     const theirs = prompt.filter(

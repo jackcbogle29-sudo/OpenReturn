@@ -1,5 +1,7 @@
+import { runInNewContext } from "node:vm";
+import { build } from "vite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readReturn } from "../evals/prior-year/inPage";
+import { EVALS, startRun } from "../evals/runs";
 import { connectCade } from "../src/core/cade";
 import { analyzeAsFiledReturn, analyzeDocument } from "../src/core/documentAnalysis";
 import { DocumentShelf } from "../src/core/documentShelf";
@@ -10,7 +12,6 @@ import { displayPlan, followReadHere } from "../src/core/readHere";
 import type { DesktopKernel } from "../src/kernel/types";
 import { createSqliteKernel } from "./support/sqliteKernel";
 
-vi.mock("../src/kernel/tauriKernel", () => ({ createTauriKernel: () => kernel }));
 let kernel: DesktopKernel;
 let store: FilingStore;
 const model: ModelConfig = {
@@ -39,9 +40,24 @@ it("stops the shared filed-return reader and its window evaluation before openin
   );
   // An evaluation can start in a fresh page before the settings panel has loaded.
   followReadHere(false);
-  await expect(readReturn({ model, filename, base64: btoa("%PDF-1.7") })).rejects.toThrow(
-    explanation,
-  );
+  const load = vi
+    .spyOn(
+      EVALS.find((one) => one.id === "prior-year")!,
+      "load",
+    )
+    .mockResolvedValue([]);
+  try {
+    const run = await startRun({ kernel, model, evalId: "prior-year", scope: "short" });
+    expect(run).toMatchObject({ status: "failed", error: expect.stringContaining(explanation) });
+    // A change made in the open app wins over an older preference still on disk.
+    await store.saveSettings(DEFAULT_DESKTOP_SETTINGS);
+    followReadHere(true);
+    const again = await startRun({ kernel, model, evalId: "prior-year", scope: "short" });
+    expect(again.error).toContain(explanation);
+    expect(load).not.toHaveBeenCalled();
+  } finally {
+    load.mockRestore();
+  }
   expect(kernel.llm.jsonRequest).not.toHaveBeenCalled();
   expect(kernel.llm.streamRequest).not.toHaveBeenCalled();
 });
@@ -69,4 +85,37 @@ it("displays the current return's words without changing stored plan text", () =
   expect(display("Willow")[0]).toMatchObject({ title: "Review Willow", note: "Verify …0091" });
   expect(display("Elm")[0].title).toBe("Review Elm");
   expect(raw[0]).toMatchObject({ title: "Review [NAME-1]", note: "Verify [SSN-1]" });
+});
+
+/*
+ * Vite replaces process.env in a browser build. Exercise the actual setting and Cade's
+ * check together in the emitted script. Only the unrelated display dependencies are stubs.
+ */
+it("keeps the saved switch and the file gate together in the production page", async () => {
+  const result = await build({
+    configFile: false,
+    envFile: false,
+    publicDir: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      rollupOptions: {
+        input: "src/core/readHere.ts",
+        preserveEntrySignatures: "strict",
+        external: /@openreturn\/engine|\/idVault$|\/redact\//,
+        output: { format: "cjs" },
+      },
+    },
+  });
+  if (!("output" in result)) throw new Error("Expected one build of the settings page");
+  const [script] = result.output;
+  const page = {} as typeof import("../src/core/readHere");
+  runInNewContext(script.code, { exports: page, require: () => ({}) });
+  expect(page.isReadHere()).toBe(false);
+  page.followReadHere(true);
+  expect(page.isReadHere()).toBe(true);
+  expect(() => page.stopIfReadHere("Reading")).toThrow(/Enter the figures by hand/);
+  page.followReadHere(false);
+  expect(page.isReadHere()).toBe(false);
+  expect(() => page.stopIfReadHere("Reading")).not.toThrow();
 });

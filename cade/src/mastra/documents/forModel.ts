@@ -297,10 +297,15 @@ export async function documentMessage(
   tokenizer: Tokenizer,
   { bytes, name = "file" }: { bytes?: Uint8Array; name?: string },
   signal?: AbortSignal,
+  requireText = false,
 ): Promise<string> {
   const read: DocumentText = bytes
     ? await tokenizedPages(tokenizer, bytes, CHAT_LIMITS, signal)
     : { refused: "link" };
+  if (requireText && ("refused" in read || !read.pages.some((page) => page.text.trim()))) {
+    const reason = "refused" in read ? read.refused : (read.pages[0]?.refused ?? "empty");
+    throw new Error(`${REFUSALS[reason]} Enter the figures by hand. Nothing was sent.`);
+  }
   /* After the pages: a name in the file's name may be known only from them. */
   const title = (await tokenizer.text(printed(name))).replace(/["\n\r]+/g, " ");
   if ("refused" in read) return `[Document "${title}" was not read. ${REFUSALS[read.refused]}]`;

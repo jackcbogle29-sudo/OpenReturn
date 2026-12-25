@@ -27,13 +27,12 @@ import { ingestTools } from "../../../cade/src/mastra/tools/ingest/ingestTools";
 import { setHostKernel } from "../cadeHost/host";
 import { createKernelLibsqlClient } from "../kernel/libsqlClient";
 import type { DesktopKernel } from "../kernel/types";
-import { RequestContext } from "../shims/mastra/requestContext";
 import { keepErrors } from "./appLog";
 import { ensureFactDeletionLog } from "./draftStatus";
 import { settleInterruptedRuns } from "./interruptedRuns";
 import type { ThreadMemoryStore } from "./memory";
 import { workingMemorySchema } from "./memory";
-import { ToolAndSkillRegistry, type AgentTool } from "./tools";
+import { requestContextFor, ToolAndSkillRegistry, type AgentTool } from "./tools";
 import { ensureTraceTables } from "./trace";
 
 export type Conversation = "return" | "deductions";
@@ -56,10 +55,7 @@ interface MastraLikeTool {
   execute?: (input: unknown, context?: unknown) => Promise<unknown>;
 }
 
-/* The request context Cade's tools read (server/requestContext.ts): who the call is for. */
-export function requestContextFor(userId: string) {
-  return new RequestContext({ userId, userEmail: null });
-}
+export { requestContextFor };
 
 function fromCadeTool(tool: MastraLikeTool, lazy: boolean): AgentTool {
   return {

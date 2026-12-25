@@ -22,11 +22,22 @@ export function modelReadsPdf(role: ModelRole): boolean {
 }
 
 /*
+ * Vite replaces process.env in the built page. Keep the desktop preference here
+ * so the attachment gate and Cade's tools always read the same switch.
+ */
+let desktopRedaction: boolean | undefined;
+
+export function setDesktopRedaction(on: boolean): void {
+  desktopRedaction = on;
+}
+
+/*
  * REDACT_IDS: whether Cade shows the model stand-in tokens ([SSN-1]) in place of
  * SSNs, ITINs, EINs and bank numbers (agents/idRedactor.ts, redact/withIdTokens.ts).
  * Off unless REDACT_IDS is 1, true or on. Read at call time, so a test sets it per run.
  */
 export function redactIds(): boolean {
+  if (desktopRedaction !== undefined) return desktopRedaction;
   const setting = process.env.REDACT_IDS?.trim().toLowerCase();
   return setting === "1" || setting === "true" || setting === "on";
 }

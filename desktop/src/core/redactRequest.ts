@@ -8,8 +8,8 @@ import { IdRedactor } from "../../../cade/src/mastra/agents/idRedactor";
 import { retryFailures } from "../../../cade/src/mastra/documents/read";
 import { OutboundFileError } from "../../../cade/src/mastra/redact/attachments";
 import { requireDocumentReader } from "../cadeHost/apart";
-import { requestContextFor } from "./cade";
 import type { LlmMessage } from "./llm";
+import { requestContextFor } from "./tools";
 
 type Part = Record<string, unknown> & { type: string };
 type Entry = { role: string; content: string | Part[] };
@@ -74,7 +74,8 @@ export async function redacted(args: {
 }): Promise<{ system: string[]; messages: LlmMessage[] }> {
   const { system, messages, userId, signal } = args;
   /* A new message: the person may have sent a file again that failed. */
-  if (messages.at(-1)?.role === "user") retryFailures();
+  const latest = messages.at(-1);
+  if (latest?.role === "user") retryFailures();
   const asked: Entry[] = [
     ...system.map((content) => ({ role: "system", content })),
     ...messages.map(entryOf),
@@ -84,7 +85,8 @@ export async function redacted(args: {
     requestContext: requestContextFor(userId),
     abortSignal: signal,
   } as unknown as Parameters<IdRedactor["processLLMRequest"]>[0];
-  const { prompt } = (await new IdRedactor().processLLMRequest(request)) as { prompt: Entry[] };
+  const redactor = new IdRedactor(latest?.role === "user" ? latest.attachment?.unread : undefined);
+  const { prompt } = (await redactor.processLLMRequest(request)) as { prompt: Entry[] };
   if (prompt.length !== asked.length) throw new OutboundFileError();
   return {
     system: prompt.slice(0, system.length).map(({ content }) => content as string),

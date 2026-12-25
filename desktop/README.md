@@ -39,13 +39,13 @@ So a change to a tool, a prompt, a judge or a form arrives with no work here. Th
 
 ## Screens
 
-| Screen                                                  | What it shows                                                                               |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Home                                                    | Your returns, each with its refund or amount owed                                           |
-| Documents                                               | Your W-2s, 1099s, last year's return and other files, read once and used in each return     |
-| Analyze a Return                                        | A filed return of anybody, read and explained; it never changes your own                    |
-| Ask the Tax Code                                        | Canon's answers, with the quotes they stand on                                              |
-| Reference Library                                       | The IRS and FTB documents with their charts, and the law, section by section                |
+| Screen | What it shows |
+| --- | --- |
+| Home | Your returns, each with its refund or amount owed |
+| Documents | Your W-2s, 1099s, last year's return and other files, read once and used in each return |
+| Analyze a Return | A filed return of anybody, read and explained; it never changes your own |
+| Ask the Tax Code | Canon's answers, with the quotes they stand on |
+| Reference Library | The IRS and FTB documents with their charts, the law, section by section, and the form graph: which form reads which, and how many lines are verified |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
 
 **"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). Documents and Analyze a Return use a different reader for a filed return. It needs pictures of the pages or the PDF itself. While the setting is on, both screens refuse to send files. Prior-year evaluations also stop. You can still use facts already read from your own documents.
@@ -82,6 +82,6 @@ npm --prefix desktop run e2e                                    # drives the rea
 
 `npm --prefix desktop run pictures` takes the pictures of the guides again (`static/screenshots/desktop-*.png`), with made-up people. Run it after a change to a screen, and look at each picture before you commit it. The two that show an answer of a model need a sandbox that you started with a key; without one they stay as they are.
 
-`npm run eval:ingest` measures how well a model reads documents, in the same window: see [evals](evals/README.md).
+The **Evals** tab measures how well the connected model reads documents. It is in a development run only: see [evals](evals/README.md).
 
 [The experiment log](../docs/desktop-experiment-log.md) has the measurements and what we learned.

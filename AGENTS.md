@@ -129,8 +129,8 @@ cargo test --manifest-path desktop/src-tauri/Cargo.toml   # the kernel; run `npm
 npm --prefix desktop run e2e                # drives the real window; no model
 npm run sandbox                             # a copy of the app with its own empty data; runs no test; e2e, intake and evals use it
 npm --prefix desktop run e2e:intake         # Alex and Madison, whole intakes with a real model, in a window that has a key
-npm run eval:prior-year                     # how well a model reads a filed return, in the same kind of window
-npm run eval:ingest                         # how well a model reads documents, in a window that has a key (desktop/evals/README.md)
+npm run eval:ingest                         # how well a model reads documents; drives the Evals tab of the sandbox (desktop/evals/README.md)
+npm run eval:prior-year                     # the same for a filed return. A person presses Start on the tab instead
 npm --prefix desktop run trace              # what Cade did in his last turns: steps, times, tokens, errors
 npm --prefix desktop run pictures           # takes the pictures of the guides again (static/screenshots/desktop-*.png)
 ```
@@ -150,7 +150,7 @@ npm run coverage     # golden suite under c8; rewrites docs/coverage.md (fields 
                      # and the README "Form support" table (by jurisdiction and tax year)
                      # and docs/individual-forms.md with its README table: the IRS and FTB lists of forms for an individual
                      # return (engine/scripts/formLists, where `tier1` marks the forms the target user needs) against the engine
-npm run form-graph   # runs the scenarios; rewrites docs/form-graph.md: which form reads which form, and the fields that
+npm run form-graph   # runs the scenarios; rewrites the graph that the app's Reference Library draws, and docs/form-graph.md: which form reads which form, and the fields that
                      # no scenario has checked
 npm run decisions    # copies every form's DECISIONS.md rows into docs/rule-decisions.md (`-- --check`: fails when stale)
 ```

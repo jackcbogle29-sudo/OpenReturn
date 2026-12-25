@@ -7,7 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Page } from "../../cade/src/mastra/documents/page";
 import { readDocument } from "../../cade/src/mastra/documents/read";
 import type { Job } from "../../cade/src/mastra/documents/readerJob";
-import { readDocument as evaluateDocument } from "../evals/ingest/inPage";
+import { readDocument as evaluateDocument } from "../evals/ingest/readDocument";
+import { startRun } from "../evals/runs";
 import { runAgentTurn } from "../src/core/agent";
 import { cadeAgent, connectCade } from "../src/core/cade";
 import { analyzeDocument } from "../src/core/documentAnalysis";
@@ -18,8 +19,6 @@ import { ThreadMemoryStore } from "../src/core/memory";
 import { followReadHere, valueShower } from "../src/core/readHere";
 import type { DesktopKernel } from "../src/kernel/types";
 import { createSqliteKernel } from "./support/sqliteKernel";
-
-vi.mock("../src/kernel/tauriKernel", () => ({ createTauriKernel: () => kernel }));
 
 const SSN = "666-47-3826";
 const word = (text: string, x0: number, y0: number) => {
@@ -176,13 +175,39 @@ it("sends a file's text with tokens, and gives the tool and the person the real 
 it("keeps the same attachment boundary in the desktop ingest evaluation", async () => {
   const base64 = btoa("%PDF-1.7 synthetic input for the worker");
   followReadHere(false);
-  const result = await evaluateDocument({ model, filename: "sample.pdf", base64 });
-  expect(result.error).toBeUndefined();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(atob(base64))));
+  const result = await startRun({
+    kernel,
+    model,
+    evalId: "ingest",
+    scope: "short",
+    filter: "alex",
+  });
+  expect(result).toMatchObject({ status: "completed", total: 1 });
+  expect(await kernel.db.query("SELECT id FROM filings")).toEqual([{ id: filing.id }]);
   expect(requests).toHaveLength(1);
   expect(requests[0]).toContain("148,500.00");
   expect(requests[0]).toContain("[SSN-1]");
   expect(requests[0]).not.toContain(SSN);
   expect(requests[0]).not.toContain(base64);
+});
+
+it("removes only the hidden evaluation return when saving a document fails", async () => {
+  const save = vi
+    .spyOn(FilingStore.prototype, "saveUserDocument")
+    .mockRejectedValueOnce(new Error("Cannot save the test file"));
+  try {
+    await expect(
+      evaluateDocument({ kernel, model, filename: "sample.pdf", bytes: new Uint8Array(1) }),
+    ).rejects.toThrow("Cannot save the test file");
+  } finally {
+    save.mockRestore();
+  }
+  expect(requests).toHaveLength(0);
+  expect(await kernel.db.query("SELECT id FROM filings")).toEqual([{ id: filing.id }]);
+  expect(
+    await kernel.db.query("SELECT id FROM users WHERE email LIKE '%@eval.desktop.local'"),
+  ).toEqual([]);
 });
 
 it("changes nothing while it is off", async () => {
@@ -194,6 +219,41 @@ it("changes nothing while it is off", async () => {
   expect(requests[0]).toMatch(/"image_url":\{"url":"data:image\/png;base64,/);
   expect(requests[0]).not.toContain("ID redaction is on");
   expect(workers).toHaveLength(made);
+});
+
+it("sends nothing when no page can be read and accepts a manual reply", async () => {
+  spentOn = 1;
+  await expect(send("Please read my W-2.")).rejects.toThrow(/enter the figures by hand/i);
+  expect(requests).toEqual([]);
+  await turn("Box 1 is $148,500.");
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain("148,500");
+  expect(requests[0]).not.toMatch(FILE);
+});
+
+it("keeps the readable pages when one page fails", async () => {
+  [pages, spentOn] = [2, 1];
+  await send("Please read my W-2.");
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain("Page 1: not read");
+  expect(requests[0]).toContain("--- Page 2 ---");
+  expect(requests[0]).toContain("148,500.00");
+  expect(requests[0]).not.toMatch(FILE);
+  expect(requests[0]).not.toContain(SSN);
+});
+
+it("refuses an unreadable file before starting a model request", async () => {
+  const saved = await store.saveUserDocument({
+    filingId: filing.id,
+    category: "uploads",
+    filename: "unreadable.png",
+    mimeType: "image/png",
+    bytes: new TextEncoder().encode("No image here"),
+  });
+  await expect(
+    turn("Please read my W-2.", { documentId: saved.id, filename: saved.filename }),
+  ).rejects.toThrow(/enter the figures by hand/i);
+  expect(requests).toEqual([]);
 });
 
 it("refuses an upload on an older web view, and the person can still type the figures", async () => {
