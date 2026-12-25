@@ -170,6 +170,11 @@ function linesAsked(inputs: ResolverInputs): CaStatedAmountLine[] {
     ["b6", files(resolveScheduleFInfo(inputs), "schedule-f")],
     // Section B lines 8g to 8v: a stated amount on the Schedule 1 line.
     ...statedOtherIncome(inputs),
+    /*
+     * Line 8k: purchase plan income on no W-2 is California's by the workdays there
+     * from the grant to the exercise (ftb-pub-1004-2025::sec::qualifying-or-disqualifying-disposition-2::b01).
+     */
+    ["b8k", inputs.espp.unreportedIncome > 0],
     // Section B line 8z: an untaxed trust accumulation distribution (FTB 5870A Purpose).
     ["b8z", !Array.isArray(untaxedTrust) && untaxedTrust.amount > 0],
     // Section C line 18: a 1099-INT box 2 penalty, charged while a resident or not.

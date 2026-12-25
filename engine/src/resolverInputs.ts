@@ -1,3 +1,4 @@
+import { resolveEspp, type EsppResult } from "./espp/resolve.js";
 import {
   CA_FILING_STATUS_KEY,
   getQofInvestmentFacts,
@@ -17,6 +18,8 @@ export interface ResolverInputs {
   factByKey: Map<string, unknown>;
   decisionByKey: Map<string, unknown>;
   trades: PartitionedTrades;
+  /* The year's sales of employee stock purchase plan shares (Form 3922). */
+  espp: EsppResult;
 }
 
 export function makeResolverInputs(opts: {
@@ -31,6 +34,7 @@ export function makeResolverInputs(opts: {
   for (const decision of opts.decisions) decisionByKey.set(decision.decisionKey, decision.decision);
   // A sale that a document other than Form 1099-B reports is a Form 8949 sale (schedule-d/saleDocuments.ts).
   const documents = documentSales(facts, decisionByKey);
+  const espp = resolveEspp(facts);
   return {
     facts,
     factByKey,
@@ -38,7 +42,9 @@ export function makeResolverInputs(opts: {
     trades: partitionTrades(
       [...facts, ...documents.rows],
       new Map([...documents.boxes, ...decisionByKey]),
+      espp,
     ),
+    espp,
   };
 }
 

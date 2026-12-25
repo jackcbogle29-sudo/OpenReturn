@@ -41,6 +41,7 @@ import {
   STUDENT_LOAN_KEYS,
   isBusinessFactKey,
   isCasualtyEventFactKey,
+  isCorrectBasisFact,
   isDependentCareProviderFactKey,
   isDependentCareQualifyingPersonFactKey,
   isDependentFact,
@@ -50,6 +51,8 @@ import {
   isEducationCreditStudentFactKey,
   isElectiveDeferralAnswerKey,
   isEnergyInvoiceFact,
+  isEsppAnswerKey,
+  isEsppPurchaseFact,
   isForm1098TFactKey,
   isGamblingWinningsFactKey,
   isGovernmentPaymentsFactKey,
@@ -63,6 +66,7 @@ import {
   isMiscIncomeFact,
   isNondividendDistributionFactKey,
   isNonemployeeCompensationFactKey,
+  isOtherSharesFactKey,
   isPaymentTransactionsFactKey,
   isPlanDistributionAnswerKey,
   isRealEstateSaleFactKey,
@@ -97,6 +101,7 @@ const DOCUMENT_FACTS = [
   isTradeFact,
   isStatedQuantityFact,
   isReportedBasisFact,
+  isCorrectBasisFact,
   isRetirementDistributionFact,
   isHsaDistributionFact,
   isSocialSecurityFact,
@@ -133,6 +138,10 @@ const DOCUMENT_FACTS = [
   // Form 4970: a trust's Schedule J (Form 1041) Part IV, and the five earlier years it reads.
   (fact: TaxFactRow) => isTrustAccumulationDistributionFactKey(fact.key),
   (fact: TaxFactRow) => isEarlierYearReturnFactKey(fact.key),
+  // Form 3922, and what the owner answers about its shares.
+  isEsppPurchaseFact,
+  (fact: TaxFactRow) => isEsppAnswerKey(fact.key),
+  (fact: TaxFactRow) => isOtherSharesFactKey(fact.key),
 ];
 
 /* support.test.ts fails when a resolver reads a key that is missing here. */
@@ -250,10 +259,14 @@ const OUT_OF_SCOPE: { key: string; supported: (v: unknown) => boolean; detail: s
 ];
 
 export function maskKey(key: string): string {
-  return key
-    .replace(/^account\..+\.trades\.[^.]+(\.\d[^.]*)?/, "account.<name>.trades.<id>")
-    .replace(/^(account|employer|payer)\.[^.]+/, "$1.<name>")
-    .replace(/^decisions\.trade\.[^.]+(\.\d[^.]*)?/, "decisions.trade.<id>");
+  return (
+    key
+      // An answer's key can hold the document's whole key: espp.sales.employer.<name>.…
+      .replace(/(^|\.)account\..+\.trades\.[^.]+(\.\d[^.]*)?/, "$1account.<name>.trades.<id>")
+      .replace(/(^|\.)(account|employer|payer)\.[^.]+/, "$1$2.<name>")
+      .replace(/^(espp\.income_in_w2)\..+/, "$1.<name>")
+      .replace(/^decisions\.trade\.[^.]+(\.\d[^.]*)?/, "decisions.trade.<id>")
+  );
 }
 
 function isKnownFact(fact: TaxFactRow): boolean {

@@ -15,6 +15,7 @@ import { form1099LtcSkill } from "./form1099Ltc";
 import { form1099RSkill } from "./form1099R";
 import { form1099SASkill } from "./form1099SA";
 import { form3921Skill } from "./form3921";
+import { form3922Skill } from "./form3922";
 import { futuresStatementSkill } from "./futuresStatement";
 import { gamblingSkill } from "./gambling";
 import { investmentsSkill } from "./investments";
@@ -48,6 +49,7 @@ export const topicSkills = [
   form1099GSkill,
   form1095ASkill,
   form3921Skill,
+  form3922Skill,
   form1098TSkill,
   foreignIncomeStatementSkill,
   cleanVehicleReportSkill,

@@ -24,6 +24,11 @@ export function dayAfter(date: string): string {
   return new Date(Date.UTC(year, month - 1, day + DAYS_TO_ADD)).toISOString().slice(0, 10);
 }
 
+/* Whether a YYYY-MM-DD date is after the anniversary of another, `years` later; the day itself is not. */
+export function isAfterYears(from: string, to: string, years: number): boolean {
+  return to > `${partsOf(from).year + years}-${from.slice(5)}`;
+}
+
 /*
  * Held more than 1 year: "begin counting on the day after you received the
  * property and include the day you disposed of it"
@@ -32,10 +37,7 @@ export function dayAfter(date: string): string {
  * held more than 1 year.
  */
 export function heldMoreThanOneYear(dateAcquired: string, dateSold: string): boolean {
-  if (dateAcquired === INHERITED) return true;
-  const acquired = partsOf(dateAcquired);
-  const anniversary = `${acquired.year + 1}-${dateAcquired.slice(5)}`;
-  return dateSold > anniversary;
+  return dateAcquired === INHERITED || isAfterYears(dateAcquired, dateSold, 1);
 }
 
 const MONTHS_PER_YEAR = 12;

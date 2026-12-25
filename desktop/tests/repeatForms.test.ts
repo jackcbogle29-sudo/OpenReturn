@@ -342,6 +342,35 @@ describe("a form and its CORRECTED one", () => {
   });
 });
 
+describe("a form of another kind like one on the return", () => {
+  const purchase = { box1: "01/02/2024", box2: "06/28/2024", box3: 20, box4: 25, box5: 17 };
+
+  it.each<[string, (amount: number) => object, (fact: Record<string, unknown>) => unknown]>([
+    [
+      "ingest-3922",
+      (box6) => ({ employer: { name: "Startup" }, ...purchase, box6 }),
+      ({ box6 }) => box6,
+    ],
+  ])("%s", async (tool, form, amountOf) => {
+    const amounts = async (shelf: Awaited<ReturnType<typeof openShelf>>) =>
+      Object.values(await shelf.facts()).map((fact) => amountOf(fact as Record<string, unknown>));
+    for (const [second, label, expected] of [
+      [500, "It is another form", [500, 500]],
+      [450, "It is another form", [500, 450]],
+      [450, "It corrects that one", [450]],
+    ] as const) {
+      const shelf = await openShelf();
+      expect(await shelf.add("one.pdf", [tool, form(500)])).toMatchObject(RECORDED_ONCE);
+      const { questions } = await shelf.add("two.pdf", [tool, form(second)]);
+      expect(await amounts(shelf)).toEqual([500]);
+      expect(await shelf.press(questions[0], label)).toMatchObject(RECORDED_ONCE);
+      expect(await amounts(shelf)).toEqual(expected);
+      await shelf.remove("two.pdf");
+      expect(await amounts(shelf)).toEqual([500]);
+    }
+  });
+});
+
 describe("a statement of sales like one on the return", () => {
   const sale = (symbol: string, costBasis: number) => ({
     description: symbol,
