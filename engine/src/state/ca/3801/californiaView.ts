@@ -305,8 +305,10 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   const adjustment = adjustmentOf(entity);
   const place = adjustment === 0 ? undefined : placeOf(entity);
   const adjusted = place ? withAdded(entity.items, place, adjustment) : entity.items;
-  // FTB K-1 (565) lines 10a–b and (100S) line 9 can be passive even
-  // without a federal box. Portfolio gains do not create an activity.
+  /*
+   * FTB K-1 (565) lines 10a–b and (100S) line 9 can be passive even
+   * without a federal box. Portfolio gains do not create an activity.
+   */
   const gains = withCaliforniaGains(entity, adjusted);
   const carried = caPassiveCarryoverOf(facts, key);
   const beneficiary = entity.form === "1041";
@@ -392,8 +394,10 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   }
   const view = {
     ...own,
-    // With a combined Part V carry there is no per-box loss. An undefined
-    // answer here would ask about federal carryovers again.
+    /*
+     * With a combined Part V carry there is no per-box loss. An undefined
+     * answer here would ask about federal carryovers again.
+     */
     holding: californiaHolding(entity, carriedLosses ?? {}, lowerBasis, gainDifference),
     dispositionSaleGain:
       entity.dispositionSaleGain === undefined
@@ -415,9 +419,11 @@ export function californiaViewOf(
   if (entity.form === "1041") return undefined;
   const amounts = californiaAmountsOf(facts, entity);
   if (amounts.kind === "ready") return amounts.view;
-  // The carry can limit the gain but cannot change that the K-1 has
-  // business income. Ask about its credits and withholding now. Only
-  // questions use these items; the calculation still waits for the carry.
+  /*
+   * The carry can offset a gain. The current gain still calls for the
+   * credit and withholding questions while the calculation waits for
+   * the carry amount.
+   */
   if (
     amounts.kind === "waiting" &&
     amounts.factKeys.includes(makeCaPassiveCarryoverKey(entity.key)) &&

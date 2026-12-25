@@ -338,9 +338,11 @@ export class FilingStore {
     );
     const joint = !status || status.decision === "married_filing_jointly";
     const separate = status?.decision === "married_filing_separately";
-    // A changed K-1 can withdraw just one field of a holding. On deletion
-    // keep its remaining fields in place of the older, superseded answer.
-    // A simultaneous change to the K-1 may take back more fields.
+    /*
+     * A changed K-1 can withdraw just one field of a holding. On deletion
+     * keep its remaining fields in place of the older, superseded answer.
+     * A simultaneous change to the K-1 may take back more fields.
+     */
     const partial = before.filter(
       (row) =>
         removed?.has(row.id) &&

@@ -226,8 +226,10 @@ export function californiaK1s(
   rentalLoss = false,
 ): CaliforniaK1s {
   const { context, results } = californiaLimits(facts, entities, federal, rentalLoss);
-  // FTB 3801 Part VII shares unallowed losses by activity. A competing
-  // loss can change that allocation even with the same total on line 3.
+  /*
+   * FTB 3801 Part VII shares unallowed losses by activity. A competing
+   * loss can change that allocation even with the same total on line 3.
+   */
   const competing =
     rentalLoss ||
     results.filter(
