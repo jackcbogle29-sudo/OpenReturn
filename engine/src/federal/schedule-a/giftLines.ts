@@ -11,7 +11,7 @@ import { isUnsupported } from "../../lineAmount.js";
 import { roundDollars, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { describeItem, entityTitle } from "../passThrough/items.js";
-import { receivedAmounts, roundedWithReceived } from "../passThrough/receipts.js";
+import { receivedAmounts, withReceived } from "../passThrough/receipts.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { pub526Worksheet2, underEveryLimit, type GiftsByLimit } from "./giftLimits.js";
 import type { ScheduleA } from "./types.js";
@@ -39,7 +39,8 @@ function cashBeforeLimits(info: ScheduleAFilingInfo): number | Unsupported | und
       `${named.join("; ")}: a K-1 contribution other than cash to a 60% organization is not modeled on Schedule A.`,
     );
   }
-  return roundedWithReceived(info.giftsCashCheck, receipt);
+  // Subtract the unrounded stated gifts from this amount to find the K-1 cash.
+  return withReceived(info.giftsCashCheck, receipt);
 }
 
 interface GiftLines {
@@ -91,7 +92,7 @@ export function giftLines(
   if (limited === undefined || isUnsupported(limited)) return limited;
   const cash = cashBeforeLimits(info) as number | undefined;
   const asStated = {
-    line11: cash,
+    line11: roundDollars(cash),
     line12: roundDollars(info.giftsOtherThanCash),
     line13: roundDollars(info.giftsCarryover),
   };
