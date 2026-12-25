@@ -155,6 +155,11 @@ export const ingest1099S = createTool({
         keyOf: (id) => makeForm1099SFactKey(filerSlugOf(input), id),
         isForm: isForm1099SFactKey,
         eachSpouse: true,
+        // A correction identifies its seller by the recorded key unless it explicitly changes the seller.
+        changes:
+          corrects === undefined
+            ? undefined
+            : { over: (first, copy) => ({ ...copy, owner: copy.owner ?? first.owner }) },
         alongside: async (placed) => {
           if (corrects === undefined) return [];
           const facts = await onFile();

@@ -230,10 +230,9 @@ describe("californiaProperty", () => {
     const sold = property({ ...value, disposedOfEntirely: true });
     expect(ready(californiaProperty(sold, gain(4000))).rows).toMatchObject([{ netIncome: 4000 }]);
     // Losses over the gain: an overall loss, allowed in full off the form.
-    expect(californiaProperty(sold, gain(3999))).toMatchObject({
-      kind: "gap",
-      reason: UNMODELED_GAP,
-    });
+    const loss = ready(californiaProperty(sold, gain(3999)));
+    expect(loss.rows).toEqual([]);
+    expect(californiaAfterLimits(loss, { part7: [], part8: [] })).toBe(-4000);
   });
 
   it("a nonpassive property with a California carryover (a former passive activity) is a gap", () => {

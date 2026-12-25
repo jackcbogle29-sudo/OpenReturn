@@ -118,6 +118,11 @@ function statedLine(form: Form, info: Info, line: CaStatedAmountLine): ColumnE {
   if (scheduleR !== undefined) return scheduleR;
   const stated = info.californiaAmounts?.[line];
   if (stated !== undefined) return { kind: "amount", value: roundDollars(stated) };
+  /*
+   * The Schedule D (540NR) Worksheet nets CA sources separately. A zero in
+   * column D cannot answer the question the new sale raised for column E.
+   */
+  if (line === "7a" && info.californiaSaleAllocationPending) return { kind: "waits" };
   const total = columnDOf(form, line);
   if (total === undefined || total === 0) return { kind: "blank" };
   if (info.californiaAmountLinesAsked?.includes(line)) return { kind: "waits" };

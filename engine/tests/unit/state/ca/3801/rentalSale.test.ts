@@ -13,9 +13,10 @@ import {
 } from "../../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../../src/facts/rows.js";
 import { evaluateScenario, pendingInputs } from "../../../../../src/index.js";
-import { UNMODELED_GAP } from "../../../../../src/state/ca/3801/californiaRentals.js";
+import { PASSIVE_K1_GAP } from "../../../../../src/state/ca/3801/formScope.js";
 import { californiaRentalGains } from "../../../../../src/state/ca/3801/rentalSales.js";
 import { decisionsWithPreparerStyle } from "../../../../helpers/preparer.js";
+import { cadsuaneScenario } from "../../../../scenarios/synthetic/cadsuane/index.js";
 import { FORM_KEY } from "../../../../scenarios/synthetic/theodrin/facts.js";
 import { theodrinScenario as base } from "../../../../scenarios/synthetic/theodrin/index.js";
 
@@ -194,12 +195,56 @@ describe("a rental sold whole, the building at a loss and the land at a gain", (
   });
 });
 
+describe("a rental sold whole at an overall loss", () => {
+  /*
+   * FTB 3801 Step 4 and the Form 8582 instructions, Dispositions: the entire
+   * $5,000 current loss and $20,000 carryover count, apart from Form 4797.
+   */
+  it.each([
+    [15_000, 5_000, 195_000],
+    [-20_000, -12_000, 143_000],
+  ])("releases the losses with building %d and land %d", (building, land, agi) => {
+    const { value, pending } = run(soldAt(building, land));
+    expect(value("schedule-e", "0.line.26_total_income_or_loss")).toBe(-25_000);
+    expect(value("form-1040", "line.11a")).toBe(agi);
+    expect(value("form-3801", "1.adjustment_worksheet.2c_schedule_e_total_california_amount")).toBe(
+      -25_000,
+    );
+    expect(value("form-3801", "2.part4.row1_col_c_prior_unallowed_loss")).toBeUndefined();
+    expect(value("form-540", "line.17_ca_agi")).toBe(agi);
+    expect(pending).toEqual([]);
+  });
+
+  it("takes the California carryover off Schedule E income even with a loss on the sale", () => {
+    const facts = soldAt(-20_000, -12_000).map((fact) =>
+      fact.key === makeCaPassiveCarryoverKey(RENTAL.key) ? { ...fact, value: 30_000 } : fact,
+    );
+    const { value } = run(facts);
+    expect(value("form-1040", "line.11a")).toBe(143_000);
+    expect(value("form-3801", "1.adjustment_worksheet.2c_schedule_e_total_california_amount")).toBe(
+      -35_000,
+    );
+    expect(value("schedule-ca", "0.line.b5_subtractions")).toBe(10_000);
+    expect(value("form-540", "line.17_ca_agi")).toBe(133_000);
+  });
+});
+
 describe("what FTB 3801 does not place", () => {
-  it("an overall loss on an entire disposition is a gap", () => {
-    // The gains are $20,000 and the losses $25,000.
-    const { reason } = run(soldAt(15000, 5000));
-    expect(reason("form-3801", "0.line.3_total_passive_income_or_loss")).toContain(UNMODELED_GAP);
-    expect(reason("form-540", "line.17_ca_agi")).toBeDefined();
+  it("includes a K-1 rental's income federally and keeps the California K-1 stop", () => {
+    const rent = cadsuaneScenario.facts.filter(({ key }) => key.endsWith(".caemlyn-apartments"));
+    const { value, reason } = run([...base.facts, ...rent]);
+    expect(value("form-1040", "line.11a")).toBe(200_000 + 319_000 + 12_000);
+    expect(reason("form-3801", "0.line.3_total_passive_income_or_loss")).toBe(PASSIVE_K1_GAP);
+    expect(value("form-540", "line.17_ca_agi")).toBeUndefined();
+  });
+
+  it("names the Form 8582 stop instead of dropping another partnership's passive loss", () => {
+    const k1 = cadsuaneScenario.facts.filter(({ key }) => key.startsWith("k1."));
+    const { value, reason } = run([...base.facts, ...k1]);
+    expect(value("form-1040", "line.11a")).toBeUndefined();
+    expect(reason("form-1040", "line.11a")).toContain("Form 8582 cannot be figured");
+    expect(reason("form-3801", "0.line.3_total_passive_income_or_loss")).toBe(PASSIVE_K1_GAP);
+    expect(value("form-540", "line.17_ca_agi")).toBeUndefined();
   });
 
   it("a sale at a loss is a gap on Schedule D-1 when a part of the rental was kept", () => {

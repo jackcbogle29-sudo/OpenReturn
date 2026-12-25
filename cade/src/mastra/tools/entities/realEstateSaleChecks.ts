@@ -47,6 +47,11 @@ export function formsOf(
       `Neither form was read as the spouse's. ${secondForm1099SKey} is the other spouse's form: ingest it again with transferor "spouse" and corrects: "${secondForm1099SKey}". It is a corrected copy or a second reading: ingest it again with corrects: "${form1099SKey}".`,
     );
   }
+  if (forms.length > 1 && forms.every(({ owner }) => owner === "spouse")) {
+    refuse(
+      "Both forms name the same spouse. Check which form belongs to each seller before combining them.",
+    );
+  }
   for (const { box1 } of forms) {
     if (box1 !== undefined && box1 !== dateSold) {
       refuse(

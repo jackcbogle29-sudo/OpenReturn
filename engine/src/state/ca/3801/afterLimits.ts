@@ -26,13 +26,15 @@ import type { Form3801FilingInfo } from "./filingInfo.js";
  * A passive activity keeps its income (column (a)) less the part of its losses
  * (columns (b) and (c)) that the form allows: Part VIII column (c) when it is
  * listed there, all of them otherwise (an overall gain, or line 3 income or
- * zero). A sale's gain or loss is not in it: Schedule D-1 or Form 4797 has it. A nonpassive activity keeps its California net income or loss.
+ * zero). A sale's gain or loss is not in it: Schedule D-1 or Form 4797 has it.
+ * A fully disposed rental with an overall loss has no row in Parts IV–V but
+ * takes the carried loss here. Other off-form activities keep their net amount.
  */
 export function californiaAfterLimits(
   activity: CaScheduleEActivity,
   allocation: LossAllocation,
 ): number {
-  if (!activity.passive) return activity.californiaNet;
+  if (!activity.passive) return activity.californiaNet - (activity.releasedCarryover ?? 0);
   const income = sum(...activity.rows.map(scheduleIncome));
   const losses = sum(...activity.rows.map((row) => scheduleLoss(row) + row.priorUnallowedLoss));
   const listed = allocation.part8.find((row) => row.factKey === activity.factKey);

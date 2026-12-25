@@ -108,6 +108,13 @@ describe("the forms and the price", () => {
     );
   });
 
+  it("does not count a spouse's own copy as the other spouse's share", () => {
+    const forms = [form(FORM_KEY, { owner: "spouse" }), form(SPOUSE_FORM_KEY, { owner: "spouse" })];
+    expect(() => realEstateSaleRecord({ ...couple, sellersPrice: 1_200_001 }, forms)).toThrow(
+      /same spouse/,
+    );
+  });
+
   it("takes the whole price that both spouses' forms show, or each one's half", () => {
     for (const sellersPrice of [600_000.5, 1_200_001]) {
       const { rows } = realEstateSaleRecord({ ...couple, sellersPrice }, both);

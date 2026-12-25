@@ -5,12 +5,13 @@
  */
 
 import { pendingInputs, readyToFile } from "@openreturn/engine";
-import { makeBusinessPropertySaleFactKey } from "@openreturn/engine/facts";
+import { caCaliforniaAmountKey, makeBusinessPropertySaleFactKey } from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { callTool, evaluate, factsOf, filingOf, lineOf, type Filing } from "./scenarioFiling";
 
+const { recordTaxFacts } = await import("../../src/mastra/tools/core/taxFacts");
 const { ingest1099S } = await import("../../src/mastra/tools/ingest/ingest1099S");
 const { recordRealEstateSale } =
   await import("../../src/mastra/tools/entities/recordRealEstateSale");
@@ -166,14 +167,21 @@ describe("theodrin's rental", SLOW, () => {
     expect(await isReady(filing)).toBe(true);
   });
 
-  it("names the CPA for a California loss, also when the rental was a gap before its sale", async () => {
+  it("releases the carried rental losses after the whole property is sold at a loss", async () => {
     const { filing } = await untold("theodrin", "overall-loss");
     // 200,000 less 12,000 is under the basis of 220,000.
     const sellingExpenses = [{ what: "commission and escrow", amount: 12_000 }];
     const loss = { ...RENTAL_SALE, sellersPrice: 200_000, sellingExpenses };
     const { needsCpa, stillNeeded } = await sell(filing, loss);
     expect(stillNeeded).toEqual([]);
-    expect(needsCpa).toEqual([expect.stringContaining("FTB 3801 cannot place it")]);
+    expect(needsCpa).toEqual([]);
+    const result = await evaluate(filing);
+    // 200,000 wages - 32,000 on the sale - 5,000 current loss - 20,000 carried.
+    expect(lineOf(result, "form-1040.line.11a")).toBe(143_000);
+    expect(lineOf(result, "form-540.line.17_ca_agi")).toBe(143_000);
+    expect(lineOf(result, "form-1040.line.24")).toBe(23_387);
+    expect(lineOf(result, "form-540.line.64_total_tax")).toBe(9_054);
+    expect(readyToFile(pendingInputs(result))).toBe(true);
   });
 
   it("says what a sale recorded as a home leaves open on the rental", async () => {
@@ -345,6 +353,64 @@ const LOT_SALE = {
   formAlsoCovers: "another_owner",
 };
 
+const HOME = {
+  ...LOT,
+  use: "main_home",
+  description: HOME_FORM.box3,
+  dateSold: HOME_FORM.box1,
+  startingBasis: 500_000,
+  mainHome: HOME_SALE.mainHome,
+};
+
+describe("a home bought for $500,000", SLOW, () => {
+  it.each([
+    [700_000, 0],
+    [1_100_000, 100_000],
+  ])("reports the couple's full proceeds of %d on Form 8949", async (box2, gain) => {
+    const { filing } = await untold("alivia", "joint-" + box2);
+    const form = await ingest(filing, { ...HOME_FORM, box2, box6: 0 });
+    await sell(filing, { ...HOME, form1099SKey: form.factKey });
+    const result = await evaluate(filing);
+    expect(lineOf(result, "form-8949.1.part2.row1_proceeds")).toBe(box2);
+    expect(lineOf(result, "form-8949.1.part2.row1_gain_loss")).toBe(gain);
+    expect(lineOf(result, "form-540.line.17_ca_agi")).toBe(360_000 + gain);
+  });
+
+  /*
+   * Pub. 523 Worksheets 1–3. Of $218,400 gain, $18,400 of allowed or allowable
+   * home-office depreciation is never excluded. A qualifying move at 12 months
+   * gives a $125,000 limit instead of the usual $250,000.
+   */
+  it.each([
+    ["both tests met", {}, 18_400],
+    [
+      "work move",
+      {
+        useTestMet: false,
+        claimsPartialExclusion: true,
+        partialExclusion: { taxpayer: { monthsOwned: 24, monthsLived: 12 } },
+      },
+      93_400,
+    ],
+    ["no qualifying event", { useTestMet: false, claimsPartialExclusion: false }, 218_400],
+  ] as const)("keeps the office depreciation taxable with %s", async (name, answers, gain) => {
+    const { filing } = await untold("theodrin", name, { without: /^(rental|ca_passive)\./ });
+    const form = await ingest(filing, { ...HOME_FORM, box2: 700_000, box6: 0 });
+    const sale = await sell(filing, {
+      ...HOME,
+      form1099SKey: form.factKey,
+      depreciation: 18_400,
+      rentalLossesNotAllowed: false,
+      mainHome: { ...HOME.mainHome, ...answers },
+    });
+    expect(sale.adjustedBasis).toBe(481_600);
+    const result = await evaluate(filing);
+    expect(lineOf(result, "form-1040.line.7a")).toBe(gain);
+    expect(lineOf(result, "schedule-d.1.line.19_unrecaptured_sec1250_gain")).toBe(18_400);
+    expect(lineOf(result, "form-540.line.17_ca_agi")).toBe(200_000 + gain);
+  });
+});
+
 describe("alivia's home and lot", SLOW, () => {
   it("give the scenario's facts, and the return is ready", async () => {
     const { filing, expected } = await untold("alivia", "home-and-lot");
@@ -357,7 +423,22 @@ describe("alivia's home and lot", SLOW, () => {
     expect(second).toMatchObject({ stillNeeded: [], needsCpa: [] });
     const facts = await factsOf(filing);
     for (const [key, value] of expected) expect(facts.get(key), key).toMatchObject(value);
-    expect(await isReady(filing)).toBe(true);
+    const result = await evaluate(filing);
+    // The lot's two rows reconcile to the full $480,000. The brother's half nets to zero.
+    const rows = [1, 2, 3].map((row) => {
+      const prefix = "form-8949.1.part2.row" + row;
+      return [lineOf(result, prefix + "_proceeds"), lineOf(result, prefix + "_gain_loss")];
+    });
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        [240_000, 19_400],
+        [240_000, 0],
+      ]),
+    );
+    expect(lineOf(result, "form-8949.1.part2.totals_proceeds")).toBe(2_090_000);
+    expect(lineOf(result, "form-1040.line.24")).toBe(87_044);
+    expect(lineOf(result, "form-540.line.64_total_tax")).toBe(36_239);
+    expect(readyToFile(pendingInputs(result))).toBe(true);
   });
 
   it("say what a CPA must finish, again when the answer is given again", async () => {
@@ -411,5 +492,69 @@ describe("alivia's home and lot", SLOW, () => {
       /not on the 2025 return/,
     );
     expect(await factsOf(filing)).toEqual(before);
+  });
+});
+
+describe("A sale after the California allocation", SLOW, () => {
+  it("asks for a new net amount once, and keeps it across identical readings", async () => {
+    const { filing } = await untold("nildra", "part-year");
+    const key = caCaliforniaAmountKey("7a");
+    const pending = async () => pendingInputs(await evaluate(filing)).pendingFacts;
+    const paper = { ...HOME_FORM, box2: 800_000, box6: 0 };
+    const { factKey, saleId } = await ingest(filing, paper);
+    const sale = { ...HOME, form1099SKey: factKey };
+    await sell(filing, sale);
+    expect(await pending()).toContain(key);
+    // Assume no CA-source carry or distribution. The two CA stock losses offset $14,800.
+    const confirmed = {
+      key,
+      category: "state_local_tax",
+      value: 35_200,
+      sourceNote: "Updated California worksheet",
+    };
+    await call(recordTaxFacts, filing, { facts: [confirmed] });
+    expect(lineOf(await evaluate(filing), "form-540nr.1.line.32_ca_agi")).toBe(72_000);
+    expect(await pending()).not.toContain(key);
+    expect(
+      (await ingest(filing, { ...paper, corrected: true, corrects: factKey })).salesTakenBack,
+    ).toEqual([]);
+    expect(await pending()).not.toContain(key);
+    await sell(filing, { ...sale, saleId });
+    expect(await pending()).not.toContain(key);
+    await sell(filing, { ...sale, saleId, startingBasis: 510_000 });
+    expect(await pending()).toContain(key);
+    await call(recordTaxFacts, filing, { facts: [{ ...confirmed, value: 25_200 }] });
+    expect(await pending()).not.toContain(key);
+    await call(takeBackRealEstateSale, filing, { formOrSale: saleId, reason: "Wrong filing" });
+    await call(takeBackRealEstateSale, filing, { formOrSale: factKey, reason: "Wrong filing" });
+    expect(await pending()).toContain(key);
+  });
+});
+
+describe("spouses reporting one home on two forms", SLOW, () => {
+  it("keeps the sale through a same-box correction and takes it back once for a changed price", async () => {
+    const { filing } = await untold("alivia", "two-sellers");
+    const half = { ...HOME_FORM, box2: 550_000, box6: 0 };
+    const first = await ingest(filing, { ...half, transferor: "taxpayer" });
+    const second = await ingest(filing, { ...half, transferor: "spouse" });
+    expect(second.factKey).not.toBe(first.factKey);
+    const sale = {
+      ...HOME,
+      form1099SKey: first.factKey,
+      secondForm1099SKey: second.factKey,
+      sellersPrice: 1_100_000,
+    };
+    const { saleId } = await sell(filing, sale);
+    expect(await gainOf(filing)).toBe(100_000);
+    const copy = { ...half, corrected: true, corrects: second.factKey };
+    expect((await ingest(filing, copy)).salesTakenBack).toEqual([]);
+    expect((await factsOf(filing)).get(second.factKey)).toMatchObject({ owner: "spouse" });
+    expect(await gainOf(filing)).toBe(100_000);
+    const changed = await ingest(filing, { ...copy, box2: 540_000 });
+    expect(changed.salesTakenBack).toEqual([saleId]);
+    expect(await isReady(filing)).toBe(false);
+    await sell(filing, { ...sale, saleId, sellersPrice: 1_090_000 });
+    expect(await gainOf(filing)).toBe(90_000);
+    expect(await isReady(filing)).toBe(true);
   });
 });

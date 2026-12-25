@@ -43,6 +43,7 @@ import type { LateOwners } from "../../../federal/rentals/lateOwner.js";
 import { isRentalActivity, selfRentalState } from "../../../federal/rentals/passive.js";
 import type { PropertyColumn, RentalProperty } from "../../../federal/schedule-e/filingInfo.js";
 import { line21Amount, rentalLine21Gap } from "../../../federal/schedule-e/lines.js";
+import { roundDollars } from "../../../money.js";
 import type { FilingStatus } from "../../../values.js";
 import { californiaAdjustment, form3885AFigures } from "../3885a/lines.js";
 import { statedRentalDepreciation } from "../schedule-ca/statedDepreciation.js";
@@ -61,6 +62,8 @@ export interface CaScheduleEActivity {
   californiaAdjustment: number;
   /* federalNet plus californiaAdjustment. */
   californiaNet: number;
+  /* Carried loss allowed on the Schedule E worksheet outside Parts IV and V. */
+  releasedCarryover?: number;
   /* On FTB 3801 Parts IV or V: a passive activity for California. */
   passive: boolean;
   /* Its Part IV and Part V rows (one, or two when the carryover goes to Part V). */
@@ -89,7 +92,7 @@ export type PropertyOutcome =
   | { kind: "gap"; reason: string; producesLoss?: boolean };
 
 export const UNMODELED_GAP =
-  "A passive rental the engine does not model for the passive activity rules (an entire disposition with a loss or with no sale that states its gain, a type 8 property, a passive trade or business or land with net income) is on the return, so FTB 3801 cannot place it.";
+  "A passive rental the engine does not model for the passive activity rules (an entire disposition with no sale amount, a type 8 property, a passive trade or business or land with net income) is on the return, so FTB 3801 cannot place it.";
 export const FORMER_PASSIVE_GAP =
   "A property that is not passive for California has a California prior year unallowed loss (a former passive activity), which FTB 3801 does not model.";
 export const CALIFORNIA_AT_RISK_GAP =
@@ -249,12 +252,7 @@ function rowsWithGain(
   return [withOtherForms(current, form4797AmountsOf(answers, view.factKey)), ...prior];
 }
 
-/*
- * An entire disposition FTB 3801 cannot place: no sale at a gain is known, or
- * the losses are more than the gain. Such an overall loss is allowed in full off
- * the form (irs-8582-inst-2025::sec::reporting-an-entire-disposition-on-form-4797-or::b01),
- * which the adjustment worksheet does not model.
- */
+/* An entire disposition needs the amount from the sale before it can release losses. */
 function unplacedDisposition(
   view: RentalProperty,
   answers: PlacementAnswers,
@@ -263,7 +261,15 @@ function unplacedDisposition(
   const state = rentalDispositionState(view, answers, californiaNet);
   if (state === "not_disposed") return false;
   const sold = answers.form4797Activities?.amounts.some((entry) => entry.key === view.factKey);
-  return state !== "overall_gain" || sold !== true;
+  return state === "waits" || sold !== true;
+}
+
+/* A passive property that has no placement or no supported treatment for its carryover. */
+function placementGap(view: RentalProperty, answers: PlacementAnswers, net: number) {
+  if (view.passive && (unplacedDisposition(view, answers, net) || unmodeled(view.value, net))) {
+    return UNMODELED_GAP;
+  }
+  return selfRentalState(view.value, net) === "waits" ? SELF_RENTAL_CARRYOVER_GAP : undefined;
 }
 
 /* One property's California figures, rows and whether it needs the form. */
@@ -287,15 +293,8 @@ export function californiaProperty(
     value: { ...property.value, priorYearUnallowedLoss: carryover },
     passive,
   };
-  if (
-    passive &&
-    (unplacedDisposition(view, answers, californiaNet) || unmodeled(view.value, californiaNet))
-  ) {
-    return { kind: "gap", reason: UNMODELED_GAP, producesLoss };
-  }
-  if (selfRentalState(view.value, californiaNet) === "waits") {
-    return { kind: "gap", reason: SELF_RENTAL_CARRYOVER_GAP, producesLoss };
-  }
+  const gap = placementGap(view, answers, californiaNet);
+  if (gap) return { kind: "gap", reason: gap, producesLoss };
   const placement = placementOf(view, answers, californiaNet);
   if (placement === "lived_apart") {
     return { kind: "waits", keys: [SPOUSE_KEYS.livedApartAllYear], producesLoss };
@@ -305,6 +304,11 @@ export function californiaProperty(
     return { kind: "waits", keys: [property.factKey], producesLoss };
   }
   const rows = placement === null ? [] : rowsWithGain(view, placement, californiaNet, answers);
+  /*
+   * CA R&TC 17561(c), FTB 3801 Steps 2 and 4: a complete disposition at an
+   * overall loss skips Parts IV/V. Column (c) still takes the carried loss.
+   */
+  const release = passive && placement === null && view.value.disposedOfEntirely;
   const activity: CaScheduleEActivity = {
     factKey: property.factKey,
     column: property.column,
@@ -314,6 +318,7 @@ export function californiaProperty(
     federalNet,
     californiaAdjustment: adjustment,
     californiaNet,
+    releasedCarryover: release ? roundDollars(carryover) : undefined,
     passive: rows.length > 0,
     rows,
   };

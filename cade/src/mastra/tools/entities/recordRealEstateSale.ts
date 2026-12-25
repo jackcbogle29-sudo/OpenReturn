@@ -330,7 +330,15 @@ export const recordRealEstateSale = createTool({
       const recorded = await listFacts(scope, { taxYear: year, limit: null });
       const { rows, sourceNote, ...record } = realEstateSaleRecord(input, recorded);
       const ctx = { scope, userId, filingId, year, sourceNote };
-      return { record, facts: rows.map((row) => factRow(ctx, row)) };
+      /*
+       * Repeating the same answers must keep the California allocation already
+       * confirmed for this sale (Schedule CA 540NR).
+       */
+      const changed = rows.filter(({ category, key, value }) => {
+        const last = recorded.find((row) => row.key === key);
+        return last?.category !== category || JSON.stringify(last.value) !== JSON.stringify(value);
+      });
+      return { record, facts: changed.map((row) => factRow(ctx, row)) };
     });
     const { otherPropertyToRecord, ...result } = record;
     const inputs = await loadScenarioInputs(scope, { id: filingId, taxYear: year });

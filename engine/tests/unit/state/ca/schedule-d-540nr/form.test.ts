@@ -362,3 +362,85 @@ describe("Schedule D (540NR), no facts, nothing changes", () => {
     expect(resident.value("schedule-ca", "0.line.7a_subtractions")).toBe(3700);
   });
 });
+
+/* Inputs are newest first, as evaluateScenario and the app's fact list require. */
+describe("Schedule CA (540NR) line 7a after a home sale", () => {
+  const key = caCaliforniaAmountKey("7a");
+  const amount = (value: number) => numberFact("state_local_tax", key, value);
+  const home = (dateSold: string, basis = 500_000) =>
+    numberFact("capital_gains", makeRealEstateSaleFactKey("maple"), {
+      description: "19 Maple Street, Fresno, CA",
+      dateAcquired: "03/01/2015",
+      dateSold,
+      basis,
+      grossProceeds: 800_000,
+      use: "main_home",
+      mainHome: {
+        ownershipTestMet: true,
+        useTestMet: true,
+        excludedGainOnAnotherHomeWithinTwoYears: false,
+        nonqualifiedUseAfter2008: false,
+        depreciationAfterMay1997: 0,
+      },
+    } satisfies RealEstateSaleFactValue);
+
+  it("drops the old capped loss instead of adding $50,000 to it", () => {
+    const run = evaluate([home("06/30/2025"), ...base.facts]);
+    expect(run.value("form-1040", "line.7a")).toBe(50_700);
+    expect(run.value(CA, "0.line.7a_total_ca_law")).toBe(40_200);
+    expect(run.pending.pendingFacts.filter((fact) => fact === key)).toEqual([key]);
+    expect(run.value(CA, "0.line.7a_ca_amounts")).toBeUndefined();
+    expect(run.value("form-540nr", "1.line.32_ca_agi")).toBeUndefined();
+    expect(run.value("form-540nr", "2.line.74_total_tax")).toBeUndefined();
+  });
+
+  // FTB Pub. 1031, real property: a California home's gain is California income even before the move.
+  it.each(["06/30/2025", "11/30/2025"])("waits for the new allocation on a sale on %s", (day) => {
+    const wages = base.facts.filter(
+      (fact) =>
+        ["wages", "identity", "health_coverage"].includes(fact.category) ||
+        fact.key === caCaliforniaAmountKey("1a"),
+    );
+    const report = [decision("decisions.scope.has_reportable_sales", false)];
+    const before = evaluate([home(day), amount(0), ...wages], report);
+    expect(before.pending.pendingFacts).toContain(key);
+    expect(before.value("form-1040", "line.7a")).toBe(50_000);
+    const after = evaluate([amount(50_000), home(day), ...wages], report);
+    expect(after.pending.pendingFacts).not.toContain(key);
+    expect(after.value(CA, "0.line.7a_ca_amounts")).toBe(50_000);
+    expect(after.value("form-540nr", "1.line.32_ca_agi")).toBe(86_000);
+    expect(after.value("form-540nr", "2.line.74_total_tax")).toBeGreaterThan(0);
+    const removed = { ...home(day), value: { replacedBy: "nothing" } };
+    const noSale = evaluate([removed, amount(50_000), ...wages], report);
+    expect(noSale.pending.pendingFacts).not.toContain(key);
+    expect(noSale.value("form-540nr", "1.line.32_ca_agi")).toBe(36_000);
+  });
+
+  it("waits even when the sale exactly offsets the all-source loss in column D", () => {
+    const sale = home("06/30/2025", 540_200);
+    const run = evaluate([sale, ...base.facts]);
+    expect(run.pending.pendingFacts).toContain(key);
+    expect(run.value("form-540nr", "1.line.32_ca_agi")).toBeUndefined();
+    // The CA-source loss is $14,800 - $9,800, capped at $3,000.
+    const after = evaluate([amount(-3_000), sale, ...base.facts]);
+    expect(after.pending.pendingFacts).not.toContain(key);
+    expect(after.value(CA, "0.line.7a_ca_amounts")).toBe(-3_000);
+    expect(after.value("form-540nr", "1.line.32_ca_agi")).toBe(33_800);
+    expect(after.value("form-540nr", "2.line.74_total_tax")).toBeGreaterThan(0);
+  });
+
+  it("accepts a fresh zero but asks again after a correction or withdrawal", () => {
+    // $14,800 taxable offsets the two California losses, with no CA-source carry or distribution.
+    const sale = home("06/30/2025", 535_200);
+    const corrected = home("06/30/2025", 490_000);
+    const withdrawn = { ...sale, value: { replacedBy: "nothing" } };
+    const facts = [amount(0), sale, ...base.facts];
+    const confirmed = evaluate(facts);
+    expect(confirmed.pending.pendingFacts).not.toContain(key);
+    expect(confirmed.value(CA, "0.line.7a_ca_amounts")).toBe(0);
+    expect(confirmed.value("form-540nr", "1.line.32_ca_agi")).toBe(36_800);
+    for (const action of [corrected, withdrawn]) {
+      expect(evaluate([action, ...facts]).pending.pendingFacts).toContain(key);
+    }
+  });
+});
