@@ -17,16 +17,16 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-10-round-1.md](reviews/pr-10-round-1.md) | #10, sales left out (job 04) | as job 04 | `Review answered: pr-10 round 1` |
-| [reviews/pr-11-round-1.md](reviews/pr-11-round-1.md) | #11, college savings withdrawals (job 05) | as job 05 | `Review answered: pr-11 round 1` |
-| [reviews/pr-12-round-1.md](reviews/pr-12-round-1.md) | #12, employee stock purchase shares (job 06) | as job 06 | `Review answered: pr-12 round 1` |
-| [reviews/pr-13-round-1.md](reviews/pr-13-round-1.md) | #13, bond discount from Form 1099-OID (job 07) | as job 07 | `Review answered: pr-13 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
 | Closed: [reviews/pr-7-round-2.md](reviews/pr-7-round-2.md) | #7, community income | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-10-round-1.md](reviews/pr-10-round-1.md) | #10, sales left out (job 04) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-11-round-1.md](reviews/pr-11-round-1.md) | #11, college savings withdrawals (job 05) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-12-round-1.md](reviews/pr-12-round-1.md) | #12, employee stock purchase shares (job 06) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-13-round-1.md](reviews/pr-13-round-1.md) | #13, bond discount from Form 1099-OID (job 07) | | Closed. Reviewed again and fit |
 
-A row that says "Closed" is finished: don't take it.
+A row that says "Closed" is finished: don't take it. It holds none of the three places, even when its pull request lacks the marker line.
 
 ## Jobs, in this order
 
