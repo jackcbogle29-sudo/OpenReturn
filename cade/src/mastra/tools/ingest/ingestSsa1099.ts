@@ -17,6 +17,16 @@ type Owner = "taxpayer" | "spouse";
 
 const normalized = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
+function matchesName(printed: string, forename: unknown, surname: unknown): boolean {
+  return (
+    typeof forename === "string" &&
+    typeof surname === "string" &&
+    forename.trim().replace(/\./g, "").length > 1 &&
+    surname.trim() !== "" &&
+    normalized(printed) === normalized(forename + " " + surname)
+  );
+}
+
 /*
  * Pub. 915 (2025), Form SSA-1099 box 1 names the beneficiary. Compare whole
  * names on this return only. An initial or a family name cannot settle it.
@@ -43,19 +53,12 @@ async function beneficiary(
       SPOUSE_KEYS.lastName,
     ]);
     const names = new Map(rows.map(({ key, value }) => [key, value]));
-    const matches = (given: string, family: string) => {
-      const forename = names.get(given);
-      const surname = names.get(family);
-      return (
-        typeof forename === "string" &&
-        typeof surname === "string" &&
-        forename.trim().replace(/\./g, "").length > 1 &&
-        surname.trim() !== "" &&
-        normalized(printed) === normalized(forename + " " + surname)
-      );
-    };
-    const taxpayer = matches(first, last);
-    const spouse = matches(SPOUSE_KEYS.firstName, SPOUSE_KEYS.lastName);
+    const taxpayer = matchesName(printed, names.get(first), names.get(last));
+    const spouse = matchesName(
+      printed,
+      names.get(SPOUSE_KEYS.firstName),
+      names.get(SPOUSE_KEYS.lastName),
+    );
     if (taxpayer !== spouse) {
       const found = taxpayer ? "taxpayer" : "spouse";
       if (owner && owner !== found) {
