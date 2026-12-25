@@ -10,7 +10,7 @@ The code is written, by its own account, and every suite that runs without a win
 
 ## Taking it
 
-Another chat wrote this branch. Its last push was `b791334a3`, on December 24 at 9:15 PM Central. Right before you take it, fetch again and look at the last commit. If it is "Free for the queue", the job is free at once: read what was pushed after `b791334a3` first, since this file was written before it. If it is still `b791334a3`, the job is free too. If it is anything else, someone is on it: leave this job and take the next one, as QUEUE.md says under "K1 and READER". Take it with an empty commit, "Take queue job READER", pushed without force.
+Another chat wrote this branch and has let it go. Its last work is `b791334a3`, from December 24 at 9:15 PM Central. On top of it is an empty commit, `16d5f0917`, "Free for the queue", from December 25 at 7:43 AM. So the job is free, and nothing in the code is newer than this file. Right before you take it, fetch again. If the last commit is anything other than a "Free for the queue", someone is on it: leave this job and take the next one, as QUEUE.md says under "K1 and READER". Take it with an empty commit, "Take queue job READER", pushed without force.
 
 ## Success
 

@@ -10,7 +10,7 @@ The work itself is done, by its own account: the errors E1 to E25 of [finish-k1.
 
 ## Taking it
 
-Another chat wrote this branch. Its last push was `b72aec2b0`, on December 24 at 8:04 PM Central. Right before you take it, fetch again and look at the last commit. If it is "Free for the queue", the job is free at once: read what was pushed after `b72aec2b0` first, since this file was written before it. If it is still `b72aec2b0`, the job is free too. If it is anything else, someone is on it: leave this job and take the next one, as QUEUE.md says under "K1 and READER". Take it with an empty commit, "Take queue job K1", pushed without force.
+Another chat wrote this branch and has let it go. Its last work is `b72aec2b0`, from December 24 at 8:04 PM Central. On top of it is an empty commit, `ad2e8014a`, "Free for the queue", from December 25 at 7:41 AM. So the job is free, and nothing in the code is newer than this file. Right before you take it, fetch again. If the last commit is anything other than a "Free for the queue", someone is on it: leave this job and take the next one, as QUEUE.md says under "K1 and READER". Take it with an empty commit, "Take queue job K1", pushed without force.
 
 ## Success
 

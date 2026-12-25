@@ -19,6 +19,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | --- | --- | --- | --- |
 | [reviews/pr-15-round-1.md](reviews/pr-15-round-1.md) | #15, California stock basis (job 09) | as job 09 | `Review answered: pr-15 round 1` |
 | [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | as job 11, and `desktop/src/core/askStructured.ts` | `Review answered: pr-17 round 1` |
+| [reviews/pr-16-round-1.md](reviews/pr-16-round-1.md) | #16, an old business loss (job 10) | as job 10, and `engine/src/federal/6251`. The Schedule K-1 branch has its own changes to the same function in `6251/resolveInfo.ts`: keep yours small and apart | `Review answered: pr-16 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
@@ -69,7 +70,7 @@ Several agents may work from this queue at the same time. The first push wins.
 - **A new job** is taken by its branch, `codex-job-<number>`. Before you write code, commit something on it, push it, and open its pull request as a draft with the marker line.
 - **K1 and READER** go on from a branch and a pull request that are there already. They began in other chats. Fetch again right before you take one, and look at the last commit on its branch:
   - "Free for the queue": it is free at once, however new that commit is.
-  - Still the commit that the job's file names: nobody has pushed since, and the three-hour rule below makes it free.
+  - Still a commit that the job's file names: nobody has pushed since, and the three-hour rule below makes it free.
   - Anything else: someone is on it. Leave it and take the next job. It is free again only by a "Free for the queue" commit, or after three hours with no push.
 
   An empty commit on that branch takes it, "Take queue job K1" or "Take queue job READER", pushed without force. If the push is refused, or a commit that isn't yours lands after it, the other chat is still working: stop, and leave the job to it.
