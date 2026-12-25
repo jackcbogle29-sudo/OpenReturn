@@ -21,6 +21,7 @@ import { resolve3903Info } from "../3903/resolveInfo.js";
 import { sectionBSendsOf } from "../4684/receivers.js";
 import { resolve4684Info } from "../4684/resolveInfo.js";
 import { resolve4797Info } from "../4797/resolveInfo.js";
+import { educationPlans, incomeOnReturn } from "../5329/educationPlans.js";
 import { form5471ScheduleOneFallback } from "../5471/receivers.js";
 import {
   withDeclinedWorkOpportunityBusinesses,
@@ -136,6 +137,7 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
   const form8814Line12 = figuredForm8814(form8814Totals(inputs))?.line12 ?? 0;
   const canceledDebt = canceledDebtLine8c(inputs);
   const remaining = remainingLinesInfo(inputs);
+  const qtp = educationPlans(inputs);
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_1",
     fallbacks: [
@@ -158,6 +160,10 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
           (studentLoanInterest ?? 0) > 0,
       },
       { rule: "fallback: a line 8z item below 0", value: negativeLine8zItem },
+      {
+        rule: "fallback: taxable or unresolved Form 1099-Q distribution",
+        value: qtp !== undefined && (qtp.pending.length > 0 || incomeOnReturn(qtp.federal) > 0),
+      },
       moving.fallback,
       employeeBusinessExpensesFallback(inputs),
       {
@@ -200,10 +206,12 @@ export function resolveSchedule1Info(inputs: ResolverInputs): Schedule1FilingInf
   return {
     ...answers,
     ...remaining.info,
+    ...(qtp ? { qtp } : {}),
     mustFile: { "schedule-1": resolution },
     missingInputs: {
       "schedule-1": [
         ...(answers.missingInputs?.["schedule-1"] ?? []),
+        ...(qtp?.pending ?? []),
         ...studentLoan.missing,
         ...canceledDebt.missing,
         ...remaining.missing,

@@ -194,6 +194,14 @@ export const getCaseState = createTool({
       .boolean()
       .describe("False while any decision, fact or assumption is pending. A CPA still reviews."),
     attachments: attachmentsField,
+    qtp: z
+      .object({
+        reason: z.string().optional(),
+        otherRecipients: z.array(
+          z.object({ student: z.string(), income: z.number(), californiaIncome: z.number() }),
+        ),
+      })
+      .optional(),
     money: z
       .object({
         totalWages: moneyLine,
@@ -249,6 +257,16 @@ export const getCaseState = createTool({
       assumptionsInUse: state.assumptionsInUse,
       readyToFile: state.readyToFile,
       attachments: state.attachments,
+      ...(state.filingInfo.qtp
+        ? {
+            qtp: {
+              reason: state.filingInfo.qtp.reason,
+              otherRecipients: state.filingInfo.qtp.reason
+                ? []
+                : state.filingInfo.qtp.otherRecipients,
+            },
+          }
+        : {}),
       money,
       factCount,
       hasPriorYearReturn: state.hasPriorYearReturn,

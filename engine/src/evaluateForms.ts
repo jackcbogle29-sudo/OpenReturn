@@ -9,10 +9,12 @@
 
 import { evaluateAllForms } from "./engine.js";
 import type { AIDecisionRow, TaxFactRow } from "./facts/rows.js";
+import { withEducationCredit } from "./federal/5329/qtpCredit.js";
 import { probeDecisions, withFormsFiledByTheirLines } from "./filesWhenItsLines.js";
 import { resolveFilingInfo, type FilingInfo } from "./filingInfo.js";
 import { FORMS, catalog as bundledCatalog, registerAllForms } from "./registry.js";
 import { withRequiredAttachments, type RequiredAttachment } from "./requiredAttachments.js";
+import type { ResolverInputs } from "./resolverInputs.js";
 import {
   makeDecisionsView,
   makeFactsView,
@@ -43,10 +45,12 @@ export function evaluateForms(
 ): FormsPass {
   // Idempotent and cheap: run per call, not as a module-load side effect.
   registerAllForms();
-  const settled = withFormsFiledByTheirLines(
-    (added) => formsPass(taxYear, facts, decisions, added),
-    bundledCatalog,
-    FORMS,
+  const settled = withEducationCredit((credit) =>
+    withFormsFiledByTheirLines(
+      (added) => formsPass(taxYear, facts, decisions, added, credit),
+      bundledCatalog,
+      FORMS,
+    ),
   );
   return withRequiredAttachments(settled, FORMS);
 }
@@ -56,8 +60,10 @@ function formsPass(
   facts: TaxFactRow[],
   decisions: AIDecisionRow[],
   added: readonly string[],
+  qtpCredit?: ResolverInputs["qtpCredit"],
 ): Omit<FormsPass, "attachments"> {
   const filingInfo = resolveFilingInfo({
+    qtpCredit,
     facts: facts.map((fact) => ({ key: fact.key, value: fact.value, category: fact.category })),
     decisions: [
       ...decisions.map((decision) => ({

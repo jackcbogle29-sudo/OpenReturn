@@ -22,6 +22,7 @@ import { resolve8853Info } from "../8853/resolveInfo.js";
 import { files8853 } from "../8853/results.js";
 import { excessEmployerContributions } from "../8889/lines.js";
 import { resolve8889Info } from "../8889/resolveInfo.js";
+import { educationLines, educationPlans } from "./educationPlans.js";
 import { ablePartLines, absorbedIntoDeduction, excessPartLines } from "./excessParts.js";
 import type { Form5329Accounts, PartRead } from "./filingInfo.js";
 import { form8853PartALines, form8889Lines } from "./healthAccounts.js";
@@ -35,7 +36,7 @@ export const COVERDELL_LIMIT = 2000;
 export const ABLE_ANNUAL_LIMIT = 19000;
 
 export const EDUCATION_DISTRIBUTION_GAP =
-  "A taxable distribution from a Coverdell ESA, a QTP or an ABLE account: the engine reads no Form 1099-Q or 1099-QA and does not figure the taxable earnings (Schedule 1 line 8z or 8q), so Part II is not figured.";
+  "A taxable distribution from a Coverdell ESA, a QTP or an ABLE account: the return needs a supported Form 1099-Q and expenses. An ABLE distribution on Form 1099-QA needs separate review.";
 export const TWO_MSA_HOLDERS_GAP =
   "Both spouses hold an Archer MSA: the engine figures one Form 8853, so Part VI cannot tell whose contributions are whose.";
 
@@ -235,11 +236,15 @@ export function accountsOf(
    */
   const ableOnLine8q =
     owner === "taxpayer" && (num(inputs, OTHER_INCOME_KEYS.ableTaxableDistributions) ?? 0) > 0;
+  const qtp = educationPlans(inputs);
+  const lines = qtp && !qtp.reason ? educationLines(qtp.federal[owner], 0.1) : undefined;
   return {
     partII:
-      answers?.taxableEducationOrAbleDistribution === true || ableOnLine8q
-        ? { kind: "gap", reason: EDUCATION_DISTRIBUTION_GAP }
-        : { kind: "blank" },
+      lines && !ableOnLine8q
+        ? { kind: "lines", lines }
+        : answers?.taxableEducationOrAbleDistribution === true || ableOnLine8q
+          ? { kind: "gap", reason: EDUCATION_DISTRIBUTION_GAP }
+          : { kind: "blank" },
     partIII: partIII(inputs, owner, answers, rows),
     partIV: partIV(inputs, owner, answers, rows, notOnLine19),
     partV: partV(answers),

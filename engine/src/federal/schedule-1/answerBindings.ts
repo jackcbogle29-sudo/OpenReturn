@@ -8,6 +8,7 @@ import { formatDollars, roundDollars, sum, sumOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { files2555 } from "../2555/results.js";
 import { alimonyGap } from "../4563/receivers.js";
+import { incomeOnReturn } from "../5329/educationPlans.js";
 import { iraAbsorbedPriorExcess } from "../5329/receivers.js";
 import { form5471OtherIncome } from "../5471/receivers.js";
 import { form8621Amount, withForm8621 } from "../8621/totals.js";
@@ -168,42 +169,47 @@ export function answerBindings(): Bindings {
      * (irs-pub-525-2025::sec::reemployment-trade-adjustment-assis::b01).
      */
     "0.line.8z": (_, info) =>
-      (info.rtaaPayments ?? 0) > 0
-        ? unsupported(
-            "Form 1099-G box 5 (RTAA payments) belongs on line 8z, and the engine does not add it yet.",
-          )
-        : // MANUAL EDIT: plus every Form 8814 line 12 (irs-8814-inst-2025::sec::line-12::b01), Form 8621's other income, Form 5471 Schedule I line 6, the HSA items (8889/otherIncome.ts) and the Archer MSA items (8853/otherIncome.ts).
-          withForm5471Income(
-            info,
-            withForm8621Income(
+      info.qtp?.reason
+        ? unsupported(info.qtp.reason)
+        : (info.rtaaPayments ?? 0) > 0
+          ? unsupported(
+              "Form 1099-G box 5 (RTAA payments) belongs on line 8z, and the engine does not add it yet.",
+            )
+          : // MANUAL EDIT: plus every Form 8814 line 12 (irs-8814-inst-2025::sec::line-12::b01), Form 8621's other income, Form 5471 Schedule I line 6, the HSA items (8889/otherIncome.ts) and the Archer MSA items (8853/otherIncome.ts).
+            withForm5471Income(
               info,
-              withArcherMsaOtherIncome(
+              withForm8621Income(
                 info,
-                withHsaOtherIncome(
+                withArcherMsaOtherIncome(
                   info,
-                  withForm8814(
-                    info.form8814Totals,
-                    roundDollars(
-                      sumOrBlank(
-                        info.miscOtherIncome,
-                        ...(info.otherIncomeItems ?? []).map((item) => item.amount),
-                        // An employee car's Form 4797 line 35 (4797/employeeVehicle.ts, decision 4797-1).
-                        info.form4797EmployeeRecapture,
+                  withHsaOtherIncome(
+                    info,
+                    withForm8814(
+                      info.form8814Totals,
+                      roundDollars(
+                        sumOrBlank(
+                          info.miscOtherIncome,
+                          info.qtp ? incomeOnReturn(info.qtp.federal) || undefined : undefined,
+                          ...(info.otherIncomeItems ?? []).map((item) => item.amount),
+                          // An employee car's Form 4797 line 35 (4797/employeeVehicle.ts, decision 4797-1).
+                          info.form4797EmployeeRecapture,
+                        ),
                       ),
+                      (figured) => figured.line12,
                     ),
-                    (figured) => figured.line12,
                   ),
                 ),
               ),
             ),
-          ),
     /*
      * "List the type and amount of income" (irs-1040-inst-2025::sec::line-8z::b01):
      * with two or more items each type prints with its amount; one item's amount
      * is line 8z itself.
      */
     "0.line.8z_type": (_, info) => {
+      const qtp = info.qtp && incomeOnReturn(info.qtp.federal);
       const items = [
+        ...(qtp ? [{ description: "QTP", amount: qtp }] : []),
         ...(info.miscOtherIncome
           ? [{ description: "Form 1099-MISC", amount: info.miscOtherIncome }]
           : []),

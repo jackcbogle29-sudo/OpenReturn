@@ -6,6 +6,7 @@ import {
   type RetirementDistributionFact,
   type ReturnPreparerFactValue,
 } from "../../../facts/index.js";
+import { educationLines, educationPlans } from "../../../federal/5329/educationPlans.js";
 import { retirementDistributionFacts } from "../../../federal/5329/partI.js";
 import { resolve8853Info } from "../../../federal/8853/resolveInfo.js";
 import { form8853Reaches } from "../../../federal/8853/results.js";
@@ -17,8 +18,9 @@ import {
 } from "../../../resolverInputs.js";
 import { earlyDistributionPart, earlyFactsOf, type EarlyDistributionPart } from "./earlyRows.js";
 import type { EarlyDistributionOwner, Form3805pFilingInfo } from "./filingInfo.js";
+import { CA_EDUCATION_ABLE_TAX_RATE } from "./lines.js";
 import { msaRolloverOf } from "./msaRollover.js";
-import { educationAbleOwners } from "./partII.js";
+import { educationAbleOwners, partIIGap } from "./partII.js";
 
 const OWNERS: EarlyDistributionOwner[] = ["taxpayer", "spouse"];
 
@@ -90,8 +92,7 @@ function mustFileFallbacks(
     {
       /*
        * Part II: "Received and owe tax on distributions from Coverdell ... QTPs,
-       * or ABLE accounts in excess of amounts spent" (::b01). The form files so
-       * that its Part II gap shows (partII.ts).
+       * or ABLE accounts in excess of amounts spent" (::b01).
        */
       rule: `fallback: ${california.label}, an amount from a Coverdell ESA, QTP or ABLE account stated in California income (${educationOwners.join(", ") || "none"})`,
       value: california.value && educationOwners.length > 0,
@@ -118,12 +119,32 @@ export function resolve3805pInfo(inputs: ResolverInputs): Form3805pFilingInfo {
       : owner === undefined
         ? { status: "gap", reason: TWO_PEOPLE_GAP }
         : earlyDistributionPart(inputs, owner, facts);
-  const educationOwners = educationAbleOwners(inputs);
+  const qtp = educationPlans(inputs);
+  const figures = qtp && !qtp.reason ? qtp.california : undefined;
+  const paid = figures
+    ? OWNERS.filter(
+        (person) => educationLines(figures[person], CA_EDUCATION_ABLE_TAX_RATE) !== undefined,
+      )
+    : [];
+  const educationOwners = [...new Set([...educationAbleOwners(inputs), ...paid])];
+  const qtpLines =
+    figures && paid.length === 1
+      ? educationLines(figures[paid[0]], CA_EDUCATION_ABLE_TAX_RATE)
+      : undefined;
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_3805p",
     fallbacks: mustFileFallbacks(inputs, earlyByOwner.flat(), part, educationOwners),
   });
-  const line6b = resolve8853Info(inputs).form8853Lines?.["0.line.6b_rollovers_excess_withdrawn"];
+  const msaInfo = resolve8853Info(inputs);
+  const jointGap =
+    paid.length > 0 &&
+    partIIGap({
+      ...msaInfo,
+      educationAbleOwners: educationOwners,
+      earlyDistributionOwners: people,
+      qtpLines,
+    });
+  const line6b = msaInfo.form8853Lines?.["0.line.6b_rollovers_excess_withdrawn"];
   const msa =
     resolution.value === true && typeof line6b === "number"
       ? msaRolloverOf(inputs, line6b)
@@ -132,7 +153,13 @@ export function resolve3805pInfo(inputs: ResolverInputs): Form3805pFilingInfo {
     mustFile: { "form-3805p": resolution },
     missingInputs: {
       "form-3805p": missingInputs(
-        Object.fromEntries([...partIMissing(part), ...msa.missing].map((key) => [key, undefined])),
+        Object.fromEntries(
+          [
+            ...partIMissing(part),
+            ...msa.missing,
+            ...(jointGap ? ["education.qtp_separate_3805p"] : []),
+          ].map((key) => [key, undefined]),
+        ),
       ),
     },
     msaRollover: msa.rollover,
@@ -140,6 +167,7 @@ export function resolve3805pInfo(inputs: ResolverInputs): Form3805pFilingInfo {
     earlyDistributionOwner: owner,
     earlyDistributionOwners: people,
     educationAbleOwners: educationOwners,
+    qtpLines,
     paidPreparer: paidPreparer(inputs),
   };
 }

@@ -1,6 +1,7 @@
 import type { IraOwner } from "../../facts/index.js";
 import type { BaseFilingInfo } from "../../filingInfo.js";
 import type { Form2555FilingInfo } from "../2555/filingInfo.js";
+import type { EducationLines } from "./educationPlans.js";
 import type { ExcessPartLines } from "./excessParts.js";
 import type { RothPhaseOut } from "./iraLimits.js";
 import type { EarlyDistributionRow } from "./lines.js";
@@ -50,8 +51,7 @@ export interface RothPartInputs {
 }
 
 export interface Form5329Accounts {
-  /* Part II is a gap or blank: the engine reads no Form 1099-Q or 1099-QA. */
-  partII: PartRead<never>;
+  partII: PartRead<EducationLines>;
   partIII: PartRead<ExcessPartLines>;
   partIV: PartRead<RothPartInputs>;
   partV: PartRead<ExcessPartLines>;
