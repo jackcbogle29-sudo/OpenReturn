@@ -18,6 +18,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
 | [reviews/pr-7-round-2.md](reviews/pr-7-round-2.md) | #7, community income | `federal/1040/communityProperty.ts`, `federal/8958` | `Review answered: pr-7 round 2` |
+| [reviews/pr-10-round-1.md](reviews/pr-10-round-1.md) | #10, sales left out (job 04) | as job 04 | `Review answered: pr-10 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
@@ -28,7 +29,7 @@ A row that says "Closed" is finished: don't take it.
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | `Queue job: 03` |
+| Closed: 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | Closed. Pull request #9 is reviewed and fit |
 | 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | `Queue job: 04` |
 | 05 Withdrawals from a college savings plan (Form 1099-Q) | [jobs/05-form-1099-q.md](jobs/05-form-1099-q.md) | nothing | `Queue job: 05` |
 | 06 Form 3922, employee stock purchase plan | [jobs/06-form-3922.md](jobs/06-form-3922.md) | 04 | `Queue job: 06` |
