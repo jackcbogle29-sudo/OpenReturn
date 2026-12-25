@@ -17,24 +17,24 @@ The dependencies come from two places. A scenario run records each field that a 
 
 ## Summary
 
-The golden suite ran 389 scenarios.
+The golden suite ran 391 scenarios.
 
 | Form | Jurisdiction | Tier 1 | Scenarios | Fields | Verified | Locked | Not run | Unsupported | Reads forms | Feeds forms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Form 8949 | Federal 2025 | Yes | 30 | 200 | 129 | 29 | 42 | 0 | 1 | 2 |
-| Schedule D | Federal 2025 | Yes | 60 | 53 | 42 | 5 | 6 | 0 | 10 | 30 |
-| Form 1040 | Federal 2025 | Yes | 388 | 199 | 125 | 55 | 19 | 0 | 56 | 88 |
-| Schedule A | Federal 2025 | Yes | 36 | 32 | 28 | 2 | 2 | 0 | 13 | 15 |
+| Form 8949 | Federal 2025 | Yes | 31 | 200 | 129 | 31 | 40 | 0 | 1 | 2 |
+| Schedule D | Federal 2025 | Yes | 62 | 53 | 42 | 5 | 6 | 0 | 10 | 33 |
+| Form 1040 | Federal 2025 | Yes | 390 | 199 | 125 | 55 | 19 | 0 | 56 | 88 |
+| Schedule A | Federal 2025 | Yes | 37 | 32 | 28 | 2 | 2 | 0 | 14 | 15 |
 | Schedule B | Federal 2025 | Yes | 55 | 72 | 21 | 5 | 46 | 0 | 6 | 9 |
 | Form 4562 | Federal 2025 | Yes | 8 | 240 | 19 | 131 | 90 | 0 | 2 | 9 |
 | Form 8829 | Federal 2025 |  | 4 | 58 | 25 | 14 | 19 | 0 | 1 | 2 |
 | Schedule C | Federal 2025 | Yes | 116 | 105 | 81 | 9 | 15 | 0 | 10 | 37 |
 | Schedule SE | Federal 2025 | Yes | 123 | 25 | 14 | 8 | 3 | 0 | 5 | 25 |
-| Form 8582 | Federal 2025 | Yes | 16 | 198 | 65 | 47 | 86 | 0 | 10 | 13 |
-| Schedule E | Federal 2025 | Yes | 80 | 176 | 102 | 26 | 48 | 0 | 12 | 30 |
-| Schedule 1 | Federal 2025 | Yes | 229 | 72 | 42 | 25 | 5 | 0 | 27 | 53 |
+| Form 8582 | Federal 2025 | Yes | 17 | 198 | 65 | 47 | 86 | 0 | 11 | 13 |
+| Schedule E | Federal 2025 | Yes | 81 | 176 | 102 | 26 | 48 | 0 | 12 | 30 |
+| Schedule 1 | Federal 2025 | Yes | 230 | 72 | 42 | 25 | 5 | 0 | 27 | 53 |
 | Schedule 1-A | Federal 2025 | Yes | 27 | 54 | 37 | 14 | 3 | 0 | 5 | 13 |
-| Schedule 2 | Federal 2025 | Yes | 211 | 62 | 15 | 43 | 4 | 0 | 33 | 20 |
+| Schedule 2 | Federal 2025 | Yes | 213 | 62 | 15 | 43 | 4 | 0 | 33 | 20 |
 | Schedule 3 | Federal 2025 | Yes | 100 | 37 | 11 | 21 | 5 | 0 | 33 | 20 |
 | Form 2441 | Federal 2025 | Yes | 4 | 72 | 59 | 2 | 11 | 0 | 6 | 16 |
 | Schedule R | Federal 2025 |  | 2 | 27 | 18 | 0 | 9 | 0 | 7 | 3 |
@@ -44,8 +44,8 @@ The golden suite ran 389 scenarios.
 | Form 8889 | Federal 2025 | Yes | 8 | 27 | 20 | 2 | 5 | 0 | 3 | 8 |
 | Form 4952 | Federal 2025 | Yes | 5 | 17 | 17 | 0 | 0 | 0 | 8 | 17 |
 | Schedule 8812 | Federal 2025 | Yes | 42 | 40 | 35 | 4 | 1 | 0 | 14 | 11 |
-| Form 8959 | Federal 2025 | Yes | 92 | 26 | 19 | 7 | 0 | 0 | 3 | 7 |
-| Form 8960 | Federal 2025 | Yes | 42 | 38 | 22 | 5 | 11 | 0 | 21 | 9 |
+| Form 8959 | Federal 2025 | Yes | 93 | 26 | 19 | 7 | 0 | 0 | 3 | 7 |
+| Form 8960 | Federal 2025 | Yes | 44 | 38 | 22 | 5 | 11 | 0 | 21 | 9 |
 | Form 8995-A | Federal 2025 | Yes | 47 | 94 | 74 | 4 | 16 | 0 | 17 | 4 |
 | Form 8995 | Federal 2025 | Yes | 102 | 33 | 28 | 1 | 4 | 0 | 15 | 1 |
 | Form 6251 | Federal 2025 | Yes | 45 | 62 | 38 | 17 | 7 | 0 | 20 | 9 |
@@ -69,7 +69,7 @@ The golden suite ran 389 scenarios.
 | Form 4137 | Federal 2025 |  | 2 | 33 | 0 | 25 | 8 | 0 | 1 | 8 |
 | Form 4255 | Federal 2025 |  | 3 | 483 | 0 | 182 | 301 | 0 | 1 | 2 |
 | Form 4563 | Federal 2025 |  | 1 | 45 | 0 | 33 | 12 | 0 | 0 | 16 |
-| Form 4797 | Federal 2025 | Yes | 16 | 182 | 25 | 103 | 54 | 0 | 10 | 22 |
+| Form 4797 | Federal 2025 | Yes | 17 | 182 | 25 | 103 | 54 | 0 | 11 | 23 |
 | Form 4835 | Federal 2025 |  | 2 | 62 | 0 | 60 | 2 | 0 | 2 | 15 |
 | Form 4970 | Federal 2025 |  | 1 | 63 | 0 | 58 | 5 | 0 | 0 | 3 |
 | Form 4972 | Federal 2025 |  | 1 | 58 | 0 | 49 | 9 | 0 | 0 | 4 |
@@ -220,11 +220,11 @@ The golden suite ran 389 scenarios.
 | Schedule L (Form 1118) | Federal 2025 |  | 1 | 317 | 0 | 214 | 103 | 0 | 0 | 0 |
 | Schedule D (540) | California 2025 | Yes | 6 | 125 | 0 | 25 | 100 | 0 | 11 | 6 |
 | FTB 3885A | California 2025 | Yes | 3 | 65 | 14 | 1 | 50 | 0 | 3 | 4 |
-| Schedule CA (540) | California 2025 | Yes | 100 | 253 | 100 | 61 | 92 | 0 | 46 | 12 |
+| Schedule CA (540) | California 2025 | Yes | 102 | 253 | 100 | 61 | 92 | 0 | 46 | 13 |
 | FTB 3526 | California 2025 | Yes | 2 | 17 | 17 | 0 | 0 | 0 | 8 | 4 |
 | FTB 3805P | California 2025 | Yes | 3 | 27 | 11 | 4 | 12 | 0 | 5 | 2 |
 | FTB 3514 | California 2025 |  | 6 | 94 | 51 | 6 | 37 | 0 | 7 | 2 |
-| Form 540 | California 2025 | Yes | 104 | 169 | 83 | 56 | 30 | 0 | 48 | 36 |
+| Form 540 | California 2025 | Yes | 106 | 169 | 83 | 56 | 30 | 0 | 48 | 36 |
 | Schedule P (540) | California 2025 | Yes | 32 | 131 | 20 | 89 | 22 | 0 | 30 | 29 |
 | FTB 5805 | California 2025 | Yes | 2 | 111 | 17 | 92 | 2 | 0 | 6 | 1 |
 | FTB 3532 | California 2025 |  | 3 | 16 | 10 | 0 | 6 | 0 | 3 | 0 |
@@ -232,7 +232,7 @@ The golden suite ran 389 scenarios.
 | Schedule R (California) | California 2025 |  | 1 | 404 | 0 | 37 | 367 | 0 | 2 | 1 |
 | Schedule CA (540NR) | California 2025 | Yes | 9 | 415 | 0 | 126 | 289 | 0 | 18 | 2 |
 | Schedule S | California 2025 | Yes | 16 | 25 | 0 | 25 | 0 | 0 | 26 | 4 |
-| FTB 3801 | California 2025 | Yes | 3 | 337 | 0 | 96 | 241 | 0 | 10 | 4 |
+| FTB 3801 | California 2025 | Yes | 4 | 337 | 0 | 96 | 241 | 0 | 12 | 4 |
 | FTB 3510 | California 2025 | Yes | 3 | 40 | 0 | 39 | 1 | 0 | 4 | 4 |
 | FTB 3803 | California 2025 | Yes | 2 | 15 | 0 | 15 | 0 | 0 | 1 | 4 |
 | Schedule G-1 | California 2025 |  | 2 | 30 | 0 | 29 | 1 | 0 | 0 | 3 |
@@ -309,7 +309,7 @@ For each form: the fields that are not verified and that other fields read, by t
 ### Schedule D
 
 - Reads: Form 1040, Form 4684, Form 4797, Form 6252, Form 6781, Form 8621, Form 8814, Form 8824, Form 8949, Form 8997
-- Feeds: Form 1040, Schedule B (Form 1116), Form 1116, Form 172, Form 2210, FTB 3461, FTB 3526, Form 3800, Form 4952, Form 540, Schedule C (Form 5713), Form 5713, Form 6251, Form 8582-CR, Form 8615, Form 8815, Form 8834, Form 8938, Form 8960, Form 8990, Form 8995-A, Form 8995, Schedule 2, Schedule 3, Schedule CA (540NR), Schedule CA (540), Schedule D (540NR), Schedule D (540), Schedule J, Schedule RDP
+- Feeds: Form 1040, Schedule B (Form 1116), Form 1116, Form 172, Form 2210, FTB 3461, FTB 3526, Form 3800, Form 4797, Form 4952, Form 540, Schedule C (Form 5713), Form 5713, Form 6251, Form 8582-CR, Form 8582, Form 8615, Form 8815, Form 8834, Form 8938, Form 8960, Form 8990, Form 8995-A, Form 8995, Schedule 2, Schedule 3, Schedule A, Schedule CA (540NR), Schedule CA (540), Schedule D (540NR), Schedule D (540), Schedule J, Schedule RDP
 - Fields: 42 of 53 verified, 11 not checked
 
 | Field | Label | State | Feeds | Read by forms |
@@ -343,7 +343,7 @@ For each form: the fields that are not verified and that other fields read, by t
 
 ### Schedule A
 
-- Reads: Form 1040, Form 1116, Form 172, Form 2106, Form 2555, Form 4563, Form 4684, Form 4797, Form 4952, Form 4972, Form 8283, Form 8396, Schedule 1
+- Reads: Form 1040, Form 1116, Form 172, Form 2106, Form 2555, Form 4563, Form 4684, Form 4797, Form 4952, Form 4972, Form 8283, Form 8396, Schedule 1, Schedule D
 - Feeds: Form 1040, Form 1116, Form 172, Form 2210, FTB 3503, FTB 3526, FTB 3805V, Form 540, Form 6251, Form 8379, Form 8960, Schedule 2, Schedule 3, Schedule CA (540NR), Schedule CA (540)
 - Fields: 28 of 32 verified, 4 not checked
 
@@ -410,7 +410,7 @@ For each form: the fields that are not verified and that other fields read, by t
 
 ### Form 8582
 
-- Reads: Form 1040, Form 4797, Form 4835, Form 6198, Form 7203, Form 7217, Form 8990, Schedule 1, Schedule B, Schedule E
+- Reads: Form 1040, Form 4797, Form 4835, Form 6198, Form 7203, Form 7217, Form 8990, Schedule 1, Schedule B, Schedule D, Schedule E
 - Feeds: Form 1040, Form 3800, FTB 3801-CR, FTB 3801, Form 461, Form 4797, Form 4835, Form 8582-CR, Schedule 1, Schedule 3, Schedule CA (540), Schedule EIC, Schedule E
 - Fields: 65 of 198 verified, 133 not checked
 
@@ -903,8 +903,8 @@ For each form: the fields that are not verified and that other fields read, by t
 
 ### Form 4797
 
-- Reads: Form 2106, Form 4684, Form 6252, Form 8582, Form 8582-CR, Form 8594, Form 8824, Form 8997, Schedule C, Schedule E
-- Feeds: Form 172, FTB 3805V, Form 461, Form 4952, Form 8582, Form 8828, Form 8960, Schedule A (Form 8995-A), Schedule B (Form 8995-A), Schedule C (Form 8995-A), Schedule D (Form 8995-A), Form 8995-A, Form 8995, Schedule 1, Schedule A, Schedule CA (540NR), Schedule CA (540), Schedule D-1, Schedule D (540NR), Schedule D (540), Schedule D, Schedule E
+- Reads: Form 2106, Form 4684, Form 6252, Form 8582, Form 8582-CR, Form 8594, Form 8824, Form 8997, Schedule C, Schedule D, Schedule E
+- Feeds: Form 172, FTB 3801, FTB 3805V, Form 461, Form 4952, Form 8582, Form 8828, Form 8960, Schedule A (Form 8995-A), Schedule B (Form 8995-A), Schedule C (Form 8995-A), Schedule D (Form 8995-A), Form 8995-A, Form 8995, Schedule 1, Schedule A, Schedule CA (540NR), Schedule CA (540), Schedule D-1, Schedule D (540NR), Schedule D (540), Schedule D, Schedule E
 - Fields: 25 of 182 verified, 157 not checked
 
 | Field | Label | State | Feeds | Read by forms |
@@ -2223,7 +2223,7 @@ For each form: the fields that are not verified and that other fields read, by t
 ### Schedule CA (540)
 
 - Reads: Form 1040, Form 2106, Form 2441, Form 2555, FTB 3461, FTB 3503, FTB 3504, FTB 3506, FTB 3523, FTB 3526, FTB 3547, FTB 3548, FTB 3592, FTB 3801, FTB 3803, FTB 3805P, FTB 3805V, FTB 3805Z, FTB 3807, FTB 3809, FTB 3814, FTB 3820, FTB 3831, FTB 3885A, FTB 3913, Form 4797, Form 540, Form 540 2EZ, Form 540NR, FTB 5870A, Form 7205, Form 8396, Form 8582, Form 8853, Form 8889, Form 982, Schedule 1, Schedule A, Schedule B, Schedule C, Schedule D, Schedule D-1, Schedule D (540), Schedule E, Schedule F, Schedule G-1
-- Feeds: FTB 3461, FTB 3526, FTB 3800, FTB 3805V, FTB 3853, FTB 4197, Form 540 2EZ, Form 540NR, Form 540, FTB 5805, Schedule CA (540NR), Schedule P (540)
+- Feeds: FTB 3461, FTB 3526, FTB 3800, FTB 3801, FTB 3805V, FTB 3853, FTB 4197, Form 540 2EZ, Form 540NR, Form 540, FTB 5805, Schedule CA (540NR), Schedule P (540)
 - Fields: 100 of 253 verified, 153 not checked
 
 | Field | Label | State | Feeds | Read by forms |
@@ -2391,7 +2391,7 @@ For each form: the fields that are not verified and that other fields read, by t
 
 ### FTB 3801
 
-- Reads: Form 1040, FTB 3885A, Form 4835, Form 6198, Form 7203, Form 7205, Form 7217, Form 8582, Schedule 1, Schedule E
+- Reads: Form 1040, FTB 3885A, Form 4797, Form 4835, Form 6198, Form 7203, Form 7205, Form 7217, Form 8582, Schedule 1, Schedule CA (540), Schedule E
 - Feeds: FTB 3801-CR, FTB 3885A, Schedule CA (540), Schedule D-1
 - Fields: 0 of 337 verified, 337 not checked
 
