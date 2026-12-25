@@ -17,12 +17,12 @@ const { ingestTools } = await import("../../src/mastra/tools/ingest/ingestTools"
 const { getCaseState } = await import("../../src/mastra/tools/core/caseState");
 
 it("loads the Form 1099-Q tools in the return skill", () => {
-  expect(ingestTools["ingest-1099-q"]).toBeDefined();
+  expect(ingestTools["ingest-1099-q"]).toMatchObject({
+    inputSchema: {
+      shape: { box5: { description: expect.stringContaining("5a private QTP, 5b state QTP") } },
+    },
+  });
   expect(ingestTools["record-qtp-expenses"]).toBeDefined();
-  const input = (
-    ingestTools["ingest-1099-q"] as { inputSchema: { shape: { box5: { description?: string } } } }
-  ).inputSchema;
-  expect(input.shape.box5.description).toContain("5a private QTP, 5b state QTP");
 });
 
 it("preserves one filing's costs on repeat, asks after a correction and drops an inactive form", async () => {
@@ -70,10 +70,13 @@ it("preserves one filing's costs on repeat, asks after a correction and drops an
         c: unknown,
       ) => Promise<{ pendingFacts: string[]; qtp?: { otherRecipients: unknown[] } }>
     )({ year }, context);
-  const call = (id: string, payload: object) =>
-    (
-      ingestTools[id] as { execute: (i: unknown, c: unknown) => Promise<{ factKey: string }> }
-    ).execute({ year, ...payload }, context);
+  const call = (id: string, payload: object) => {
+    const tool = ingestTools[id] as {
+      id: string;
+      execute: (i: unknown, c: unknown) => Promise<{ factKey: string }>;
+    };
+    return tool.execute({ year, ...payload }, context);
+  };
   const form = {
     payerName: "Example Plan",
     payerTin: "00-0000530",
