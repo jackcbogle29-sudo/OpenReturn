@@ -37,7 +37,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 05 Withdrawals from a college savings plan (Form 1099-Q) | [jobs/05-form-1099-q.md](jobs/05-form-1099-q.md) | nothing | `Queue job: 05` |
 | 06 Form 3922, employee stock purchase plan | [jobs/06-form-3922.md](jobs/06-form-3922.md) | 04 | `Queue job: 06` |
 | 07 Form 1099-OID, bonds bought at a discount | [jobs/07-form-1099-oid.md](jobs/07-form-1099-oid.md) | 03 | `Queue job: 07` |
-| 08 Form 1099-S, the sale of a home, land or a rental | [jobs/08-form-1099-s.md](jobs/08-form-1099-s.md) | nothing | `Queue job: 08` |
+| Closed: 08 Form 1099-S, the sale of a home, land or a rental | [jobs/08-form-1099-s.md](jobs/08-form-1099-s.md) | nothing | Closed. Pull request #14 is reviewed and fit |
 | 09 California returns that stop at an adjusted sale | [jobs/09-california-adjusted-sale.md](jobs/09-california-adjusted-sale.md) | 08 | `Queue job: 09` |
 | 10 People who still have an old business loss | [jobs/10-old-business-loss.md](jobs/10-old-business-loss.md) | nothing | `Queue job: 10` |
 | 11 Error messages in the desktop app | [jobs/11-desktop-errors.md](jobs/11-desktop-errors.md) | nothing | `Queue job: 11` |
