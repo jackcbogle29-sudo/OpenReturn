@@ -14,6 +14,7 @@ import type { AIDecisionRow, TaxFactRow } from "./facts/rows.js";
 import { carryoverTotals } from "./federal/172/carryforward.js";
 import { taxableIncomeBeforeNol } from "./federal/172/limitIncome.js";
 import type { Amount } from "./federal/172/lines.js";
+import { askForAtnolCarryover } from "./federal/6251/statedInputs.js";
 import { probeDecisions, withFormsFiledByTheirLines } from "./filesWhenItsLines.js";
 import { resolveFilingInfo, type FilingInfo } from "./filingInfo.js";
 import { catalog as bundledCatalog, FORMS, registerAllForms } from "./registry.js";
@@ -64,7 +65,9 @@ export function evaluateForms(
     totals && typeof totals !== "string" && totals.from2018 > 0
       ? taxableIncomeBeforeNol(settle(facts.filter((row) => row.key !== NOL_KEYS.carryovers)).forms)
       : undefined;
-  return withRequiredAttachments(settle(facts, limitIncome), FORMS);
+  const settled = settle(facts, limitIncome);
+  askForAtnolCarryover(settled.forms.get("form-6251"), settled.filingInfo.amtAdjustments);
+  return withRequiredAttachments(settled, FORMS);
 }
 
 function formsPass(

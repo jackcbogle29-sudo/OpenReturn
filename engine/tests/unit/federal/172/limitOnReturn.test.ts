@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { evaluateForms } from "../../../../src/evaluateForms.js";
 import {
+  AMT_ADJUSTMENT_KEYS,
   makeDividendFactKey,
   makeRentalFactKey,
   makeSocialSecurityFactKey,
@@ -354,5 +355,89 @@ describe("What the return still needs", () => {
   it("asks for no limit statement for older losses and no papers for zero or expired rows", () => {
     const run = calculate(test, [loss(10_000, 2016), loss(0), loss(1_000, 2004)]);
     expect(run.pending.pendingFacts).toEqual(["attachment.schedule-1.nol-form-172.2016"]);
+  });
+});
+
+describe("Form 6251 line 2f when line 2e adds the loss back", () => {
+  const key = AMT_ADJUSTMENT_KEYS.atnolCarryover;
+  const joint = { ...benefits, wages: 150_000 };
+
+  // Supply the loss papers so the alternative loss is the only outstanding answer.
+  function withPapers(test: Case, regular: ReturnType<typeof loss>, alternative?: unknown) {
+    const papers = ["attachment.schedule-1.nol-form-172." + regular.yearOfLoss];
+    if (regular.yearOfLoss >= 2018) papers.push("attachment.schedule-1.nol-limit");
+    const extra = [
+      ...(test.extra ?? []),
+      ...papers.map((name, i) => row("other", name, { documentId: "paper-" + i })),
+    ];
+    if (alternative !== undefined) extra.push(row("other", key, alternative));
+    return calculate({ ...test, extra }, [regular]);
+  }
+
+  /*
+   * MFJ tax table at $19,228, $37,728 and $33,700. Before line 2f,
+   * 26% of AMTI over $137,000 gives $6,460, $21,670 and $16,380.
+   */
+  it.each([
+    [joint, loss(120_000), 111_120, 6_460, 1_923],
+    [{ ...benefits, wages: 200_000 }, loss(200_000), 151_120, 21_670, 4_050],
+    [{ wages: 200_000 }, loss(200_000), 134_800, 16_380, 3_570],
+    [joint, loss(111_120, 2016), 111_120, 6_460, 1_923],
+  ] as const)(
+    "asks before settling tax and accepts zero or an amount, case %#",
+    (test, regular, added, without, withLoss) => {
+      const waiting = withPapers(test, regular);
+      expect(waiting.files("form-6251")).toBe(true);
+      expect(waiting.value("form-6251", "0.line.2e_net_operating_loss_deduction")).toBe(added);
+      expect(waiting.missingOf("form-6251")).toEqual([key]);
+      expect(waiting.pending.pendingFacts).toEqual([key]);
+      expect(readyToFile(waiting.pending)).toBe(false);
+      // The provisional total can include extra AMT until the separate answer arrives.
+
+      const zero = withPapers(test, regular, 0);
+      expect(readyToFile(zero.pending)).toBe(true);
+      expect(zero.value("form-6251", "0.line.11_amt")).toBe(without - withLoss);
+      expect(zero.line("24")).toBe(without);
+
+      const full = withPapers(test, regular, regular.carryoverTo2025);
+      expect(readyToFile(full.pending)).toBe(true);
+      expect(full.files("form-6251")).toBe(false);
+      expect(full.line("24")).toBe(withLoss);
+    },
+  );
+
+  it("takes the separately stated amount even when Form 6251 still files", () => {
+    const run = withPapers(joint, loss(120_000), 10_000);
+    expect(readyToFile(run.pending)).toBe(true);
+    expect(run.value("form-6251", "0.line.2f_alternative_tax_nol_deduction")).toBe(-10_000);
+    expect(run.value("form-6251", "0.line.11_amt")).toBe(1_937);
+    expect(run.line("24")).toBe(3_860);
+  });
+
+  it.each(["unknown", -1])("asks again for an invalid alternative loss %s", (answer) => {
+    const run = withPapers(joint, loss(120_000), answer);
+    expect(run.pending.pendingFacts).toEqual([key]);
+    expect(readyToFile(run.pending)).toBe(false);
+  });
+
+  it.each([
+    [benefits, 20_000],
+    [itemizer, 60_000],
+    [senior, 60_000],
+  ] as const)("adds no question when Form 6251 does not file, case %#", (test, amount) => {
+    const run = withPapers(test, loss(amount));
+    expect(run.files("form-6251")).toBe(false);
+    expect(run.pending.pendingFacts).not.toContain(key);
+  });
+
+  it("asks nothing for a zero deduction even when Form 6251 files", () => {
+    const { facts, decisions } = inputs({ wages: 30_000 });
+    const run = evaluate(
+      [...facts, carryovers([loss(60_000)]), row("other", NOL_KEYS.spousesMarriedAllYears, true)],
+      [decision("decisions.scope.must_file_6251", true), ...decisions],
+    );
+    expect(run.files("form-6251")).toBe(true);
+    expect(deduction(run)).toBe(0);
+    expect(run.pending.pendingFacts).not.toContain(key);
   });
 });
