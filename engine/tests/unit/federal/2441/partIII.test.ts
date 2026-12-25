@@ -192,7 +192,7 @@ describe("Form 2441 Part III", () => {
   });
 });
 
-describe("Form 2441 line 30: lines 28 and 30 are never more than line 16, the whole cost", () => {
+describe("Form 2441 line 30: check stated costs before adding the printed amounts", () => {
   /* What line 30 holds: the amount, "asked again", "gap" or undefined. */
   const line30 = (wholeCost: number, paid: number[], more: Partial<Form2441FilingInfo> = {}) => {
     const lines = evaluate({
@@ -223,10 +223,56 @@ describe("Form 2441 line 30: lines 28 and 30 are never more than line 16, the wh
     expect(line30(6000, [400, 200])).toBe(600);
   });
 
-  it("allows a dollar a person for costs given in whole dollars", () => {
-    // $250.50 a child, told as $251.
+  it("allows two rounded payments to add a dollar, but a single payment cannot", () => {
     expect(line30(5501, [251, 251])).toBe(502);
     expect(line30(5500, [252, 251])).toEqual(ask(252, 251));
+    const benefits = { dependentCareBenefits: 2200, dependentCareBenefitsByW2: [2200] };
+    expect(line30(5002, [2803], benefits)).toEqual(ask(2803));
+    expect(line30(5002, [2803, 0], benefits)).toEqual(ask(2803, 0));
+    const less = { dependentCareBenefits: 2199.99, dependentCareBenefitsByW2: [2199.99] };
+    expect(line30(5002, [2803], less)).toBe(2803);
+  });
+
+  it("allows nothing for costs stated with cents or for whole-dollar benefits", () => {
+    // With cents on every cost even one cent over the total is a contradiction.
+    expect(line30(5500.5, [250.25, 250.25])).toBe(500);
+    expect(line30(5500.49, [250.25, 250.25])).toEqual(ask(250.25, 250.25));
+    // The total can be understated by 49 cents, a payment overstated by 50.
+    expect(line30(5500, [250.25, 250.24])).toBe(500);
+    expect(line30(5500, [250.25, 250.25])).toEqual(ask(250.25, 250.25));
+    expect(line30(5499.49, [250, 249.99])).toBe(500);
+    expect(line30(5499.48, [250, 249.99])).toEqual(ask(250, 249.99));
+    // Two independently rounded costs can differ by a dollar.
+    expect(line30(5499.75, [100, 150, 250.75])).toBe(501);
+    expect(line30(5499.74, [100, 150, 250.75])).toEqual(ask(100, 150, 250.75));
+  });
+
+  it("adds the printed column (d) amounts when both people round the same way", () => {
+    expect(line30(5501, [250.5, 250.5])).toBe(502);
+    expect(line30(5501, [250.49, 250.49])).toBe(500);
+  });
+
+  it("checks the actual costs when separate rounding on lines 12 to 16 changes the sum", () => {
+    // $1,000.50 + $500.50 - $200.49 = $1,300.51 used, even though line 15 prints $1,302.
+    const benefits = {
+      dependentCareBenefits: 1000.5,
+      dependentCareBenefitsByW2: [1000.5],
+      dependentCareGracePeriodCarryover: 500.5,
+      dependentCareBenefitsForfeited: 200.49,
+    };
+    expect(line30(2500.49, [1199.98], benefits)).toBe(1200);
+    expect(line30(2500.49, [1199.99], benefits)).toEqual(ask(1199.99));
+  });
+
+  it("counts the deduction and the exclusion together, without counting either twice", () => {
+    const mixed = {
+      dependentCareBenefits: 1000,
+      dependentCareBenefitsByW2: [600],
+      dependentCareOwnBusinessBenefits: 400,
+    };
+    expect(line30(2500, [1500], mixed)).toBe(1500);
+    expect(line30(2500, [1501], mixed)).toEqual(ask(1501));
+    expect(line30(2500, [800], mixed)).toBe(800);
   });
 
   it("counts the benefits that were used: none forfeited, and those of 2024 used in 2025", () => {

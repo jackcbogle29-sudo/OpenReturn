@@ -16,5 +16,6 @@ describe("the dependents skill on child and dependent care", () => {
       "the whole cost of the 2025 care (the part the benefits paid too)",
     );
     expect(instructions).toContain("cannot be more than the whole cost");
+    expect(instructions).toContain("including cents");
   });
 });

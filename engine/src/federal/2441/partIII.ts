@@ -8,7 +8,7 @@
 
 import type { BindingFn, FormAccessor } from "../../defineForm.js";
 import { DEPENDENT_CARE_KEYS } from "../../facts/index.js";
-import { atLeast, roundDollars, sum } from "../../money.js";
+import { atLeast, roundDollars, roundToPlaces, sum } from "../../money.js";
 import { askAgain, unsupported, type Unsupported } from "../../types.js";
 import type { Form2441FilingInfo } from "./filingInfo.js";
 import { BARRED_SPLIT_GAP, withCombatPay } from "./household.js";
@@ -49,7 +49,7 @@ const PLAN_LIMIT_OF_SEVERAL_PLANS =
 const TAXABLE_BENEFITS_IN_COLUMN_D =
   "With taxable benefits (line 26), column (d) leaves out only the benefits on line 28, and the qualifying-person facts record expenses net of all benefits.";
 const COSTS_OVER_LINE_16 =
-  "The qualifying persons' expenses plus the benefits on line 28 are more than the whole cost on line 16: a person's expenses still hold the benefits, or the whole cost leaves them out.";
+  "The qualifying persons' expenses plus the benefits exceed the whole cost of care. Check each amount, including cents.";
 export const SPOUSE_EARNED_INCOME =
   "Married filing separately and not treated as unmarried: the spouse's earned income (line 19) has no fact.";
 
@@ -216,10 +216,10 @@ function exclusionBindings(): Bindings {
 /*
  * MANUAL EDIT: line 16 is the whole cost of the 2025 care, whoever paid it
  * (irs-2441-inst-2025::sec::line-16::b01), and line 30 leaves out "any benefits
- * shown on line 28" (::line-2::b03), so the two never add up to more than line
- * 16. With line 29 at 0 there is no line 30, and only benefits over line 16,
- * which line 26 taxes, still depend on the answers. A dollar a person allows
- * for costs given in whole dollars.
+ * shown on line 28" (::line-2::b03). Compare the actual costs in cents.
+ * When all the benefits qualify, use the amounts behind lines 12 to 14:
+ * rounding each line can put a valid total over line 16 or hide an overlap.
+ * When a limit applies, count only the part on line 28.
  */
 function costsOverLine16(form: Form, info: Form2441FilingInfo): boolean {
   const lines = filledLines(
@@ -227,12 +227,25 @@ function costsOverLine16(form: Form, info: Form2441FilingInfo): boolean {
     form["1.line.16_qualified_expenses"],
     form["1.line.28_add_lines_24_25"],
     form["1.line.29_line_27_minus_28"],
+    info.dependentCareExpensesIncurred,
+    info.dependentCareGracePeriodCarryover,
+    info.dependentCareBenefitsForfeited,
   );
   if (lines === undefined || info.dependentCareBarredSplitGap === true) return false;
-  const [line15, line16, line28, line29] = lines;
+  const [line15, line16, line28, line29, incurred, carryover, forfeited] = lines;
+  // Past the credit stop, only excess benefits that line 26 taxes need checking.
   if (line29 <= 0 && line15 <= line16) return false;
-  const persons = info.dependentCarePersons ?? [];
-  return sum(...persons.map((each) => each.expensesPaid)) + line28 > line16 + persons.length;
+  const used = sum(info.dependentCareBenefits, carryover) - forfeited;
+  const benefits = line28 === line15 ? used : Math.min(line28, used);
+  const paid = (info.dependentCarePersons ?? []).map((person) => person.expensesPaid);
+  /*
+   * 2025 Form 1040 instructions, p. 23: 50 cents rounds up. A positive payment
+   * stated in whole dollars can be 50 cents high, the total at most 49 cents
+   * low. A stated zero cannot be high. Keep cents and known benefits exact.
+   */
+  const roundedPayments = paid.filter((cost) => cost > 0 && Number.isInteger(cost)).length;
+  const allowance = roundedPayments * 0.5 + (Number.isInteger(incurred) ? 0.49 : 0);
+  return roundToPlaces(sum(...paid) + benefits - incurred, 2) > allowance;
 }
 
 /* Lines 27 to 31: the credit's expense limit after excluded benefits. */
@@ -261,14 +274,15 @@ function creditLimitBindings(): Bindings {
       const line29 = form["1.line.29_line_27_minus_28"];
       if (line29 === undefined) return undefined;
       if (costsOverLine16(form, info)) {
-        const persons = (info.dependentCarePersons ?? []).map((each) => each.factKey);
-        return askAgain(COSTS_OVER_LINE_16, [...persons, DEPENDENT_CARE_KEYS.expensesIncurred]);
+        const keys = (info.dependentCarePersons ?? []).map((each) => each.factKey);
+        return askAgain(COSTS_OVER_LINE_16, [...keys, DEPENDENT_CARE_KEYS.expensesIncurred]);
       }
       if (line29 <= 0) return undefined;
       const line26 = form["1.line.26_taxable_benefits"];
       if (typeof line26 === "number" && line26 > 0)
         return unsupported(TAXABLE_BENEFITS_IN_COLUMN_D);
       if (info.dependentCareBarredSplitGap === true) return unsupported(BARRED_SPLIT_GAP);
+      // 2025 Form 2441, line 30: "add the amounts in column (d)" as printed, just like line 3.
       return expensesPaid(info);
     },
     "1.line.31_smaller_line_29_30": (form) => {
