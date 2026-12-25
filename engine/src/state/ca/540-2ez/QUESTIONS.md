@@ -85,3 +85,9 @@ Compared with PolicyEngine-US 2.154.2 (commit `c1fea42a`, `gov/states/ca/tax/inc
 - **The renter's credit for a dependent** and **line 18 on a joint return** differ from PolicyEngine: items 3 and 13.
 - **IRS Direct File** prepared no California return, so it has no 2EZ logic to compare.
 - **2026-12-02, PolicyEngine-US 2.162.1 (commit `50af7fba69`).** The exemption credit is still $153 for 2025 (`parameters/gov/states/ca/tax/income/exemptions/amount.yaml`). Its `ca_exemptions.py` now removes the blind and senior credits of each claimable spouse only, as Form 540 decision 540-1 does; the 2EZ's line 18 differs (item 13). The AMENDED box, the direct deposit lines, the header answers and the preparer block are not tax amounts, and PolicyEngine does not model them.
+
+## Can Form 540 2EZ change the deduction choice?
+
+No. The [2025 booklet](https://www.ftb.ca.gov/forms/2025/2025-540-2ez-booklet.html) limits eligibility to “Standard deduction only.” Its line 17 table already includes the deduction and exemption credits. Compare the two deductions on [Form 540, line 18](https://www.ftb.ca.gov/forms/2025/2025-540-instructions.html). If itemizing wins in California, use Form 540. If the standard deduction wins, 2EZ is still subject to its other eligibility rules.
+
+For example, a single filer under 65 with no dependents, $50,000 in wages and no other credits gets $1,040 from the single 2EZ table. On Form 540, $50,000 less $5,706 leaves $44,294. The tax table gives $1,193, less the $153 personal credit, also $1,040. With $6,000 of allowable itemized deductions, Form 540 gives $1,175 less $153, or $1,022. Only Form 540 can claim the $18 saving.
