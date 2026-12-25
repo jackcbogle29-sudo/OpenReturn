@@ -20,6 +20,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | [reviews/pr-15-round-1.md](reviews/pr-15-round-1.md) | #15, California stock basis (job 09) | as job 09 | `Review answered: pr-15 round 1` |
 | [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | as job 11, and `desktop/src/core/askStructured.ts` | `Review answered: pr-17 round 1` |
 | [reviews/pr-16-round-1.md](reviews/pr-16-round-1.md) | #16, an old business loss (job 10) | as job 10, and `engine/src/federal/6251`. The Schedule K-1 branch has its own changes to the same function in `6251/resolveInfo.ts`: keep yours small and apart | `Review answered: pr-16 round 1` |
+| [reviews/pr-18-round-1.md](reviews/pr-18-round-1.md) | #18, a second Form 1098 (job 12) | as job 12, and `engine/src/deductions/evaluate.ts`. If `cade/src/mastra/tools/core/taxFacts.ts` has to change, keep it to a few lines: job 16, K1 and READER have their own changes there | `Review answered: pr-18 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
