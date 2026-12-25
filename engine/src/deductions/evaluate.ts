@@ -8,7 +8,7 @@
 
 import { lookupStandardDeduction } from "../data/standardDeduction.js";
 import type { FormsPass } from "../evaluateForms.js";
-import { MORTGAGE_KEYS } from "../facts/index.js";
+import { form1098s, isForm1098Key, MORTGAGE_KEYS, PRIMARY_1098 } from "../facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../facts/rows.js";
 import { standardDeduction } from "../federal/1040/deductions.js";
 import type { FilingInfo } from "../filingInfo.js";
@@ -115,20 +115,19 @@ function investmentInterest(info: FilingInfo, forms: Forms): number | undefined 
 }
 
 /*
- * A 1098 over the acquisition-debt limit is for the CPA here: the Pub. 936
- * Table 1 balances are asked in the return's conversation (Schedule A's
- * missing inputs). One still missing its principal or date is open, with those keys.
+ * The paper may be missing a box even when its old numeric key holds null.
+ * Use Schedule A's questions, including the ones for a particular paper or
+ * pair. The CPA handles the separate Table 1 average balances.
  */
-function mortgageForCpa(info: FilingInfo, stated: Map<string, unknown>): boolean {
-  if (!info.mortgageInterestWaits) return false;
-  const asked = info.missingInputs?.["schedule-a"] ?? [];
-  const pending = [
-    MORTGAGE_KEYS.outstandingPrincipalForm1098,
-    MORTGAGE_KEYS.originationDateForm1098,
-  ];
-  return (
-    stated.has(MORTGAGE_KEYS.outstandingPrincipalForm1098) &&
-    !pending.some((key) => asked.includes(key))
+function mortgageQuestions(info: FilingInfo): string[] {
+  return asksOf(info, "schedule-a").filter(
+    (key) =>
+      key === MORTGAGE_KEYS.interestForm1098 ||
+      key === MORTGAGE_KEYS.outstandingPrincipalForm1098 ||
+      key === MORTGAGE_KEYS.originationDateForm1098 ||
+      key === MORTGAGE_KEYS.pointsNotForm1098 ||
+      key.startsWith("mortgage.form_1098.") ||
+      key.startsWith("mortgage.same_debt."),
   );
 }
 
@@ -152,19 +151,7 @@ function unstated(item: DeductionItem, info: FilingInfo, stated: Map<string, unk
   if (item.id === "investment_interest") {
     return [...new Set([...missing, ...investmentInterestAsks(info)])];
   }
-  if (item.id !== "mortgage_interest") return missing;
-  const asked = info.missingInputs?.["schedule-a"] ?? [];
-  // As the Schedule A resolver asks: only with a 1098 interest above 0.
-  const interest = stated.get(MORTGAGE_KEYS.interestForm1098);
-  const principalNeeded = typeof interest === "number" && interest > 0;
-  return [
-    ...missing.filter(
-      (key) => key !== MORTGAGE_KEYS.outstandingPrincipalForm1098 || principalNeeded,
-    ),
-    ...(asked.includes(MORTGAGE_KEYS.originationDateForm1098)
-      ? [MORTGAGE_KEYS.originationDateForm1098]
-      : []),
-  ];
+  return item.id === "mortgage_interest" ? mortgageQuestions(info) : missing;
 }
 
 /* On every return the item counts on, its net line is 0: the amount is under the AGI floor. */
@@ -185,18 +172,33 @@ function stateOf(
   pass: FormsPass,
 ): ItemState {
   const { filingInfo: info, forms } = pass;
-  const forCpa = item.id === "mortgage_interest" && mortgageForCpa(info, stated);
-  const statedInterest = stated.get(MORTGAGE_KEYS.interestForm1098);
-  return itemState(item, {
+  const mortgage = item.id === "mortgage_interest";
+  const interest = mortgage ? info.mortgageInterestBeforeLimit : undefined;
+  const forCpa =
+    mortgage &&
+    info.mortgageInterestWaits === true &&
+    mortgageQuestions(info).length === 0 &&
+    (interest !== undefined || info.mortgageCreditGap !== undefined);
+  const state = itemState(item, {
     amount: forCpa ? undefined : lineAmount(item.id, info, forms),
     assumed: item.amountKeys.some((key) => input.assumedKeys.has(key)),
-    anyStated: item.amountKeys.some((key) => stated.has(key)),
+    anyStated: interest !== undefined || item.amountKeys.some((key) => stated.has(key)),
     forCpa,
-    upperBound: forCpa && typeof statedInterest === "number" ? statedInterest : undefined,
+    upperBound: interest,
     missingAmountKeys: missingFor(item, input, info, stated),
     belowFloor: belowFloor(item, pass),
     filesCa: files(info, "form-540"),
   });
+  if (interest !== undefined && state.status === "open") {
+    const papers = form1098s(stated);
+    if (
+      papers.length > 1 ||
+      (papers.length && stated.get(PRIMARY_1098) === MORTGAGE_KEYS.interestForm1098)
+    ) {
+      return { ...state, amount: interest };
+    }
+  }
+  return state;
 }
 
 const FEDERAL_TOTAL = "schedule-a.0.line.17_total_itemized_deductions";
@@ -215,7 +217,7 @@ const itemById = (id: ItemId) => DEDUCTION_ITEMS.find((item) => item.id === id)!
  */
 export function unsettledKeys(state: ItemState, assumedKeys: ReadonlySet<string>): string[] {
   const keys = itemById(state.id).amountKeys;
-  if (state.status === "for_cpa") return keys.slice(0, 1);
+  if (usesMortgageEstimate(state)) return keys.slice(0, 1);
   return keys.filter((key) => assumedKeys.has(key));
 }
 
@@ -240,10 +242,34 @@ function whatIfs(
     .filter((whatIf) => whatIf.totals.length > 0);
 }
 
+const usesMortgageEstimate = (state: ItemState) =>
+  state.id === "mortgage_interest" &&
+  (state.status === "for_cpa" || (state.status === "open" && state.amount !== undefined));
+
+/*
+ * For this comparison only, use one amount for all statements, including a
+ * separately confirmed older loan. Then a what-if at zero or double really
+ * changes all of the interest. The actual return retains the individual forms.
+ */
+function estimatedMortgage(input: DeductionsInput, interest: number): ItemizedRun {
+  const paper = input.facts.find((fact) => isForm1098Key(fact.key))!;
+  const rows = input.facts.filter(
+    ({ key }) =>
+      !isForm1098Key(key) &&
+      key !== MORTGAGE_KEYS.interestForm1098 &&
+      key !== MORTGAGE_KEYS.outstandingPrincipalForm1098,
+  );
+  rows.push(
+    { ...paper, key: MORTGAGE_KEYS.interestForm1098, value: interest },
+    { ...paper, key: MORTGAGE_KEYS.outstandingPrincipalForm1098, value: 0 },
+  );
+  return itemizedRun(input.taxYear, rows, input.decisions);
+}
+
 function comparisonOf(
   items: ItemState[],
   stated: Map<string, unknown>,
-  assumedKeys: ReadonlySet<string>,
+  input: DeductionsInput,
   pass: FormsPass,
   run: ItemizedRun,
 ): DeductionsComparison | undefined {
@@ -264,7 +290,12 @@ function comparisonOf(
    * The comparison counts the 1098's full interest, the most the line can be:
    * it runs the forms with the principal under the limit.
    */
-  const bound: Changes = items.some((state) => state.status === "for_cpa")
+  const estimate = items.find(usesMortgageEstimate);
+  if (estimate?.amount !== undefined && input.facts.some((fact) => isForm1098Key(fact.key))) {
+    run = estimatedMortgage(input, estimate.amount);
+    stated = new Map(stated).set(MORTGAGE_KEYS.interestForm1098, estimate.amount);
+  }
+  const bound: Changes = estimate
     ? {
         [MORTGAGE_KEYS.outstandingPrincipalForm1098]: 0,
         [MORTGAGE_KEYS.principalNotForm1098]: 0,
@@ -286,7 +317,7 @@ function comparisonOf(
           ? lookupStandardDeduction("state-ca", 2025, caStatus)
           : undefined,
     },
-    whatIfs: whatIfs(items, stated, assumedKeys, run, bound),
+    whatIfs: whatIfs(items, stated, input.assumedKeys, run, bound),
   });
   return comparison.federal || comparison.ca ? comparison : undefined;
 }
@@ -296,6 +327,6 @@ export function evaluateDeductions(input: DeductionsInput): DeductionsSummary {
   const pass = run();
   const stated = new Map(input.facts.map((fact) => [fact.key, fact.value]));
   const items = DEDUCTION_ITEMS.map((item) => stateOf(item, input, stated, pass));
-  const comparison = comparisonOf(items, stated, input.assumedKeys, pass, run);
+  const comparison = comparisonOf(items, stated, input, pass, run);
   return comparison ? { items, comparison } : { items };
 }

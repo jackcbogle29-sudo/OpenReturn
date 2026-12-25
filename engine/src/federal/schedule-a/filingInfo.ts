@@ -51,6 +51,8 @@ export interface ScheduleAFilingInfo
    * line 3. The interest on two statements is counted together.
    */
   mortgageInterestForm1098?: number;
+  /** The comparison uses the reported interest and answered points before the loan limit. */
+  mortgageInterestBeforeLimit?: number;
   /**
    * Pub. 936 Table 1 line 14, the part of lines 8a to 8c that is deductible
    * (homeMortgageLimit.ts): 1 within the debt limits with all proceeds used for

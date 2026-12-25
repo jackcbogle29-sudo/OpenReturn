@@ -1,13 +1,14 @@
 import { createTool } from "@mastra/core/tools";
 import {
   form1098Key,
+  form1098s,
   isForm1098Key,
   MORTGAGE_KEYS,
   PRIMARY_1098,
   type Form1098Value,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFactsByKeys } from "../../db/taxFacts";
+import { listFacts, listFactsByKeys } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { IngestQuestion, slugify, type FactInput, type IngestCtx } from "./ingestShared";
@@ -17,6 +18,35 @@ import { correctsField, noteField, recordDocument } from "./recordDocument";
 export const form1098Line8a = (box1: number, box6?: number): number => box1 + (box6 ?? 0);
 
 const legacy = MORTGAGE_KEYS.interestForm1098;
+
+/*
+ * The three single amounts can still describe a separate older loan. Otherwise
+ * a printed box wins over a later amount, so refuse the whole call before any
+ * write. A blank box on one statement still takes its ordinary answer.
+ */
+export async function checkForm1098Answers(
+  scope: IngestCtx["scope"],
+  year: number,
+  facts: readonly { key: string }[],
+): Promise<void> {
+  const keys = new Set(facts.map((fact) => fact.key));
+  const balance = MORTGAGE_KEYS.outstandingPrincipalForm1098;
+  const date = MORTGAGE_KEYS.originationDateForm1098;
+  if (![legacy, balance, date].some((key) => keys.has(key))) return;
+  const rows = await listFacts(scope, { taxYear: year, category: "mortgage", limit: null });
+  const stated = new Map(rows.reverse().map((row) => [row.key, row.value]));
+  const forms = form1098s(stated);
+  if (forms.length === 0 || stated.get(PRIMARY_1098) === legacy) return;
+  const [form] = forms;
+  const losesBalance =
+    keys.has(balance) &&
+    (form.box2 !== undefined || typeof stated.get(form.key + ".principal") === "number");
+  if (forms.length === 1 && !keys.has(legacy) && !losesBalance && !(keys.has(date) && form.box3))
+    return;
+  throw new Error(
+    `Nothing was recorded. A single amount cannot change a recorded Form 1098. On file: ${forms.map((row) => row.key).join(", ")}. If a box was read incorrectly, call ingest-1098 with corrects set to that form's key. For a missing box use the requested answer key.`,
+  );
+}
 
 function previousAmount() {
   return new IngestQuestion(

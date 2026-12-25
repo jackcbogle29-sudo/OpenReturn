@@ -224,6 +224,7 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
     realEstateTaxes: num(inputs, "state_local_tax.real_estate"),
     personalPropertyTaxes: num(inputs, "state_local_tax.personal_property"),
     mortgageInterestForm1098: credited.interest,
+    mortgageInterestBeforeLimit: interestForm1098,
     mortgageLimitShare: mortgage.share,
     mortgageAcquisition: mortgage.acquisition,
     /* A stated interest whose deductible part waits for the limit's answers or the credit. */

@@ -4,6 +4,7 @@ import { isAttachmentFactKey } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
+import { checkForm1098Answers } from "../ingest/ingest1098";
 import { requireUserContext } from "./userContext";
 
 export const CATEGORIES = [
@@ -95,6 +96,7 @@ export const recordTaxFacts = createTool({
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
+    await checkForm1098Answers(scope, year, facts);
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,

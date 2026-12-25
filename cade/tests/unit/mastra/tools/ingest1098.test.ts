@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cadeInstructions } from "../../../../src/mastra/agents/cade.instructions.js";
+import { form1098Skill } from "../../../../src/mastra/skills/form1098.js";
 import { form1098Line8a } from "../../../../src/mastra/tools/ingest/ingest1098.js";
 
 describe("form1098Line8a", () => {
@@ -14,4 +15,10 @@ describe("form1098Line8a", () => {
 
 it("Cade's scope accepts two Form 1098 statements", () => {
   expect(cadeInstructions).toContain("mortgage interest on up to two Forms 1098");
+});
+
+it("points a later correction at the recorded Form 1098 and keeps answers for blank boxes", () => {
+  expect(form1098Skill.skill.instructions).toContain("corrects");
+  expect(form1098Skill.skill.instructions).toContain("mortgage.origination_date_form_1098");
+  expect(form1098Skill.skill.instructions).toContain("mortgage.outstanding_principal_form_1098");
 });

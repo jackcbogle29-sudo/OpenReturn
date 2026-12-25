@@ -242,3 +242,169 @@ it("leaves California's existing stop when the California limit is exceeded", ()
     value: 8576,
   });
 });
+
+describe("Form 1098 before choosing to itemize", () => {
+  const mirror = [
+    fact("mortgage.primary_1098", first.key),
+    fact(keys.interestForm1098, 9000),
+    fact(keys.outstandingPrincipalForm1098, 700000),
+    fact(keys.originationDateForm1098, river.box3),
+  ];
+
+  function compare(rows: Fact[], wagesOnly = false) {
+    const facts = kariScenario.facts
+      .filter(({ category }) => category !== "mortgage" && (!wagesOnly || category === "identity"))
+      .map((row) => (row.key === "identity.ssn" ? { ...row, value: "666-00-0304" } : row));
+    const inputs = [
+      ...facts,
+      ...rows.map((row) => ({ ...kariScenario.facts[0], id: "f-" + row.key, ...row })),
+    ];
+    if (wagesOnly) {
+      inputs.push({
+        ...kariScenario.facts.find((row) => row.category === "wages")!,
+        value: {
+          employerName: "Example",
+          employerEin: "00-0000001",
+          box1: 100000,
+          box2: 0,
+          box3: 100000,
+          box5: 100000,
+        },
+      });
+    }
+    const result = evaluateScenario({
+      filing: { id: "unsettled-1098", taxYear: 2025 },
+      facts: inputs,
+      decisions: kariScenario.decisions.filter(
+        ({ decisionKey }) =>
+          !["decisions.itemize_vs_standard", "decisions.scope.must_file_schedule_a"].includes(
+            decisionKey,
+          ),
+      ),
+    });
+    const { items, comparison } = result.deductions;
+    return {
+      item: items.find((entry) => entry.id === "mortgage_interest"),
+      federal: comparison?.federal,
+    };
+  }
+
+  it("keeps the full interest as an upper estimate for a loan over the limit", () => {
+    const rows = [
+      fact(first.key, { ...river, box2: 900000 }),
+      ...mirror.filter((row) => row.key !== keys.outstandingPrincipalForm1098),
+      fact(keys.outstandingPrincipalForm1098, 900000),
+    ];
+    const run = compare(rows);
+    expect(run.item).toMatchObject({ status: "for_cpa", amount: 9000, missing: [] });
+    // $37,940 of taxes + $70,500 of gifts + $9,000 mortgage interest.
+    expect(run.federal).toMatchObject({ itemized: 117440, standard: 15750 });
+    expect(rows[0].value).toMatchObject({ box2: 900000 });
+  });
+
+  it("names an empty principal even when the compatibility key exists", () => {
+    const rows = [
+      fact(first.key, { ...river, box2: undefined }),
+      fact(keys.outstandingPrincipalForm1098, null),
+      ...mirror.filter((row) => row.key !== keys.outstandingPrincipalForm1098),
+    ];
+    expect(compare(rows).item).toMatchObject({
+      status: "open",
+      missing: [keys.outstandingPrincipalForm1098],
+    });
+    const answer = fact(keys.outstandingPrincipalForm1098, 700000);
+    expect(compare([answer, ...rows]).item).toMatchObject({
+      status: "exact",
+      amount: 9000,
+      missing: [],
+    });
+  });
+
+  it("keeps a missing date open and reads the answer", () => {
+    const rows = [
+      fact(first.key, { ...river, box2: 900000, box3: undefined }),
+      fact(keys.originationDateForm1098, null),
+      fact(keys.outstandingPrincipalForm1098, 900000),
+      fact(keys.interestForm1098, 9000),
+    ];
+    expect(compare(rows).item).toMatchObject({
+      status: "open",
+      missing: [keys.originationDateForm1098],
+    });
+    expect(compare([fact(keys.originationDateForm1098, "01/02/2015"), ...rows]).item).toMatchObject(
+      { status: "exact", amount: 9000 },
+    );
+  });
+
+  it("uses both lenders in the comparison and asks whether the debt is the same", () => {
+    for (const rows of [
+      [first, second, ...mirror],
+      [second, first],
+    ]) {
+      const run = compare(rows);
+      expect(run.item).toMatchObject({ status: "open", amount: 16000, missing: [pair] });
+      expect(run.federal?.itemized).toBe(124440);
+    }
+    expect(compare([first, second, same, ...mirror]).item).toMatchObject({
+      status: "exact",
+      amount: 16000,
+      missing: [],
+    });
+  });
+
+  it("asks only the unanswered balance and points, before the same-debt question", () => {
+    const blank = fact(second.key, { ...lake, box2: undefined, box6: 1200 });
+    const principal = second.key + ".principal";
+    const run = compare([first, blank, ...mirror]);
+    expect(run.item?.status).toBe("open");
+    expect(run.item?.missing.slice().sort()).toEqual([points, principal].sort());
+    expect(run.federal?.itemized).toBe(124440);
+    const answered = [first, blank, ...mirror, fact(principal, 700000), fact(points, 50)];
+    expect(compare(answered).item).toMatchObject({
+      status: "open",
+      amount: 16050,
+      missing: [pair],
+    });
+    expect(compare([...answered, same]).federal?.itemized).toBe(124490);
+  });
+
+  it("asks for the deductible part of settlement points even after the debt is identified", () => {
+    const rows = [first, fact(second.key, { ...lake, refinancePoints: 1200 }), same, ...mirror];
+    expect(compare(rows).item).toMatchObject({ status: "open", missing: [keys.pointsNotForm1098] });
+    expect(compare([...rows, fact(keys.pointsNotForm1098, 0)]).item).toMatchObject({
+      status: "exact",
+      amount: 16000,
+    });
+  });
+
+  it("counts a confirmed older loan once beside a new statement", () => {
+    const rows = [
+      fact("mortgage.primary_1098", keys.interestForm1098),
+      fact(keys.interestForm1098, 9000),
+      fact(keys.outstandingPrincipalForm1098, 700000),
+      second,
+    ];
+    const run = compare(rows);
+    expect(run.item).toMatchObject({
+      status: "open",
+      amount: 16000,
+      missing: ["mortgage.same_debt.lake.legacy"],
+    });
+    expect(run.federal?.itemized).toBe(124440);
+  });
+
+  it("hands definite excess debt to the CPA and varies the whole interest in a close comparison", () => {
+    const rows = [...two, different, ...mirror];
+    const run = compare(rows, true);
+    expect(run.item).toMatchObject({ status: "for_cpa", amount: 16000, missing: [] });
+    expect(run.federal).toMatchObject({
+      itemized: 16000,
+      standard: 15750,
+      recommendation: "itemize",
+      decidingItems: ["mortgage_interest"],
+    });
+    const actual = compare([...rows, ...averages(800000)]);
+    expect(actual.item).toMatchObject({ status: "exact", amount: 15008, missing: [] });
+    expect(actual.federal?.itemized).toBe(123448);
+  });
+});
