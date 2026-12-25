@@ -184,6 +184,7 @@ const ITEMS: Array<[string, Item]> = [
       amount: 24000,
       basis: "community",
       owner: "spouse",
+      federalWithholding: 0, // The other job accounts for all $19,000 withheld (README, line 11).
     },
   ],
   [

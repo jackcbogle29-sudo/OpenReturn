@@ -37,16 +37,17 @@ const ownPart = (amount: number | undefined): PartAmount =>
   amount === undefined ? "none" : roundDollars(amount);
 
 /*
- * A return whose pay divides with a spouse or former spouse (Form 8958 column B
- * is not the filer's own pay): the Forms W-2 on file show the California tax
- * withheld from the filer only, and no item states the other person's. A joint
- * RDP return adds the partner's own amount instead.
+ * A split on Form 8958 matters even when column B totals the filer's own pay:
+ * spouses with equal wages can have different California withholding, and only
+ * the filer's W-2 is on file. A joint RDP return adds the partner's own amount.
  */
 export function dividedPayGap(
   info: Pick<Form540FilingInfo, "form8958Shares" | "californiaFilingStatus">,
 ): Unsupported | undefined {
   const pay = info.form8958Shares?.wages;
-  if (pay?.kind !== "amounts" || pay.ownItems === pay.taxpayerShare) return undefined;
+  if (pay?.kind !== "amounts" || (!pay.hasSplit && pay.ownItems === pay.taxpayerShare)) {
+    return undefined;
+  }
   if (info.californiaFilingStatus === "married_filing_jointly") return undefined;
   return unsupported(
     "The pay on this return divides with a spouse or partner (Form 8958), and the engine does not divide the California tax withheld from it, so a CPA has to finish the California return.",

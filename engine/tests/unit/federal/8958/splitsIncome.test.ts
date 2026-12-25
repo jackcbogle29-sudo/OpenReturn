@@ -234,6 +234,74 @@ describe("a yes", () => {
     expect([run.pending, run.line("1a"), run.line("25a")]).toEqual([[], 36000, 9500]);
   });
 
+  /*
+   * FTB Pub. 1031 (2025), p. 11, example 2. The first $30,000 is shared.
+   * The remaining $30,000 and $10,000 are separate. Each W-2 withholds 10%.
+   */
+  it("divides only the pay through the California separation on a divorce-year return", () => {
+    const run = evaluate({
+      ...onlyPay,
+      ...payOnly,
+      ...w2With({ box1: 60000, box2: 6000 }),
+      [STATUS]: "single",
+      [COMMUNITY_PROPERTY_KEYS.marriedDuringYear]: true,
+      [COMMUNITY_PROPERTY_KEYS.domicileState]: "CA",
+      [OWN_PAY]: {
+        ...pay("taxpayer", 60000, 6000),
+        basis: "part_community",
+        communityAmount: 30000,
+      },
+      [SPOUSE_PAY]: { ...pay("spouse", 10000, 1000), basis: "separate" },
+    });
+    expect([run.files, run.line("1a"), run.line("25a")]).toEqual([true, 45000, 4500]);
+  });
+
+  it("checks both boxes to the cent before dividing the wages or withholding", () => {
+    const changes = { ...onlyPay, ...payOnly };
+    for (const box of [{ box1: 72000.51 }, { box2: 19000.51 }]) {
+      expect(evaluate({ ...changes, ...w2With(box) }).pending).toEqual([OWN_PAY]);
+    }
+    const exact = evaluate({
+      ...changes,
+      ...w2With({ box1: 72000.51, box2: 19000.51 }),
+      [OWN_PAY]: pay("taxpayer", 72000.51, 19000.51),
+    });
+    expect([exact.pending, exact.line("1a"), exact.line("25a")]).toEqual([[], 56000, 13500]);
+  });
+
+  it("asks for the specific W-2 whose withholding is missing, including a second employer", () => {
+    const second = makeCommunityPropertyItemFactKey("part_time");
+    const { federalWithholding: _box2, ...missing } = pay("spouse", 10000, 0);
+    const items = { ...onlyPay, ...payOnly, [second]: missing };
+    expect(evaluate(items).pending).toEqual([second]);
+    const answered = evaluate({ ...items, [second]: pay("spouse", 10000, 1000) });
+    expect([answered.pending, answered.line("1a"), answered.line("25a")]).toEqual([
+      [],
+      61000,
+      14000,
+    ]);
+  });
+
+  it("keeps the spouse-only living-apart exception off an RDP return", () => {
+    const changes = {
+      ...onlyPay,
+      ...payOnly,
+      [COMMUNITY_PROPERTY_KEYS.domicileState]: "WA",
+      [COMMUNITY_PROPERTY_KEYS.marriedDuringYear]: false,
+      [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules]: true,
+      [STATUS]: "single",
+      [SPOUSE_PAY]: undefined,
+    };
+    expect(evaluate(changes).pending).toContain(SPOUSE_PAY);
+    const married = evaluate({
+      ...changes,
+      [STATUS]: "married_filing_separately",
+      [COMMUNITY_PROPERTY_KEYS.marriedDuringYear]: true,
+    });
+    expect(married.pending).not.toContain(SPOUSE_PAY);
+    expect(married.line("1a")).toBe(72000);
+  });
+
   it("leaves a line whose income no item states to a CPA, with the reason", () => {
     const run = evaluate(payOnly);
     expect(run.line("2b")).toContain(
@@ -241,6 +309,59 @@ describe("a yes", () => {
     );
     expect(run.line("8")).toContain("says whose the $33,000");
     expect(run.line("24")).toContain("$1,200");
+  });
+
+  it("does not use the spouse's separate interest to clear the filer's $1,200", () => {
+    const other = {
+      ...payOnly,
+      [makeCommunityPropertyItemFactKey("separate")]: {
+        line: "interest",
+        description: "Separate account",
+        owner: "spouse",
+        amount: 200,
+        basis: "separate",
+      },
+    };
+    expect(evaluate(other).line("2b")).toContain("Form 8958 line 2");
+  });
+
+  it("does not use a spouse's separate dividend to clear the filer's ordinary dividends", () => {
+    const key = makeCommunityPropertyItemFactKey("stock");
+    const separateDividend = {
+      line: "dividends",
+      description: "Spouse's account",
+      owner: "spouse",
+      amount: 200,
+      basis: "separate",
+    };
+    const other = {
+      ...onlyPay,
+      ...payOnly,
+      "account.lone-star-energy.dividends": { payerName: "Test fund", box1a: 2000, box1b: 500 },
+      [key]: separateDividend,
+    };
+    expect(evaluate(other).line("3b")).toContain("Form 8958 line 3");
+    const own = { ...separateDividend, owner: "taxpayer", amount: 2000 };
+    const confirmed = evaluate({ ...other, [key]: own });
+    expect([confirmed.line("3a"), confirmed.line("3b")]).toEqual([500, 2000]);
+  });
+
+  it("allocates actual withholding when a W-2 spans two periods", () => {
+    const run = evaluate({
+      ...onlyPay,
+      ...payOnly,
+      ...w2With({ box1: 60000, box2: 6000 }),
+      [STATUS]: "single",
+      [COMMUNITY_PROPERTY_KEYS.marriedDuringYear]: true,
+      [COMMUNITY_PROPERTY_KEYS.domicileState]: "CA",
+      [OWN_PAY]: pay("taxpayer", 30000, 4000),
+      [makeCommunityPropertyItemFactKey("after")]: {
+        ...pay("taxpayer", 30000, 2000),
+        basis: "separate",
+      },
+      [SPOUSE_PAY]: pay("spouse", 0, 0),
+    });
+    expect([run.line("1a"), run.line("25a")]).toEqual([45000, 4000]);
   });
 
   it("keeps the filer's separate income and names the CPA for shared interest", () => {
@@ -258,19 +379,35 @@ describe("a yes", () => {
     expect(evaluate(interest("community")).line("2b")).toContain("a CPA has to finish this return");
   });
 
-  it("leaves itemized deductions to a CPA, not the standard deduction", () => {
-    const itemized = {
-      ...onlyPay,
-      ...payOnly,
-      "state_local_tax.real_estate": 18000,
-      "decisions.scope.must_file_schedule_a": true,
-      "decisions.itemize_vs_standard": "itemized",
-    };
-    const noOthers = Object.fromEntries(evaluate(itemized).pending.map((key) => [key, 0]));
-    const reason = evaluate({ ...noOthers, ...itemized }).line("12e");
-    expect(reason).toContain("no item of Form 8958 line 12 (other items) says whose the $18,000");
-    expect(evaluate({ ...onlyPay, ...payOnly }).line("12e")).toBe(15750);
-  });
+  it.each([18000, 18000.4])(
+    "leaves itemized deductions stated as %s to a CPA, not the standard deduction",
+    (amount) => {
+      const itemized = {
+        ...onlyPay,
+        ...payOnly,
+        "state_local_tax.real_estate": 18000.4,
+        "decisions.scope.must_file_schedule_a": true,
+        "decisions.itemize_vs_standard": "itemized",
+      };
+      const noOthers = Object.fromEntries(evaluate(itemized).pending.map((key) => [key, 0]));
+      const reason = evaluate({ ...noOthers, ...itemized }).line("12e");
+      expect(reason).toContain("no item of Form 8958 line 12 (other items) says whose the $18,000");
+      // A generic line 12 item might be a payment or income, even for the same amount.
+      const unrelated = {
+        [makeCommunityPropertyItemFactKey("unrelated")]: {
+          line: "other",
+          description: "Unemployment",
+          amount,
+          basis: "separate",
+          owner: "taxpayer",
+        },
+      };
+      expect(evaluate({ ...noOthers, ...itemized, ...unrelated }).line("12e")).toContain(
+        "Form 8958",
+      );
+      expect(evaluate({ ...onlyPay, ...payOnly }).line("12e")).toBe(15750);
+    },
+  );
 
   it("leaves the California tax withheld from shared pay to a CPA, not the filer's own", () => {
     const california = {
@@ -284,6 +421,12 @@ describe("a yes", () => {
       evaluate({ ...california, ...changes }).line("71_ca_income_tax_withheld", "form-540");
     expect(withheld({ [QUESTION]: false })).toBe(3000);
     expect(withheld(payOnly)).toContain("does not divide the California tax withheld");
+    // Equal wages do not tell us what California withheld from the other W-2.
+    const equal = { ...payOnly, [SPOUSE_PAY]: pay("spouse", 72000, 19000) };
+    expect(withheld(equal)).toContain("does not divide the California tax withheld");
+    expect(withheld({ ...equal, [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules]: true })).toBe(
+      3000,
+    );
   });
 
   it("gives way to a later no, also with the items on file", () => {

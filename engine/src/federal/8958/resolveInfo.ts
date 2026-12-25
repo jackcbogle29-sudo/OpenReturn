@@ -7,7 +7,7 @@ import {
   SPOUSE_KEYS,
   type CommunityPropertyItemFact,
 } from "../../facts/index.js";
-import { roundDollars, sum } from "../../money.js";
+import { roundDollars, roundToPlaces, sum } from "../../money.js";
 import {
   filingStatusOf,
   missingInputs,
@@ -139,28 +139,39 @@ const estimatedPaid = (inputs: ResolverInputs) =>
  * The pay that no item states yet. Form 1040 lines 1a and 25a take the Forms
  * W-2, less the filer's own items, plus column B (1040/communityProperty.ts), so
  * the filer's items must add up to the Forms W-2: with one left out, the filer's
- * pay stays in full and half of the spouse's comes on top. With no item of the
- * spouse's, half of the filer's pay leaves the return and nothing replaces it;
- * an amount of 0 is an answer. A return whose items hold no pay (a pension
- * earned in another state) asks for neither.
+ * pay stays in full and half of the spouse's comes on top. Compare the sums in
+ * cents before rounding the lines. The spouse's own W-2 is not on file, so
+ * each job needs its withholding, even when it is zero (Form 8958 line 11).
+ * An item of interest says nothing about wages. A pension from a prior
+ * domicile alone, without a yes, asks for neither person's pay.
  */
 function payNotStated(
   inputs: ResolverInputs,
   items: ReadonlyArray<CommunityPropertyItemFact>,
+  context: ContextState,
 ): string[] {
   const splits = inputs.factByKey.get(COMMUNITY_PROPERTY_KEYS.splitsIncome) === true;
-  const wages = items.map((item) => item.value).filter((item) => item.line === "wages");
+  const wages = items.filter((item) => item.value.line === "wages");
   if (items.length > 0 && wages.length === 0 && !splits) return [];
-  const own = wages.filter((item) => item.owner === "taxpayer");
-  const isStated = (stated: number, onForms: number) => Math.abs(stated - onForms) < 1;
+  const own = wages.map((item) => item.value).filter((item) => item.owner === "taxpayer");
+  const isStated = (stated: number, onForms: number) =>
+    roundToPlaces(stated, 2) === roundToPlaces(onForms, 2);
   const ownStated =
     isStated(sum(...own.map((item) => item.amount)), sum(w2WagesForLine1a(inputs))) &&
     isStated(sum(...own.map((item) => item.federalWithholding)), sumW2Box(inputs, "box2"));
-  // Under the living-apart rules the spouse's earned income is the spouse's alone.
+  // IRC §66(a) can keep a spouse's earnings separate. It never applies to RDPs.
   const spouseStated =
-    items.some((item) => item.value.owner === "spouse") ||
-    inputs.factByKey.get(COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules) === true;
+    wages.some((item) => item.value.owner === "spouse") ||
+    ("livingApartRules" in context && context.livingApartRules);
+  const incomplete = wages.filter(
+    ({ value }) =>
+      !Number.isFinite(value.amount) ||
+      (value.owner === "spouse" &&
+        value.amount !== 0 &&
+        !Number.isFinite(value.federalWithholding)),
+  );
   return [
+    ...incomplete.map((item) => item.key),
     ...(ownStated ? [] : [COMMUNITY_PROPERTY_PAY_KEYS.taxpayer]),
     ...(spouseStated ? [] : [COMMUNITY_PROPERTY_PAY_KEYS.spouse]),
   ];
@@ -226,7 +237,7 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
     missingInputs: {
       "form-8958": [
         ...missingInputs(answers),
-        ...payNotStated(inputs, items),
+        ...payNotStated(inputs, items, context),
         ...itemsThatWait(items, context),
       ],
     },
