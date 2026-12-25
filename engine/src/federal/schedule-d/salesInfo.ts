@@ -22,10 +22,13 @@ export function scheduleDSalesInfo(
   "salesRate28" | "collectiblesGainOtherForms" | "scheduleDSaleDocuments"
 > {
   const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
+  const documents = saleDocuments(inputs.facts, joint);
+  /* Form 8949 asks. Schedule D must not add a blank plan sale as zero. */
+  documents.waitingFor.push(...inputs.trades.pendingPlanKeys);
   return {
     salesRate28: salesRate28(inputs.trades.boxed),
     collectiblesGainOtherForms: num(inputs, COLLECTIBLES_GAIN_OTHER_FORMS_KEY),
-    scheduleDSaleDocuments: saleDocuments(inputs.facts, joint),
+    scheduleDSaleDocuments: documents,
   };
 }
 

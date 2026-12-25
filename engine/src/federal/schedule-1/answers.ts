@@ -12,7 +12,7 @@ import {
   SPOUSE_KEYS,
   type W2FactValue,
 } from "../../facts/index.js";
-import { atLeast, sum } from "../../money.js";
+import { atLeast, sum, sumOrBlank } from "../../money.js";
 import {
   factsInCategory,
   missingInputs,
@@ -154,7 +154,13 @@ export function schedule1Answers(inputs: ResolverInputs): Schedule1FilingInfo {
     alimonyReceivedAgreementDate: receivedDate,
     juryDutyPay: num(inputs, OTHER_INCOME_KEYS.juryDutyPay),
     prizesAndAwards: num(inputs, OTHER_INCOME_KEYS.prizesAndAwards),
-    stockOptions: num(inputs, OTHER_INCOME_KEYS.stockOptions),
+    // Line 8k: the stated income and the plan income no W-2 holds (engine/src/espp/, espp-2).
+    stockOptions: sumOrBlank(
+      num(inputs, OTHER_INCOME_KEYS.stockOptions),
+      inputs.espp.unreportedIncome || undefined,
+    ),
+    stockOptionsGap: inputs.espp.incomeGap,
+    stockOptionsWait: inputs.espp.incomeWaits,
     otherIncomeItems: readOtherIncomeItems(inputs.factByKey.get(OTHER_INCOME_KEYS.otherItems)),
     selfEmployedPlanDeduction: num(inputs, ADJUSTMENT_KEYS.selfEmployedPlanDeduction),
     alimonyPaid,
