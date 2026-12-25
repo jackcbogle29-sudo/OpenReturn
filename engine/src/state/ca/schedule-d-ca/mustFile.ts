@@ -22,7 +22,6 @@ import { differsThisYear } from "../3805e/sale.js";
 import type { ScheduleD1FilingInfo } from "../schedule-d-1/filingInfo.js";
 import { resolveScheduleD1Info } from "../schedule-d-1/resolveInfo.js";
 import type { CaliforniaSale } from "./lines.js";
-import { saleBases } from "./stockAdjustments.js";
 
 const MUST_FILE_KEY = "decisions.scope.must_file_schedule_d_ca";
 export const FILES_540_KEY = "decisions.scope.must_file_ca_540";
@@ -78,6 +77,59 @@ function realEstateAmounts(
 }
 
 /*
+ * The column (f) codes whose amount California has too, so column (c) is the
+ * federal basis less column (g). "Subchapter O ... relating to gain or loss on
+ * disposition of property, shall apply" (ca-rtc-2025::sec::s18031::text): B
+ * corrects the basis, and W is a wash sale loss (section 1091, in that
+ * subchapter). C, M and T have no amount of their own
+ * (irs-8949-inst-2025::sec::part-ii::b31, b35, b37), and "California taxes long
+ * and short term capital gains as regular income"
+ * (ca-540-sched-ca-inst-2025::sec::line-7a-capital-gain-or-loss::b01).
+ */
+const CALIFORNIA_CODES = /^[BCMTW]+$/;
+
+/*
+ * DECISION (2026-12-25, by the author, schedule-d-ca-2): line 1(c) is the
+ * "cost or adjusted basis of the asset for California purposes"
+ * (ca-540-sched-d-inst-2025::sec::line-1::b02). It has to absorb (g).
+ * Subtract the two printed amounts (irs-8949-inst-2025::sec::rounding-off-to-whole-dollars::b01).
+ * W changes the row, not the cost of the shares sold (IRC 1091(d)).
+ */
+function correctedBasis(
+  { trade, basis, adjustment }: BoxedTrade,
+  californiaBasis: number | undefined,
+) {
+  const { code = "", amount = 0, amountGap, codeGap } = adjustment ?? {};
+  const wash = code.includes("W");
+  // Even a federal zero cannot tell us the loss on the matched shares at a different cost.
+  const differentLoss = wash && californiaBasis !== undefined && californiaBasis !== basis;
+  if (CALIFORNIA_CODES.test(code) && !amountGap && !differentLoss && basis !== undefined) {
+    const printed = roundDollars(basis) - roundDollars(amount);
+    return {
+      federalBasis: wash ? basis : printed,
+      californiaBasis: wash ? californiaBasis : roundDollars(californiaBasis),
+      basis: wash ? printed : (californiaBasis ?? printed),
+      adjusted: false,
+    };
+  }
+  const adjusted = differentLoss || (trade.adjustmentAmount ?? 0) !== 0 || amountGap !== undefined;
+  const saleGap = differentLoss
+    ? `Form 8949 code ${code}: a different California basis needs the California loss on the matched shares.`
+    : (codeGap ??
+      amountGap ??
+      (adjusted && code
+        ? `California Schedule D cannot apply Form 8949 code ${code}.`
+        : undefined));
+  return {
+    federalBasis: basis,
+    californiaBasis,
+    basis: californiaBasis ?? basis,
+    adjusted,
+    saleGap,
+  };
+}
+
+/*
  * ca-540-sched-d-inst-2025::sec::line-1::b01, "List each capital asset
  * transaction": every sale on the federal return, with its California basis
  * where a fact states one (::line-1::b02), else the federal basis. The boxed
@@ -88,7 +140,7 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
     const factKey = inputs.trades.factKeys[index];
     const californiaBasisKey = californiaBasisKeyOf(factKey);
-    const { federalBasis, californiaBasis, ...columns } = saleBases(
+    const { federalBasis, californiaBasis, basis, adjusted, saleGap } = correctedBasis(
       boxed,
       num(inputs, californiaBasisKey),
     );
@@ -99,8 +151,9 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
       sale: {
         description: describeSale(boxed.trade),
         salesPrice: boxed.trade.proceeds,
-        ...columns,
-        ...(isRealEstateSaleRow(factKey) && realEstateAmounts(boxed, californiaBasis)),
+        basis,
+        adjusted,
+        ...(isRealEstateSaleRow(factKey) ? realEstateAmounts(boxed, californiaBasis) : { saleGap }),
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,
         waitsForRate: boxed.waitsForRate,

@@ -59,6 +59,33 @@ function isoDate(year: number, month: number, day: number): string | undefined {
 }
 
 /*
+ * A printed date ("MM/DD/YYYY" or "MM/DD/YY") as YYYY-MM-DD, or undefined when
+ * it is blank or not a date. A two-digit year is not after `latestYear`: by
+ * default it is in this century, as a 2025 return's sales are.
+ */
+export function printedDateIso(
+  text: string | undefined,
+  latestYear = FIRST_YEAR_OF_THIS_CENTURY + CENTURY - 1,
+): string | undefined {
+  /* A stored fact can lack a date, whatever its type says. */
+  const parts = text === undefined ? undefined : printedDateParts(text);
+  return parts === undefined
+    ? undefined
+    : isoDate(fullYear(parts, latestYear), parts.month, parts.day);
+}
+
+/* A sale's dates as YYYY-MM-DD: a two-digit year of purchase is not after the year of sale. */
+export function saleDates(
+  dateAcquired: string | undefined,
+  dateSold: string | undefined,
+): { acquired: string | undefined; sold: string | undefined } {
+  const sold = printedDateIso(dateSold);
+  const acquired =
+    sold === undefined ? undefined : printedDateIso(dateAcquired, Number(sold.slice(0, 4)));
+  return { acquired, sold };
+}
+
+/*
  * Inherited property: "report the disposition as a long-term gain (or loss)
  * regardless of how long you held the property"
  * (irs-8949-inst-2025::sec::short-term-or-long-term::b02; 26 U.S.C. 1223(9)),
@@ -72,25 +99,14 @@ function isInherited(dateAcquired: string): boolean {
  * The term the dates settle, or undefined when they cannot: an acquisition
  * date that is blank or "VARIOUS" ("you must still report the short-term gain
  * (or loss) on the sale on Part I and the long-term gain (or loss) on Part
- * II", sec::part-ii::b16), or a date that is not one. A two-digit year of sale
- * is in this century: the sales of a 2025 return are.
+ * II", sec::part-ii::b16), or a date that is not one.
  */
 export function termOfDates(
   dateAcquired: string | undefined,
   dateSold: string | undefined,
 ): Term | undefined {
   if (dateAcquired !== undefined && isInherited(dateAcquired)) return "long";
-  /* A stored fact can lack the date of sale, whatever its type says: then the dates settle nothing. */
-  const soldParts = dateSold === undefined ? undefined : printedDateParts(dateSold);
-  const acquiredParts = dateAcquired === undefined ? undefined : printedDateParts(dateAcquired);
-  if (soldParts === undefined || acquiredParts === undefined) return undefined;
-  const soldYear = fullYear(soldParts, FIRST_YEAR_OF_THIS_CENTURY + CENTURY - 1);
-  const sold = isoDate(soldYear, soldParts.month, soldParts.day);
-  const acquired = isoDate(
-    fullYear(acquiredParts, soldYear),
-    acquiredParts.month,
-    acquiredParts.day,
-  );
+  const { acquired, sold } = saleDates(dateAcquired, dateSold);
   if (sold === undefined || acquired === undefined) return undefined;
   return heldMoreThanOneYear(acquired, sold) ? "long" : "short";
 }

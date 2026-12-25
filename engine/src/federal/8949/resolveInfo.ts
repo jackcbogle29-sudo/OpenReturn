@@ -27,6 +27,8 @@ export function resolve8949Info(inputs: ResolverInputs): Form8949FilingInfo {
         ...inputs.trades.missingQuantityKeys,
         ...inputs.trades.missingTermKeys,
         ...inputs.trades.missingBasisKeys,
+        // A sale of plan shares with an unexplained box 1e, or a loss the broker never tested (correctBasis.ts).
+        ...inputs.trades.missingCorrectionKeys,
       ],
     },
     shortTermTrades: inputs.trades.short,

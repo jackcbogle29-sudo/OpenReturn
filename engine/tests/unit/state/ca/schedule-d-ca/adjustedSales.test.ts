@@ -135,6 +135,17 @@ describe("Schedule D (540), adjusted stock", () => {
 });
 
 describe("Schedule D (540NR), adjusted stock", () => {
+  it.each([
+    [{ ...wash, adjustmentCode: "W, B", adjustmentAmount: 100 }, "partII.boxD", 900],
+    [{ ...wash, adjustmentCode: "BW", adjustmentAmount: 0 }, "partII.boxD", 1000],
+    [wash, "partII.boxJ", 877],
+    [{ ...wash, noShareCount: true, quantity: undefined }, "partII.boxD", 877],
+  ] as const)("keeps the federal loss for %o in %s", (trade, box, loss) => {
+    const line = evaluate(sale(trade), -loss, box);
+    expect(line("form-1040.line.7a")).toBe(-loss);
+    expect(line("schedule-d-540nr.0.line.11")).toBe(-loss);
+  });
+
   it("keeps the loss when W reports zero and the basis agrees", () => {
     const rows = sale({ ...wash, adjustmentAmount: 0 }, 6000);
     expect(evaluate(rows)("schedule-d-ca.3.line.8")).toBe("not filed");
@@ -151,6 +162,7 @@ describe("Schedule D (540NR), adjusted stock", () => {
   });
   it.each([
     [wash, undefined, 877, 1946],
+    [wash, 6000, 877, 1946],
     [corrected, undefined, 900, 1946],
     [corrected, 6500, 1500, 1905],
   ] as const)("carries %o through to California tax", (trade, basis, loss, tax) => {
@@ -173,6 +185,7 @@ describe("Schedule D (540NR), adjusted stock", () => {
   ] as const)("rounds each column separately for %o with (g) %d", (trade, amount, basis) => {
     const rounded = { ...trade, proceeds: 5000.5, costBasis: 6000.5, adjustmentAmount: amount };
     const line = evaluate(sale(rounded), 5001 - basis);
+    expect(line("form-1040.line.7a")).toBe(5001 - basis);
     expect(line("schedule-d-540nr.0.line.1a.sales_price")).toBe(5001);
     expect(line("schedule-d-540nr.0.line.1a.cost_basis")).toBe(basis);
     expect(line("schedule-d-540nr.0.line.11")).toBe(5001 - basis);
@@ -187,10 +200,6 @@ describe("A stock adjustment the California schedule cannot figure", () => {
      * about which shares carry the $1,500 loss in California.
      */
     [{ ...wash, costBasis: 5000, adjustmentAmount: 0 }, 6500, /code W.*California basis/i],
-    [{ ...wash, adjustmentAmount: -123 }, undefined, /code W/i],
-    [{ ...wash, adjustmentAmount: 1001 }, undefined, /code W/i],
-    [{ ...wash, adjustmentCode: "W, B" }, undefined, /BW/],
-    [{ ...wash, adjustmentCode: "BW", adjustmentAmount: 0 }, undefined, /BW/],
     [{ ...wash, adjustmentCode: "E" }, undefined, /code E/i],
     [{ ...wash, adjustmentCode: "V" }, undefined, /"V"/],
     [{ ...corrected, adjustmentAmount: undefined }, undefined, /code B/i],
