@@ -19,6 +19,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | --- | --- | --- | --- |
 | [reviews/pr-10-round-1.md](reviews/pr-10-round-1.md) | #10, sales left out (job 04) | as job 04 | `Review answered: pr-10 round 1` |
 | [reviews/pr-11-round-1.md](reviews/pr-11-round-1.md) | #11, college savings withdrawals (job 05) | as job 05 | `Review answered: pr-11 round 1` |
+| [reviews/pr-12-round-1.md](reviews/pr-12-round-1.md) | #12, employee stock purchase shares (job 06) | as job 06 | `Review answered: pr-12 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
