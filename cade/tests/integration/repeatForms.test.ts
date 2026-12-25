@@ -390,7 +390,15 @@ const cases: RepeatCase[] = [
   {
     tool: "ingest-1098",
     form: { lenderName: "River Mortgage", box1: 12000, box2: 400000, box3: "05/01/2019" },
-    other: { lenderName: "Second Lender", box1: 3000, box2: 60000 },
+    other: { box1: 3000, box2: 60000 },
+    isRead: (key) =>
+      key.startsWith("mortgage.form_1098.") ||
+      [
+        "mortgage.primary_1098",
+        "mortgage.interest_form_1098",
+        "mortgage.outstanding_principal_form_1098",
+        "mortgage.origination_date_form_1098",
+      ].includes(key),
   },
   {
     tool: "ingest-mortgage-credit-certificate",
@@ -1397,5 +1405,94 @@ describe("a child's second form from one bank", () => {
     const corrects = "dependent.lucia.form_1099_int.first-river-bank";
     await call(filing, "ingest-1099-int", { ...child, box1: 1100, corrects });
     expect(await total(filing)).toEqual({ taxableInterest: 1500 });
+  });
+});
+
+describe("Form 1098 statements", () => {
+  const loan = { lenderName: "River", box1: 9000, box2: 700000, box3: "02/01/2020" };
+  const next = {
+    lenderName: "Lake",
+    box1: 7000,
+    box2: 700000,
+    box3: loan.box3,
+    box11: "06/01/2025",
+  };
+  const add = (filing: Filing, form: Input) => call(filing, "ingest-1098", form);
+
+  it("keeps distinct lenders, repeats and targeted corrections separate in the filing", async () => {
+    const filing = await newFiling();
+    const first = keyIn(await add(filing, loan));
+    const second = keyIn(await add(filing, next));
+    expect(first).toBe("mortgage.form_1098.river");
+    expect(second).toBe("mortgage.form_1098.lake");
+    expect((await add(filing, loan)).note).toMatch(/Already recorded/);
+    expect((await add(filing, next)).note).toMatch(/Already recorded/);
+    const change = { ...next, box1: 7500, corrected: true };
+    const before = await rowsOf(filing);
+    await expect(add(filing, change)).rejects.toThrow(/corrects:/);
+    expect(await rowsOf(filing)).toEqual(before);
+    expect(keyIn(await add(filing, { ...change, corrects: second }))).toBe(second);
+    expect(await factsOf(filing)).toMatchObject({ [first]: loan, [second]: change });
+    await expect(add(filing, next)).rejects.toThrow(/leave it out/);
+    await expect(add(await newFiling(), { ...change, corrects: second })).rejects.toThrow(
+      /On file: none/,
+    );
+  });
+
+  it("a correction can drop the old principal, date and points", async () => {
+    const filing = await newFiling();
+    const corrects = keyIn(await add(filing, { ...loan, box6: 1200 }));
+    const before = await factsOf(filing);
+    expect(before[corrects]).toMatchObject({ box1: 9000, box6: 1200 });
+    await add(filing, { lenderName: loan.lenderName, box1: 7000, corrects });
+    const after = await factsOf(filing);
+    expect(after[corrects]).toEqual({ lenderName: loan.lenderName, box1: 7000 });
+    expect(after["mortgage.interest_form_1098"]).toBe(7000);
+    expect(after["mortgage.outstanding_principal_form_1098"]).toBeNull();
+    expect(after["mortgage.origination_date_form_1098"]).toBeNull();
+  });
+
+  it("preserves the lender's two accounts without putting account numbers into keys", async () => {
+    const filing = await newFiling();
+    const first = keyIn(await add(filing, { ...loan, accountNumber: "EXAMPLE-A111" }));
+    const second = keyIn(await add(filing, { ...loan, accountNumber: "EXAMPLE-B222" }));
+    expect(first).not.toBe(second);
+    expect([first, second].join(",")).not.toMatch(/111|222/);
+    expect(keyIn(await add(filing, { ...loan, accountNumber: "EXAMPLE-B222" }))).toBe(second);
+    expect(await factsOf(filing)).toMatchObject({
+      [first]: { accountNumber: "EXAMPLE-A111" },
+      [second]: { accountNumber: "EXAMPLE-B222" },
+    });
+  });
+
+  it("lets the taxpayer identify an older amount as this paper", async () => {
+    const filing = await newFiling();
+    const legacy = "mortgage.interest_form_1098";
+    await record(filing, "mortgage", { [legacy]: 8500 });
+    const current = keyIn(await add(filing, { ...loan, corrects: legacy }));
+    expect(current).toBe("mortgage.form_1098.river");
+    expect(await factsOf(filing)).toMatchObject({ [current]: loan, [legacy]: 9000 });
+    expect(keyIn(await add(filing, loan))).toBe(current);
+  });
+
+  it("asks whether a prior positive single amount belongs to this paper before recording it", async () => {
+    const filing = await newFiling();
+    const legacy = "mortgage.interest_form_1098";
+    await record(filing, "mortgage", {
+      [legacy]: 9000,
+      "mortgage.outstanding_principal_form_1098": 700000,
+    });
+    const before = await rowsOf(filing);
+    await expect(add(filing, next)).rejects.toThrow(
+      /corrects: "mortgage.interest_form_1098".*anotherForm: 2/s,
+    );
+    expect(await rowsOf(filing)).toEqual(before);
+    const newKey = keyIn(await add(filing, { ...next, anotherForm: 2 }));
+    expect((await factsOf(filing))[legacy]).toBe(9000);
+    expect((await factsOf(filing))[newKey]).toMatchObject(next);
+    expect(keyIn(await add(filing, next))).toBe(newKey);
+    // Removing the first upload must not orphan the surviving copy's confirmation.
+    const links = (await rowsOf(filing)).filter(({ key }) => key === "mortgage.primary_1098");
+    expect(links.map(({ value }) => value)).toEqual([legacy, legacy]);
   });
 });

@@ -48,7 +48,7 @@ export interface ScheduleAFilingInfo
 
   /**
    * Line 8a: the deductible part of Form 1098 boxes 1 and 6, less Form 8396
-   * line 3. Only one 1098 is supported.
+   * line 3. The interest on two statements is counted together.
    */
   mortgageInterestForm1098?: number;
   /**
@@ -57,6 +57,8 @@ export interface ScheduleAFilingInfo
    * the home; undefined while an answer the limit needs is missing.
    */
   mortgageLimitShare?: number;
+  /** Two statements with only acquisition debt, before the federal limit (Schedule CA line 8a). */
+  mortgageAcquisition?: { average: number; interest: number };
   /**
    * Interest is stated but its deductible part waits: an answer the limit needs
    * (the principal, box 3, the Table 1 balances) or the Form 8396 certificate is

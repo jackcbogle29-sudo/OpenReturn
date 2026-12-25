@@ -56,6 +56,7 @@ export interface ScheduleCaFilingInfo
       | "gamblingLosses"
       | "giftLimits"
       | "mortgageLimitShare"
+      | "mortgageAcquisition"
       | "giftsOtherThanCash"
     >,
     Pick<ScheduleDCaFilingInfo, "scheduleDCaFigures">,

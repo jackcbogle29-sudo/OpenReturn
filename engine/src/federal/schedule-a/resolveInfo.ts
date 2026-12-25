@@ -23,7 +23,7 @@ import { mortgageCreditReduction, type MortgageCreditReduction } from "../8396/r
 import { receivedOnReturn } from "../passThrough/receipts.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftLimitAnswers, giftLimitInputs } from "./giftCategories.js";
-import { deductiblePart, homeMortgageLimit, type MortgageLimit } from "./homeMortgageLimit.js";
+import { deductiblePart, homeMortgageLimit, type MortgageAmounts } from "./homeMortgageLimit.js";
 import { line8Answers, line8bAnswers } from "./line8Inputs.js";
 import { stateIncomeTaxAnswers, stateLocalIncomeTaxPaid } from "./stateIncomeTax.js";
 
@@ -114,10 +114,9 @@ function scheduleAMustFile(
 /* An itemizer answers these once; 0 is an answer. Blank lines would hide a deduction. */
 function itemizerAnswers(
   inputs: ResolverInputs,
-  mortgage: MortgageLimit,
+  mortgage: MortgageAmounts,
   credit: MortgageCreditReduction,
 ): string[] {
-  const interestForm1098 = num(inputs, MORTGAGE_KEYS.interestForm1098);
   return missingInputs({
     "medical.expenses_total": num(inputs, "medical.expenses_total"),
     /* Line 5a's income taxes, unless the general sales taxes are elected instead. */
@@ -126,17 +125,6 @@ function itemizerAnswers(
       : stateIncomeTaxAnswers(inputs)),
     "state_local_tax.real_estate": num(inputs, "state_local_tax.real_estate"),
     "state_local_tax.personal_property": num(inputs, "state_local_tax.personal_property"),
-    [MORTGAGE_KEYS.interestForm1098]: interestForm1098,
-    /* The 1098's box 2: needed with its interest, for the acquisition-debt limit. */
-    ...((interestForm1098 ?? 0) > 0
-      ? {
-          [MORTGAGE_KEYS.outstandingPrincipalForm1098]: num(
-            inputs,
-            MORTGAGE_KEYS.outstandingPrincipalForm1098,
-          ),
-        }
-      : {}),
-    /* Box 3 between $750,000 and $1,000,000; the line 8b loans' principal; Pub. 936 Table 1. */
     ...mortgage.asks,
     /* Form 8396 line 3 comes off line 8a: the certificate is needed with a credit to use. */
     ...(credit.waits ? { [MORTGAGE_CREDIT_KEYS.certificate]: undefined } : {}),
@@ -217,8 +205,8 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
     decisionByKey.get("decisions.itemize_vs_standard"),
     loss,
   );
-  const interestForm1098 = num(inputs, MORTGAGE_KEYS.interestForm1098);
   const mortgage = homeMortgageLimit(inputs);
+  const interestForm1098 = mortgage.interest;
   const credit = mortgageCreditReduction(inputs);
   const credited = lessMortgageCredit(deductiblePart(interestForm1098, mortgage.share), credit);
   const limitWaits = mortgage.share === undefined;
@@ -237,13 +225,16 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
     personalPropertyTaxes: num(inputs, "state_local_tax.personal_property"),
     mortgageInterestForm1098: credited.interest,
     mortgageLimitShare: mortgage.share,
+    mortgageAcquisition: mortgage.acquisition,
     /* A stated interest whose deductible part waits for the limit's answers or the credit. */
     mortgageInterestWaits:
+      mortgage.pointsWait ||
+      mortgage.gap !== undefined ||
       (limitWaits &&
         (interestForm1098 !== undefined ||
           num(inputs, MORTGAGE_KEYS.interestNotForm1098) !== undefined)) ||
       credited.waits,
-    mortgageCreditGap: credited.gap,
+    mortgageCreditGap: mortgage.gap ?? credited.gap,
     ...line8Answers(inputs),
     mortgageInterestNotForm1098: deductiblePart(
       num(inputs, MORTGAGE_KEYS.interestNotForm1098),
