@@ -32,6 +32,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
+| **First:** 15 Two forms from one company, cut for the maintainer | [jobs/15-two-forms-one-company.md](jobs/15-two-forms-one-company.md) | nothing | `Queue job: 15` |
 | Closed: 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | Closed. Pull request #9 is reviewed and fit |
 | 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | `Queue job: 04` |
 | 05 Withdrawals from a college savings plan (Form 1099-Q) | [jobs/05-form-1099-q.md](jobs/05-form-1099-q.md) | nothing | `Queue job: 05` |
@@ -45,7 +46,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | `Queue job: 13` |
 | 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | `Queue job: 14` |
 
-A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The spares come only after 03 to 11 are done or taken.
+A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The spares come only after 15 and 03 to 11 are done or taken.
 
 ## When something is open or done
 
