@@ -135,6 +135,7 @@ export * from "./kinds/earlierYearReturn.js";
 export * from "./kinds/earlyDistributionException.js";
 export * from "./kinds/earnedIncomeCredit.js";
 export * from "./kinds/educationCredits.js";
+export * from "./kinds/educationPlans.js";
 export * from "./kinds/educationSavingsBonds.js";
 export * from "./kinds/educatorExpenses.js";
 export * from "./kinds/elderlyOrDisabledCredit.js";

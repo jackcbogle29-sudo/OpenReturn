@@ -17,13 +17,13 @@ The dependencies come from two places. A scenario run records each field that a 
 
 ## Summary
 
-The golden suite ran 389 scenarios.
+The golden suite ran 390 scenarios.
 
 | Form | Jurisdiction | Tier 1 | Scenarios | Fields | Verified | Locked | Not run | Unsupported | Reads forms | Feeds forms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Form 8949 | Federal 2025 | Yes | 30 | 200 | 129 | 29 | 42 | 0 | 1 | 2 |
 | Schedule D | Federal 2025 | Yes | 60 | 53 | 42 | 5 | 6 | 0 | 10 | 30 |
-| Form 1040 | Federal 2025 | Yes | 388 | 199 | 125 | 55 | 19 | 0 | 56 | 88 |
+| Form 1040 | Federal 2025 | Yes | 389 | 199 | 125 | 55 | 19 | 0 | 56 | 88 |
 | Schedule A | Federal 2025 | Yes | 36 | 32 | 28 | 2 | 2 | 0 | 13 | 15 |
 | Schedule B | Federal 2025 | Yes | 55 | 72 | 21 | 5 | 46 | 0 | 6 | 9 |
 | Form 4562 | Federal 2025 | Yes | 8 | 240 | 19 | 131 | 90 | 0 | 2 | 9 |
@@ -32,10 +32,10 @@ The golden suite ran 389 scenarios.
 | Schedule SE | Federal 2025 | Yes | 123 | 25 | 14 | 8 | 3 | 0 | 5 | 25 |
 | Form 8582 | Federal 2025 | Yes | 16 | 198 | 65 | 47 | 86 | 0 | 10 | 13 |
 | Schedule E | Federal 2025 | Yes | 80 | 176 | 102 | 26 | 48 | 0 | 12 | 30 |
-| Schedule 1 | Federal 2025 | Yes | 229 | 72 | 42 | 25 | 5 | 0 | 27 | 53 |
+| Schedule 1 | Federal 2025 | Yes | 230 | 72 | 42 | 25 | 5 | 0 | 27 | 53 |
 | Schedule 1-A | Federal 2025 | Yes | 27 | 54 | 37 | 14 | 3 | 0 | 5 | 13 |
-| Schedule 2 | Federal 2025 | Yes | 211 | 62 | 15 | 43 | 4 | 0 | 33 | 20 |
-| Schedule 3 | Federal 2025 | Yes | 100 | 37 | 11 | 21 | 5 | 0 | 33 | 20 |
+| Schedule 2 | Federal 2025 | Yes | 212 | 62 | 15 | 43 | 4 | 0 | 33 | 20 |
+| Schedule 3 | Federal 2025 | Yes | 101 | 37 | 11 | 21 | 5 | 0 | 33 | 20 |
 | Form 2441 | Federal 2025 | Yes | 4 | 72 | 59 | 2 | 11 | 0 | 6 | 16 |
 | Schedule R | Federal 2025 |  | 2 | 27 | 18 | 0 | 9 | 0 | 7 | 3 |
 | Schedule H | Federal 2025 | Yes | 3 | 72 | 43 | 9 | 20 | 0 | 0 | 5 |
@@ -43,7 +43,7 @@ The golden suite ran 389 scenarios.
 | Form 8606 | Federal 2025 | Yes | 7 | 45 | 26 | 1 | 18 | 0 | 4 | 4 |
 | Form 8889 | Federal 2025 | Yes | 8 | 27 | 20 | 2 | 5 | 0 | 3 | 8 |
 | Form 4952 | Federal 2025 | Yes | 5 | 17 | 17 | 0 | 0 | 0 | 8 | 17 |
-| Schedule 8812 | Federal 2025 | Yes | 42 | 40 | 35 | 4 | 1 | 0 | 14 | 11 |
+| Schedule 8812 | Federal 2025 | Yes | 43 | 40 | 35 | 4 | 1 | 0 | 14 | 11 |
 | Form 8959 | Federal 2025 | Yes | 92 | 26 | 19 | 7 | 0 | 0 | 3 | 7 |
 | Form 8960 | Federal 2025 | Yes | 42 | 38 | 22 | 5 | 11 | 0 | 21 | 9 |
 | Form 8995-A | Federal 2025 | Yes | 47 | 94 | 74 | 4 | 16 | 0 | 17 | 4 |
@@ -73,7 +73,7 @@ The golden suite ran 389 scenarios.
 | Form 4835 | Federal 2025 |  | 2 | 62 | 0 | 60 | 2 | 0 | 2 | 15 |
 | Form 4970 | Federal 2025 |  | 1 | 63 | 0 | 58 | 5 | 0 | 0 | 3 |
 | Form 4972 | Federal 2025 |  | 1 | 58 | 0 | 49 | 9 | 0 | 0 | 4 |
-| Form 5329 | Federal 2025 | Yes | 6 | 75 | 11 | 47 | 17 | 0 | 10 | 8 |
+| Form 5329 | Federal 2025 | Yes | 7 | 75 | 11 | 51 | 13 | 0 | 11 | 9 |
 | Form 5471 | Federal 2025 |  | 12 | 436 | 0 | 217 | 219 | 0 | 3 | 16 |
 | Form 6198 | Federal 2025 | Yes | 2 | 34 | 0 | 22 | 12 | 0 | 4 | 6 |
 | Form 6252 | Federal 2025 | Yes | 5 | 49 | 0 | 42 | 7 | 0 | 0 | 9 |
@@ -88,7 +88,7 @@ The golden suite ran 389 scenarios.
 | Form 8839 | Federal 2025 |  | 1 | 100 | 0 | 87 | 13 | 0 | 5 | 16 |
 | Form 8853 | Federal 2025 |  | 2 | 38 | 0 | 34 | 4 | 0 | 0 | 6 |
 | Form 8859 | Federal 2025 |  | 1 | 9 | 0 | 9 | 0 | 0 | 15 | 8 |
-| Form 8863 | Federal 2025 |  | 6 | 77 | 50 | 19 | 8 | 0 | 6 | 14 |
+| Form 8863 | Federal 2025 |  | 7 | 77 | 50 | 19 | 8 | 0 | 6 | 15 |
 | Form 8880 | Federal 2025 |  | 2 | 23 | 0 | 23 | 0 | 0 | 9 | 9 |
 | Form 8888 | Federal 2025 |  | 1 | 19 | 0 | 16 | 3 | 0 | 2 | 2 |
 | Form 8911 | Federal 2025 |  | 2 | 15 | 0 | 14 | 1 | 0 | 16 | 9 |
@@ -220,11 +220,11 @@ The golden suite ran 389 scenarios.
 | Schedule L (Form 1118) | Federal 2025 |  | 1 | 317 | 0 | 214 | 103 | 0 | 0 | 0 |
 | Schedule D (540) | California 2025 | Yes | 6 | 125 | 0 | 25 | 100 | 0 | 11 | 6 |
 | FTB 3885A | California 2025 | Yes | 3 | 65 | 14 | 1 | 50 | 0 | 3 | 4 |
-| Schedule CA (540) | California 2025 | Yes | 100 | 253 | 100 | 61 | 92 | 0 | 46 | 12 |
+| Schedule CA (540) | California 2025 | Yes | 101 | 253 | 100 | 61 | 92 | 0 | 47 | 12 |
 | FTB 3526 | California 2025 | Yes | 2 | 17 | 17 | 0 | 0 | 0 | 8 | 4 |
-| FTB 3805P | California 2025 | Yes | 3 | 27 | 11 | 4 | 12 | 0 | 5 | 2 |
+| FTB 3805P | California 2025 | Yes | 4 | 27 | 11 | 8 | 8 | 0 | 5 | 2 |
 | FTB 3514 | California 2025 |  | 6 | 94 | 51 | 6 | 37 | 0 | 7 | 2 |
-| Form 540 | California 2025 | Yes | 104 | 169 | 83 | 56 | 30 | 0 | 48 | 36 |
+| Form 540 | California 2025 | Yes | 105 | 169 | 83 | 56 | 30 | 0 | 48 | 36 |
 | Schedule P (540) | California 2025 | Yes | 32 | 131 | 20 | 89 | 22 | 0 | 30 | 29 |
 | FTB 5805 | California 2025 | Yes | 2 | 111 | 17 | 92 | 2 | 0 | 6 | 1 |
 | FTB 3532 | California 2025 |  | 3 | 16 | 10 | 0 | 6 | 0 | 3 | 0 |
@@ -939,8 +939,8 @@ For each form: the fields that are not verified and that other fields read, by t
 
 ### Form 5329
 
-- Reads: Form 1040, Form 2555, Form 8606, Form 8815, Form 8839, Form 8853, Form 8889, Form 8915-F, Schedule 1, Schedule SE
-- Feeds: Form 1040, Form 2210-F, Form 2210, FTB 3805P, Form 8689, Form 8889, Schedule 1, Schedule 2
+- Reads: Form 1040, Form 2555, Form 8606, Form 8815, Form 8839, Form 8853, Form 8863, Form 8889, Form 8915-F, Schedule 1, Schedule SE
+- Feeds: Form 1040, Form 2210-F, Form 2210, FTB 3805P, Form 8689, Form 8889, Schedule 1, Schedule 2, Schedule CA (540)
 - Fields: 11 of 75 verified, 64 not checked
 
 | Field | Label | State | Feeds | Read by forms |
@@ -1087,7 +1087,7 @@ For each form: the fields that are not verified and that other fields read, by t
 ### Form 8863
 
 - Reads: Form 1040, Form 1116, Form 4563, Form 8978, Schedule 3, Schedule EIC
-- Feeds: Form 1040, Form 3800, Form 5695, Form 8689, Form 8801, Form 8834, Form 8859, Form 8862, Form 8867, Form 8880, Form 8911, Form 8912, Form 8936, Schedule 3
+- Feeds: Form 1040, Form 3800, Form 5329, Form 5695, Form 8689, Form 8801, Form 8834, Form 8859, Form 8862, Form 8867, Form 8880, Form 8911, Form 8912, Form 8936, Schedule 3
 - Fields: 50 of 77 verified, 27 not checked
 
 27 more not checked, each of which feeds fewer fields.
@@ -2222,7 +2222,7 @@ For each form: the fields that are not verified and that other fields read, by t
 
 ### Schedule CA (540)
 
-- Reads: Form 1040, Form 2106, Form 2441, Form 2555, FTB 3461, FTB 3503, FTB 3504, FTB 3506, FTB 3523, FTB 3526, FTB 3547, FTB 3548, FTB 3592, FTB 3801, FTB 3803, FTB 3805P, FTB 3805V, FTB 3805Z, FTB 3807, FTB 3809, FTB 3814, FTB 3820, FTB 3831, FTB 3885A, FTB 3913, Form 4797, Form 540, Form 540 2EZ, Form 540NR, FTB 5870A, Form 7205, Form 8396, Form 8582, Form 8853, Form 8889, Form 982, Schedule 1, Schedule A, Schedule B, Schedule C, Schedule D, Schedule D-1, Schedule D (540), Schedule E, Schedule F, Schedule G-1
+- Reads: Form 1040, Form 2106, Form 2441, Form 2555, FTB 3461, FTB 3503, FTB 3504, FTB 3506, FTB 3523, FTB 3526, FTB 3547, FTB 3548, FTB 3592, FTB 3801, FTB 3803, FTB 3805P, FTB 3805V, FTB 3805Z, FTB 3807, FTB 3809, FTB 3814, FTB 3820, FTB 3831, FTB 3885A, FTB 3913, Form 4797, Form 5329, Form 540, Form 540 2EZ, Form 540NR, FTB 5870A, Form 7205, Form 8396, Form 8582, Form 8853, Form 8889, Form 982, Schedule 1, Schedule A, Schedule B, Schedule C, Schedule D, Schedule D-1, Schedule D (540), Schedule E, Schedule F, Schedule G-1
 - Feeds: FTB 3461, FTB 3526, FTB 3800, FTB 3805V, FTB 3853, FTB 4197, Form 540 2EZ, Form 540NR, Form 540, FTB 5805, Schedule CA (540NR), Schedule P (540)
 - Fields: 100 of 253 verified, 153 not checked
 
@@ -2255,9 +2255,9 @@ For each form: the fields that are not verified and that other fields read, by t
 
 | Field | Label | State | Feeds | Read by forms |
 | --- | --- | --- | --- | --- |
-| `0.part2.line_5_education_able_distributions_in_income` | Part 2 Additional Tax on Certain Distributions from Education Accounts and ABLE Accounts. Line 5 . Distributions included in income from a Coverdell E S A, a QTP, or an ABLE account. See instructions. | not run | 2 | none |
-| `0.part2.line_6_distributions_not_subject_to_tax` | Line 6 . Distributions included on line 5 that are not subject to additional tax. See instructions. | not run | 2 | none |
-| `0.part2.line_7_amount_subject_to_additional_tax` | Line 7 . Amount subject to additional tax. Subtract line 6 from line 5 . | not run | 1 | none |
+| `0.part2.line_5_education_able_distributions_in_income` | Part 2 Additional Tax on Certain Distributions from Education Accounts and ABLE Accounts. Line 5 . Distributions included in income from a Coverdell E S A, a QTP, or an ABLE account. See instructions. | locked | 2 | none |
+| `0.part2.line_6_distributions_not_subject_to_tax` | Line 6 . Distributions included on line 5 that are not subject to additional tax. See instructions. | locked | 2 | none |
+| `0.part2.line_7_amount_subject_to_additional_tax` | Line 7 . Amount subject to additional tax. Subtract line 6 from line 5 . | locked | 1 | none |
 
 13 more not checked, each of which feeds fewer fields.
 

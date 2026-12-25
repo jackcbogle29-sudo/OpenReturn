@@ -6,6 +6,7 @@ import type { Form3903FilingInfo } from "../3903/filingInfo.js";
 import type { Form461FilingInfo } from "../461/filingInfo.js";
 import type { Form4684FilingInfo } from "../4684/filingInfo.js";
 import type { Form4797FilingInfo } from "../4797/filingInfo.js";
+import type { QtpWorksheet } from "../5329/educationPlans.js";
 import type { Form5471FilingInfo } from "../5471/filingInfo.js";
 import type { Form7206FilingInfo } from "../7206/filingInfo.js";
 import type { Form8621FilingInfo } from "../8621/filingInfo.js";
@@ -59,6 +60,7 @@ export interface Schedule1FilingInfo
   hasFarm?: boolean;
   /** Line 7: 1099-G box 1 sum, cents kept. */
   unemploymentCompensation?: number;
+  qtp?: QtpWorksheet;
   /** Line 8z: 1099-G box 5 (RTAA payments) sum; the engine does not add it to line 8z yet. */
   rtaaPayments?: number;
   /** Line 8b: W-2G box 1 sum, cents kept. */

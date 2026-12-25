@@ -144,7 +144,7 @@ export function otherPartsTax(
   form: ReturnFields,
   info: Form2555FilingInfo = {},
 ): LineAmount {
-  const line8 = partTax(filer.accounts.partII, () => undefined);
+  const line8 = partTax(filer.accounts.partII, excessTaxOf);
   return sumWhenAllKnown(line8, partsIIIThroughIXTax(filer, form, info));
 }
 

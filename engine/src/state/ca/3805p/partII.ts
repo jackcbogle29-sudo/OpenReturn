@@ -10,6 +10,7 @@ import type { ResolverInputs } from "../../../resolverInputs.js";
 import { unsupported } from "../../../types.js";
 import type { EarlyDistributionOwner, Form3805pFilingInfo } from "./filingInfo.js";
 import { partIILine7, partIILine8 } from "./lines.js";
+import { msaOwner } from "./partIII.js";
 import type { Form3805p } from "./types.js";
 
 type Bindings = FormSpec<Form3805p, Form3805pFilingInfo>["bindings"];
@@ -26,28 +27,29 @@ export function educationAbleOwners(inputs: ResolverInputs): EarlyDistributionOw
  * Line 5 takes the amount from Schedule CA (540) line 8z (Coverdell ESA and
  * QTP, columns A, B and C) or line 8q (ABLE)
  * (ca-3805p-inst-2025::sec::part-ii-additional-tax-on-certain-distributions-from-education-accounts-and-able-accounts::b01).
- * The engine reads no Form 1099-Q or 1099-QA and figures no taxable earnings,
- * so no such amount reaches Schedule CA or federal Schedule 1: with a stated
- * yes, Part II is a gap (QUESTIONS.md, "Proposals for a discussion").
+ * Use the QTP earnings only. Column A can also hold unrelated income.
  */
 const PART_II_GAP =
-  "An amount from a Coverdell ESA, a QTP or an ABLE account is in California income; line 5 takes it from Schedule CA (540) line 8z or 8q (ca-3805p-inst-2025::sec::part-ii-additional-tax-on-certain-distributions-from-education-accounts-and-able-accounts::b01), and the engine reads no Form 1099-Q or 1099-QA, so it does not figure that amount.";
+  "An education or ABLE distribution in California income needs a supported Form 1099-Q and expenses. A Form 1099-QA needs separate review.";
 
-/*
- * Also read by Form 540 line 63, which adds line 8: a form's accessor reads
- * another form's gap as blank, so the receiving line asks this function.
- */
-export const partIIGap = (info: Form3805pFilingInfo) =>
-  (info.educationAbleOwners ?? []).length > 0 ? unsupported(PART_II_GAP) : undefined;
+/* Form 540 line 63 also reads this check. Only one FTB 3805P can print. */
+export function partIIGap(info: Form3805pFilingInfo) {
+  const owners = info.educationAbleOwners ?? [];
+  if (!owners.length) return undefined;
+  const msa = msaOwner(info);
+  if (
+    owners.length > 1 ||
+    info.earlyDistributionOwners?.some((owner) => owner !== owners[0]) ||
+    (typeof msa === "string" && msa !== owners[0])
+  )
+    return unsupported(
+      "California requires a separate FTB 3805P for each spouse. Review both distributions.",
+    );
+  return info.qtpLines ? undefined : unsupported(PART_II_GAP);
+}
 
-/*
- * Blank by the form's own rule: "Complete this part if you included an amount
- * in income on Schedule CA (540 or 540NR) from a Coverdell education savings
- * account (ESA), a qualified tuition program (QTP), or an ABLE account"
- * (ca-3805p-face-2025::sec::face-part-ii::b01). With no stated yes, nothing
- * from these accounts is in the return's California income.
- */
-const lineFromSchedule = (_: unknown, info: Form3805pFilingInfo) => partIIGap(info);
+const lineFromSchedule = (key: "income" | "excepted") => (_: unknown, info: Form3805pFilingInfo) =>
+  partIIGap(info) ?? info.qtpLines?.[key];
 
 /*
  * The signature area: "Signature. Complete only if you are filing this form by
@@ -87,9 +89,9 @@ const preparerFirmEin = (_: unknown, info: Form3805pFilingInfo) =>
   digits(preparerFiledAlone(info)?.firmEin);
 
 export const partIIBindings: Bindings = {
-  "0.part2.line_5_education_able_distributions_in_income": lineFromSchedule,
+  "0.part2.line_5_education_able_distributions_in_income": lineFromSchedule("income"),
   // Line 6: "the total amount that is not subject to additional tax" (::b01), from line 5's amounts.
-  "0.part2.line_6_distributions_not_subject_to_tax": lineFromSchedule,
+  "0.part2.line_6_distributions_not_subject_to_tax": lineFromSchedule("excepted"),
   "0.part2.line_7_amount_subject_to_additional_tax": (form, info) => {
     const gap = partIIGap(info);
     if (gap) return gap;

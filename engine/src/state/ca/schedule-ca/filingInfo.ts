@@ -88,6 +88,7 @@ export interface ScheduleCaFilingInfo
     // Lines 2a and 19a column C: alimony the federal return leaves out (alimony.ts).
     Pick<
       Schedule1FilingInfo,
+      | "qtp"
       | "alimonyReceived"
       | "alimonyReceivedTaxable"
       | "alimonyReceivedAgreementDate"

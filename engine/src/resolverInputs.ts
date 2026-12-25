@@ -13,6 +13,7 @@ import { sum } from "./money.js";
 import { ssnOf, type FilingStatus } from "./values.js";
 
 export interface ResolverInputs {
+  qtpCredit?: "none" | "review";
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   factByKey: Map<string, unknown>;
   decisionByKey: Map<string, unknown>;
@@ -20,6 +21,7 @@ export interface ResolverInputs {
 }
 
 export function makeResolverInputs(opts: {
+  qtpCredit?: ResolverInputs["qtpCredit"];
   facts: ReadonlyArray<{ key: string; value: unknown; category: string }>;
   decisions: ReadonlyArray<{ decisionKey: string; decision: unknown }>;
 }): ResolverInputs {
@@ -33,6 +35,7 @@ export function makeResolverInputs(opts: {
   const documents = documentSales(facts, decisionByKey);
   return {
     facts,
+    qtpCredit: opts.qtpCredit,
     factByKey,
     decisionByKey,
     trades: partitionTrades(

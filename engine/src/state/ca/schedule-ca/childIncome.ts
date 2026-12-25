@@ -11,6 +11,7 @@
  */
 
 import type { BindingFn, FormAccessor } from "../../../defineForm.js";
+import { incomeOnReturn } from "../../../federal/5329/educationPlans.js";
 import { numberOrBlank, sum, sumOrBlank } from "../../../money.js";
 import { assumedNone, unsupported } from "../../../types.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
@@ -23,7 +24,7 @@ type Bindings = Partial<{
 export const LINE_8Z_SUBTRACTIONS_GAP =
   "Line 8z 'Other income' CA subtractions are catch-all adjustments (e.g. Native American earned income, state income tax refunds reclassified, etc.) that require per-item CA guidance and no structured fact path exists for the general 8z bucket.";
 export const LINE_8Z_ADDITIONS_GAP =
-  "Line 8z 'Other income' CA additions are catch-all adjustments (e.g. expanded IRC 529 use, tribal income differences) requiring per-item CA guidance; no structured fact path exists for this bucket.";
+  "Line 8z 'Other income' CA additions are catch-all adjustments (e.g. tribal income differences) requiring per-item CA guidance; no structured fact path exists for this bucket.";
 const LINE_9A_ADDITIONS_GAP =
   "Section B line 9a col C — aggregates other-income additions we don't model yet.";
 /* ::line-6::b01, last paragraph: "part or all" of the child's capital gain distributions go on Schedule D (540) instead. */
@@ -31,6 +32,18 @@ export const CHILD_CAPITAL_GAIN_GAP =
   "Schedule D (540) or Schedule D (540NR) files and a child's capital gain distributions reach line 6 of FTB 3803 or Form 8814: the instructions move part or all of them to the Schedule D and do not say how much.";
 /* The label FTB asks for on line 8z (ca-540-sched-ca-inst-2025::sec::line-8-other-income::b16). */
 const FTB_3803_LABEL = "FTB 3803";
+
+/*
+ * DECISION (2026-12-25, by the author, schedule-ca-6): 2025 Schedule CA
+ * line 8z says "amount distributed" but FTB 3805P What's New specifies the
+ * "earnings portion". R&TC §17140.3 applies IRC §529(c)(3)(A), "in the
+ * manner as provided under section 72". Keep basis out and add only the
+ * difference from the earnings already in federal income.
+ */
+function planAddition(info: ScheduleCaFilingInfo) {
+  const qtp = info.qtp;
+  return qtp && !qtp.reason ? incomeOnReturn(qtp.california) - incomeOnReturn(qtp.federal) : 0;
+}
 
 /*
  * Column A (Schedule 1 line 8z) holds more than the Form 8814 line 12 total: a
@@ -58,7 +71,9 @@ function childLine8z(form: FormAccessor<ScheduleCa>, info: ScheduleCaFilingInfo,
   if (line8z.childCapitalGainDistributions && filesCaliforniaScheduleD(info)) {
     return { gap: CHILD_CAPITAL_GAIN_GAP };
   }
-  if (otherLine8zItems(form, line8z.federalLine12)) return { gap: noChild };
+  const federal = info.qtp && !info.qtp.reason ? incomeOnReturn(info.qtp.federal) : 0;
+  if (otherLine8zItems(form, line8z.federalLine12 + federal) && !planAddition(info))
+    return { gap: noChild };
   return line8z;
 }
 
@@ -68,9 +83,12 @@ function childColumn(pick: "subtraction" | "addition", noChild: string) {
     const line8z = childLine8z(form, info, noChild);
     if (line8z === "waits") return undefined;
     // No input says this applies: a reader counts the gap as nothing (gapsOnRead.ts).
-    if ("gap" in line8z)
-      return line8z.gap === noChild ? assumedNone(noChild) : unsupported(line8z.gap);
-    return line8z[pick];
+    const addition = pick === "addition" ? planAddition(info) : 0;
+    if ("gap" in line8z) {
+      if (line8z.gap !== noChild) return unsupported(line8z.gap);
+      return addition || assumedNone(noChild);
+    }
+    return addition ? sum(line8z[pick], addition) : line8z[pick];
   };
 }
 
@@ -100,7 +118,11 @@ export const childIncomeBindings: Bindings = {
     // MANUAL EDIT: line 8c column C (Form 982 line 1e, canceledDebt.ts) is a modeled item too.
     const principalResidence = (info.principalResidenceExclusion ?? 0) > 0;
     const noChild = line8z !== "waits" && "gap" in line8z && line8z.gap === LINE_9A_ADDITIONS_GAP;
-    if (line8z !== "waits" && "gap" in line8z && !(noChild && principalResidence)) {
+    if (
+      line8z !== "waits" &&
+      "gap" in line8z &&
+      !(noChild && (principalResidence || planAddition(info) > 0))
+    ) {
       // No input says this applies: a reader counts the gap as nothing (gapsOnRead.ts).
       return noChild ? assumedNone(LINE_9A_ADDITIONS_GAP) : unsupported(LINE_9A_ADDITIONS_GAP);
     }
@@ -112,7 +134,10 @@ export const childIncomeBindings: Bindings = {
    */
   "1.line.b8z_income_type": (form, info) => {
     const federal = form["schedule-1.0.line.8z_type"];
-    const federalType = typeof federal === "string" ? federal : undefined;
+    let federalType = typeof federal === "string" ? federal : undefined;
+    if (info.qtp && planAddition(info) > 0 && !incomeOnReturn(info.qtp.federal)) {
+      federalType = federalType ? federalType + ", QTP" : "QTP";
+    }
     if (!childAdjustmentPrints(info)) return federalType;
     return federalType === undefined ? FTB_3803_LABEL : `${federalType}, ${FTB_3803_LABEL}`;
   },

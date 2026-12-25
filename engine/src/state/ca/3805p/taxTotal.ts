@@ -16,5 +16,9 @@ import { partIIITax } from "./partIII.js";
 /* "none" when the form does not file. */
 export function form3805pTax(info: Form3805pFilingInfo): PartAmount {
   if (info.mustFile?.["form-3805p"]?.value !== true) return "none";
-  return sumWhenAllKnown(partITax(info), partIIGap(info) ?? 0, partIIITax(info));
+  return sumWhenAllKnown(
+    partITax(info),
+    partIIGap(info) ?? info.qtpLines?.tax ?? 0,
+    partIIITax(info),
+  );
 }

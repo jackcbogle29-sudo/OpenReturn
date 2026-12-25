@@ -15,6 +15,7 @@ import {
   isEnergyInvoiceFactKey,
   isForeignIncomeStatementKey,
   isForm1098TFactKey,
+  isForm1099QFactKey,
   isGamblingWinningsFactKey,
   isGovernmentPaymentsFactKey,
   isHouseholdEmployeeFactKey,
@@ -34,6 +35,7 @@ import {
   isSocialSecurityFactKey,
   isStudentLoanInterestFactKey,
   isW2FactKey,
+  saved1099Q,
 } from "@openreturn/engine/facts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -273,6 +275,20 @@ const cases: RepeatCase[] = [
     isRead: isRetirementDistributionFactKey,
   },
   {
+    tool: "ingest-1099-q",
+    form: {
+      payerName: payer.name,
+      recipient: { firstName: "Eira", lastName: "Example" },
+      box1: 20000,
+      box2: 5000,
+      box3: 15000,
+      box5: "state",
+      box6: true,
+    },
+    other: { box2: 4000, box3: 16000 },
+    isRead: isForm1099QFactKey,
+  },
+  {
     tool: "ingest-1099-sa",
     form: { payer, box1: 3000, box3: "1", box5: "HSA" },
     other: { box1: 1000 },
@@ -454,7 +470,18 @@ describe("a second form with the first one's key", () => {
       expect((await call(alone, tool, { ...form, corrected: true })).note).toBeUndefined();
       await call(first, tool, form);
       const recorded = await factsOf(alone);
-      expect(recorded).toMatchObject(await factsOf(first));
+      const original = await factsOf(first);
+      if (tool === "ingest-1099-q") {
+        /*
+         * Each filing has its own reference for the student's expense answers.
+         * All printed fields must still match across the two filings.
+         */
+        const [key] = Object.keys(original);
+        const { record } = saved1099Q.parse(recorded[key]);
+        expect(record).not.toBe(saved1099Q.parse(original[key]).record);
+        original[key] = { ...(original[key] as Input), record };
+      }
+      expect(recorded).toMatchObject(original);
       await expect(call(alone, tool, { ...form, ...other })).rejects.toThrow(/leave it out/);
       expect(await factsOf(alone)).toEqual(recorded);
     },

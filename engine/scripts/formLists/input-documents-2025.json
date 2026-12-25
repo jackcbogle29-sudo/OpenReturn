@@ -43,6 +43,11 @@
       "ingestTool": "ingest-1099-nec"
     },
     {
+      "name": "Form 1099-Q",
+      "title": "Payments From Qualified Education Programs (Under Sections 529 and 530)",
+      "ingestTool": "ingest-1099-q"
+    },
+    {
       "name": "Form 1099-R",
       "title": "Distributions From Pensions, Annuities, Retirement Plans and IRAs",
       "ingestTool": "ingest-1099-r"

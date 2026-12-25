@@ -4,6 +4,7 @@ import { defineForm } from "../../defineForm.js";
 import { isUnsupported } from "../../lineAmount.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import { SSN } from "../../values.js";
+import type { EducationLines } from "./educationPlans.js";
 import type { ExcessPartLines } from "./excessParts.js";
 import type {
   Form5329Accounts,
@@ -90,13 +91,13 @@ const partIXLine = (key: keyof PartIXLines): Binding =>
  * Schedule 1 (Form 1040), line 8z, from a Coverdell education savings account
  * (ESA) or a qualified tuition program (QTP), or on Schedule 1 (Form 1040),
  * line 8q, from an ABLE account" (irs-5329-face-2025::sec::face-part-ii::b01).
- * Blank with no such amount; a stated taxable distribution is a gap
- * (accounts.ts): the engine reads no Form 1099-Q or 1099-QA.
+ * MANUAL EDIT: use only this recipient's share of the plan earnings.
  */
-const partIILine: Binding = partLine(
-  (accounts) => accounts.partII,
-  () => undefined,
-);
+const partIILine = (key: keyof EducationLines): Binding =>
+  partLine(
+    (accounts) => accounts.partII,
+    (lines) => lines[key],
+  );
 
 /*
  * The address block: "Fill in Your Address Only if You Are Filing This Form by
@@ -149,10 +150,10 @@ export function register(): void {
       // irs-5329-inst-2025::sec::line-4::b01: 10%, and 25% for a code S row.
       "0.line.4_additional_tax_early_distributions": partILine(line4),
 
-      "0.line.5_education_able_distributions": partIILine,
-      "0.line.6_education_able_not_subject": partIILine,
-      "0.line.7_education_able_amount_subject": partIILine,
-      "0.line.8_additional_tax_education_able": partIILine,
+      "0.line.5_education_able_distributions": partIILine("income"),
+      "0.line.6_education_able_not_subject": partIILine("excepted"),
+      "0.line.7_education_able_amount_subject": partIILine("subject"),
+      "0.line.8_additional_tax_education_able": partIILine("tax"),
 
       // MANUAL EDIT: Part III, lines 9–17 (iraParts.ts, excessParts.ts).
       ...excessLines(traditional, [
