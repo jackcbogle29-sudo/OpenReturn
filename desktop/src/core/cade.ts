@@ -8,6 +8,7 @@ import { z } from "zod";
 import { cadeInstructions } from "../../../cade/src/mastra/agents/cade.instructions";
 import { cadeDeductionsInstructions } from "../../../cade/src/mastra/agents/cadeDeductions.instructions";
 import { ensureAppSchema, setAppDbClient } from "../../../cade/src/mastra/db/appDb";
+import { setDesktopAskFilings } from "../../../cade/src/mastra/db/idVault";
 import { withIdTokens } from "../../../cade/src/mastra/redact/withIdTokens";
 import { topicSkills } from "../../../cade/src/mastra/skills";
 import { listAIDecisions, recordAIDecision } from "../../../cade/src/mastra/tools/core/aiDecisions";
@@ -29,6 +30,7 @@ import { createKernelLibsqlClient } from "../kernel/libsqlClient";
 import type { DesktopKernel } from "../kernel/types";
 import { keepErrors } from "./appLog";
 import { ensureFactDeletionLog } from "./draftStatus";
+import { FilingStore, LOCAL_USER_ID } from "./filingStore";
 import { settleInterruptedRuns } from "./interruptedRuns";
 import type { ThreadMemoryStore } from "./memory";
 import { workingMemorySchema } from "./memory";
@@ -43,6 +45,10 @@ export async function connectCade(kernel: DesktopKernel): Promise<void> {
   await keepErrors(kernel.db);
   setAppDbClient(createKernelLibsqlClient(kernel.db));
   await ensureAppSchema();
+  const store = new FilingStore(kernel);
+  setDesktopAskFilings(LOCAL_USER_ID, async () =>
+    (await store.listFilings("you")).map(({ id, ownerId }) => ({ filingId: id, userId: ownerId })),
+  );
   await ensureFactDeletionLog();
   await ensureTraceTables(kernel.db);
   await settleInterruptedRuns();

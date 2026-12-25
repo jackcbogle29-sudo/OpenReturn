@@ -23,7 +23,23 @@ const sharedAliases = [
 ];
 
 export default defineConfig({
-  plugins: [cadeBundlePlugin(), pdfjsFilesPlugin(), evalFilesPlugin(), react(), tailwindcss()],
+  plugins: [
+    cadeBundlePlugin(),
+    pdfjsFilesPlugin(),
+    evalFilesPlugin(),
+    react(),
+    tailwindcss(),
+    process.env.OPENRETURN_E2E_PACKAGED === "1" && {
+      name: "openreturn-window-test",
+      apply: "build",
+      transformIndexHtml: {
+        order: "pre",
+        handler: () => [
+          { tag: "script", attrs: { type: "module" }, children: 'import "@wdio/tauri-plugin"' },
+        ],
+      },
+    },
+  ],
   clearScreen: false,
   server: {
     port: 1420,

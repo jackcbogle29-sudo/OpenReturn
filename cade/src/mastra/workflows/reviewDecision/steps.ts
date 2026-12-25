@@ -10,7 +10,7 @@ import {
   setDecisionLatestRunId,
 } from "../../db/reviewRuns";
 import { listFactsByKeys, noteQuestion } from "../../db/taxFacts";
-import { redactIds } from "../../models";
+import { duringCanon, inDesktopApp, redactIds } from "../../models";
 import { quoted } from "../../redact/idResolve";
 import { stopIfHeldIdsRemain } from "../../redact/outboundCheck";
 import { noteConflictQuestion } from "./conflictQuestion";
@@ -93,7 +93,11 @@ export const initStep = createStep({
       durationMs: Date.now() - t0,
     });
 
-    return shownToCanon(scope, carrier);
+    /*
+     * The desktop setting may change between steps. Cover the input
+     * inside the guarded call there. Keep the server's step output covered.
+     */
+    return inDesktopApp() ? carrier : shownToCanon(scope, carrier);
   },
 });
 
@@ -113,11 +117,14 @@ export const groundStep = createStep({
   outputSchema: reviewCarrierSchema,
   execute: async ({ inputData: carrier }) => {
     const scope = { userId: carrier.userId, filingId: carrier.filingId };
-    const reply = await groundCanon({
-      decision: carrier.decision,
-      facts: carrier.facts,
-      maxIterations: groundMaxIterations(),
-      jurisdictions: carrier.jurisdictions,
+    const reply = await duringCanon(async () => {
+      const shown = inDesktopApp() ? await shownToCanon(scope, carrier) : carrier;
+      return groundCanon({
+        decision: shown.decision,
+        facts: shown.facts,
+        maxIterations: groundMaxIterations(),
+        jurisdictions: carrier.jurisdictions,
+      });
     });
     /* Canon may quote a token: stored and shown text has the number. One the filing never issued stays. */
     const run = await quoted(scope, reply);

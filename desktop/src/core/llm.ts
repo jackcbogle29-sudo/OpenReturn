@@ -6,6 +6,7 @@
  * API keys are injected in Rust and NEVER touch WebView JavaScript memory.
  */
 
+import { checkDesktopJudge } from "../../../cade/src/mastra/models";
 import type { LlmTransport, ProviderId } from "../kernel/types";
 import { isReadHere, stopIfReadHere } from "./readHere";
 import { type ToolJsonSchema } from "./tools";
@@ -77,7 +78,16 @@ export interface LlmTurnResult {
 export type StreamEvent =
   { type: "text-delta"; delta: string } | { type: "tool-call"; toolCall: LlmToolCall };
 
+/*
+ * askStructured resolves the URL immediately before each judge request.
+ * Chat streams have their own per-request gate in this module.
+ */
 export function defaultEndpoint(config: ModelConfig): string {
+  checkDesktopJudge();
+  return endpoint(config);
+}
+
+function endpoint(config: ModelConfig): string {
   if (config.baseUrl) {
     const trimmed = config.baseUrl.replace(/\/+$/, "");
     if (config.provider === "anthropic") return `${trimmed}/v1/messages`;
@@ -317,7 +327,7 @@ async function streamAnthropic(args: {
   await args.transport.streamRequest(
     {
       provider: "anthropic",
-      url: defaultEndpoint(args.config),
+      url: endpoint(args.config),
       headers: {
         "content-type": "application/json",
         "anthropic-version": "2023-06-01",
@@ -448,7 +458,7 @@ async function streamOpenAiCompatible(args: {
   await args.transport.streamRequest(
     {
       provider: args.config.provider,
-      url: defaultEndpoint(args.config),
+      url: endpoint(args.config),
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
       keychainProvider: keychainProviderFor(args.config.provider),

@@ -27,8 +27,47 @@ export function modelReadsPdf(role: ModelRole): boolean {
  */
 let desktopRedaction: boolean | undefined;
 
+/*
+ * A desktop Ask or review makes several judge calls from the same input.
+ * The judges share a transport without run IDs. On a switch to local reading,
+ * hold later calls until every run with uncovered input has stopped.
+ */
+const uncovered = new Set<{ stopped: boolean }>();
+export const inDesktopApp = () => desktopRedaction !== undefined;
+
 export function setDesktopRedaction(on: boolean): void {
   desktopRedaction = on;
+  if (on) for (const run of uncovered) run.stopped = true;
+}
+
+export async function duringCanon<T>(call: () => Promise<T>): Promise<T> {
+  if (desktopRedaction !== false) return call();
+  const run = { stopped: false };
+  uncovered.add(run);
+  try {
+    const result = await call();
+    uncovered.delete(run);
+    return result;
+  } catch (error) {
+    /*
+     * The desktop client's timeout ends only the wait. The judges may still
+     * run, so in that case keep guarding them until the page closes.
+     */
+    if (!(
+      error instanceof Error &&
+      error.name === "CanonUnreachableError" &&
+      error.message.includes("did not answer in")
+    ))
+      uncovered.delete(run);
+    throw error;
+  }
+}
+
+export function checkDesktopJudge(): void {
+  if ([...uncovered].some((run) => run.stopped))
+    throw new Error(
+      "Local reading was turned on during a question or review. Retry it with the new setting. If it timed out, reopen the app.",
+    );
 }
 
 /*

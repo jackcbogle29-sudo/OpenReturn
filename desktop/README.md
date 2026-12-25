@@ -78,6 +78,18 @@ npm --prefix desktop run e2e                                    # drives the rea
 
 `npm run sandbox` opens a copy of the app with its own empty data. It runs no test; `e2e`, the intake and the evals then use its window. GitHub runs the four commands above on each pull request.
 
+To test the embedded page on a prepared Linux desktop, close the sandbox first and run the following from the repository root without model keys. The test uses a fresh data directory, disables the keychain and answers model requests locally. Only the first build below adds WebdriverIO to the page. The final build restores the ordinary page.
+
+```sh
+(
+  set -e
+  trap 'OPENRETURN_E2E_PACKAGED=0 npm --prefix desktop run build' EXIT
+  OPENRETURN_E2E_PACKAGED=1 npm --prefix desktop run build
+  cargo build --locked --manifest-path desktop/src-tauri/Cargo.toml --features tauri/custom-protocol
+  OPENRETURN_E2E_PACKAGED=1 npm --prefix desktop run e2e -- --spec e2e/specs/readHere.e2e.ts
+)
+```
+
 `npm --prefix desktop run e2e:intake` takes two made-up taxpayers through a whole intake with a real model, in a sandbox that you started with a model key. It writes `desktop/.scratch/intake/<name>/summary.md`. It costs model calls, so GitHub does not run it.
 
 `npm --prefix desktop run pictures` takes the pictures of the guides again (`static/screenshots/desktop-*.png`), with made-up people. Run it after a change to a screen, and look at each picture before you commit it. The two that show an answer of a model need a sandbox that you started with a key; without one they stay as they are.

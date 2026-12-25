@@ -183,7 +183,7 @@ export class FilingStore {
     return userId;
   }
 
-  async listFilings(): Promise<FilingRecord[]> {
+  async listFilings(only?: "you"): Promise<FilingRecord[]> {
     const rows = await this.kernel.db.query(
       `SELECT f.id, f.tax_year, f.status, f.created_at, u.id AS user_id, u.display_name, u.email
        FROM filings f
@@ -192,7 +192,11 @@ export class FilingStore {
        ORDER BY f.tax_year DESC, f.created_at DESC`,
       [`%${EVAL_EMAIL_DOMAIN}`],
     );
-    return rows.map((row) => ({
+    const visible =
+      only === "you"
+        ? rows.filter((row) => row.email === `${row.user_id}${OWN_EMAIL_DOMAIN}`)
+        : rows;
+    return visible.map((row) => ({
       id: String(row.id),
       ownerId: String(row.user_id),
       taxYear: Number(row.tax_year),
