@@ -20,6 +20,7 @@ import {
   isW2Fact,
   makeReportedBasisFactKey,
   parseTradeFact,
+  readCaCaliforniaAmounts,
   type DividendFactValue,
   type InterestFactValue,
   type TaxFactRow,
@@ -74,6 +75,34 @@ function propertySale({ key, value }: TaxFactRow): boolean {
   return kind === "section_1250" || kind === "land" || isReplacedSale(value);
 }
 
+function differentAmounts(line: Line, current: Snapshot, previous: Snapshot): boolean {
+  for (const key of current.keys()) {
+    if (contribution(line, current, key) !== contribution(line, previous, key)) return true;
+  }
+  return false;
+}
+
+/*
+ * Physical deletion loses the history below. Compare the active facts on
+ * either side of the deletion, including any older version it uncovers.
+ * Return only answers still on file. Zero is an answer, null is not.
+ */
+export function allocationsToReopen(before: TaxFactRow[], after: TaxFactRow[]): TaxFactRow[] {
+  const amounts = readCaCaliforniaAmounts(after);
+  if (!LINES.some((line) => amounts[line] !== undefined)) return [];
+  const snapshot = (rows: TaxFactRow[]): Snapshot =>
+    new Map(incomeInDollars(rows).facts.map((row) => [row.key, row]));
+  const prior = snapshot(before);
+  const kept = snapshot(after);
+  return LINES.flatMap((line) => {
+    const answer = kept.get(caCaliforniaAmountKey(line));
+    if (!answer || amounts[line] === undefined) return [];
+    const propertyChanged =
+      line === "7a" && before.some((row) => propertySale(row) && kept.get(row.key)?.id !== row.id);
+    return propertyChanged || differentAmounts(line, prior, kept) ? [answer] : [];
+  });
+}
+
 /*
  * First version of each key today vs first version at the answer. A batch of
  * statements with the answer's timestamp was already there. Comparing just
@@ -93,10 +122,6 @@ export function changedAllocations(history: readonly TaxFactRow[]): Line[] {
       if (later && row.createdAt !== answer?.createdAt) continue;
       if (!then.has(row.key)) then.set(row.key, row);
     }
-    if (!answer) return false;
-    for (const key of now.keys()) {
-      if (contribution(line, now, key) !== contribution(line, then, key)) return true;
-    }
-    return false;
+    return !!answer && differentAmounts(line, now, then);
   });
 }
