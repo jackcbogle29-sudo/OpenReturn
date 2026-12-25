@@ -368,7 +368,7 @@ function ReturnScreen(props: {
       {props.working && <Notice>{props.working}</Notice>}
       {!props.working && state.kind === "problem" && (
         <Notice>
-          <span style={{ color: "var(--danger-fg)" }}>{state.problem}</span>
+          <span style={{ color: "var(--danger-fg)" }}>{modelErrorText(state.problem)}</span>
         </Notice>
       )}
       {!props.working && state.kind === "waiting" && (

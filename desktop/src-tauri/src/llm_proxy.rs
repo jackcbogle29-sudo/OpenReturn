@@ -126,6 +126,11 @@ fn build_request(
     Ok(builder)
 }
 
+/// Keep at most 400 bytes, stopping before any partial UTF-8 character.
+fn error_body_prefix(body: &str) -> &str {
+    &body[..body.floor_char_boundary(400)]
+}
+
 #[tauri::command]
 pub async fn llm_stream_request(
     state: State<'_, KernelState>,
@@ -140,7 +145,10 @@ pub async fn llm_stream_request(
     if !response.status().is_success() {
         let err_body = response.text().await.unwrap_or_default();
         let _ = on_event.send(LlmStreamChunk::Error {
-            message: format!("Provider returned HTTP {status}: {}", &err_body[..err_body.len().min(400)]),
+            message: format!(
+                "Provider returned HTTP {status}: {}",
+                error_body_prefix(&err_body)
+            ),
         });
         return Ok(());
     }
@@ -174,4 +182,36 @@ pub async fn llm_json_request(
     let status = response.status().as_u16();
     let body = response.text().await.map_err(|e| e.to_string())?;
     Ok(LlmJsonResponse { status, body })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_body_prefix;
+
+    #[test]
+    fn caps_plain_text_at_400_bytes() {
+        for size in [0, 399, 400, 401] {
+            let body = "a".repeat(size);
+            assert_eq!(error_body_prefix(&body), "a".repeat(size.min(400)));
+        }
+    }
+
+    #[test]
+    fn keeps_only_whole_characters_up_to_byte_400() {
+        for letter in ["λ", "中", "😀"] {
+            for offset in 1..letter.len() {
+                let prefix = "a".repeat(400 - offset);
+                let body = format!("{prefix}{letter}more");
+                assert_eq!(error_body_prefix(&body), prefix);
+            }
+            let exact = "a".repeat(400 - letter.len()) + letter;
+            assert_eq!(error_body_prefix(&format!("{exact}more")), exact);
+        }
+    }
+
+    #[test]
+    fn keeps_replacement_characters_from_lossy_decoding() {
+        let text = String::from_utf8_lossy(b"a\xffb");
+        assert_eq!(error_body_prefix(&text), "a\u{fffd}b");
+    }
 }

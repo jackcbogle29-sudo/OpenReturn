@@ -1,6 +1,7 @@
 /* One answered question: the answer, the texts that disagree, and each quote it stands on. */
 import type { AskTurn } from "../core/askTurn";
 import { ChartPicture } from "./ChartPicture";
+import { modelErrorText } from "./format";
 import { LawCitation } from "./LawCitation";
 import { Markdown } from "./Markdown";
 
@@ -91,7 +92,7 @@ export function AskAnswer({ turn, onOpenLaw }: { turn: AskTurn; onOpenLaw: OpenL
       <article className="space-y-3 border-b pb-6 last:border-b-0">
         <div className="text-[17px] font-semibold">{turn.question}</div>
         <div className="text-[14px]" style={{ color: "var(--danger-fg)" }}>
-          {turn.error}
+          {turn.error && modelErrorText(turn.error)}
         </div>
       </article>
     );
