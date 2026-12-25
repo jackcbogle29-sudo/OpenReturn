@@ -45,6 +45,132 @@ function read(facts = eiraFacts) {
   return { value, line, files, pending, info: result.filingInfo };
 }
 
+describe("one student's 529 and Form 8863 answers", () => {
+  const terms = [
+    { description: "Spring", tuitionAndFeesPaid: 4000, taxFreeAssistance: 3000 },
+    { description: "Fall", tuitionAndFeesPaid: 6000, taxFreeAssistance: 5000 },
+  ];
+  const student = (changes: object = {}) => [
+    ...withCredit.filter((row) => row.key !== creditKey),
+    fact("education", creditKey, { ...credit, academicPeriods: terms, ...changes }),
+  ];
+  const matching = { taxFreeAssistance: 8000, scholarshipWithdrawal: 0 };
+
+  it.each([
+    ["tax-free aid", student(), {}, "$0", "$8,000"],
+    ["tuition", withCredit, { tuitionAndFees: 0 }, "$0", "$10,000"],
+    ["tax-free aid", student(), { ...matching, taxFreeAssistance: 7999.99 }, "$7,999.99", "$8,000"],
+    [
+      "tuition",
+      student({ aocClaimedFourPriorYears: true }),
+      { ...matching, tuitionAndFees: 9999.99 },
+      "$9,999.99",
+      "$10,000",
+    ],
+  ] as const)(
+    "asks about %s below the credit total (case %#)",
+    (kind, students, plan, stated, total) => {
+      const { pending, value, info } = read([...students, paper(), answers(plan)]);
+      expect(pending).toEqual([costKey]);
+      for (const detail of [credit.studentName, kind, stated, total, "1099-Q", "8863", "?"])
+        expect(info.qtp?.reason).toContain(detail);
+      expect(value(federal)).toBeUndefined();
+      expect(value(fedTax)).toBeUndefined();
+      expect(value(caTax)).toBeUndefined();
+    },
+  );
+
+  it("asks once for both shortfalls when the beneficiary matches by TIN alone", () => {
+    const key = "education.qtp_student.eri-example";
+    const { info, pending } = read([
+      ...student(),
+      paper({
+        recipient: { firstName: "Eri", lastName: "Example", ssn: credit.studentSsn },
+        box6: false,
+      }),
+      fact("education", key, {
+        ...costs,
+        tuitionAndFees: 7000,
+        taxFreeAssistance: 5500,
+        forms: [{ ...costs.forms[0], recipient: "other" }],
+      }),
+    ]);
+    expect(pending).toEqual([key]);
+    for (const detail of [credit.studentName, "$7,000", "$10,000", "$5,500", "$8,000"])
+      expect(info.qtp?.reason).toContain(detail);
+    expect(info.qtp?.otherRecipients).toEqual([]);
+  });
+
+  it.each([
+    [10000, 8000],
+    [11000, 9000],
+  ])("allows plan tuition %i and aid %i", (tuitionAndFees, taxFreeAssistance) => {
+    const { pending, value } = read([
+      ...student(),
+      paper(),
+      answers({ tuitionAndFees, taxFreeAssistance, scholarshipWithdrawal: 0 }),
+    ]);
+    expect(pending).toEqual([]);
+    // $6,000 left after aid and $2,000 used for the credit. Only $500 of earnings escape the extra tax.
+    expect(value(federal)).toBe(3500);
+    expect(value(fedTax)).toBe(300);
+    expect(value("form-1040.line.24")).toBe(14278);
+    expect(value("schedule-ca.1.line.b8z_federal")).toBe(3500);
+    expect(value(caTax)).toBe(75);
+  });
+
+  it("compares net tuition without counting course materials or the school's box 1", () => {
+    const periods = [
+      {
+        ...credit.academicPeriods[0],
+        tuitionAndFeesPaid: 10500,
+        refunds: 500,
+        courseMaterialsPaid: 200,
+      },
+    ];
+    const { pending, value } = read([...student({ academicPeriods: periods }), paper(), answers()]);
+    expect(pending).toEqual([]);
+    expect(value(federal)).toBe(2000);
+  });
+
+  it("includes aid for the term received before filing and keeps cents through the sum", () => {
+    const periods = [
+      { ...terms[0], taxFreeAssistance: 3000.1 },
+      { ...terms[1], taxFreeAssistance: 4999.2, taxFreeAssistanceAfter2025: 1 },
+    ];
+    const inputs = [...student({ academicPeriods: periods }), paper()];
+    const ask = read([...inputs, answers({ ...matching, taxFreeAssistance: 8000.29 })]);
+    expect(ask.pending).toEqual([costKey]);
+    expect(ask.info.qtp?.reason).toContain("$8,000.30");
+    expect(read([...inputs, answers({ ...matching, taxFreeAssistance: 8000.3 })]).pending).toEqual(
+      [],
+    );
+  });
+
+  it.each(["taxFreeAssistance", "tuitionAndFeesPaid"])(
+    "does not treat a missing term's %s as zero",
+    (field) => {
+      const periods = [{ ...terms[0], [field]: undefined }, terms[1]];
+      const { pending } = read([
+        ...student({ academicPeriods: periods }),
+        paper(),
+        answers(matching),
+      ]);
+      expect(pending).toEqual([costKey]);
+    },
+  );
+
+  it("does not compare a different student's credit or a credit absent from this return", () => {
+    const plan = fact("education", "education.qtp_student.sam", {
+      ...costs,
+      ...noCollege,
+      noCreditHere: true,
+    });
+    expect(read([...student(), paper(), plan]).pending).toEqual([]);
+    expect(read([...family, paper(), answers(noCollege)]).pending).toEqual([]);
+  });
+});
+
 describe("529 distributions in a whole return", () => {
   it("uses the credit expenses once and taxes only the excess on both returns", () => {
     const { value, pending } = read();

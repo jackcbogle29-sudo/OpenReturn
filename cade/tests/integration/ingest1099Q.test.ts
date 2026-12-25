@@ -109,6 +109,15 @@ it("preserves one filing's costs on repeat, asks after a correction and drops an
     return line?.ok ? line.value : undefined;
   };
   expect(await income()).toBe(2000);
+  await call("record-qtp-expenses", { ...answer, tuitionAndFees: 0 });
+  expect(await state()).toMatchObject({
+    pendingFacts: ["education.qtp_student.eri"],
+    readyToFile: false,
+    money: null,
+    qtp: { reason: expect.stringMatching(/Eri Example.*\$0.*\$10,000/) },
+  });
+  await call("record-qtp-expenses", answer);
+  expect(await pending()).toEqual([]);
   expect((await call("ingest-1099-q", form)).factKey).toBe(first.factKey);
   expect(await income()).toBe(2000);
   await call("ingest-1099-q", {

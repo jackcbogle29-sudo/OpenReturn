@@ -3,6 +3,7 @@
  * A single pool of adjusted expenses per beneficiary, even across plans.
  */
 import {
+  getEducationCreditStudentFacts,
   isForm1099QFactKey,
   makeEducationCreditStudentFactKey,
   qtpExpenses,
@@ -15,10 +16,10 @@ import {
   type IraOwner,
   type QtpStudent,
 } from "../../facts/index.js";
-import { atLeast, roundDollars, sum } from "../../money.js";
+import { atLeast, formatDollars, roundDollars, roundToPlaces, sum } from "../../money.js";
 import { filingStatusOf, text, type ResolverInputs } from "../../resolverInputs.js";
 import { ssnOf } from "../../values.js";
-import type { Form8863Figured } from "../8863/filingInfo.js";
+import type { Form8863Figured, StudentPartIII } from "../8863/filingInfo.js";
 import { LLC_EXPENSE_LIMIT } from "../8863/lines.js";
 import { resolve8863Info } from "../8863/resolveInfo.js";
 
@@ -153,6 +154,52 @@ function recipientConflict(inputs: ResolverInputs, entry: Entry, studentSsn?: st
   );
 }
 
+/* A cent can distinguish the answers even when the printed dollar amounts match. */
+function statedAmount(amount: number) {
+  const [whole, cents] = String(roundToPlaces(amount, 2)).split(".");
+  return "$" + formatDollars(Number(whole)) + (cents ? "." + cents.padEnd(2, "0") : "");
+}
+
+/*
+ * Pub. 970 ch. 7 reduces costs by "any tax-free educational assistance".
+ * Compare the student's answers before the credit caps. IRC §529(c)(3)(B)(v)
+ * points to §25A(g)(2): aid allocated to each term (Form 8863 worksheet 2a
+ * and 2b). The plan asks for tuition net of refunds (2c), apart from supplies.
+ * Its totals can cover more than the terms used for the credit.
+ */
+function creditQuestion(inputs: ResolverInputs, part: StudentPartIII, costs: QtpStudent) {
+  const student = getEducationCreditStudentFacts(inputs.facts).find(
+    (row) => row.key === part.factKey,
+  );
+  const terms = student?.value.academicPeriods;
+  if (
+    !terms?.length ||
+    terms.some(
+      (term) =>
+        !Number.isFinite(term.tuitionAndFeesPaid) || !Number.isFinite(term.taxFreeAssistance),
+    )
+  )
+    return `What were ${part.name}'s tuition and tax-free aid for each Form 8863 term, including zeros?`;
+
+  const aid = sum(
+    ...terms.map((term) => sum(term.taxFreeAssistance, term.taxFreeAssistanceAfter2025)),
+  );
+  const tuition = sum(
+    ...terms.map((term) => atLeast(0, term.tuitionAndFeesPaid - (term.refunds ?? 0))),
+  );
+  const differences: string[] = [];
+  function compare(kind: string, plan: number, credit: number) {
+    if (roundToPlaces(plan, 2) < roundToPlaces(credit, 2))
+      differences.push(
+        `${statedAmount(plan)} in ${kind} for Form 1099-Q but ${statedAmount(credit)} for Form 8863`,
+      );
+  }
+  compare("tax-free aid", costs.taxFreeAssistance, aid);
+  compare("tuition and fees", costs.tuitionAndFees, tuition);
+  if (differences.length)
+    return `For ${part.name}, you reported ${differences.join(" and ")}. Which answers should we correct?`;
+}
+
 function forStudent(
   inputs: ResolverInputs,
   result: QtpWorksheet,
@@ -203,6 +250,8 @@ function forStudent(
       key,
       "Which Form 8863 student is this? Confirm if this student is not on that form.",
     );
+  const question = part && creditQuestion(inputs, part, costs);
+  if (question) return stop(result, key, question);
   if (costs.loan && costs.priorLoan === undefined)
     return stop(
       result,
