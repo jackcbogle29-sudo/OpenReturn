@@ -33,6 +33,11 @@
       "ingestTool": "ingest-1099-b"
     },
     {
+      "name": "Form 1099-C",
+      "title": "Cancellation of Debt",
+      "ingestTool": "ingest-1099-c"
+    },
+    {
       "name": "Form 1099-MISC",
       "title": "Miscellaneous Information",
       "ingestTool": "ingest-1099-misc"
