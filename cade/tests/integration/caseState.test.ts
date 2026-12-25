@@ -1,4 +1,8 @@
 import { evaluateScenario } from "@openreturn/engine";
+import {
+  DEPENDENT_CARE_KEYS,
+  makeDependentCareQualifyingPersonFactKey,
+} from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import { buildCaseStateForScenario } from "../../src/mastra/tools/core/caseState";
@@ -56,6 +60,25 @@ describe("case-state pending lists", () => {
       { key: USE_TAX, value: useTax.value, sourceNote: "About nothing, verbal." },
     ]);
     expect(state.readyToFile).toBe(false);
+  });
+
+  it("withholds the balance until a conflicting care cost is corrected under the same key", async () => {
+    const { facts, decisions } = await loadScenario("ottilie");
+    const wholeCost = facts.find((fact) => fact.key === DEPENDENT_CARE_KEYS.expensesIncurred)!;
+    // $7,300 paid plus $2,200 in benefits requires at least $9,500 of care.
+    const short = { ...wholeCost, id: "short", value: 9499 };
+    const pending = caseStateFor(decisions, [short, ...facts]);
+    expect(pending.pendingFacts).toEqual([
+      wholeCost.key,
+      makeDependentCareQualifyingPersonFactKey("ines-varela"),
+      makeDependentCareQualifyingPersonFactKey("mateo-quintana"),
+    ]);
+    expect(pending.readyToFile).toBe(false);
+    expect(pending.money).toBeNull();
+    const corrected = caseStateFor(decisions, [{ ...wholeCost, id: "corrected" }, short, ...facts]);
+    expect(corrected.pendingFacts).toEqual([]);
+    expect(corrected.readyToFile).toBe(true);
+    expect(corrected.money).not.toBeNull();
   });
 
   it("name the filing status when it is missing", () => {

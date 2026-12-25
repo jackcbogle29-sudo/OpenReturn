@@ -223,10 +223,38 @@ describe("Form 2441 line 30: lines 28 and 30 are never more than line 16, the wh
     expect(line30(6000, [400, 200])).toBe(600);
   });
 
-  it("allows a dollar a person for costs given in whole dollars", () => {
-    // $250.50 a child, told as $251.
-    expect(line30(5501, [251, 251])).toBe(502);
+  it("asks for the exact costs even when the difference is just a dollar", () => {
+    expect(line30(5501, [251, 251])).toEqual(ask(251, 251));
     expect(line30(5500, [252, 251])).toEqual(ask(252, 251));
+    expect(line30(2500, [1501], { dependentCareBenefits: 1000 })).toEqual(ask(1501));
+  });
+
+  it("adds cents before rounding line 30, even when both people round the same way", () => {
+    expect(line30(5501, [250.5, 250.5])).toBe(501);
+    expect(line30(5501, [250.49, 250.49])).toBe(501);
+  });
+
+  it("checks the actual costs when separate rounding on lines 12 to 16 changes the sum", () => {
+    // $1,000.50 + $500.50 - $200.49 = $1,300.51 used, even though line 15 prints $1,302.
+    const benefits = {
+      dependentCareBenefits: 1000.5,
+      dependentCareBenefitsByW2: [1000.5],
+      dependentCareGracePeriodCarryover: 500.5,
+      dependentCareBenefitsForfeited: 200.49,
+    };
+    expect(line30(2500.49, [1199.98], benefits)).toBe(1200);
+    expect(line30(2500.49, [1199.99], benefits)).toEqual(ask(1199.99));
+  });
+
+  it("counts the deduction and the exclusion together, without counting either twice", () => {
+    const mixed = {
+      dependentCareBenefits: 1000,
+      dependentCareBenefitsByW2: [600],
+      dependentCareOwnBusinessBenefits: 400,
+    };
+    expect(line30(2500, [1500], mixed)).toBe(1500);
+    expect(line30(2500, [1501], mixed)).toEqual(ask(1501));
+    expect(line30(2500, [800], mixed)).toBe(800);
   });
 
   it("counts the benefits that were used: none forfeited, and those of 2024 used in 2025", () => {

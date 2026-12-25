@@ -18,8 +18,8 @@ const MATEO = makeDependentCareQualifyingPersonFactKey("mateo-quintana");
 const INES = makeDependentCareQualifyingPersonFactKey("ines-varela");
 const WHOLE_COST = DEPENDENT_CARE_KEYS.expensesIncurred;
 
-function run(mateo: number, ines: number, wholeCost: number) {
-  const paid: Record<string, number> = { [MATEO]: mateo, [INES]: ines };
+function run(mateo: number, ines: number | undefined, wholeCost: number) {
+  const paid: Record<string, number | undefined> = { [MATEO]: mateo, [INES]: ines };
   const result = evaluateScenario({
     filing: { id: ottilieScenario.name, taxYear: ottilieScenario.taxYear },
     facts: ottilieScenario.facts.map((fact) => {
@@ -62,6 +62,17 @@ describe("care costs and the dependent care benefits that paid part of them", ()
     // $3,000 of care: line 16 says $800, the part the plan did not pay.
     expect(run(300, 500, 800)).toEqual(ASKED_AGAIN);
     expect(run(300, 500, 3000)).toMatchObject({ pending: [], credit: 160 });
+  });
+
+  it("holds both credits for a $1 overlap and takes the exact amounts after correction", () => {
+    // $5,002 less $2,200 leaves $2,802. At 20%, $560.40 rounds to $560.
+    expect(run(2303, 500, 5002)).toEqual(ASKED_AGAIN);
+    expect(run(2302.5, 499.5, 5002)).toEqual({ pending: [], credit: 560, californiaCredit: 190 });
+  });
+
+  it("asks for missing net care costs but accepts an explicit zero", () => {
+    expect(run(2300, undefined, 5000)).toMatchObject({ pending: [INES], credit: undefined });
+    expect(run(2300, 0, 5000)).toMatchObject({ pending: [], credit: 460 });
   });
 
   it("asks nothing when part of the cost was not paid in 2025", () => {
