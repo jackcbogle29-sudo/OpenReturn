@@ -66,7 +66,14 @@ describe("topic skills", () => {
   it("asks how much tax-exempt interest California taxes", () => {
     const key = caScheduleCaAdditionKey("2b");
     expect(brokerage1099Skill.skill.description).toContain(key);
-    expect(brokerage1099Skill.skill.instructions).toContain(key);
+    const rules = brokerage1099Skill.skill.instructions;
+    expect(rules).toContain(key);
+    expect(rules).toContain("ca_540nr.california_amount.2b");
+    expect(rules).toContain("after December 27, 1973");
+    expect(rules).toContain("American Samoa");
+    expect(rules).toContain("at least 50%");
+    expect(rules).toContain("each quarter");
+    expect(rules).toContain("state_local_tax");
   });
 
   /*

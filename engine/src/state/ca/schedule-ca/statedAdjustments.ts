@@ -10,31 +10,32 @@
 import {
   CA_MISC_DEDUCTION_KEYS,
   CA_SCHEDULE_CA_TEXT_KEYS,
+  caCaliforniaAmountKey,
   caScheduleCaAdditionKey,
   isInterestFactKey,
+  readCaCaliforniaAmounts,
+  readCaInterestAnswer,
   readCaScheduleCaLine27,
   readCaScheduleCaStatedAmounts,
   type CaScheduleCaAdditionLine,
   type CaScheduleCaStatedAmounts,
   type CaScheduleCaSubtractionLine,
 } from "../../../facts/index.js";
+import { interestSlots } from "../../../federal/1040/investmentSlots.js";
 import { documentTaxExemptInterest } from "../../../federal/1040/taxExemptInterest.js";
-import { k1KeysWithRoute } from "../../../federal/passThrough/receipts.js";
+import { k1ItemsWithRoute } from "../../../federal/passThrough/receipts.js";
 import { exchangeRateGap, waitsForExchangeRate } from "../../../incomeInDollars.js";
-import { roundDollars, sum } from "../../../money.js";
-import {
-  factsInCategory,
-  missingInputs,
-  num,
-  text,
-  type ResolverInputs,
-} from "../../../resolverInputs.js";
+import { roundDollars, roundToPlaces, sum } from "../../../money.js";
+import { factsInCategory, num, text, type ResolverInputs } from "../../../resolverInputs.js";
+import { hsaInterestAddition, resolveHsaEarnings } from "./hsaEarnings.js";
 
 export interface ScheduleCaStatedInfo {
   /** Columns B and C as stated, by line; absent lines have no California difference. */
   caStatedAmounts?: CaScheduleCaStatedAmounts;
   /** Line 2 column B: 1099-INT box 3 in total; "waits" while a 1099-INT waits for its exchange rate. */
   caTreasuryInterest?: number | "waits";
+  /** Form 1040 line 2a before whole-dollar rounding, for an answer recorded now. */
+  caExemptInterestTotal?: number;
   /** Line 2 column C waits: no answer says how much of the tax-exempt interest California taxes. */
   caExemptInterestWaits?: boolean;
   /** Line 19b: the last name of the person paid alimony. */
@@ -73,19 +74,65 @@ function treasuryInterest(inputs: ResolverInputs): number | "waits" {
  * sections 17143 and 17145(a), ca-rtc-2025::sec::s17143::text, ::s17145::a). No
  * box of a Form 1099 or a Schedule K-1 says which part that is. 0 is an answer.
  */
-export function exemptInterestAnswer(inputs: ResolverInputs): Record<string, unknown> {
-  const hasExemptInterest =
-    sum(documentTaxExemptInterest(inputs)) > 0 ||
-    k1KeysWithRoute(inputs, "form_1040_line_2a").length > 0;
-  const { additions } = readCaScheduleCaStatedAmounts(inputs.facts);
-  return hasExemptInterest ? { [caScheduleCaAdditionKey("2b")]: additions["2b"] } : {};
+export function interestAdjustments(inputs: ResolverInputs) {
+  /*
+   * The K-1 route is a basis item unaffected by loss limits. Keep cents
+   * across the whole sum so even an edit under a dollar is visible.
+   */
+  const items = k1ItemsWithRoute(inputs, "form_1040_line_2a");
+  const total = roundToPlaces(
+    sum(documentTaxExemptInterest(inputs), ...items.map((item) => item.amount)),
+    2,
+  );
+  const stated = readCaScheduleCaStatedAmounts(inputs.facts, total);
+  return {
+    caExemptInterestTotal: total,
+    caStatedAmounts: stated,
+    caExemptInterestWaits: total > 0 && stated.additions["2b"] === undefined,
+  };
+}
+
+/*
+ * A bond-only allocation cannot exceed C. Leave room for the rest of line
+ * 2b on a mixed return, including ordinary interest from a K-1 and HSA
+ * earnings. This is an upper bound, not a second calculation of column D.
+ */
+function interestLimit(inputs: ResolverInputs, addition: number) {
+  return sum(
+    roundDollars(addition),
+    roundDollars(
+      sum(
+        interestSlots(inputs).taxableInterestTotal,
+        ...k1ItemsWithRoute(inputs, "interest_list").map((item) => item.amount),
+      ),
+    ),
+    hsaInterestAddition(resolveHsaEarnings(inputs).caHsaEarnings),
+  );
+}
+
+/*
+ * 540NR asks about California sources before the decision to file, then
+ * prints the same answer in column E. Neither may count a stale allocation.
+ * Keep ordinary interest answers on returns with no bond question.
+ */
+export function californiaAmounts(inputs: ResolverInputs, interest = interestAdjustments(inputs)) {
+  const amounts = readCaCaliforniaAmounts(inputs.facts);
+  const total = interest.caExemptInterestTotal;
+  if (total <= 0 && !inputs.factByKey.has(caScheduleCaAdditionKey("2b"))) return amounts;
+  delete amounts["2b"];
+  if (!interest.caExemptInterestWaits) {
+    const addition = interest.caStatedAmounts.additions["2b"] ?? 0;
+    const share = readCaInterestAnswer(inputs.facts, caCaliforniaAmountKey("2b"), total, addition);
+    if (share !== undefined && roundDollars(share) <= interestLimit(inputs, addition))
+      amounts["2b"] = share;
+  }
+  return amounts;
 }
 
 export function resolveStatedAdjustments(inputs: ResolverInputs): ScheduleCaStatedInfo {
   return {
-    caStatedAmounts: readCaScheduleCaStatedAmounts(inputs.facts),
+    ...interestAdjustments(inputs),
     caTreasuryInterest: treasuryInterest(inputs),
-    caExemptInterestWaits: missingInputs(exemptInterestAnswer(inputs)).length > 0,
     caAlimonyRecipientLastName: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.alimonyRecipientLastName),
     caLine1hDescription: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.line1hDescription),
     caLine24zDescription: text(inputs, CA_SCHEDULE_CA_TEXT_KEYS.line24zDescription),

@@ -22,6 +22,7 @@ import {
 } from "../../../../../src/state/ca/schedule-ca/partIStated.js";
 import { jisao, run, stated, withFacts } from "./helpers.js";
 
+const withInterest = (amount: number) => ({ amount, taxExemptInterest: 900 });
 const LINE_14 = "form-540.line.14_ca_adjustments_subtractions";
 const LINE_16 = "form-540.line.16_ca_adjustments_additions";
 
@@ -71,8 +72,9 @@ describe("Part I stated columns reach Form 540 lines 14 and 16", () => {
       const key = caScheduleCaAdditionKey(line);
       const without = jisao.facts.filter((fact) => fact.key !== key);
       // 0, not absent: line 2b waits for its answer beside her tax-exempt interest.
-      const base = run([...without, stated(key, 0)]);
-      const after = run([...without, stated(key, 100)]);
+      const answer = (amount: number) => stated(key, line === "2b" ? withInterest(amount) : amount);
+      const base = run([...without, answer(0)]);
+      const after = run([...without, answer(100)]);
       const field = fieldOf(line, "additions");
       const before = Number(base.value(field) ?? 0);
       expect(after.value(field)).toBe(before + 100);
@@ -89,7 +91,7 @@ describe("no stated facts, nothing changes", () => {
     const facts = jisao.facts.filter(
       (fact) => !fact.key.startsWith("ca_540.schedule_ca.") || hsaEarnings.has(fact.key),
     );
-    const { value } = run([...facts, stated(caScheduleCaAdditionKey("2b"), 0)]);
+    const { value } = run([...facts, stated(caScheduleCaAdditionKey("2b"), withInterest(0))]);
     expect(value("schedule-ca.0.line.2b_subtractions")).toBe(1800);
     expect(value("schedule-ca.0.line.2b_additions")).toBeUndefined();
     expect(value("schedule-ca.1.line.b8b_subtractions")).toBeUndefined();
@@ -99,7 +101,9 @@ describe("no stated facts, nothing changes", () => {
   });
 
   it("a 0 states no difference and prints nothing", () => {
-    const { value } = run(withFacts(jisao.facts, [stated(caScheduleCaAdditionKey("2b"), 0)]));
+    const { value } = run(
+      withFacts(jisao.facts, [stated(caScheduleCaAdditionKey("2b"), withInterest(0))]),
+    );
     expect(value("schedule-ca.0.line.2b_additions")).toBeUndefined();
   });
 });

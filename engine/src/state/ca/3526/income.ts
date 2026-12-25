@@ -9,11 +9,11 @@
 
 import {
   CA_MISC_DEDUCTION_KEYS,
+  caScheduleCaAdditionKey,
   form6781AmountFactKeys,
   isDividendFactKey,
   isInterestFactKey,
   isTradeFact,
-  readCaScheduleCaStatedAmounts,
   readInstallmentSaleFacts,
   rentalsOnReturn,
   type RentalFactValue,
@@ -30,12 +30,11 @@ import { roundDollars, sum } from "../../../money.js";
 import {
   factsInCategory,
   filingStatusOf,
-  missingInputs,
   num,
   sumInvestmentBox,
   type ResolverInputs,
 } from "../../../resolverInputs.js";
-import { exemptInterestAnswer } from "../schedule-ca/statedAdjustments.js";
+import { interestAdjustments } from "../schedule-ca/statedAdjustments.js";
 
 /* An amount, or the keys it waits on, or why the engine cannot figure it. */
 export interface Figured {
@@ -122,10 +121,9 @@ export const portfolioRoyaltyExpenses = (inputs: ResolverInputs): Figured =>
  * waits for its answer on a return with tax-exempt interest.
  */
 function statedInterestDifference(inputs: ResolverInputs): Figured {
-  const waitsOn = missingInputs(exemptInterestAnswer(inputs));
-  if (waitsOn.length > 0) return { waitsOn };
-  const stated = readCaScheduleCaStatedAmounts(inputs.facts);
-  return known(sum(stated?.additions["2b"]) - sum(stated?.subtractions["2b"]));
+  const { caExemptInterestWaits, caStatedAmounts: stated } = interestAdjustments(inputs);
+  if (caExemptInterestWaits) return { waitsOn: [caScheduleCaAdditionKey("2b")] };
+  return known(sum(stated.additions["2b"]) - sum(stated.subtractions["2b"]));
 }
 
 /*

@@ -269,7 +269,7 @@ export const annouraFacts: TaxFactRow[] = [
   fact(
     "state_local_tax",
     caScheduleCaAdditionKey("2b"),
-    0,
+    { amount: 0, taxExemptInterest: 500 },
     `${VERBAL}: the box 8 interest is from California school bonds.`,
   ),
   fact(
