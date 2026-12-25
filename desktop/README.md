@@ -28,27 +28,31 @@ Your returns are in the system's folder for the app's data, on a Mac `~/Library/
 
 `cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page and swaps four kinds of module:
 
-| On a server | In the desktop app | Where |
-| --- | --- | --- |
-| Mastra's agent, tool, skill and workflow modules | small stand-ins | `src/shims/mastra/` |
-| Cade's document store and MCP client to Canon | the kernel, and a direct call | `src/cadeHost/` |
-| What Cade's document reader needs Node for: a process, a canvas library, the OCR engine's files | a Web Worker, the browser's canvas, the same engine as files of the app | `src/cadeHost/` |
-| Canon's library files (`canon/src/db/libsql.ts`) | the same SQL, run by the kernel | `src/canonHost/` |
+| On a server                                                                                     | In the desktop app                                                      | Where               |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------- |
+| Mastra's agent, tool, skill and workflow modules                                                | small stand-ins                                                         | `src/shims/mastra/` |
+| Cade's document store and MCP client to Canon                                                   | the kernel, and a direct call                                           | `src/cadeHost/`     |
+| What Cade's document reader needs Node for: a process, a canvas library, the OCR engine's files | a Web Worker, the browser's canvas, the same engine as files of the app | `src/cadeHost/`     |
+| Canon's library files (`canon/src/db/libsql.ts`)                                                | the same SQL, run by the kernel                                         | `src/canonHost/`    |
 
 So a change to a tool, a prompt, a judge or a form arrives with no work here. The screens (`src/ui/`), `src/engine/engine.worker.ts` and `src/core/filingStore.ts` are the app's own.
 
 ## Screens
 
-| Screen | What it shows |
-| --- | --- |
-| Home | Your returns, each with its refund or amount owed |
-| Documents | Your W-2s, 1099s and other files, read once and used in each return |
-| Analyze a Return | A filed return of anybody, read and explained; it never changes your own |
-| Ask the Tax Code | Canon's answers, with the quotes they stand on |
-| Reference Library | The IRS and FTB documents with their charts, and the law, section by section |
+| Screen                                                  | What it shows                                                                               |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Home                                                    | Your returns, each with its refund or amount owed                                           |
+| Documents                                               | Your W-2s, 1099s and other files, read once and used in each return                         |
+| Analyze a Return                                        | A filed return of anybody, read and explained; it never changes your own                    |
+| Ask the Tax Code                                        | Canon's answers, with the quotes they stand on                                              |
+| Reference Library                                       | The IRS and FTB documents with their charts, and the law, section by section                |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
 
-**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). The Documents page and Analyze a Return would send the file itself, so they refuse until you turn it off.
+**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). The Documents page, Analyze a Return and the prior-year importer cannot use this reader, so they refuse the file while the setting is on.
+
+The page builds for Safari 16 and Chrome 115. Reading a file locally needs a newer web view (Safari 18.2 or Chromium 128 generation or later). The app checks for worker support, a 2D offscreen canvas, WebAssembly SIMD and `Promise.try` before accepting a file. This check runs on the page. A worker can still fail to start or lack a feature it needs. In that case the file stays on this computer. You can still type the figures into the chat.
+
+Cade reads up to 40 pages in a file, with a budget of 15 pages of pictures. Send the rest as a separate file. The window checks the size of a JPEG, PNG or WebP before decoding it. A PDF page that asks for too many drawing operations or canvases can be lost on its own. These checks cannot cap the memory a web worker uses.
 
 In the sidebar, the arrow of a return shows or hides its screens, the pencil renames it, and the bin deletes it. A deleted return cannot come back.
 

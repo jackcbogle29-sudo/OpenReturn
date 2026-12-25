@@ -15,7 +15,7 @@ import type { FilingStore } from "./filingStore";
 import { generateStructured, type LlmAttachment, type ModelConfig } from "./llm";
 import { callOneTool } from "./oneToolCall";
 import { loadPdfjs, pageTextItems } from "./pdfjs";
-import { stopIfReadHere } from "./readHere";
+import { isReadHere, stopIfReadHere } from "./readHere";
 import { zodToParameters } from "./tools";
 import { tracedTransport } from "./trace";
 
@@ -404,8 +404,13 @@ export async function ingestPriorYearReturnPdf(args: {
     bytes: pdfBytes,
   });
 
-  onStage?.("Reading PDF pages with pdfjs-dist…");
-  const pageTexts = await extractPdfPageTexts(pdfBytes);
+  /*
+   * A refusal belongs in the run list too. Keep the saved original, but
+   * skip extraction so a PDF error cannot hide the setting's explanation.
+   */
+  const blocked = isReadHere();
+  if (!blocked) onStage?.("Reading PDF pages with pdfjs-dist…");
+  const pageTexts = blocked ? [] : await extractPdfPageTexts(pdfBytes);
   const runId = await store.createPriorYearRun({
     filingId,
     documentId: savedDoc.id,
@@ -415,6 +420,7 @@ export async function ingestPriorYearReturnPdf(args: {
   });
 
   try {
+    stopIfReadHere("Reading last year's return");
     if (pageTexts.length === 0) {
       throw new Error(
         "No selectable text found in PDF (scanned image PDF). For scanned prior-year returns, attach individual pages in Cade Chat so Cade can read them visually.",

@@ -8,10 +8,12 @@
  * - Easy for any user + coding LLM to inspect, customize, or extend.
  */
 
+import { requireDocumentReader } from "../cadeHost/apart";
 import type { DesktopKernel } from "../kernel/types";
 import { fileLoader, rememberFile, withFiles } from "./conversationFiles";
 import { streamModelTurn, type LlmMessage, type LlmToolCall, type ModelConfig } from "./llm";
 import { ThreadMemoryStore, type WorkingMemory } from "./memory";
+import { isReadHere } from "./readHere";
 import { ToolAndSkillRegistry, zodToParameters, type ToolContext } from "./tools";
 import { TurnTrace } from "./trace";
 
@@ -99,6 +101,10 @@ async function runSteps(
   await memory.ensureTables();
   await memory.ensureThread(threadId, ctx.filingId, conversation);
 
+  /* A refused upload must not leave a link that blocks the next typed reply. */
+  if (args.attachment && isReadHere()) requireDocumentReader();
+  const loadFile = fileLoader(kernel, model);
+
   /* Persist user message first so thread history survives crashes/restarts. */
   const userMsgId = makeId("msg-u");
   await memory.appendMessage({
@@ -112,7 +118,6 @@ async function runSteps(
   });
 
   if (args.attachment) await rememberFile(kernel.db, userMsgId, args.attachment.documentId);
-  const loadFile = fileLoader(kernel, model);
 
   const loadedTools = await memory.getLoadedTools(threadId);
   const metaTools = new Map(registry.createMetaTools(loadedTools).map((tool) => [tool.name, tool]));

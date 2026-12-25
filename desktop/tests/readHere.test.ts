@@ -39,6 +39,7 @@ const page = (number: number): Page => ({
 /* What the workers do with a job, and the ones that were made. */
 let pages = 1;
 let hangsOn = 0;
+let spentOn = 0;
 const workers: { jobs: Job[]; isEnded: boolean }[] = [];
 class FakeWorker extends EventTarget {
   readonly made = { jobs: [] as Job[], isEnded: false };
@@ -59,6 +60,7 @@ class FakeWorker extends EventTarget {
       send({ said: { count: pages } });
       for (let number = job.from; number <= pages; number += 1) {
         if (number === hangsOn) return;
+        if (number === spentOn) return send({ spent: true });
         send({ said: { page: page(number), pictures: 15 } });
       }
       send({ said: { read: { pages: [] } } });
@@ -74,8 +76,17 @@ let requests: string[];
 let answers: object[];
 
 beforeEach(async () => {
-  Object.assign(globalThis, { Worker: FakeWorker });
-  [pages, hangsOn, requests, answers] = [1, 0, [], []];
+  vi.stubGlobal("Worker", FakeWorker);
+  vi.stubGlobal("createImageBitmap", vi.fn());
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext() {
+        return {};
+      }
+    },
+  );
+  [pages, hangsOn, spentOn, requests, answers] = [1, 0, 0, [], []];
   kernel = await createSqliteKernel();
   kernel.llm.streamRequest = async ({ body }, onChunk) => {
     requests.push(body);
@@ -89,6 +100,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await store.saveSettings(DEFAULT_DESKTOP_SETTINGS);
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -105,6 +117,10 @@ async function send(userText: string) {
     mimeType: "image/png",
     bytes: newPicture(),
   });
+  return turn(userText, { documentId: saved.id, filename: saved.filename });
+}
+
+function turn(userText: string, attachment?: { documentId: string; filename: string }) {
   const memory = new ThreadMemoryStore(kernel.db);
   const threadId = `${filing.id}::return`;
   const { instructions, registry } = cadeAgent("return", memory, threadId);
@@ -118,7 +134,7 @@ async function send(userText: string) {
     conversation: "return",
     ctx: { userId: filing.ownerId, filingId: filing.id, taxYear: 2025 },
     userText,
-    attachment: { documentId: saved.id, filename: saved.filename },
+    attachment,
   });
 }
 
@@ -156,12 +172,37 @@ it("sends a file's text with tokens, and gives the tool and the person the real 
 
 it("changes nothing while it is off", async () => {
   await store.saveSettings(DEFAULT_DESKTOP_SETTINGS);
+  vi.stubGlobal("OffscreenCanvas", undefined);
   const made = workers.length;
   await send(`My SSN is ${SSN}.`);
   expect(requests[0]).toContain(SSN);
   expect(requests[0]).toMatch(/"image_url":\{"url":"data:image\/png;base64,/);
   expect(requests[0]).not.toContain("ID redaction is on");
   expect(workers).toHaveLength(made);
+});
+
+it("refuses an upload on an older web view, and the person can still type the figures", async () => {
+  vi.stubGlobal("OffscreenCanvas", undefined);
+  const made = workers.length;
+  await expect(send("Here is my W-2.")).rejects.toThrow(/update .*enter the figures by hand/i);
+  expect(requests).toEqual([]);
+  await turn("Box 1 is $148,500.");
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain("148,500");
+  expect(requests[0]).not.toContain("[Attached");
+  expect(requests[0]).not.toMatch(FILE);
+  expect(workers).toHaveLength(made);
+});
+
+it("keeps a file from an earlier turn out of a manual reply on an older web view", async () => {
+  await send("Here is my W-2.");
+  expect(requests[0]).toContain("148,500.00");
+  vi.stubGlobal("createImageBitmap", undefined);
+  await turn("What comes next?");
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toContain("What comes next?");
+  expect(requests[1]).not.toContain("148,500.00");
+  expect(requests[1]).not.toMatch(FILE);
 });
 
 /* The toolRegistries test of Cade's own agents, for the registries that this app makes. */
@@ -194,6 +235,16 @@ it("ends a worker that hangs on a page, and reads the next page with another", a
   expect(read).toMatchObject({
     pages: [{ number: 1 }, { number: 2, refused: "failed" }, { number: 3 }],
   });
+});
+
+it("replaces a worker at its canvas limit without losing the pages on either side", async () => {
+  [pages, spentOn] = [3, 2];
+  const read = await readDocument(newPicture());
+  expect(read).toMatchObject({
+    pages: [{ number: 1 }, { number: 2, refused: "failed" }, { number: 3 }],
+  });
+  expect(workers.at(-2)?.isEnded).toBe(true);
+  expect(workers.at(-1)?.jobs.map(({ from }) => from)).toEqual([3]);
 });
 
 it("sends nothing of a file that belongs to no return", async () => {

@@ -28,7 +28,9 @@ import {
   waitUntilAnswers,
 } from "./support/paths.ts";
 
-const appIsOpen = await answers(openAppStatusUrl);
+/* A packaged check needs a fresh process and its own embedded page. */
+const packaged = process.env.OPENRETURN_E2E_PACKAGED === "1";
+const appIsOpen = !packaged && (await answers(openAppStatusUrl));
 
 let devServer: ChildProcess | undefined;
 
@@ -74,7 +76,7 @@ const startAppForRun: WebdriverIO.Config = {
   /* The debug build loads its page from the Vite dev server. */
   onPrepare: async () => {
     mkdirSync(outputDir, { recursive: true });
-    if (await answers(devServerUrl)) return;
+    if (packaged || (await answers(devServerUrl))) return;
     devServer = spawn("npm", ["run", "dev"], { cwd: desktopDir, stdio: "ignore" });
     await waitUntilAnswers(devServerUrl, 60_000);
   },

@@ -131,7 +131,15 @@ export function App() {
   const [priorYearRuns, setPriorYearRuns] = useState<PriorYearRunRecord[]>([]);
   const [priorYearBusyStage, setPriorYearBusyStage] = useState<string | null>(null);
   const [summary, setSummary] = useState<EngineEvaluationSummary | null>(null);
-  const [plan, setPlan] = useState<PlanItem[]>([]);
+  const [displayedPlan, setDisplayedPlan] = useState<{
+    filingId: string | null;
+    items: PlanItem[];
+  }>();
+  const setPlan = useCallback(
+    (items: PlanItem[]) => setDisplayedPlan({ filingId: activeFilingId, items }),
+    [activeFilingId],
+  );
+  const plan = displayedPlan?.filingId === activeFilingId ? displayedPlan.items : [];
   const [selectedFormId, setSelectedFormId] = useState<string>("form-1040");
   const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null);
 
@@ -595,6 +603,7 @@ export function App() {
               )}
               {section === "chat" && activeFiling && (
                 <ChatWorkspace
+                  key={`${activeFiling.id}::return`}
                   kernel={kernel}
                   store={store}
                   filing={activeFiling}
@@ -612,6 +621,7 @@ export function App() {
               )}
               {section === "deductions" && activeFiling && (
                 <ChatWorkspace
+                  key={`${activeFiling.id}::deductions`}
                   kernel={kernel}
                   store={store}
                   filing={activeFiling}

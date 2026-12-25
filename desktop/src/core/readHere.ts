@@ -9,6 +9,7 @@ import { allValues } from "../../../cade/src/mastra/db/idVault";
 import { redactIds } from "../../../cade/src/mastra/models";
 import { KINDS } from "../../../cade/src/mastra/redact/kinds";
 import { kindOf } from "../../../cade/src/mastra/redact/tokens";
+import type { PlanItem } from "./memory";
 
 export const READ_HERE = "Read documents on this computer";
 
@@ -43,4 +44,13 @@ export async function valueShower(scope: {
       const isNumber = KINDS[kindOf(token)].family === "number";
       return isNumber ? `…${value.replace(/[^\p{L}\d]/gu, "").slice(-4)}` : value;
     });
+}
+
+/** Values belong to the current filing's display, never to the plan the model reads. */
+export function displayPlan(plan: PlanItem[], show: (text: string) => string): PlanItem[] {
+  return plan.map((item) => ({
+    ...item,
+    title: show(item.title),
+    ...(item.note !== undefined ? { note: show(item.note) } : {}),
+  }));
 }

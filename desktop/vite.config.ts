@@ -56,6 +56,10 @@ export default defineConfig({
     },
   },
   build: {
+    /*
+     * Syntax for the whole app. Newer APIs such as Promise.try are needed only for reading
+     * documents here. Check them on attachment (cadeHost/apart.ts), so typing still works.
+     */
     target: ["es2022", "safari16", "chrome115"],
     outDir: "dist",
     emptyOutDir: true,

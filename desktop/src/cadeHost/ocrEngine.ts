@@ -1,7 +1,7 @@
 /*
  * Stands in for cade/src/mastra/documents/ocrEngine.ts, in the worker that reads files: the
- * same OCR engine and language data, as files of this app. Every browser engine that has what
- * the reader needs (a canvas in a worker) has SIMD too, so there is one build of the core.
+ * same OCR engine and language data, as files of this app. The page checks for SIMD before
+ * starting the worker (apart.ts), so there is one build of the core.
  */
 import languageFile from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
 import core from "tesseract.js-core/tesseract-core-simd-lstm.js";

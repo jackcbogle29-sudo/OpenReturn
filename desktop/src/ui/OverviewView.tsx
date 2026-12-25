@@ -347,6 +347,14 @@ export function OverviewView(props: {
               </div>
             )}
 
+            {!priorYearBusyStage && priorYearRuns[0]?.error && (
+              <div role="alert" className="mb-2 text-[13px]" style={{ color: "var(--danger-fg)" }}>
+                {priorYearRuns[0].error}
+                {summary?.priorYear.hasPriorYearReturn &&
+                  " The figures below are from the previous upload."}
+              </div>
+            )}
+
             {summary?.priorYear.hasPriorYearReturn ? (
               <div className="rounded-xl border p-4" style={{ background: "var(--bg-panel)" }}>
                 <div className="grid grid-cols-3 gap-4 border-b pb-3.5 text-[14px]">
@@ -433,11 +441,6 @@ export function OverviewView(props: {
                 Upload last year&apos;s Federal or California return PDF to automatically derive
                 2025 carryovers (capital losses, Form 2210/FTB 5805 prior-year tax, overpayment
                 applied) and pre-fill your Schedule 1 &amp; intake checklist.
-                {priorYearRuns[0]?.error && (
-                  <div className="mt-2 text-[13px]" style={{ color: "var(--danger-fg)" }}>
-                    Last ingest error: {priorYearRuns[0].error}
-                  </div>
-                )}
               </div>
             )}
           </div>

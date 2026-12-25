@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { requireDocumentReader } from "../cadeHost/apart";
 import { runAgentTurn } from "../core/agent";
 import { cadeAgent } from "../core/cade";
 import { saveDocumentAs } from "../core/documentExport";
 import type { FilingRecord, FilingStore, RequestedActionRecord } from "../core/filingStore";
 import type { ModelConfig } from "../core/llm";
 import { ThreadMemoryStore, type PlanItem } from "../core/memory";
-import { valueShower } from "../core/readHere";
+import { displayPlan, isReadHere, valueShower } from "../core/readHere";
 import type { EngineEvaluationSummary } from "../engine/engineClient";
 import type { DesktopKernel } from "../kernel/types";
 import { DeductionReplies } from "./DeductionReplies";
@@ -63,6 +64,7 @@ export function ChatWorkspace(props: {
     info: string;
   } | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [rawPlan, setRawPlan] = useState<PlanItem[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   /* Cade writes [NAME-1] for a name that the model never saw. The person sees the name. */
   const [shown, setShown] = useState<{ words: (text: string) => string }>({
@@ -70,10 +72,18 @@ export function ChatWorkspace(props: {
   });
 
   useEffect(() => {
-    void valueShower({ userId: filing.ownerId, filingId: filing.id }).then((words) =>
-      setShown({ words }),
-    );
+    let active = true;
+    void valueShower({ userId: filing.ownerId, filingId: filing.id }).then((words) => {
+      if (active) setShown({ words });
+    });
+    return () => {
+      active = false;
+    };
   }, [filing.ownerId, filing.id, messages.length, busy]);
+
+  useEffect(() => {
+    onPlanChanged(displayPlan(rawPlan, shown.words));
+  }, [rawPlan, shown.words, onPlanChanged]);
 
   useEffect(() => {
     let active = true;
@@ -85,14 +95,14 @@ export function ChatWorkspace(props: {
         memory.getWorkingMemory(threadId),
       ]);
       if (!active) return;
-      onPlanChanged(wm.plan);
+      setRawPlan(wm.plan);
       const mapped: DisplayMsg[] = [];
       for (const row of rows) {
         if (row.role === "tool") {
           mapped.push({
             id: row.id,
             role: "tool",
-            content: `${row.toolName ?? "tool"} → ${row.content.slice(0, 140)}`,
+            content: `${row.toolName ?? "tool"} → ${row.content}`,
           });
         } else if (row.content.trim()) {
           mapped.push({ id: row.id, role: row.role, content: row.content });
@@ -103,7 +113,7 @@ export function ChatWorkspace(props: {
     return () => {
       active = false;
     };
-  }, [memory, threadId, filing.id, conversation, onPlanChanged]);
+  }, [memory, threadId, filing.id, conversation]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -124,14 +134,18 @@ export function ChatWorkspace(props: {
     const text = (overrideText ?? input).trim();
     if ((!text && !pendingAttachment) || busy) return;
 
-    if (!card) setInput("");
     setBusy(true);
 
     let attachment: { documentId: string; filename: string } | undefined;
     const attached = card ?? pendingAttachment;
-    if (!card) setPendingAttachment(null);
 
     try {
+      /* A refused upload must leave its card ready and the draft available to edit. */
+      if (attached && isReadHere()) requireDocumentReader();
+      if (!card) {
+        setInput("");
+        setPendingAttachment(null);
+      }
       if (attached) {
         const bytes = new Uint8Array(await attached.file.arrayBuffer());
         const saved = await store.saveUserDocument({
@@ -198,7 +212,7 @@ export function ChatWorkspace(props: {
       });
 
       const wm = await memory.getWorkingMemory(threadId);
-      onPlanChanged(wm.plan);
+      setRawPlan(wm.plan);
       await onStateMutated();
     } catch (err) {
       const msg = modelErrorText(err);
@@ -312,7 +326,7 @@ export function ChatWorkspace(props: {
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{ background: "var(--accent)" }}
                 />
-                <span className="truncate">{msg.content}</span>
+                <span className="truncate">{shown.words(msg.content).slice(0, 140)}</span>
               </div>
             ) : msg.role === "user" ? (
               <div key={msg.id} className="flex justify-end">

@@ -2,11 +2,13 @@
  * "Read documents on this computer" in the real window: the reader's Web Worker, its OCR engine
  * and the request to the model. A scripted server stands in for the model and keeps what it gets.
  */
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { $, browser, expect } from "@wdio/globals";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { renderPageAsImage } from "unpdf";
 import { invoke, openApp, openNewSampleReturn, screenshot } from "../support/app.ts";
 import { desktopDir } from "../support/paths.ts";
 
@@ -23,15 +25,42 @@ interface Asked {
 /* Records the SSN by the token that stands in the box of the W-2, and then says so. */
 const requests: string[] = [];
 let turns = 0;
+let currentNumber: string | undefined;
 function answerTo(body: string): object {
   requests.push(body);
   const { messages } = JSON.parse(body) as Asked;
-  const [token] = /\[SSN-\d+\]/.exec(JSON.stringify(messages.at(-1))) ?? ["[SSN-1]"];
-  if (messages.at(-1)!.role === "tool")
-    return { content: `Recorded ${token}, turn ${(turns += 1)}.` };
+  const latest = JSON.stringify(messages.at(-1));
+  const token = /\[SSN-\d+\]/.exec(latest)?.[0];
+  if (messages.at(-1)!.role === "tool") {
+    const recorded = currentNumber;
+    currentNumber = undefined;
+    return { content: `Recorded ${recorded}, turn ${(turns += 1)}.` };
+  }
+  /*
+   * Read only the newest message. An earlier W-2 in the history must
+   * not stand in for a picture that failed to read this turn.
+   */
+  const wage = /148,500\./.exec(latest)?.[0];
+  const withheld = /22,847\./.exec(latest)?.[0];
+  if (!token || !wage || !withheld) return { content: "Missing W-2 fields." };
+  currentNumber = token;
   const input = {
     year: 2025,
-    facts: [{ category: "identity", key: "identity.ssn", value: token, sourceNote: "W-2 box a" }],
+    facts: [
+      { category: "identity", key: "identity.ssn", value: token, sourceNote: "W-2 box a" },
+      {
+        category: "wages",
+        key: "employer.sample",
+        value: {
+          owner: "taxpayer",
+          employerName: "Sample",
+          employerEin: "00-0000666",
+          box1: Number(wage.replace(",", "")),
+          box2: Number(withheld.replace(",", "")),
+        },
+        sourceNote: "W-2 boxes 1 and 2",
+      },
+    ],
   };
   const call = { name: "record-tax-facts", arguments: JSON.stringify(input) };
   return { tool_calls: [{ index: 0, id: `call-${requests.length}`, function: call }] };
@@ -53,38 +82,71 @@ const setting = (key: string, value: string) =>
     params: [key, value],
   });
 
-/* Attaches the W-2 as the person does, as it is or as a picture of its page. */
-const attach = (kind: "pdf" | "png") =>
-  browser.executeAsync(
-    (base64: string, type: string, done: (problem?: string) => void) => {
-      void (async () => {
-        const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
-        let file = new File([bytes], "w2-halvorsen.pdf", { type: "application/pdf" });
-        if (type === "png") {
-          const modulePath = "/src/core/pdfjs.ts";
-          const pdfjs = await (await import(modulePath)).loadPdfjs();
-          const page = await (await pdfjs.getDocument({ data: bytes }).promise).getPage(1);
-          const viewport = page.getViewport({ scale: 300 / 72 });
-          const canvas = document.createElement("canvas");
-          Object.assign(canvas, { width: viewport.width, height: viewport.height });
-          const canvasContext = canvas.getContext("2d");
-          await page.render({ canvas, canvasContext, viewport }).promise;
-          const blob = await new Promise<Blob | null>((made) => canvas.toBlob(made, "image/png"));
-          file = new File([blob!], "w2-halvorsen.png", { type: "image/png" });
-        }
-        const data = new DataTransfer();
-        data.items.add(file);
-        const input = document.querySelector<HTMLInputElement>('form input[type="file"]')!;
-        input.files = data.files;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      })().then(
-        () => done(),
-        (error: unknown) => done(String(error)),
-      );
+/* Make the PNG in the test process. The packaged window has no dev server or /src modules. */
+type Kind = "pdf" | "png" | "photo" | "packet";
+async function sample(kind: Kind) {
+  if (kind === "photo")
+    return {
+      name: "phone.jpg",
+      type: "image/jpeg",
+      bytes: readFileSync(
+        join(desktopDir, "../cade/tests/fixtures/halvorsen_ng_2024/pictures/photo.jpg"),
+      ),
+    };
+  const source = readFileSync(W2);
+  if (kind === "png") {
+    const image = await renderPageAsImage(new Uint8Array(source), 1, {
+      canvasImport: () => import("@napi-rs/canvas"),
+      scale: 300 / 72,
+    });
+    return { name: "w2-halvorsen.png", type: "image/png", bytes: Buffer.from(image) };
+  }
+  if (kind === "pdf") return { name: "w2-halvorsen.pdf", type: "application/pdf", bytes: source };
+  const doc = await PDFDocument.create();
+  const one = await PDFDocument.load(source);
+  const pages = await doc.copyPages(one, Array<number>(40).fill(0));
+  for (const page of pages) doc.addPage(page);
+  return { name: "packet.pdf", type: "application/pdf", bytes: Buffer.from(await doc.save()) };
+}
+
+async function attach(kind: Kind) {
+  const { name, type, bytes } = await sample(kind);
+  await browser.execute(
+    (base64: string, filename: string, mime: string) => {
+      const data = new DataTransfer();
+      const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
+      data.items.add(new File([bytes], filename, { type: mime }));
+      const input = document.querySelector<HTMLInputElement>('form input[type="file"]')!;
+      input.files = data.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     },
-    readFileSync(W2).toString("base64"),
-    kind,
+    bytes.toString("base64"),
+    name,
+    type,
   );
+}
+
+/* Time on the page, independent of the driver or the model server. */
+const startClock = () =>
+  browser.execute(() => {
+    let last = performance.now(),
+      longest = 0;
+    const tick = () => {
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+    };
+    const timer = window.setInterval(tick, 20);
+    Object.assign(window, {
+      endReadClock: () => {
+        window.clearInterval(timer);
+        tick();
+        return Math.round(longest);
+      },
+    });
+  });
+const stopClock = () =>
+  browser.execute(() => (window as Window & { endReadClock?: () => number }).endReadClock!());
 
 describe("Read documents on this computer", () => {
   let filingId = "";
@@ -92,6 +154,10 @@ describe("Read documents on this computer", () => {
   before(async () => {
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     await openApp();
+    if (process.env.OPENRETURN_E2E_PACKAGED === "1") {
+      const page = await browser.execute(() => window.location.href);
+      expect(page).toMatch(/^(?:tauri:\/\/localhost|https?:\/\/tauri\.localhost)(?:\/|$)/);
+    }
     const { port } = server.address() as AddressInfo;
     await setting("provider", "custom");
     await setting("model", "scripted");
@@ -122,17 +188,25 @@ describe("Read documents on this computer", () => {
     await screenshot("read-here-setting");
   });
 
-  for (const kind of ["pdf", "png"] as const) {
+  for (const kind of ["pdf", "png", "photo", "packet"] as const) {
     it(`gives the model the text of a ${kind}, and a tool the real number`, async () => {
       requests.length = 0;
-      const answer = `turn ${turns + 1}.`;
+      currentNumber = undefined;
+      const answer = `Recorded …3826, turn ${turns + 1}.`;
       await $("nav").$("button*=Talk to Cade").click();
       await attach(kind);
+      if (kind === "packet") await startClock();
       await $("button=Send").click();
       await browser.waitUntil(async () => (await $("main").getText()).includes(answer), {
         timeout: 90_000,
         timeoutMsg: "Cade did not answer.",
       });
+      if (kind === "packet") {
+        const ms = await stopClock();
+        console.info(`Longest UI pause for 40 pages: ${ms} ms`);
+        expect(ms).toBeLessThanOrEqual(500);
+        expect(requests[0]).toContain("--- Page 40 ---");
+      }
       await screenshot(`read-here-${kind}`);
       expect(requests).toHaveLength(2);
       for (const request of requests) {
@@ -141,6 +215,13 @@ describe("Read documents on this computer", () => {
         expect(request).not.toMatch(PRIVATE);
       }
       expect(await timesStored()).toBe(turns);
+      const wages = await invoke<{ fact_value: string }[]>("db_query", {
+        sql: "SELECT fact_value FROM tax_facts WHERE filing_id = ? AND fact_key = 'employer.sample'",
+        params: [filingId],
+      });
+      expect(wages).toHaveLength(turns);
+      for (const row of wages)
+        expect(JSON.parse(row.fact_value)).toMatchObject({ box1: 148500, box2: 22847 });
     });
   }
 });
