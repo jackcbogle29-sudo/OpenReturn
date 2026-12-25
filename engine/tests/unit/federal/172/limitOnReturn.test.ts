@@ -1,5 +1,7 @@
-/* 2025 IRC §172(a)(2). Each cap uses a second set of figures, before any
- * carryovers. The actual return must then recalculate its income and deductions. */
+/*
+ * 2025 IRC §172(a)(2). Each cap uses a second set of figures, before any
+ * carryovers. The actual return must then recalculate its income and deductions.
+ */
 import { describe, expect, it, vi } from "vitest";
 import { evaluateForms } from "../../../../src/evaluateForms.js";
 import {

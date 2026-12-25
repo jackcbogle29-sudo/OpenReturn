@@ -74,8 +74,10 @@ export function form172MissingInputs(asked: AskedAnswers): string[] {
   return [...partII, ...(marital ? [NOL_KEYS.spousesMarriedAllYears] : [])];
 }
 
-/* Schedule 1 must ask even when no 2025 loss files a Form 172. A malformed
- * answer needs the years and amounts again, not just a gap on line 8a. */
+/*
+ * Schedule 1 must ask even when no 2025 loss files a Form 172. A malformed
+ * answer needs the years and amounts again, not just a gap on line 8a.
+ */
 export function carryoverQuestions(inputs: ResolverInputs): string[] {
   const rows = getNolCarryoverRows(inputs.facts);
   if (rows === undefined) return [];

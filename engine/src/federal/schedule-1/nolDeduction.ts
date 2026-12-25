@@ -43,8 +43,10 @@ function deductionOf(info: Info): number | Unsupported | undefined {
 
 export const line8a = (_: unknown, info: Info) => deductionOf(info);
 
-/* Schedule 1 lines 9 and 10, Form 172 line 23 and Form 6251 line 2e must
- * wait while line 8a waits. A calculated zero is a settled amount. */
+/*
+ * Schedule 1 lines 9 and 10, Form 172 line 23 and Form 6251 line 2e must
+ * wait while line 8a waits. A calculated zero is a settled amount.
+ */
 export function line8aHold(line8aValue: unknown, info: Info): Unsupported | "waiting" | undefined {
   const deduction = deductionOf(info);
   if (typeof deduction !== "number") return deduction;

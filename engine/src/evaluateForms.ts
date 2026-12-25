@@ -48,8 +48,10 @@ export function evaluateForms(
 ): FormsPass {
   // Idempotent and cheap: run per call, not as a module-load side effect.
   registerAllForms();
-  // Each deductions comparison uses its own facts and election. Settle only
-  // forms here, never another comparison or another call to evaluateForms.
+  /*
+   * Each deductions comparison uses its own facts and election. Settle only
+   * forms here, never another comparison or another call to evaluateForms.
+   */
   const settle = (rows: TaxFactRow[], limitIncome?: Amount) =>
     withFormsFiledByTheirLines(
       (added) => formsPass(taxYear, rows, decisions, added, limitIncome),

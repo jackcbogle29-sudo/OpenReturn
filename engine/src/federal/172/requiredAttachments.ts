@@ -19,7 +19,7 @@ function yearsOfLoss(info: Schedule1FilingInfo): number[] {
       (row) => row.yearOfLoss >= FIRST_UNEXPIRED_LOSS_YEAR && roundDollars(row.carryoverTo2025) > 0,
     )
     .map((row) => row.yearOfLoss);
-  return [...new Set(years)].sort((a, b) => a - b);
+  return [...new Set(years)].sort((left, right) => left - right);
 }
 
 export const nolAttachments: ReadonlyArray<DeclaredAttachment<Schedule1FilingInfo>> = [

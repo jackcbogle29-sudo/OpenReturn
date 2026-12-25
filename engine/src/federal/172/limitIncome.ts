@@ -7,8 +7,10 @@
 import { unsupported, type EvaluatedForm } from "../../types.js";
 import type { Amount } from "./lines.js";
 
-/* Carry the reason across the two passes, where ordinary read tracking
- * cannot see it. A blank 13b counts as zero only without Schedule 1-A. */
+/*
+ * Carry the reason across the two passes, where ordinary read tracking
+ * cannot see it. A blank 13b counts as zero only without Schedule 1-A.
+ */
 function amount(form: EvaluatedForm | undefined, line: string): Amount {
   const field = form?.fields.find((each) => each.fieldId === `form-1040.line.${line}`);
   const result = field?.result;
