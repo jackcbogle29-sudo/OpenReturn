@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  ALL_TO_FIFTY_PERCENT_ORGANIZATIONS,
   INVESTMENT_INTEREST_KEYS,
   makeInterestFactKey,
   MORTGAGE_KEYS,
@@ -139,5 +140,30 @@ describe("investment interest with cents (Schedule A line 9)", () => {
     });
     expect(line("schedule-a.0.line.9_investment_interest")).toBe(100);
     expect(line("schedule-a.0.line.10_total_interest")).toBe(8059 + 100);
+  });
+});
+
+describe("cash gifts before the percentage limits", () => {
+  it("puts all the stated cash in its own category before rounding line 11", () => {
+    const line = linesOf(jisaoScenario, {
+      "charitable.cash": 60000.5,
+      "charitable.carryover": 0,
+      [ALL_TO_FIFTY_PERCENT_ORGANIZATIONS]: false,
+      "charitable.cash_to_other_organizations": 60000.5,
+    });
+    // The 30% limit is $51,915. There was no additional cash from a K-1.
+    expect(line("schedule-a.0.line.11_gifts_cash_check")).toBe(51915);
+    expect(line("form-1040.line.12e")).toBe(92502);
+  });
+
+  it("does not need a breakdown for $34,609.99, just under 20% of $173,050", () => {
+    const line = linesOf(jisaoScenario, {
+      "charitable.cash": 34509.5,
+      "charitable.noncash": 100.49,
+      "charitable.carryover": 0,
+      [ALL_TO_FIFTY_PERCENT_ORGANIZATIONS]: false,
+    });
+    expect(line("schedule-a.0.line.11_gifts_cash_check")).toBe(34510);
+    expect(line("schedule-a.0.line.14_total_gifts")).toBe(34610);
   });
 });

@@ -122,8 +122,8 @@ export function treasuryInterestColumnB(input: {
   educationExclusion: number;
   statedOther: number | undefined;
 }): number | undefined {
-  const taxedTreasury = atLeast(0, roundDollars(input.treasuryInterest - input.educationExclusion));
-  return sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther);
+  const taxedTreasury = atLeast(0, input.treasuryInterest - input.educationExclusion);
+  return roundDollars(sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther));
 }
 
 function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
@@ -132,7 +132,8 @@ function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
   return treasuryInterestColumnB({
     treasuryInterest: treasury ?? 0,
     educationExclusion: sum(form["schedule-b.0.line.3_excludable_savings_bond_interest"]),
-    statedOther: statedSubtraction(info, "2b"),
+    // Both sources enter the same line. Keep cents until the two have been added.
+    statedOther: info.caStatedAmounts?.subtractions["2b"] || undefined,
   });
 }
 
