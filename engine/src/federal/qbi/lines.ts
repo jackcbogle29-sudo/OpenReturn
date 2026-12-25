@@ -123,7 +123,7 @@ type QbiInfo = Pick<
  * (cfr-26-2025::sec::s1.199a-3::b-1-vi; schedule-se/activityShares.ts). 0
  * when the owner files no Schedule SE; undefined while the part or line 13 waits.
  *
- * DECISION (2026-12-23, by the author, qbi-2): a partnership carries its whole
+ * DECISION (2026-12-23, by the author, qbi-3): a partnership carries its whole
  * part, also for the tax on its guaranteed payments for services.
  * - Text A: QBI leaves out a "guaranteed payment described in section 707(c)
  *   received by a partner for services" (cfr-26-2025::sec::s1.199a-3::b-2-ii-I).

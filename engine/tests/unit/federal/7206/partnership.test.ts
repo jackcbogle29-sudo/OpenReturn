@@ -176,7 +176,7 @@ describe("the partnership's QBI (irs-8995-inst-2025::sec::determining-your-quali
     expect(result.value("form-8995", "0.line.1i_c")).toBe(60000 - 12000 - 5087);
   });
 
-  it("with no health plan, takes off the deductible part of self-employment tax (decision qbi-2)", () => {
+  it("with no health plan, takes off the deductible part of self-employment tax (decision qbi-3)", () => {
     const result = run(partner(BOXES.filter(({ code }) => code !== "M")));
     expect(result.value("form-8995", "0.line.1i_c")).toBe(60000 - 5087);
   });
