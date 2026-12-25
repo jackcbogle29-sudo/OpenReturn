@@ -17,11 +17,12 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | `federal/8863`, the Form 1098-T skill | `Review answered: pr-3 round 1` |
-| [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | `federal/2441` | `Review answered: pr-6 round 1` |
-| [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | `federal/1040/communityProperty.ts`, `federal/8958` | `Review answered: pr-7 round 1` |
+| [reviews/pr-7-round-2.md](reviews/pr-7-round-2.md) | #7, community income | `federal/1040/communityProperty.ts`, `federal/8958` | `Review answered: pr-7 round 2` |
+| Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
 
-The three are on separate branches and can run together.
+A row that says "Closed" is finished: don't take it.
 
 ## Jobs, in this order
 
