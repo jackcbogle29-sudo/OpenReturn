@@ -192,7 +192,7 @@ describe("Form 2441 Part III", () => {
   });
 });
 
-describe("Form 2441 line 30: lines 28 and 30 are never more than line 16, the whole cost", () => {
+describe("Form 2441 line 30: check stated costs before adding the printed amounts", () => {
   /* What line 30 holds: the amount, "asked again", "gap" or undefined. */
   const line30 = (wholeCost: number, paid: number[], more: Partial<Form2441FilingInfo> = {}) => {
     const lines = evaluate({
@@ -223,15 +223,33 @@ describe("Form 2441 line 30: lines 28 and 30 are never more than line 16, the wh
     expect(line30(6000, [400, 200])).toBe(600);
   });
 
-  it("asks for the exact costs even when the difference is just a dollar", () => {
-    expect(line30(5501, [251, 251])).toEqual(ask(251, 251));
+  it("allows two rounded payments to add a dollar, but a single payment cannot", () => {
+    expect(line30(5501, [251, 251])).toBe(502);
     expect(line30(5500, [252, 251])).toEqual(ask(252, 251));
-    expect(line30(2500, [1501], { dependentCareBenefits: 1000 })).toEqual(ask(1501));
+    const benefits = { dependentCareBenefits: 2200, dependentCareBenefitsByW2: [2200] };
+    expect(line30(5002, [2803], benefits)).toEqual(ask(2803));
+    expect(line30(5002, [2803, 0], benefits)).toEqual(ask(2803, 0));
+    const less = { dependentCareBenefits: 2199.99, dependentCareBenefitsByW2: [2199.99] };
+    expect(line30(5002, [2803], less)).toBe(2803);
   });
 
-  it("adds cents before rounding line 30, even when both people round the same way", () => {
-    expect(line30(5501, [250.5, 250.5])).toBe(501);
-    expect(line30(5501, [250.49, 250.49])).toBe(501);
+  it("allows nothing for costs stated with cents or for whole-dollar benefits", () => {
+    // With cents on every cost even one cent over the total is a contradiction.
+    expect(line30(5500.5, [250.25, 250.25])).toBe(500);
+    expect(line30(5500.49, [250.25, 250.25])).toEqual(ask(250.25, 250.25));
+    // The total can be understated by 49 cents, a payment overstated by 50.
+    expect(line30(5500, [250.25, 250.24])).toBe(500);
+    expect(line30(5500, [250.25, 250.25])).toEqual(ask(250.25, 250.25));
+    expect(line30(5499.49, [250, 249.99])).toBe(500);
+    expect(line30(5499.48, [250, 249.99])).toEqual(ask(250, 249.99));
+    // Two independently rounded costs can differ by a dollar.
+    expect(line30(5499.75, [100, 150, 250.75])).toBe(501);
+    expect(line30(5499.74, [100, 150, 250.75])).toEqual(ask(100, 150, 250.75));
+  });
+
+  it("adds the printed column (d) amounts when both people round the same way", () => {
+    expect(line30(5501, [250.5, 250.5])).toBe(502);
+    expect(line30(5501, [250.49, 250.49])).toBe(500);
   });
 
   it("checks the actual costs when separate rounding on lines 12 to 16 changes the sum", () => {

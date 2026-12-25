@@ -16,6 +16,7 @@ import {
   claimsCredit,
   earnedIncomeWithoutBenefits,
   expenseLimit,
+  expensesPaid,
   hasBenefits,
   lessForeignExclusion,
 } from "./lines.js";
@@ -220,7 +221,7 @@ function exclusionBindings(): Bindings {
  * rounding each line can put a valid total over line 16 or hide an overlap.
  * When a limit applies, count only the part on line 28.
  */
-function costsOverLine16(form: Form, info: Form2441FilingInfo, paid: number): boolean {
+function costsOverLine16(form: Form, info: Form2441FilingInfo): boolean {
   const lines = filledLines(
     form["1.line.15_combined_benefits"],
     form["1.line.16_qualified_expenses"],
@@ -236,7 +237,15 @@ function costsOverLine16(form: Form, info: Form2441FilingInfo, paid: number): bo
   if (line29 <= 0 && line15 <= line16) return false;
   const used = sum(info.dependentCareBenefits, carryover) - forfeited;
   const benefits = line28 === line15 ? used : Math.min(line28, used);
-  return roundToPlaces(paid + benefits - incurred, 2) > 0;
+  const paid = (info.dependentCarePersons ?? []).map((person) => person.expensesPaid);
+  /*
+   * 2025 Form 1040 instructions, p. 23: 50 cents rounds up. A positive payment
+   * stated in whole dollars can be 50 cents high, the total at most 49 cents
+   * low. A stated zero cannot be high. Keep cents and known benefits exact.
+   */
+  const roundedPayments = paid.filter((cost) => cost > 0 && Number.isInteger(cost)).length;
+  const allowance = roundedPayments * 0.5 + (Number.isInteger(incurred) ? 0.49 : 0);
+  return roundToPlaces(sum(...paid) + benefits - incurred, 2) > allowance;
 }
 
 /* Lines 27 to 31: the credit's expense limit after excluded benefits. */
@@ -264,17 +273,8 @@ function creditLimitBindings(): Bindings {
     "1.line.30_line_2_col_d_total": (form, info) => {
       const line29 = form["1.line.29_line_27_minus_28"];
       if (line29 === undefined) return undefined;
-      const persons = info.dependentCarePersons ?? [];
-      const missing = persons.filter((each) => !Number.isFinite(each.expensesPaid));
-      if (line29 > 0 && missing.length > 0) {
-        return askAgain(
-          "State the net care costs for each qualifying person, including zero.",
-          missing.map((each) => each.factKey),
-        );
-      }
-      const paid = sum(...persons.map((each) => each.expensesPaid));
-      if (costsOverLine16(form, info, paid)) {
-        const keys = persons.map((each) => each.factKey);
+      if (costsOverLine16(form, info)) {
+        const keys = (info.dependentCarePersons ?? []).map((each) => each.factKey);
         return askAgain(COSTS_OVER_LINE_16, [...keys, DEPENDENT_CARE_KEYS.expensesIncurred]);
       }
       if (line29 <= 0) return undefined;
@@ -282,8 +282,8 @@ function creditLimitBindings(): Bindings {
       if (typeof line26 === "number" && line26 > 0)
         return unsupported(TAXABLE_BENEFITS_IN_COLUMN_D);
       if (info.dependentCareBarredSplitGap === true) return unsupported(BARRED_SPLIT_GAP);
-      // 2025 Form 1040 instructions, p. 23: add the amounts with cents, round only the total.
-      return roundDollars(paid);
+      // 2025 Form 2441, line 30: "add the amounts in column (d)" as printed, just like line 3.
+      return expensesPaid(info);
     },
     "1.line.31_smaller_line_29_30": (form) => {
       const lines = filledLines(
