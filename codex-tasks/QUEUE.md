@@ -44,10 +44,10 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | --- | --- | --- | --- |
 | Closed: 15 Two forms from one company, cut for the maintainer | [jobs/15-two-forms-one-company.md](jobs/15-two-forms-one-company.md) | nothing | Closed. Pull request #19 is reviewed and fit |
 | Closed: 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | Closed. Pull request #9 is reviewed and fit |
-| 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | `Queue job: 04` |
-| 05 Withdrawals from a college savings plan (Form 1099-Q) | [jobs/05-form-1099-q.md](jobs/05-form-1099-q.md) | nothing | `Queue job: 05` |
-| 06 Form 3922, employee stock purchase plan | [jobs/06-form-3922.md](jobs/06-form-3922.md) | 04 | `Queue job: 06` |
-| 07 Form 1099-OID, bonds bought at a discount | [jobs/07-form-1099-oid.md](jobs/07-form-1099-oid.md) | 03 | `Queue job: 07` |
+| Closed: 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | Closed. Pull request #10 is reviewed and fit |
+| Closed: 05 Withdrawals from a college savings plan (Form 1099-Q) | [jobs/05-form-1099-q.md](jobs/05-form-1099-q.md) | nothing | Closed. Pull request #11 is reviewed and fit |
+| Closed: 06 Form 3922, employee stock purchase plan | [jobs/06-form-3922.md](jobs/06-form-3922.md) | 04 | Closed. Pull request #12 is reviewed and fit |
+| Closed: 07 Form 1099-OID, bonds bought at a discount | [jobs/07-form-1099-oid.md](jobs/07-form-1099-oid.md) | 03 | Closed. Pull request #13 is reviewed and fit |
 | Closed: 08 Form 1099-S, the sale of a home, land or a rental | [jobs/08-form-1099-s.md](jobs/08-form-1099-s.md) | nothing | Closed. Pull request #14 is reviewed and fit |
 | Closed: 09 California returns that stop at an adjusted sale | [jobs/09-california-adjusted-sale.md](jobs/09-california-adjusted-sale.md) | 08 | Closed. Pull request #15 is reviewed and fit |
 | Closed: 10 People who still have an old business loss | [jobs/10-old-business-loss.md](jobs/10-old-business-loss.md) | nothing | Closed. Pull request #16 is reviewed and fit |
