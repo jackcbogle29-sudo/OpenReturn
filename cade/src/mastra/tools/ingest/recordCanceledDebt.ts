@@ -2,15 +2,20 @@ import { createTool } from "@mastra/core/tools";
 import {
   canceledDebtKeyFor1099C,
   DEBT_RELIEF_KEYS,
+  getCanceledDebtFacts,
   getForm1099CFacts,
   isForm1099CFactKey,
+  readInsolvencyFact,
+  readTaxAttributesFact,
   type CanceledDebtFactValue,
   type Form1099CFactValue,
+  type InsolvencyFactValue,
   type TaxAttributesFactValue,
+  type TaxFactRow,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { inTurn } from "../../db/inTurn";
-import { listFactsByKeys, recordFacts } from "../../db/taxFacts";
+import { listFacts, recordFacts } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
 import { factRow, type FactInput, type IngestCtx } from "./ingestShared";
@@ -80,6 +85,14 @@ const answers = z
     taxAttributes: attributes
       .optional()
       .describe("Form 982 Part II. Send {} only after confirming none."),
+    confirmSharedTotals: z
+      .boolean()
+      .optional()
+      .describe("Only after the person confirms changing the totals for every debt on that date."),
+    confirmSharedAttributes: z
+      .boolean()
+      .optional()
+      .describe("Only after the person confirms changing Form 982 Part II for all debts."),
     withdrawn: z
       .boolean()
       .optional()
@@ -175,10 +188,92 @@ function factsFor(input: Answers, key: string): FactInput[] {
   return facts;
 }
 
+const show = (value: number | boolean) =>
+  typeof value === "boolean"
+    ? value
+      ? "yes"
+      : "no"
+    : "$" + value.toLocaleString("en-US", { maximumFractionDigits: 20 });
+
+function worksheetChanges(old: InsolvencyFactValue, input: Answers): string[] {
+  const changes: string[] = [];
+  const { totalAssetsValue, totalLiabilities } = input;
+  if (totalLiabilities !== undefined && totalLiabilities !== old.totalLiabilities)
+    changes.push(`amount owed from ${show(old.totalLiabilities)} to ${show(totalLiabilities)}`);
+  if (totalAssetsValue !== undefined && totalAssetsValue !== old.totalAssetsValue)
+    changes.push(
+      `value of what you owned from ${show(old.totalAssetsValue)} to ${show(totalAssetsValue)}`,
+    );
+  return changes;
+}
+
+function attributeChanges(old: TaxAttributesFactValue, proposed: TaxAttributesFactValue): string[] {
+  const changes: string[] = [];
+  for (const field of attributes.keyof().options) {
+    const none = field === "treatRealPropertyForSaleAsDepreciable" ? false : 0;
+    const saved = old[field] ?? none;
+    const next = proposed[field] ?? none;
+    if (saved === next) continue;
+    const label = field.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase());
+    changes.push(`${label} from ${show(saved)} to ${show(next)}`);
+  }
+  return changes;
+}
+
+/*
+ * Pub. 4681 (2025), Insolvency Worksheet: one balance sheet immediately before
+ * cancellation. Form 982 Part II reduces the return's attributes only once.
+ * Check both answers before writing any row, including the new debt itself.
+ */
+function sharedAnswers(input: Answers, key: string, rows: TaxFactRow[], form: Form1099CFactValue) {
+  const others = getCanceledDebtFacts(rows).filter((debt) => debt.key !== key);
+  const previous = (key: string) => rows.find((row) => row.key === key)?.value;
+  const skip = new Set<string>();
+  if (!input.title11Case && input.insolventBefore) {
+    const forms = getForm1099CFacts(rows);
+    const shared = others.filter(({ value }) => value.insolventBefore && !value.title11Case);
+    for (const { value } of shared) {
+      const date = value.date ?? forms.get(value.form1099CKey ?? "")?.box1;
+      if (!date || !form.box1)
+        return {
+          stop: "Check both cancellation dates with a CPA before using a shared insolvency worksheet.",
+        };
+      if (date !== form.box1)
+        return {
+          stop: "Debts canceled on different dates need separate insolvency worksheets. Ask a CPA to review them.",
+        };
+    }
+    const old = readInsolvencyFact(previous(DEBT_RELIEF_KEYS.insolvency));
+    if (old) {
+      const changes = worksheetChanges(old, input);
+      if (!changes.length) skip.add(DEBT_RELIEF_KEYS.insolvency);
+      else if (shared.length && !input.confirmSharedTotals)
+        return {
+          next: `For all debts canceled on ${form.box1}, should I change the ${changes.join(" and the ")}?`,
+        };
+    }
+  }
+  const old = readTaxAttributesFact(previous(DEBT_RELIEF_KEYS.taxAttributes));
+  if ((input.title11Case || input.insolventBefore) && input.taxAttributes && old) {
+    const changes = attributeChanges(old, input.taxAttributes);
+    if (!changes.length) skip.add(DEBT_RELIEF_KEYS.taxAttributes);
+    else if (
+      !input.confirmSharedAttributes &&
+      others.some(({ value }) => value.title11Case || value.insolventBefore)
+    )
+      return {
+        next: "For all debts on Form 982 Part II, should I change " + changes.join(" and ") + "?",
+      };
+  }
+  return { skip };
+}
+
 async function save(ctx: IngestCtx, input: Answers) {
   const source = input.form1099CKey;
   const key = canceledDebtKeyFor1099C(source);
-  const rows = await listFactsByKeys(ctx.scope, ctx.year, [source, key]);
+  /* Newest first. A withdrawal or correction takes the place of an older answer. */
+  const history = await listFacts(ctx.scope, { taxYear: ctx.year, category: "other", limit: null });
+  const rows = [...new Map(history.reverse().map((row) => [row.key, row])).values()];
   const form = getForm1099CFacts(rows).get(source);
   if (input.withdrawn) {
     const old = rows.find((row) => row.key === key)?.value as CanceledDebtFactValue | undefined;
@@ -191,10 +286,20 @@ async function save(ctx: IngestCtx, input: Answers) {
     throw new Error("That Form 1099-C is not on this return. Check the filing and form first.");
   const pending = review(input, form);
   if (pending) return pending;
-  await recordFacts(
-    ctx.scope,
-    factsFor(input, key).map((fact) => factRow(ctx, fact)),
+  const checked = sharedAnswers(input, key, rows, form);
+  if (!checked.skip) return checked;
+  // A repeated answer should not change the debt's place in the ledger.
+  const saved = rows.find((row) => row.key === key)?.value;
+  const facts = factsFor(input, key).filter((fact) =>
+    fact.key === key
+      ? JSON.stringify(fact.value) !== JSON.stringify(saved)
+      : !checked.skip.has(fact.key),
   );
+  if (facts.length)
+    await recordFacts(
+      ctx.scope,
+      facts.map((fact) => factRow(ctx, fact)),
+    );
   return { factKey: key };
 }
 

@@ -265,4 +265,126 @@ describe("2025 Pub. 4681, Schedule 1 line 8c and Form 982", () => {
     await filing.answer(second.factKey, plain);
     expect((await filing.read()).income).toBe(16000);
   });
+
+  const insolvent = { ...plain, insolventBefore: true, ...worksheet, taxAttributes: {} };
+
+  async function twoDebts(first: Input = insolvent, date = card.box1) {
+    const filing = await couple();
+    const firstKey = (await filing.form()).factKey;
+    await filing.answer(firstKey, first);
+    const secondKey = (await filing.form({ accountNumber: "CARD-TEST-B", box2: 4000, box1: date }))
+      .factKey;
+    return { filing, firstKey, secondKey };
+  }
+
+  it.each([
+    ["totalLiabilities", 31000, /30,000.*31,000/],
+    ["totalAssetsValue", 24000, /25,000.*24,000/],
+  ] as const)(
+    "checks a different %s before changing either debt",
+    async (field, amount, amounts) => {
+      const { filing, firstKey, secondKey } = await twoDebts();
+      const correction = { ...insolvent, [field]: amount };
+      const pending = await filing.answer(secondKey, correction);
+      expect(pending.next).toMatch(amounts);
+      expect(pending.next).toContain(card.box1);
+      expect((await filing.row(DEBT_RELIEF_KEYS.insolvency)).value).toEqual(worksheet);
+      expect(await filing.row(canceledDebtKeyFor1099C(secondKey))).toBeUndefined();
+      expect((await filing.read()).tax).toBeUndefined();
+      await filing.answer(secondKey, { ...correction, confirmSharedTotals: true });
+      expect(await filing.read()).toMatchObject({ excluded: 6000, income: 6000, tax: 16228 });
+      expect((await filing.answer(firstKey, insolvent)).next).toBeTruthy();
+      expect((await filing.read()).tax).toBe(16228);
+    },
+  );
+
+  it("uses one worksheet and one set of Part II answers when both debts agree", async () => {
+    const { filing, secondKey } = await twoDebts();
+    const before = await Promise.all(Object.values(DEBT_RELIEF_KEYS).map(filing.row));
+    await filing.answer(secondKey, { ...insolvent, taxAttributes: { netCapitalLoss: 0 } });
+    expect(await Promise.all(Object.values(DEBT_RELIEF_KEYS).map(filing.row))).toEqual(before);
+    expect(await filing.read()).toMatchObject({ excluded: 5000, income: 7000, tax: 16448 });
+    const row = await filing.row(canceledDebtKeyFor1099C(secondKey));
+    await filing.answer(secondKey, insolvent);
+    expect(await filing.row(canceledDebtKeyFor1099C(secondKey))).toEqual(row);
+  });
+
+  it("checks a Part II change separately, including replacing an amount with none", async () => {
+    const first = { ...insolvent, taxAttributes: { netCapitalLoss: 700 } };
+    const { filing, firstKey, secondKey } = await twoDebts(first);
+    const change = { ...insolvent, taxAttributes: { netCapitalLoss: 900 } };
+    expect((await filing.answer(secondKey, change)).next).toMatch(/700.*900/);
+    const both = { ...change, totalLiabilities: 31000, confirmSharedTotals: true };
+    expect((await filing.answer(secondKey, both)).next).toMatch(/700.*900/);
+    expect((await filing.row(DEBT_RELIEF_KEYS.insolvency)).value).toEqual(worksheet);
+    expect((await filing.row(DEBT_RELIEF_KEYS.taxAttributes)).value).toEqual(first.taxAttributes);
+    expect(await filing.row(canceledDebtKeyFor1099C(secondKey))).toBeUndefined();
+    await filing.answer(secondKey, { ...change, confirmSharedAttributes: true });
+    expect((await filing.row(DEBT_RELIEF_KEYS.taxAttributes)).value).toEqual(change.taxAttributes);
+    expect((await filing.answer(firstKey, { ...change, taxAttributes: {} })).next).toMatch(
+      /900.*\$0/,
+    );
+  });
+
+  it("checks shared attributes even in bankruptcy without an insolvency worksheet", async () => {
+    const bankrupt = { kind: "personal", title11Case: true, taxAttributes: {} };
+    const { filing, secondKey } = await twoDebts(bankrupt);
+    expect(
+      (await filing.answer(secondKey, { ...bankrupt, taxAttributes: { netCapitalLoss: 500 } }))
+        .next,
+    ).toMatch(/\$0.*500/);
+    expect((await filing.row(DEBT_RELIEF_KEYS.taxAttributes)).value).toEqual({});
+  });
+
+  it("stops when different dates would need two insolvency worksheets", async () => {
+    const { filing, secondKey } = await twoDebts(insolvent, "2025-09-01");
+    expect(
+      (await filing.answer(secondKey, { ...insolvent, totalLiabilities: 31000 })).stop,
+    ).toMatch(/different dates.*worksheet/i);
+    expect((await filing.row(DEBT_RELIEF_KEYS.insolvency)).value).toEqual(worksheet);
+    expect((await filing.read()).tax).toBeUndefined();
+  });
+
+  it("corrects the only worksheet and keeps a separate ordinary debt independent", async () => {
+    const filing = await couple();
+    const { factKey } = await filing.form();
+    await filing.answer(factKey, insolvent);
+    const change = { ...insolvent, totalLiabilities: 31000 };
+    expect((await filing.answer(factKey, change)).factKey).toBe(canceledDebtKeyFor1099C(factKey));
+    expect(await filing.read()).toMatchObject({ excluded: 6000, income: 2000, tax: 15348 });
+    const plainDebt = await filing.form({
+      accountNumber: "CARD-TEST-B",
+      box2: 4000,
+      box1: "2025-09-01",
+    });
+    await filing.answer(plainDebt.factKey, plain);
+    expect((await filing.answer(factKey, insolvent)).factKey).toBe(
+      canceledDebtKeyFor1099C(factKey),
+    );
+    expect(await filing.read()).toMatchObject({ excluded: 5000, income: 7000, tax: 16448 });
+  });
+
+  it("stops when two cancellation dates cannot be compared", async () => {
+    const filing = await couple();
+    const first = await filing.form({ box1: undefined });
+    await filing.answer(first.factKey, insolvent);
+    const second = await filing.form({ accountNumber: "CARD-TEST-B", box2: 4000 });
+    expect((await filing.answer(second.factKey, insolvent)).stop).toMatch(/dates/);
+  });
+
+  it("lets one debt correct its totals and carryovers after withdrawal", async () => {
+    const { filing, firstKey, secondKey } = await twoDebts();
+    await filing.answer(secondKey, insolvent);
+    await filing.save(secondKey, null);
+    await filing.answer(secondKey, { withdrawn: true });
+    const correction = {
+      ...insolvent,
+      totalLiabilities: 31000,
+      taxAttributes: { netCapitalLoss: 700 },
+    };
+    expect((await filing.answer(firstKey, correction)).factKey).toBe(
+      canceledDebtKeyFor1099C(firstKey),
+    );
+    expect(await filing.read()).toMatchObject({ excluded: 6000, income: 2000, tax: 15348 });
+  });
 });
