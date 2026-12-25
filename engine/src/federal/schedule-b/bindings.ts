@@ -65,8 +65,9 @@ function sharedRow(payers: PayerAmount[], rounding: ScheduleBRounding | undefine
 /*
  * Two payers at $100.50 and $200.50 would print $101 + $201 above a $301
  * subtotal. List those payers together with their cents instead. Join the
- * shortest run that brings the rows closer to the subtotal. At most 14 rows
- * to start, and joining all of them always gives the subtotal.
+ * shortest run that fits and brings the rows closer to the subtotal. If no
+ * such run fits, keep the names and let the rounded rows differ from the
+ * subtotal, which is still rounded only once.
  */
 function balanceRows(groups: PayerAmount[][]) {
   const dollars = (group: PayerAmount[]) =>
@@ -77,9 +78,11 @@ function balanceRows(groups: PayerAmount[][]) {
   for (let width = 2; width <= groups.length && difference !== 0; width++) {
     for (let start = 0; start + width <= groups.length; start++) {
       const run = groups.slice(start, start + width);
-      const change = dollars(run.flat()) - listed(run);
+      const joined = run.flat();
+      const change = dollars(joined) - listed(run);
       if (change * difference <= 0) continue;
-      groups.splice(start, width, run.flat());
+      if (typeof sharedRow(joined, "round_total").payerName !== "string") continue;
+      groups.splice(start, width, joined);
       difference -= change;
       width = 1;
       break;

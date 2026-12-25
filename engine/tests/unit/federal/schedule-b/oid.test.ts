@@ -124,6 +124,54 @@ describe("Schedule B line 1", () => {
   });
 });
 
+describe("interest payer names when the rounded rows differ by a dollar", () => {
+  const bank = "North June by Silverfall Bank NA";
+  const broker = "Alloyfin Securities LLC";
+  const named = (key: string, payerName: string, box1: number) => income(key, { payerName, box1 });
+  const note = makeOidFactKey("moonmint", "cd");
+  const threePayers = (issuer: string) =>
+    run(
+      named(note, issuer, 1768.94),
+      named(makeInterestFactKey("bank"), bank, 344.58),
+      named(makeInterestFactKey("broker"), broker, 174.97),
+      asPrinted(true),
+    );
+
+  // The three names and amounts would take 102 or 100 characters. No pair fixes the rounding.
+  it.each(["Moonmint CDs, LLC", "Moonmint Agency"])("keeps all names including %s", (issuer) => {
+    const { rows, value } = threePayers(issuer);
+    expect(rows).toEqual([
+      [bank, 345],
+      [broker, 175],
+      [issuer, 1769],
+    ]);
+    // $344.58 + $174.97 + $1,768.94 = $2,288.49 even though the separate rows print $2,289.
+    expect(value("schedule-b", LINE_2)).toBe(2288);
+    expect(value("schedule-b", LINE_4)).toBe(2288);
+    expect(value("form-1040", "line.2b")).toBe(2288);
+  });
+
+  it("still balances the rows when the whole entry fits in exactly 99 characters", () => {
+    const { rows } = threePayers("Moonmint Trust");
+    expect(rows).toEqual([[`${bank} $344.58; ${broker} $174.97; Moonmint Trust $1,768.94`, 2288]]);
+  });
+
+  it("passes over a pair too long to print and joins a later pair that fits", () => {
+    const longName = "Thistlemoon Savings and Investment Services of Silverbay Ltd";
+    const { rows, value } = run(
+      named(makeInterestFactKey("long"), longName, 344.5),
+      named(makeInterestFactKey("bank"), bank, 174.5),
+      named(note, "Moonmint CDs, LLC", 1768.5),
+      asPrinted(true),
+    );
+    expect(rows).toEqual([
+      [longName, 345],
+      [`${bank} $174.50; Moonmint CDs, LLC $1,768.50`, 1943],
+    ]);
+    expect(value("form-1040", "line.2b")).toBe(2288);
+  });
+});
+
 describe("more payers than line 1 has rows (general-instructions::b01, b02)", () => {
   const banks = (count: number) =>
     Array.from({ length: count }, (_, index) => form1099Int(`${index + 1}`, { box1: 200.4 }));
