@@ -31,3 +31,40 @@ Recommended test-first repair if Claude agrees: a single shared runtime boolean 
 - All test environment changes were local only; test processes closed. Separate doc handoff branch contains this file only, no product modifications.
 
 **Decision requested:** elevate the inherited Windows path-resolution issue through Claude; prioritize confirming/fixing our packaged local-read flag in the existing READER branch if reproduced. Claude owns the final disposition and can place any new work/review note in the queue.
+
+## Follow-up: causal mechanism reproduced in an independent Vite production build
+
+Confirmed at 14:39 UTC on a clean scratch fixture, Node 24.24.0 + exact Vite 6.4.6, conventional browser application (not library mode), `target: "es2022"`, `modulePreload: false`, `minify: false`. No repository code or dependencies from the working branch were changed.
+
+Minimal reproduction, with the same writer and reader split into separate modules:
+
+```js
+// write.js
+export function followReadHere(isOn) {
+  process.env.REDACT_IDS = isOn ? "1" : "";
+}
+// read.js
+export function redactIds() {
+  const setting = process.env.REDACT_IDS?.trim().toLowerCase();
+  return setting === "1" || setting === "true" || setting === "on";
+}
+// main.js
+import { followReadHere } from "./write.js";
+import { redactIds } from "./read.js";
+const before = redactIds();
+followReadHere(true);
+const on = redactIds();
+followReadHere(false);
+const off = redactIds();
+console.log(JSON.stringify({ before, on, off }));
+if (before !== false || on !== true || off !== false)
+  throw new Error("Runtime toggle lost");
+```
+
+Use a plain `index.html` loading `/main.js` as a module, a package.json declaring type module and Vite 6.4.6, and run `env -u REDACT_IDS node main.js`, then `vite build` and `env -u REDACT_IDS node dist/assets/*.js`.
+
+- Unbundled: `{"before":false,"on":true,"off":false}` (passes).
+- Production artifact: `{"before":false,"on":false,"off":false}` (fails). Inspecting emitted JS confirms the reader gets a generated empty environment object, and the writer calls are optimized away entirely.
+- Repair prototype: define a shared optional runtime override and setter in the reader module; writer calls the setter; the reader returns the override if defined or keeps the Node environment fallback. Rebuild the same fixture. Production artifact prints `{"before":false,"on":true,"off":false}` (passes).
+
+This independently reproduces the exact environment-bridging mechanism with the app's pinned Vite version, rather than assuming it from the Vite source. It strongly supports attribution of the packaged gate failure to our reader integration. **It is not** a successful native app retest, nor proof of all paths, and the real branch still needs its production-bundle regression and native rerun after the proposed repair.
