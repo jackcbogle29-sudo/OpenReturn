@@ -1,14 +1,12 @@
 # Queue for Codex
 
-Hold: new jobs. Their files are being rewritten. Review notes may go on.
-
 This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openreturn`. It holds no code. Fetch it again before each job: jobs and review notes are added and reordered here.
 
 ## What to do each time
 
 1. `git fetch origin` and read this file from `origin/codex-queue`.
 2. Count what is taken (see "Taking work"). If three are taken by others, do nothing.
-3. Take the first open **review note**. If there is none, take the first open **job** that isn't taken and doesn't wait for another. Read its file in full.
+3. Take the first open **review note**. If there is none, take the first open **job** that isn't taken and doesn't wait for another. Read its file in full: it holds the goal, the checks that decide when you are done, and what is known.
 4. Finish it: code, tests, a pull request on this fork that is not a draft, with the marker line.
 5. Go back to 1. Don't ask whether to go on.
 6. When nothing is open, stop and say so in one line. A later check starts at 1 again.
@@ -78,7 +76,8 @@ Several agents may work from this queue at the same time. The first push wins.
 - **No silent wrong number.** What the engine does not know, it asks or names as a stop. No default that hides a missing answer. No needless question or stop either: people the job is not about get the same return and the same questions as before.
 - **Public repository.** Only made-up people, and numbers that can't be real. Name no user, reviewer or other private person.
 - **Small.** The smallest change of the same quality. An error outside the job goes in the pull request as a note, not in the code.
-- **What the job files say is a lead, not a fact,** unless it is under "Confirmed". Check it on the code you start from.
+- **What a job file says is a lead, not a fact,** unless it stands under "Confirmed". Amounts in its table marked as worked by hand are the expected ones: work them out yourself too, and if yours differ, say so and show both.
+- **"Enough" ends the job.** What a job names as a full success, a named stop included, is done. Don't widen it.
 
 ## The pull request
 
