@@ -379,30 +379,35 @@ describe("a yes", () => {
     expect(evaluate(interest("community")).line("2b")).toContain("a CPA has to finish this return");
   });
 
-  it("leaves itemized deductions to a CPA, not the standard deduction", () => {
-    const itemized = {
-      ...onlyPay,
-      ...payOnly,
-      "state_local_tax.real_estate": 18000,
-      "decisions.scope.must_file_schedule_a": true,
-      "decisions.itemize_vs_standard": "itemized",
-    };
-    const noOthers = Object.fromEntries(evaluate(itemized).pending.map((key) => [key, 0]));
-    const reason = evaluate({ ...noOthers, ...itemized }).line("12e");
-    expect(reason).toContain("no item of Form 8958 line 12 (other items) says whose the $18,000");
-    // A generic line 12 item might be a payment or income, even for the same amount.
-    const unrelated = {
-      [makeCommunityPropertyItemFactKey("unrelated")]: {
-        line: "other",
-        description: "Unemployment",
-        amount: 18000,
-        basis: "separate",
-        owner: "taxpayer",
-      },
-    };
-    expect(evaluate({ ...noOthers, ...itemized, ...unrelated }).line("12e")).toContain("Form 8958");
-    expect(evaluate({ ...onlyPay, ...payOnly }).line("12e")).toBe(15750);
-  });
+  it.each([18000, 18000.4])(
+    "leaves itemized deductions stated as %s to a CPA, not the standard deduction",
+    (amount) => {
+      const itemized = {
+        ...onlyPay,
+        ...payOnly,
+        "state_local_tax.real_estate": 18000.4,
+        "decisions.scope.must_file_schedule_a": true,
+        "decisions.itemize_vs_standard": "itemized",
+      };
+      const noOthers = Object.fromEntries(evaluate(itemized).pending.map((key) => [key, 0]));
+      const reason = evaluate({ ...noOthers, ...itemized }).line("12e");
+      expect(reason).toContain("no item of Form 8958 line 12 (other items) says whose the $18,000");
+      // A generic line 12 item might be a payment or income, even for the same amount.
+      const unrelated = {
+        [makeCommunityPropertyItemFactKey("unrelated")]: {
+          line: "other",
+          description: "Unemployment",
+          amount,
+          basis: "separate",
+          owner: "taxpayer",
+        },
+      };
+      expect(evaluate({ ...noOthers, ...itemized, ...unrelated }).line("12e")).toContain(
+        "Form 8958",
+      );
+      expect(evaluate({ ...onlyPay, ...payOnly }).line("12e")).toBe(15750);
+    },
+  );
 
   it("leaves the California tax withheld from shared pay to a CPA, not the filer's own", () => {
     const california = {

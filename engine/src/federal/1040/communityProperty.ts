@@ -32,14 +32,27 @@ import type { FormAccessor } from "../../defineForm.js";
 import { formatDollars, numberOrBlank, roundDollars, roundToPlaces, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { Form8958FilingInfo } from "../8958/filingInfo.js";
-import type { Form8958Shares, GroupShare, ShareGroup } from "../8958/shares.js";
+import { businessCents, rentalCents } from "../8958/scheduleOne.js";
+import {
+  matchesOwnItems,
+  type Form8958Shares,
+  type GroupShare,
+  type ShareGroup,
+} from "../8958/shares.js";
 import type { Schedule1FilingInfo } from "../schedule-1/filingInfo.js";
 import type { ScheduleBFilingInfo } from "../schedule-b/filingInfo.js";
+import type { ScheduleCFilingInfo } from "../schedule-c/filingInfo.js";
 import type { ScheduleDFilingInfo } from "../schedule-d/filingInfo.js";
+import type { ScheduleEFilingInfo } from "../schedule-e/filingInfo.js";
 import type { Form1040FilingInfo } from "./filingInfo.js";
 
 type Info = Form1040FilingInfo &
-  Pick<Schedule1FilingInfo, "stateRefundTaxable"> &
+  Pick<
+    Schedule1FilingInfo,
+    "stateRefundTaxable" | "stateRefundWaits" | "stateRefundGap" | "hasBusiness"
+  > &
+  Pick<ScheduleCFilingInfo, "businesses"> &
+  Pick<ScheduleEFilingInfo, "partIInUse" | "passThroughEntities" | "farmRentalInUse"> &
   Pick<ScheduleBFilingInfo, "dividendPayers"> &
   Pick<ScheduleDFilingInfo, "capitalGainDistributions" | "form8949BoxTotals" | "qofColumnG"> &
   Pick<Form8958FilingInfo, "form8958Shares" | "splitsCommunityIncome">;
@@ -147,12 +160,74 @@ function checked(fieldId: string, info: Info): Override {
   return undefined;
 }
 
+/*
+ * A zero or blank taxable line alone cannot tell us whether the underlying
+ * records are missing. A nontaxable refund and a suspended rental loss have
+ * records. A carryover alone is no record of a current sale.
+ */
+function hasSource(group: ShareGroup, info: Info): boolean {
+  switch (group) {
+    case "interest":
+      return info.taxableInterestTotal !== undefined || !!info.interestPayers?.length;
+    case "dividends":
+      return !!info.dividendPayers?.length;
+    case "pension":
+      return info.pensionDistributions !== undefined;
+    case "socialSecurity":
+      return info.socialSecurityBenefits !== undefined;
+    case "capitalGain":
+      return (
+        !!info.capitalGainDistributions || Object.keys(info.form8949BoxTotals ?? {}).length > 0
+      );
+    case "stateRefund":
+      return (
+        info.stateRefundTaxable !== undefined || !!info.stateRefundWaits || !!info.stateRefundGap
+      );
+    case "business":
+      return info.hasBusiness === true;
+    case "rents":
+      return !!(
+        info.partIInUse ||
+        info.passThroughEntities?.length ||
+        info.farmRentalInUse ||
+        info.remicResidualInterests?.length
+      );
+    case "otherWithholding":
+      return info.form1099FederalWithholding !== undefined;
+    default:
+      return true;
+  }
+}
+
 /* checked() has already handled an unknown owner, a split, a gap or a wait. */
-function unmatched(group: ShareGroup, amount: number, shares: Form8958Shares): Override {
-  if (amount === 0) return undefined;
+function unmatched(
+  group: ShareGroup,
+  amount: number | undefined,
+  shares: Form8958Shares,
+  info: Info,
+): Override {
   const share = shares[group];
-  if (share?.kind === "amounts" && roundToPlaces(amount, 2) === share.ownItems) return undefined;
   const label = CHECKED.find(([each]) => each === group)![1];
+  if (amount === undefined || roundToPlaces(amount, 2) === 0) {
+    if (share?.kind !== "amounts" || !share.ownAmounts?.some((value) => value !== 0))
+      return undefined;
+    // A suspended loss can explain a negative item on an empty Schedule E line, not positive income.
+    const unexplainedIncome =
+      group === "rents" && amount !== undefined && (share.ownItems ?? 0) > 0;
+    if (hasSource(group, info) && !unexplainedIncome) return undefined;
+    return {
+      value: unsupported(
+        `Form 8958 ${label} lists an amount for the filer, but the matching source record is missing. Add it to the return.`,
+      ),
+    };
+  }
+  const payers =
+    group === "interest"
+      ? info.interestPayers
+      : group === "dividends"
+        ? info.dividendPayers
+        : undefined;
+  if (matchesOwnItems(share, amount, payers)) return undefined;
   return {
     value: unsupported(
       share === undefined
@@ -172,10 +247,12 @@ function scheduleOneGap(form: Lines, info: Info, amount: number, shares: Form895
     return { value: unsupported(notStated("lines 4, 5 and 8 (Schedule 1 income)", amount)) };
   }
   const refund = info.stateRefundTaxable ?? sum(form["schedule-1.0.line.1"]);
+  const business = sum(form["schedule-1.0.line.3"]);
+  const rents = sum(form["schedule-1.0.line.5"]);
   const gap =
-    unmatched("stateRefund", refund, shares) ??
-    unmatched("business", sum(form["schedule-1.0.line.3"]), shares) ??
-    unmatched("rents", sum(form["schedule-1.0.line.5"]), shares);
+    unmatched("stateRefund", refund, shares, info) ??
+    unmatched("business", business + businessCents(info.businesses), shares, info) ??
+    unmatched("rents", rents + rentalCents(info.rentalProperties), shares, info);
   if (gap) return gap;
   const others = [
     form["schedule-1.0.line.2a"],
@@ -203,7 +280,12 @@ function scheduleOneGap(form: Lines, info: Info, amount: number, shares: Form895
 function capitalGainTotal(form: Lines, info: Info, amount: number): number {
   const net = numberOrBlank(form["schedule-d.1.line.16_combined_gain_loss"]);
   const distributions = info.capitalGainDistributions ?? 0;
-  const total = (net ?? amount) - roundDollars(distributions) + distributions;
+  // Schedule D lines 6 and 14 reduce line 16 but are prior-year losses, not current sales.
+  const carryovers = sum(
+    form["schedule-d.0.line.6_short_term_loss_carryover"],
+    form["schedule-d.0.line.14_long_term_loss_carryover"],
+  );
+  const total = (net ?? amount) + carryovers - roundDollars(distributions) + distributions;
   const boxes = Object.values(info.form8949BoxTotals ?? {});
   if (net === undefined || boxes.length === 0) return total;
   const sales = sum(...boxes.map((box) => box.proceeds - box.cost + box.adjustment));
@@ -248,7 +330,7 @@ function unstated(fieldId: string, form: Lines, info: Info, documents: () => unk
   // The line 6b worksheet reads the raw benefits. Carry a gap on 6a through to tax, too.
   if (
     fieldId === "line.6b" &&
-    info.socialSecurityBenefits !== undefined &&
+    (info.socialSecurityBenefits !== undefined || shares.socialSecurity !== undefined) &&
     form["line.6a"] === undefined
   ) {
     return { value: undefined };
@@ -257,17 +339,27 @@ function unstated(fieldId: string, form: Lines, info: Info, documents: () => unk
   if (group === undefined) return undefined;
   if (fieldId === "line.12e" && info.useItemizedDeductions !== true) return undefined;
   const amount = documents();
-  if (typeof amount !== "number") return { value: amount };
-  if (group === "scheduleOneIncome")
+  if (amount !== undefined && typeof amount !== "number") return { value: amount };
+  if (group === "scheduleOneIncome") {
+    if (amount === undefined) {
+      // A schedule that waits can still be missing a different source entirely.
+      return (
+        unmatched("stateRefund", undefined, shares, info) ??
+        unmatched("business", undefined, shares, info) ??
+        unmatched("rents", undefined, shares, info) ?? { value: undefined }
+      );
+    }
     return scheduleOneGap(form, info, amount, shares) ?? { value: amount };
-  if (group === "otherItems" && amount !== 0 && shares.otherItems) {
+  }
+  if (group === "otherItems" && amount && shares.otherItems) {
     return {
       value: unsupported(
         "Form 8958 line 12 does not identify which items are Schedule A deductions. A CPA has to check the filer's share.",
       ),
     };
   }
-  return unmatched(group, documentTotal(group, form, info, amount), shares) ?? { value: amount };
+  const total = amount === undefined ? undefined : documentTotal(group, form, info, amount);
+  return unmatched(group, total, shares, info) ?? { value: amount };
 }
 
 /* The documents' amount, less the filer's own items, plus column B. */
