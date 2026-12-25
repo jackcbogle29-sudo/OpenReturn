@@ -14,6 +14,7 @@ import type { Form8949FilingInfo } from "./filingInfo.js";
 export function resolve8949Info(inputs: ResolverInputs): Form8949FilingInfo {
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_8949",
+    factsOverrideNo: true,
     fallbacks: reportableSalesFallbacks(inputs),
   });
   return {

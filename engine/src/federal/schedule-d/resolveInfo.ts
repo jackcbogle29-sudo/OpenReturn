@@ -45,6 +45,7 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
   const k1Keys = [...new Set(SCHEDULE_D_ROUTES.flatMap((route) => k1KeysWithRoute(inputs, route)))];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_d",
+    factsOverrideNo: true,
     fallbacks: [
       ...reportableSalesFallbacks(inputs),
       {

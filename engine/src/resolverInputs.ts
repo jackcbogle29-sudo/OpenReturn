@@ -147,14 +147,23 @@ export function filesByItsLinesFallback(inputs: ResolverInputs, formId: string):
   };
 }
 
-// An explicit boolean decision wins, even false, so a scenario can opt out of a form.
+/*
+ * A recorded no normally opts out. A form can let a fact that requires it
+ * override that no. Another decision alone never overrides it.
+ */
 export function resolveMustFile(
   decisions: Map<string, unknown>,
-  opts: { explicitKey: string; fallbacks?: MustFileFallback[] },
+  opts: { explicitKey: string; fallbacks?: MustFileFallback[]; factsOverrideNo?: boolean },
 ): MustFileResolution {
   const decisionKey = opts.explicitKey;
   const explicit = decisions.get(opts.explicitKey);
-  if (typeof explicit === "boolean") {
+  const fallbacks = opts.fallbacks ?? [];
+  const trigger = fallbacks.find(
+    (fb) =>
+      fb.value === true &&
+      (explicit !== false || (opts.factsOverrideNo && fb.triggeredByFactKeys?.length)),
+  );
+  if (explicit === true || (explicit === false && !trigger)) {
     return {
       decisionKey,
       value: explicit,
@@ -166,20 +175,17 @@ export function resolveMustFile(
       },
     };
   }
-  const fallbacks = opts.fallbacks ?? [];
-  for (const fb of fallbacks) {
-    if (fb.value === true) {
-      return {
-        decisionKey,
-        value: true,
-        derivation: {
-          decidedBy: "engine",
-          rule: fb.rule,
-          triggeredByFactKeys: fb.triggeredByFactKeys ?? [],
-          triggeredByDecisionKeys: fb.triggeredByDecisionKeys ?? [],
-        },
-      };
-    }
+  if (trigger) {
+    return {
+      decisionKey,
+      value: true,
+      derivation: {
+        decidedBy: "engine",
+        rule: trigger.rule,
+        triggeredByFactKeys: trigger.triggeredByFactKeys ?? [],
+        triggeredByDecisionKeys: trigger.triggeredByDecisionKeys ?? [],
+      },
+    };
   }
   if (fallbacks.length > 0) {
     return {

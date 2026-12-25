@@ -23,6 +23,7 @@ type OneToolArgs = {
   prompt: string;
   attachment: LlmAttachment;
   tool: ToolJsonSchema;
+  requireComplete?: boolean;
 };
 
 function askOnce(args: OneToolArgs, forced: boolean, prompt: string): Promise<LlmTurnResult> {
@@ -52,8 +53,18 @@ async function askForcedIfAllowed(args: OneToolArgs): Promise<LlmTurnResult> {
 }
 
 export async function callOneTool(args: OneToolArgs): Promise<Record<string, unknown>> {
-  const toolCallOf = (result: LlmTurnResult) =>
-    result.toolCalls.find((candidate) => candidate.name === args.tool.name);
+  const toolCallOf = (result: LlmTurnResult) => {
+    const call = result.toolCalls.find((candidate) => candidate.name === args.tool.name);
+    // Even valid JSON can be only part of a statement.
+    if (
+      args.requireComplete &&
+      call &&
+      (result.stopReason === "max_tokens" || result.toolCalls.length > 1)
+    ) {
+      throw new Error("The model cut off the reading or sent more than one part.");
+    }
+    return call;
+  };
 
   const first = await askForcedIfAllowed(args);
   const firstCall = toolCallOf(first);
