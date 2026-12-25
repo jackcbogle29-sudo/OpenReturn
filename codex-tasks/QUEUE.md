@@ -17,6 +17,8 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
+| [reviews/pr-15-round-1.md](reviews/pr-15-round-1.md) | #15, California stock basis (job 09) | as job 09 | `Review answered: pr-15 round 1` |
+| [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | as job 11, and `desktop/src/core/askStructured.ts` | `Review answered: pr-17 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
@@ -45,8 +47,9 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 12 Spare: a second Form 1098, after a refinance | [jobs/12-second-form-1098.md](jobs/12-second-form-1098.md) | nothing | `Queue job: 12` |
 | 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | `Queue job: 13` |
 | 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | `Queue job: 14` |
+| Last: 16 A mover's California amount that a later document makes wrong | [jobs/16-mover-california-amount.md](jobs/16-mover-california-amount.md) | 08 | `Queue job: 16` |
 
-A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The spares come only after 15 and 03 to 11 are done or taken.
+A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The spares come only after 15 and 03 to 11 are done or taken. 16 comes only after the spares.
 
 ## When something is open or done
 
@@ -73,7 +76,7 @@ Several agents may work from this queue at the same time. The first push wins.
 
 - **Only this fork.** Never open, comment on or push to anything in `captaincole/OpenReturn`. Fetching its `main` is fine.
 - **Never write to** `codex-queue`, `main`, or a branch that a job names as a source. A review note's own pull request branch is yours to push to.
-- **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes.
+- **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes. A review note may name one more base branch: push that one too, and only under the name the note gives.
 - **The document base.** Some jobs start from it. It is `docs-pr-base` with the maintainer's current `main` merged in. It holds the way that forms are matched and corrected (`recordDocument.ts`), which goes to the maintainer before these jobs do.
 - **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) are being written in other chats. Don't touch their branches, and don't change a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
 - **`AGENTS.md`** holds the house rules. Follow it and don't change it. A choice in a `DECISIONS.md` stays: if the official text says it is wrong, say so in the pull request.
