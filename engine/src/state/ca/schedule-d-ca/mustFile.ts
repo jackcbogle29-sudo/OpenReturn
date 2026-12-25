@@ -89,19 +89,44 @@ function realEstateAmounts(
 const CALIFORNIA_CODES = /^[BCMTW]+$/;
 
 /*
- * Another code's amount, and a column (g) that is a gap, stay an adjustment. So
- * does a wash sale with a stated California basis: its loss is not the federal one.
+ * DECISION (2026-12-25, by the author, schedule-d-ca-2): line 1(c) is the
+ * "cost or adjusted basis of the asset for California purposes"
+ * (ca-540-sched-d-inst-2025::sec::line-1::b02). It has to absorb (g).
+ * Subtract the two printed amounts (irs-8949-inst-2025::sec::rounding-off-to-whole-dollars::b01).
+ * W changes the row, not the cost of the shares sold (IRC 1091(d)).
  */
-function correctedBasis({ trade, basis, adjustment }: BoxedTrade, statesCaliforniaBasis: boolean) {
-  const { code = "", amount = 0, amountGap } = adjustment ?? {};
-  const adjusted = (trade.adjustmentAmount ?? 0) !== 0 || amountGap !== undefined;
-  const follows =
-    CALIFORNIA_CODES.test(code) &&
-    amountGap === undefined &&
-    !(statesCaliforniaBasis && code.includes("W"));
-  return follows && basis !== undefined
-    ? { basis: sum(basis, -amount), adjusted: false }
-    : { basis, adjusted };
+function correctedBasis(
+  { trade, basis, adjustment }: BoxedTrade,
+  californiaBasis: number | undefined,
+) {
+  const { code = "", amount = 0, amountGap, codeGap } = adjustment ?? {};
+  const wash = code.includes("W");
+  // Even a federal zero cannot tell us the loss on the matched shares at a different cost.
+  const differentLoss = wash && californiaBasis !== undefined && californiaBasis !== basis;
+  if (CALIFORNIA_CODES.test(code) && !amountGap && !differentLoss && basis !== undefined) {
+    const printed = roundDollars(basis) - roundDollars(amount);
+    return {
+      federalBasis: wash ? basis : printed,
+      californiaBasis: wash ? californiaBasis : roundDollars(californiaBasis),
+      basis: wash ? printed : (californiaBasis ?? printed),
+      adjusted: false,
+    };
+  }
+  const adjusted = differentLoss || (trade.adjustmentAmount ?? 0) !== 0 || amountGap !== undefined;
+  const saleGap = differentLoss
+    ? `Form 8949 code ${code}: a different California basis needs the California loss on the matched shares.`
+    : (codeGap ??
+      amountGap ??
+      (adjusted && code
+        ? `California Schedule D cannot apply Form 8949 code ${code}.`
+        : undefined));
+  return {
+    federalBasis: basis,
+    californiaBasis,
+    basis: californiaBasis ?? basis,
+    adjusted,
+    saleGap,
+  };
 }
 
 /*
@@ -115,18 +140,20 @@ export function salesWithBases(inputs: ResolverInputs): SaleWithBases[] {
   return inputs.trades.boxed.map((boxed, index) => {
     const factKey = inputs.trades.factKeys[index];
     const californiaBasisKey = californiaBasisKeyOf(factKey);
-    const californiaBasis = num(inputs, californiaBasisKey);
-    const federal = correctedBasis(boxed, californiaBasis !== undefined);
+    const { federalBasis, californiaBasis, basis, adjusted, saleGap } = correctedBasis(
+      boxed,
+      num(inputs, californiaBasisKey),
+    );
     return {
       californiaBasisKey,
-      federalBasis: federal.basis,
+      federalBasis,
       californiaBasis,
       sale: {
         description: describeSale(boxed.trade),
         salesPrice: boxed.trade.proceeds,
-        basis: californiaBasis ?? federal.basis,
-        adjusted: federal.adjusted,
-        ...(isRealEstateSaleRow(factKey) && realEstateAmounts(boxed, californiaBasis)),
+        basis,
+        adjusted,
+        ...(isRealEstateSaleRow(factKey) ? realEstateAmounts(boxed, californiaBasis) : { saleGap }),
         // A foreign-currency sale with no rate has no dollar amounts (partitionTrades.ts).
         rateGap: boxed.rateGap,
         waitsForRate: boxed.waitsForRate,

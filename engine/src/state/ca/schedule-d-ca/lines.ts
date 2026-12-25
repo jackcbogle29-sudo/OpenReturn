@@ -18,7 +18,7 @@ export const LOSS_LIMIT_SEPARATE = 1500;
 export const LINE_1_ROWS = 22;
 
 export const ADJUSTED_SALE_GAP =
-  "A sale has a federal Form 8949 column (g) adjustment; the engine models the adjustment on neither return, so it cannot carry it into column (c).";
+  "California Schedule D cannot apply this sale’s federal Form 8949 column (g) adjustment.";
 
 export const MORE_ROWS_GAP =
   "The return has more than 22 capital asset sales; line 1 has 22 rows and the instructions name no attached statement, so the engine prints no row.";
@@ -29,14 +29,14 @@ export interface CaliforniaSale {
   salesPrice: number | undefined;
   /* Column (c): the California basis; undefined while the federal basis waits. */
   basis: number | undefined;
-  /* The sale has a federal Form 8949 column (g) adjustment. */
+  /* A federal Form 8949 adjustment remains outside the California row. */
   adjusted: boolean;
   /*
    * A real estate sale with that adjustment: its federal column (h), which is
    * California's gain or loss too (mustFile.ts, decision schedule-d-ca-1).
    */
   federalGainOrLoss?: number;
-  /* Why a real estate sale's gain is not figured (schedule-d/homeExclusion.ts). */
+  /* Why the gain or loss on this sale cannot be figured. */
   saleGap?: string;
   /* A foreign-currency sale with no dollar amounts: why the rate cannot be found (incomeInDollars.ts). */
   rateGap?: string;

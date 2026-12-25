@@ -18,8 +18,8 @@ The golden suite ran 364 scenarios. A jurisdiction's code is its forms and the c
 | Jurisdiction | Forms | Fields supported | Branches | Lines |
 | --- | --- | --- | --- | --- |
 | Federal 2025 | 197 | 23,399 of 23,399 (100%) | 77.8% (51,600 of 66,287) | 94.6% (201,559 of 213,170) |
-| California 2025 | 62 | 5,774 of 5,774 (100%) | 77.5% (17,576 of 22,666) | 96.3% (69,044 of 71,676) |
-| All | 259 | 29,173 of 29,173 (100%) | 77.8% (69,184 of 88,963) | 95.0% (270,616 of 284,859) |
+| California 2025 | 62 | 5,774 of 5,774 (100%) | 77.6% (17,587 of 22,678) | 96.3% (69,070 of 71,703) |
+| All | 259 | 29,173 of 29,173 (100%) | 77.8% (69,195 of 88,975) | 95.0% (270,642 of 284,886) |
 
 ## By form
 
@@ -222,7 +222,7 @@ The golden suite ran 364 scenarios. A jurisdiction's code is its forms and the c
 | Schedule J (Form 1118) | Federal 2025 | 3 | 195 of 195 (100%) | 81.5% | 98.9% |
 | Schedule K (Form 1118) | Federal 2025 | 2 | 161 of 161 (100%) | 78.7% | 97.2% |
 | Schedule L (Form 1118) | Federal 2025 | 1 | 317 of 317 (100%) | 79.1% | 95.6% |
-| Schedule D (540) | California 2025 | 6 | 125 of 125 (100%) | 77.5% | 94.4% |
+| Schedule D (540) | California 2025 | 6 | 125 of 125 (100%) | 78.1% | 94.5% |
 | FTB 3885A | California 2025 | 3 | 65 of 65 (100%) | 77.7% | 98.2% |
 | Schedule CA (540) | California 2025 | 103 | 253 of 253 (100%) | 81.5% | 98.0% |
 | FTB 3526 | California 2025 | 2 | 17 of 17 (100%) | 77.7% | 97.1% |

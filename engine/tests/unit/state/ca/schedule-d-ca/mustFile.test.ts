@@ -169,11 +169,9 @@ describe("Schedule D (540) when it files", () => {
       const sale = adjusted({ adjustmentCode, adjustmentAmount: -20 });
       const line = evaluate([...base.facts, sale]);
       expect(line("schedule-d-ca", "schedule-d-ca.3.line.3")).toBe(800);
-      expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
-        `unsupported: ${ADJUSTED_SALE_GAP}`,
-      );
-      expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toBe(
-        `unsupported: ${ADJUSTED_SALE_GAP}`,
+      expect(line("schedule-d-ca", "schedule-d-ca.3.line.8")).toContain(`code ${adjustmentCode}`);
+      expect(line("schedule-ca", "schedule-ca.0.line.7a_subtractions")).toContain(
+        `code ${adjustmentCode}`,
       );
     }
   });
@@ -193,7 +191,7 @@ describe("Schedule D (540) when it files", () => {
     const washSale = adjusted({ adjustmentCode: "W", adjustmentAmount: 100 });
     expect(
       evaluate([...base.facts, washSale, own])("schedule-d-ca", "schedule-d-ca.3.line.8"),
-    ).toBe(`unsupported: ${ADJUSTED_SALE_GAP}`);
+    ).toContain("code W");
   });
 
   it("takes the correct basis of a sale with code B alone (Form 8949 column (g))", () => {
@@ -214,9 +212,7 @@ describe("Schedule D (540) when it files", () => {
 
     const twoCodes = tradeFact({ ...sale, adjustmentCode: "E", adjustmentAmount: -20 });
     const gap = evaluate([...base.facts, twoCodes, correctBasis]);
-    expect(gap("schedule-d-ca", "schedule-d-ca.3.line.8")).toBe(
-      `unsupported: ${ADJUSTED_SALE_GAP}`,
-    );
+    expect(gap("schedule-d-ca", "schedule-d-ca.3.line.8")).toContain("code BE");
   });
 
   /* Decision schedule-d-ca-1: the federal column (h), with columns (b) and (c) blank. */
