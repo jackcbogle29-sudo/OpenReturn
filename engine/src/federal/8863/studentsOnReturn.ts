@@ -41,6 +41,12 @@ function numbersOnReturn(inputs: ResolverInputs, joint: boolean): SSN[] {
   return [...new Set(numbers.map(ssnOf).filter((number) => number !== undefined))];
 }
 
+/* A blank, all zeros or fewer than four digits cannot identify a student. */
+function studentDigits(stated: unknown): string | undefined {
+  const digits = String(stated ?? "").replace(/\D/g, "");
+  return digits.length >= PRINTED_DIGITS && /[1-9]/.test(digits) ? digits : undefined;
+}
+
 /*
  * The one number on the return that is the student's: line 21 is the number "as
  * shown on page 1 of your tax return" (line-21::b01). A whole number must be the
@@ -48,15 +54,16 @@ function numbersOnReturn(inputs: ResolverInputs, joint: boolean): SSN[] {
  * parent and a child can share one.
  */
 function numberOnReturn(numbers: ReadonlyArray<SSN>, stated: unknown): SSN | undefined {
-  const digits = String(stated ?? "").replace(/\D/g, "");
-  if (digits.length < PRINTED_DIGITS) return undefined;
+  const digits = studentDigits(stated);
+  if (digits === undefined) return undefined;
   const found = numbers.filter((number) => number.endsWith(digits));
   return found.length === 1 ? found[0] : undefined;
 }
 
 /*
- * A corrected student answer must agree with the number the linked school printed.
- * A school that printed no digits gives us nothing to compare.
+ * A mismatch asks whose statement it is. Line 21 takes the number on the
+ * return (irs-8863-inst-2025::sec::line-21::b01), so the filer can confirm
+ * the link without changing the statement. Ask again if either number changes.
  */
 function conflictsWithStatement(
   inputs: ResolverInputs,
@@ -64,9 +71,12 @@ function conflictsWithStatement(
   ssn: SSN,
 ): boolean {
   return fact.value.institutions.some(({ form1098TKey }) => {
+    if (!form1098TKey) return false;
     const printed = readForm1098TFact(inputs.factByKey, form1098TKey)?.studentTin;
-    const digits = String(printed ?? "").replace(/\D/g, "");
-    return digits.length >= PRINTED_DIGITS && !ssn.endsWith(digits);
+    const digits = studentDigits(printed);
+    if (digits === undefined || ssn.endsWith(digits)) return false;
+    const confirmed = fact.value.confirmedTinMismatches?.[form1098TKey];
+    return studentDigits(confirmed?.studentTin) !== digits || ssnOf(confirmed?.studentSsn) !== ssn;
   });
 }
 
@@ -88,8 +98,15 @@ export function studentsOnReturn(
   const unplaced = new Set<string>();
   for (const fact of facts) {
     const ssn = numberOnReturn(numbers, fact.value.studentSsn);
-    // Form 8863 has one Part III per student, even with more than one school.
-    const previous = onReturn.find((student) => student.ssn === ssn);
+    // One Part III per student. Two students cannot claim the same statement.
+    const statements = fact.value.institutions.map((each) => each.form1098TKey);
+    const previous = onReturn.find(
+      (student) =>
+        student.ssn === ssn ||
+        student.fact.value.institutions.some(
+          ({ form1098TKey }) => form1098TKey !== undefined && statements.includes(form1098TKey),
+        ),
+    );
     if (ssn === undefined || conflictsWithStatement(inputs, fact, ssn)) {
       unplaced.add(fact.key);
     } else if (previous) {
