@@ -1,6 +1,11 @@
 import { createTool } from "@mastra/core/tools";
 import { ssnOf } from "@openreturn/engine";
-import { isAttachmentFactKey } from "@openreturn/engine/facts";
+import {
+  DEBT_RELIEF_KEYS,
+  isAttachmentFactKey,
+  isCanceledDebtFactKey,
+  isForm1099CFactKey,
+} from "@openreturn/engine/facts";
 import { z } from "zod";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
@@ -79,6 +84,18 @@ export const recordTaxFacts = createTool({
     if (facts.length === 0 || facts.length > MAX_FACTS_PER_CALL) {
       throw new Error(
         `record-tax-facts takes 1 to ${MAX_FACTS_PER_CALL} facts; got ${facts.length}. Nothing was recorded. Split the facts into calls of ${MAX_FACTS_PER_CALL} or fewer.`,
+      );
+    }
+    if (
+      facts.some(
+        ({ key }) =>
+          isForm1099CFactKey(key) ||
+          isCanceledDebtFactKey(key) ||
+          Object.values(DEBT_RELIEF_KEYS).some((reserved) => key === reserved),
+      )
+    ) {
+      throw new Error(
+        "Use ingest-1099-c for Form 1099-C and record-canceled-debt for its answers. Nothing was recorded.",
       );
     }
     const badSsnKeys = facts.filter(isBadSsnFact).map((fact) => fact.key);
