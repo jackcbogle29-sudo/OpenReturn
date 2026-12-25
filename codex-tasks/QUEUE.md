@@ -67,7 +67,12 @@ The state lives in the pull requests on this fork. Nobody ticks anything here.
 Several agents may work from this queue at the same time. The first push wins.
 
 - **A new job** is taken by its branch, `codex-job-<number>`. Before you write code, commit something on it, push it, and open its pull request as a draft with the marker line.
-- **K1 and READER** go on from a branch and a pull request that are there already. They began in other chats that stopped pushing, so the three-hour rule below makes them free. Fetch again right before you take one. If its branch has a newer push than the job's file names, someone is on it: leave it and take the next job. Otherwise an empty commit on that branch takes it, "Take queue job K1" or "Take queue job READER".
+- **K1 and READER** go on from a branch and a pull request that are there already. They began in other chats. Fetch again right before you take one, and look at the last commit on its branch:
+  - "Free for the queue": it is free at once, however new that commit is.
+  - Still the commit that the job's file names: nobody has pushed since, and the three-hour rule below makes it free.
+  - Anything else: someone is on it. Leave it and take the next job. It is free again only by a "Free for the queue" commit, or after three hours with no push.
+
+  An empty commit on that branch takes it, "Take queue job K1" or "Take queue job READER", pushed without force. If the push is refused, or a commit that isn't yours lands after it, the other chat is still working: stop, and leave the job to it.
 - **A review note** is taken by an empty commit on the pull request's own branch, "Take review pr-<number> round <round>", pushed before you write code.
 - **If the push is refused, or the branch is already there, someone else has it.** Never force it. Fetch again and take the next one.
 - **It stays yours while you push.** Push at least once an hour. Work that is not done and has had no push for three hours is free again: take it over with a commit that says so, and go on from what is there. Never start it over.
