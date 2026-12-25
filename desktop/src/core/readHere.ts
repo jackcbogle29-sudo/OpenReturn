@@ -27,7 +27,7 @@ export function stopIfReadHere(what: string): void {
   if (!isReadHere()) return;
   throw new Error(
     `${what} is off while "${READ_HERE}" is on, because it sends the model the file itself. ` +
-      `Give the file to Cade in a return, or turn that setting off in Settings.`,
+      `Enter the figures by hand, or give Cade a supporting document in a return.`,
   );
 }
 

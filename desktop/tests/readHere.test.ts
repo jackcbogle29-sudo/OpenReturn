@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Page } from "../../cade/src/mastra/documents/page";
 import { readDocument } from "../../cade/src/mastra/documents/read";
 import type { Job } from "../../cade/src/mastra/documents/readerJob";
+import { readDocument as evaluateDocument } from "../evals/ingest/inPage";
 import { runAgentTurn } from "../src/core/agent";
 import { cadeAgent, connectCade } from "../src/core/cade";
 import { analyzeDocument } from "../src/core/documentAnalysis";
@@ -14,9 +15,11 @@ import { DocumentShelf } from "../src/core/documentShelf";
 import { DEFAULT_DESKTOP_SETTINGS, FilingStore, type FilingRecord } from "../src/core/filingStore";
 import { streamModelTurn, type LlmAttachment, type ModelConfig } from "../src/core/llm";
 import { ThreadMemoryStore } from "../src/core/memory";
-import { valueShower } from "../src/core/readHere";
+import { followReadHere, valueShower } from "../src/core/readHere";
 import type { DesktopKernel } from "../src/kernel/types";
 import { createSqliteKernel } from "./support/sqliteKernel";
+
+vi.mock("../src/kernel/tauriKernel", () => ({ createTauriKernel: () => kernel }));
 
 const SSN = "666-47-3826";
 const word = (text: string, x0: number, y0: number) => {
@@ -168,6 +171,18 @@ it("sends a file's text with tokens, and gives the tool and the person the real 
   const show = await valueShower({ userId: filing.ownerId, filingId: filing.id });
   expect(show(finalText)).toBe("I recorded …3826.");
   expect(show("[SSN-9]")).toBe("[SSN-9]");
+});
+
+it("keeps the same attachment boundary in the desktop ingest evaluation", async () => {
+  const base64 = btoa("%PDF-1.7 synthetic input for the worker");
+  followReadHere(false);
+  const result = await evaluateDocument({ model, filename: "sample.pdf", base64 });
+  expect(result.error).toBeUndefined();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain("148,500.00");
+  expect(requests[0]).toContain("[SSN-1]");
+  expect(requests[0]).not.toContain(SSN);
+  expect(requests[0]).not.toContain(base64);
 });
 
 it("changes nothing while it is off", async () => {

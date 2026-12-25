@@ -9,7 +9,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { renderPageAsImage } from "unpdf";
-import { invoke, openApp, openNewSampleReturn, screenshot } from "../support/app.ts";
+import { invoke, openApp, openNewSampleReturn, reloadApp, screenshot } from "../support/app.ts";
 import { desktopDir } from "../support/paths.ts";
 
 /* A made-up W-2, and what of it no model may see. */
@@ -150,6 +150,7 @@ const stopClock = () =>
 
 describe("Read documents on this computer", () => {
   let filingId = "";
+  const previous = new Map<string, string | undefined>();
 
   before(async () => {
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -159,14 +160,31 @@ describe("Read documents on this computer", () => {
       expect(page).toMatch(/^(?:tauri:\/\/localhost|https?:\/\/tauri\.localhost)(?:\/|$)/);
     }
     const { port } = server.address() as AddressInfo;
+    // The next evaluation may use this same sandbox.
+    for (const key of ["readHere", "provider", "model", "customUrl"]) {
+      const [saved] = await invoke<{ value: string }[]>("db_query", {
+        sql: "SELECT value FROM desktop_settings WHERE key = ?",
+        params: [key],
+      });
+      previous.set(key, saved?.value);
+    }
+    await setting("readHere", "false");
     await setting("provider", "custom");
     await setting("model", "scripted");
     await setting("customUrl", `http://127.0.0.1:${port}/v1`);
     filingId = await openNewSampleReturn();
   });
   after(async () => {
-    await setting("readHere", "false");
     server.close();
+    for (const [key, value] of previous) {
+      if (value === undefined)
+        await invoke("db_execute", {
+          sql: "DELETE FROM desktop_settings WHERE key = ?",
+          params: [key],
+        });
+      else await setting(key, value);
+    }
+    if (previous.size) await reloadApp();
   });
 
   /* How often the number on the W-2 was stored: as it is printed there, and no token. */

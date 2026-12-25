@@ -42,13 +42,13 @@ So a change to a tool, a prompt, a judge or a form arrives with no work here. Th
 | Screen                                                  | What it shows                                                                               |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Home                                                    | Your returns, each with its refund or amount owed                                           |
-| Documents                                               | Your W-2s, 1099s and other files, read once and used in each return                         |
+| Documents                                               | Your W-2s, 1099s, last year's return and other files, read once and used in each return     |
 | Analyze a Return                                        | A filed return of anybody, read and explained; it never changes your own                    |
 | Ask the Tax Code                                        | Canon's answers, with the quotes they stand on                                              |
 | Reference Library                                       | The IRS and FTB documents with their charts, and the law, section by section                |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
 
-**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). The Documents page, Analyze a Return and the prior-year importer cannot use this reader, so they refuse the file while the setting is on.
+**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). Documents and Analyze a Return use a different reader for a filed return. It needs pictures of the pages or the PDF itself. While the setting is on, both screens refuse to send files. Prior-year evaluations also stop. You can still use facts already read from your own documents.
 
 The page builds for Safari 16 and Chrome 115. Reading a file locally needs a newer web view (Safari 18.2 or Chromium 128 generation or later). The app checks for worker support, a 2D offscreen canvas, WebAssembly SIMD and `Promise.try` before accepting a file. This check runs on the page. A worker can still fail to start or lack a feature it needs. In that case the file stays on this computer. You can still type the figures into the chat.
 
@@ -76,10 +76,12 @@ cargo test --manifest-path desktop/src-tauri/Cargo.toml         # after `npm --p
 npm --prefix desktop run e2e                                    # drives the real window, no model
 ```
 
-`npm --prefix desktop run e2e:app` leaves one test window open, so later `e2e` runs use it. GitHub runs all four on each pull request.
+`npm run sandbox` opens a copy of the app with its own empty data. It runs no test; `e2e`, the intake and the evals then use its window. GitHub runs the four commands above on each pull request.
 
-`npm --prefix desktop run e2e:intake` takes two made-up taxpayers through a whole intake with a real model, in a test window that you started with a model key. It writes `desktop/.scratch/intake/<name>/summary.md`. It costs model calls, so GitHub does not run it.
+`npm --prefix desktop run e2e:intake` takes two made-up taxpayers through a whole intake with a real model, in a sandbox that you started with a model key. It writes `desktop/.scratch/intake/<name>/summary.md`. It costs model calls, so GitHub does not run it.
 
-`npm --prefix desktop run pictures` takes the pictures of the guides again (`static/screenshots/desktop-*.png`), with made-up people. Run it after a change to a screen, and look at each picture before you commit it. The two that show an answer of a model need a test window that you started with a key; without one they stay as they are.
+`npm --prefix desktop run pictures` takes the pictures of the guides again (`static/screenshots/desktop-*.png`), with made-up people. Run it after a change to a screen, and look at each picture before you commit it. The two that show an answer of a model need a sandbox that you started with a key; without one they stay as they are.
+
+`npm run eval:ingest` measures how well a model reads documents, in the same window: see [evals](evals/README.md).
 
 [The experiment log](../docs/desktop-experiment-log.md) has the measurements and what we learned.

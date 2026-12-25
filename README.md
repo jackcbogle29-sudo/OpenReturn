@@ -158,7 +158,7 @@ Cade reads 28 kinds of input document, such as Form W-2 and Form 1099-B.
 Two evals check how well a model reads documents:
 
 - **Document ingest** gives each model 61 made-up W-2s, 1099s and other documents, and scores the share of their values that Cade records correctly.
-- **Prior-year return** gives a model a filed return and checks the lines it reads.
+- **Prior-year return** (`npm run eval:prior-year`) gives a model a filed return and checks the lines it reads.
 
 | Model | Values read correctly |
 | --- | --- |
@@ -167,7 +167,7 @@ Two evals check how well a model reads documents:
 | Gemma 4 31B (Q4_K_M) | **91%** |
 | Gemma 4 26B (QAT) | **80%** |
 
-The table is the document-ingest run of 2026-12-13. A person has not reviewed all of its cases. The [report](docs/evals/ingest.md) has each document. **The smallest model we recommend is Gemma 4 31B** (`ollama/gemma4:31b`): smaller models misread more values.
+The table is the document-ingest run of 2026-12-13. A person has not reviewed all of its cases. The [report](docs/evals/ingest.md) has each document, and [desktop/evals](desktop/evals/README.md) says how to run it. **The smallest model we recommend is Gemma 4 31B** (`ollama/gemma4:31b`): smaller models misread more values.
 
 ## Documentation
 
