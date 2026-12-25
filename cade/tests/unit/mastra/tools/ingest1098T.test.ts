@@ -92,3 +92,18 @@ it("the skill says how to record a student who is not on the return", () => {
   expect(instructions).toContain(makeEducationCreditStudentFactKey("<slug>"));
   expect(instructions).toContain("record `false` under the key");
 });
+
+it("keeps a printed TIN separate from the taxpayer's explicit confirmation", () => {
+  const instructions = form1098TSkill.skill.instructions;
+  expect(instructions).toContain("confirmedTinMismatches");
+  expect(instructions).toContain("only after the taxpayer confirms");
+  expect(instructions).toContain("all zeros");
+  expect(instructions).toContain("Keep the Form 1098-T as printed");
+});
+
+// Pub. 970, chapter 2: the student may claim the credit if the parent does not claim the student.
+it("asks whether someone actually claims the filer", () => {
+  const instructions = form1098TSkill.skill.instructions;
+  expect(instructions).toContain("someone claims the filer as a dependent");
+  expect(instructions).not.toContain("someone can claim the filer");
+});

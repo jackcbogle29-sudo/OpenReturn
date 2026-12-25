@@ -12,6 +12,7 @@ import {
   makeDependentFactKey,
   makeEducationCreditStudentFactKey,
   makeForm1098TFactKey,
+  STUDENT_LOAN_KEYS,
   type DependentFactValue,
   type EducationCreditStudentFactValue,
   type Form1098TFactValue,
@@ -200,6 +201,132 @@ describe("the student's number, as shown on page 1 of the return (line 21)", () 
   });
 });
 
+describe("the student and the linked tuition statements", () => {
+  it("asks when the statement names a different taxpayer, even with matching last four", () => {
+    const run = evaluate({
+      [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin: "666-01-8873" },
+    });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toContain(DARA_STUDENT);
+
+    expect(evaluate().credits).toEqual(DARA_ALONE);
+  });
+
+  it("asks for one set of answers when two records name the same person", () => {
+    const second = makeEducationCreditStudentFactKey("dara-second");
+    const run = evaluate({ [second]: daraStudent });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toEqual(expect.arrayContaining([DARA_STUDENT, second]));
+
+    expect(evaluate({ [second]: false }).credits).toEqual(DARA_ALONE);
+  });
+
+  it("does not attach a masked number to either of two possible students", () => {
+    const run = evaluate({
+      "identity.ssn": "666-02-8873",
+      [DARA_STUDENT]: { ...daraStudent, studentSsn: "XXX-XX-8873" },
+    });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toContain(DARA_STUDENT);
+  });
+});
+
+describe("the school printed a different number for Dara", () => {
+  const studentSsn = "666-01-8873";
+  const studentTin = "666-01-8874";
+  const answers = { ...daraStudent, studentSsn };
+  const changes = {
+    [DARA]: { ...dara, ssn: studentSsn },
+    [DARA_STUDENT]: answers,
+    [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin },
+  };
+  const confirmed = {
+    ...answers,
+    confirmedTinMismatches: { [COLLEGE_1098T_KEY]: { studentTin, studentSsn } },
+  };
+
+  it("waits for one answer, then uses page 1 for line 21 once the filer confirms", () => {
+    expect(evaluate(changes)).toMatchObject({
+      pending: [DARA_STUDENT],
+      credits: WAITS,
+      ready: false,
+    });
+    const run = evaluate({ ...changes, [DARA_STUDENT]: confirmed });
+    expect(run).toMatchObject({ pending: [], credits: DARA_ALONE, ready: true, ssn: studentSsn });
+  });
+
+  it("can confirm a mismatch in just the four digits the school printed", () => {
+    const printed = "XXX-XX-8874";
+    const facts = { ...changes, [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin: printed } };
+    expect(evaluate(facts).pending).toEqual([DARA_STUDENT]);
+    const answer = {
+      ...answers,
+      confirmedTinMismatches: { [COLLEGE_1098T_KEY]: { studentTin: printed, studentSsn } },
+    };
+    expect(evaluate({ ...facts, [DARA_STUDENT]: answer }).credits).toEqual(DARA_ALONE);
+  });
+
+  it("treats all zeros as no printed number, without asking for confirmation", () => {
+    const run = evaluate({
+      ...changes,
+      [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin: "000-00-0000" },
+    });
+    expect(run).toMatchObject({ pending: [], credits: DARA_ALONE, ready: true, ssn: studentSsn });
+  });
+
+  it("false still leaves out a statement for a student the filer does not claim", () => {
+    const run = evaluate({ ...changes, [DARA_STUDENT]: false });
+    expect(run).toMatchObject({ files: false, pending: [], credits: WAITS, ready: true });
+  });
+
+  it("asks again if either number changes or the student leaves the return", () => {
+    const facts = { ...changes, [DARA_STUDENT]: confirmed };
+    const corrected = "666-01-8875";
+    for (const change of [
+      { [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin: corrected } },
+      {
+        [DARA]: { ...dara, ssn: corrected },
+        [DARA_STUDENT]: { ...confirmed, studentSsn: corrected },
+      },
+      { [DARA]: undefined },
+    ]) {
+      const run = evaluate({ ...facts, ...change });
+      expect(run.credits).toEqual(WAITS);
+      expect(run.pending).toContain(DARA_STUDENT);
+    }
+  });
+
+  it("never credits the same statement twice if the school printed the parent's number", () => {
+    const duplicate = makeEducationCreditStudentFactKey("dara-copy");
+    const facts = {
+      ...changes,
+      "identity.ssn": studentTin,
+      [STUDENT_LOAN_KEYS.claimedAsDependent]: false,
+      [DARA_STUDENT]: confirmed,
+    };
+    const run = evaluate({ ...facts, [duplicate]: { ...answers, studentSsn: studentTin } });
+    expect(run.credits).toEqual(WAITS);
+    expect(run.pending).toEqual(expect.arrayContaining([DARA_STUDENT, duplicate]));
+    expect(evaluate({ ...facts, [duplicate]: false }).credits).toEqual(DARA_ALONE);
+  });
+
+  it("one school's confirmation cannot clear another's mismatch", () => {
+    const second = makeForm1098TFactKey("second-college", "dara");
+    const run = evaluate({
+      ...changes,
+      [second]: { ...dara1098T, filerName: "Second College", studentTin },
+      [DARA_STUDENT]: {
+        ...confirmed,
+        institutions: [
+          ...confirmed.institutions,
+          { form1098TKey: second, received2024Form1098TBox7: false },
+        ],
+      },
+    });
+    expect(run).toMatchObject({ credits: WAITS, pending: [DARA_STUDENT] });
+  });
+});
+
 describe("the spouse", () => {
   it("counts on a joint return", () => {
     expect(evaluate({}, { base: perrin }).ready).toBe(true);
@@ -210,6 +337,7 @@ describe("the spouse", () => {
       { "employer.tularosa-basin": undefined },
       { base: perrin, status: "head_of_household" },
     );
+    expect(run.credits).toEqual(WAITS);
     expect(run.pending).toContain(MARISOL_STUDENT);
   });
 

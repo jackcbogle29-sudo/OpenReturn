@@ -101,6 +101,12 @@ export interface EducationCreditStudentFactValue {
   studentSsn: string;
   /* Line 22: each institution the student attended; a third one goes on another page 2. */
   institutions: EducationInstitution[];
+  /*
+   * Only when the filer confirms that a Form 1098-T belongs to this student
+   * despite a different TIN. By form1098TKey: the number printed on that
+   * statement and the full number on page 1 when the filer confirmed it.
+   */
+  confirmedTinMismatches?: Record<string, { studentTin: string; studentSsn: string }>;
   /* Line 23: the American opportunity credit was claimed for this student for any 4 tax years before 2025. */
   aocClaimedFourPriorYears: boolean;
   /*
