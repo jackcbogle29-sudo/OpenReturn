@@ -228,12 +228,12 @@ describe("540-F11: Box B, installment sales of certain property (ca-540-sched-p-
   });
 
   it("asks nothing for a sale outside both windows, or with no payment this year", () => {
-    expect(evaluate(alexScenario, factsOf(alexScenario, {}, [sale("2015-03-01")])).pending).toEqual(
-      [],
-    );
-    expect(
-      evaluate(alexScenario, factsOf(alexScenario, {}, [sale("2010-03-01", 0)])).pending,
-    ).toEqual([]);
+    // The installment sale files Schedule D. Alex held no qualified opportunity fund.
+    const noQof = [decisionOf(alexScenario, "decisions.scope.must_file_8997", false)];
+    for (const stock of [sale("2015-03-01"), sale("2010-03-01", 0)]) {
+      const run = evaluate(alexScenario, factsOf(alexScenario, {}, [stock]), noQof);
+      expect(run.pending).toEqual([]);
+    }
   });
 });
 

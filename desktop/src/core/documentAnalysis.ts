@@ -23,6 +23,8 @@ import { filedReturnIn, readReturnPdf, recordFiledReturn, withoutSsns } from "./
 import type { FilingRecord, FilingStore } from "./filingStore";
 import type { LlmAttachment, ModelConfig } from "./llm";
 import { callOneTool } from "./oneToolCall";
+import { read1099B } from "./read1099B";
+import { readingsWithSalesChecked } from "./record1099B";
 import { zodToParameters, type AgentTool } from "./tools";
 
 const NO_READER = "none";
@@ -241,7 +243,9 @@ export async function analyzeDocument(args: {
         });
         continue;
       }
-      readings.push(await readOneForm({ kernel, model, attachment, reader, form }));
+      const sales = await read1099B({ kernel, model, attachment, reader, form, forms, bytes });
+      if (sales) readings.push(...sales);
+      else readings.push(await readOneForm({ kernel, model, attachment, reader, form }));
     }
     stage("Saving the reading");
     await shelf.replaceReadings(document.id, readings);
@@ -312,7 +316,11 @@ export async function recordReadingsInFiling(args: {
     );
   };
 
-  for (const reading of args.readings) {
+  for await (const reading of readingsWithSalesChecked(
+    args.readings,
+    { userId, filingId: filing.id },
+    result.failed,
+  )) {
     const before = await factIds();
     if (reading.toolName === FILED_RETURN_READER && reading.input !== null) {
       try {

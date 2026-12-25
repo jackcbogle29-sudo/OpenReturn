@@ -7,7 +7,6 @@ import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
   form6781AmountFactKeys,
   isDividendFactKey,
-  readBusinessPropertySaleFacts,
 } from "../../facts/index.js";
 import type { Money } from "../../money.js";
 import {
@@ -45,6 +44,7 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
   const k1Keys = [...new Set(SCHEDULE_D_ROUTES.flatMap((route) => k1KeysWithRoute(inputs, route)))];
   const resolution = resolveMustFile(inputs.decisionByKey, {
     explicitKey: "decisions.scope.must_file_schedule_d",
+    factsOverrideNo: true,
     fallbacks: [
       ...reportableSalesFallbacks(inputs),
       {
@@ -92,17 +92,17 @@ export function resolveScheduleDInfo(inputs: ResolverInputs): ScheduleDFilingInf
 /*
  * A Form 4797 section 1231 gain goes to line 11 as a long-term capital gain
  * (irs-4797-inst-2025::sec::line-7::b01, line-9::b01). While the line 8 answer is
- * missing, the gain may still go there.
+ * missing, the gain may still go there. Use the filing signal of Form 4797
+ * itself: its gain can come from Form 6252 or 8824 as well as a direct sale.
  */
 function form4797Fallback(inputs: ResolverInputs) {
-  const form4797 = resolve4797Info(inputs).form4797;
+  const { form4797, mustFile } = resolve4797Info(inputs);
+  const keys = mustFile?.["form-4797"]?.derivation?.triggeredByFactKeys ?? [];
   const sends = (form4797?.scheduleDGain ?? 0) > 0 || form4797?.waitsForLine8 === true;
   return {
     rule: "fallback: a Form 4797 section 1231 gain (line 11)",
     value: sends,
-    triggeredByFactKeys: sends
-      ? readBusinessPropertySaleFacts(inputs.facts).sales.map((sale) => sale.key)
-      : [],
+    triggeredByFactKeys: sends ? keys : [],
   };
 }
 
