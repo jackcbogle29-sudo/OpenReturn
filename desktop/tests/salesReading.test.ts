@@ -2,7 +2,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { connectCade } from "../src/core/cade";
+import { connectCade, readingRegistry } from "../src/core/cade";
 import { analyzeDocument, recordReadingsInFiling } from "../src/core/documentAnalysis";
 import { DocumentShelf, readingsToUse } from "../src/core/documentShelf";
 import { FilingStore } from "../src/core/filingStore";
@@ -36,14 +36,39 @@ const sale = (rowNumber: number) => ({
   basisReported: false,
 });
 
+function statementSale(accountIndex: number, rowNumber: number, fault?: Fault) {
+  const trade = sale(rowNumber);
+  if (fault !== "distinct sales") return trade;
+  return {
+    ...trade,
+    description: `Fund ${accountIndex}-${rowNumber}`,
+    proceeds: 100 * accountIndex + rowNumber,
+  };
+}
+
+function pageIdentity(index: number, later: boolean, fault?: Fault) {
+  let accountNumber = account(index);
+  let payerTin = payer.tin;
+  if (later) {
+    if (fault === "mask") accountNumber = "XXXX-1001";
+    if (fault === "different prefix") accountNumber = "ELSE-1001";
+    if (fault === "another TIN") payerTin = "00-0100002";
+    if (fault === "TIN format") payerTin = "000000002";
+    if (fault === "account") accountNumber = account(1);
+    if (fault === "payer") payerTin = "00-0000003";
+  }
+  return { accountNumber, payerTin };
+}
+
 async function statement(counts: number[], fault?: Fault) {
   const perPage = fault === "clipped" ? 3 : 40;
   const pdf = await PDFDocument.create();
   for (const [i, count] of counts.entries()) {
     for (let start = 0; start < count; start += perPage) {
       const page = pdf.addPage();
+      const header = pageIdentity(i + 1, start > 0, fault);
       page.drawText(
-        `Example Broker 00-0000002 2025 Form ${fault === "digital" ? "1099-DA" : "1099-B"} ${account(i + 1)}`,
+        `Example Broker ${header.payerTin} 2025 Form ${fault === "digital" ? "1099-DA" : "1099-B"} ${header.accountNumber}`,
         {
           x: 10,
           y: 790,
@@ -54,15 +79,16 @@ async function statement(counts: number[], fault?: Fault) {
         page.drawText("Section 1256. Box 11: 200", { x: 10, y: 750, size: 10 });
         continue;
       }
-      if (!start && fault !== "no totals" && fault !== "undercount")
+      if (!start && fault !== "no totals" && fault !== "undercount" && fault !== "distinct sales")
         page.drawText(`${count} sales, proceeds ${count * 100}, basis ${count * 40}`, {
           x: 10,
           y: 775,
           size: 10,
         });
       for (let row = start; row < Math.min(start + perPage, count); row++) {
+        const trade = statementSale(i + 1, row + 1, fault);
         page.drawText(
-          `${row + 1} ${sale(row + 1).description} 1 01/03/25 07/02/25 100 40 short-term noncovered`,
+          `${row + 1} ${trade.description} 1 01/03/25 07/02/25 ${trade.proceeds} 40 short-term noncovered`,
           { x: 10, y: 750 - (row - start) * 15, size: 10 },
         );
       }
@@ -112,6 +138,11 @@ type Fault =
   | "futures"
   | "digital"
   | "undercount"
+  | "distinct sales"
+  | "mask"
+  | "different prefix"
+  | "TIN format"
+  | "another TIN"
   | "payer"
   | "early"
   | "repeat"
@@ -157,7 +188,7 @@ async function open(
               payer,
               accountNumber: account(i + 1),
               saleCount: fault === "undercount" ? 20 : saleCount,
-              ...(fault === "no totals" || fault === "undercount"
+              ...(fault === "no totals" || fault === "undercount" || fault === "distinct sales"
                 ? {}
                 : { totalProceeds: saleCount * 100, totalBasis: saleCount * 40 }),
             })),
@@ -179,16 +210,18 @@ async function open(
       const next = Number(from) > 20;
       const start = fault === "repeat" && next ? 1 : Number(from);
       const trades = Array.from({ length: Number(to) - Number(from) + 1 }, (_, i) =>
-        sale(start + i),
+        statementSale(Number(index), start + i, fault),
       );
       if (fault === "early" && next) trades.length = 0;
       if (fault === "proceeds" && next) trades[0].proceeds += 0.01;
       if (fault === "basis" && next) trades[0].costBasis -= 0.01;
-      const accountNumber = account(fault === "account" && next ? 1 : Number(index));
       send(
         {
-          accountNumber,
-          payerTin: fault === "payer" && next ? "00-0000003" : payer.tin,
+          ...pageIdentity(
+            Number(index),
+            Number(from) > 40 || (next && (fault === "account" || fault === "payer")),
+            fault,
+          ),
           moreSales: Number(to) < counts[Number(index) - 1],
           trades,
         },
@@ -206,9 +239,32 @@ async function open(
     filename: "sales.pdf",
     bytes: await statement(counts, fault),
   });
-  const readAndUse = async () => {
+  const readAndUse = async (chatAccount?: number, chatSlug?: string) => {
     await analyzeDocument({ kernel, shelf, document, model: { provider, model: "test-model" } });
-    const readings = await shelf.listReadings("demo");
+    let readings = await shelf.listReadings("demo");
+    if (chatAccount === 2) {
+      // An earlier version saved this flag before knowing which return the file would go into.
+      readings[1].input!.additionalLots = true;
+      await shelf.replaceReadings(document.id, readings);
+      readings = await shelf.listReadings("demo");
+    }
+    if (chatAccount) {
+      // The reading can sit on the shelf while the person gives Cade these sales in chat.
+      const tool = readingRegistry().getTool("ingest-1099-b")!;
+      const input = tool.inputSchema.parse({
+        form: "1099-B",
+        year: filing.taxYear,
+        payer,
+        accountNumber: account(chatAccount),
+        accountSlug: chatSlug,
+        trades: Array.from({ length: 5 }, (_, i) => statementSale(chatAccount, i + 1, fault)),
+      });
+      await tool.execute(input, {
+        userId: filing.ownerId,
+        filingId: filing.id,
+        taxYear: filing.taxYear,
+      });
+    }
     const available = readingsToUse(readings, await shelf.listUses(filing.id), filing.taxYear);
     const used = await recordReadingsInFiling({
       shelf,
@@ -218,7 +274,7 @@ async function open(
       filenameOf: () => document.filename,
     });
     const sales = (await store.listFacts(filing.id)).filter(({ key }) => key.includes(".trades."));
-    return { readings, used, sales };
+    return { readings, used, sales, uses: await shelf.listUses(filing.id) };
   };
   const lines = async () => {
     const result = await handleEngineRequest({
@@ -321,6 +377,54 @@ describe("1099-B sales in Documents", () => {
     expect(await lines()).toEqual({ listed: true, proceeds: 4200, basis: 1680, gain: 2520 });
   }, 20000);
 
+  it.each([1, 2, 3])(
+    "checks account %i against chat before using any part of the file",
+    async (accountIndex) => {
+      const { readAndUse, lines } = await open(
+        accountIndex === 3 ? [5, 5, 5] : [5, 5],
+        "distinct sales",
+      );
+      const { used, sales, uses } = await readAndUse(accountIndex);
+      // $515 + $1,015 is $1,530. The second account must not add another $1,015 under a new slug.
+      expect(used.failed[0]?.problem).toMatch(/already|another account/);
+      expect(used.recorded).toHaveLength(0);
+      expect(uses).toHaveLength(0);
+      expect(sales).toHaveLength(5);
+      expect(sales.every(({ key }) => key.startsWith("account.example-broker.trades."))).toBe(true);
+      const proceeds = 500 * accountIndex + 15;
+      expect(await lines()).toEqual({ listed: true, proceeds, basis: 200, gain: proceeds - 200 });
+    },
+  );
+
+  it("keeps a repeat under the right account once and adds the other account", async () => {
+    const { readAndUse, lines } = await open([5, 5], "distinct sales");
+    const { used, sales } = await readAndUse(2, "example-broker-1002");
+    expect(used.failed).toEqual([]);
+    expect(new Set(sales.map(({ key }) => key)).size).toBe(10);
+    expect(await lines()).toEqual({ listed: true, proceeds: 1530, basis: 400, gain: 1130 });
+  });
+
+  it("adds both distinct accounts when neither is already on the return", async () => {
+    const { readAndUse, lines } = await open([5, 5], "distinct sales");
+    const { used, sales } = await readAndUse();
+    expect(used.failed).toEqual([]);
+    expect(sales).toHaveLength(10);
+    expect(await lines()).toEqual({ listed: true, proceeds: 1530, basis: 400, gain: 1130 });
+  });
+
+  it.each(["mask", "TIN format"] as const)(
+    "keeps all 45 sales across a later page's %s",
+    async (variant) => {
+      const { readAndUse, lines } = await open([45], variant);
+      const { readings, used, sales } = await readAndUse();
+      expect(readings[0].problem).toBeNull();
+      expect(readings[0].input).toMatchObject({ payer, accountNumber: account(1) });
+      expect(used.recorded).toHaveLength(1);
+      expect(sales).toHaveLength(45);
+      expect(await lines()).toEqual({ listed: true, proceeds: 4500, basis: 1800, gain: 2700 });
+    },
+  );
+
   it("leaves section 1256 totals on the futures reader with no sale rows", async () => {
     const { readAndUse, calls } = await open([1], "futures");
     const { readings, used, sales } = await readAndUse();
@@ -342,6 +446,8 @@ describe("1099-B sales in Documents", () => {
     ["early", "anthropic", /20 of 45 sales/],
     ["undercount", "anthropic", /20.*sales.*more/],
     ["payer", "anthropic", /20 of 45 sales/],
+    ["different prefix", "anthropic", /40 of 45 sales/],
+    ["another TIN", "anthropic", /40 of 45 sales/],
     ["repeat", "anthropic", /20 of 45 sales/],
     ["limit", "anthropic", /20 of 45 sales/],
     ["missing account", "anthropic", /0 sales.*account/],

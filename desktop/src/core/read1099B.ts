@@ -67,6 +67,22 @@ function accountKey(account: Account) {
   return slugify([account.payer.name, suffix].join(" "));
 }
 
+/* A payer's whole TIN must agree. A mask on a later page is for the account only. */
+const tinDigits = (value: string) => value.replace(/[\s\p{Pd}]/gu, "");
+
+function sameAccount(first?: string, next?: string) {
+  if (first === next) return true;
+  if (!first || !next) return false;
+  const compact = (value: string) => value.replace(/[\s\p{Pd}]/gu, "").toUpperCase();
+  const left = compact(first);
+  const right = compact(next);
+  if (left.length !== right.length) return false;
+  // Never equate two different full numbers just because their last four agree.
+  const mask = /^[X*•]{3,}([A-Z0-9]{4,})$/;
+  const suffix = mask.exec(right)?.[1];
+  return left === right || (suffix !== undefined && left.endsWith(suffix));
+}
+
 function checkTotals(account: Account, trades: TradeInput[]) {
   const cents = (value: number) => Math.round(value * 100);
   if (
@@ -134,12 +150,17 @@ async function countSales(file: SalesFile, formCount: number) {
     countSchema,
     "List every account with sales in file order, once each. Count the sales across pages and sections. Copy the account's total proceeds and total basis only if printed. Do not calculate them.",
   );
-  const identities = accounts.map(({ payer, accountNumber }) =>
-    [payer.tin, accountNumber].join("/"),
+  const ambiguous = accounts.some(({ payer, accountNumber }, index) =>
+    accounts.some(
+      (other, otherIndex) =>
+        otherIndex !== index &&
+        tinDigits(payer.tin) === tinDigits(other.payer.tin) &&
+        sameAccount(accountNumber, other.accountNumber),
+    ),
   );
   if (
     accounts.length < formCount ||
-    new Set(identities).size !== accounts.length ||
+    ambiguous ||
     new Set(accounts.map(accountKey)).size !== accounts.length
   ) {
     throw new Error("The accounts could not be told apart or one is missing.");
@@ -178,7 +199,12 @@ export async function read1099B(file: SalesFile): Promise<NewReading[] | undefin
           rowsSchema,
           `For 1099-B account ${index + 1} in file order, return only rows ${start} through ${end}. Copy the account number if printed. Number sales from the first sale of this account, not the start of this part. Use the broker's section for term and basis reporting.`,
         );
-        if (part.payerTin !== payer.tin || part.accountNumber !== accountNumber)
+        const matches = accounts.filter(
+          (candidate) =>
+            tinDigits(candidate.payer.tin) === tinDigits(part.payerTin) &&
+            sameAccount(candidate.accountNumber, part.accountNumber),
+        );
+        if (matches.length !== 1 || matches[0] !== account)
           throw new Error("The account changed during the reading.");
         for (const { rowNumber, ...sale } of part.trades) {
           if (rowNumber !== trades.length + 1 || rowNumber > end)
@@ -200,8 +226,6 @@ export async function read1099B(file: SalesFile): Promise<NewReading[] | undefin
         form: "1099-B",
         trades,
         sourceNote: "Form 1099-B",
-        /* The same file lists these sales under a distinct account. */
-        additionalLots: index > 0,
       }) as Record<string, unknown>;
       readings.push({
         toolName: reader.name,

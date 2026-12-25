@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   CAPITAL_LOSS_CARRYOVER_KEYS,
   isTradeFact,
+  makeInstallmentSaleFactKey,
   makeK1HoldingFactKey,
+  makeLikeKindExchangeFactKey,
   makeSCorporationK1FactKey,
   type K1HoldingFactValue,
   type SCorporationK1FactValue,
@@ -13,6 +15,8 @@ import { evaluateScenario } from "../../../../src/index.js";
 import { resolveMustFile } from "../../../../src/resolverInputs.js";
 import { decisionRow } from "../../../helpers/fixtureBuilders.js";
 import { annouraScenario as base } from "../../../scenarios/synthetic/annoura/index.js";
+import { bainScenario } from "../../../scenarios/synthetic/bain/index.js";
+import { dobraineScenario } from "../../../scenarios/synthetic/dobraine/index.js";
 
 const scheduleD = "decisions.scope.must_file_schedule_d";
 const form8949 = "decisions.scope.must_file_8949";
@@ -151,6 +155,57 @@ describe("a recorded no cannot hide capital items", () => {
         value: answer,
         rationale: expect.stringContaining("explicit decision"),
       });
+  });
+
+  /*
+   * Schedule D instructions (2025), p. 1: "To report a gain from Form 2439 or
+   * 6252 or Part I of Form 4797". The business gains arrive on 4797 lines 4 and 5.
+   */
+  it.each([
+    // (.6347 × $300,000) + $4,000. $43,983 income tax + $3,306 net investment income tax.
+    {
+      scenario: bainScenario,
+      key: makeInstallmentSaleFactKey("kelly-street-duplex"),
+      gain: 194410,
+      tax: 47289,
+    },
+    // $30,000 cash less $4,000 expenses and $18,000 recapture. $12,135 + 15% of $8,000.
+    {
+      scenario: dobraineScenario,
+      key: makeLikeKindExchangeFactKey("quarry-road-site"),
+      gain: 8000,
+      tax: 13335,
+    },
+  ])("keeps the business gain via Form 4797 for $scenario.name", ({ scenario, key, gain, tax }) => {
+    const { facts, userId, taxYear } = scenario;
+    const { forms } = evaluateScenario({
+      filing: { id: scenario.name, taxYear },
+      facts,
+      decisions: [
+        ...scenario.decisions,
+        ...[scheduleD, form8949].map((key) =>
+          decisionRow({ key, userId, taxYear, decision: false, rationale: "Earlier answer" }),
+        ),
+      ],
+      authEmail: null,
+    });
+    const line = (id: string) =>
+      forms.get("form-1040")?.fields.find(({ fieldId }) => fieldId === "form-1040.line." + id)
+        ?.result;
+    expect(line("7a")).toMatchObject({ ok: true, value: gain });
+    expect(line("24")).toMatchObject({ ok: true, value: tax });
+    expect(forms.get("schedule-d")?.mustFileDerivation?.triggeredByFactKeys).toContain(key);
+    expect(forms.get("form-8949")?.mustFile).toMatchObject({ ok: true, value: false });
+  });
+
+  it("honors a positive fact signal even when the form supplies no individual keys", () => {
+    expect(
+      resolveMustFile(new Map([[scheduleD, false]]), {
+        explicitKey: scheduleD,
+        factsOverrideNo: true,
+        fallbacks: [{ rule: "gain from another form", value: true, triggeredByFactKeys: [] }],
+      }).value,
+    ).toBe(true);
   });
 
   it("keeps a no for forms that have not opted in", () => {

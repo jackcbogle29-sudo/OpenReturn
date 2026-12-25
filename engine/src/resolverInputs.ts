@@ -129,6 +129,7 @@ export function missingInputs(required: Record<string, unknown>): string[] {
 export interface MustFileFallback {
   rule: string;
   value: boolean;
+  /* Present for a fact signal, even when an upstream form gives no individual keys. */
   triggeredByFactKeys?: readonly string[];
   triggeredByDecisionKeys?: readonly string[];
 }
@@ -161,7 +162,7 @@ export function resolveMustFile(
   const trigger = fallbacks.find(
     (fb) =>
       fb.value === true &&
-      (explicit !== false || (opts.factsOverrideNo && fb.triggeredByFactKeys?.length)),
+      (explicit !== false || (opts.factsOverrideNo && fb.triggeredByFactKeys !== undefined)),
   );
   if (explicit === true || (explicit === false && !trigger)) {
     return {
