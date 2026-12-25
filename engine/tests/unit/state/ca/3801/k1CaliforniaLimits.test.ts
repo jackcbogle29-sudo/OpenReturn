@@ -112,17 +112,52 @@ describe("more than one activity (E11, E16, E25)", () => {
    */
   const boxes = [...box1(3_000), { box: "2", amount: 500 }];
 
-  it("files for a California carry alone and names the missing split", () => {
-    const run = returns({ boxes, carried: 5_000 });
+  it("uses one Part V carry for a limited partner with only passive income (E11)", () => {
+    // 2025 FTB 3801 lines 2a and 2c. All 3,500 frees prior losses, leaving 1,500.
+    const holding = { partnershipBasisAtStart: 500_000, carriedLosses: { passive: 0 } };
+    const run = returns({ boxes, carried: 5_000, holding });
     expect(run.files("form-3801")).toBe(true);
+    expect(agis(run)).toEqual([333_500, 330_000]);
+    expect(side1(run, "2a_other_passive_net_income")).toBe(3_500);
+    expect(side1(run, "2c_other_passive_prior_unallowed_losses")).toBe(5_000);
+    expect(side1(run, LINE_3)).toBe(-1_500);
+    expect(side1(run, "11_total_losses_allowed")).toBe(3_500);
+    expect(run.value("form-3801", "2.part5.total_col_c_prior_unallowed_loss")).toBe(5_000);
+    // The credit and other-state questions are independent of this loss.
+    expect(questionsOf(run)).toEqual(questionsOf(returns({ boxes, holding })));
+    expect(questionsOf(run).some((key) => key.includes("carriedLosses"))).toBe(false);
+  });
+
+  it.each([
+    { materiallyParticipated: true, activelyParticipated: false },
+    {
+      materiallyParticipated: false,
+      activelyParticipated: true,
+      activelyParticipatedWhenLossArose: true,
+    },
+  ])("requires the split for nonpassive income or different parts of 3801 (%j)", (holding) => {
+    const run = returns({ boxes, carried: 5_000, holding });
     expect(formGap(run)).toMatch(/Shop Fund.*carried.*more than one activity/);
-    expect(agis(run)).toEqual([333_500, undefined]);
+    expect(californiaAgi(run)).toBeUndefined();
   });
 
   it("uses 3,500 of the 5,000 when only one activity can own it", () => {
     const run = returns({ boxes: box1(3_500), carried: 5_000 });
     expect(side1(run, LINE_3)).toBe(-1_500);
     expect(agis(run)).toEqual([333_500, 330_000]);
+  });
+
+  it("stops if another loss competes for Part VII's unallowed losses", () => {
+    // The share of the other loss differs if $5,000 belongs to box 1 vs. box 2.
+    const run = returns({ boxes, carried: 5_000 }, loss);
+    expect(formGap(run)).toMatch(/Shop Fund.*carried.*split/i);
+    expect(californiaAgi(run)).toBeUndefined();
+  });
+
+  it("uses only the loss available when the carry is less than this year's income", () => {
+    const run = returns({ boxes, carried: 1_000 });
+    expect(side1(run, LINE_3)).toBe(2_500);
+    expect(agis(run)).toEqual([333_500, 332_500]);
   });
 
   it("does not reuse a federal split totaling 300 for a California loss of 5,000", () => {
@@ -386,3 +421,92 @@ it("uses the same loss on Schedule D (540) and FTB 3526, before the capital loss
   expect(run.value("schedule-d-ca", "3.line.2.gain")).toBe(20_000);
   expect(agis(run)).toEqual([340_000, 340_000]);
 });
+
+/*
+ * 2025 FTB K-1 (565), lines 8–10b, and K-1 (100S), lines 7–9.
+ * The $200 of interest is portfolio income. An investor's section 1231
+ * gain frees the other $5,000 loss. An ordinary capital gain does not.
+ */
+describe.each([false, true])(
+  "California-only gains and losses (S corporation %s)",
+  (sCorporation) => {
+    const interest = { box: sCorporation ? "4" : "5", amount: 200 };
+    const basis = sCorporation
+      ? { stockBasisAtStart: 500_000 }
+      : { partnershipBasisAtStart: 500_000 };
+    const other = { boxes: box1(-5_000) };
+
+    it("asks once about California carry on a newly passive gain, never on portfolio income", () => {
+      const run = (holding: K1["holding"]) =>
+        returns({
+          boxes: [interest],
+          sCorporation,
+          carried: null,
+          holding: { ...basis, californiaInterestAdjustment: 0, ...holding },
+        });
+      const carry = (test: Run) => questionsOf(test).filter((key) => key.startsWith("ca_passive."));
+      const business = run({ californiaSection1231Gain: 5_000 });
+      expect(carry(business)).toHaveLength(1);
+      expect(californiaAgi(business)).toBeUndefined();
+      // Missing passive carry cannot hide the elective credit on the same K-1.
+      const credit = (test: Run) =>
+        questionsOf(test).filter((key) => key.startsWith("ca_pte_elective_credit."));
+      expect(credit(business)).toEqual(["ca_pte_elective_credit.Shop"]);
+      const portfolio = run({ californiaCapitalGain: 5_000 });
+      expect(carry(portfolio)).toEqual([]);
+      expect(credit(portfolio)).toEqual([]);
+    });
+
+    describe.each([false, true])("material participation %s", (materiallyParticipated) => {
+      const holding = { ...basis, materiallyParticipated, californiaInterestAdjustment: 0 };
+
+      it.each([-5_000, 5_000])("treats a capital amount of %i as portfolio income", (amount) => {
+        const run = returns(
+          {
+            sCorporation,
+            boxes: [interest],
+            holding: { ...holding, californiaCapitalGain: amount },
+          },
+          amount > 0 ? other : undefined,
+        );
+        // Joint capital loss limit $3,000. No netting with the unrelated passive loss.
+        expect(agis(run)).toEqual([330_200, amount > 0 ? 335_200 : 327_200]);
+      });
+
+      it.each([false, true])("stops on a section 1231 loss (printed zero %s)", (zero) => {
+        const boxes = zero ? [interest, { box: sCorporation ? "9" : "10", amount: 0 }] : [interest];
+        const run = returns({
+          sCorporation,
+          boxes,
+          holding: { ...holding, californiaSection1231Gain: -5_000 },
+        });
+        expect(agis(run)).toEqual([330_200, undefined]);
+        const stop = gapOn(run, "schedule-d-1", line7);
+        expect(stop).toMatch(/Shop Fund.*section 1231 loss/i);
+        if (!materiallyParticipated) expect(stop).toContain("$5,000");
+        expect(questionsOf(run).some((key) => key.includes("boxes"))).toBe(false);
+      });
+
+      it("includes the section 1231 gain before limiting the other loss", () => {
+        const run = returns(
+          {
+            sCorporation,
+            boxes: [interest],
+            holding: { ...holding, californiaSection1231Gain: 5_000 },
+          },
+          other,
+        );
+        if (materiallyParticipated) {
+          expect(gapOn(run, "schedule-d-1", line7)).toMatch(
+            /Shop Fund.*section 1231 gain.*business or rental/i,
+          );
+          expect(californiaAgi(run)).toBeUndefined();
+        } else {
+          expect(agis(run)).toEqual([330_200, 330_200]);
+          expect(side1(run, LINE_3)).toBe(0);
+          expect(run.value("schedule-d-1", line7)).toBe(5_000);
+        }
+      });
+    });
+  },
+);

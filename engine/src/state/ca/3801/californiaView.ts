@@ -42,7 +42,7 @@ import {
 import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
 import { routeOf } from "../../../federal/passThrough/routes.js";
 import { guaranteedPaymentsOnce } from "../../../federal/schedule-e/partII.js";
-import { atLeast, roundDollars, sum } from "../../../money.js";
+import { atLeast, formatDollars, roundDollars, sum } from "../../../money.js";
 import { SCHEDULE_E_ROUTES } from "../k1California.js";
 import { californiaBasesMissing, californiaGainDifference } from "../k1SaleBasis.js";
 
@@ -56,6 +56,8 @@ export type CaliforniaAmounts = { passive: boolean } & (
       /* False: every amount is the federal one, and so is what the limits allow. */
       differs: boolean;
       unplacedGain?: boolean;
+      /* A single prior loss for several activities on the same Part V line. */
+      partVCarry?: number;
     }
   | { kind: "waiting"; factKeys: string[] }
   | { kind: "unsupported"; reason: string; totalOnly?: boolean }
@@ -210,6 +212,17 @@ function californiaCarriedLosses(
     ...passiveItemsOf(entity, [...entity.items, ...items]).map(activityTypeOf),
     ...K1_ACTIVITIES.filter(({ carriedAs }) => (split[carriedAs] ?? 0) > 0).map(({ type }) => type),
   ]);
+  // A prior loss could belong to a business that isn't passive now.
+  if (
+    passive > 0 &&
+    passive !== carriedPassiveLoss(entity) &&
+    types.size > 0 &&
+    !isPubliclyTraded(entity) &&
+    items.some(
+      (item) => activityTypeOf(item) === "ordinary_business_income" && !businessIsPassive(holding),
+    )
+  )
+    return undefined;
   if (types.size === 0 && businessIsPassive(holding)) types.add("ordinary_business_income");
   if (types.size > 1 && !isPubliclyTraded(entity) && passive > 0) {
     return passive === carriedPassiveLoss(entity) ? holding?.carriedLosses : undefined;
@@ -217,6 +230,31 @@ function californiaCarriedLosses(
   const [first] = types;
   const activity = K1_ACTIVITIES.find(({ type }) => type === first);
   return { passive, ...(activity && { passiveByItem: { [activity.carriedAs]: passive } }) };
+}
+
+/*
+ * FTB 3801 lines 2a and 2c. Only combine positive Schedule E amounts
+ * with a California-only carry. A current loss, sale or different federal
+ * split needs its own rows. Check placement on Part V after the limits.
+ */
+function onePartVTotal(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
+  const { holding } = entity;
+  const income = onScheduleE(entity, items);
+  return (
+    carriedPassiveLoss(entity) === 0 &&
+    !holding?.disposedOfEntirely &&
+    !holding?.partialDisposal &&
+    holding?.netIncomeSource === "none" &&
+    !items.some(isSection1231) &&
+    holding.gainOnDisposition === undefined &&
+    income.length > 1 &&
+    income.every(
+      (item) =>
+        (item.amount ?? 0) > 0 &&
+        K1_ACTIVITIES.some(({ type }) => item.type === type) &&
+        isPassiveType(entity, item.type),
+    )
+  );
 }
 
 /*
@@ -267,11 +305,14 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   const adjustment = adjustmentOf(entity);
   const place = adjustment === 0 ? undefined : placeOf(entity);
   const adjusted = place ? withAdded(entity.items, place, adjustment) : entity.items;
+  // FTB K-1 (565) lines 10a–b and (100S) line 9 can be passive even
+  // without a federal box. Portfolio gains do not create an activity.
+  const gains = withCaliforniaGains(entity, adjusted);
   const carried = caPassiveCarryoverOf(facts, key);
   const beneficiary = entity.form === "1041";
   const passive =
     !beneficiary &&
-    ((carried ?? 0) > 0 || mayBePassive(entity) || mayBePassive({ ...entity, items: adjusted }));
+    ((carried ?? 0) > 0 || mayBePassive(entity) || mayBePassive({ ...entity, items: gains }));
 
   const has1231 = passive && passiveItemsOf(entity, entity.items).some(isSection1231);
   const holdingWaits =
@@ -314,7 +355,6 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
       !capitalGainDifference(entity);
     return { kind: "unsupported", passive, reason: splitReason(entity, false), totalOnly };
   }
-  const gains = withCaliforniaGains(entity, adjusted);
   /*
    * With no federal box we cannot send the owner back to read its statement.
    * Both activities report the gain on D-1. For basis alone group it with
@@ -333,28 +373,40 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   // The recorded sale has the federal basis: the two are not compared (saleBasis.ts).
   const own = { ...entity, items, dispositionSaleBases: undefined };
   if (!passive) return { kind: "ready", passive, view: own, differs, unplacedGain };
-  if (has1231Gap(entity)) return gap(isPubliclyTraded(entity) ? PTP_LOSS : SECTION_1231);
+  if (has1231Gap(entity)) {
+    if (isPubliclyTraded(entity)) return gap(PTP_LOSS);
+    const amount = holding?.californiaSection1231Gain;
+    if (amount !== undefined && amount < 0) {
+      return gap(
+        `the California section 1231 loss of $${formatDollars(-amount)} is passive. The return cannot determine how much FTB 3801 allows on Schedule D-1.`,
+      );
+    }
+    return gap(SECTION_1231);
+  }
   const carriedLosses = californiaCarriedLosses(entity, items, californiaCarried);
-  if (carriedLosses === undefined) return gap(splitReason(entity, true));
+  const partVCarry = carriedLosses === undefined ? californiaCarried : undefined;
+  if (partVCarry && !onePartVTotal(entity, items)) return gap(splitReason(entity, true));
   const lowerBasis = atLeast(0, moreCarried);
   if (basisNotInOneAmount(entity, lowerBasis) && basisMatters(items)) {
     return gap(UNCERTAIN_BASIS);
   }
   const view = {
     ...own,
-    holding: californiaHolding(entity, carriedLosses, lowerBasis, gainDifference),
+    // With a combined Part V carry there is no per-box loss. An undefined
+    // answer here would ask about federal carryovers again.
+    holding: californiaHolding(entity, carriedLosses ?? {}, lowerBasis, gainDifference),
     dispositionSaleGain:
       entity.dispositionSaleGain === undefined
         ? undefined
         : sum(entity.dispositionSaleGain, gainDifference),
   };
-  return { kind: "ready", passive, view, differs, unplacedGain };
+  return { kind: "ready", passive, view, differs, unplacedGain, partVCarry };
 }
 
 /*
  * The K-1 in California's amounts for the rules that ask about it (k1Questions/index.ts),
  * since California can have a loss, or net income, where the federal K-1 has none;
- * undefined for a beneficiary's K-1, and while an answer is missing or has no place.
+ * undefined for a beneficiary's K-1 or when the amounts needed below are unknown.
  */
 export function californiaViewOf(
   facts: Facts,
@@ -362,5 +414,17 @@ export function californiaViewOf(
 ): PassThroughEntity | undefined {
   if (entity.form === "1041") return undefined;
   const amounts = californiaAmountsOf(facts, entity);
-  return amounts.kind === "ready" ? amounts.view : undefined;
+  if (amounts.kind === "ready") return amounts.view;
+  // The carry can limit the gain but cannot change that the K-1 has
+  // business income. Ask about its credits and withholding now. Only
+  // questions use these items; the calculation still waits for the carry.
+  if (
+    amounts.kind === "waiting" &&
+    amounts.factKeys.includes(makeCaPassiveCarryoverKey(entity.key)) &&
+    (entity.holding?.californiaSection1231Gain ?? 0) > 0 &&
+    !entity.items.some(isSection1231)
+  ) {
+    return { ...entity, items: withCaliforniaGains(entity, entity.items) };
+  }
+  return undefined;
 }

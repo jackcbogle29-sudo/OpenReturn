@@ -328,8 +328,9 @@ export class FilingStore {
   private async takeBackK1Answers(
     filingId: string,
     taxYear: number,
-    before: K1Facts,
+    before: TaxFactRow[],
     after: K1Facts,
+    removed?: ReadonlySet<string>,
   ) {
     if (![before, after].some((rows) => rows.some((row) => row.category === "k1"))) return [];
     const status = (await this.listDecisions(filingId)).find(
@@ -337,7 +338,24 @@ export class FilingStore {
     );
     const joint = !status || status.decision === "married_filing_jointly";
     const separate = status?.decision === "married_filing_separately";
-    const taken = outdatedK1Answers(before, after, { joint, separate });
+    // A changed K-1 can withdraw just one field of a holding. On deletion
+    // keep its remaining fields in place of the older, superseded answer.
+    // A simultaneous change to the K-1 may take back more fields.
+    const partial = before.filter(
+      (row) =>
+        removed?.has(row.id) &&
+        row.value !== null &&
+        row.sourceNote?.startsWith("Taken back:") &&
+        after.some((older) => older.key === row.key && older.value !== null),
+    );
+    const current = partial.length
+      ? after.map((row) => partial.find((held) => held.key === row.key) ?? row)
+      : after;
+    const changed = outdatedK1Answers(before, current, { joint, separate });
+    const taken = [
+      ...changed,
+      ...partial.filter((row) => !changed.some((answer) => answer.key === row.key)),
+    ];
     if (!taken.length) return [];
     const userId = await this.owner(filingId);
     return taken.map(({ category, key, value }) => {
@@ -384,14 +402,52 @@ export class FilingStore {
         `SELECT id, filing_id, tax_year FROM tax_facts WHERE ${condition}`,
         params,
       );
+      if (!affected.length) return;
       const ids = new Set(affected.map((row) => String(row.id)));
-      const filings = new Map(affected.map((row) => [String(row.filing_id), Number(row.tax_year)]));
       const statements = [{ sql: `DELETE FROM tax_facts WHERE ${condition}`, params }];
-      for (const [filingId, taxYear] of filings) {
-        const rows = (await this.listFacts(filingId)).filter((row) => row.taxYear === taxYear);
-        const before = newestFacts(rows);
-        const after = newestFacts(rows.filter((row) => !ids.has(row.id)));
-        statements.push(...(await this.takeBackK1Answers(filingId, taxYear, before, after)));
+      for (const filingId of new Set(affected.map((row) => String(row.filing_id)))) {
+        const facts = await this.listFacts(filingId);
+        const years = facts.filter((row) => ids.has(row.id)).map((row) => row.taxYear);
+        for (const taxYear of new Set(years)) {
+          const rows = facts.filter((row) => row.taxYear === taxYear);
+          const before = newestFacts(rows);
+          const after = newestFacts(rows.filter((row) => !ids.has(row.id)));
+          /*
+           * Deleting a withdrawal isn't confirmation of an older answer.
+           * Keep the key open only if a value would come back, including
+           * zero or false. A corrected form can also blank a document row:
+           * removing the correction should restore that row. Only protect
+           * answer withdrawals, including the older confirmation note.
+           */
+          const needsConfirmation = "needs confirmation after a source was removed";
+          const withdrawn = new Map(
+            before
+              .filter(
+                ({ value, sourceNote }) =>
+                  value === null &&
+                  (sourceNote?.startsWith("Taken back:") ||
+                    sourceNote?.endsWith(needsConfirmation)),
+              )
+              .map((row) => [row.key, row]),
+          );
+          for (const [index, row] of after.entries()) {
+            const empty = withdrawn.get(row.key);
+            if (!empty || row.value === null) continue;
+            after[index] = empty;
+            const { sql, args } = insertFact({
+              id: makeId("fact"),
+              userId: await this.owner(filingId),
+              filingId,
+              taxYear,
+              category: empty.category,
+              key: empty.key,
+              value: null,
+              sourceNote: "Taken back: the earlier answer still needs confirmation",
+            });
+            statements.push({ sql, params: args });
+          }
+          statements.push(...(await this.takeBackK1Answers(filingId, taxYear, before, after, ids)));
+        }
       }
       await this.kernel.db.batch(statements);
     });

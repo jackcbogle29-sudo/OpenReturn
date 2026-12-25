@@ -108,6 +108,87 @@ describe("California payments and a spouse's Schedule K-1", () => {
     expect(await value(withholding, other.id)).toBe(90);
   });
 
+  it("does not restore 592-B when a corrected second K-1 outlives its document", async () => {
+    const { store, shelf, filing, other, put, value } = await setup();
+    const second = { ...paper, entityName: "Pine Mill", entityEin: "00-0008424" };
+    const { document } = await shelf.addFile({
+      profile: "you",
+      filename: "pine.pdf",
+      bytes: new TextEncoder().encode("Pine K-1"),
+    });
+    await shelf.replaceReadings(document.id, [
+      {
+        toolName: "ingest-schedule-k1",
+        label: "K-1",
+        issuer: second.entityName,
+        taxYear: 2025,
+        input: second,
+        problem: null,
+      },
+    ]);
+    const readings = (await shelf.listReadings("you")).filter(
+      (row) => row.documentId === document.id,
+    );
+    const result = await recordReadingsInFiling({
+      shelf,
+      store,
+      filing,
+      readings,
+      filenameOf: () => document.filename,
+    });
+    expect(result.recorded).toHaveLength(1);
+    expect(await value(withholding)).toBeNull();
+    const key = "k1.s_corporation.pine-mill";
+    expect(await value(key)).toMatchObject({ entityName: second.entityName });
+    const corrected = { ...second, boxes: [{ box: "1", amount: 20_000 }] };
+    await put(key, "k1", corrected);
+    await shelf.remove(document);
+    expect(await value(key)).toEqual(corrected);
+    const answers = (await store.listFacts(filing.id)).filter((row) => row.key === withholding);
+    expect(answers.map((row) => row.value)).toEqual([null, 5250]);
+    expect(await value(withholding, other.id)).toBe(90);
+    await put(withholding, "estimated_payments", 0);
+    expect(await value(withholding)).toBe(0);
+  });
+
+  it("deleting the withdrawal of a credit cannot confirm the earlier $8,000", async () => {
+    const { store, filing, put, value } = await setup();
+    await put("k1.s_corporation.elm-works", "k1", {
+      ...paper,
+      boxes: [{ box: "1", amount: 20_000 }],
+    });
+    const credits = async () =>
+      (await store.listFacts(filing.id)).filter((row) => row.key === credit);
+    const [empty, original] = await credits();
+    expect(empty.value).toBeNull();
+    await store.deleteFact(empty.id);
+    expect(await value(credit)).toBeNull();
+    expect((await credits())[1]).toEqual(original);
+    await put(credit, "state_local_tax", {
+      entityName: paper.entityName,
+      entityId: paper.entityEin,
+      credit: 1600,
+    });
+    expect(await value(credit)).toMatchObject({ credit: 1600 });
+  });
+
+  it("deleting a partly cleared holding cannot restore its withdrawn California adjustment", async () => {
+    const { store, filing, put, value } = await setup();
+    const key = "k1.holding.elm-works";
+    const owner = { owner: "spouse", materiallyParticipated: false };
+    await put(key, "k1", { ...owner, californiaScheduleEAdjustment: 600 });
+    await put("k1.s_corporation.elm-works", "k1", {
+      ...paper,
+      boxes: [{ box: "1", amount: 20_000 }],
+    });
+    const held = (await store.listFacts(filing.id)).find((row) => row.key === key);
+    expect(held?.value).toEqual(owner);
+    await store.deleteFact(held!.id);
+    expect(await value(key)).toEqual(owner);
+    await put(key, "k1", { ...owner, californiaScheduleEAdjustment: 0 });
+    expect(await value(key)).toEqual({ ...owner, californiaScheduleEAdjustment: 0 });
+  });
+
   it.each(["decision", "shelf", "withdraw", "ledger"])(
     "takes answers back on a change from %s, only in that return",
     async (change) => {

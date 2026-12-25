@@ -29,7 +29,7 @@ import {
   type PassThroughItem,
 } from "../../../federal/passThrough/items.js";
 import type { LimitContext } from "../../../federal/passThrough/limits.js";
-import { sortPassiveK1 } from "../../../federal/passThrough/passiveActivity.js";
+import { noSpecialAllowance, sortPassiveK1 } from "../../../federal/passThrough/passiveActivity.js";
 import { activityWithAmount, isPassiveItem } from "../../../federal/passThrough/passiveGroups.js";
 import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
 import { sum } from "../../../money.js";
@@ -118,6 +118,7 @@ function onPartsIVAndV(
   items: PassThroughItem[],
   federal: PassThroughItem[],
   context: LimitContext,
+  partVCarry?: number,
 ): Outcome {
   const sorted = sortPassiveK1({ entity: view, items }, context);
   if (sorted.kind === "stopped") return sorted.outcome;
@@ -129,6 +130,36 @@ function onPartsIVAndV(
     californiaNet: current.netIncome - current.netLoss,
     federalNet: netOf(federal.filter((item) => activityWithAmount(item) === current.k1?.type)),
   }));
+  if (partVCarry) {
+    /*
+     * Do not assign the prior loss to a box. Part V and the California
+     * adjustment both use one Schedule E total. An unresolved rental
+     * allowance or a Part IV row still needs a split (2025 Form 8582, p. 10).
+     */
+    const rows = activities.flatMap((activity) => activity.rows);
+    const needsParticipation =
+      view.holding?.activelyParticipated === undefined &&
+      !noSpecialAllowance(context) &&
+      rows.some((row) => row.k1?.type === "net_rental_real_estate_income");
+    if (needsParticipation || rows.length < 2 || rows.some((row) => row.part !== "part5")) {
+      return gapOf(
+        view,
+        "the loss carried from more than one activity needs a split between Parts IV and V.",
+      );
+    }
+    const total = sum(...rows.map((row) => row.netIncome));
+    const combined = {
+      ...rows[0],
+      factKey: view.key,
+      name: view.name,
+      netIncome: total,
+      priorUnallowedLoss: partVCarry,
+    };
+    return {
+      kind: "ready",
+      activities: [{ ...restOf(view, total, federal, true), rows: [combined] }],
+    };
+  }
   const types = sorted.activities.map(({ rows }) => rows[0].k1?.type);
   const rest = onScheduleE(view, sorted.passed);
   const federalRest = federal.filter((item) => !types.includes(activityWithAmount(item)));
@@ -180,7 +211,7 @@ function californiaOutcome(
   }
   const california = onScheduleE(view, allowed);
   if (passive && isPubliclyTraded(view)) return fromPtp(view, california, federal);
-  if (passive) return onPartsIVAndV(view, allowed, federal, context);
+  if (passive) return onPartsIVAndV(view, allowed, federal, context, limit.partVCarry);
   return { kind: "ready", activities: [restOf(view, netOf(california), federal)] };
 }
 
@@ -195,6 +226,13 @@ export function californiaK1s(
   rentalLoss = false,
 ): CaliforniaK1s {
   const { context, results } = californiaLimits(facts, entities, federal, rentalLoss);
+  // FTB 3801 Part VII shares unallowed losses by activity. A competing
+  // loss can change that allocation even with the same total on line 3.
+  const competing =
+    rentalLoss ||
+    results.filter(
+      ({ hasLoss, passive, entity }) => passive && hasLoss && !isPubliclyTraded(entity),
+    ).length > 1;
   const listed = results
     .filter(
       ({ entity, passive }) =>
@@ -203,7 +241,16 @@ export function californiaK1s(
         onScheduleE(entity, entity.priorYearItems).length > 0 ||
         adjustmentOf(entity) !== 0,
     )
-    .map((each) => ({ ...each, outcome: californiaOutcome(each, context) }));
+    .map((each) => ({
+      ...each,
+      outcome:
+        competing && each.limit.kind === "allowed" && each.limit.partVCarry
+          ? gapOf(
+              each.entity,
+              "a carried loss must be split by activity to allocate unallowed losses in Part VII.",
+            )
+          : californiaOutcome(each, context),
+    }));
   type Listed = (typeof listed)[number];
   const keysOf = ({ outcome }: Listed) => (outcome.kind === "waiting" ? outcome.factKeys : []);
   const activitiesOf = ({ outcome }: Listed) =>

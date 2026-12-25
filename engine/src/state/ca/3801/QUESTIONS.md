@@ -232,7 +232,11 @@ default changes a dollar amount.
   - **More than one passive activity.** Column (c) and the carried loss are stated in
     one amount for the whole K-1. With 0 for both, several activities are fine.
     A total income adjustment can stand without the form when the limits cannot
-    cut it. When the form files, an unknown split leaves its rows unknown, even
+    cut it. One California-only carried loss can use one Part V total when
+    all current Schedule E amounts are passive income reported together and
+    no rental allowance or competing loss depends on the split (FTB 3801
+    lines 2a and 2c and Part VII).
+    Otherwise an unknown split leaves the form's rows unknown, even
     if line 3 alone could be figured. The instructions require the amounts by
     activity (`ca-565-sched-k1-inst-2025::sec::passive-activity-loss-and-credit-rules::b01`).
     A publicly traded partnership is one pool.

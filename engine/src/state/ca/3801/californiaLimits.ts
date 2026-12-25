@@ -50,6 +50,7 @@ type CaliforniaLimit =
       view: PassThroughEntity;
       allowed: PassThroughItem[];
       federal: PassThroughItem[];
+      partVCarry?: number;
     };
 
 export interface CaliforniaK1Result {
@@ -149,7 +150,13 @@ function resultOf(
       "the publicly traded partnership's passive limit allows a different section 1231 loss for California, which needs a separate carryover.",
     );
   }
-  return { kind: "allowed", view, allowed: limited.allowed, federal: routed.allowed };
+  return {
+    kind: "allowed",
+    view,
+    allowed: limited.allowed,
+    federal: routed.allowed,
+    partVCarry: amounts.partVCarry,
+  };
 }
 
 export function californiaLimits(
