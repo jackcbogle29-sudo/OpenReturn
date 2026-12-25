@@ -59,6 +59,22 @@ describe("where a K-1 answer goes", () => {
       `record-tax-facts: key ${factKey}, category estimated_payments, value the amount`,
     );
   });
+
+  it("records whether this year's PTE credit came through a disregarded single-member LLC", () => {
+    const factKey = "ca_pte_elective_credit.delta";
+    const line = recordOf({ factKey, fields: ["whole_fact"], question: "" });
+    expect(line).toContain(`record-tax-facts: key ${factKey}, category state_local_tax`);
+    expect(line).toContain("throughDisregardedSmllc: boolean");
+    expect(line).toMatch(/ask.*single.member LLC.*disregarded/i);
+  });
+
+  it("records one California regular-tax difference per disregarded LLC, including zero", () => {
+    const factKey = "ca_disregarded_entity.tax_on_income";
+    const line = recordOf({ factKey, fields: ["whole_fact"], question: "" });
+    expect(line).toContain(`record-tax-facts: key ${factKey}, category state_local_tax`);
+    expect(line).toContain("[{ entityName: string, taxOnIncome: number }]");
+    expect(line).toMatch(/regular tax.*without.*0 for a loss/);
+  });
 });
 
 describe("the schedule-k1 skill", () => {

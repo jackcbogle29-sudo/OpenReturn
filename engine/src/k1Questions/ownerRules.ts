@@ -4,6 +4,7 @@
  * them; they go on the holding (facts/kinds/k1Holding.ts).
  */
 
+import { BUSINESS_LOSS_LIMIT_KEYS } from "../facts/index.js";
 import { businessIsPassive, type K1CarriedPassiveLosses } from "../facts/kinds/k1Holding.js";
 import { k1CreditLineOf } from "../federal/3800/k1Credits.js";
 import { activityTypeOf } from "../federal/passThrough/activityType.js";
@@ -17,6 +18,7 @@ import {
   isUnplacedOnForm8582,
   soldActivityType,
 } from "../federal/passThrough/passiveActivity.js";
+import { needsBusinessForCarry } from "../federal/passThrough/passiveGroups.js";
 import { isPubliclyTraded } from "../federal/passThrough/publiclyTraded.js";
 import { sum } from "../money.js";
 import {
@@ -55,17 +57,22 @@ const businessIncomeOf = ({ entity: { items } }: K1Case) =>
 /*
  * Whether the K-1 may be a trading fund's: one of the signs, or a partnership's
  * business loss next to capital gains, as a trader without a section 475 election
- * reports its expenses and its trades. With the election the trades are in box 1 too,
- * and only interest and dividends are left as a sign, which any business can have. It
- * is then asked of an owner who does no work there, where a yes moves a line: a loss is
- * deducted at once, and income frees no passive loss and is investment income on Form
- * 4952. (A publicly traded partnership is not on Form 8582, and one that trades has
- * section 1256 contracts, a sign above.) An unanswered question is read as "not a trader".
+ * reports its expenses and trades. With a section 475 election box 1 can
+ * be the only sign. Trading income counts even for an active owner above
+ * the NIIT threshold (section 1411(c)(2)(B)). Form 461 also counts a
+ * trader's gains unless the owner has stated the business gain already.
  */
 function mayBeTrader(k1: K1Case): boolean {
   const signs = TRADER_SIGNS[k1.entity.form] ?? [];
   if (k1.entity.items.some(({ box, code }) => signs.includes(`${box} ${code ?? ""}`))) return true;
   const income = businessIncomeOf(k1);
+  if (
+    k1.files("form-461") &&
+    k1.valueOf(BUSINESS_LOSS_LIMIT_KEYS.businessCapitalGain) === undefined &&
+    hasCapitalGain(k1.entity)
+  )
+    return true;
+  if (k1.holding.materiallyParticipated === true && income > 0 && k1.k1MayOweNiit) return true;
   if (!isPartner(k1) || income === 0) return false;
   if (income < 0 && has(k1, ...CAPITAL_GAINS)) return true;
   return (
@@ -82,8 +89,6 @@ const callsItTrading = (k1: K1Case) =>
 
 const TRADER =
   'Does the K-1\'s statement, a footnote or the fund\'s letter say that the fund is a trader in securities or commodities? It may say "trading activities" or "section 475". If it says nothing like that, the answer is no.';
-
-const carriedPassive = (k1: K1Case) => (k1.holding.carriedLosses?.passive ?? 0) > 0;
 
 const credits = (k1: K1Case) =>
   k1.entity.items
@@ -117,19 +122,18 @@ const hasResult = (k1: K1Case, ...types: ReadonlyArray<ItemType>) => {
 /*
  * A capital gain of a business's own property is free of the net investment income tax
  * for an owner who works there (businessGainRules.ts), and a K-1 of a
- * business that is sold can have that gain alone. A fund's limited partner is not asked.
+ * business that is sold can have that gain alone. Item G alone cannot rule out work in the business.
  */
 const gainMayBeFreeOfNiit = (k1: K1Case) =>
   k1.files("form-8960") &&
   hasCapitalGain(k1.entity) &&
-  !isLimitedPartner(k1) &&
   k1.holding.tradesFinancialInstruments !== true;
 
 /* The participation answer decides something: the business, a loss held back, a credit, a trading fund's interest, or the tax on a gain. */
 const participationMatters = (k1: K1Case) =>
   !isTrust(k1) &&
   (hasResult(k1, "ordinary_business_income") ||
-    carriedPassive(k1) ||
+    needsBusinessForCarry(k1.entity) ||
     credits(k1).some((credit) => credit.rental !== true) ||
     (k1.holding.tradesFinancialInstruments === true &&
       has(k1, "investment_interest_expense", "trading_income")) ||

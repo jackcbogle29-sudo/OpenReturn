@@ -46,7 +46,9 @@ export function register(): void {
        * line 1, the K-1s' interest included.
        */
       "0.line.1_investment_interest_paid": (_, info) =>
-        info.caInvestmentInterestPaid ?? line1(info),
+        info.caK1InterestHold
+          ? figuredPart(info.caK1InterestHold)
+          : (info.caInvestmentInterestPaid ?? line1(info)),
       // ca-3526-inst-2025::sec::face-page-1::b01: "from 2024 form FTB 3526, line 7. If zero or less, enter 0".
       "0.line.2_disallowed_prior_year_interest": (_, info) =>
         info.caDisallowedInterestCarryover === undefined
@@ -78,7 +80,11 @@ export function register(): void {
        * net gain with California's differences (dispositions.ts), a net loss as 0.
        */
       "0.line.4b_net_gain_investment_property": (form, info) =>
-        californiaNetGain(form, info.caCapitalDifference, info.k1TradingGains),
+        californiaNetGain(
+          form,
+          info.caCapitalDifference,
+          info.caK1TradingHold ?? info.k1TradingGains,
+        ),
       /*
        * ca-3526-inst-2025::sec::line-4c::b01: "the excess of your net long-term
        * capital gain over net short-term capital loss", capped at line 4b as
@@ -138,6 +144,7 @@ export function register(): void {
        * ever carries other expenses, read the investment part, not the whole line.
        */
       "0.line.5_investment_expenses": (form, info) => {
+        if (info.caK1TradingHold) return figuredPart(info.caK1TradingHold);
         if (info.caRoyaltyExpensesGap !== undefined) return unsupported(info.caRoyaltyExpensesGap);
         if (info.investmentExpenses === undefined || info.caRoyaltyExpenses === undefined) {
           return undefined;

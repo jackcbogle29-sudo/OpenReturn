@@ -1,5 +1,5 @@
 import { createTool } from "@mastra/core/tools";
-import { ssnOf } from "@openreturn/engine";
+import { changesK1Input, ssnOf } from "@openreturn/engine";
 import {
   isAttachmentFactKey,
   isEstimatedTaxPaymentFactKey,
@@ -21,6 +21,8 @@ import {
   resolveQuestion,
 } from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
+import { factRow } from "../ingest/ingestShared";
+import { k1AnswersTakenBack } from "../ingest/recordedK1";
 import { paymentConflicts, paymentRefusal } from "./estimatedTaxFacts";
 import { requireUserContext } from "./userContext";
 
@@ -150,6 +152,33 @@ const k1Refusal = ({ key }: z.infer<typeof factInput>): string | undefined =>
 const refusalOf = (fact: z.infer<typeof factInput>): string | undefined =>
   paymentRefusal(fact) ?? oidRefusal(fact) ?? realEstateRefusal(fact) ?? k1Refusal(fact);
 
+function checkFacts(facts: z.infer<typeof factInput>[]) {
+  if (facts.length === 0 || facts.length > MAX_FACTS_PER_CALL) {
+    throw new Error(
+      `record-tax-facts takes 1 to ${MAX_FACTS_PER_CALL} facts; got ${facts.length}. Nothing was recorded. Split the facts into calls of ${MAX_FACTS_PER_CALL} or fewer.`,
+    );
+  }
+  if (new Set(facts.map((fact) => fact.key)).size < facts.length) {
+    throw new Error(
+      "Two facts in this call have the same key. Nothing was recorded. A key holds one value: add up two amounts of one total, or give each item a key of its own.",
+    );
+  }
+  const badSsnKeys = facts.filter(isBadSsnFact).map((fact) => fact.key);
+  if (badSsnKeys.length > 0) {
+    throw new Error(
+      `${badSsnKeys.join(", ")} must be a Social Security number of 9 digits. Nothing was recorded. Ask the user for the number; never record a placeholder or an example.`,
+    );
+  }
+  /* An attachment's value is a stored document's id: only attach-document finds it, so none is invented. */
+  const attachmentFacts = facts.filter((fact) => isAttachmentFactKey(fact.key));
+  if (attachmentFacts.length > 0) {
+    throw new Error(
+      `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
+    );
+  }
+  throwIfRefused(facts.flatMap((fact) => refusalOf(fact) ?? []));
+}
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -161,33 +190,11 @@ export const recordTaxFacts = createTool({
   }),
   outputSchema: z.object({
     recorded: z.array(z.object({ key: z.string(), id: z.string() })),
+    askAgain: z.array(z.string()).optional(),
   }),
   execute: async (input, context) => {
     const { facts, year } = input;
-    if (facts.length === 0 || facts.length > MAX_FACTS_PER_CALL) {
-      throw new Error(
-        `record-tax-facts takes 1 to ${MAX_FACTS_PER_CALL} facts; got ${facts.length}. Nothing was recorded. Split the facts into calls of ${MAX_FACTS_PER_CALL} or fewer.`,
-      );
-    }
-    if (new Set(facts.map((fact) => fact.key)).size < facts.length) {
-      throw new Error(
-        "Two facts in this call have the same key. Nothing was recorded. A key holds one value: add up two amounts of one total, or give each item a key of its own.",
-      );
-    }
-    const badSsnKeys = facts.filter(isBadSsnFact).map((fact) => fact.key);
-    if (badSsnKeys.length > 0) {
-      throw new Error(
-        `${badSsnKeys.join(", ")} must be a Social Security number of 9 digits. Nothing was recorded. Ask the user for the number; never record a placeholder or an example.`,
-      );
-    }
-    /* An attachment's value is a stored document's id: only attach-document finds it, so none is invented. */
-    const attachmentFacts = facts.filter((fact) => isAttachmentFactKey(fact.key));
-    if (attachmentFacts.length > 0) {
-      throw new Error(
-        `${attachmentFacts.map((fact) => fact.key).join(", ")} names a document the return must include. Nothing was recorded. Call attach-document with the key after the taxpayer uploads the document; never record it here.`,
-      );
-    }
-    throwIfRefused(facts.flatMap((fact) => refusalOf(fact) ?? []));
+    checkFacts(facts);
     const { scope, userId, filingId } = await requireUserContext(context);
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
@@ -200,11 +207,30 @@ export const recordTaxFacts = createTool({
       sourceNote: fact.sourceNote,
     }));
     /* Cade can send two calls in one turn, and the second must see the payments of the first. */
-    await recordPlannedFacts(scope, async () => {
+    const { askAgain } = await recordPlannedFacts(scope, async () => {
       throwIfRefused(await refusalsOnFile(scope, year, facts));
-      return { facts: rows };
+      if (!rows.some(changesK1Input)) return { facts: rows, askAgain: [] };
+      /*
+       * A corrected broker basis or California carry can change a K-1
+       * total here, too. A replacement confirmed in this call stands.
+       */
+      const ctx = { scope, userId, filingId, year, sourceNote: undefined };
+      const changed = new Set(rows.map(({ key }) => key));
+      const withdrawn = await k1AnswersTakenBack(ctx, rows, "A fact used by a K-1 changed.");
+      return {
+        facts: [
+          ...rows,
+          ...withdrawn.facts
+            .filter(({ key }) => !changed.has(key))
+            .map((fact) => factRow(ctx, fact)),
+        ],
+        askAgain: withdrawn.askAgain.filter((key) => !changed.has(key)),
+      };
     });
-    return { recorded: rows.map(({ key, id }) => ({ key, id })) };
+    return {
+      recorded: rows.map(({ key, id }) => ({ key, id })),
+      ...(askAgain.length ? { askAgain } : {}),
+    };
   },
 });
 

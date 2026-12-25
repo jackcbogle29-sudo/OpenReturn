@@ -6,10 +6,14 @@
 
 import { deleteFilingBlobs } from "../../../cade/src/mastra/db/blobStore";
 import { createOwnerFiling, deleteFilingCascade } from "../../../cade/src/mastra/db/filings";
+import { inTurn } from "../../../cade/src/mastra/db/inTurn";
+import { insertFact, newestFacts } from "../../../cade/src/mastra/db/taxFacts";
 import { createDocument } from "../../../cade/src/mastra/db/userDocuments";
 import type { AIDecisionRow, TaxFactRow } from "../../../engine/src/facts/rows";
+import { changesK1Input, outdatedK1Answers } from "../../../engine/src/k1Questions/outdated";
+import type { K1Facts } from "../../../engine/src/k1Questions/rule";
 import { alexScenario } from "../../../engine/tests/scenarios/alex/index";
-import type { DesktopKernel, ProviderId } from "../kernel/types";
+import type { DesktopKernel, ProviderId, SqlValue } from "../kernel/types";
 import { forgetFactDeletions } from "./draftStatus";
 
 /* The person at this computer: Ask threads are theirs, not a return's. */
@@ -302,25 +306,153 @@ export class FilingStore {
     input: { category: string; key: string; value: unknown; sourceNote: string },
   ): Promise<string> {
     const id = makeId("fact");
-    await this.kernel.db.execute(
-      `INSERT INTO tax_facts (id, user_id, filing_id, tax_year, category, fact_key, fact_value, source_note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        await this.owner(filingId),
-        filingId,
-        taxYear,
-        input.category,
-        input.key,
-        JSON.stringify(input.value),
-        input.sourceNote,
-      ],
-    );
+    const userId = await this.owner(filingId);
+    const write = () => insertFact({ ...input, id, filingId, userId, taxYear });
+    if (!changesK1Input(input)) {
+      const { sql, args } = write();
+      await this.kernel.db.execute(sql, args);
+      return id;
+    }
+    await inTurn(async () => {
+      const before = newestFacts(
+        (await this.listFacts(filingId)).filter((row) => row.taxYear === taxYear),
+      );
+      const after = [input, ...before.filter((row) => row.key !== input.key)];
+      const { sql, args } = write();
+      const taken = await this.takeBackK1Answers(filingId, taxYear, before, after);
+      await this.kernel.db.batch([{ sql, params: args }, ...taken]);
+    });
     return id;
   }
 
+  private async takeBackK1Answers(
+    filingId: string,
+    taxYear: number,
+    before: TaxFactRow[],
+    after: K1Facts,
+    removed?: ReadonlySet<string>,
+  ) {
+    if (![before, after].some((rows) => rows.some((row) => row.category === "k1"))) return [];
+    const status = (await this.listDecisions(filingId)).find(
+      (row) => row.decisionKey === "decisions.scope.filing_status",
+    );
+    const joint = !status || status.decision === "married_filing_jointly";
+    const separate = status?.decision === "married_filing_separately";
+    /*
+     * A changed K-1 can withdraw just one field of a holding. On deletion
+     * keep its remaining fields in place of the older, superseded answer.
+     * A simultaneous change to the K-1 may take back more fields.
+     */
+    const partial = before.filter(
+      (row) =>
+        removed?.has(row.id) &&
+        row.value !== null &&
+        row.sourceNote?.startsWith("Taken back:") &&
+        after.some((older) => older.key === row.key && older.value !== null),
+    );
+    const current = partial.length
+      ? after.map((row) => partial.find((held) => held.key === row.key) ?? row)
+      : after;
+    const changed = outdatedK1Answers(before, current, { joint, separate });
+    const taken = [
+      ...changed,
+      ...partial.filter((row) => !changed.some((answer) => answer.key === row.key)),
+    ];
+    if (!taken.length) return [];
+    const userId = await this.owner(filingId);
+    return taken.map(({ category, key, value }) => {
+      const { sql, args } = insertFact({
+        id: makeId("fact"),
+        filingId,
+        userId,
+        taxYear,
+        category,
+        key,
+        value,
+        sourceNote: "Taken back: a document or fact used with the K-1 changed",
+      });
+      return { sql, params: args };
+    });
+  }
+
   async deleteFact(factId: string): Promise<void> {
-    await this.kernel.db.execute(`DELETE FROM tax_facts WHERE id = ?`, [factId]);
+    await this.removeFacts({ factId });
+  }
+
+  /*
+   * The ledger and document shelf remove rows rather than writing a null.
+   * Removing a correction can expose an older paper. Compare what survives
+   * in each return, then withdraw its stale answers in the same transaction.
+   */
+  async removeFacts(
+    source: { factId: string } | { documentId: string } | { readingId: string; filingId: string },
+  ): Promise<void> {
+    const [condition, params]: [string, SqlValue[]] =
+      "factId" in source
+        ? ["id = ?", [source.factId]]
+        : "documentId" in source
+          ? [
+              "id IN (SELECT fact_id FROM shelf_fact_sources WHERE document_id = ?)",
+              [source.documentId],
+            ]
+          : [
+              "id IN (SELECT fact_id FROM shelf_fact_sources WHERE reading_id = ? AND filing_id = ?)",
+              [source.readingId, source.filingId],
+            ];
+    await inTurn(async () => {
+      const affected = await this.kernel.db.query(
+        `SELECT id, filing_id, tax_year FROM tax_facts WHERE ${condition}`,
+        params,
+      );
+      if (!affected.length) return;
+      const ids = new Set(affected.map((row) => String(row.id)));
+      const statements = [{ sql: `DELETE FROM tax_facts WHERE ${condition}`, params }];
+      for (const filingId of new Set(affected.map((row) => String(row.filing_id)))) {
+        const facts = await this.listFacts(filingId);
+        const years = facts.filter((row) => ids.has(row.id)).map((row) => row.taxYear);
+        for (const taxYear of new Set(years)) {
+          const rows = facts.filter((row) => row.taxYear === taxYear);
+          const before = newestFacts(rows);
+          const after = newestFacts(rows.filter((row) => !ids.has(row.id)));
+          /*
+           * Deleting a withdrawal isn't confirmation of an older answer.
+           * Keep the key open only if a value would come back, including
+           * zero or false. A corrected form can also blank a document row:
+           * removing the correction should restore that row. Only protect
+           * answer withdrawals, including the older confirmation note.
+           */
+          const needsConfirmation = "needs confirmation after a source was removed";
+          const withdrawn = new Map(
+            before
+              .filter(
+                ({ value, sourceNote }) =>
+                  value === null &&
+                  (sourceNote?.startsWith("Taken back:") ||
+                    sourceNote?.endsWith(needsConfirmation)),
+              )
+              .map((row) => [row.key, row]),
+          );
+          for (const [index, row] of after.entries()) {
+            const empty = withdrawn.get(row.key);
+            if (!empty || row.value === null) continue;
+            after[index] = empty;
+            const { sql, args } = insertFact({
+              id: makeId("fact"),
+              userId: await this.owner(filingId),
+              filingId,
+              taxYear,
+              category: empty.category,
+              key: empty.key,
+              value: null,
+              sourceNote: "Taken back: the earlier answer still needs confirmation",
+            });
+            statements.push({ sql, params: args });
+          }
+          statements.push(...(await this.takeBackK1Answers(filingId, taxYear, before, after, ids)));
+        }
+      }
+      await this.kernel.db.batch(statements);
+    });
   }
 
   async listAssumptions(filingId: string): Promise<TaxFactRow[]> {

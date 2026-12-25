@@ -8,6 +8,7 @@ import { fillGaps } from "./assumptions.js";
 import { evaluateDeductions, type DeductionsSummary } from "./deductions/evaluate.js";
 import { bindingKind as registeredBindingKind } from "./engine.js";
 import { evaluateForms } from "./evaluateForms.js";
+import { CA_RETURN_AMOUNT_KEYS } from "./facts/kinds/caReturnAmounts.js";
 import type { AIDecisionRow, TaxFactRow } from "./facts/rows.js";
 import type { FilingInfo } from "./filingInfo.js";
 import { incomeForForms } from "./incomeForForms.js";
@@ -36,7 +37,11 @@ export {
   type K1OpenQuestions,
   type K1Question,
 } from "./k1Questions/index.js";
-export { outdatedK1Answers, type TakenBackK1Answer } from "./k1Questions/outdated.js";
+export {
+  changesK1Input,
+  outdatedK1Answers,
+  type TakenBackK1Answer,
+} from "./k1Questions/outdated.js";
 export { sum } from "./money.js";
 export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
@@ -133,11 +138,19 @@ function supersede<T>(rows: T[], keyer: (row: T) => string): T[] {
 export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
   const { filing, authEmail = null } = inputs;
   /*
-   * A fact has no delete: a null as the newest one of a key takes it back. No form
-   * reads it, so an answer that was taken back is one that nobody gave: a form asks
-   * for it when the return itself needs it, and never because it was there before.
+   * A null as the newest fact of a key takes the value back. A form
+   * asks for it again only when the return needs that answer.
    */
-  const facts = supersede(inputs.facts, (fact) => fact.key).filter(({ value }) => value !== null);
+  const newest = supersede(inputs.facts, (fact) => fact.key);
+  const facts = newest.filter(({ value }) => value !== null);
+  /*
+   * The total on Form 592-B can include withholding unrelated to the
+   * last K-1. Its withdrawal means "confirm the total", even with no
+   * remaining K-1. Keep that signal for the forms only, never as an amount.
+   */
+  const confirmWithholding = newest.find(
+    (fact) => fact.key === CA_RETURN_AMOUNT_KEYS.withholding592B && fact.value === null,
+  );
   const priorYear = resolvePriorYearFacts(facts);
   const assumptions = supersede(inputs.assumptions ?? [], (assumption) => assumption.key);
   const filled = fillGaps(priorYear.facts, assumptions);
@@ -146,7 +159,7 @@ export function evaluateScenario(inputs: ScenarioInputs): EvaluatedScenario {
 
   const { filingInfo, ctx, forms, attachments } = evaluateForms(
     filing.taxYear,
-    filled.facts,
+    confirmWithholding ? [...filled.facts, confirmWithholding] : filled.facts,
     decisions,
   );
   const deductions = evaluateDeductions({

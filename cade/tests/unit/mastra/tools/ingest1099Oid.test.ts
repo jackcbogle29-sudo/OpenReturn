@@ -1,6 +1,7 @@
 import { RequestContext } from "@mastra/core/request-context";
 import {
   AMT_KEYS,
+  caCaliforniaAmountKey,
   caScheduleCaAdditionKey,
   makeChildInvestmentIncomeFactKey,
   makeDependentFactKey,
@@ -215,6 +216,37 @@ describe("ingest-1099-oid", () => {
 });
 
 describe("an answer for the whole return given before a bond came in", () => {
+  it("asks again for Schedule CA (540NR) line 2b, column E, after new taxable interest", async () => {
+    // FTB 2025 Schedule CA (540NR), column E, line 2: the total can include this bond.
+    const interest = caCaliforniaAmountKey("2b");
+    const dividends = caCaliforniaAmountKey("3b");
+    keep(factOf(interest, 500, "state_local_tax"));
+    keep(factOf(dividends, 0, "state_local_tax"));
+    expect((await ingest(NOTE)).askAgain).toContain(interest);
+    expect(store.get(interest)?.value).toBeNull();
+    expect(store.get(dividends)?.value).toBe(0);
+  });
+
+  it("takes back a California interest total for changes to interest, including a removal", async () => {
+    const interest = caCaliforniaAmountKey("2b");
+    const state = () => keep(factOf(interest, 500, "state_local_tax"));
+    const bond = { ...NOTE, box1: 0, box2: 75 };
+    state();
+    expect((await ingest(bond)).askAgain).toContain(interest);
+    state();
+    expect((await ingest(bond)).askAgain).toBeUndefined();
+    expect((await correct(key("00077ald1"), { ...bond, box4: 10 })).askAgain).toBeUndefined();
+    expect(store.get(interest)?.value).toBe(500);
+    expect((await correct(key("00077ald1"), { ...bond, box2: 0 })).askAgain).toContain(interest);
+  });
+
+  it("leaves California interest alone for a U.S. Treasury bond", async () => {
+    const interest = caCaliforniaAmountKey("2b");
+    keep(factOf(interest, 500, "state_local_tax"));
+    await ingest({ description: "Treasury", box8: 500, box2: 350 });
+    expect(store.get(interest)?.value).toBe(500);
+  });
+
   const CALIFORNIA = caScheduleCaAdditionKey("2b");
   const PRIVATE_ACTIVITY = AMT_KEYS.privateActivityBondOid;
   const NEW_YORK = { description: "Harlow Water zero 2040", box11: 6000 };
@@ -225,6 +257,26 @@ describe("an answer for the whole return given before a bond came in", () => {
     keep(factOf(OID_AS_PRINTED_KEY, true));
     keep(factOf(CALIFORNIA, 0, "state_local_tax"));
     keep(factOf(PRIVATE_ACTIVITY, 0, "other"));
+  });
+
+  it("reopens both columns C and E for another state's municipal bond received while a resident", async () => {
+    const interest = caCaliforniaAmountKey("2b");
+    keep(factOf(interest, 500, "state_local_tax"));
+    const added = await ingest(NEW_YORK);
+    expect(added.askAgain).toEqual(expect.arrayContaining([CALIFORNIA, interest]));
+    expect(store.get(interest)?.value).toBeNull();
+    // The owner confirms all $6,000 while resident, plus the earlier $500.
+    keep(factOf(CALIFORNIA, 6000, "state_local_tax"));
+    keep(factOf(interest, 6500, "state_local_tax"));
+    expect((await ingest(NEW_YORK)).askAgain).toBeUndefined();
+    expect(store.get(interest)?.value).toBe(6500);
+    const removed = await correct(key("harlow-water-zero-2040"), { ...NEW_YORK, box11: 0 });
+    expect(removed.askAgain).toEqual(expect.arrayContaining([CALIFORNIA, interest]));
+    expect(store.get(interest)?.value).toBeNull();
+    keep(factOf(interest, 500, "state_local_tax"));
+    expect(
+      (await ingest({ description: "Other municipal bond", box11: 0, box2: 75 })).askAgain,
+    ).toContain(interest);
   });
 
   it("is taken back and asked again, each for the bonds it is about", async () => {

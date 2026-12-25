@@ -68,7 +68,7 @@ function form8960Resolution(inputs: ResolverInputs) {
             },
           ],
   });
-  return { resolution, stated, signals };
+  return { resolution, stated, signals, k1MayOweNiit: threshold !== undefined && magi > threshold };
 }
 
 /*
@@ -92,7 +92,7 @@ function line10Answer(inputs: ResolverInputs, itemizes: boolean): string[] {
 }
 
 export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
-  const { resolution, stated, signals } = form8960Resolution(inputs);
+  const { resolution, stated, signals, k1MayOweNiit } = form8960Resolution(inputs);
   const files = resolution.value === true;
   // Line 9b (…::sec::line-9b-state-local-and-foreign-income-tax::b02): the taxpayer's allocation.
   const allocableTax = num(inputs, ALLOCABLE_TAX_KEY);
@@ -138,6 +138,7 @@ export function resolve8960Info(inputs: ResolverInputs): Form8960FilingInfo {
     stateLocalTaxAllocableToInvestmentIncome: allocableTax,
     // Line 10 (…::sec::line-10-additional-modifications::b01): recorded when stated; asked only by line10Answer.
     additionalModifications: num(inputs, NET_INVESTMENT_INCOME_KEYS.additionalModifications),
+    k1MayOweNiit,
     passThroughBusiness: receivedOnReturn(inputs, "schedule_e_part_ii"),
     k1OtherFormIncome: onOtherForms,
     passThroughNetInvestmentAdjustment: receivedOnReturn(inputs, "form_8960_line_7"),

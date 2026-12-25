@@ -220,8 +220,8 @@ function thisYearsDifference({ entity, holding }: K1Case): number {
 }
 
 /*
- * What California's passive losses still carried from earlier years are above the federal
- * ones: a loss lowers the basis in the year it arises, deducted or not.
+ * A difference in losses still carried can come from the year of deduction
+ * alone. Only the loss when it arose changed basis (usc-26-2025::sec::s705::a-2).
  */
 function carriedLossDifference(k1: K1Case): number {
   const california = k1.valueOf(carriedLossKeyOf(k1));
@@ -233,11 +233,19 @@ function carriedLossDifference(k1: K1Case): number {
  * What moves an owner's basis: income, deductions, distributions and credits
  * taken back, and the federal basis of the sale, from which California's differs.
  */
-const basisItems: Counts = ({ entity }) => [
+const basisItems: Counts = ({ entity, holding, californiaPassiveLoss }) => [
   ...amountsOf(
     entity.items.filter(({ type }) => !["subset", "information", "payment"].includes(roleOf(type))),
   ),
-  ...(entity.dispositionSaleBases ?? []),
+  holding.dispositionSaleKeys,
+  entity.dispositionSaleBases,
+  holding.californiaScheduleEAdjustment,
+  holding.californiaInterestAdjustment,
+  holding.californiaDividendAdjustment,
+  holding.californiaCapitalGain,
+  holding.californiaSection1231Gain,
+  holding.carriedLosses?.passive,
+  californiaPassiveLoss,
 ];
 
 /* The federal basis of one of the sales, as Form 8949 uses it. */
@@ -270,13 +278,13 @@ function basisWithWhatDiffers(k1: K1Case): string {
     return `${known}If California never counted anything differently, its basis is the same.`;
   const whole = holding.disposedOfEntirely === true && holding.dispositionSaleKeys?.length === 1;
   if (!whole || federal === undefined)
-    return `${known}The California amounts on file already make California's basis another one.`;
-  const [nothing, withAmounts] =
+    return `${known}Check this part's California basis from your records. A difference in suspended losses alone does not change basis.`;
+  const earlier =
     carried === 0
-      ? ["nothing", "with this year's amounts"]
-      : ["nothing else", "with this year's amounts and the losses carried from earlier years"];
-  const california = formatDollars(sum(federal, thisYear, -carried));
-  return `${known}If California counted ${nothing} differently in the years before 2025, its basis is $${california}, ${withAmounts}.`;
+      ? ""
+      : ` A difference in suspended losses alone does not change basis. With no other earlier differences, it would be $${formatDollars(sum(federal, thisYear, -carried))} only if California counted $${formatDollars(Math.abs(carried))} ${carried > 0 ? "more" : "less"} loss when it arose.`;
+  const california = formatDollars(sum(federal, thisYear));
+  return `${known}If California counted nothing differently in the years before 2025, its basis is $${california} with this year's amounts.${earlier}`;
 }
 
 /* Asked last: the federal basis of the sale is settled, and the California amounts of this year and its carried loss are read. */
@@ -298,7 +306,7 @@ export const CALIFORNIA_SALE_BASIS_RULE: QuestionRule = {
     const { dateAcquired } = (k1.valueOf(nextSale(k1)) ?? {}) as Partial<TradeFactValue>;
     const several = (k1.holding.dispositionSaleKeys?.length ?? 0) > 1;
     const which = several && dateAcquired ? `the part that you got on ${dateAcquired}` : "it";
-    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? A sales schedule often has a column for states.${withTheDebts(k1)} ${basisWithWhatDiffers(k1)}`;
+    return `California figures the gain on your sale with its own tax basis, which moves with the income and losses that California counted in all the years. What was your California basis in ${which} on the day of the sale? If it differs from the federal basis, please confirm it from the state column of your sales schedule or your California records.${withTheDebts(k1)} ${basisWithWhatDiffers(k1)}`;
   },
 };
 

@@ -7,6 +7,7 @@
 
 import { defineForm } from "../../../defineForm.js";
 import { SSN } from "../../../values.js";
+import { withConfirmedWithholding } from "./confirmedWithholding.js";
 import { contribution, line110TotalContributions } from "./contributions.js";
 import {
   line40ChildDependentCareCredit,
@@ -304,26 +305,28 @@ export function register(): void {
       // Payments, lines 71 to 78 (payments.ts).
       "line.71_ca_income_tax_withheld": line71CaIncomeTaxWithheld,
       "line.72_ca_estimated_tax_payments": line72CaEstimatedTaxPayments,
-      "line.73_withholding_592b_593": line73Withholding592B593,
+      "line.73_withholding_592b_593": withConfirmedWithholding(line73Withholding592B593),
       "line.74_motion_picture_production_credit": line74MotionPictureProductionCredit,
       "line.75_eitc": line75Eitc,
       "line.76_young_child_tax_credit": line76YoungChildTaxCredit,
       "line.77_foster_youth_tax_credit": line77FosterYouthTaxCredit,
-      "line.78_total_payments": line78TotalPayments,
+      "line.78_total_payments": withConfirmedWithholding(line78TotalPayments),
 
       // Use tax, overpaid tax or tax due, amount you owe, refund: lines 91 to 115 (refundOrAmountDue.ts).
       "line.91_use_tax": line91UseTax,
       "line.91_no_use_tax_owed": line91NoUseTaxOwed,
       "line.92_full_year_health_coverage": line92FullYearHealthCoverage,
       "line.92_isr_penalty": line92IsrPenalty,
-      "line.93_payments_balance": line93PaymentsBalance,
-      "line.94_use_tax_balance": line94UseTaxBalance,
-      "line.95_payments_after_isr_penalty": line95PaymentsAfterIsrPenalty,
-      "line.96_isr_penalty_balance": line96IsrPenaltyBalance,
-      "line.97_overpaid_tax": line97OverpaidTax,
-      "line.98_applied_to_2026_estimated_tax": line98AppliedTo2026EstimatedTax,
-      "line.99_overpaid_tax_available": line99OverpaidTaxAvailable,
-      "line.100_tax_due": line100TaxDue,
+      "line.93_payments_balance": withConfirmedWithholding(line93PaymentsBalance),
+      "line.94_use_tax_balance": withConfirmedWithholding(line94UseTaxBalance),
+      "line.95_payments_after_isr_penalty": withConfirmedWithholding(line95PaymentsAfterIsrPenalty),
+      "line.96_isr_penalty_balance": withConfirmedWithholding(line96IsrPenaltyBalance),
+      "line.97_overpaid_tax": withConfirmedWithholding(line97OverpaidTax),
+      "line.98_applied_to_2026_estimated_tax": withConfirmedWithholding(
+        line98AppliedTo2026EstimatedTax,
+      ),
+      "line.99_overpaid_tax_available": withConfirmedWithholding(line99OverpaidTaxAvailable),
+      "line.100_tax_due": withConfirmedWithholding(line100TaxDue),
 
       // Contributions, codes 400 to 449 and line 110 (contributions.ts).
       "line.contrib_400_ca_seniors_special_fund": contribution(400),
@@ -347,13 +350,13 @@ export function register(): void {
       "line.110_total_contributions": line110TotalContributions,
 
       // Amount you owe, interest and penalties, refund: lines 111 to 115 (refundOrAmountDue.ts).
-      "line.111_amount_you_owe": line111AmountYouOwe,
+      "line.111_amount_you_owe": withConfirmedWithholding(line111AmountYouOwe),
       "line.112_interest_and_late_penalties": line112InterestAndPenalties,
       "line.112_ftb_5805_attached": line113Ftb5805Attached,
       "line.112_ftb_5805f_attached": line113Ftb5805FAttached,
       "line.113_underpayment_estimated_tax": line113UnderpaymentEstimatedTax,
-      "line.114_total_amount_due": line114TotalAmountDue,
-      "line.115_refund_or_no_amount_due": line115RefundOrNoAmountDue,
+      "line.114_total_amount_due": withConfirmedWithholding(line114TotalAmountDue),
+      "line.115_refund_or_no_amount_due": withConfirmedWithholding(line115RefundOrNoAmountDue),
 
       // Direct deposit, lines 116 and 117 (directDeposit.ts).
       "line.116_account_type_checking": line116Checking,

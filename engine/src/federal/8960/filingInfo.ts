@@ -28,6 +28,8 @@ export interface Form8960FilingInfo
     Pick<Form8992FilingInfo, "form8992Figures" | "form8992Gap">,
     Pick<Schedule1FilingInfo, "k1ScheduleOneIncome">,
     Pick<ScheduleSEFilingInfo, "scheduleSEPeople"> {
+  /** A working owner's trading income could bring the K-1 onto this form even without other investments. */
+  k1MayOweNiit?: boolean;
   /** Some Schedule C business has line G "Yes" (materially participated): line 4b takes its income out. */
   scheduleCNonpassive?: boolean;
   /** Line 4b: line 31 of the businesses without line G "Yes", which Schedule 1 line 3 holds and NII keeps; undefined while one is blank. */

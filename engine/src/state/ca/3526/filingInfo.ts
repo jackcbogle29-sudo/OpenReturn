@@ -11,6 +11,7 @@ import type { Form4952FilingInfo } from "../../../federal/4952/filingInfo.js";
 import type { InterestSplitInfo } from "../../../federal/4952/onScheduleE.js";
 import type { BaseFilingInfo } from "../../../filingInfo.js";
 import type { CaliforniaCapitalDifference } from "./dispositions.js";
+import type { Figured } from "./income.js";
 
 export interface Form3526FilingInfo
   extends
@@ -22,6 +23,9 @@ export interface Form3526FilingInfo
     > {
   /** Line 1 when California's amount is not the federal one (investment_interest.ca_expense_paid). */
   caInvestmentInterestPaid?: number;
+  /** A line where California cannot take the same K-1 amount as federal Form 4952. */
+  caK1InterestHold?: Figured;
+  caK1TradingHold?: Figured;
   /** Line 2: last year's FTB 3526 line 7 (investment_interest.ca_disallowed_carryover). */
   caDisallowedInterestCarryover?: number;
   /** Line 4a in California amounts (income.ts); undefined while an answer waits. */

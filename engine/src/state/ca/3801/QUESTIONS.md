@@ -210,30 +210,48 @@ default changes a dollar amount.
 - The gap: California's basis at the start of the year is its own, and nobody is
   asked for it.
 - Default, for a business the owner works in as for a passive K-1
-  (`californiaView.ts`, `californiaK1s.ts`), on this form and on Schedule CA line 5:
+  (`californiaView.ts`, `californiaLimits.ts`, `californiaK1s.ts`), on this form,
+  Schedule CA line 5, Schedule D (540 or 540NR), Schedule D-1 and FTB 3526:
   - No California difference at all (column (c), the section 1231 amount, the capital
     gain, the carried passive loss, the basis of a sale): what the federal limits
     allowed.
   - A difference: the limits run on the California amounts with the federal basis at
     the start of the year. When California's carried passive loss is the larger one,
-    its earlier losses may have used up more basis, so the basis is lower by the
-    difference. When the limits hold nothing back, the loss counts; when they do, or
-    did in an earlier year, it is a gap.
+    its earlier losses may have used up more basis. Test that lower basis too.
+    The larger carryover alone does not prove that the original losses were
+    larger: the deduction may simply have cleared earlier on the federal return
+    (IRC 705(a)(2), 1367(a)(2) and 469(b)). When the limits hold nothing back,
+    the loss counts. When they do, or did in an earlier year, it is a gap.
+    Compare the allowed amounts even if a box agrees on both K-1s: a change
+    to another box can change its share of the basis.
 - Without a California difference in earlier years this is exact. In real life
   California's basis is mostly the higher one (no bonus depreciation), so a loss that
   fits in the federal basis fits in California's; the other way round, a loss could
   count that California's basis does not cover.
 - Gaps that stay, each names the K-1:
   - **More than one passive activity.** Column (c) and the carried loss are stated in
-    one amount for the whole K-1. With 0 for both, several activities are fine; so
-    they are while the K-1 has income at the least that California can have (every
-    loss is allowed then, item 10); and in a publicly traded partnership, one pool.
+    one amount for the whole K-1. With 0 for both, several activities are fine.
+    A total income adjustment can stand without the form when the limits cannot
+    cut it. One California-only carried loss can use one Part V total when
+    all current Schedule E amounts are passive income reported together and
+    no rental allowance or competing loss depends on the split (FTB 3801
+    lines 2a and 2c and Part VII).
+    Otherwise an unknown split leaves the form's rows unknown, even
+    if line 3 alone could be figured. The instructions require the amounts by
+    activity (`ca-565-sched-k1-inst-2025::sec::passive-activity-loss-and-credit-rules::b01`).
+    A publicly traded partnership is one pool.
   - **A California amount where the federal K-1 has nothing in boxes 1 to 3**, for an
     owner who works in the business: it can be a rental's. For an owner who does not,
     every activity is passive, and the engine takes it as the business's (Part V).
   - **A passive section 1231 loss**: Schedule D-1 takes it as this form allows it. A
     publicly traded partnership's counts when California allows the part of it that
     the federal return does.
+  - **A different amount of a deduction on another form.** Schedule CA,
+    Schedule D and Schedule D-1 can take an amount that clears only for
+    California. Where another form still takes the federal deduction, such as
+    investment interest on FTB 3526 line 1, the return stops and names the item.
+    FTB 3526 lines 4b and 5 also stop when the fund's California trading
+    results differ and the split between gains and expenses would change.
 - Changes dollars: yes, each gap; nothing is printed.
 
 ## 16. A sale of the whole interest
@@ -246,8 +264,8 @@ default changes a dollar amount.
 - Default: the form waits for California's basis of the sale (`k1SaleBasis.ts`) and
   judges the overall gain or loss with California's own amounts. The gain is in
   column (a) of Part IV or V and not on the Schedule E worksheet: Schedule D (540)
-  has it. The question about the basis states what this year's amounts and the
-  carried losses make of the federal one.
+  has it. The question about the basis distinguishes a difference in losses
+  originally counted from a difference in what is still suspended (item 15).
 - An interest sold at a gain with nothing in boxes 1 to 3: the form waits for what
   the entity did (`soldActivity`) also when only California has a passive loss, a
   rental's or a K-1's (`californiaK1s.ts`).
@@ -260,7 +278,12 @@ default changes a dollar amount.
   (`ca-3801-inst-2025::sec::passive-activity-loss-rules-for-partners-in-ptps::b05`).
 - Default: the same two lines; a loss that Schedule E reports is netted in the
   passive one, so the total is what Schedule E has.
-- Changes dollars: no.
+- A section 1231 loss held back by that partnership's passive limit keeps its
+  character in this year's calculation. The prior-year passive loss answer
+  records only the activity and amount. It cannot tell next year's return
+  which part to put on Schedule D-1. Keep the partnership's own worksheet.
+- Changes dollars: no for this year's two worksheet rows. A carryover can
+  change the character of next year's income.
 
 ## 18. A beneficiary's rental or business income
 

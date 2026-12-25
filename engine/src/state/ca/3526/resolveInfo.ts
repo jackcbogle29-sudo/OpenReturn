@@ -13,6 +13,7 @@ import type { Form3526FilingInfo } from "./filingInfo.js";
 import {
   californiaGrossInvestmentIncome,
   hasOtherInvestmentExpenses,
+  k1InvestmentHolds,
   onlyInterestOrDividendIncome,
   portfolioRoyaltyExpenses,
   type Figured,
@@ -79,7 +80,11 @@ export function resolve3526Info(inputs: ResolverInputs): Form3526FilingInfo {
   const difference = californiaCapitalDifference(inputs);
   const royaltyExpenses = portfolioRoyaltyExpenses(inputs);
   const caExpensePaid = num(inputs, INVESTMENT_INTEREST_KEYS.caExpensePaid);
+  const holds = k1InvestmentHolds(inputs);
+  const interest = caExpensePaid === undefined ? holds.interest : undefined;
   const k1Waits = [
+    ...(interest?.waitsOn ?? []),
+    ...(holds.trading?.waitsOn ?? []),
     ...(caExpensePaid === undefined ? k1InvestmentInterest(inputs).waitsOn : []),
     ...k1InvestmentExpenses(inputs).waitsOn,
   ];
@@ -109,6 +114,8 @@ export function resolve3526Info(inputs: ResolverInputs): Form3526FilingInfo {
     mustFile: { "form-3526": resolution },
     missingInputs: { "form-3526": files ? [...new Set(asked)] : [] },
     caInvestmentInterestPaid: caExpensePaid,
+    caK1InterestHold: interest,
+    caK1TradingHold: holds.trading,
     caDisallowedInterestCarryover: num(inputs, INVESTMENT_INTEREST_KEYS.caDisallowedCarryover),
     caGrossInvestmentIncome: income.amount,
     caGrossInvestmentIncomeGap: income.gap,

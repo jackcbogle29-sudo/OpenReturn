@@ -1,6 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import {
   AMT_KEYS,
+  caCaliforniaAmountKey,
   caScheduleCaAdditionKey,
   isOidFactKey,
   makeOidFactKey,
@@ -112,14 +113,33 @@ function answersCounting(form: OidFactValue): string[] {
   ];
 }
 
+/*
+ * A federally exempt bond from another state can enter both columns C
+ * and E, including its box 2 interest. Treasury interest stays out
+ * (ca-540nr-sched-ca-inst-2025::sec::line-2-taxable-interest::b03
+ * and ::line-2-taxable-interest-2::b01).
+ */
+function californiaInterest(form: OidFactValue | undefined): string {
+  if (!form || oidKindOf(form) === "treasury" || (!printedOid(form) && !form.box2)) return "";
+  return [oidKindOf(form), printedOid(form), form.box2 ?? 0, form.box6 ?? 0, form.box10 ?? 0].join(
+    ",",
+  );
+}
+
 /* The answers that a new bond, or one with other boxes than `before`, makes out of date. */
 function answersAbout(form: OidFactValue, before: OidFactValue | undefined): string[] {
-  if (before === undefined) return answersCounting(form);
-  if (sameBoxes(form, before)) return [];
+  if (before && sameBoxes(form, before)) return [];
+  /*
+   * Schedule CA (540NR) line 2b, column E includes interest received as
+   * a resident and California business interest as a nonresident. The
+   * withholding on the bond doesn't change that amount.
+   */
+  const changed = californiaInterest(form) !== californiaInterest(before);
   // An amount answer also counted what a tax-exempt bond printed before.
   return [
     ...answersCounting(form),
-    ...(oidKindOf(before) === "exempt" ? answersCounting(before) : []),
+    ...(before && oidKindOf(before) === "exempt" ? answersCounting(before) : []),
+    ...(changed ? [caCaliforniaAmountKey("2b")] : []),
   ];
 }
 

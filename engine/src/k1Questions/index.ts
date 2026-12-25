@@ -13,6 +13,7 @@
  */
 
 import {
+  CA_DISREGARDED_ENTITY_CREDIT_KEYS,
   isK1FactKey,
   k1EntityIdOf,
   k1FormOfKey,
@@ -38,7 +39,7 @@ import {
 import { OWNER_RULES } from "./ownerRules.js";
 import { amountsUnread, PAPER_RULES, statementTotal } from "./paperRules.js";
 import { k1GapReasons } from "./partGaps.js";
-import { RETURN_RULES } from "./returnRules.js";
+import { ofReturn, RETURN_RULES } from "./returnRules.js";
 import {
   atRiskKeyOf,
   holdingKeyOf,
@@ -84,6 +85,11 @@ const rulesFor = (k1: K1Case): QuestionRule[] => [
   CALIFORNIA_CARRIED_LOSS_RULE,
   ...CALIFORNIA_AMT_RULES,
   ...RETURN_RULES,
+  ofReturn(
+    CA_DISREGARDED_ENTITY_CREDIT_KEYS.taxOnIncome,
+    (k1) => k1.california,
+    "For each single-member LLC that passed a credit through to you, what is its name and how much California regular tax does its income add? Compare your tax with and without that LLC's income. Use zero for a loss.",
+  ),
   ...BUSINESS_GAIN_RULES,
 ];
 
@@ -189,6 +195,7 @@ export function k1OpenQuestions(inputs: K1QuestionInputs): K1OpenQuestions[] {
     files,
     limits,
     businessCapitalGain: info.form461?.businessCapitalGain,
+    k1MayOweNiit: info.k1MayOweNiit,
     waits: (key) => pending.has(key),
     valueOf: (key) => facts.find((fact) => fact.key === key)?.value,
     formWaits: (forms, key) =>

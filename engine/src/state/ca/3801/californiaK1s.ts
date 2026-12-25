@@ -23,39 +23,20 @@
 
 import type { PassiveActivity } from "../../../federal/8582/activities.js";
 import { isSection1231 } from "../../../federal/passThrough/activityType.js";
-import { mayBePassive, withPassiveDeductions } from "../../../federal/passThrough/form8582Rows.js";
 import {
   entityTitle,
   type PassThroughEntity,
   type PassThroughItem,
 } from "../../../federal/passThrough/items.js";
-import {
-  applyLossLimits,
-  type LimitContext,
-  type LimitedEntity,
-} from "../../../federal/passThrough/limits.js";
-import {
-  isUnplacedOnForm8582,
-  sortPassiveK1,
-} from "../../../federal/passThrough/passiveActivity.js";
+import type { LimitContext } from "../../../federal/passThrough/limits.js";
+import { noSpecialAllowance, sortPassiveK1 } from "../../../federal/passThrough/passiveActivity.js";
 import { activityWithAmount, isPassiveItem } from "../../../federal/passThrough/passiveGroups.js";
 import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
-import { routeEntities, type RoutedEntity } from "../../../federal/passThrough/routing.js";
 import { sum } from "../../../money.js";
 import { californiaBasesMissing } from "../k1SaleBasis.js";
+import { californiaLimits, type CaliforniaK1Result } from "./californiaLimits.js";
 import type { CaActivity } from "./californiaRentals.js";
-import {
-  adjustmentOf,
-  BEFORE_PASSIVE,
-  californiaAmountsOf,
-  leastPassiveNet,
-  LIMITS,
-  netOf,
-  onScheduleE,
-  SECTION_1231,
-  type CaliforniaAmounts,
-  type Facts,
-} from "./californiaView.js";
+import { adjustmentOf, netOf, onScheduleE, type Facts } from "./californiaView.js";
 
 /* A K-1's passive activity, or what else the K-1 has on Schedule E. */
 export interface CaK1Activity extends CaActivity {
@@ -137,6 +118,7 @@ function onPartsIVAndV(
   items: PassThroughItem[],
   federal: PassThroughItem[],
   context: LimitContext,
+  partVCarry?: number,
 ): Outcome {
   const sorted = sortPassiveK1({ entity: view, items }, context);
   if (sorted.kind === "stopped") return sorted.outcome;
@@ -148,6 +130,36 @@ function onPartsIVAndV(
     californiaNet: current.netIncome - current.netLoss,
     federalNet: netOf(federal.filter((item) => activityWithAmount(item) === current.k1?.type)),
   }));
+  if (partVCarry) {
+    /*
+     * Do not assign the prior loss to a box. Part V and the California
+     * adjustment both use one Schedule E total. An unresolved rental
+     * allowance or a Part IV row still needs a split (2025 Form 8582, p. 10).
+     */
+    const rows = activities.flatMap((activity) => activity.rows);
+    const needsParticipation =
+      view.holding?.activelyParticipated === undefined &&
+      !noSpecialAllowance(context) &&
+      rows.some((row) => row.k1?.type === "net_rental_real_estate_income");
+    if (needsParticipation || rows.length < 2 || rows.some((row) => row.part !== "part5")) {
+      return gapOf(
+        view,
+        "the loss carried from more than one activity needs a split between Parts IV and V.",
+      );
+    }
+    const total = sum(...rows.map((row) => row.netIncome));
+    const combined = {
+      ...rows[0],
+      factKey: view.key,
+      name: view.name,
+      netIncome: total,
+      priorUnallowedLoss: partVCarry,
+    };
+    return {
+      kind: "ready",
+      activities: [{ ...restOf(view, total, federal, true), rows: [combined] }],
+    };
+  }
   const types = sorted.activities.map(({ rows }) => rows[0].k1?.type);
   const rest = onScheduleE(view, sorted.passed);
   const federalRest = federal.filter((item) => !types.includes(activityWithAmount(item)));
@@ -183,48 +195,24 @@ function fromPtp(
   return { kind: "ready", activities };
 }
 
-/*
- * What a PTP's pool allows of a section 1231 loss is on Schedule D-1, which takes the
- * federal part (schedule-d-1/k1Rows.ts): another part has no line.
- */
-const otherPartOf1231Loss = (
-  view: PassThroughEntity,
-  california: PassThroughItem[],
-  federal: PassThroughItem[],
-) => {
-  const total = (items: PassThroughItem[]) => netOf(items.filter(isSection1231));
-  return total(view.items) < 0 && total(california) !== total(federal);
-};
-
-/* A routed K-1 after California's limits; traded holds every PTP, because the K-1s of one share its pool. */
+/* The worksheet takes the same limited items as Schedules D and D-1. */
 function californiaOutcome(
-  { entity, allowed }: RoutedEntity & { kind: "routed" },
-  { view, differs, passive }: CaliforniaAmounts & { kind: "ready" },
-  traded: ReadonlyArray<LimitedEntity>,
+  { entity, limit, passive }: CaliforniaK1Result,
   context: LimitContext,
 ): Outcome {
-  const federal = onScheduleE(entity, allowed);
+  if (limit.kind !== "allowed") return limit;
+  const { view, allowed } = limit;
+  const federal = onScheduleE(entity, limit.federal);
   if (entity.form === "1041") {
     const rest = restOf(entity, netOf(federal) + adjustmentOf(entity), federal);
     return rest.californiaNet < 0
       ? gapOf(entity, BENEFICIARY_LOSS, passive)
       : { kind: "ready", activities: [rest] };
   }
-  const inPool = passive && isPubliclyTraded(entity);
-  const limited = inPool
-    ? traded.find((each) => each.entity.key === entity.key)!
-    : applyLossLimits([view], context, BEFORE_PASSIVE)[0];
-  if (limited.kind !== "allowed") return limited;
-  const { basis, atRisk } = limited.carried;
-  if (differs && basis.length + atRisk.length > 0) return gapOf(entity, LIMITS, passive);
-  if (inPool) {
-    return otherPartOf1231Loss(view, limited.allowed, allowed)
-      ? gapOf(entity, SECTION_1231)
-      : fromPtp(view, onScheduleE(view, limited.allowed), federal);
-  }
-  if (passive) return onPartsIVAndV(view, limited.allowed, federal, context);
-  const california = netOf(onScheduleE(view, limited.allowed));
-  return { kind: "ready", activities: [restOf(view, california, federal)] };
+  const california = onScheduleE(view, allowed);
+  if (passive && isPubliclyTraded(view)) return fromPtp(view, california, federal);
+  if (passive) return onPartsIVAndV(view, allowed, federal, context, limit.partVCarry);
+  return { kind: "ready", activities: [restOf(view, netOf(california), federal)] };
 }
 
 /*
@@ -237,61 +225,34 @@ export function californiaK1s(
   federal: LimitContext,
   rentalLoss = false,
 ): CaliforniaK1s {
-  const amounts = new Map(
-    entities.map((entity) => [entity.key, californiaAmountsOf(facts, entity)]),
-  );
-  const amountsOf = ({ key }: PassThroughEntity) => amounts.get(key)!;
-  const viewOf = (entity: PassThroughEntity) => {
-    const california = amountsOf(entity);
-    return california.kind === "ready" ? california.view : entity;
-  };
-  const hasLoss = (entity: PassThroughEntity) => {
-    const california = amountsOf(entity);
-    return (
-      withPassiveDeductions(entity) ||
-      (california.kind === "ready"
-        ? withPassiveDeductions(california.view)
-        : leastPassiveNet(entity) < 0)
-    );
-  };
-  // California can have a passive loss where the federal return has none.
-  const passiveLosses = federal.passiveLosses === true || rentalLoss || entities.some(hasLoss);
-  const context = { ...federal, passiveLosses };
-  // Its gain could free that loss, and nobody has said what the entity did.
-  const saleUnplaced = (entity: PassThroughEntity) =>
-    passiveLosses &&
-    isUnplacedOnForm8582(entity, entity.items) &&
-    entity.holding?.soldActivity === undefined;
-  const traded = applyLossLimits(entities.filter(isPubliclyTraded).map(viewOf), context);
-  const outcomeOf = (routed: RoutedEntity): Outcome => {
-    if (routed.kind === "waiting") return routed;
-    if (routed.kind === "unsupported") {
-      return { kind: "unsupported", reason: routed.reasons.join(" ") };
-    }
-    const california = amountsOf(routed.entity);
-    if (saleUnplaced(routed.entity)) {
-      return { kind: "waiting", factKeys: [routed.entity.holdingKey] };
-    }
-    if (california.kind === "waiting") return california;
-    return california.kind === "unsupported"
-      ? gapOf(routed.entity, california.reason, california.passive)
-      : californiaOutcome(routed, california, traded, context);
-  };
-  const listed = routeEntities(entities, federal)
-    .map((routed) => {
-      const { entity } = routed;
-      // A beneficiary's rental or business income is not on the form (decision passThrough-8).
-      const passive =
-        entity.form === "1041"
-          ? mayBePassive(entity) && routed.kind !== "routed"
-          : amountsOf(entity).passive || saleUnplaced(entity);
-      return { routed, entity, passive };
-    })
+  const { context, results } = californiaLimits(facts, entities, federal, rentalLoss);
+  /*
+   * FTB 3801 Part VII shares unallowed losses by activity. A competing
+   * loss can change that allocation even with the same total on line 3.
+   */
+  const competing =
+    rentalLoss ||
+    results.filter(
+      ({ hasLoss, passive, entity }) => passive && hasLoss && !isPubliclyTraded(entity),
+    ).length > 1;
+  const listed = results
     .filter(
       ({ entity, passive }) =>
-        passive || onScheduleE(entity, entity.items).length > 0 || adjustmentOf(entity) !== 0,
+        passive ||
+        onScheduleE(entity, entity.items).length > 0 ||
+        onScheduleE(entity, entity.priorYearItems).length > 0 ||
+        adjustmentOf(entity) !== 0,
     )
-    .map((each) => ({ ...each, outcome: outcomeOf(each.routed) }));
+    .map((each) => ({
+      ...each,
+      outcome:
+        competing && each.limit.kind === "allowed" && each.limit.partVCarry
+          ? gapOf(
+              each.entity,
+              "a carried loss must be split by activity to allocate unallowed losses in Part VII.",
+            )
+          : californiaOutcome(each, context),
+    }));
   type Listed = (typeof listed)[number];
   const keysOf = ({ outcome }: Listed) => (outcome.kind === "waiting" ? outcome.factKeys : []);
   const activitiesOf = ({ outcome }: Listed) =>
@@ -305,17 +266,18 @@ export function californiaK1s(
     const ofSale = californiaBasesMissing(facts, each.entity.holding);
     return keysOf(each).filter((key) => !ofSale.includes(key));
   };
-  // A K-1 that the federal limits stop is a gap or a wait on Schedule E already.
-  const routedOthers = others.filter(({ routed }) => routed.kind === "routed");
-  const beyondOf = (each: Listed) => {
-    const activities = activitiesOf(each);
-    const net = sum(...activities.map((one) => one.californiaNet - one.federalNet));
-    return activities.length === 0 ? 0 : net - adjustmentOf(each.entity);
+  /*
+   * Without the form the passive stage cannot cut another loss. Compare
+   * Schedule E items only, not passive rows which can contain sale gains
+   * and amounts from D-1. An explicit no-file decision with a difference
+   * and a loss is a gap in formScope.ts.
+   */
+  const beyondOf = ({ entity, limit, passive, hasLoss }: Listed) => {
+    if (limit.kind !== "allowed" || entity.form === "1041" || (passive && hasLoss)) return 0;
+    const california = netOf(onScheduleE(limit.view, limit.allowed));
+    const federalNet = netOf(onScheduleE(entity, limit.federal));
+    return california - federalNet - adjustmentOf(entity);
   };
-  const heldBackEarlier = passives.filter(({ entity }) => {
-    const california = amountsOf(entity);
-    return california.kind === "unsupported" && california.reason === LIMITS;
-  });
   const openKeys = passives.flatMap(filing);
   return {
     activities: listed.flatMap(activitiesOf),
@@ -323,15 +285,12 @@ export function californiaK1s(
     worksheetGap: reasonIn(others),
     waitingKeys: listed.flatMap(keysOf),
     openKeys,
-    triggers: passives.filter(({ entity }) => hasLoss(entity)).map(({ entity }) => entity.key),
+    triggers: passives.filter(({ hasLoss }) => hasLoss).map(({ entity }) => entity.key),
     withoutForm: {
-      beyondColumnC: sum(...routedOthers.map(beyondOf)),
-      gap: reasonIn([...routedOthers, ...heldBackEarlier]),
-      waitingKeys: [...openKeys, ...routedOthers.flatMap(keysOf)],
-      passiveDiffers: passives.some(({ entity }) => {
-        const california = amountsOf(entity);
-        return california.kind === "ready" ? california.differs : california.kind !== "waiting";
-      }),
+      beyondColumnC: sum(...listed.map(beyondOf)),
+      gap: reasonIn(listed.filter(({ totalOnly }) => !totalOnly)),
+      waitingKeys: [...openKeys, ...others.flatMap(keysOf)],
+      passiveDiffers: passives.some(({ differs }) => differs),
     },
   };
 }

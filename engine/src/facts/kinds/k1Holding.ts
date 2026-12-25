@@ -17,6 +17,7 @@ import { isIsoDate } from "./depreciation.js";
 import { isK1Section163jAnswers, type K1Section163jAnswers } from "./k1Section163j.js";
 import { isPaidByEntity, type PaidByEntity } from "./otherStateTax.js";
 import type { PartnerLiabilities } from "./scheduleK1.js";
+import type { TradeFactValue } from "./trade.js";
 
 type FactRow = { key: string; value: unknown; category: string };
 
@@ -390,6 +391,8 @@ export interface K1HoldingFactValue {
    * and dispositionSaleKeys does not name it (federal/passThrough/brokerSales.ts).
    */
   unrelatedSaleKeys?: string[];
+  /* The printed details the owner ruled out, by sale key. A correction can reuse a key. */
+  unrelatedSaleDetails?: Record<string, string>;
   /*
    * California return: the net capital gain (a loss negative) on the entity's
    * California Schedule K-1 (100S, 541, 565 or 568), which Schedule D (540)
@@ -513,6 +516,25 @@ const isOptionalFactKeys = (value: unknown): boolean =>
   value === undefined ||
   (Array.isArray(value) && value.every((key) => typeof key === "string" && key.length > 0));
 
+/*
+ * A repeated reading of a 1099-B writes a new row even if nothing changed.
+ * Compare the sale as printed, in a fixed order, rather than the row id.
+ */
+export function printedSaleDetails(sale: Partial<TradeFactValue>): string {
+  const { description, symbol, cusip, quantity, dateAcquired, dateSold, proceeds, costBasis } =
+    sale;
+  return JSON.stringify([
+    description ?? "",
+    symbol,
+    cusip,
+    quantity,
+    dateAcquired,
+    dateSold,
+    proceeds,
+    costBasis,
+  ]);
+}
+
 const AMOUNT_FIELDS = [
   "stockBasisAtStart",
   "capitalContributions",
@@ -626,6 +648,9 @@ function isHolding(value: unknown): value is K1HoldingFactValue {
     SIGNED_FIELDS.every((field) => isOptionalSigned(value[field])) &&
     isOptionalFactKeys(value.dispositionSaleKeys) &&
     isOptionalFactKeys(value.unrelatedSaleKeys) &&
+    (value.unrelatedSaleDetails === undefined ||
+      (isRecord(value.unrelatedSaleDetails) &&
+        Object.values(value.unrelatedSaleDetails).every((entry) => typeof entry === "string"))) &&
     BOOLEAN_FIELDS.every((field) => isOptionalBoolean(value[field])) &&
     ACQUIRED_AS.includes(value.stockAcquiredAs) &&
     (value.soldActivity === undefined ||

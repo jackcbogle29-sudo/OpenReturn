@@ -22,6 +22,7 @@ import {
   carriedPassiveLoss,
   isPassiveType,
   K1_ACTIVITIES,
+  needsBusinessForCarry,
   passiveGroupsOf,
   passiveItemsOf,
   recharacterizationsIn,
@@ -113,7 +114,7 @@ function participationStop(
 ): StoppedOutcome | undefined {
   const { holding } = entity;
   const types = [...items.map(activityWithAmount), sold];
-  const asksBusiness = types.includes("ordinary_business_income") || carriedPassiveLoss(entity) > 0;
+  const asksBusiness = types.includes("ordinary_business_income") || needsBusinessForCarry(entity);
   const missing =
     holding === undefined ||
     (asksBusiness && businessIsPassive(holding) === undefined) ||

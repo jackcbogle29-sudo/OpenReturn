@@ -3,6 +3,8 @@ import {
   BUSINESS_LOSS_LIMIT_KEYS,
   CA_AMT_ADJUSTMENT_KEYS,
   CA_BUSINESS_LOSS_LIMIT_KEYS,
+  CA_DISREGARDED_ENTITY_CREDIT_KEYS,
+  makeCaPteElectiveCreditFactKey,
   makeK1HoldingFactKey,
   RENTAL_KEYS,
   type K1Box,
@@ -59,6 +61,26 @@ describe("whether a fund trades for its owners' account", () => {
       value: 30000,
     };
     expect(await askedTrader([fund(), marginInterest])).toEqual(["fund"]);
+  });
+
+  /*
+   * A trading business can report its whole gain in box 1 under section 475.
+   * With $500,000 wages, the tax on $60,000 of investment income is $2,280.
+   */
+  it("asks an active owner about trading even with no separate trading box", async () => {
+    expect(
+      await askedTrader([fund([{ box: "1", amount: 60000 }])], { materiallyParticipated: true }),
+    ).toEqual(["fund"]);
+  });
+
+  it("does not ask about work in a nonexistent business for a rental's carried loss", async () => {
+    const rental = k1Fact("units", "1065", [{ box: "2", amount: 6000 }], LIMITED);
+    const held = answers("units", {
+      owner: "taxpayer",
+      carriedLosses: { passive: 3000 },
+      realEstateProfessional: false,
+    });
+    expect(await askedFor("materiallyParticipated", [rental, held])).toEqual([]);
   });
 
   it("does not ask of a business: its owner works there, it has no portfolio income, or its units are traded", async () => {
@@ -127,8 +149,20 @@ describe("whether the owner works in a business that has a capital gain alone", 
     ).toEqual(["shop"]);
   });
 
-  it("does not ask an investor in a fund", async () => {
-    expect(await askedWork(partner("limited"))).toEqual([]);
+  // Form 1065 item G combines limited partners with other LLC members.
+  it("does not assume item G or public trading rules out material participation", async () => {
+    expect(await askedWork(partner("limited"))).toEqual(["shop"]);
+    expect(
+      await askedWork(
+        k1Fact("units", "1065", [{ box: "9a", amount: 900000 }], {
+          ...LIMITED,
+          publiclyTraded: true,
+        }),
+      ),
+    ).toEqual(["units"]);
+    expect(await askedWork(k1Fact("bank", "1065", [{ box: "5", amount: 2000 }], LIMITED))).toEqual(
+      [],
+    );
   });
 });
 
@@ -155,9 +189,9 @@ describe("a gain that makes room for a business loss above the yearly limit", ()
         k1Fact("mill", "1120-S", [{ box: "1", amount: -800000 }]),
         holding("mill", works),
         k1Fact("fund", "1065", [{ box: "9a", amount: 20000 }], LIMITED),
-        holding("fund", { materiallyParticipated: false }),
+        holding("fund", { materiallyParticipated: false, tradesFinancialInstruments: false }),
         k1Fact("shop", "1120-S", [{ box: "8a", amount: 90000 }]),
-        holding("shop", { ...works, ...goodwill }),
+        holding("shop", { ...works, tradesFinancialInstruments: false, ...goodwill }),
       ];
       const { filingInfo, pending } = read({ facts, decisions: decisionsOf({}) });
       expect(filingInfo.mustFile?.["form-461"]?.value).toBe(true);
@@ -165,9 +199,31 @@ describe("a gain that makes room for a business loss above the yearly limit", ()
         .flatMap(({ questions }) => questions)
         .map(({ factKey, fields }) => (fields[0] === "whole_fact" ? factKey : fields[0]));
     };
+    expect(openWith({ tradesFinancialInstruments: undefined })).toContain(
+      "tradesFinancialInstruments",
+    );
     expect(openWith({})).toEqual(["businessCapitalGain"]);
     expect(openWith({ businessCapitalGain: 0 })).toEqual([TOTAL]);
     expect(openWith({ businessCapitalGain: 90000 })).toEqual([]);
+  });
+
+  it("asks about trading when Form 461 alone can count a fund's capital gain", async () => {
+    const mill = k1Fact("mill", "1120-S", [{ box: "1", amount: -800000 }]);
+    const fund = k1Fact("portfolio", "1065", [{ box: "9a", amount: 20000 }], LIMITED);
+    const known = answers("mill", {
+      ...works,
+      owner: "taxpayer",
+      tradesFinancialInstruments: false,
+      allInvestmentAtRisk: true,
+      carriedLosses: {},
+    });
+    expect(await askedFor("tradesFinancialInstruments", [mill, known, fund])).toContain(
+      "portfolio",
+    );
+    const stated: FactRow = { key: TOTAL, category: "other", value: 0 };
+    expect(await askedFor("tradesFinancialInstruments", [mill, known, fund, stated])).not.toContain(
+      "portfolio",
+    );
   });
 
   it("asks what FTB 3461 waits for: California's gain, and the loss carried from 2024", async () => {
@@ -233,4 +289,30 @@ describe("what the lines of other forms ask about a fund", () => {
     const keys = asked.map(({ fields }) => fields.split(" ")[0]);
     expect(keys).toContain(RENTAL_KEYS.paymentsRequire1099);
   });
+});
+
+it("asks once for the California tax on a disregarded LLC that passed through a credit", () => {
+  const facts = [
+    ...own,
+    k1Fact("mill", "1120-S", [{ box: "1", amount: 10000 }]),
+    answers("mill", { owner: "taxpayer", materiallyParticipated: true }),
+    {
+      key: makeCaPteElectiveCreditFactKey("mill"),
+      category: "state_local_tax",
+      value: {
+        entityName: "Test Mill",
+        entityId: "00-0000666",
+        credit: 930,
+        throughDisregardedSmllc: true,
+      },
+    },
+  ];
+  const { filingInfo, pending } = read({ facts, decisions: decisionsOf({ california: true }) });
+  const key = CA_DISREGARDED_ENTITY_CREDIT_KEYS.taxOnIncome;
+  expect(pending.has(key)).toBe(true);
+  const open = k1OpenQuestions({ filingInfo, facts, pendingFacts: [...pending] })
+    .flatMap((group) => group.questions)
+    .filter((question) => question.factKey === key);
+  expect(open).toHaveLength(1);
+  expect(open[0]?.question).toContain("LLC");
 });

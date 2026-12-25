@@ -1,34 +1,42 @@
 import { createTool } from "@mastra/core/tools";
-import { sum } from "@openreturn/engine";
 import {
+  isOwnersSaleKey,
+  isTradeFact,
   K1_CATEGORY,
   makeAtRiskFactKey,
   makeK1HoldingFactKey,
   makeStockBasisFactKey,
+  printedSaleDetails,
   recordedSaleGain,
   type AtRiskAmounts,
   type K1FactValue,
   type K1HoldingFactValue,
   type StockBasisAnswers,
+  type TradeFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
-import { listFactsByKeys, recordPlannedFacts, type TaxFactRow } from "../../db/taxFacts";
+import {
+  listFacts,
+  listFactsByKeys,
+  newestFacts,
+  recordPlannedFacts,
+  type TaxFactRow,
+} from "../../db/taxFacts";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { added, type Amounts } from "../core/amounts";
 import { k1ProgressFields, k1ProgressOf } from "../core/k1Questions";
 import { requireUserContext } from "../core/userContext";
 import { factRow, idFor, type FactInput, type IngestCtx } from "../ingest/ingestShared";
 import { askAgainField } from "../ingest/recordDocument";
-import { k1AnswersTakenBack, recordedK1 } from "../ingest/recordedK1";
+import { isJoint, k1AnswersTakenBack, recordedK1 } from "../ingest/recordedK1";
 import type { AtRiskInput, StockBasisInput } from "./k1BasisSchema";
 import {
+  checkProceeds,
   correctBasesOf,
-  gainOf,
   recordSaleBoxes,
   saleFactsOf,
   saleKeysOf,
   saleRowsOf,
-  type SaleRow,
 } from "./k1InterestSales";
 import {
   ADDED_FIELDS,
@@ -101,58 +109,138 @@ const notRecorded = (why: string) => new Error(`${why} Nothing was recorded.`);
 const brokerKeysOf = ({ brokerSales = [] }: Pick<RecordK1HoldingInput, "brokerSales">) =>
   brokerSales.map(({ saleKey }) => saleKey);
 
-/* The answer that a sale is another one holds for that sale only, so its key must be a recorded one. */
-function throwIfNotRecorded(keys: string[], rows: ReadonlyArray<TaxFactRow>): void {
-  const unknown = keys.filter((key) => valueOf(rows, key) === undefined);
-  if (unknown.length === 0) return;
-  throw notRecorded(`unrelatedSaleKeys: no sale is recorded under ${unknown.join(", ")}.`);
+/* Only a fresh answer about this row can rule out the figures on a corrected 1099-B. */
+function checkedSales(
+  holding: K1HoldingFactValue,
+  input: RecordK1HoldingInput,
+  rows: ReadonlyArray<TaxFactRow>,
+): K1HoldingFactValue {
+  if (!holding.unrelatedSaleKeys?.length) return holding;
+  const details = { ...holding.unrelatedSaleDetails };
+  for (const key of input.unrelatedSaleKeys ?? []) {
+    const trade = rows.find((row) => row.key === key && isTradeFact(row));
+    if (!trade?.value) throw notRecorded(`unrelatedSaleKeys: no sale is recorded under ${key}.`);
+    details[key] = printedSaleDetails(trade.value as TradeFactValue);
+  }
+  /* Linking the sale takes back an earlier answer that it was unrelated. */
+  const linked = new Set(brokerKeysOf(input));
+  for (const key of linked) delete details[key];
+  const unrelatedSaleKeys = holding.unrelatedSaleKeys.filter((key) => !linked.has(key));
+  return { ...holding, unrelatedSaleKeys, unrelatedSaleDetails: details };
 }
 
 /*
- * The sales the tool writes: this call's; none, when a Form 1099-B takes their
- * place or the owner takes "I sold it" back; undefined leaves them as they are. A call
- * with both has the part sold through a broker and the part sold without one.
+ * A broker's printed row stays when the owner withdraws the link. outdatedK1Answers
+ * takes its basis correction back. A correction of one lot cannot silently unlink
+ * another. Ask for all the lots, or which sales belong to another investment.
  */
-function salesOf(
-  { entityId, year, interestSales, brokerSales = [] }: RecordK1HoldingInput,
-  k1: K1FactValue,
-  given: K1HoldingFactValue,
-  before: K1HoldingFactValue | undefined,
-): SaleRow[] | undefined {
-  if (interestSales !== undefined) return saleRowsOf(entityId, k1, interestSales, year);
-  const notSold = before?.disposedOfEntirely === true && given.disposedOfEntirely === false;
-  return notSold || brokerSales.length > 0 ? [] : undefined;
-}
-
-/* The gain on the interest, or on the part of the stock that was sold, from the sales this call records or names. */
-function gainFieldsOf(
-  given: K1HoldingFactValue,
-  holding: K1HoldingFactValue,
-  sales: SaleRow[] | undefined,
-  { keys, rows }: { keys: string[]; rows: Parameters<typeof recordedSaleGain>[0] },
-): Pick<K1HoldingFactValue, "gainOnDisposition" | "dispositionSaleKeys" | "priceLeavesOutDebts"> {
-  const told = sales ?? [];
-  const isSold = holding.disposedOfEntirely === true || holding.partialDisposal !== undefined;
-  if (told.length > 0 && !isSold) {
+function brokerPartOf(
+  input: RecordK1HoldingInput,
+  earlier: string[],
+  withdrawn: boolean,
+  rows: ReadonlyArray<TaxFactRow>,
+) {
+  const { brokerSales, entityId, unrelatedSaleKeys } = input;
+  const linked = earlier.filter((key) => !isOwnersSaleKey(key));
+  if (
+    brokerSales === undefined &&
+    input.interestSales?.length &&
+    linked.length > 0 &&
+    linked.length === earlier.length
+  ) {
     throw notRecorded(
-      "interestSales needs disposedOfEntirely true (the whole interest) or partialDisposal (a part of the stock).",
+      "A broker sale is already linked. If the owner sold another part privately, confirm both with interestSales and brokerSales together. For the same sale, correct only brokerSales.",
     );
   }
-  const brokersGain = keys.length > 0 ? recordedSaleGain(rows, keys) : 0;
-  if (brokersGain === undefined) {
-    throw notRecorded(`${keys.join(", ")}: a sale in a foreign currency is not handled.`);
+  const keys = brokerSales === undefined ? (withdrawn ? [] : linked) : brokerKeysOf(input);
+  const bases = correctBasesOf(brokerSales ?? [], rows, entityId);
+  if (keys.some((key) => unrelatedSaleKeys?.includes(key))) {
+    throw notRecorded("The same sale cannot be both a sale of this interest and unrelated to it.");
   }
-  if (told.length + keys.length > 0) {
-    return {
-      gainOnDisposition: sum(gainOf(told), brokersGain),
-      dispositionSaleKeys: [...told.map(({ key }) => key), ...keys],
-      /* An answer about the amounts of the sale that this one takes the place of. */
-      priceLeavesOutDebts: given.priceLeavesOutDebts,
-    };
+  const unlinked = linked.filter((key) => !keys.includes(key));
+  const omitted = unlinked.filter(
+    (key) => !unrelatedSaleKeys?.includes(key) && valueOf(rows, key) !== undefined,
+  );
+  if (keys.length > 0 && omitted.length > 0) {
+    throw notRecorded(
+      `Include every lot in brokerSales. Check these earlier rows with the owner: ${omitted.join(", ")}. If they were sales of something else, give their keys in unrelatedSaleKeys.`,
+    );
   }
-  return sales === undefined
-    ? {}
-    : { gainOnDisposition: given.gainOnDisposition, dispositionSaleKeys: undefined };
+  return { keys, bases };
+}
+
+/* Every named row contributes its gain on Form 8949 exactly once. */
+function saleGain(
+  keys: string[],
+  holding: K1HoldingFactValue,
+  rows: Parameters<typeof recordedSaleGain>[0],
+) {
+  if (keys.length === 0) return undefined;
+  if (holding.disposedOfEntirely !== true && holding.partialDisposal === undefined) {
+    throw notRecorded(
+      "interestSales or brokerSales needs disposedOfEntirely true (the whole interest) or partialDisposal (a part of the stock).",
+    );
+  }
+  const gain = recordedSaleGain(rows, keys);
+  if (gain === undefined) {
+    throw notRecorded(
+      "Check every sale and its basis. A missing row or a sale in a foreign currency is not handled.",
+    );
+  }
+  return gain;
+}
+
+/*
+ * A correction of either part of a mixed sale leaves the other part and its
+ * basis in place. Only the first broker statement can replace a sale told by
+ * the owner alone, and only when it accounts for the whole price.
+ */
+function saleChanges(
+  input: RecordK1HoldingInput,
+  k1: K1FactValue,
+  before: K1HoldingFactValue | undefined,
+  holding: K1HoldingFactValue,
+  rows: ReadonlyArray<TaxFactRow>,
+) {
+  const { entityId, year, interestSales, brokerSales } = input;
+  const withdrawn = before?.disposedOfEntirely === true && holding.disposedOfEntirely === false;
+  if (!withdrawn && interestSales === undefined && brokerSales === undefined) {
+    return { sales: undefined, facts: [], holding };
+  }
+  const earlier = before?.dispositionSaleKeys ?? [];
+  const told = earlier.filter(isOwnersSaleKey);
+  const broker = brokerPartOf(input, earlier, withdrawn, rows);
+  const replacing =
+    interestSales === undefined &&
+    told.length > 0 &&
+    told.length === earlier.length &&
+    broker.keys.length > 0;
+  if (replacing) checkProceeds(told, broker.keys, rows);
+
+  const sales =
+    interestSales !== undefined
+      ? saleRowsOf(entityId, k1, interestSales, year)
+      : withdrawn || replacing
+        ? []
+        : undefined;
+  const own = sales?.map(({ key }) => key) ?? told;
+  const keys = [...own, ...broker.keys];
+  const facts = [
+    ...(sales === undefined ? [] : saleFactsOf(sales, rows, entityId)),
+    ...broker.bases,
+  ];
+  const gain = saleGain(keys, holding, [...facts, ...rows]);
+  return {
+    sales,
+    facts,
+    holding: {
+      ...holding,
+      gainOnDisposition: gain ?? input.gainOnDisposition,
+      dispositionSaleKeys: keys.length > 0 ? keys : undefined,
+      priceLeavesOutDebts:
+        sales === undefined ? holding.priceLeavesOutDebts : input.priceLeavesOutDebts,
+    },
+  };
 }
 
 /* The facts one call writes, from what is recorded already. */
@@ -172,18 +260,16 @@ function factsOf(
   const given = withTotals(rest);
   const holdingKey = makeK1HoldingFactKey(entityId);
   const before = valueOf<K1HoldingFactValue>(rows, holdingKey);
-  const answers = mergeHolding(before, given);
-  const sales = salesOf(input, k1.value, given, before);
-  const bases = correctBasesOf(input.brokerSales ?? [], rows);
-  throwIfNotRecorded(input.unrelatedSaleKeys ?? [], rows);
-  const broker = { keys: brokerKeysOf(input), rows: [...bases, ...rows] };
-  const holding = { ...answers, ...gainFieldsOf(given, answers, sales, broker) };
+  const answers = checkedSales(mergeHolding(before, given), input, rows);
+  const { sales, facts: saleFacts, holding } = saleChanges(input, k1.value, before, answers, rows);
   const basisKey = makeStockBasisFactKey(k1.key);
   const atRiskKey = makeAtRiskFactKey(k1.key);
-  const answersHolding = Object.keys(definedOnly(given)).length > 0 || sales !== undefined;
+  const answersHolding =
+    Object.keys(definedOnly(given)).length > 0 ||
+    sales !== undefined ||
+    input.brokerSales !== undefined;
   const facts = [
-    ...(sales === undefined ? [] : saleFactsOf(sales, rows, brokerKeysOf(input))),
-    ...bases,
+    ...saleFacts,
     ...(answersHolding ? [{ category: K1_CATEGORY, key: holdingKey, value: holding }] : []),
     ...(stockBasis === undefined
       ? []
@@ -219,9 +305,35 @@ const rowsOf = (ctx: IngestCtx, { key }: RecordedK1, entityId: string, more: str
     ...more,
   ]);
 
+/*
+ * A 1099-B has no owner field. Removing a spouse's K-1 from a separate return
+ * would leave those sales on Form 8949 at the broker's basis.
+ */
+async function checkSpouseSales(
+  ctx: IngestCtx,
+  holding: K1HoldingFactValue | undefined,
+  change: "link" | "remove",
+): Promise<void> {
+  if (holding?.owner !== "spouse") return;
+  const linked = holding.dispositionSaleKeys?.filter((key) => !isOwnersSaleKey(key)) ?? [];
+  if (!linked.length || (await isJoint(ctx))) return;
+  if (change === "link") {
+    throw notRecorded(
+      "This K-1 is your spouse's and you do not file jointly. Check whose Form 1099-B it is. If the K-1 is yours, correct its owner first.",
+    );
+  }
+  const rows = await listFactsByKeys(ctx.scope, ctx.year, linked);
+  const sales = rows.filter((row) => isTradeFact(row) && row.value != null);
+  if (!sales.length) return;
+  throw notRecorded(
+    `Taking your spouse's K-1 off this return would leave these Form 1099-B sales on it: ${sales.map(({ key }) => key).join(", ")}. Ask whose sales they are. Remove any that belong on your spouse's return first. Only if the owner confirms the rest belong on this return and were linked by mistake, use record-k1-holding with brokerSales: [] to unlink them. Then use notOnReturn alone.`,
+  );
+}
+
 /* The K-1 and everything its owner said about it off the return: a fact has no delete, so each is a null. */
 async function offReturn(ctx: IngestCtx, k1: RecordedK1, entityId: string): Promise<FactInput[]> {
   const rows = await rowsOf(ctx, k1, entityId, []);
+  await checkSpouseSales(ctx, valueOf(rows, makeK1HoldingFactKey(entityId)), "remove");
   const recorded = rows.filter(({ value }) => value !== null).map(({ key }) => key);
   return [k1.key, ...recorded].map((key) => ({ category: "other", key, value: null }));
 }
@@ -257,11 +369,12 @@ export const recordK1Holding = createTool({
         : factsOf(
             input,
             k1,
-            await rowsOf(ctx, k1, entityId, [
-              ...brokerKeysOf(input),
-              ...(input.unrelatedSaleKeys ?? []),
-            ]),
+            /* A mixed sale also needs the other part's recorded trades and corrected bases. */
+            input.interestSales || input.brokerSales
+              ? newestFacts(await listFacts(scope, { taxYear: year, limit: null }))
+              : await rowsOf(ctx, k1, entityId, input.unrelatedSaleKeys ?? []),
           );
+      if (input.brokerSales?.length) await checkSpouseSales(ctx, planned.holding, "link");
       const { facts: outdated, askAgain } = await k1AnswersTakenBack(
         ctx,
         planned.facts,
@@ -272,9 +385,10 @@ export const recordK1Holding = createTool({
     });
     await recordSaleBoxes(ctx, sales ?? []);
     const progress = await k1ProgressOf(scope, { id: filingId, taxYear: year }, entityId);
+    const { unrelatedSaleDetails: _details, ...answers } = holding as K1HoldingFactValue;
     return {
       factKey: notOnReturn ? k1.key : makeK1HoldingFactKey(entityId),
-      holding: { ...holding },
+      holding: answers,
       ...(askAgain.length > 0 && { askAgain }),
       ...progress,
     };

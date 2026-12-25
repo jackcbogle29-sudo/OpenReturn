@@ -10,21 +10,40 @@ import {
   CA_AMT_CALIFORNIA_KEYS,
   CA_AMT_KEYS,
   CA_BUSINESS_LOSS_LIMIT_KEYS,
+  CA_DISREGARDED_ENTITY_CREDIT_KEYS,
+  CA_MISC_DEDUCTION_KEYS,
+  CA_PAYMENT_KEYS,
   CA_RETURN_AMOUNT_KEYS,
   caCaliforniaAmountKey,
+  californiaBasisKeyOf,
+  caScheduleCaAdditionKey,
+  correctBasisKeyOf,
+  GENERAL_BUSINESS_CREDIT_KEYS,
   K1_CATEGORY,
+  makeCaPassiveCarryoverKey,
   makeCaPteElectiveCreditFactKey,
   makeForeignPartnershipK1FactKey,
+  makeK1BiodieselCreditKey,
   makeK1HoldingFactKey,
   makeOtherStateTaxFactKey,
   makePartnershipK1FactKey,
+  makeSCorporationK1FactKey,
   makeSelfEmployedHealthPlanFactKey,
   makeTrustK1FactKey,
   type K1HoldingFactValue,
 } from "../../src/facts/index.js";
 import type { TaxFactRow } from "../../src/facts/rows.js";
+import { BOX_TABLES, passThroughEntitiesOnReturn } from "../../src/federal/passThrough/items.js";
 import { evaluateScenario, outdatedK1Answers, pendingInputs } from "../../src/index.js";
+import { BUSINESS_GAIN_RULES } from "../../src/k1Questions/businessGainRules.js";
+import {
+  CALIFORNIA_AMT_RULES,
+  CALIFORNIA_K1_ANSWERS,
+  CALIFORNIA_SALE_BASIS_RULE,
+} from "../../src/k1Questions/californiaRules.js";
+import { RETURN_RULES } from "../../src/k1Questions/returnRules.js";
 import { decisionRow } from "../helpers/fixtureBuilders.js";
+import { k1Fact } from "../helpers/k1Settle.js";
 import { matScenario } from "../scenarios/synthetic/mat/index.js";
 
 const fact = (category: string, key: string, value: unknown): TaxFactRow => ({
@@ -48,6 +67,69 @@ const holding = (id: string, value: K1HoldingFactValue) =>
   fact(K1_CATEGORY, makeK1HoldingFactKey(id), value);
 const outdated = (before: TaxFactRow[], after: TaxFactRow[], joint = true) =>
   outdatedK1Answers(before, after, { joint });
+
+/*
+ * Exercise every declared total and field through the public comparison.
+ * The spouse's paper stays on file, so deleting the holding cannot make
+ * the test pass. Which fields the rule declares must be the ones withdrawn.
+ */
+it("every counted answer loses the spouse's share when the return becomes separate", () => {
+  const all = [
+    ...CALIFORNIA_K1_ANSWERS,
+    ...[
+      ...RETURN_RULES,
+      ...BUSINESS_GAIN_RULES,
+      CALIFORNIA_SALE_BASIS_RULE,
+      ...CALIFORNIA_AMT_RULES,
+    ].flatMap(({ counted }) => counted ?? []),
+  ];
+  const untested = new Set(all);
+  for (const form of ["1065", "8865", "1120-S", "1041"] as const) {
+    const boxes = BOX_TABLES[form].map(({ box, code }) => ({
+      box,
+      code,
+      amount: 100,
+      ...(box === "11" && code === "A" && form === "1065"
+        ? { kind: "ordinary_portfolio" as const }
+        : {}),
+    }));
+    const paper = k1Fact("elm", form, boxes);
+    for (const materiallyParticipated of [true, false]) {
+      const owner = {
+        owner: "spouse" as const,
+        materiallyParticipated,
+        disposedOfEntirely: true,
+        gainOnDisposition: 500,
+        dispositionSaleKeys: ["account.fund.trades.elm"],
+      };
+      const held = holding("elm", owner);
+      const [entity] = passThroughEntitiesOnReturn([paper, held], true).entities;
+      const k1 = { entity: entity!, holding: owner };
+      for (const answer of untested) {
+        if (answer.counts(k1).length === 0) continue;
+        const keys = answer.keys(k1, []);
+        if (!keys.length) continue;
+        for (const key of keys) {
+          const parts = Object.fromEntries(
+            (answer.fields ?? []).map((name) => [name, name === "otherStateTaxes" ? [] : 0]),
+          );
+          const rows =
+            key === held.key
+              ? [paper, holding("elm", { ...owner, ...parts })]
+              : [paper, held, fact("other", key, answer.fields ? parts : 0)];
+          const changes = outdatedK1Answers(rows, rows, { wasJoint: true, joint: false });
+          const expected = answer.fields?.map((field) => `${key}.${field}`) ?? [key];
+          expect(
+            changes.flatMap(({ answers }) => answers),
+            key,
+          ).toEqual(expect.arrayContaining(expected));
+        }
+        untested.delete(answer);
+      }
+    }
+  }
+  expect([...untested]).toEqual([]);
+});
 
 /* The mat couple, moved to California. */
 const evaluate = (facts: TaxFactRow[]) =>
@@ -273,4 +355,153 @@ it("a null as the newest fact of a key leaves the return as it was without it", 
   const none = interest([]);
   expect(interest([K1])).not.toEqual(none);
   expect(interest([{ ...K1, value: null }, K1])).toEqual(none);
+});
+
+describe("answers when a K-1 changes or leaves", () => {
+  const birch = partnership("birch", { box: "1", amount: -1000 });
+  const key = birch.key;
+  const sale = "account.broker.trades.birch";
+  const california = fact("capital_gains", californiaBasisKeyOf(sale), 497200);
+  const prior = (amount: number) => fact("rental", makeCaPassiveCarryoverKey(key), amount);
+  const sold = (adjustment: number) =>
+    holding("birch", {
+      californiaScheduleEAdjustment: adjustment,
+      carriedLosses: { passive: 8000 },
+      dispositionSaleKeys: [sale],
+      disposedOfEntirely: true,
+      gainOnDisposition: 6000,
+    });
+  const trade = (costBasis: number) =>
+    fact("investment_income", sale, { costBasis, proceeds: 505000 });
+
+  it("withdraws a broker basis when unlinking a spouse's sale on a separate return", () => {
+    const linked = holding("birch", { owner: "spouse", dispositionSaleKeys: [sale] });
+    const unlinked = holding("birch", { owner: "spouse" });
+    const adjustment = fact("capital_gains", correctBasisKeyOf(sale), 20000);
+    const facts = [birch, trade(45000), adjustment];
+    expect(outdated([...facts, linked], [...facts, unlinked], false)).toMatchObject([
+      { key: adjustment.key, value: null },
+    ]);
+    expect(outdated([...facts, linked], [...facts, linked], false)).toEqual([]);
+  });
+
+  /*
+   * E6, E25. 500,000 less 1,000, plus 200 for the year, less 2,000 if California
+   * counted that much more loss earlier. Change any one input without touching the rest.
+   */
+  it.each([
+    [2000, 10000, 499000],
+    [200, 4000, 499000],
+    [200, 10000, 498999],
+  ])(
+    "reopens sale basis after column (c) %i, California loss %i, federal basis %i",
+    (adjustment, loss, basis) => {
+      const rows = (adj: number, carry: number, federal: number) => [
+        birch,
+        sold(adj),
+        prior(carry),
+        trade(federal),
+        california,
+      ];
+      const before = rows(200, 10000, 499000);
+      expect(outdated(before, before)).toEqual([]);
+      expect(outdated(before, rows(adjustment, loss, basis))).toMatchObject([
+        { key: california.key, value: null },
+      ]);
+    },
+  );
+
+  it("keeps answers through row splits, but reopens columns C and E for changed exempt interest", () => {
+    const paper = (...amounts: number[]) =>
+      partnership("birch", ...amounts.map((amount) => ({ box: "18", code: "A", amount })));
+    const given = [
+      holding("birch", { californiaTaxExemptInterestAdjustment: 700 }),
+      state(caScheduleCaAdditionKey("2b"), 1200),
+      state(caCaliforniaAmountKey("2b"), 1700),
+    ];
+    const before = [paper(1000), ...given];
+    expect(outdated(before, [paper(999, 1), ...given])).toEqual([]);
+    expect(outdated(before, [paper(999), ...given]).map((answer) => answer.key)).toEqual(
+      given.map((row) => row.key),
+    );
+  });
+
+  it("only the arrival or departure of an S corporation or trust changes whose estimated payments to total", () => {
+    const payment = fact("estimated_payments", CA_PAYMENT_KEYS.k1EstimatedTax, 3000);
+    const corporation = (amount: number) =>
+      fact("k1", makeSCorporationK1FactKey("acme"), {
+        form: "1120-S",
+        entityName: "Acme",
+        entityEin: "00-0008407",
+        boxes: [{ box: "16", code: "D", amount }],
+      });
+    const before = [corporation(1000), payment];
+    expect(outdated(before, [corporation(1500), payment])).toEqual([]);
+    expect(outdated(before, [payment])).toMatchObject([{ key: payment.key, value: null }]);
+    expect(outdated([birch, payment], [payment])).toEqual([]);
+  });
+
+  it("removes only the former key's Form 8990 carryforward and its own facts, even with the same entity id", () => {
+    const other = { k1Key: makePartnershipK1FactKey("cedar"), amount: 30 };
+    const limit = fact("other", BUSINESS_INTEREST_LIMIT_KEY, {
+      taxShelter: false,
+      partnershipCarryforwards: [{ k1Key: key, amount: 20 }, other],
+    });
+    const answers = [
+      prior(12000),
+      fact("other", GENERAL_BUSINESS_CREDIT_KEYS.k1Research(key), {
+        attributableTaxableIncome: 20000,
+      }),
+      fact("k1", makeK1BiodieselCreditKey(key), { safCredit: 0 }),
+      fact("foreign", "foreign_partnership.birch", { k1Key: key }),
+      fact("k1", "k1.property_distribution.birch", { k1Key: key }),
+      fact("other", "inconsistent_treatment.birch", { k1Key: key }),
+    ];
+    const corrected = fact("k1", makeForeignPartnershipK1FactKey("birch"), {
+      ...(birch.value as object),
+      form: "8865",
+    });
+    const keep = [limit, ...answers, fact("other", "unrelated", { k1Key: other.k1Key })];
+    for (const after of [keep, [corrected, ...keep]]) {
+      const removed = outdated([birch, ...keep], after);
+      expect(removed).toMatchObject([
+        { key: limit.key, value: { taxShelter: false, partnershipCarryforwards: [other] } },
+        ...answers.map(({ key }) => ({ key, value: null })),
+      ]);
+    }
+  });
+
+  it("reopens Form 8960 line 9b with changed net income, and California fees only with changed portfolio expenses", () => {
+    const fund = (amount: number) =>
+      partnership("birch", { box: "5", amount }, { box: "13", code: "AE", amount: 40000 });
+    const fees = fact("other", CA_MISC_DEDUCTION_KEYS.investmentFees, 42000);
+    const tax = state("state_local_tax.allocable_to_investment_income", 1200);
+    const before = [fund(50000), tax, fees];
+    expect(outdated(before, [fund(30000), tax, fees])).toMatchObject([{ key: tax.key }]);
+    expect(outdated(before, [tax, fees])).toMatchObject([{ key: tax.key }, { key: fees.key }]);
+  });
+
+  it("asks again for the tax with and without the LLC when federal or California income changes", () => {
+    const tax = state(CA_DISREGARDED_ENTITY_CREDIT_KEYS.taxOnIncome, [
+      { entityName: "Elm LLC", taxOnIncome: 930 },
+    ]);
+    const paper = (amount: number) => partnership("elm", { box: "1", amount });
+    const adjusted = (amount: number) => holding("elm", { californiaScheduleEAdjustment: amount });
+    const before = [paper(10000), adjusted(0), tax];
+    expect(outdated(before, before)).toEqual([]);
+    const separate = { wasJoint: true, joint: false };
+    expect(outdatedK1Answers(before, before, separate)).toMatchObject([
+      { key: tax.key, value: null },
+    ]);
+    expect(outdatedK1Answers([tax], [tax], separate)).toEqual([]);
+    for (const after of [
+      [paper(5000), adjusted(0), tax],
+      [paper(10000), adjusted(-1000), tax],
+      [tax],
+    ]) {
+      expect(outdated(before, after)).toContainEqual(
+        expect.objectContaining({ key: tax.key, value: null }),
+      );
+    }
+  });
 });

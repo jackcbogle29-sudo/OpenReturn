@@ -20,17 +20,19 @@ import { businessIsPassive } from "../../../facts/kinds/k1Holding.js";
 import {
   activityTypeOf,
   isSection1231,
+  section1231KindMissing,
   withSection1231Kind,
 } from "../../../federal/passThrough/activityType.js";
 import { carriedAtRiskItems } from "../../../federal/passThrough/atRisk.js";
 import { mayBePassive } from "../../../federal/passThrough/form8582Rows.js";
 import type { PassThroughEntity, PassThroughItem } from "../../../federal/passThrough/items.js";
-import { labelOf, roleOf, type ItemType } from "../../../federal/passThrough/itemTypes.js";
 import {
-  applyLossLimits,
-  LIMIT_STAGES,
-  type LimitContext,
-} from "../../../federal/passThrough/limits.js";
+  isLossOrDeduction,
+  labelOf,
+  roleOf,
+  type ItemType,
+} from "../../../federal/passThrough/itemTypes.js";
+import { liabilitiesDecreased } from "../../../federal/passThrough/partnerBasis.js";
 import {
   carriedPassiveLoss,
   isPassiveType,
@@ -40,7 +42,7 @@ import {
 import { isPubliclyTraded } from "../../../federal/passThrough/publiclyTraded.js";
 import { routeOf } from "../../../federal/passThrough/routes.js";
 import { guaranteedPaymentsOnce } from "../../../federal/schedule-e/partII.js";
-import { atLeast, roundDollars, sum } from "../../../money.js";
+import { atLeast, formatDollars, roundDollars, sum } from "../../../money.js";
 import { SCHEDULE_E_ROUTES } from "../k1California.js";
 import { californiaBasesMissing, californiaGainDifference } from "../k1SaleBasis.js";
 
@@ -53,18 +55,32 @@ export type CaliforniaAmounts = { passive: boolean } & (
       view: PassThroughEntity;
       /* False: every amount is the federal one, and so is what the limits allow. */
       differs: boolean;
+      unplacedGain?: boolean;
+      /* A single prior loss for several activities on the same Part V line. */
+      partVCarry?: number;
     }
   | { kind: "waiting"; factKeys: string[] }
-  | { kind: "unsupported"; reason: string }
+  | { kind: "unsupported"; reason: string; totalOnly?: boolean }
 );
 
-const SPLIT =
-  "California's Schedule E adjustment, or its loss carried from 2024, is stated in one amount, and the K-1 has more than one activity on Schedule E. FTB 3801 needs the amount of each.";
+/* An activity-by-activity computation is required (ca-565-sched-k1-inst-2025::sec::passive-activity-loss-and-credit-rules::b01). */
+function splitReason(entity: PassThroughEntity, carried: boolean) {
+  const names = K1_ACTIVITIES.filter(({ type }) =>
+    entity.items.some((item) => activityTypeOf(item) === type),
+  ).map(({ type }) => labelOf(type));
+  const what = carried ? "loss carried from 2024" : "adjustment in column (c)";
+  return `California's ${what} is stated in one amount for more than one activity on Schedule E (${names.join(", ")}). FTB 3801 needs each activity's share.`;
+}
+
 const NO_ITEM =
   "the California Schedule K-1 has an amount for Schedule E, and the federal K-1 has nothing in boxes 1 to 3: whether it is from the business you work in or from a rental, whose losses are limited, is not known.";
 export const LIMITS =
-  "the basis or the at-risk limit holds back, or may hold back, a loss of this year or of an earlier one, and California's amounts are not the federal ones. California applies those limits to its own amounts (ca-565-sched-k1-inst-2025::sec::schedule-k-1-565::b01; ca-3801-inst-2025::sec::c-coordination-with-other-limitations::b01), and California's own basis is not asked for.";
-export const SECTION_1231 =
+  "California's own basis and earlier losses are needed to apply California's own limit on this K-1's losses or deductions. The federal basis or at-risk calculation alone cannot settle the California amounts.";
+const UNCERTAIN_BASIS =
+  "California's own basis or amount at risk may differ if California counted larger earlier losses. Its larger unallowed passive loss alone does not establish that difference.";
+const PTP_LOSS =
+  "the publicly traded partnership's passive loss limit needs the California section 1231 loss in its own pool, including the part to carry forward, which is not modeled.";
+const SECTION_1231 =
   "a section 1231 loss, or several section 1231 amounts, of a passive activity. FTB 3801 decides how much of the loss goes on Schedule D-1 (ca-540-sched-d1-inst-2025::sec::b-special-rules::b07), which is not modeled for a K-1.";
 
 /* The items that go on Schedule E, each guaranteed payment once. */
@@ -196,6 +212,17 @@ function californiaCarriedLosses(
     ...passiveItemsOf(entity, [...entity.items, ...items]).map(activityTypeOf),
     ...K1_ACTIVITIES.filter(({ carriedAs }) => (split[carriedAs] ?? 0) > 0).map(({ type }) => type),
   ]);
+  // A prior loss could belong to a business that isn't passive now.
+  if (
+    passive > 0 &&
+    passive !== carriedPassiveLoss(entity) &&
+    types.size > 0 &&
+    !isPubliclyTraded(entity) &&
+    items.some(
+      (item) => activityTypeOf(item) === "ordinary_business_income" && !businessIsPassive(holding),
+    )
+  )
+    return undefined;
   if (types.size === 0 && businessIsPassive(holding)) types.add("ordinary_business_income");
   if (types.size > 1 && !isPubliclyTraded(entity) && passive > 0) {
     return passive === carriedPassiveLoss(entity) ? holding?.carriedLosses : undefined;
@@ -206,9 +233,35 @@ function californiaCarriedLosses(
 }
 
 /*
- * The holding with California's carried loss and gain on the sale. What its carried loss
- * is above the federal one, earlier losses may have taken off its basis too, so the
- * basis at the start is lower by that much.
+ * FTB 3801 lines 2a and 2c. Only combine positive Schedule E amounts
+ * with a California-only carry. A current loss, sale or different federal
+ * split needs its own rows. Check placement on Part V after the limits.
+ */
+function onePartVTotal(entity: PassThroughEntity, items: PassThroughItem[]): boolean {
+  const { holding } = entity;
+  const income = onScheduleE(entity, items);
+  return (
+    carriedPassiveLoss(entity) === 0 &&
+    !holding?.disposedOfEntirely &&
+    !holding?.partialDisposal &&
+    holding?.netIncomeSource === "none" &&
+    !items.some(isSection1231) &&
+    holding.gainOnDisposition === undefined &&
+    income.length > 1 &&
+    income.every(
+      (item) =>
+        (item.amount ?? 0) > 0 &&
+        K1_ACTIVITIES.some(({ type }) => item.type === type) &&
+        isPassiveType(entity, item.type),
+    )
+  );
+}
+
+/*
+ * IRC 705(a)(2) and 1367(a)(2) reduce basis for the original loss. A
+ * different amount still suspended under 469(b) does not reduce it again.
+ * Check a lower bound in case the original loss was larger in California.
+ * This bound is never the basis reported for an actual sale.
  */
 function californiaHolding(
   { holding }: PassThroughEntity,
@@ -228,6 +281,15 @@ function californiaHolding(
   };
 }
 
+const basisMatters = (items: PassThroughItem[]) =>
+  items.some(
+    ({ type, amount }) =>
+      isLossOrDeduction(type, amount) ||
+      type === "distribution" ||
+      type === "foreign_tax_paid" ||
+      type === "loan_repayment",
+  );
+
 /* The lower basis cannot be taken off one amount: loans or the at-risk amounts are beside it. */
 const basisNotInOneAmount = ({ holding }: PassThroughEntity, lowerBasis: number) =>
   lowerBasis > 0 &&
@@ -243,11 +305,16 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   const adjustment = adjustmentOf(entity);
   const place = adjustment === 0 ? undefined : placeOf(entity);
   const adjusted = place ? withAdded(entity.items, place, adjustment) : entity.items;
+  /*
+   * FTB K-1 (565) lines 10a–b and (100S) line 9 can be passive even
+   * without a federal box. Portfolio gains do not create an activity.
+   */
+  const gains = withCaliforniaGains(entity, adjusted);
   const carried = caPassiveCarryoverOf(facts, key);
   const beneficiary = entity.form === "1041";
   const passive =
     !beneficiary &&
-    ((carried ?? 0) > 0 || mayBePassive(entity) || mayBePassive({ ...entity, items: adjusted }));
+    ((carried ?? 0) > 0 || mayBePassive(entity) || mayBePassive({ ...entity, items: gains }));
 
   const has1231 = passive && passiveItemsOf(entity, entity.items).some(isSection1231);
   const holdingWaits =
@@ -273,59 +340,77 @@ export function californiaAmountsOf(facts: Facts, entity: PassThroughEntity): Ca
   if (!differs || beneficiary) return { kind: "ready", passive, view: entity, differs };
 
   const gap = (reason: string): CaliforniaAmounts => ({ kind: "unsupported", passive, reason });
-  if (adjustment !== 0 && place === undefined) {
-    return gap(onScheduleE(entity, entity.items).length > 0 ? SPLIT : NO_ITEM);
-  }
   if (entity.priorYearItems.length + carriedAtRiskItems(entity).length > 0) return gap(LIMITS);
-  const items = withCaliforniaGains(entity, adjusted);
+  if (adjustment !== 0 && place === undefined) {
+    if (onScheduleE(entity, entity.items).length === 0) return gap(NO_ITEM);
+    /*
+     * Without FTB 3801 a total adjustment to income can stand alone only
+     * when no loss, distribution or other limit could change a line.
+     */
+    const totalOnly =
+      !basisMatters(entity.items) &&
+      !liabilitiesDecreased(entity) &&
+      !californiaCarried &&
+      !carriedPassiveLoss(entity) &&
+      leastPassiveNet(entity) >= 0 &&
+      !section1231Difference(entity) &&
+      !capitalGainDifference(entity);
+    return { kind: "unsupported", passive, reason: splitReason(entity, false), totalOnly };
+  }
+  /*
+   * With no federal box we cannot send the owner back to read its statement.
+   * Both activities report the gain on D-1. For basis alone group it with
+   * business income; californiaLimits stops before using this for a passive loss.
+   */
+  const unplacedGain =
+    !entity.items.some(isSection1231) && section1231KindMissing({ ...entity, items: gains });
+  if (unplacedGain && section1231Difference(entity) < 0) {
+    return gap(
+      "the California-only section 1231 loss needs the business or rental it belongs to before the passive loss limit can be applied.",
+    );
+  }
+  const items = unplacedGain
+    ? gains.map((item) => (isSection1231(item) ? { ...item, kind: "business" as const } : item))
+    : gains;
   // The recorded sale has the federal basis: the two are not compared (saleBasis.ts).
   const own = { ...entity, items, dispositionSaleBases: undefined };
-  if (!passive) return { kind: "ready", passive, view: own, differs };
-  if (has1231Gap(entity)) return gap(SECTION_1231);
+  if (!passive) return { kind: "ready", passive, view: own, differs, unplacedGain };
+  if (has1231Gap(entity)) {
+    if (isPubliclyTraded(entity)) return gap(PTP_LOSS);
+    const amount = holding?.californiaSection1231Gain;
+    if (amount !== undefined && amount < 0) {
+      return gap(
+        `the California section 1231 loss of $${formatDollars(-amount)} is passive. The return cannot determine how much FTB 3801 allows on Schedule D-1.`,
+      );
+    }
+    return gap(SECTION_1231);
+  }
   const carriedLosses = californiaCarriedLosses(entity, items, californiaCarried);
-  if (carriedLosses === undefined) return gap(SPLIT);
+  const partVCarry = carriedLosses === undefined ? californiaCarried : undefined;
+  if (partVCarry && !onePartVTotal(entity, items)) return gap(splitReason(entity, true));
   const lowerBasis = atLeast(0, moreCarried);
-  if (basisNotInOneAmount(entity, lowerBasis) && items.some(({ amount = 0 }) => amount < 0)) {
-    return gap(LIMITS);
+  if (basisNotInOneAmount(entity, lowerBasis) && basisMatters(items)) {
+    return gap(UNCERTAIN_BASIS);
   }
   const view = {
     ...own,
-    holding: californiaHolding(entity, carriedLosses, lowerBasis, gainDifference),
+    /*
+     * With a combined Part V carry there is no per-box loss. An undefined
+     * answer here would ask about federal carryovers again.
+     */
+    holding: californiaHolding(entity, carriedLosses ?? {}, lowerBasis, gainDifference),
     dispositionSaleGain:
       entity.dispositionSaleGain === undefined
         ? undefined
         : sum(entity.dispositionSaleGain, gainDifference),
   };
-  return { kind: "ready", passive, view, differs };
-}
-
-export const BEFORE_PASSIVE = LIMIT_STAGES.filter(
-  ([name]) => name === "basis" || name === "atRisk",
-);
-
-/*
- * For the K-1's capital loss and its section 1231 loss, whose own schedules take
- * California's amount before any limit: whether California's basis or at-risk limit holds
- * back a part of the K-1's losses, or the answers that these limits wait for.
- */
-export function californiaLimitsOf(
-  facts: Facts,
-  entity: PassThroughEntity,
-  context: LimitContext,
-): { cut: boolean; waitsOn: string[] } {
-  const amounts = californiaAmountsOf(facts, entity);
-  if (amounts.kind !== "ready" || !amounts.differs) return { cut: false, waitsOn: [] };
-  const [limited] = applyLossLimits([amounts.view], context, BEFORE_PASSIVE);
-  if (limited.kind === "waiting") return { cut: false, waitsOn: limited.factKeys };
-  const { basis, atRisk } =
-    limited.kind === "allowed" ? limited.carried : { basis: [], atRisk: [] };
-  return { cut: basis.length + atRisk.length > 0, waitsOn: [] };
+  return { kind: "ready", passive, view, differs, unplacedGain, partVCarry };
 }
 
 /*
  * The K-1 in California's amounts for the rules that ask about it (k1Questions/index.ts),
  * since California can have a loss, or net income, where the federal K-1 has none;
- * undefined for a beneficiary's K-1, and while an answer is missing or has no place.
+ * undefined for a beneficiary's K-1 or when the amounts needed below are unknown.
  */
 export function californiaViewOf(
   facts: Facts,
@@ -333,5 +418,19 @@ export function californiaViewOf(
 ): PassThroughEntity | undefined {
   if (entity.form === "1041") return undefined;
   const amounts = californiaAmountsOf(facts, entity);
-  return amounts.kind === "ready" ? amounts.view : undefined;
+  if (amounts.kind === "ready") return amounts.view;
+  /*
+   * The carry can offset a gain. The current gain still calls for the
+   * credit and withholding questions while the calculation waits for
+   * the carry amount.
+   */
+  if (
+    amounts.kind === "waiting" &&
+    amounts.factKeys.includes(makeCaPassiveCarryoverKey(entity.key)) &&
+    (entity.holding?.californiaSection1231Gain ?? 0) > 0 &&
+    !entity.items.some(isSection1231)
+  ) {
+    return { ...entity, items: withCaliforniaGains(entity, entity.items) };
+  }
+  return undefined;
 }

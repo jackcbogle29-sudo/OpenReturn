@@ -144,8 +144,11 @@ export const ADDED_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof K1HoldingFactValue>;
 type AddedField = (typeof ADDED_FIELDS)[number];
 
-/* The tool writes the keys itself: brokerSales has them, each with its basis. */
-export type HoldingAnswers = Omit<K1HoldingFactValue, AddedField | "dispositionSaleKeys"> & {
+/* The tool looks up the printed rows itself for both linked and unrelated sales. */
+export type HoldingAnswers = Omit<
+  K1HoldingFactValue,
+  AddedField | "dispositionSaleKeys" | "unrelatedSaleDetails"
+> & {
   [K in AddedField]?: Amounts;
 };
 
@@ -384,7 +387,7 @@ export const recordK1HoldingInput = z.object({
     .array(brokerSale)
     .optional()
     .describe(
-      "Only when a Form 1099-B reported the sale of the entire interest, or of a part of the stock with partialDisposal: every recorded sale of it, one for each Form 8949 row, with the owner's tax basis. The tool corrects the basis on Form 8949, figures the gain and takes back an earlier interestSales. With no Form 1099-B, use interestSales",
+      "Every Form 1099-B row of this sale with the owner's tax basis. When first linking a broker sale to an earlier interestSales, check that it covers the whole sale. Include interestSales for any separate part sold privately. Once both parts are on file, correcting one keeps the other. An empty list withdraws that part",
     ),
   stockBasis: stockBasisInput
     .optional()
