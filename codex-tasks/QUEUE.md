@@ -25,11 +25,22 @@ The three are on separate branches and can run together.
 
 ## Jobs, in this order
 
-| Job | File | Marker line that closes it |
-| --- | --- | --- |
-| 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | `Queue job: 03` |
+| Job | File | Waits for | Marker line that closes it |
+| --- | --- | --- | --- |
+| 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | `Queue job: 03` |
+| 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | `Queue job: 04` |
+| 05 Withdrawals from a college savings plan (Form 1099-Q) | [jobs/05-form-1099-q.md](jobs/05-form-1099-q.md) | nothing | `Queue job: 05` |
+| 06 Form 3922, employee stock purchase plan | [jobs/06-form-3922.md](jobs/06-form-3922.md) | 04 | `Queue job: 06` |
+| 07 Form 1099-OID, bonds bought at a discount | [jobs/07-form-1099-oid.md](jobs/07-form-1099-oid.md) | 03 | `Queue job: 07` |
+| 08 Form 1099-S, the sale of a home, land or a rental | [jobs/08-form-1099-s.md](jobs/08-form-1099-s.md) | nothing | `Queue job: 08` |
+| 09 California returns that stop at an adjusted sale | [jobs/09-california-adjusted-sale.md](jobs/09-california-adjusted-sale.md) | 08 | `Queue job: 09` |
+| 10 People who still have an old business loss | [jobs/10-old-business-loss.md](jobs/10-old-business-loss.md) | nothing | `Queue job: 10` |
+| 11 Error messages in the desktop app | [jobs/11-desktop-errors.md](jobs/11-desktop-errors.md) | nothing | `Queue job: 11` |
+| 12 Spare: a second Form 1098, after a refinance | [jobs/12-second-form-1098.md](jobs/12-second-form-1098.md) | nothing | `Queue job: 12` |
+| 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | `Queue job: 13` |
+| 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | `Queue job: 14` |
 
-More jobs are being added below 03.
+A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The spares come only after 03 to 11 are done or taken.
 
 ## When something is open or done
 
@@ -57,7 +68,8 @@ Several agents may work from this queue at the same time. The first push wins.
 - **Only this fork.** Never open, comment on or push to anything in `captaincole/OpenReturn`. Fetching its `main` is fine.
 - **Never write to** `codex-queue`, `main`, or a branch that a job names as a source. A review note's own pull request branch is yours to push to.
 - **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes.
-- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) are being written in other chats. Don't change a file that `git diff --name-only origin/codex-k1-task...origin/codex-finish-schedule-k1` or `git diff --name-only origin/codex-reader-desktop...origin/reader-in-desktop-app` lists. If a job can't be right without one, leave that part out, and write in the pull request what has to change there. A job's file names the exceptions.
+- **The document base.** Some jobs start from it. It is `docs-pr-base` with the maintainer's current `main` merged in. It holds the way that forms are matched and corrected (`recordDocument.ts`), which goes to the maintainer before these jobs do.
+- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) are being written in other chats. Don't touch their branches, and don't change a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
 - **`AGENTS.md`** holds the house rules. Follow it and don't change it. A choice in a `DECISIONS.md` stays: if the official text says it is wrong, say so in the pull request.
 - **The rule comes first.** Work it out from the official form, instructions or law before you read the code's reasoning, and quote it. Work expected amounts out by hand before the engine runs. Never copy an engine amount into an expected value.
 - **A test that fails first,** for each fault, then the fix.

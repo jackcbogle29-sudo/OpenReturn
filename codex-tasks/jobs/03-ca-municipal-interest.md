@@ -24,7 +24,7 @@ California taxes interest from other states' bonds, and tax-exempt dividends fro
 
 Start `codex-job-03` from `ca-other-states-municipal-interest`, bring in the maintainer's current `main`, and use that merge, before your own changes, as `codex-base-03`. The author's branch itself stays as it is.
 
-Exception to "hands off": the branch already changes `engine/src/index.ts`, `state/ca/3526/income.ts` and `state/ca/540-2ez/qualification.ts`, which pull request #4 changes too. Keep what is there. Change them further only where the job fails without it, and name each such change in the pull request.
+Exception to "hands off": the branch already changes `state/ca/3526/income.ts` and `state/ca/540-2ez/qualification.ts`, which pull request #4 changes too. Keep what is there. Change them further only where the job fails without it, and name each such change in the pull request.
 
 ## Known
 
