@@ -4,16 +4,14 @@
  */
 import { roundDollars } from "../../money.js";
 import type { DeclaredAttachment } from "../../requiredAttachments.js";
+import type { Schedule1FilingInfo } from "../schedule-1/filingInfo.js";
 import {
   carryoverTotals,
   FIRST_LIMITED_LOSS_YEAR,
   FIRST_UNEXPIRED_LOSS_YEAR,
 } from "./carryforward.js";
-import type { Form172FilingInfo } from "./filingInfo.js";
 
-type Info = Pick<Form172FilingInfo, "nolCarryovers">;
-
-function yearsOfLoss(info: Info): number[] {
+function yearsOfLoss(info: Schedule1FilingInfo): number[] {
   const rows = info.nolCarryovers;
   if (!rows || typeof carryoverTotals(rows) === "string") return [];
   const years = rows
@@ -24,7 +22,7 @@ function yearsOfLoss(info: Info): number[] {
   return [...new Set(years)].sort((a, b) => a - b);
 }
 
-export const nolAttachments: ReadonlyArray<DeclaredAttachment<Info>> = [
+export const nolAttachments: ReadonlyArray<DeclaredAttachment<Schedule1FilingInfo>> = [
   {
     id: "schedule-1.nol-form-172",
     title: "Form 172 for the net operating loss carried to 2025",
