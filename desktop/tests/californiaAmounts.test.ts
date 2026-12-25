@@ -149,3 +149,62 @@ it("keeps the document fact if saving the empty answer fails", async () => {
   expect(await history(w2)).toEqual([{ box1: 900 }]);
   expect(await history(wages)).toEqual([900]);
 });
+
+it("keeps a withdrawn answer open after repeated ledger deletions until the filer answers", async () => {
+  const { store, id, add, history } = await setup();
+  const source = await add(w2, { box1: 20000 }, "wages");
+  await add(wages, 36000);
+  await add(wages, 56000);
+  await store.deleteFact(source);
+  for (let count = 0; count < 2; count++) {
+    const [empty] = await store.listFacts(id);
+    expect(empty.value).toBeNull();
+    await store.deleteFact(empty.id);
+    expect(await history(wages)).toEqual([null, 56000, 36000]);
+    expect((await store.listFacts(id)).some((row) => row.id === empty.id)).toBe(false);
+  }
+  await add(wages, 36000);
+  expect(await history(wages)).toEqual([36000, null, 56000, 36000]);
+});
+
+it("protects zero and false on any key, separately for each year and return", async () => {
+  const { store, id, add, history } = await setup();
+  const other = await store.createFiling(2025, "Estimate");
+  const key = "other.answer";
+  await add(key, 0, "other", id, 2024);
+  await add(key, false, "other");
+  await add(key, true, "other", other.id);
+  for (const year of [2024, 2025]) {
+    const empty = await store.recordFact(id, year, {
+      key,
+      category: "other",
+      value: null,
+      sourceNote: "Taken back: a source changed",
+    });
+    await store.deleteFact(empty);
+  }
+  for (const year of [2024, 2025]) {
+    const rows = (await store.listFacts(id)).filter((row) => row.taxYear === year);
+    expect(rows.map((row) => row.value)).toEqual([null, year === 2024 ? 0 : false]);
+    expect(rows[0].category).toBe("other");
+  }
+  expect(await history(key, other.id)).toEqual([true]);
+});
+
+it("removes an unnecessary empty row and leaves later answers alone", async () => {
+  const { store, id, add, history } = await setup();
+  const withdraw = () =>
+    store.recordFact(id, 2025, {
+      key: wages,
+      value: null,
+      category: "state_local_tax",
+      sourceNote: "Taken back: a source changed",
+    });
+  await store.deleteFact(await withdraw());
+  expect(await history(wages)).toEqual([]);
+  await add(wages, 56000);
+  const empty = await withdraw();
+  await add(wages, 36000);
+  await store.deleteFact(empty);
+  expect(await history(wages)).toEqual([36000, 56000]);
+});

@@ -363,6 +363,40 @@ export class FilingStore {
           const rows = facts.filter((row) => row.taxYear === taxYear);
           const before = newestFacts(rows);
           const after = newestFacts(rows.filter((row) => !ids.has(row.id)));
+          /*
+           * Deleting a withdrawal isn't confirmation of an older answer.
+           * Keep the key open only if a value would come back, including
+           * zero or false. A corrected form can also blank a document row:
+           * removing the correction should restore that row. Only protect
+           * answer withdrawals, including the older confirmation note.
+           */
+          const needsConfirmation = "needs confirmation after a source was removed";
+          const withdrawn = new Map(
+            before
+              .filter(
+                ({ value, sourceNote }) =>
+                  value === null &&
+                  (sourceNote?.startsWith("Taken back:") ||
+                    sourceNote?.endsWith(needsConfirmation)),
+              )
+              .map((row) => [row.key, row]),
+          );
+          for (const [index, row] of after.entries()) {
+            const empty = withdrawn.get(row.key);
+            if (!empty || row.value === null) continue;
+            after[index] = empty;
+            const { sql, args } = insertFact({
+              id: makeId("fact"),
+              userId: await this.owner(filingId),
+              filingId,
+              taxYear,
+              category: empty.category,
+              key: empty.key,
+              value: null,
+              sourceNote: "Taken back: the earlier answer still needs confirmation",
+            });
+            statements.push({ sql, params: args });
+          }
           for (const { category, key } of allocationsToReopen(before, after)) {
             const { sql, args } = insertFact({
               id: makeId("fact"),
@@ -372,7 +406,7 @@ export class FilingStore {
               category,
               key,
               value: null,
-              sourceNote: "California amount needs confirmation after a source was removed",
+              sourceNote: `California amount ${needsConfirmation}`,
             });
             statements.push({ sql, params: args });
           }
