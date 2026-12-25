@@ -6,7 +6,7 @@ This file is the guide for every coding agent and every person who works in this
 
 **OpenReturn** is an open-source desktop app: twin agents, Cade and Canon, prepare your US federal and California return or estimate on your own computer. Target user has W-2 income of $400k+/yr and $2–5M in investable assets, often with RSUs, K-1s, rental property, multi-state or foreign exposure, crypto, and meaningful charitable giving.
 
-**The desktop app (`desktop/`) is the product, and the only app.** It runs Cade, Canon and the engine in one process, for one person, with no login. The old web app is deleted (2026-12-24). Cade and Canon can still start as Mastra servers, for Studio's traces only: nothing in the product calls them, and they will go too. Build nothing on them.
+**The desktop app (`desktop/`) is the product, and the only app.** It runs Cade, Canon and the engine in one process, for one person, with no login. The old web app is deleted (2026-12-24). Cade and Canon can still start as Mastra servers: nothing in the product calls them, and they will go too. Build nothing on them.
 
 The twin agents:
 
@@ -86,8 +86,6 @@ cade/                            # @openreturn/cade — CADE, the AI CPA. Mastra
 │                                  by `npm --prefix cade run sources:sync` before dev/build).
 ├── scripts/                     # standalone diagnostics (doctor, smokeReview, inspectLastReview)
 │                                  and syncSources (the runtime copy of the blank PDFs)
-├── evals/                       # the only two evals: ingest (npm run eval:ingest, report in docs/evals/ingest.md)
-│                                  and prior-year (npm run eval:prior-year)
 ├── tests/                       # agent tests (tools, db, boundary); corpus tests are in canon/, engine tests in engine
 ├── package.json                 # agent deps + scripts (mastra dev, sources:sync)
 └── tsconfig.json                # "paths" aliases @openreturn/engine to source so `mastra dev` bundles it
@@ -112,6 +110,7 @@ The agent uses the engine only through `@openreturn/engine`'s exports. The deskt
 - **The page makes no network call of its own.** The kernel sends model and Ollama requests and adds the API key, so the key never reaches the page.
 - **Canon's SQL runs as written.** `corpus_query` opens a library file read-only and adds libSQL's `vector32` and `vector_distance_cos`. Another libSQL-only function in Canon's SQL needs a row in `add_vector_functions` (`src-tauri/src/corpus.rs`).
 - **Closing the app stops its work.** At startup `core/interruptedRuns.ts` puts a review that was cut off back in line and marks an open question as interrupted.
+- **One reader for a filed return, two places to add one.** Documents takes the person's own last return, and the return of the next year uses it. Analyze a Return takes anybody's: it stays apart, and keeps no Social Security number. Both call `desktop/src/core/filedReturn.ts`, which gives Cade's reader (`cade/src/mastra/workflows/ingestPriorReturn/readFiledReturn.ts`) the app's model and pictures of pages. The reader looks at every page to find its form, then reads each group of forms with a schema of its own.
 - **A button calls Cade's tool when he has one** (`core/cadeActions.ts`), so a click and a sentence to Cade write the same facts under the same keys. A copy of a tool in the desktop once wrote the filing status under a key that the engine never reads.
 - **It runs from a checkout.** The blank forms and the library are read from the repository, so there is no installer yet.
 
@@ -128,8 +127,11 @@ npm --prefix desktop run typecheck          # the app and its window tests
 npm --prefix desktop test                   # Vitest over real SQLite; no model
 cargo test --manifest-path desktop/src-tauri/Cargo.toml   # the kernel; run `npm --prefix desktop run build` once before
 npm --prefix desktop run e2e                # drives the real window; no model
-npm --prefix desktop run e2e:app            # leaves one test window open, with its own empty data, for many e2e runs
+npm run sandbox                             # a copy of the app with its own empty data; runs no test; e2e, intake and evals use it
 npm --prefix desktop run e2e:intake         # Alex and Madison, whole intakes with a real model, in a window that has a key
+npm run eval:ingest                         # how well a model reads documents; drives the Evals tab of the sandbox (desktop/evals/README.md)
+npm run eval:prior-year                     # the same for a filed return. A person presses Start on the tab instead
+npm --prefix desktop run trace              # what Cade did in his last turns: steps, times, tokens, errors
 npm --prefix desktop run pictures           # takes the pictures of the guides again (static/screenshots/desktop-*.png)
 ```
 
@@ -148,14 +150,14 @@ npm run coverage     # golden suite under c8; rewrites docs/coverage.md (fields 
                      # and the README "Form support" table (by jurisdiction and tax year)
                      # and docs/individual-forms.md with its README table: the IRS and FTB lists of forms for an individual
                      # return (engine/scripts/formLists, where `tier1` marks the forms the target user needs) against the engine
-npm run form-graph   # runs the scenarios; rewrites docs/form-graph.md: which form reads which form, and the fields that
+npm run form-graph   # runs the scenarios; rewrites the graph that the app's Reference Library draws, and docs/form-graph.md: which form reads which form, and the fields that
                      # no scenario has checked
 npm run decisions    # copies every form's DECISIONS.md rows into docs/rule-decisions.md (`-- --check`: fails when stale)
 ```
 
 **Cade or Canon as a server,** to watch an agent run in Mastra Studio: `npm run dev:canon` (Studio at :4112) and `npm run dev` (Cade, Studio at :4111). Their data is in `cade/.data/` and `canon/.data/`, apart from the desktop app's. Cade answers only when `cade/.data/app.db` has a user, and the deleted web app was what made one: on a new machine every request gets a 401.
 
-All persistent state lives in local files ("the DB is a file"). The corpus is under `canon/.data/`, and the desktop app reads it. The app keeps its data in `desktop/.data/`: `openreturn.db` (Cade's `app.db` tables plus the conversations; there is no `mastra.db`) and `documents/`. Cade as a server keeps its data in `cade/.data/`:
+All persistent state lives in local files ("the DB is a file"). The corpus is under `canon/.data/`, and the desktop app reads it. The app keeps a person's returns outside the code, in the system's folder for the app's data (on a Mac `~/Library/Application Support/org.openreturn.desktop/`; `returns_folder` in `desktop/src-tauri/src/lib.rs`). It holds real tax data: an agent never opens, copies or deletes it unless Andrew asks, and gives a window of its own its own `OPENRETURN_DESKTOP_DATA_DIR`. It has `openreturn.db` (Cade's `app.db` tables plus the conversations; there is no `mastra.db`) and `documents/`. Cade as a server keeps its data in `cade/.data/`:
 
 | file | contents | owner |
 | --- | --- | --- |
@@ -175,7 +177,7 @@ The desktop app has no env file and no login: a person sets the model and the ke
 
 ## First run / factory reset
 
-**Desktop app:** close it and delete `desktop/.data/`. The first screen then asks for a model, and **Settings** can export a backup before you delete anything.
+**Desktop app:** close it and delete its data folder (above). The first screen then asks for a model, and **Settings** can export a backup before you delete anything.
 
 **Cade as a server:** `npm run reset` wipes its data (app.db, mastra.db, documents/, and Canon's mastra.db, whose ground-run snapshots carry the facts Cade sent) while **preserving corpus.db** (rebuilding it costs Haiku money for contextualization). It does not touch the desktop app's data.
 
@@ -185,9 +187,9 @@ We're building agent + UI together. When changes touch both, expect to:
 
 1. **Edit code** (agents in `cade/src/mastra/` and `canon/src/`, screens in `desktop/src/ui/`).
 2. **Watch logs** for errors. The places to look:
-   - **The app's own log** — the terminal of `npm run desktop`, and the page's console (right-click, Inspect Element, in a development run). The Ledger shows each fact, each decision and Canon's audit trail.
-   - **Mastra log** — backend errors, agent traces, tool-call output. When Claude runs mastra in the background it writes to that background task's output file; otherwise it's whatever terminal you started `npm run dev` in.
-   - **Mastra Studio** at http://localhost:4111 (Canon's at :4112) — the **Observability** tab shows full agent traces (which tools fired, with what args, in what order). This is the right place to debug "why did Cade do X?": the desktop app keeps no traces yet.
+   - **What Cade did** — the return's Ledger, **Activity** tab: each turn with its model calls and tool calls, their input, output, time, tokens and error (`desktop/src/core/trace.ts`). This is the right place to debug "why did Cade do X?". `npm --prefix desktop run trace` prints the last turns in a terminal, with no word of the conversation; `--full` prints everything, so an agent uses it for made-up people only, with `OPENRETURN_DESKTOP_DATA_DIR` set to the sandbox's folder. `-- --calls` lists the calls of Canon's judges and the document readers.
+   - **What Canon did** — the Ledger's Decisions tab, a decision's audit trail.
+   - **Errors no screen showed** — `npm --prefix desktop run trace -- --log`, the terminal of `npm run desktop`, and the page's console (right-click, Inspect Element, in a development run).
 3. **Verify the change in the desktop app.**
 
 ### Claude verifies the desktop app in its own window
@@ -195,8 +197,9 @@ We're building agent + UI together. When changes touch both, expect to:
 After a change to a screen, a tool, or anything the page runs, drive the real window. Tests in Node cannot see an error that only a WebView has.
 
 - `npm --prefix desktop run e2e` runs the window tests. Add a spec in `desktop/e2e/specs/` for a new flow. It saves screenshots in `desktop/.scratch/e2e/`: read them.
-- A flow with a model needs a key. Ask Andrew to start `npm --prefix desktop run e2e:app` with one, then run `npm --prefix desktop run e2e:intake`, or your own spec, against that window. Never read the key. The window's data folder is emptied at each start.
-- The test window may be Andrew's: do not stop it. To run a second copy, start `desktop/src-tauri/target/debug/openreturn-desktop` with another `TAURI_WEBDRIVER_PORT` and its own `OPENRETURN_DESKTOP_DATA_DIR`.
+- A flow with a model needs a key. Ask Andrew to start `npm run sandbox` with one, then run `npm --prefix desktop run e2e:intake`, or your own spec, against that window. Never read the key. Its data folder is emptied at each start.
+- The sandbox may be Andrew's: do not stop it. To run a second copy, start `desktop/src-tauri/target/debug/openreturn-desktop` with another `TAURI_WEBDRIVER_PORT` and its own `OPENRETURN_DESKTOP_DATA_DIR`.
+- **A covered or minimized window gets no frames, and its timers run about 3 times a second** (macOS). Work in the page must wait for neither: a person starts Cade and goes to another app. Drawing goes through `drawEvenCovered` (`desktop/src/core/coveredWindow.ts`), and forms through `engine/src/render/pdfIo.ts`.
 - A window behind others pauses its color transitions. `screenshot()` in `desktop/e2e/support/app.ts` turns them off first; use it, or a picture can show the wrong item highlighted.
 
 ### The pictures of the guides come from a command
@@ -373,7 +376,7 @@ Add categories as the domain grows. Prefer splitting over lumping (it's easier t
 
 ## ID redaction (`REDACT_IDS`)
 
-**In the desktop app it is a setting, "Read documents on this computer", off by default.** `desktop/src/core/readHere.ts` sets `REDACT_IDS` in the page from it, so all of Cade's code follows. `streamModelTurn` (`core/llm.ts`) is the gate: with the setting on, a request goes through `core/redactRequest.ts`, which hands it to `IdRedactor`, file and all. A call says whose return it is for (`userId`), and one that can't is refused, because a token needs a vault: so the Documents page, Analyze a Return and the prior-year reader (`stopIfReadHere`) read nothing while it is on. A new model call in the app goes through `streamModelTurn` too. Canon's judges and Ask do not: Cade's own code covers what they are sent, on the app as on a server. An Ask question belongs to no return, and each return of the app has an owner of its own, so of a question only what its own words give away is covered, not a name that merely stands in a return.
+**In the desktop app it is a setting, "Read documents on this computer", off by default.** `desktop/src/core/readHere.ts` sets Cade's runtime switch in the page, so all of Cade's code follows. `streamModelTurn` (`core/llm.ts`) is the gate: with the setting on, a request goes through `core/redactRequest.ts`, which hands it to `IdRedactor`, file and all. A call says whose return it is for (`userId`), and one that can't is refused, because a token needs a vault: so the Documents page, Analyze a Return and the prior-year reader (`stopIfReadHere`) read nothing while it is on. A new model call in the app goes through `streamModelTurn` too. Canon's judges and Ask do not: Cade's own code covers what they are sent, on the app as on a server. Ask covers the question and history using both the text and the vaults of the person's own returns. It excludes demo and evaluation returns. Turning the setting on stops subsequent judge calls from uncovered questions and reviews.
 
 Off by default. With `REDACT_IDS=1` an uploaded file is read on this computer and reaches a model as text, with a token (`[SSN-1]`) in place of each ID number, name, address and contact detail; tools get the real value. `cade/README.md` ("ID redaction") lists the tokens, the limits of reading, and what is not covered: a name that nothing labels, digits with no label, a misread scan, a request made to Canon directly, and data at rest. A change to one of those changes that list too.
 
@@ -384,7 +387,7 @@ Off by default. With `REDACT_IDS=1` an uploaded file is read on this computer an
 - **`IdRedactor`** (`agents/idRedactor.ts`) rewrites what a conversation's model is sent: new messages, replayed history, tool calls and results, system text and working memory. A file part becomes the text read from it (next point), and that text is what Mastra saves; a file in a tool's result becomes `[Attachment withheld for ID redaction.]`. While the flag is on, Cade's instructions gain one paragraph (`agents/redaction.instructions.ts`). With it off, the instructions are the conversation's own text. Those instructions are the one text it sends on as written: they are fixed when the module loads and the same for every taxpayer. Never build them from a filing's data; what else stands in the system prompt is covered.
 - **Reading a document** (`cade/src/mastra/documents/`). `read.ts` turns a file into words with their places on the page (`page.ts`). The work (`readerJob.ts`) is done apart from the caller (`reader.ts` gives it out and ends it when it takes too long): on a server in a process of its own (`apart.ts` starts it, `readerProcess.ts` is what it runs), in the desktop app in a Web Worker. It reads with `pdf.ts` for a PDF's text and form fields, `pdfLook.ts` for what is only a picture in one, and `picture.ts` for a scan or a photo, because a hostile file can hang or fill the memory in code that no timer stops. That process shares no module with the server, only types: a bundler would put a shared one into the server's file, and the process would start the server. What it needs beside our own code (a Node to start, the OCR engine's files) is looked up in `install.ts` alone, so that a packaged build has one place to set. Three modules need Node, and the app has a stand-in for each in `desktop/src/cadeHost/`: `apart.ts`, `canvas.ts` (what decodes and draws) and `ocrEngine.ts`. Keep Node out of the others. A page can't limit a worker's memory, so there `canvas.ts` limits how many parts and canvases a page of a PDF may have, and a page over that ends the worker. `layout.ts` turns those into text that keeps the lines and columns, `boxes.ts` pairs a value with its label by where they stand, `slips.ts` mends a number that OCR misread where only one can be meant and hides it where not, and `forModel.ts` puts the tokens in. Words in square brackets there are always ours; what a page prints in them gets round ones, or a printed `[SSN-1]` would stand for the taxpayer's own number. A model is sent only text that was read, so what a reader missed is lost to it and never leaks. Text of a PDF that nobody can see on the page is left out on purpose: it could speak to the model behind the person's back. Everything runs on this computer: no reader may open a connection, also not for a model or a font. What can't be read safely is refused with one of the reasons in `page.ts`, for a whole file or for one page, and the model is told which. A scan or a photo is read by OCR, whose language data is a package in `node_modules`. `tests/unit/mastra/documents/corpus.test.ts` grades the way from a PDF to what a model is sent.
 - **`withIdTokens`** (`redact/withIdTokens.ts`) is the tool boundary: a token in a tool's input becomes its number before the tool's body runs, and the output or the error's message is tokenized again. Tokens resolve with the flag off too, because a thread from a time it was on still holds them. Nothing in `app.db` but the vault holds a token (saved chat messages in `mastra.db` do): `assertNoTokenValue` refuses the exact form `[KIND-n]` in a fact, assumption or decision, and the engine refuses it in `evaluateScenario` and before it fills a form (`engine/src/placeholders.ts`).
-- **Ask and grounding** send Canon tokens (`workflows/askTurn/index.ts`, `workflows/reviewDecision/steps.ts`). An Ask thread has no filing: its tokens are numbered for one call, and it hides what any of the person's filings holds. Both put the numbers back into Canon's reply before it is stored or shown.
+- **Ask and grounding** send Canon tokens (`workflows/askTurn/index.ts`, `workflows/reviewDecision/steps.ts`). An Ask thread has no filing: its tokens are numbered for one call, and the matcher and final check use what all of the person's own filings hold. In the desktop app those filings have separate local owners. The app excludes demo and evaluation returns. Both put the numbers back into Canon's reply before it is stored or shown.
 - **The last check** (`redact/outboundCheck.ts`) reads the finished request of a conversation, of last year's import and of Canon's two calls, and shares no code with the matcher. If the request still holds a tax ID or routing number the vault knows, a known all-digit account number of eight digits or more, a phone number (each by its digits, of any script and however they are separated), an email address, a date of birth some years back, a street line, or a first and a last name side by side, nothing is sent: the turn fails with a message that gives a count, and one console line gives the same count. It is there to catch a fault in the matcher.
 - **What the person sees.** The stream, the saved thread and `messages` keep the tokens, and so does Mastra Studio. A page that shows a model's text puts the values back itself, as the desktop app's chat does (`valueShower` in `core/readHere.ts`, `show` of `ui/Markdown.tsx`): from the vault and never through Cade, after the Markdown was read and never in a link's address. Facts, decisions, requested actions and Ask answers hold real values already: the tool wrapper or `restore` put them back.
 - **Logs and traces.** No trace exporter runs (`server/observability.ts`), and `ConsoleLogger` writes "Details withheld (REDACT_IDS)", with the error's class when it is given the error itself. The processor's own spans show in Studio's traces with the flag off too.

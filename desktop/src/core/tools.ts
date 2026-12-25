@@ -7,6 +7,12 @@
  */
 
 import { z } from "zod";
+import { RequestContext } from "../shims/mastra/requestContext";
+
+/* The request context Cade's tools read (server/requestContext.ts): who the call is for. */
+export function requestContextFor(userId: string) {
+  return new RequestContext({ userId, userEmail: null });
+}
 
 export interface ToolContext {
   filingId: string;

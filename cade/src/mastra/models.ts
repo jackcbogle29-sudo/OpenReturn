@@ -22,11 +22,61 @@ export function modelReadsPdf(role: ModelRole): boolean {
 }
 
 /*
+ * Vite replaces process.env in the built page. Keep the desktop preference here
+ * so the attachment gate and Cade's tools always read the same switch.
+ */
+let desktopRedaction: boolean | undefined;
+
+/*
+ * A desktop Ask or review makes several judge calls from the same input.
+ * The judges share a transport without run IDs. On a switch to local reading,
+ * hold later calls until every run with uncovered input has stopped.
+ */
+const uncovered = new Set<{ stopped: boolean }>();
+export const inDesktopApp = () => desktopRedaction !== undefined;
+
+export function setDesktopRedaction(on: boolean): void {
+  desktopRedaction = on;
+  if (on) for (const run of uncovered) run.stopped = true;
+}
+
+export async function duringCanon<T>(call: () => Promise<T>): Promise<T> {
+  if (desktopRedaction !== false) return call();
+  const run = { stopped: false };
+  uncovered.add(run);
+  try {
+    const result = await call();
+    uncovered.delete(run);
+    return result;
+  } catch (error) {
+    /*
+     * The desktop client's timeout ends only the wait. The judges may still
+     * run, so in that case keep guarding them until the page closes.
+     */
+    if (!(
+      error instanceof Error &&
+      error.name === "CanonUnreachableError" &&
+      error.message.includes("did not answer in")
+    ))
+      uncovered.delete(run);
+    throw error;
+  }
+}
+
+export function checkDesktopJudge(): void {
+  if ([...uncovered].some((run) => run.stopped))
+    throw new Error(
+      "Local reading was turned on during a question or review. Retry it with the new setting. If it timed out, reopen the app.",
+    );
+}
+
+/*
  * REDACT_IDS: whether Cade shows the model stand-in tokens ([SSN-1]) in place of
  * SSNs, ITINs, EINs and bank numbers (agents/idRedactor.ts, redact/withIdTokens.ts).
  * Off unless REDACT_IDS is 1, true or on. Read at call time, so a test sets it per run.
  */
 export function redactIds(): boolean {
+  if (desktopRedaction !== undefined) return desktopRedaction;
   const setting = process.env.REDACT_IDS?.trim().toLowerCase();
   return setting === "1" || setting === "true" || setting === "on";
 }

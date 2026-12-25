@@ -122,7 +122,7 @@ What is missed, and what stays on purpose:
 
 ### What else it changes
 
-- **Where it works.** In chat (your messages, replayed history, Cade's working memory), uploads, tool results, last year's return, Ask The Tax Code and the grounding requests to Canon.
+- **Where it works.** In chat (your messages, replayed history, Cade's working memory), chat uploads, tool results, Ask The Tax Code and the grounding requests to Canon. Documents, Analyze a Return and the filed-return reader refuse files while local reading is on.
 - **A last check.** Before a chat request leaves, Cade looks in it for what the filing holds: a tax ID, a routing or phone number, an all-digit account number of eight digits or more, an email address, a date of birth more than three years back, a street line, or a first and a last name side by side. It can't find what was never put on file. If one is still there the request is not sent, and the turn fails with a message that gives a count and no value.
 - **Logs.** Trace exports are off, and a log line reads "Details withheld (REDACT_IDS)", with the error's class when the logger is given the error itself.
 - **Turning it off.** Files go to the model again. Earlier conversations still hold tokens: tools keep resolving them. A fact, assumption or decision that holds a literal token (`[ID-1]`) no vault entry stands behind is refused, on or off.
@@ -136,7 +136,7 @@ cade/
 │   ├── deductions/   the deductions conversation: its steps (flow.ts), life questions, open door, closing, and the state that get-deductions and /app/state read (state.ts)
 │   ├── skills/       the rules for each document type and topic, loaded when one comes up
 │   ├── tools/        core/ (facts, assumptions, decisions, case state, generate-tax-documents), ingest/ (document readers), entities/ (record-business, record-rental, …), deductions/
-│   ├── workflows/    reviewDecision (grounding through Canon), askTurn (Ask The Tax Code threads)
+│   ├── workflows/    reviewDecision (grounding through Canon), askTurn (Ask The Tax Code threads), ingestPriorReturn (reads a filed return)
 │   ├── documents/    REDACT_IDS: reads an uploaded file on this computer (PDF text, form fields, scans and photos) and gives its text with tokens in it
 │   ├── redact/       REDACT_IDS: what finds numbers, names and addresses, the tool wrapper that swaps tokens for real values, the attachment guard and the last check on a request
 │   ├── canon/        client.ts: the MCP client, Cade's only path to Canon
@@ -145,12 +145,10 @@ cade/
 │   ├── threads.ts    the two thread ids of a filing (the return, its deductions)
 │   └── loadScenario.ts   the one place app.db meets the form engine
 ├── scripts/          doctor, smokeReview, inspectLastReview, syncSources
-├── evals/ingest/     the document-ingest eval (`npm run eval:ingest`; report in docs/evals/ingest.md)
-├── evals/prior-year/ the prior-year eval: reads a filed return and checks its lines (`npm run eval:prior-year`)
 └── tests/            unit and integration tests (tests/README.md)
 ```
 
-A server's data stays in `cade/.data/` (the desktop app keeps its own in `desktop/.data/`): `app.db` (facts, decisions, filings), `mastra.db` (conversation memory) and `documents/`.
+A server's data stays in `cade/.data/` (the desktop app keeps its own outside the code): `app.db` (facts, decisions, filings), `mastra.db` (conversation memory) and `documents/`.
 
 ## Test it
 
@@ -160,7 +158,7 @@ A server's data stays in `cade/.data/` (the desktop app keeps its own in `deskto
 | `npm --prefix desktop test` | Cade's tools as the desktop app runs them. No model |
 | `npm --prefix desktop run e2e` | The real window. No model |
 | `npm --prefix desktop run e2e:intake` | Two whole intakes with a real model. Run it after a change to a tool, a skill or a prompt |
-| `npm run eval:ingest`, `npm run eval:prior-year` | How well a model reads documents |
+| `npm run eval:ingest`, `npm run eval:prior-year` | How well a model reads documents and filed returns, in the app's window ([desktop/evals](../desktop/evals/README.md)) |
 
 ## Scripts
 

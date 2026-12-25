@@ -6,17 +6,16 @@
  */
 import { PLACEHOLDER_RE } from "@openreturn/engine";
 import { allValues } from "../../../cade/src/mastra/db/idVault";
-import { redactIds } from "../../../cade/src/mastra/models";
+import { redactIds, setDesktopRedaction } from "../../../cade/src/mastra/models";
 import { KINDS } from "../../../cade/src/mastra/redact/kinds";
 import { kindOf } from "../../../cade/src/mastra/redact/tokens";
+import type { PlanItem } from "./memory";
 
 export const READ_HERE = "Read documents on this computer";
 
 export const isReadHere = redactIds;
 
-export function followReadHere(isOn: boolean): void {
-  process.env.REDACT_IDS = isOn ? "1" : "";
-}
+export const followReadHere = setDesktopRedaction;
 
 /**
  * For what gives a model a file, or a file's words, outside of a return's conversation. Tokens
@@ -26,7 +25,7 @@ export function stopIfReadHere(what: string): void {
   if (!isReadHere()) return;
   throw new Error(
     `${what} is off while "${READ_HERE}" is on, because it sends the model the file itself. ` +
-      `Give the file to Cade in a return, or turn that setting off in Settings.`,
+      `Enter the figures by hand, or give Cade a supporting document in a return.`,
   );
 }
 
@@ -43,4 +42,13 @@ export async function valueShower(scope: {
       const isNumber = KINDS[kindOf(token)].family === "number";
       return isNumber ? `…${value.replace(/[^\p{L}\d]/gu, "").slice(-4)}` : value;
     });
+}
+
+/** Values belong to the current filing's display, never to the plan the model reads. */
+export function displayPlan(plan: PlanItem[], show: (text: string) => string): PlanItem[] {
+  return plan.map((item) => ({
+    ...item,
+    title: show(item.title),
+    ...(item.note !== undefined ? { note: show(item.note) } : {}),
+  }));
 }

@@ -15,7 +15,7 @@ import {
   type AskTurn,
 } from "../../db/askThreads";
 import { mapStrings, valuesOfUser } from "../../db/idVault";
-import { redactIds } from "../../models";
+import { duringCanon, redactIds } from "../../models";
 import { maskIds } from "../../redact/find";
 import { stopIfHeld } from "../../redact/outboundCheck";
 
@@ -113,8 +113,10 @@ const answerStep = createStep({
   inputSchema: loadedTurnSchema,
   outputSchema: askTurnOutputSchema,
   execute: async ({ inputData: turn }) => {
-    const asked = await askedOf(turn.userId, turn.question, turn.history);
-    const result = await ask(asked, turn.jurisdictions);
+    const result = await duringCanon(async () => {
+      const asked = await askedOf(turn.userId, turn.question, turn.history);
+      return ask(asked, turn.jurisdictions);
+    });
     const durationMs = Date.now() - turn.started;
     if (result.status === "failed") {
       await failAskTurn(turn.turnId, `The answer failed: ${result.error}`, result.log, durationMs);

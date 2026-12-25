@@ -133,7 +133,8 @@ export function SettingsView(props: {
               A file you give Cade in a return is read here. The model gets its text, never the
               file, and a stand-in such as [SSN-1] for each name, employer, address, ID or account
               number, birth date and contact detail that is found in the file or in what you type.
-              Amounts are sent. A photo takes some seconds a page, and a poor one is refused.
+              Ask also hides details found in any of your own returns. Amounts are sent. A photo
+              takes some seconds a page, and a poor one is refused.
             </p>
             <p>
               This can miss something: a name that nothing marks as one, a number with no label, a
