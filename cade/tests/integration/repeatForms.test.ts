@@ -15,6 +15,7 @@ import {
   isEnergyInvoiceFactKey,
   isForeignIncomeStatementKey,
   isForm1098TFactKey,
+  isForm1099CFactKey,
   isGamblingWinningsFactKey,
   isGovernmentPaymentsFactKey,
   isHouseholdEmployeeFactKey,
@@ -197,6 +198,12 @@ const cases: RepeatCase[] = [
     other: { box1: 20000 },
     ownId: { employerSlug: "acme.second" },
     isRead: isW2FactKey,
+  },
+  {
+    tool: "ingest-1099-c",
+    form: { creditorName: "Example Card", box2: 8000, box5: true },
+    other: { box2: 6000 },
+    isRead: isForm1099CFactKey,
   },
   {
     tool: "ingest-1099-int",
