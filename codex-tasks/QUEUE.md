@@ -1,5 +1,7 @@
 # Queue for Codex
 
+**Nothing is open.** Every job and every review note is closed, and all 22 pull requests on this fork passed review. If this line is here, there is nothing to do: change no branch, and stop until the next check. When there is work again, this line goes away.
+
 This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openreturn`. It holds no code. Fetch it again before each job: jobs and review notes are added and reordered here.
 
 ## What to do each time
@@ -17,8 +19,8 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-4-round-1.md](reviews/pr-4-round-1.md) | #4, Schedule K-1 (job K1) | the files under #4 in `hands-off.txt`, and `engine/src/k1Questions`. Points 1 and 3 can start now. Point 2 copies the code of #20, round 2 | `Review answered: pr-4 round 1` |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-4-round-1.md](reviews/pr-4-round-1.md) | #4, Schedule K-1 (job K1) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-5-round-1.md](reviews/pr-5-round-1.md) | #5, reading documents in the desktop app (job READER) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-6-round-1.md](reviews/pr-6-round-1.md) | #6, care costs | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-7-round-1.md](reviews/pr-7-round-1.md) | #7, community income | | Closed. Round 2 follows |
@@ -53,13 +55,13 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 10 People who still have an old business loss | [jobs/10-old-business-loss.md](jobs/10-old-business-loss.md) | nothing | Closed. Pull request #16 is reviewed and fit |
 | Closed: 11 Error messages in the desktop app | [jobs/11-desktop-errors.md](jobs/11-desktop-errors.md) | nothing | Closed. Pull request #17 is reviewed and fit |
 | Closed: 12 Spare: a second Form 1098, after a refinance | [jobs/12-second-form-1098.md](jobs/12-second-form-1098.md) | nothing | Closed. Pull request #18 is reviewed and fit |
-| Handed in: K1 Finish pull request #4, Schedule K-1 | [jobs/k1-finish.md](jobs/k1-finish.md) | nothing | Handed in as pull request #4. Its review note is in the table above |
+| Closed: K1 Finish pull request #4, Schedule K-1 | [jobs/k1-finish.md](jobs/k1-finish.md) | nothing | Closed. Pull request #4 is reviewed and fit |
 | Closed: READER Finish pull request #5, reading documents in the desktop app | [jobs/reader-finish.md](jobs/reader-finish.md) | nothing | Closed. Pull request #5 is reviewed and fit |
 | Closed: 16 A mover's California amount that a later document makes wrong | [jobs/16-mover-california-amount.md](jobs/16-mover-california-amount.md) | 08 | Closed. Pull request #20 is reviewed and fit |
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-**Every job is handed in.** The only thing open is the review note for #4. A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The order of the table counts: K1 and READER finish work that is nearly done, so they come before 16, 14 and 13.
+**Every job is closed.** A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The order of the table counts.
 
 ## When something is open or done
 
