@@ -33,7 +33,7 @@ vi.mock("../../../../src/mastra/db/taxFacts", () => ({
   listFacts: async (_scope: unknown, opts: { category?: string }) =>
     [...store].reverse().filter((row) => !opts.category || row.category === opts.category),
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
-    store.filter((row) => keys.includes(row.key)),
+    keys.flatMap((key) => store.filter((row) => row.key === key).slice(-1)),
 }));
 
 vi.mock("../../../../src/mastra/tools/core/userContext", () => ({

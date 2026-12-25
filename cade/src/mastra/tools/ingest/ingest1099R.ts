@@ -1,12 +1,14 @@
 import { createTool } from "@mastra/core/tools";
 import {
+  isRetirementDistributionFactKey,
   makeRetirementDistributionFactKey,
   type RetirementDistributionFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { PayerSchema, recordIngestFact, slugify, type IngestCtx } from "./ingestShared";
+import { idFor, PayerSchema, slugify, type IngestCtx } from "./ingestShared";
+import { correctsField, noteField, recordDocument } from "./recordDocument";
 
 const BoxesSchema = z.object({
   box1: z.number().describe("Gross distribution"),
@@ -47,7 +49,6 @@ const BoxesSchema = z.object({
 });
 
 interface DistributionIdInput {
-  owner?: "taxpayer" | "spouse";
   accountNumber?: string;
   boxes: { box1: number; box7: string };
 }
@@ -55,11 +56,13 @@ interface DistributionIdInput {
 /*
  * The box 7 code, then the account number, else box 1 in cents. A spouse's form
  * starts with "spouse", as Form 1099-SA does (distributionIdOf), so the two
- * spouses' matching forms from one payer keep two facts on a joint return. The
- * taxpayer's ids stay as before.
+ * spouses' matching forms from one payer keep two facts on a joint return.
  */
-function defaultDistributionId(input: DistributionIdInput): string {
-  const ownerPart = input.owner === "spouse" ? "spouse-" : "";
+function defaultDistributionId(
+  input: DistributionIdInput,
+  owner: "taxpayer" | "spouse" | undefined,
+): string {
+  const ownerPart = owner === "spouse" ? "spouse-" : "";
   const suffix = input.accountNumber ?? String(Math.round(input.boxes.box1 * 100));
   return slugify(`${ownerPart}code-${input.boxes.box7}-${suffix}`);
 }
@@ -76,7 +79,7 @@ export const ingest1099R = createTool({
     owner: z
       .enum(["taxpayer", "spouse"])
       .optional()
-      .describe("Whose 1099-R it is, from the recipient's name. Omit for the taxpayer."),
+      .describe("Whose 1099-R it is, from the recipient's name. Pass it on a joint return."),
     accountNumber: z.string().optional(),
     distributionId: z
       .string()
@@ -85,6 +88,7 @@ export const ingest1099R = createTool({
         "Stable id for this form. Defaults to 'code-{box7}-{accountNumber or gross cents}'.",
       ),
     boxes: BoxesSchema,
+    ...correctsField,
     sourceNote: z.string().default("Form 1099-R ingested via structured payload"),
   }),
   outputSchema: z.object({
@@ -92,6 +96,7 @@ export const ingest1099R = createTool({
     /* A Schedule G-1 fact names its 1099-Rs by these two. */
     payerSlug: z.string(),
     distributionId: z.string(),
+    ...noteField,
   }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
@@ -103,7 +108,6 @@ export const ingest1099R = createTool({
       sourceNote: input.sourceNote,
     };
     const payerSlug = slugify(input.payer.name) || `tin-${input.payer.tin.replace(/-/g, "")}`;
-    const distributionId = input.distributionId ?? defaultDistributionId(input);
     const value: RetirementDistributionFactValue = {
       payerName: input.payer.name,
       payerTin: input.payer.tin,
@@ -111,8 +115,16 @@ export const ingest1099R = createTool({
       owner: input.owner,
       ...input.boxes,
     };
-    const factKey = makeRetirementDistributionFactKey(payerSlug, distributionId);
-    await recordIngestFact(ctx, "retirement", factKey, value);
-    return { factKey, payerSlug, distributionId };
+    const keyOf = (id: string) => makeRetirementDistributionFactKey(payerSlug, id);
+    const givenKey = keyOf(idFor(input.distributionId, defaultDistributionId(input, input.owner)));
+    const { factKey, note } = await recordDocument(ctx, input, {
+      name: `Form 1099-R from ${input.payer.name}`,
+      facts: [{ category: "retirement", key: givenKey, value }],
+      keyOf,
+      isForm: isRetirementDistributionFactKey,
+    });
+    /* The key that holds the form can spell the payer another way. */
+    const [, recordedPayer, , distributionId] = factKey.split(".");
+    return { factKey, payerSlug: recordedPayer, distributionId, note };
   },
 });

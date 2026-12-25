@@ -14,6 +14,7 @@ type FactRow = { key: string; value: unknown; category: string };
 
 export interface Section1256StatementFactValue {
   brokerName: string;
+  payerTin?: string;
   accountNumber?: string;
   box8?: number; // Profit or (loss) realized in 2025 on closed contracts
   box9?: number; // Unrealized profit or (loss) on open contracts, 12/31/2024

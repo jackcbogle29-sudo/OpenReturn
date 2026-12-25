@@ -78,7 +78,8 @@ model.
 - **5a. Fact kind.** The row shape and key rules, in
   `engine/src/facts/kinds/`, exported from `facts/index.ts`.
 - **5b. Ingest tool.** A typed tool in `cade/src/mastra/tools/ingest/` (see
-  `ingest1099R.ts`) that writes the facts.
+  `ingest1099R.ts`) that writes the facts through `recordDocument`, so a
+  second form from one company never replaces the first.
 - **5c. Cade skill.** Attach the tool (`tools: { ... }`) and its document rules
   to a skill in `cade/src/mastra/skills/` and register that skill in
   `cade/src/mastra/skills/index.ts` (`ingestTools` picks up its tools automatically).
@@ -124,7 +125,7 @@ The expected values come from one of three sources:
   for the fake taxpayer from the engine's output, with an expected.ts that
   asserts nothing yet: `npx tsx scripts/draftExpected.ts --scenario=<name>`.
   Check each drafted line before you commit it. This scenario is now
-  *locked*: its expected values are frozen engine output.
+  _locked_: its expected values are frozen engine output.
 - **No verified source yet** (a roadmap scenario). Set
   `allowNotModeled: true`. Each line the engine gets wrong goes in
   `knownMismatches.ts` with its cause.
@@ -199,20 +200,20 @@ flowchart TD
 
 ## The testing touch points
 
-| Test | Command | What it catches |
-| --- | --- | --- |
-| Render | `npx tsx scripts/renderScenario.ts --scenario=<name>` | Lines you can see are wrong on the PDF |
-| Support check | `npx tsx scripts/compareFiled/cli.ts <folder> --check` | Inputs the engine does not read, forms it does not model |
-| Type check | `npx tsc --noEmit -p engine` | A field with no `category` or `valueType`, catalog drift |
-| Lint | `npx eslint engine/src` | Money math outside `money.ts`, oversize files and functions |
-| Unit tests | `npm run test:unit` | A rule or worksheet that computes wrong, an engine boundary break |
-| Integration tests | `npm run test:integration` | A form answer Cade is never told to ask (`requiredInputs`), a result that depends on form order (`formOrder`) |
-| Catalog-fill | `npm run test:pdf -- catalog-fill` | A widget that maps to the wrong PDF field |
-| Scenario values | `npm test -- <name>` | A changed line value |
-| Scenario PDFs | `npm run test:pdf -- <name>` | A changed PDF fill |
-| Comparison kit | `npx tsx scripts/compareFiled/cli.ts <folder>` | Lines that differ from a filed return, and their root causes |
-| Desktop window | `npm --prefix desktop run e2e` | A tool or a screen that breaks in the real app window. No model. |
-| Intake with a real model, in the desktop window | `npm --prefix desktop run e2e:intake` | A broken screen, ingest tool, or document generation. Covers Alex, and Madison (`tcb-ca-005`) through her deductions. |
+| Test                                            | Command                                                | What it catches                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Render                                          | `npx tsx scripts/renderScenario.ts --scenario=<name>`  | Lines you can see are wrong on the PDF                                                                                |
+| Support check                                   | `npx tsx scripts/compareFiled/cli.ts <folder> --check` | Inputs the engine does not read, forms it does not model                                                              |
+| Type check                                      | `npx tsc --noEmit -p engine`                           | A field with no `category` or `valueType`, catalog drift                                                              |
+| Lint                                            | `npx eslint engine/src`                                | Money math outside `money.ts`, oversize files and functions                                                           |
+| Unit tests                                      | `npm run test:unit`                                    | A rule or worksheet that computes wrong, an engine boundary break                                                     |
+| Integration tests                               | `npm run test:integration`                             | A form answer Cade is never told to ask (`requiredInputs`), a result that depends on form order (`formOrder`)         |
+| Catalog-fill                                    | `npm run test:pdf -- catalog-fill`                     | A widget that maps to the wrong PDF field                                                                             |
+| Scenario values                                 | `npm test -- <name>`                                   | A changed line value                                                                                                  |
+| Scenario PDFs                                   | `npm run test:pdf -- <name>`                           | A changed PDF fill                                                                                                    |
+| Comparison kit                                  | `npx tsx scripts/compareFiled/cli.ts <folder>`         | Lines that differ from a filed return, and their root causes                                                          |
+| Desktop window                                  | `npm --prefix desktop run e2e`                         | A tool or a screen that breaks in the real app window. No model.                                                      |
+| Intake with a real model, in the desktop window | `npm --prefix desktop run e2e:intake`                  | A broken screen, ingest tool, or document generation. Covers Alex, and Madison (`tcb-ca-005`) through her deductions. |
 
 `npm test` runs before every commit and checks values only. `npm run
 test:pdf` must pass before a pull request merges. Run the desktop window

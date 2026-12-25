@@ -41,7 +41,11 @@ describe("ingest-1099-b-futures", () => {
   ])("records the fact hollis holds: %s", async (_, call) => {
     const fact = section1256StatementFact(call);
     expect(isSection1256StatementFactKey(fact.key)).toBe(true);
-    expect(fact).toEqual(await hollisFact(fact.key));
+    const expected = await hollisFact(fact.key);
+    expect(fact).toEqual({
+      ...expected,
+      value: { ...(expected.value as object), payerTin: call.payer.tin },
+    });
   });
 
   it("keys the account by the payer's name when no slug is given", () => {
@@ -51,6 +55,11 @@ describe("ingest-1099-b-futures", () => {
 
   it("leaves out an account number the form does not print", () => {
     const { value } = section1256StatementFact({ ...mesaCall, accountNumber: undefined });
-    expect(value).toEqual({ brokerName: "Mesa Commodity Partners", box8: -4318, box11: -4318 });
+    expect(value).toEqual({
+      brokerName: "Mesa Commodity Partners",
+      payerTin: mesaCall.payer.tin,
+      box8: -4318,
+      box11: -4318,
+    });
   });
 });

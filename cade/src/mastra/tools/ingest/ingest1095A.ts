@@ -1,13 +1,15 @@
 import { createTool } from "@mastra/core/tools";
 import {
   MARKETPLACE_MONTHS,
+  isMarketplaceCoverageFactKey,
   makeMarketplaceCoverageFactKey,
   type MarketplaceCoverageFactValue,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import { cadeRequestContextSchema } from "../../server/requestContext";
 import { requireUserContext } from "../core/userContext";
-import { recordIngestFact, slugify } from "./ingestShared";
+import { slugify } from "./ingestShared";
+import { correctsField, noteField, recordDocument, withoutAnswers } from "./recordDocument";
 
 const PersonSchema = z.object({
   name: z.string(),
@@ -49,27 +51,36 @@ export const ingest1095A = createTool({
       .describe("Part II, lines 16–20, one per covered person"),
     months: z.array(AmountsSchema).describe("Part III, lines 21–32: 12 rows, January first"),
     annualTotals: AmountsSchema.describe("Line 33, annual totals"),
+    ...correctsField,
     sourceNote: z.string().default("Form 1095-A ingested via structured payload"),
   }),
-  outputSchema: z.object({ factKey: z.string() }),
+  outputSchema: z.object({ factKey: z.string(), ...noteField }),
   execute: async (input, context) => {
     const { scope, userId, filingId } = await requireUserContext(context);
-    const { year, sourceNote, ...value } = input;
+    const { year, sourceNote, ...value } = withoutAnswers(input);
     if (value.months.length !== MARKETPLACE_MONTHS) {
       throw new Error(
         `Part III has ${MARKETPLACE_MONTHS} months; got ${value.months.length} rows.`,
       );
     }
-    const factKey = makeMarketplaceCoverageFactKey(
-      slugify(value.marketplaceId),
-      slugify(value.policyNumber),
-    );
-    await recordIngestFact(
+    const keyOf = (policy: string) =>
+      makeMarketplaceCoverageFactKey(slugify(value.marketplaceId), policy);
+    const { factKey, note } = await recordDocument(
       { scope, userId, filingId, year, sourceNote },
-      "health_coverage",
-      factKey,
-      value satisfies MarketplaceCoverageFactValue,
+      input,
+      {
+        name: `Form 1095-A for policy ${value.policyNumber}`,
+        facts: [
+          {
+            category: "health_coverage",
+            key: keyOf(slugify(value.policyNumber)),
+            value: value satisfies MarketplaceCoverageFactValue,
+          },
+        ],
+        keyOf,
+        isForm: isMarketplaceCoverageFactKey,
+      },
     );
-    return { factKey };
+    return { factKey, note };
   },
 });
