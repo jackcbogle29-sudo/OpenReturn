@@ -18,13 +18,15 @@ type Owner = "taxpayer" | "spouse";
 const normalized = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 function matchesName(printed: string, forename: unknown, surname: unknown): boolean {
-  return (
-    typeof forename === "string" &&
-    typeof surname === "string" &&
-    forename.trim().replace(/\./g, "").length > 1 &&
-    surname.trim() !== "" &&
-    normalized(printed) === normalized(forename + " " + surname)
-  );
+  if (typeof forename !== "string" || typeof surname !== "string") return false;
+  const first = normalized(forename);
+  const last = normalized(surname);
+  if (first.replace(/\./g, "").length < 2 || !last) return false;
+  const full = normalized(printed);
+  if (full === first + " " + last) return true;
+  if (!full.startsWith(first + " ") || !full.endsWith(" " + last)) return false;
+  const middle = full.slice(first.length + 1, -last.length - 1);
+  return /^[\p{L}\p{M}'’.-]+$/u.test(middle);
 }
 
 /*
@@ -90,7 +92,7 @@ export const ingestSsa1099 = createTool({
   id: "ingest-ssa-1099",
   requestContextSchema: cadeRequestContextSchema,
   description:
-    "Ingest one Form SSA-1099. Not for Form RRB-1099 (railroad retirement), which is not supported. Call ONCE per form. Writes one fact under category 'retirement'. Copy the name in box 1. On a joint return, ask whose benefits they are if the name is unclear. If the filing status is married filing separately, also ask whether the user lived apart from their spouse for all of 2025.",
+    "Ingest one Form SSA-1099. Not for Form RRB-1099 (railroad retirement), which is not supported. Call ONCE per form. Writes one fact under category 'retirement'. Copy box 1 into beneficiaryName, including any middle name or initial. Pass owner only if the taxpayer confirms it. On a joint return, ask whose benefits they are if the name is unclear. If the filing status is married filing separately, also ask whether the user lived apart from their spouse for all of 2025.",
   inputSchema: z.object({
     year: z.number().int(),
     beneficiaryName: z.string().optional().describe("Box 1: the beneficiary’s name as printed."),
@@ -116,7 +118,16 @@ export const ingestSsa1099 = createTool({
       sourceNote: input.sourceNote,
     };
     const owner = await beneficiary(ctx, input.beneficiaryName, input.owner);
-    const value: SocialSecurityFactValue = {
+    /*
+     * A statement can arrive before the filing status. The shared form
+     * comparison uses firstName to distinguish people and the full box
+     * to ask about close spellings. Neither assigns an owner.
+     */
+    const box1 = input.beneficiaryName?.trim();
+    const firstName = box1?.match(/^([^\s,]+)\s+/)?.[1];
+    const value: SocialSecurityFactValue & { box1?: string; firstName?: string } = {
+      box1,
+      firstName,
       payerName: "Social Security Administration",
       box3: input.box3,
       box4: input.box4,

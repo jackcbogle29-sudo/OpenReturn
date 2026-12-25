@@ -626,8 +626,8 @@ function line(scenario: EvaluatedScenario, id: string): unknown {
 }
 
 /* A made-up couple in Texas with the standard deduction and nothing recorded but who they are. */
-async function jointFiling(): Promise<Filing> {
-  const filing = await newFiling();
+async function jointFiling(existing?: Filing): Promise<Filing> {
+  const filing = existing ?? (await newFiling());
   await record(filing, "identity", {
     "identity.dob": "03/02/1980",
     "identity.spouse.dob": "03/02/1981",
@@ -1412,6 +1412,84 @@ describe("SSA-1099 box 1 on a joint return", () => {
     });
     return filing;
   }
+
+  it.each(["RILEY Q SAMPLE", "Riley Q. Sample", " Riley   Quinn Sample "])(
+    "checks the whole first and last name in %s before accepting an owner",
+    async (beneficiaryName) => {
+      const filing = await couple();
+      const paper = { beneficiaryName, box5 };
+      await call(filing, tool, { beneficiaryName: "Rowan Sample", box5 });
+      const before = await rowsOf(filing);
+      await expect(call(filing, tool, { ...paper, owner: "taxpayer" })).rejects.toThrow(
+        /box 1.*spouse/i,
+      );
+      expect(await rowsOf(filing)).toEqual(before);
+      await call(filing, tool, paper);
+      expect((await factsOf(filing))["payer.ssa-spouse.social_security"]).toMatchObject({
+        owner: "spouse",
+      });
+      expect(line(await evaluate(filing), "6a")).toBe(40000);
+    },
+  );
+
+  it("matches a middle name without an owner but never a partial first or last name", async () => {
+    const filing = await couple();
+    for (const beneficiaryName of [
+      "R. Q. Sample",
+      "Rileyann Q Sample",
+      "Riley Q Example",
+      "Riley Q Samples",
+    ]) {
+      await expect(call(filing, tool, { beneficiaryName, box5 })).rejects.toThrow(/box 1/i);
+    }
+    await call(filing, tool, { beneficiaryName: "Riley Quinn Sample", box5 });
+    expect((await keysOf(filing)).filter(isSocialSecurityFactKey)).toEqual([
+      "payer.ssa-spouse.social_security",
+    ]);
+  });
+
+  it("still asks when both spouses match the first and last names around a middle initial", async () => {
+    const filing = await couple("Rowan");
+    await expect(call(filing, tool, { beneficiaryName: "Rowan Q. Sample", box5 })).rejects.toThrow(
+      /box 1/i,
+    );
+  });
+
+  it("keeps equal benefits for different people before the filing status is known", async () => {
+    const filing = await newFiling();
+    const one = { beneficiaryName: "Riley Q Sample", box5 };
+    const two = { beneficiaryName: "Rowan Sample", box5 };
+    for (const paper of [one, two, one, two]) await call(filing, tool, paper);
+    expect((await keysOf(filing)).filter(isSocialSecurityFactKey)).toHaveLength(2);
+    await jointFiling(filing);
+    expect(line(await evaluate(filing), "6a")).toBe(40000);
+  });
+
+  it("asks about a possible misspelling before counting two otherwise equal forms as one", async () => {
+    const filing = await newFiling();
+    await call(filing, tool, { beneficiaryName: "Riley Sample", box5 });
+    const second = { beneficiaryName: "Riley Simple", box5 };
+    await expect(call(filing, tool, second)).rejects.toThrow(/anotherForm: 2/);
+    await call(filing, tool, { ...second, anotherForm: 2 });
+    expect((await keysOf(filing)).filter(isSocialSecurityFactKey)).toHaveLength(2);
+  });
+
+  it("counts a single person's form only once, even with different spacing", async () => {
+    const filing = await newFiling();
+    await decisions.recordDecision(filing.scope, {
+      id: crypto.randomUUID(),
+      ...filing.scope,
+      taxYear: YEAR,
+      decisionKey: "decisions.scope.filing_status",
+      decision: "single",
+      rationale: "test",
+      supportingFactKeys: [],
+      confidence: "high",
+    });
+    await call(filing, tool, { beneficiaryName: "Riley Sample", box5 });
+    await call(filing, tool, { beneficiaryName: " RILEY  SAMPLE ", box5 });
+    expect(await keysOf(filing)).toEqual(["payer.ssa.social_security"]);
+  });
 
   it("keeps both equal statements once, including when the spouse's arrives first", async () => {
     const filing = await couple();
