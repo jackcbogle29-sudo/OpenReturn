@@ -11,6 +11,7 @@ import {
   makeEsppIncomeInW2FactKey,
   makeEsppSalesFactKey,
   makeOtherSharesFactKey,
+  makeW2FactKey,
   OTHER_INCOME_KEYS,
   type W2FactValue,
 } from "../../../src/facts/index.js";
@@ -46,11 +47,17 @@ function evaluate(changes: Record<string, unknown> = {}) {
   /* The W-2 answer in these cases is for the documents as changed above. */
   const facts = [...kept, ...added];
   const answer = typeof changes[IN_W2] === "number" ? changes[IN_W2] : 5800;
-  const scenario = evaluateScenario({
-    filing: { id: "espp-return-test", taxYear: base.taxYear },
-    facts: facts.map((fact) =>
+  return onReturn(
+    facts.map((fact) =>
       fact.key === IN_W2 ? { ...fact, value: bindEsppIncome(facts, IN_W2, answer) } : fact,
     ),
+  );
+}
+
+function onReturn(facts: TaxFactRow[]) {
+  const scenario = evaluateScenario({
+    filing: { id: "espp-return-test", taxYear: base.taxYear },
+    facts,
     decisions: base.decisions,
     authEmail: null,
   });
@@ -125,6 +132,88 @@ describe("Schedule 1 line 8k", () => {
     });
     expect(run.pending).toHaveLength(3);
     expect(run.pending).toContain(JUNE_2023);
+  });
+});
+
+describe("the W-2s behind the confirmed plan income", () => {
+  const original = W2.value as W2FactValue;
+  const other = (changes: Partial<W2FactValue> = {}) => ({
+    ...W2,
+    id: "f-payroll",
+    key: makeW2FactKey("payroll"),
+    value: { ...original, employerName: "Payroll", employerEin: "00-0000002", ...changes },
+  });
+  const rest = base.facts.filter(({ key }) => key !== W2.key && key !== IN_W2);
+  const answer = base.facts.find(({ key }) => key === IN_W2)!;
+  /* Bind once, before changing the W-2s. The same answer then goes back through the return. */
+  function confirmed(wages: TaxFactRow[], amount = 5800) {
+    const value = bindEsppIncome([...rest, ...wages], IN_W2, amount);
+    return (...current: TaxFactRow[]) => onReturn([...rest, ...current, { ...answer, value }]);
+  }
+
+  it("asks again after payroll takes the $5,800 out, then counts it once", () => {
+    const paid = other();
+    const corrected = other({ box1: 180000 });
+    const before = confirmed([paid]);
+    const tax = "form-1040.line.24";
+    expect(before(paid).line(tax)).toBe(35194);
+    const waits = before(corrected);
+    expect(waits.pending).toEqual([IN_W2]);
+    expect(waits.line(LINE_8K)).toBeUndefined();
+    expect(waits.line(tax)).toBeUndefined();
+    const after = confirmed([corrected], 0)(corrected);
+    expect(after.pending).toEqual([]);
+    expect(after.line(LINE_8K)).toBe(8050);
+    expect(after.line("form-1040.line.7a")).toBe(6630);
+    expect(after.line(tax)).toBe(35194);
+  });
+
+  it("counts all W-2s when none match, including a late arrival and a withdrawal", () => {
+    const first = {
+      ...W2,
+      key: makeW2FactKey("subsidiary"),
+      value: {
+        ...original,
+        employerName: "Subsidiary",
+        employerEin: "00-0000003",
+      },
+    };
+    expect.soft(confirmed([], 0)(first).pending).toContain(IN_W2);
+    expect.soft(confirmed([first])(first, other()).pending).toContain(IN_W2);
+    const both = confirmed([first, other()]);
+    expect.soft(both(first).pending).toContain(IN_W2);
+    expect.soft(both(other()).pending).toContain(IN_W2);
+    expect.soft(both(other({ box2: 100 }), first).pending).not.toContain(IN_W2);
+  });
+
+  it.each([
+    ["number", other({ employerEin: "000000421" })],
+    ["name despite a different number", other({ employerName: original.employerName })],
+    [
+      "name in capitals",
+      other({ employerName: original.employerName.toUpperCase(), employerEin: "" }),
+    ],
+  ] as const)("counts a second match by %s even with an exact key", (_, second) => {
+    const both = confirmed([W2, second]);
+    expect.soft(both(second, W2).pending).not.toContain(IN_W2);
+    expect.soft(both(W2, other({ ...second.value, box1: 180000 })).pending).toContain(IN_W2);
+    expect.soft(both(W2).pending).toContain(IN_W2);
+    expect.soft(confirmed([W2])(W2, second).pending).toContain(IN_W2);
+  });
+
+  it("asks again for an older empty list, even if the payroll W-2 was withdrawn", () => {
+    const { sources } = bindEsppIncome(rest, IN_W2, 5800);
+    const value = { amount: 5800, sources: { lots: sources.lots, wages: [] } };
+    const old = [...rest, { ...answer, value }];
+    expect.soft(onReturn([...old, other()]).pending).toContain(IN_W2);
+    expect.soft(onReturn(old).pending).toContain(IN_W2);
+    expect(confirmed([], 0)().pending).not.toContain(IN_W2);
+  });
+
+  it("leaves a confirmed match alone for another employer or a change in withholding", () => {
+    const before = confirmed([W2]);
+    expect(before(W2, other()).pending).not.toContain(IN_W2);
+    expect(before({ ...W2, value: { ...original, box2: 100 } }).pending).not.toContain(IN_W2);
   });
 });
 

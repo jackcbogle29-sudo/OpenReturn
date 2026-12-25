@@ -17,26 +17,27 @@ import { incomeInDollars } from "../incomeInDollars.js";
 import type { FactRow } from "./salesOnFile.js";
 
 /*
- * The employer key distinguishes spouses. A W-2 can have a different spelling
- * of the employer's name. Match by number in that case, without copying it.
+ * Keep every match. The corporation on Form 3922 can be the parent of the
+ * employer on the W-2. If none match, any W-2 could hold the plan income.
  */
 function wagesOf(facts: readonly FactRow[], purchases: EsppPurchase[]) {
   const wages = facts.filter(
     (row) => row.category === "wages" && isW2FactKey(row.key) && row.value != null,
   );
-  const own = wages.filter((row) =>
-    purchases.some(({ employerSlug }) => row.key === makeW2FactKey(employerSlug)),
-  );
-  const sameEmployer = ({ value }: FactRow) => {
-    const w2 = value as W2FactValue;
-    const number = w2.employerEin?.replace(/\D/g, "");
-    return purchases.some(({ form }) =>
-      number && form.employerTin
-        ? number === form.employerTin.replace(/\D/g, "")
-        : w2.employerName === form.employerName,
+  /* An older empty list could have missed a W-2 since taken back. */
+  if (wages.length === 0) return null;
+  const matches = wages.filter(({ key, value }) => {
+    const { employerName, employerEin } = value as W2FactValue;
+    const number = employerEin?.replace(/\D/g, "");
+    const name = employerName?.trim().toUpperCase();
+    return purchases.some(
+      ({ employerSlug, form }) =>
+        key === makeW2FactKey(employerSlug) ||
+        (number && number === form.employerTin?.replace(/\D/g, "")) ||
+        (name && name === form.employerName?.trim().toUpperCase()),
     );
-  };
-  return (own.length ? own : wages.filter(sameEmployer))
+  });
+  return (matches.length ? matches : wages)
     .map(({ key, value }) => {
       const { owner, box1, box14 } = value as W2FactValue;
       return [key, owner, box1, box14?.map(({ label, amount }) => [label, amount]).sort()];

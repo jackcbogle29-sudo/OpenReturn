@@ -39,7 +39,7 @@ const wages = {
   box17: 2000,
 };
 
-it.each(["Form 3922", "W-2", "1099-B"])(
+it.each(["Form 3922", "W-2", "1099-B", "payroll W-2"])(
   "asks again after a corrected %s, even under the same key",
   async (changed) => {
     const kernel = await createSqliteKernel();
@@ -84,6 +84,25 @@ it.each(["Form 3922", "W-2", "1099-B"])(
       otherDisposition: false,
       sourceNote: "Confirmed sale",
     });
+    if (changed === "payroll W-2") {
+      const payroll = { ...wages, employer: { name: "Payroll", ein: "00-0000004" } };
+      const { factKey } = await call("ingest-w2-structured", payroll);
+      await answer(5800);
+      await call("ingest-w2-structured", payroll);
+      expect(await asks()).toEqual([]);
+      const correction = { ...payroll, corrects: factKey, corrected: true };
+      await call("ingest-w2-structured", { ...correction, box2: 9100 });
+      expect(await asks()).toEqual([]);
+      await call("ingest-w2-structured", { ...correction, box1: 80000 });
+      expect.soft(await asks()).toEqual([key]);
+      await answer(0);
+      expect(await asks()).toEqual([]);
+      for (const fact of await store.listFacts(filing.id)) {
+        if (fact.key === factKey) await store.deleteFact(fact.id);
+      }
+      expect.soft(await asks()).toEqual([key]);
+      return;
+    }
     const { factKey } = await call("ingest-w2-structured", wages);
     expect(await asks()).toEqual([key]);
     await answer(changed === "W-2" ? 0 : 5800);
