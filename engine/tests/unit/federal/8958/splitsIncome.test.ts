@@ -390,6 +390,17 @@ describe("a yes", () => {
     const noOthers = Object.fromEntries(evaluate(itemized).pending.map((key) => [key, 0]));
     const reason = evaluate({ ...noOthers, ...itemized }).line("12e");
     expect(reason).toContain("no item of Form 8958 line 12 (other items) says whose the $18,000");
+    // A generic line 12 item might be a payment or income, even for the same amount.
+    const unrelated = {
+      [makeCommunityPropertyItemFactKey("unrelated")]: {
+        line: "other",
+        description: "Unemployment",
+        amount: 18000,
+        basis: "separate",
+        owner: "taxpayer",
+      },
+    };
+    expect(evaluate({ ...noOthers, ...itemized, ...unrelated }).line("12e")).toContain("Form 8958");
     expect(evaluate({ ...onlyPay, ...payOnly }).line("12e")).toBe(15750);
   });
 

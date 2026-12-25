@@ -29,14 +29,21 @@
  */
 
 import type { FormAccessor } from "../../defineForm.js";
-import { formatDollars } from "../../money.js";
+import { formatDollars, numberOrBlank, roundDollars, roundToPlaces, sum } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { Form8958FilingInfo } from "../8958/filingInfo.js";
-import type { GroupShare, ShareGroup } from "../8958/shares.js";
+import type { Form8958Shares, GroupShare, ShareGroup } from "../8958/shares.js";
+import type { Schedule1FilingInfo } from "../schedule-1/filingInfo.js";
+import type { ScheduleBFilingInfo } from "../schedule-b/filingInfo.js";
+import type { ScheduleDFilingInfo } from "../schedule-d/filingInfo.js";
 import type { Form1040FilingInfo } from "./filingInfo.js";
 
 type Info = Form1040FilingInfo &
+  Pick<Schedule1FilingInfo, "stateRefundTaxable"> &
+  Pick<ScheduleBFilingInfo, "dividendPayers"> &
+  Pick<ScheduleDFilingInfo, "capitalGainDistributions" | "form8949BoxTotals" | "qofColumnG"> &
   Pick<Form8958FilingInfo, "form8958Shares" | "splitsCommunityIncome">;
+type Lines = Readonly<Record<string, unknown>>;
 type AnyBinding = (form: FormAccessor<never>, info: never) => unknown;
 
 /* The lines that take column B from the documents' amount. */
@@ -49,9 +56,12 @@ const ADJUSTED: Readonly<Record<string, ShareGroup>> = {
 const CHECKED: ReadonlyArray<[ShareGroup, string, readonly string[]]> = [
   ["interest", "line 2 (interest)", ["line.2b"]],
   ["dividends", "line 3 (dividends)", ["line.3a", "line.3b"]],
-  ["scheduleOneIncome", "lines 4, 5 and 8 (Schedule 1 income)", ["line.8"]],
+  ["stateRefund", "line 4 (state income tax refunds)", ["line.8"]],
+  ["business", "line 5 (self-employment income)", ["line.8"]],
+  ["rents", "line 8 (rents, royalties, partnerships, estates and trusts)", ["line.8"]],
   ["capitalGain", "line 6 (capital gains)", ["line.7a"]],
-  ["pension", "line 7 (pensions)", ["line.4b", "line.5b"]],
+  ["ira", "an IRA item", ["line.4b"]],
+  ["pension", "line 7 (pensions)", ["line.5b"]],
   ["socialSecurity", "a social security item", ["line.6a", "line.6b"]],
   ["selfEmploymentTax", "lines 9 and 10 (self-employment tax)", ["line.10", "line.23"]],
   ["otherWithholding", "line 11 (withholding on items other than wages)", ["line.25b"]],
@@ -66,7 +76,7 @@ const CHECKED: ReadonlyArray<[ShareGroup, string, readonly string[]]> = [
  * Itemized deductions do: "If these expenses are paid from community funds,
  * divide the deduction equally" (irs-8958-form-2025::sec::identifying-income-and-deductions::b03).
  */
-const NEEDS_ITEM: Readonly<Record<string, ShareGroup>> = {
+const NEEDS_ITEM: Readonly<Record<string, ShareGroup | "scheduleOneIncome">> = {
   "line.2b": "interest",
   "line.3b": "dividends",
   "line.5b": "pension",
@@ -81,7 +91,9 @@ const NO_OWNER = (formLines: string) =>
   `Form 8958 ${formLines} has an item that does not say whose it is, so the filer's own documents cannot be matched with column B.`;
 
 const notCarried = (formLines: string, share: number, own: number) =>
-  `Form 8958 ${formLines} gives this return $${formatDollars(share)} (column B) and the filer's own items are $${formatDollars(own)}; the engine does not carry column B to the schedules and this line yet, so a CPA has to finish this return.`;
+  roundDollars(share) === roundDollars(own)
+    ? `Form 8958 ${formLines} gives the filer a different share before rounding. A CPA has to carry that share to the schedules.`
+    : `Form 8958 ${formLines} gives this return $${formatDollars(share)} (column B) and the filer's own items are $${formatDollars(own)}; the engine does not carry column B to the schedules and this line yet, so a CPA has to finish this return.`;
 
 const notStated = (formLines: string, amount: number) =>
   `This return divides community income with a spouse or partner, and no item of Form 8958 ${formLines} says whose the $${formatDollars(amount)} on this line is (community_property.item.*).`;
@@ -135,37 +147,127 @@ function checked(fieldId: string, info: Info): Override {
   return undefined;
 }
 
-/*
- * On a return whose filer divides income, a line whose amount no item states.
- * Line 8 can hold unemployment compensation, an item of Form 8958 line 12.
- */
-function unstated(fieldId: string, info: Info, documents: () => unknown): Override {
-  const group = NEEDS_ITEM[fieldId];
-  const shares = info.splitsCommunityIncome ? sharesOf(info) : undefined;
-  if (group === undefined || shares === undefined) return undefined;
+/* checked() has already handled an unknown owner, a split, a gap or a wait. */
+function unmatched(group: ShareGroup, amount: number, shares: Form8958Shares): Override {
+  if (amount === 0) return undefined;
   const share = shares[group];
-  if (share !== undefined) {
-    // A separate account of the other spouse says nothing about the filer's income.
-    if ((group !== "interest" && group !== "dividends") || share.kind !== "amounts")
-      return undefined;
-    const amount = documents();
-    if (typeof amount === "number" && amount !== 0 && amount !== share.ownItems) {
-      const line = group === "interest" ? "line 2" : "line 3";
-      const income = group === "interest" ? "taxable interest" : "ordinary dividends";
-      return {
-        value: unsupported(
-          `Form 8958 ${line} does not reconcile the filer's ${income} with the reported items. Check both spouses' ${income} with a CPA.`,
-        ),
-      };
-    }
-    return { value: amount };
+  if (share?.kind === "amounts" && roundToPlaces(amount, 2) === share.ownItems) return undefined;
+  const label = CHECKED.find(([each]) => each === group)![1];
+  return {
+    value: unsupported(
+      share === undefined
+        ? notStated(label, amount)
+        : `Form 8958 ${label} does not match the filer's own documents. Check the amounts and owners with a CPA.`,
+    ),
+  };
+}
+
+/*
+ * Form 8958 lines 4, 5 and 8 identify different sources (irs-8958-form-2025,
+ * Specific Instructions). Schedule 1 adds them on line 10. A line 12 "other"
+ * item has no field saying whether it is income, a credit or a deduction.
+ */
+function scheduleOneGap(form: Lines, info: Info, amount: number, shares: Form8958Shares): Override {
+  if (amount !== 0 && !shares.stateRefund && !shares.business && !shares.rents) {
+    return { value: unsupported(notStated("lines 4, 5 and 8 (Schedule 1 income)", amount)) };
   }
-  if (fieldId === "line.8" && shares.otherItems) return undefined;
+  const refund = info.stateRefundTaxable ?? sum(form["schedule-1.0.line.1"]);
+  const gap =
+    unmatched("stateRefund", refund, shares) ??
+    unmatched("business", sum(form["schedule-1.0.line.3"]), shares) ??
+    unmatched("rents", sum(form["schedule-1.0.line.5"]), shares);
+  if (gap) return gap;
+  const others = [
+    form["schedule-1.0.line.2a"],
+    form["schedule-1.0.line.4"],
+    form["schedule-1.0.line.6"],
+    form["schedule-1.0.line.7"],
+    form["schedule-1.0.line.9"],
+  ];
+  if (others.some((part) => typeof part === "number" && part !== 0)) {
+    return {
+      value: unsupported(
+        "Form 8958 does not identify the filer's share of the remaining Schedule 1 income. A CPA has to check that share.",
+      ),
+    };
+  }
+  return undefined;
+}
+
+/*
+ * Check the gain before Schedule D line 21 limits a loss. In line 16 replace
+ * only the rounded document amounts with their originals. Columns (d), (e)
+ * and (g) round independently. The opportunity fund adjustments in (g) come
+ * from Form 8997, not the Form 8949 sales (schedule-d/columnG.ts).
+ */
+function capitalGainTotal(form: Lines, info: Info, amount: number): number {
+  const net = numberOrBlank(form["schedule-d.1.line.16_combined_gain_loss"]);
+  const distributions = info.capitalGainDistributions ?? 0;
+  const total = (net ?? amount) - roundDollars(distributions) + distributions;
+  const boxes = Object.values(info.form8949BoxTotals ?? {});
+  if (net === undefined || boxes.length === 0) return total;
+  const sales = sum(...boxes.map((box) => box.proceeds - box.cost + box.adjustment));
+  const columns = ["1b", "2", "3", "8b", "9", "10"].map((line) => {
+    const id = `schedule-d.0.line.${line}`;
+    return sum(form[`${id}_proceeds`], form[`${id}_adjustments`]) - sum(form[`${id}_cost`]);
+  });
+  const printedSales = sum(...columns) - sum(info.qofColumnG?.shortTerm, info.qofColumnG?.longTerm);
+  return total - printedSales + sales;
+}
+
+/* Use the payer totals with cents, leaving the printed return unchanged. */
+function documentTotal(group: ShareGroup, form: Lines, info: Info, amount: number): number {
+  switch (group) {
+    case "interest":
+      return info.interestPayers?.length
+        ? sum(...info.interestPayers.map((payer) => payer.amount)) -
+            sum(form["schedule-b.0.line.3_excludable_savings_bond_interest"])
+        : amount;
+    case "dividends":
+      return info.dividendPayers?.length
+        ? sum(...info.dividendPayers.map((payer) => payer.amount))
+        : amount;
+    case "pension": {
+      const taxable = info.pensionDistributions?.taxable;
+      return taxable !== undefined && roundDollars(taxable) === amount ? taxable : amount;
+    }
+    case "socialSecurity":
+      return info.socialSecurityBenefits ?? amount;
+    case "otherWithholding":
+      return info.form1099FederalWithholding ?? amount;
+    case "capitalGain":
+      return capitalGainTotal(form, info, amount);
+    default:
+      return amount;
+  }
+}
+
+function unstated(fieldId: string, form: Lines, info: Info, documents: () => unknown): Override {
+  const shares = info.splitsCommunityIncome ? sharesOf(info) : undefined;
+  if (shares === undefined) return undefined;
+  // The line 6b worksheet reads the raw benefits. Carry a gap on 6a through to tax, too.
+  if (
+    fieldId === "line.6b" &&
+    info.socialSecurityBenefits !== undefined &&
+    form["line.6a"] === undefined
+  ) {
+    return { value: undefined };
+  }
+  const group = NEEDS_ITEM[fieldId];
+  if (group === undefined) return undefined;
   if (fieldId === "line.12e" && info.useItemizedDeductions !== true) return undefined;
   const amount = documents();
-  if (typeof amount !== "number" || amount === 0) return undefined;
-  const formLines = CHECKED.find(([each]) => each === group)![1];
-  return { value: unsupported(notStated(formLines, amount)) };
+  if (typeof amount !== "number") return { value: amount };
+  if (group === "scheduleOneIncome")
+    return scheduleOneGap(form, info, amount, shares) ?? { value: amount };
+  if (group === "otherItems" && amount !== 0 && shares.otherItems) {
+    return {
+      value: unsupported(
+        "Form 8958 line 12 does not identify which items are Schedule A deductions. A CPA has to check the filer's share.",
+      ),
+    };
+  }
+  return unmatched(group, documentTotal(group, form, info, amount), shares) ?? { value: amount };
 }
 
 /* The documents' amount, less the filer's own items, plus column B. */
@@ -197,7 +299,7 @@ export function withCommunityProperty<TBindings extends object>(bindings: TBindi
         const override =
           adjusted(fieldId, info, documents) ??
           checked(fieldId, info) ??
-          unstated(fieldId, info, documents);
+          unstated(fieldId, form, info, documents);
         return override === undefined ? documents() : override.value;
       },
     ]),
