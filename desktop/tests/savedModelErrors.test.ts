@@ -8,7 +8,9 @@ import { askQuestion, readAskThread } from "../src/core/askTurn";
 import { connectCade } from "../src/core/cade";
 import { analyzeAsFiledReturn } from "../src/core/documentAnalysis";
 import { DocumentShelf } from "../src/core/documentShelf";
+import type { ModelConfig } from "../src/core/llm";
 import { studyStateOf } from "../src/core/returnStudy";
+import type { DesktopKernel } from "../src/kernel/types";
 import { AskAnswer } from "../src/ui/AskAnswer";
 import { modelErrorText } from "../src/ui/format";
 import { createSqliteKernel } from "./support/sqliteKernel";
@@ -21,6 +23,45 @@ vi.mock("../src/core/pdfRasterizer", () => ({
 const model = { provider: "ollama" as const, model: "test-model" };
 const unreachable = "error sending request for url (https://example.invalid:9000/fixture)";
 const body = JSON.stringify({ error: { message: "fixture detail" } });
+
+async function checkBothScreens(
+  kernel: DesktopKernel,
+  model: ModelConfig,
+  guidance: string,
+  askDetail: RegExp,
+  readingDetail: RegExp,
+) {
+  await connectCade(kernel);
+  connectCanon(kernel, model);
+  const question = await askQuestion({
+    threadId: null,
+    question: "What is the standard deduction?",
+    jurisdictions: ["federal"],
+    onStage: () => {},
+  });
+  const [saved] = (await readAskThread(question.id))!.turns;
+  for (const turn of [question.turns[0], saved]) {
+    expect(turn.error).toMatch(askDetail);
+    const html = renderToStaticMarkup(createElement(AskAnswer, { turn, onOpenLaw: () => {} }));
+    expect.soft(html.replaceAll("&#x27;", "'")).toContain(guidance);
+    expect.soft(html).not.toMatch(/fixture|[{}]/i);
+  }
+
+  const shelf = new DocumentShelf(kernel);
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const { document } = await shelf.addFile({
+    profile: "study",
+    filename: "blank.pdf",
+    bytes: await pdf.save(),
+  });
+  await analyzeAsFiledReturn({ kernel, shelf, document, model });
+  const [stored] = await shelf.listDocuments("study");
+  const readings = await shelf.listReadings("study");
+  expect(readings[0].problem).toMatch(readingDetail);
+  const state = studyStateOf(stored, readings);
+  expect(state.kind === "problem" && modelErrorText(state.problem)).toBe(guidance);
+}
 
 describe("model failures when a person reopens a question or a return", () => {
   it.each([
@@ -36,41 +77,12 @@ describe("model failures when a person reopens a question or a return", () => {
         return { status, body };
       },
     });
-    await connectCade(kernel);
-    connectCanon(kernel, model);
     const raw = status === null ? unreachable : `Provider returned HTTP ${status}: ${body}`;
     const chat = modelErrorText(new Error(raw));
     expect(chat).toContain(guidance);
     expect.soft(chat).not.toMatch(/fixture|[{}]/);
 
-    const question = await askQuestion({
-      threadId: null,
-      question: "What is the standard deduction?",
-      jurisdictions: ["federal"],
-      onStage: () => {},
-    });
-    const [saved] = (await readAskThread(question.id))!.turns;
-    for (const turn of [question.turns[0], saved]) {
-      expect(turn.error).toContain("fixture");
-      const html = renderToStaticMarkup(createElement(AskAnswer, { turn, onOpenLaw: () => {} }));
-      expect.soft(html.replaceAll("&#x27;", "'")).toContain(chat);
-      expect.soft(html).not.toMatch(/fixture|[{}]/);
-    }
-
-    const shelf = new DocumentShelf(kernel);
-    const pdf = await PDFDocument.create();
-    pdf.addPage();
-    const { document } = await shelf.addFile({
-      profile: "study",
-      filename: "blank.pdf",
-      bytes: await pdf.save(),
-    });
-    await analyzeAsFiledReturn({ kernel, shelf, document, model });
-    const [stored] = await shelf.listDocuments("study");
-    const readings = await shelf.listReadings("study");
-    expect(readings[0].problem).toContain("fixture");
-    const state = studyStateOf(stored, readings);
-    expect(state.kind === "problem" && modelErrorText(state.problem)).toBe(chat);
+    await checkBothScreens(kernel, model, chat, /fixture/, /fixture/);
   });
 
   it.each([
@@ -101,8 +113,56 @@ describe("model failures when a person reopens a question or a return", () => {
     );
   });
 
-  it.each(["Could not open the file.", "The answer failed: The question was not saved."])(
-    "leaves an app error alone: %s",
-    (message) => expect(modelErrorText(message)).toBe(message),
+  const unreadable = "We couldn't read the model's answer, so try again or pick another model.";
+
+  it.each([
+    ["anthropic", "wrong shape"],
+    ["ollama", "wrong shape"],
+    ["anthropic", "plain text"],
+    ["ollama", "plain text"],
+  ] as const)(
+    "explains a successful %s response with %s and keeps the diagnostic",
+    async (provider, kind) => {
+      const shape = kind === "wrong shape";
+      const text = shape
+        ? JSON.stringify({ queries: "fixture", pages: "fixture" })
+        : "Fixture text";
+      const response =
+        provider === "anthropic"
+          ? { stop_reason: "end_turn", content: [{ type: "text", text }] }
+          : { choices: [{ message: { content: text } }] };
+      const kernel = await createSqliteKernel({
+        onJsonRequest: async () => ({ status: 200, body: JSON.stringify(response) }),
+      });
+      await checkBothScreens(
+        kernel,
+        { ...model, provider },
+        unreadable,
+        shape ? /"queries"/ : /Fixture/,
+        shape ? /"pages"/ : /Fixture/,
+      );
+    },
   );
+
+  it.each([
+    '[{"expected":"array","code":"invalid_type","path":["queries"],"message":"fixture"}]',
+    '[{"code":"invalid_type","path":["pages"],"message":"fixture"}]',
+    `Unexpected token 'F', "Fixture t"... is not valid JSON`,
+    "Unexpected token F in JSON at position 0",
+    "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+    "Unexpected end of JSON input",
+    'JSON Parse error: Unexpected identifier "Fixture"',
+    "SyntaxError: JSON Parse error: Unexpected EOF",
+  ])("recognizes an older parser diagnostic in Ask or Analyze: %s", (detail) => {
+    expect(modelErrorText("The answer failed: " + detail)).toBe(unreadable);
+    expect(modelErrorText(detail)).toBe(unreadable);
+  });
+
+  it.each([
+    "Could not open the file.",
+    "The answer failed: The question was not saved.",
+    "The settings file is not valid JSON",
+    "Unexpected token in the file name.",
+    '[{"code":"local","message":"The file could not be opened."}]',
+  ])("leaves an app error alone: %s", (message) => expect(modelErrorText(message)).toBe(message));
 });

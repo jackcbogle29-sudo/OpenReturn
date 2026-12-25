@@ -53,6 +53,26 @@ const REFUSED = /^Provider returned HTTP (\d{3}): (.*)$/s;
 const STRUCTURED =
   /^(?:Ask — [\w ]+|prior-year-[\w-]+|Judge failed|Anthropic judge failed) \((\d{3})\): (.*)$/s;
 
+/* Ask and Analyze store the parser's diagnostic. WebKit and Chromium can quote the answer. */
+function unreadableAnswer(message: string): boolean {
+  const detail = message.replace(/^(?:SyntaxError|ZodError):\s*/, "");
+  if (/^(JSON Parse error:|JSON\.parse:|Unexpected end of JSON input$)/.test(detail)) return true;
+  if (/^(Unexpected token |").* is not valid JSON$/s.test(detail)) return true;
+  if (
+    /^(Unexpected|Expected|Bad|Unterminated|Exponent|No number) .* JSON at position \d+/s.test(
+      detail,
+    )
+  )
+    return true;
+  /* Zod reports a list of issues, each with a code, a path and a message. */
+  return (
+    /^\[\s*\{/.test(detail) &&
+    /"code"\s*:\s*"/.test(detail) &&
+    /"path"\s*:\s*\[/.test(detail) &&
+    /"message"\s*:\s*"/.test(detail)
+  );
+}
+
 /*
  * What to do about a refusal, by its status, its error code or the first words of the server's
  * sentence. Only the first words: the sentence may quote the conversation. The first match counts.
@@ -91,6 +111,8 @@ export function modelErrorText(err: unknown): string {
   const message = original.replace(/^The answer failed: /, "");
   const refusal = REFUSED.exec(message) ?? STRUCTURED.exec(message);
   if (refusal) return refusalText(Number(refusal[1]), refusal[2]);
+  if (unreadableAnswer(message))
+    return "We couldn't read the model's answer, so try again or pick another model.";
   /* Older scans saved the model's own words with the failed reading. */
   if (message.startsWith(NO_READING) && message.includes(" It said: ")) return NO_READING;
   /* Keep the known overload notice. Other stream errors can quote the request. */
