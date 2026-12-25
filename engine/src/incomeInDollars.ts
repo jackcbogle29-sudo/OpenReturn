@@ -21,9 +21,9 @@
  *   the cost at that of the purchase (26 CFR 1.988-2(a)(2)(iv)). Both dates
  *   are required.
  *
- * The two views the forms read convert: the resolvers' inputs
- * (resolverInputs.ts makeResolverInputs) and the bindings' facts (types.ts
- * makeFactsView), and evaluateScenario for the pending inputs.
+ * incomeForForms.ts converts for the two views the forms read, the resolvers'
+ * inputs (resolverInputs.ts makeResolverInputs) and the bindings' facts
+ * (types.ts makeFactsView), and for evaluateScenario's pending inputs.
  *
  * A fact that cannot be converted keeps no amount (no form adds a foreign
  * amount as dollars) and keeps its `foreignCurrency`:
@@ -54,7 +54,7 @@ import {
 import type { TaxFactRow } from "./facts/rows.js";
 import { dollarsFromForeign, roundToPlaces, sum } from "./money.js";
 
-type FactRow = { key: string; value: unknown; category: string };
+export type FactRow = { key: string; value: unknown; category: string };
 
 export interface DollarFacts<Row extends FactRow> {
   /** The facts the forms read: every foreign-currency amount in dollars. */
@@ -310,14 +310,35 @@ const currencyOf = (value: unknown): { gap?: unknown } | undefined => {
     : undefined;
 };
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 /*
- * After incomeInDollars, an income fact that still carries its currency was
- * not converted. It waits for a date when it has no gap: the line that lists
- * it is blank.
+ * What holds an income fact whose amount is not known: the currency of a
+ * foreign amount that was not converted, or a Form 1099-OID's answer or gap
+ * (incomeForForms.ts `held`).
+ */
+function heldBy(value: unknown): { gap?: unknown } | undefined {
+  if (!isObject(value)) return undefined;
+  const held = currencyOf(value) ?? (isObject(value.oid) ? value.oid.held : undefined);
+  return isObject(held) ? held : undefined;
+}
+
+/*
+ * The fact waits: a foreign amount for the date of its rate, or a Form
+ * 1099-OID for an answer about its OID. The line that lists it is blank.
  */
 export function waitsForExchangeRate(value: unknown): boolean {
-  const currency = currencyOf(value);
-  return currency !== undefined && typeof currency.gap !== "string";
+  const held = heldBy(value);
+  return held !== undefined && typeof held.gap !== "string";
+}
+
+/*
+ * A held fact does not know the amount of this box. A foreign amount keeps no
+ * box; a Form 1099-OID keeps every box but the one its OID goes in.
+ */
+export function boxNotKnown(value: unknown, box: string): boolean {
+  return heldBy(value) !== undefined && (value as Record<string, unknown>)[box] === undefined;
 }
 
 /*
@@ -335,8 +356,8 @@ export function foreignAccountStatementOf(value: unknown): ForeignAccountStateme
     : undefined;
 }
 
-/* Why an income fact could not be converted (an unsupported currency, a rate the tables lack): the line that lists it is unsupported. */
+/* Why the amount cannot be known (an unsupported currency, a rate the tables lack, a Form 1099-OID the engine cannot figure): the line that lists it is unsupported. */
 export function exchangeRateGap(value: unknown): string | undefined {
-  const gap = currencyOf(value)?.gap;
+  const gap = heldBy(value)?.gap;
   return typeof gap === "string" ? gap : undefined;
 }

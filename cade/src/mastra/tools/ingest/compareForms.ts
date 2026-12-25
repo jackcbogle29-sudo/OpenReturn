@@ -21,7 +21,8 @@ export const isMarkedCorrected = (value: unknown): boolean =>
 /* By path: "employee.ssn", "donee.name". */
 const COMPANY_NUMBER = /(^|\.)(payer|filer|employer|entity)?(tin|ein)$/i;
 const COMPANY_NAME = /(^|\.)(payer|filer|employer|entity|lender|broker|vendor|issuer)?name$/i;
-const FORM_NUMBER = /(^|\.)((account|policy|invoice|serial)Number|vin|ssn|insuredSsn|studentTin)$/;
+const FORM_NUMBER =
+  /(^|\.)((account|policy|invoice|serial)Number|vin|cusip|ssn|insuredSsn|studentTin)$/;
 const PERSON_NAME = /(^|\.)(first|employee|insured|student)Name$/;
 const PERSON = new RegExp(`${PERSON_NAME.source}|(^|\\.)owner$`);
 /* Two readings can spell these two ways. `record` is recordDocument's own. */
@@ -51,10 +52,19 @@ function agree(field: string, one: unknown, other: unknown): boolean {
     : one === other;
 }
 
+/* A statement can print spaces or dashes in it. */
+export const cusipOf = (form: Fields): string =>
+  slugify(String(form.cusip ?? "")).replaceAll("-", "");
+/* The CUSIP names the bond, so its description can be spelled two ways too. */
+const areOneBond = (one: Fields, other: Fields): boolean =>
+  cusipOf(one) !== "" && cusipOf(one) === cusipOf(other);
+
 /* The fields in which two forms differ. */
 export const differences = (one: Fields, other: Fields): string[] =>
   [...new Set([...Object.keys(one), ...Object.keys(other)])].filter(
-    (field) => !agree(field, one[field], other[field]),
+    (field) =>
+      !agree(field, one[field], other[field]) &&
+      !(field === "description" && areOneBond(one, other)),
   );
 
 /* Every amount of a form but 0, in its order: a person knows the form by the first one. */

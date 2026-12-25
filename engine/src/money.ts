@@ -159,3 +159,13 @@ export function formatDollars(value: number | null | undefined): string {
   if (dollars === 0) return "0";
   return dollars.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
+
+// An amount as its document prints it: with cents when it has any ("1,231.50"), else without ("500").
+export function formatWithCents(value: number): string {
+  const amount = roundToPlaces(value, CENT_PLACES);
+  const minimumFractionDigits = Number.isInteger(amount) ? 0 : CENT_PLACES;
+  return amount.toLocaleString("en-US", {
+    minimumFractionDigits,
+    maximumFractionDigits: CENT_PLACES,
+  });
+}

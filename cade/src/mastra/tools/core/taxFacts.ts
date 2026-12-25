@@ -4,12 +4,18 @@ import {
   caCaliforniaAmountKey,
   caScheduleCaAdditionKey,
   isAttachmentFactKey,
+  isOidFigure,
+  isTaxableOid,
+  isTaxableOidKey,
+  printedOid,
   type CaInterestAnswer,
+  type OidBoxes,
 } from "@openreturn/engine/facts";
 import { z } from "zod";
 import type { Scope } from "../../db/appDb";
 import {
   listFacts,
+  listFactsByKeys,
   listOpenQuestions,
   recordFacts,
   resolveQuestion,
@@ -105,6 +111,25 @@ async function bindInterestAnswers(scope: Scope, year: number, rows: TaxFact[]) 
   }
 }
 
+/* A bond's right OID in another shape would stay pending with no reason that Cade can see. */
+const oidRefusal = ({ key, value }: z.infer<typeof factInput>): string | undefined =>
+  isTaxableOidKey(key) && !isTaxableOid(value)
+    ? `${key} takes "as_printed", or { oid, printedOid }: the bond's right OID for the year and the OID its form prints, both numbers.`
+    : undefined;
+
+/* The same for a figure given for another OID than the form on file prints (makeTaxableOidKey). */
+async function otherPrintedOid(
+  scope: Scope,
+  year: number,
+  { key, value }: z.infer<typeof factInput>,
+): Promise<string | undefined> {
+  if (!isTaxableOidKey(key) || !isOidFigure(value)) return undefined;
+  const [form] = await listFactsByKeys(scope, year, [key.slice(0, key.lastIndexOf("."))]);
+  const printed = form?.value != null ? printedOid(form.value as OidBoxes) : undefined;
+  if (printed === undefined || printed === value.printedOid) return undefined;
+  return `${key}: the form on file prints an OID of ${printed}, not ${value.printedOid}. printedOid is box 1 or box 8 as printed, with no premium taken off. If the user gave the figure for another printed amount, ask for the new figure.`;
+}
+
 export const recordTaxFacts = createTool({
   id: "record-tax-facts",
   requestContextSchema: cadeRequestContextSchema,
@@ -138,6 +163,10 @@ export const recordTaxFacts = createTool({
       );
     }
     const { scope, userId, filingId } = await requireUserContext(context);
+    for (const fact of facts) {
+      const reason = oidRefusal(fact) ?? (await otherPrintedOid(scope, year, fact));
+      if (reason) throw new Error(`Nothing was recorded. ${reason}`);
+    }
     const rows = facts.map((fact) => ({
       id: crypto.randomUUID(),
       userId,

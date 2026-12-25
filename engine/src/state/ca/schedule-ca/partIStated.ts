@@ -14,7 +14,7 @@
 
 import type { FormAccessor, FormSpec } from "../../../defineForm.js";
 import { hasBenefits } from "../../../federal/2441/lines.js";
-import { atLeast, numberOrBlank, sum, sumOrBlank } from "../../../money.js";
+import { atLeast, atMost, numberOrBlank, roundDollars, sum, sumOrBlank } from "../../../money.js";
 import { assumedNone } from "../../../types.js";
 import type { Form3805pFilingInfo } from "../3805p/filingInfo.js";
 import type { ScheduleCaFilingInfo } from "./filingInfo.js";
@@ -121,8 +121,12 @@ export function treasuryInterestColumnB(input: {
   treasuryInterest: number;
   educationExclusion: number;
   statedOther: number | undefined;
+  columnA?: number;
 }): number | undefined {
-  const taxedTreasury = atLeast(0, input.treasuryInterest - input.educationExclusion);
+  const interest = atLeast(0, input.treasuryInterest - input.educationExclusion);
+  // Schedule B rounds each adjustment separately. Never subtract more than the federal total.
+  const taxedTreasury =
+    input.columnA === undefined ? interest : atMost(input.columnA, roundDollars(interest));
   return sumOrBlank(taxedTreasury > 0 ? taxedTreasury : undefined, input.statedOther);
 }
 
@@ -133,6 +137,7 @@ function line2bSubtraction(form: Form, info: ScheduleCaFilingInfo) {
     treasuryInterest: treasury ?? 0,
     educationExclusion: sum(form["schedule-b.0.line.3_excludable_savings_bond_interest"]),
     statedOther: statedSubtraction(info, "2b"),
+    columnA: info.caHasTreasuryOid ? form["0.line.2b_federal"] : undefined,
   });
 }
 

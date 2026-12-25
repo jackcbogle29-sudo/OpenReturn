@@ -1,6 +1,6 @@
 /* PRIVACY: fact keys carry payer and account names, so print counts, never a key. */
 
-import { isDividendFactKey, isInterestFactKey } from "../../src/facts/index.js";
+import { isDividendFactKey, isForm1099IntKey, isOidFactKey } from "../../src/facts/index.js";
 import type { Scenario } from "../../tests/types.js";
 
 export interface InputShape {
@@ -15,7 +15,8 @@ const bump = (counts: Record<string, number>, key: string) =>
 
 function documentType(key: string, category: string): string | undefined {
   if (category === "wages" && key.startsWith("employer.")) return "W-2";
-  if (isInterestFactKey(key)) return "1099-INT";
+  if (isForm1099IntKey(key)) return "1099-INT";
+  if (isOidFactKey(key)) return "1099-OID";
   if (isDividendFactKey(key)) return "1099-DIV";
   if (/\.misc$/.test(key)) return "1099-MISC";
   const code = /\.distributions\.code-(\w+)$/.exec(key);

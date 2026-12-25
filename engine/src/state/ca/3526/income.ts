@@ -13,6 +13,7 @@ import {
   form6781AmountFactKeys,
   isDividendFactKey,
   isInterestFactKey,
+  isOidFactKey,
   isTradeFact,
   readInstallmentSaleFacts,
   rentalsOnReturn,
@@ -26,6 +27,7 @@ import {
 } from "../../../federal/passThrough/receipts.js";
 import { spousePropertiesOnReturn } from "../../../federal/rentals/passive.js";
 import { netIncomeOrLoss, rentalDepreciationGap } from "../../../federal/schedule-e/lines.js";
+import { boxNotKnown, exchangeRateGap } from "../../../incomeInDollars.js";
 import { roundDollars, sum } from "../../../money.js";
 import {
   factsInCategory,
@@ -126,6 +128,16 @@ function statedInterestDifference(inputs: ResolverInputs): Figured {
   return known(sum(stated.additions["2b"]) - sum(stated.subtractions["2b"]));
 }
 
+/* Form 1099-INT box 1 and the OID of taxable bonds, with a form whose amount is not known (incomeForForms.ts). */
+function taxableInterest(inputs: ResolverInputs): Figured {
+  const unknown = factsInCategory(inputs, "investment_income").filter(
+    (row) => isOidFactKey(row.key) && boxNotKnown(row.value, "box1"),
+  );
+  if (unknown.length === 0) return known(sumInvestmentBox(inputs, "box1", isInterestFactKey));
+  const gap = unknown.map((row) => exchangeRateGap(row.value)).find((each) => each !== undefined);
+  return { waitsOn: [], gap };
+}
+
 /*
  * Line 4a: Form 1099-INT box 1 and Form 1099-DIV box 1a (California has no
  * qualified-dividend split), the interest, ordinary dividends and trust
@@ -134,7 +146,7 @@ function statedInterestDifference(inputs: ResolverInputs): Figured {
  */
 export function californiaGrossInvestmentIncome(inputs: ResolverInputs): Figured {
   return addFigured(
-    known(sumInvestmentBox(inputs, "box1", isInterestFactKey)),
+    taxableInterest(inputs),
     known(sumInvestmentBox(inputs, "box1a", isDividendFactKey)),
     fromReceipt(receivedOnReturn(inputs, "interest_list")),
     fromReceipt(receivedOnReturn(inputs, "dividend_list")),

@@ -12,6 +12,7 @@ import { form1098ESkill } from "./form1098E";
 import { form1098TSkill } from "./form1098T";
 import { form1099GSkill } from "./form1099G";
 import { form1099LtcSkill } from "./form1099Ltc";
+import { form1099OidSkill } from "./form1099Oid";
 import { form1099RSkill } from "./form1099R";
 import { form1099SASkill } from "./form1099SA";
 import { form3921Skill } from "./form3921";
@@ -37,6 +38,7 @@ import { w2Skill } from "./w2";
 export const topicSkills = [
   w2Skill,
   brokerage1099Skill,
+  form1099OidSkill,
   form1099RSkill,
   form1099SASkill,
   ssa1099Skill,

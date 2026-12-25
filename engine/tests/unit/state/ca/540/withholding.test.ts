@@ -8,6 +8,7 @@ import {
   makeInterestFactKey,
   makeMiscIncomeFactKey,
   makeNonemployeeCompensationFactKey,
+  makeOidFactKey,
   makePaymentTransactionsFactKey,
   makeRetirementDistributionFactKey,
 } from "../../../../../src/facts/index.js";
@@ -50,6 +51,13 @@ const FORM_KINDS: FormKind[] = [
     key: (id) => makeInterestFactKey(`bank-${id}`),
     amountBox: "box17",
     stateBox: "box15",
+  },
+  {
+    name: "1099-OID",
+    category: "investment_income",
+    key: (id) => makeOidFactKey(`bank-${id}`, "cd"),
+    amountBox: "box14",
+    stateBox: "box12",
   },
   {
     name: "1099-MISC",

@@ -16,6 +16,7 @@ import {
   CA_RETURN_AMOUNT_KEYS,
   isDividendFactKey,
   isInterestFactKey,
+  isOidFactKey,
   isStatutoryEmployeeW2,
   isW2FactKey,
   readCaScheduleCaStatedAmounts,
@@ -189,6 +190,9 @@ function scheduleCaAdjustmentsReason(inputs: ResolverInputs): string | undefined
  * form out, as an exempt-interest dividend and a K-1's tax-exempt interest do.
  */
 function interestReason(inputs: ResolverInputs): string | undefined {
+  if (factsInCategory(inputs, "investment_income").some((row) => isOidFactKey(row.key))) {
+    return "Interest on a Form 1099-OID cannot go on Form 540 2EZ, whose line 10 takes Form 1099-INT box 1 (line-10-total-interest-income::b01); file Form 540.";
+  }
   if (k1KeysWithRoute(inputs, "form_1040_line_2a").length > 0) {
     return "Tax-exempt interest on a Schedule K-1 may be taxed by California, an addition Form 540 2EZ has no line for (line-10-total-interest-income::b01); file Form 540.";
   }

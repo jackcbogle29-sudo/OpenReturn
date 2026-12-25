@@ -62,6 +62,16 @@ describe("topic skills", () => {
     expect(creditQuestionsSkill.skill.instructions).toContain("not allowed again since");
   });
 
+  it("loads the OID tool and gives the California total to the same brokerage question", () => {
+    const skill = topicSkills.find((topic) => topic.skill.name === "form-1099-oid")?.skill;
+    expect(ingestTools["ingest-1099-oid"]).toBeDefined();
+    expect(skill?.instructions).toContain("interest.oid_as_printed");
+    expect(skill?.instructions).toContain(".taxable_oid");
+    expect(skill?.instructions).toContain("forms-1099-int-div-misc-b");
+    expect(skill?.instructions).not.toContain("without a Schedule K-1");
+    expect(brokerage1099Skill.skill.instructions).toContain("1099-OID");
+  });
+
   /* The engine waits for this answer on a California return with tax-exempt interest. */
   it("asks how much tax-exempt interest California taxes", () => {
     const key = caScheduleCaAdditionKey("2b");
