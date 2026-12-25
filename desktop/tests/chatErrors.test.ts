@@ -35,7 +35,7 @@ async function chatErrorFor(provider: ProviderId, chunks: LlmStreamChunk[]): Pro
   return turn.then(() => "no error", modelErrorText);
 }
 
-/* As the kernel reports a refusal (src-tauri/src/llm_proxy.rs): it cuts the body at 400 characters. */
+/* As the kernel reports a refusal (src-tauri/src/llm_proxy.rs): it caps the body at 400 bytes (ASCII here). */
 const refusal = (status: number, body: unknown): LlmStreamChunk => ({
   type: "error",
   message: `Provider returned HTTP ${status}: ${(typeof body === "string" ? body : JSON.stringify(body)).slice(0, 400)}`,
@@ -66,25 +66,25 @@ describe("a chat turn that the model server refuses", () => {
       "a rate limit",
       429,
       problem("rate_limit_error", "Try again in 7h12m."),
-      "You reached the model provider's limit for now. Try again later. It said: Try again in 7h12m.",
+      "You reached the model provider's limit for now. Try again later.",
     ],
     [
       "a server out of memory",
       500,
       { error: 'model "a" needs more memory' },
-      'The model server has a problem of its own (HTTP 500). Try again in a few minutes. It said: model "a" needs more memory',
+      "The model server has a problem of its own (HTTP 500). Try again in a few minutes.",
     ],
     [
       "a refusal that quotes the chat",
       400,
       problem("invalid_request_error", "Bad text: I have a credit balance"),
-      "The model server refused the request (HTTP 400). It said: Bad text: I have a credit balance",
+      "The model server refused the request (HTTP 400).",
     ],
     [
       "a body that the kernel cut",
       400,
       { error: { message: long } },
-      `The model server refused the request (HTTP 400). It said: ${long.slice(0, 400 - '{"error":{"message":"'.length)}`,
+      "The model server refused the request (HTTP 400).",
     ],
     [
       "a body that is not JSON",
@@ -92,7 +92,7 @@ describe("a chat turn that the model server refuses", () => {
       "<html>Bad gateway</html>",
       "The model server has a problem of its own (HTTP 502). Try again in a few minutes.",
     ],
-  ])("gives the server's sentence, not its JSON, for %s", async (_, status, body, words) => {
+  ])("keeps the server's own words out of the notice for %s", async (_, status, body, words) => {
     expect(await chatErrorFor("openai", [refusal(status, body)])).toBe(words);
   });
 });
@@ -104,6 +104,16 @@ describe("a chat turn that breaks off", () => {
       { type: "error", message: "error decoding response body" },
     ]);
     expect(shown).toMatch(/^The connection to the model server broke/);
+  });
+
+  it("does not repeat a server message from the middle of an answer", async () => {
+    const shown = await chatErrorFor("openai", [
+      { type: "status", status: 200 },
+      { type: "data", chunk: 'data: {"error":{"message":"fixture detail"}}\n\n' },
+      { type: "done" },
+    ]);
+    expect(shown).not.toMatch(/fixture|[{}]/);
+    expect(shown).toContain("Try again");
   });
 
   const overloaded = JSON.stringify({ error: { type: "server_error", message: "Overloaded" } });

@@ -46,7 +46,32 @@ export function verdictMeta(verdict: string | null): {
 const UNREACHABLE_PREFIX = "error sending request for url (";
 /* The kernel's words for an answer that broke off, and for a refusal (src-tauri/src/llm_proxy.rs). */
 const BROKE_OFF = /^(error decoding response body|request or response body error)/;
-const REFUSED = /^Provider returned HTTP ((\d+): .*)$/s;
+const NO_READING = "The model did not return a reading.";
+const STOPPED = "The provider stopped the answer: ";
+const REFUSED = /^Provider returned HTTP (\d{3}): (.*)$/s;
+/* askStructured names the judge or reader. Older saved calls just said "Judge failed". */
+const STRUCTURED =
+  /^(?:Ask — [\w ]+|prior-year-[\w-]+|Judge failed|Anthropic judge failed) \((\d{3})\): (.*)$/s;
+
+/* Ask and Analyze store the parser's diagnostic. WebKit and Chromium can quote the answer. */
+function unreadableAnswer(message: string): boolean {
+  const detail = message.replace(/^(?:SyntaxError|ZodError):\s*/, "");
+  if (/^(JSON Parse error:|JSON\.parse:|Unexpected end of JSON input$)/.test(detail)) return true;
+  if (/^(Unexpected token |").* is not valid JSON$/s.test(detail)) return true;
+  if (
+    /^(Unexpected|Expected|Bad|Unterminated|Exponent|No number) .* JSON at position \d+/s.test(
+      detail,
+    )
+  )
+    return true;
+  /* Zod reports a list of issues, each with a code, a path and a message. */
+  return (
+    /^\[\s*\{/.test(detail) &&
+    /"code"\s*:\s*"/.test(detail) &&
+    /"path"\s*:\s*\[/.test(detail) &&
+    /"message"\s*:\s*"/.test(detail)
+  );
+}
 
 /*
  * What to do about a refusal, by its status, its error code or the first words of the server's
@@ -68,36 +93,40 @@ const REFUSALS: [RegExp, string][] = [
   ],
 ];
 
-/* The server's own sentence, not its JSON. The kernel cuts a long body, so it may not parse. */
-function serverSentence(refusal: string): string | undefined {
-  const text = /"(?:message|error(?!.*"message"))"\s*:\s*("(?:[^"\\]|\\.)+)/s.exec(refusal)?.[1];
-  try {
-    return text && (JSON.parse(`${text}"`) as string);
-  } catch {
-    return text?.slice(1);
-  }
-}
-
-function refusalText(refusal: string, status: number): string {
+/* A clipped body can still identify a known problem. Never quote it in the notice. */
+function refusalText(status: number, body: string): string {
+  const refusal = `${status}: ${body}`;
   const known = REFUSALS.find(([pattern]) => pattern.test(refusal));
   if (known) return known[1];
-  let problem = `The model server refused the request (HTTP ${status}).`;
-  if (status === 429) problem = "You reached the model provider's limit for now. Try again later.";
+  if (status === 429) return "You reached the model provider's limit for now. Try again later.";
   if (status >= 500)
-    problem = `The model server has a problem of its own (HTTP ${status}). Try again in a few minutes.`;
-  const sentence = serverSentence(refusal);
-  return sentence ? `${problem} It said: ${sentence}` : problem;
+    return `The model server has a problem of its own (HTTP ${status}). Try again in a few minutes.`;
+  return `The model server refused the request (HTTP ${status}).`;
 }
 
 /** Turns a failed model request into words a person can act on. */
 export function modelErrorText(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-  const refusal = REFUSED.exec(message);
-  if (refusal) return refusalText(refusal[1], Number(refusal[2]));
-  if (BROKE_OFF.test(message))
+  const original = err instanceof Error ? err.message : String(err);
+  /* Ask adds this prefix to every failed turn. Keep it on errors from the app itself. */
+  const message = original.replace(/^The answer failed: /, "");
+  const refusal = REFUSED.exec(message) ?? STRUCTURED.exec(message);
+  if (refusal) return refusalText(Number(refusal[1]), refusal[2]);
+  if (unreadableAnswer(message))
+    return "We couldn't read the model's answer, so try again or pick another model.";
+  /* Older scans saved the model's own words with the failed reading. */
+  if (message.startsWith(NO_READING) && message.includes(" It said: ")) return NO_READING;
+  /* Keep the known overload notice. Other stream errors can quote the request. */
+  if (message === `${STOPPED}Overloaded`) return message;
+  if (BROKE_OFF.test(message) || message.startsWith(STOPPED))
     return "The connection to the model server broke before the answer was complete. Try again.";
-  if (!message.startsWith(UNREACHABLE_PREFIX)) return message;
-  const address = message.slice(UNREACHABLE_PREFIX.length).split(")")[0];
-  const host = address.split("/").slice(0, 3).join("/");
-  return `The model server at ${host} did not answer. Check that it is on and on this network, or pick another model in Settings.`;
+  if (!message.startsWith(UNREACHABLE_PREFIX)) return original;
+
+  let location = "";
+  try {
+    const url = new URL(message.slice(UNREACHABLE_PREFIX.length, -1));
+    if (url.protocol === "http:" || url.protocol === "https:") location = ` at ${url.origin}`;
+  } catch {
+    /* An unreadable address is not safe to display. */
+  }
+  return `The model server${location} did not answer. Check that it is on and on this network, or pick another model in Settings.`;
 }
