@@ -527,7 +527,14 @@ describe("California tax-exempt interest (Step 3 question 2, 3853-F4)", () => {
       factsWith(
         onlyDavanUninsured(),
         [],
-        [muni, added(caScheduleCaAdditionKey("2b"), 0, "state_local_tax")],
+        [
+          muni,
+          added(
+            caScheduleCaAdditionKey("2b"),
+            { amount: 0, taxExemptInterest: 900 },
+            "state_local_tax",
+          ),
+        ],
       ),
     );
     expect(caMuni.gap("form-3853", "0.part1.1_modified_agi")).toBe(false);
@@ -541,7 +548,14 @@ describe("California tax-exempt interest (Step 3 question 2, 3853-F4)", () => {
       factsWith(
         onlyDavanUninsured(),
         [],
-        [muni, added(caScheduleCaAdditionKey("2b"), 900, "state_local_tax")],
+        [
+          muni,
+          added(
+            caScheduleCaAdditionKey("2b"),
+            { amount: 900, taxExemptInterest: 900 },
+            "state_local_tax",
+          ),
+        ],
       ),
     );
     expect(ca540(nonCaMuni, "line.17_ca_agi")).toBe(110_400 + 900);

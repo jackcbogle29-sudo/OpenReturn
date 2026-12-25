@@ -17,6 +17,8 @@
  * column B adds the 1099-INT box 3 interest), never in place of it.
  */
 
+import { numberOrBlank, roundDollars } from "../../money.js";
+
 type FactRow = { key: string; value: unknown; category: string };
 
 /*
@@ -169,9 +171,44 @@ const amountOf = (facts: ReadonlyArray<FactRow>, key: string): number | undefine
   return typeof row?.value === "number" && Number.isFinite(row.value) ? row.value : undefined;
 };
 
-/* Every stated column B and C amount, by line. A value that is not a number is not an answer. */
+/*
+ * One answer for the whole return. Cade records the tax-exempt interest it
+ * covers, and for 540NR column E also the part added in C. An old number
+ * without that total needs confirmation once, even if it was zero.
+ */
+export interface CaInterestAnswer {
+  amount: number;
+  taxExemptInterest: number;
+  addition?: number;
+}
+
+export function readCaInterestAnswer(
+  facts: ReadonlyArray<FactRow>,
+  key: string,
+  taxExemptInterest: number,
+  addition?: number,
+): number | undefined {
+  const value = facts.find((fact) => fact.category === CATEGORY && fact.key === key)?.value;
+  if (!value || typeof value !== "object") return undefined;
+  const answer = value as Partial<CaInterestAnswer>;
+  if (answer.taxExemptInterest !== taxExemptInterest || answer.addition !== addition)
+    return undefined;
+  const amount = numberOrBlank(answer.amount);
+  if (amount === undefined || amount < 0) return undefined;
+  // Only column C is a share of line 2a. Column E can also include ordinary interest.
+  if (
+    addition === undefined &&
+    amount > taxExemptInterest &&
+    amount !== roundDollars(taxExemptInterest)
+  )
+    return undefined;
+  return amount;
+}
+
+/* Without a current interest total, no line 2b addition can be counted. */
 export function readCaScheduleCaStatedAmounts(
   facts: ReadonlyArray<FactRow>,
+  taxExemptInterest = 0,
 ): CaScheduleCaStatedAmounts {
   const subtractions: CaScheduleCaStatedAmounts["subtractions"] = {};
   const additions: CaScheduleCaStatedAmounts["additions"] = {};
@@ -180,7 +217,10 @@ export function readCaScheduleCaStatedAmounts(
     if (amount !== undefined) subtractions[line] = amount;
   }
   for (const line of CA_SCHEDULE_CA_STATED_ADDITIONS) {
-    const amount = amountOf(facts, caScheduleCaAdditionKey(line));
+    const key = caScheduleCaAdditionKey(line);
+    if (line === "2b" && taxExemptInterest <= 0) continue;
+    const amount =
+      line === "2b" ? readCaInterestAnswer(facts, key, taxExemptInterest) : amountOf(facts, key);
     if (amount !== undefined) additions[line] = amount;
   }
   return { subtractions, additions };
