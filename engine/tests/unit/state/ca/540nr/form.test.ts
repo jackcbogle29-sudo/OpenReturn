@@ -23,15 +23,16 @@ import { pritalleScenario as base } from "../../../../scenarios/synthetic/prital
 const categoryOf = (key: string) => (key.startsWith("ca_540nr.") ? "state_local_tax" : "other");
 /* The base return with facts replaced by key (undefined drops one) and decisions replaced (undefined drops one). */
 function evaluate(facts: Record<string, unknown> = {}, decisions: Record<string, unknown> = {}) {
-  const template = base.facts[0]!;
+  // A replacement keeps its place in the batch, not the earlier identity date.
+  const originals = new Map(base.facts.map((row) => [row.key, row]));
   const kept = base.facts.filter((fact) => !(fact.key in facts));
   const added: TaxFactRow[] = Object.entries(facts)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => ({
-      ...template,
+      ...(originals.get(key) ?? base.facts[0]!),
       id: `f-${key}`,
       key,
-      category: base.facts.find((fact) => fact.key === key)?.category ?? categoryOf(key),
+      category: originals.get(key)?.category ?? categoryOf(key),
       value,
     }));
   const decided: AIDecisionRow[] = [

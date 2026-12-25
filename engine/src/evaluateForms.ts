@@ -40,11 +40,12 @@ export function evaluateForms(
   taxYear: number,
   facts: TaxFactRow[],
   decisions: AIDecisionRow[],
+  factHistory: readonly TaxFactRow[] = facts,
 ): FormsPass {
   // Idempotent and cheap: run per call, not as a module-load side effect.
   registerAllForms();
   const settled = withFormsFiledByTheirLines(
-    (added) => formsPass(taxYear, facts, decisions, added),
+    (added) => formsPass(taxYear, facts, decisions, added, factHistory),
     bundledCatalog,
     FORMS,
   );
@@ -56,8 +57,10 @@ function formsPass(
   facts: TaxFactRow[],
   decisions: AIDecisionRow[],
   added: readonly string[],
+  factHistory: readonly TaxFactRow[],
 ): Omit<FormsPass, "attachments"> {
   const filingInfo = resolveFilingInfo({
+    factHistory,
     facts: facts.map((fact) => ({ key: fact.key, value: fact.value, category: fact.category })),
     decisions: [
       ...decisions.map((decision) => ({

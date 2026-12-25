@@ -22,6 +22,7 @@ export interface DeductionsInput {
   taxYear: number;
   /** The facts and the assumptions in use, one row per key, as the forms read them. */
   facts: TaxFactRow[];
+  factHistory?: readonly TaxFactRow[];
   /** The keys an assumption fills. */
   assumedKeys: ReadonlySet<string>;
   /** One row per key. */
@@ -292,7 +293,7 @@ function comparisonOf(
 }
 
 export function evaluateDeductions(input: DeductionsInput): DeductionsSummary {
-  const run = itemizedRun(input.taxYear, input.facts, input.decisions);
+  const run = itemizedRun(input.taxYear, input.facts, input.decisions, input.factHistory);
   const pass = run();
   const stated = new Map(input.facts.map((fact) => [fact.key, fact.value]));
   const items = DEDUCTION_ITEMS.map((item) => stateOf(item, input, stated, pass));
