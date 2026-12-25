@@ -148,7 +148,10 @@ describe("Form 8582 rental complete disposition (disposedOfEntirely)", () => {
     ]);
 
     expect(run.files("form-8582")).toBe(false);
-    expect(run.scenario.forms.get("schedule-e")?.missingInputs).toEqual([]);
+    // Only the sale itself is still asked (rentals/entireSale.ts).
+    expect(run.scenario.forms.get("schedule-e")?.missingInputs).toEqual([
+      makeBusinessPropertySaleFactKey("birch"),
+    ]);
     expect(run.value("schedule-e", "schedule-e.0.line.21_income_or_loss_a")).toBe(-4_000);
     expect(run.value("schedule-e", "schedule-e.0.line.22_deductible_loss_a")).toBe(22_000);
     expect(run.value("schedule-e", "schedule-e.0.line.26_total_income_or_loss")).toBe(-22_000);
@@ -210,7 +213,10 @@ describe("Form 8582 rental complete disposition (disposedOfEntirely)", () => {
     ]);
 
     expect(run.files("form-8582")).toBe(false);
-    expect(run.scenario.forms.get("schedule-e")?.missingInputs).toEqual([]);
+    // Only the sale itself is still asked (rentals/entireSale.ts).
+    expect(run.scenario.forms.get("schedule-e")?.missingInputs).toEqual([
+      makeBusinessPropertySaleFactKey("former"),
+    ]);
     expect(run.value("schedule-e", "schedule-e.0.line.21_income_or_loss_a")).toBe(2_000);
     expect(run.value("schedule-e", "schedule-e.0.line.22_deductible_loss_a")).toBe(9_000);
     expect(run.value("schedule-e", "schedule-e.0.line.26_total_income_or_loss")).toBe(-7_000);

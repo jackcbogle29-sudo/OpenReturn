@@ -15,7 +15,7 @@ import { qdcgInputsFromReturn, scheduleDWorksheetTax } from "../1040/qdcgInputs.
 import { isGap, type Cell } from "../3800/cells.js";
 import { isGap as isFarmGap } from "../4835/lines.js";
 import { modifiedAgiBeforeFloor } from "../8582/magi.js";
-import { magiWithK1Gap } from "../8582/magiGap.js";
+import { form4797IncomeGap, magiWithK1Gap } from "../8582/magiGap.js";
 import { releasedOnDisposition } from "../passThrough/passiveActivity.js";
 import { filesScheduleJ, scheduleJLines } from "../schedule-j/form.js";
 import type { PassiveLimitInfo } from "./filingInfo.js";
@@ -176,8 +176,8 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
  * amount, plus the net passive income of line 6's source (Form 8582 line 3
  * when it shows income). With no K-1 (a K-1 is a gap here), Form 8582 line 3
  * adds the passive amounts that AGI counts and Form 8582's MAGI leaves out:
- * each passive property's Schedule E line 21, and its prior-year loss, which
- * net passive income allows in full.
+ * each passive property's Schedule E line 21, its Form 4797 amounts, and its
+ * prior-year loss, which net passive income allows in full.
  *
  * DECISION (2026-11-26, by the author): net passive income counts in modified AGI on lines 10 and 22.
  * - Form 8582-CR instructions, line 10 (line 22 uses the same amount): "combine
@@ -196,6 +196,8 @@ export function form8582Line9Of(form: Accessor, info: PassiveLimitInfo): Cell | 
 export function magiOf(form: Accessor, info: PassiveLimitInfo): Cell | Waiting {
   if ((info.passThroughEntities ?? []).length > 0) return unsupported(MAGI_K1_GAP);
   if ((info.adoptionBenefits ?? 0) > 0) return unsupported(ADOPTION_GAP);
+  const soldGap = form4797IncomeGap((id) => form[id], info);
+  if (soldGap) return soldGap;
   const withoutPassive = modifiedAgiBeforeFloor(form, info);
   if (withoutPassive === undefined) return "waiting";
   const netPassiveIncome = netPassiveIncomeOf(form, info);

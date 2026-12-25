@@ -13,7 +13,6 @@ import { destinationTotal } from "../6252/totals.js";
 import { receivedAmounts, type Receipt } from "../passThrough/receipts.js";
 import type { ScheduleDFilingInfo } from "./filingInfo.js";
 import { linesOneThroughFour, rate28GainWorksheet, type Rate28GainLines } from "./rate28Gain.js";
-import { homeDepreciationGap } from "./saleDocuments.js";
 import type { ScheduleD } from "./types.js";
 
 type Form = FormAccessor<ScheduleD>;
@@ -163,8 +162,6 @@ function line19Hold(form: Form, info: ScheduleDFilingInfo): WorksheetState | und
   // MANUAL EDIT: a Form 8824 section 1231 gain from depreciated section 1250 property (8824/exchange.ts).
   const exchangeGap = info.form8824Totals?.scheduleD.unrecapturedGap;
   if (exchangeGap) return gapState(exchangeGap);
-  const homeGap = homeDepreciationGap(info.scheduleDSaleDocuments);
-  if (homeGap) return gapState(homeGap);
   if (form4797Files(info) && info.form4797?.waitsForLine8) return WAITS;
   return undefined;
 }
@@ -173,8 +170,9 @@ function line19Hold(form: Form, info: ScheduleDFilingInfo): WorksheetState | und
  * Line 19: the Unrecaptured Section 1250 Gain Worksheet, on a Yes to line 17
  * (irs-1040sd-inst-2025::sec::line-19::b01). Line 5 takes a partnership's or an
  * S corporation's K-1, line 11 an estate's or a trust's K-1 and Form 1099-DIV
- * box 2b, lines 4 and 12 Form 6252's section 1250 property, and line 14 the
- * 28% Rate Gain Worksheet's lines 1 through 4
+ * box 2b, lines 4 and 12 Form 6252's section 1250 property, line 12 also a
+ * real estate sale's depreciation (realEstateSales.ts), and line 14 the 28%
+ * Rate Gain Worksheet's lines 1 through 4
  * (irs-1040sd-inst-2025::sec::unrecaptured-section-1250-gain-worksheet-line-19::b01–b04).
  */
 export function line19State(form: Form, info: ScheduleDFilingInfo): WorksheetState {
@@ -196,7 +194,10 @@ export function line19State(form: Form, info: ScheduleDFilingInfo): WorksheetSta
     otherSourceGap:
       installmentGap === undefined ? undefined : unsupported(`Form 6252: ${installmentGap}`),
     installmentSales: destinationTotal(totals?.worksheetLine4),
-    installmentNotInPartI: destinationTotal(totals?.worksheetLine12),
+    notInPartI: sum(
+      destinationTotal(totals?.worksheetLine12),
+      roundDollars(info.scheduleDSaleDocuments?.realEstateUnrecaptured1250),
+    ),
     installmentWaits: worksheet.some((line) => line?.waits === true),
     partnershipOrSCorporation: roundDollars(
       k1Total(unrecaptured, (k1Form) => !isTrustK1(k1Form)).amount ?? 0,

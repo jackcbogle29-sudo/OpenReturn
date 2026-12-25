@@ -1,8 +1,9 @@
 /*
  * The gaps that cover Form 8582's amounts: a K-1 that is or may be passive and
  * is not on the form, a passive rental's Form 4797 amounts that are not known,
- * a part with more rows than it prints (activities.ts), line 6 (magiGap.ts),
- * and Part VII past five rows (allocation.ts). The form's own fields and Form
+ * the losses of a late owner (rentals/lateOwner.ts), a part with more rows than
+ * it prints (activities.ts), line 6 (magiGap.ts), and Part VII past five rows
+ * (allocation.ts). The form's own fields and Form
  * 4797's allowed losses (4797/passiveLimit.ts) read the same gaps.
  */
 
@@ -26,6 +27,7 @@ export function form8582GapOf(
   const gap =
     info.passiveK1Activities?.gap ??
     form4797GapOf(info) ??
+    info.lateOwnerRentals?.gap ??
     rowsOverflowGap(info, (_, property) => line21OfProperty(read, property));
   if (gap) return unsupported(gap);
   const magiGap = reach.readsLine6 ? magiWithK1Gap(read, info) : undefined;

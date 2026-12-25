@@ -1,4 +1,5 @@
 import {
+  CA_RETURN_AMOUNT_KEYS,
   type DisasterRetirementFactValue,
   type EarlierForm8915F,
   EIC_KEYS,
@@ -13,6 +14,9 @@ import { describe, expect, it } from "vitest";
 import { topicSkills } from "../../../../src/mastra/skills";
 import { creditQuestionsSkill } from "../../../../src/mastra/skills/creditQuestions";
 import { form1099RSkill } from "../../../../src/mastra/skills/form1099R";
+import { realEstateSaleSkill } from "../../../../src/mastra/skills/realEstateSale";
+import { rentalSkill } from "../../../../src/mastra/skills/rental";
+import type { MainHomeAnswers } from "../../../../src/mastra/tools/entities/realEstateSaleSchema";
 import { ingestTools, ingestToolSet } from "../../../../src/mastra/tools/ingest/ingestTools";
 
 const toolIdsOf = (tools: Record<string, { id: string }>) =>
@@ -112,6 +116,45 @@ describe("topic skills", () => {
     expect(instructions).toContain(makeDisasterRetirementFactKey(""));
     expect(isDisasterRetirementFactKey(makeDisasterRetirementFactKey("taxpayer-2025"))).toBe(true);
     expect(instructions).toContain(makeDisasterRetirementFactKey("taxpayer-2025"));
+  });
+
+  /* The skill says when to ask each answer of the home sale exclusion; the tool's schema says what it means. */
+  it("names every answer of the home sale exclusion in the real estate sale skill", () => {
+    const answers: Record<keyof MainHomeAnswers, true> = {
+      ownershipTestMet: true,
+      useTestMet: true,
+      excludedGainOnAnotherHomeWithinTwoYears: true,
+      spouseUseTestMet: true,
+      spouseExcludedGainOnAnotherHomeWithinTwoYears: true,
+      nonqualifiedUseAfter2008: true,
+      nonqualifiedUse: true,
+      ownedFrom: true,
+      depreciationBeforeMay1997: true,
+      claimsPartialExclusion: true,
+      partialExclusion: true,
+      businessOrRentalPartOutsideLivingArea: true,
+      acquiredInLikeKindExchangeWithinFiveYears: true,
+      subjectToExpatriateTax: true,
+      survivingSpouseWithinTwoYears: true,
+      lateSpouseMetTests: true,
+      sellerFinanced: true,
+      vacantLandOrRemainderInterest: true,
+      electsToReportGain: true,
+      peaceCorpsServiceWithinFiveYears: true,
+    };
+    const { instructions } = realEstateSaleSkill.skill;
+    const unnamed = Object.keys(answers).filter((name) => !instructions.includes(`\`${name}\``));
+    expect(unnamed).toEqual([]);
+    expect(instructions).toContain(`\`${CA_RETURN_AMOUNT_KEYS.withholding593}\``);
+  });
+
+  /* A rental's fact is pending for several answers: the skill says which form asks for which. */
+  it("says what a pending rental waits for", () => {
+    const { instructions } = rentalSkill.skill;
+    expect(instructions).toContain("Form 461");
+    expect(instructions).toContain("`ownerDiedThisYear`");
+    /* FTB 3801 waits on a rental's California loss of last year through its own decision. */
+    expect(instructions).toContain("`pendingDecisions` lists `decisions.scope.must_file_3801`");
   });
 
   it("gives each skill its own name", () => {

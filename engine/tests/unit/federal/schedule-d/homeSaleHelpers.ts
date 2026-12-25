@@ -8,6 +8,7 @@ import {
   type Form1099SFactValue,
   type MainHomeExclusion,
   type RealEstateSaleFactValue,
+  type UnsupportedRealEstateSale,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
@@ -42,14 +43,25 @@ export interface Run {
   pendingFacts: string[];
 }
 
+/* Another fact of the return: a second form or sale. */
+export const factRow = (category: string, key: string, value: unknown): TaxFactRow => ({
+  ...saleFact,
+  id: `f-${key}`,
+  category,
+  key,
+  value,
+});
+
 /*
  * Evaluates the return. `sale` replaces the sale fact (undefined drops it),
- * `form` the Form 1099-S (undefined drops it), `status` the filing status.
+ * `form` the Form 1099-S (undefined drops it), `status` the filing status;
+ * `more` adds facts.
  */
 export function run(opts: {
-  sale?: RealEstateSaleFactValue | undefined;
+  sale?: RealEstateSaleFactValue | UnsupportedRealEstateSale | undefined;
   form?: Form1099SFactValue | undefined;
   status?: string;
+  more?: TaxFactRow[];
 }): Run {
   const facts: TaxFactRow[] = base.facts
     .filter((fact) => fact.key !== SALE_KEY && fact.key !== FORM_KEY)
@@ -62,7 +74,8 @@ export function run(opts: {
       "form" in opts && opts.form === undefined
         ? []
         : [{ ...formFact, value: opts.form ?? BASE_FORM }],
-    );
+    )
+    .concat(opts.more ?? []);
   const decisions = decisionsWithPreparerStyle(base).map((row) =>
     row.decisionKey === "decisions.scope.filing_status" && opts.status !== undefined
       ? { ...row, decision: opts.status }
@@ -97,11 +110,13 @@ export function run(opts: {
   };
 }
 
-/* Form 8949 Part II row 1 and Schedule D line 16. */
-export const ROW = {
-  code: "1.part2.row1_adjustment_code",
-  amount: "1.part2.row1_adjustment_amount",
-  gain: "1.part2.row1_gain_loss",
-  proceeds: "1.part2.row1_proceeds",
-} as const;
+/* A Form 8949 Part II row, row 1, and Schedule D line 16. */
+export const partIIRow = (row: number) => ({
+  description: `1.part2.row${row}_description`,
+  code: `1.part2.row${row}_adjustment_code`,
+  amount: `1.part2.row${row}_adjustment_amount`,
+  gain: `1.part2.row${row}_gain_loss`,
+  proceeds: `1.part2.row${row}_proceeds`,
+});
+export const ROW = partIIRow(1);
 export const LINE_16 = "1.line.16_combined_gain_loss";

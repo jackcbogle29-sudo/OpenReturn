@@ -300,8 +300,8 @@ describe("8949-F10: a sale of real estate reported on Form 1099-S", () => {
     expect(run.line("1.line.16_combined_gain_loss")).toBeUndefined();
   });
 
-  /* Pub. 523: no exclusion covers depreciation after May 6, 1997; line 19 does not take it yet. */
-  it("a home's depreciation stays taxable, and Schedule D line 19 is a gap", () => {
+  /* Pub. 523: no exclusion covers depreciation after May 6, 1997 (irs-1040sd-inst-2025::sec::line-12::b03). */
+  it("a home's depreciation stays taxable, and Schedule D line 19 takes it", () => {
     const run = evaluate([
       withBoxes({}),
       form1099S(500000),
@@ -313,9 +313,7 @@ describe("8949-F10: a sale of real estate reported on Form 1099-S", () => {
     ]);
     expect(run.value("form-8949", "1.part2.row1_adjustment_amount")).toBe(-250000);
     expect(run.value("form-8949", "1.part2.row1_gain_loss")).toBe(50000);
-    expect(run.field("schedule-d", "1.line.19_unrecaptured_sec1250_gain")).toMatchObject({
-      unsupported: true,
-    });
+    expect(run.value("schedule-d", "1.line.19_unrecaptured_sec1250_gain")).toBe(10000);
   });
 
   it("a main home sale with no answers to the exclusion waits on its own key", () => {

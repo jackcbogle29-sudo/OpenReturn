@@ -248,11 +248,14 @@ describe("Form 8582 rows from Form 4797 and the gaps", () => {
     expect(allocateAllLosses({ part4: [], part5: rows }, -6000, 0)?.part7).toHaveLength(6);
   });
 
-  it("line 6 is a gap with a passive rental's Form 4797 amount when Part II applies", () => {
+  it("line 6 is a gap when Part II applies and a passive rental's Form 4797 amount cannot come out", () => {
     const info = (total: number) => ({
       rentalProperties: [property("rental.property.a", "a")],
-      form4797Activities: { amounts: [{ key: "rental.property.a", total }] },
-      filingStatus: "single",
+      form4797Activities: {
+        amounts: [{ key: "rental.property.a", ordinary: total, total }],
+        waiting: false,
+      },
+      filingStatus: "single" as const,
     });
     const read = (fieldId: string) =>
       fieldId === "form-8582.0.line.3_combined"

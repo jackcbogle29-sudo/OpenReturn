@@ -12,6 +12,8 @@ import {
   isOfAnother,
   isOneCompany,
   isSame,
+  isTakenBack,
+  saysWhose,
   type Fields,
 } from "./compareForms";
 import {
@@ -100,6 +102,8 @@ export interface IngestedDocument {
   isForm?: (key: string) => boolean;
   /* In place of keyOf and isForm, when the return holds one such form: what to do with a second. */
   onlyOne?: string;
+  /* True when each spouse can have a form with the same amounts: one that says whose it is can be next to one that does not. */
+  eachSpouse?: boolean;
   /* One fact for each row of the document (savings bonds): a correction replaces them all. */
   isRecord?: boolean;
   /* For a form that prints only what changed (w2c.ts). */
@@ -135,6 +139,8 @@ interface Search {
   rows: TaxFactRow[];
   /* The rows that count, by form: a form of more than one fact has more than one. */
   forms: TaxFactRow[][];
+  /* The rows that took a form of its kind off the return. */
+  takenBack: TaxFactRow[];
 }
 
 async function search(
@@ -153,9 +159,11 @@ async function search(
   /* The rows under the call's own keys first, in its order. */
   const placeOf = ({ key }: TaxFactRow): number =>
     [...given.map((fact) => fact.key), key].indexOf(key);
-  const onFile = rows
-    .filter((row, index) => rows.findIndex((each) => each.key === row.key) === index)
-    .filter((row) => !isBlank(row.value))
+  const newest = rows.filter(
+    (row, index) => rows.findIndex((each) => each.key === row.key) === index,
+  );
+  const onFile = newest
+    .filter(({ value }) => !isBlank(value) && !isTakenBack(value))
     .sort((one, other) => placeOf(one) - placeOf(other));
   const formOf = ({ key, value }: TaxFactRow): unknown => {
     if (document.onlyOne) return document.name;
@@ -164,7 +172,8 @@ async function search(
   const forms = [...new Set(onFile.map(formOf))].map((form) =>
     onFile.filter((row) => formOf(row) === form),
   );
-  return { document, given, rows, forms };
+  const takenBack = newest.filter(({ value }) => isTakenBack(value));
+  return { document, given, rows, forms, takenBack };
 }
 
 /* The facts under their id with a number: "acme-2". The return holds one form of a kind with no ids. */
@@ -285,11 +294,8 @@ function looksOf(values: unknown[]): string {
   return `${amount === undefined ? "no amount" : DOLLARS.format(amount)}${mark}`;
 }
 
-/* The question, for Cade and for a person: is it one of these forms, or does it correct one? */
-function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
-  const { document, given, rows } = found;
-  const looks = looksOf(given.map((fact) => fact.value));
-  const recorded = forms
+function recordedForms(found: Search, forms: TaxFactRow[][]) {
+  return forms
     .map((form) => ({
       key: form[0].key,
       /* A bond's note ends in its row. */
@@ -298,11 +304,23 @@ function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
       differs: whatDiffers(found, form),
     }))
     .sort((one, other) => one.differs.length - other.differs.length);
+}
+
+/* The question, for Cade and for a person: is it one of these forms, or does it correct one? */
+function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
+  const { document, given, rows } = found;
+  const looks = looksOf(given.map((fact) => fact.value));
+  const recorded = recordedForms(found, forms);
   const keys = recorded.map(({ key }) => key);
   const isOriginal =
     !given.some((fact) => isMarkedCorrected(fact.value)) &&
     rows.some((row) => keys.includes(row.key) && isMarkedCorrected(row.value));
+  const eachSpouse =
+    document.eachSpouse && saysWhose(given)
+      ? "If each spouse got a form, and the one on file is the other spouse's, this is another form"
+      : undefined;
   const hints = [
+    eachSpouse && `${eachSpouse}.`,
     `Leave it out if it is the same paper${isOriginal ? ", or the one that a corrected form replaced" : ""}.`,
     document.changes?.alone?.question ??
       (document.changes &&
@@ -322,6 +340,7 @@ function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
         ({ key, source, looks: looksLike, differs }) =>
           `- ${key} (${source}; ${looksLike}). Different: ${differs.join(", ") || "nothing"}.`,
       ),
+      ...(eachSpouse ? [`${eachSpouse}: call again with anotherForm: ${nextNumber(found)}.`] : []),
       `If this is one of these read again, or the original of a corrected one, leave it out. If it corrects or completes one, call again with that one's key: corrects: "${keys[0]}". ${howToAdd(found, "")} If you cannot tell, ask the user.`,
     ].join("\n"),
     `This form (${looks}) is like ${list.length === 1 ? "one" : list.length} on the return: ${[`${list.join("; ")}.`, ...hints].join(" ")}`,
@@ -335,6 +354,25 @@ function questionAbout(found: Search, forms: TaxFactRow[][]): IngestQuestion {
       })),
       ...otherAnswers,
     ],
+  );
+}
+
+/*
+ * The document as a new form with no `anotherForm`. When this very form was taken
+ * off the return, that is a question too.
+ */
+function addUnlessTakenBack(found: Search, facts: FactInput[]): PlacedDocument {
+  const { document, rows, takenBack } = found;
+  const [{ value }] = facts;
+  const isThisForm = (row: TaxFactRow) =>
+    isObject(row.value) && isOneCompany(row.value, value) && isSame(row.value, value);
+  const gone = takenBack.find(({ key }) => rows.some((row) => row.key === key && isThisForm(row)));
+  if (gone === undefined) return addForm(found, facts);
+  const why = `was recorded and then taken off the return (${gone.sourceNote ?? "no source note"})`;
+  throw new IngestQuestion(
+    `${document.name}: this form ${why}. Nothing was recorded. Leave it out, unless the user says that it belongs on the return after all: then call again with anotherForm: ${nextNumber(found)}.`,
+    `This form ${why}.`,
+    [{ label: "Put it back", input: { anotherForm: ownNumber() } }],
   );
 }
 
@@ -374,7 +412,12 @@ async function placeDocument(
   const maybeSame = pick(ofCompany, (row, fact) =>
     valuesOf(row).some((value) => !areTwo(value, fact.value, hasOneId(row, fact))),
   );
-  const again = repeatForm(found, maybeSame.flat());
+  const ownerIsOpen = ({ value }: TaxFactRow) =>
+    document.eachSpouse === true && saysWhose(given) && !saysWhose([{ value }]);
+  const again = repeatForm(
+    found,
+    maybeSame.flat().filter((row) => !ownerIsOpen(row)),
+  );
   /* With another form under its own id, it can be a correction that made the two alike. */
   if (again && (again.facts.some(isOwn) || !maybeSame.flat().some(isOwn))) return again;
 
@@ -387,7 +430,10 @@ async function placeDocument(
     (row, fact) => maybeSame.flat().includes(row) || canCorrect(row, fact),
   );
   if (alike.length > 0) throw questionAbout(found, alike);
-  return addForm(found, isFree(found, given) ? given : numbered(found, nextNumber(found)));
+  return addUnlessTakenBack(
+    found,
+    isFree(found, given) ? given : numbered(found, nextNumber(found)),
+  );
 }
 
 /* The facts beside a form read again, as they stand now. A value stated since then stays. */

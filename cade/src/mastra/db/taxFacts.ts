@@ -10,6 +10,7 @@ import {
   nowIso,
   type Scope,
 } from "./appDb";
+import { inTurn } from "./inTurn";
 
 /* Explicit Scope everywhere: reads filter on filing_id, writes stamp user_id and filing_id. */
 
@@ -82,6 +83,21 @@ export async function recordFacts(
   void scope; // scoping is explicit via fact.userId/filingId on insert
 }
 
+/**
+ * Stores the facts of a plan that depends on the facts already recorded, one
+ * plan at a time: none misses what another call of the turn writes.
+ */
+export function recordPlannedFacts<Plan extends { facts: TaxFact[] }>(
+  scope: Scope,
+  plan: () => Promise<Plan>,
+): Promise<Plan> {
+  return inTurn(async () => {
+    const planned = await plan();
+    if (planned.facts.length > 0) await recordFacts(scope, planned.facts);
+    return planned;
+  });
+}
+
 export interface ListFactsOpts {
   filingId?: string;
   taxYear?: number;
@@ -115,6 +131,12 @@ export async function listFacts(
   return res.rows.map(rowToFact);
 }
 
+/* The newest row of each key: tax_facts is append-only, and listFacts gives the newest first. */
+export function newestFacts(rows: readonly TaxFactRow[]): TaxFactRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(row.key) && seen.add(row.key));
+}
+
 export async function listFactsByKeys(
   scope: Scope,
   taxYear: number,
@@ -129,14 +151,7 @@ export async function listFactsByKeys(
           ORDER BY created_at DESC`,
     args: [scope.filingId, taxYear, ...keys],
   });
-  // tax_facts is append-only; collapse to the latest row per fact_key.
-  const latest = new Map<string, TaxFactRow>();
-  for (const row of res.rows) {
-    const key = asStr(row.fact_key);
-    if (latest.has(key)) continue;
-    latest.set(key, rowToFact(row));
-  }
-  return Array.from(latest.values());
+  return newestFacts(res.rows.map(rowToFact));
 }
 
 export interface OpenQuestion {

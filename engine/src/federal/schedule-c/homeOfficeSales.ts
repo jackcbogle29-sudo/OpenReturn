@@ -16,9 +16,8 @@
  * any gain when it can be the home's; line 30 is a gap only when the range
  * could change it (lines.ts). A main home sold with depreciation after May 6,
  * 1997 (an office inside the home) has a Form 8949 gain that no exclusion
- * covers, and the engine does not carry that gain yet (Schedule D line 19 is a
- * gap for it, schedule-d/saleDocuments.ts): it can be line B of any business
- * with a home office, so it is a range too.
+ * covers, and the sale does not say which business used the office: it can be
+ * line B of any business with a home office, so it is a range too.
  */
 
 import type { BusinessFactValue, BusinessForm4797Sales } from "../../facts/kinds/business.js";
@@ -35,7 +34,7 @@ type FactRow = { key: string; value: unknown; category: string };
 const BUSINESS_PREFIX = "business.";
 
 export const FORM_4797_LIMIT_GAP =
-  "A Form 4797 sale of this business that Form 4797 cannot figure, or a main home sold with depreciation whose Form 8949 gain the engine does not carry. The home office's gross income limit adds the gain from the home's business use and takes off the business's other losses (irs-1040sc-inst-2025::sec::line-1-2::b01, lines B and D), and that amount could change line 30 here.";
+  "A Form 4797 sale of this business that Form 4797 cannot figure, or a main home sold with depreciation whose Form 8949 gain names no business. The home office's gross income limit adds the gain from the home's business use and takes off the business's other losses (irs-1040sc-inst-2025::sec::line-1-2::b01, lines B and D), and that amount could change line 30 here.";
 
 /* A sale of real property can be of the home: only its gain can be line B. */
 const REAL_PROPERTY = new Set(["section_1250", "land"]);
@@ -88,7 +87,7 @@ function salesOfBusiness(
   return { homeGain, otherLosses, waitsOn, unfigured: { lossBound, homeGainPossible } };
 }
 
-/* A main home sold with depreciation after May 6, 1997 (homeExclusion.ts): its gain from the office is not carried. */
+/* A main home sold with depreciation after May 6, 1997 (homeExclusion.ts): the sale does not say which business used the office. */
 function homeSoldWithDepreciation(facts: ReadonlyArray<FactRow>): boolean {
   return getRealEstateSaleFacts(facts).some(
     ({ value }) =>

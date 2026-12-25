@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CA_PAYMENT_KEYS,
+  CA_RETURN_AMOUNT_KEYS,
   makeGovernmentPaymentsFactKey,
   makeRetirementDistributionFactKey,
   makeW2FactKey,
@@ -51,6 +52,18 @@ const missing = (facts: Fact[]) =>
   resolveScheduleAInfo(makeResolverInputs({ facts, decisions: ITEMIZE })).missingInputs?.[
     "schedule-a"
   ] ?? [];
+
+/* Decision schedule-a-1: usc-26-2025::sec::s164::a */
+describe("line 5a: California tax withheld on a sale or a payment", () => {
+  it("adds Forms 593 and 592-B", () => {
+    const facts = [
+      w2(15000),
+      answer(CA_RETURN_AMOUNT_KEYS.withholding593, 7992, "estimated_payments"),
+      answer(CA_RETURN_AMOUNT_KEYS.withholding592B, 105, "other"),
+    ];
+    expect(line5a(facts)).toBe(23097);
+  });
+});
 
 describe("line 5a: estimated payments (schedule-a-F1)", () => {
   it("adds the state estimated tax paid in 2025", () => {

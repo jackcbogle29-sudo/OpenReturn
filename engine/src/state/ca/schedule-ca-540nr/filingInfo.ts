@@ -35,4 +35,6 @@ export interface ScheduleCa540NRFilingInfo
    * and no stated amount is a gap.
    */
   californiaAmountLinesAsked?: CaStatedAmountLine[];
+  /* A property sale changed the line 7a worksheet, even if column D now nets to zero. */
+  californiaSaleAllocationPending?: boolean;
 }

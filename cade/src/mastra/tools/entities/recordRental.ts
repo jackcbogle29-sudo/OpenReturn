@@ -156,7 +156,7 @@ export const recordRental = createTool({
     californiaDepreciation: amount
       .optional()
       .describe(
-        "California return, with line 18 given in expenses (not through depreciation): California's depreciation for the same property (FTB 3885A); the same amount when California's does not differ",
+        "California return, with line 18 given in expenses (not through depreciation): California's depreciation for the same property (FTB 3885A); the same amount when California's does not differ. The whole property's, as in expenses",
       ),
     activeParticipation: z
       .boolean()
@@ -175,7 +175,9 @@ export const recordRental = createTool({
     allInvestmentAtRisk: z.boolean().optional().describe("All of the investment is at risk"),
     priorYearUnallowedLoss: amount
       .optional()
-      .describe("Losses not allowed in earlier years (last year's Form 8582); 0 if none"),
+      .describe(
+        "Losses not allowed in earlier years (last year's Form 8582); 0 if none. Never the losses of someone who left them the property, unless that was a spouse",
+      ),
     priorYearHomeOperatingCarryover: amount
       .optional()
       .describe(
@@ -185,6 +187,12 @@ export const recordRental = createTool({
       .optional()
       .describe(
         "A home with personal use: depreciation and casualty losses carried over from last year (Pub. 527 Worksheet 5-1 line 7b); 0 if none",
+      ),
+    ownerDiedThisYear: z
+      .boolean()
+      .optional()
+      .describe(
+        "Only when a spouse died in 2025 and the property has losses not allowed in earlier years, federal or California: true when the one who died owned any part of it, false when it was the other's alone. With true a CPA must figure those losses, because a part of them ends with the death",
       ),
     activeParticipationWhenLossArose: z
       .boolean()
@@ -212,7 +220,9 @@ export const recordRental = createTool({
     disposedOfEntirely: z
       .boolean()
       .optional()
-      .describe("Sold or disposed of the entire interest in 2025"),
+      .describe(
+        "Sold the entire interest in 2025 to someone unrelated. False for a gift, or a sale to a relative or to a company they control: the losses not allowed then stay with them",
+      ),
     royaltyActivity: z
       .enum(["portfolio", "passive", "nonpassive"])
       .optional()
@@ -228,7 +238,7 @@ export const recordRental = createTool({
       .boolean()
       .optional()
       .describe(
-        "Form 8960: the property (a rental or a royalty) is a section 162 trade or business, run regularly and continuously for profit; also true for a real estate professional's rental with more than 500 hours this year or in any 5 of the last 10 years. Asked only when the property is not passive",
+        "Form 8960: the property (a rental or a royalty) is a section 162 trade or business, run regularly and continuously for profit; also true for a real estate professional's rental with more than 500 hours this year or in any 5 of the last 10 years. Asked only when the property is not passive, or when the year's business losses are over the limit of Form 461",
       ),
     w2WagesPaid: amount.optional().describe("Form 8995-A line 4: W-2 wages paid; 0 if none"),
     qualifiedPropertyUbia: amount

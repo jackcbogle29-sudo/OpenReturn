@@ -21,7 +21,10 @@ import {
   farmsOnReturn,
   getFarmRentalFacts,
   rentalsOnReturn,
+  type RentalFactValue,
 } from "../../../facts/index.js";
+import { rentalShare } from "../../../federal/rentals/dwellingUse.js";
+import { roundDollars } from "../../../money.js";
 
 /* One activity with a stated federal depreciation amount above 0. */
 export interface StatedDepreciation {
@@ -37,6 +40,22 @@ export interface StatedDepreciation {
 
 const above0 = (amount: number | undefined): amount is number => amount !== undefined && amount > 0;
 
+/*
+ * A rental's two amounts, undefined when line 18 is not stated as one. The fact
+ * has the whole unit's, and line 18 takes the rental part when the owner used
+ * the unit too (irs-1040se-inst-2025::sec::line-2::b03), so California's does.
+ */
+export function statedRentalDepreciation(value: RentalFactValue) {
+  const federal = value.expenses?.depreciationOrDepletion;
+  if (value.depreciation !== undefined || !above0(federal)) return undefined;
+  const california = value.californiaDepreciation;
+  const rentalPart = (amount: number) => roundDollars(amount * rentalShare(value));
+  return {
+    federal: rentalPart(federal),
+    california: california === undefined ? undefined : rentalPart(california),
+  };
+}
+
 /* Every activity of the return whose depreciation is stated as one amount. */
 export function statedDepreciationActivities(
   facts: Parameters<typeof businessesOnReturn>[0],
@@ -51,11 +70,8 @@ export function statedDepreciationActivities(
     return [{ kind, factKey: key, federal, california: value.californiaDepreciation, passive }];
   });
   const rentals = rentalsOnReturn(facts, joint).properties.flatMap(({ key, value }) => {
-    const federal = value.expenses?.depreciationOrDepletion;
-    if (value.depreciation !== undefined || !above0(federal)) return [];
-    return [
-      { kind: "rental" as const, factKey: key, federal, california: value.californiaDepreciation },
-    ];
+    const stated = statedRentalDepreciation(value);
+    return stated === undefined ? [] : [{ kind: "rental" as const, factKey: key, ...stated }];
   });
   const farmRentals = getFarmRentalFacts(facts).flatMap(({ key, value }) => {
     const federal = value.expenses?.depreciation;

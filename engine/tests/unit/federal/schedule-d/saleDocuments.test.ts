@@ -7,9 +7,11 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  makeBusinessPropertySaleFactKey,
   makeForm1099SFactKey,
   makeLiquidationDistributionFactKey,
   realEstateSaleKeyForForm,
+  type BusinessPropertySaleFactValue,
   type Form1099SFactValue,
   type LiquidationDistributionFactValue,
 } from "../../../../src/facts/index.js";
@@ -147,14 +149,17 @@ describe("schedule-d-F6: a Form 1099-S that no sale reports", () => {
     expect(run.line("0.line.15_net_long_term_gain_loss")).toBeUndefined();
   });
 
-  it("is no gap when another sale names the form", () => {
-    const named: TaxFactRow = {
-      ...dividendFact,
-      id: "f-named",
-      category: "other",
-      key: "note.named",
-      value: { form1099SKey: form1099S.key },
+  it("asks for no sale when a business property sale names the form", () => {
+    const value: BusinessPropertySaleFactValue = {
+      description: "1 Main St",
+      kind: "land",
+      dateAcquired: "2020-05-01",
+      dateSold: "2025-05-01",
+      costOrOtherBasis: 600000,
+      form1099SKey: form1099S.key,
     };
+    const key = makeBusinessPropertySaleFactKey("land");
+    const named: TaxFactRow = { ...dividendFact, id: "f-named", category: "other", key, value };
     const run = evaluate([withBoxes({}), form1099S, named]);
     expect(run.files("schedule-d")).toBe(false);
   });

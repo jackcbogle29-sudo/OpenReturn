@@ -6,6 +6,7 @@ import {
   MORTGAGE_KEYS,
 } from "../../facts/index.js";
 import {
+  filingStatusOf,
   missingInputs,
   num,
   resolveMustFile,
@@ -21,11 +22,16 @@ import { giftTermsOf } from "../8283/reductions.js";
 import { form8283Answers } from "../8283/substantiation.js";
 import { mortgageCreditReduction, type MortgageCreditReduction } from "../8396/resolveInfo.js";
 import { receivedOnReturn } from "../passThrough/receipts.js";
+import { spousePropertiesOnReturn } from "../rentals/passive.js";
+import { saleDocuments } from "../schedule-d/saleDocuments.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftLimitAnswers, giftLimitInputs } from "./giftCategories.js";
 import { deductiblePart, homeMortgageLimit, type MortgageLimit } from "./homeMortgageLimit.js";
 import { line8Answers, line8bAnswers } from "./line8Inputs.js";
 import { stateIncomeTaxAnswers, stateLocalIncomeTaxPaid } from "./stateIncomeTax.js";
+
+/* The real estate tax the taxpayer paid in 2025, before a buyer's part that Form 1099-S box 6 shows. */
+export const REAL_ESTATE_TAX = "state_local_tax.real_estate";
 
 /*
  * Line 8a with Form 8396: the deductible interest less Form 8396 line 3
@@ -124,7 +130,7 @@ function itemizerAnswers(
     ...(inputs.decisionByKey.get(ELECT_GENERAL_SALES_TAX) === true
       ? {}
       : stateIncomeTaxAnswers(inputs)),
-    "state_local_tax.real_estate": num(inputs, "state_local_tax.real_estate"),
+    [REAL_ESTATE_TAX]: num(inputs, REAL_ESTATE_TAX),
     "state_local_tax.personal_property": num(inputs, "state_local_tax.personal_property"),
     [MORTGAGE_KEYS.interestForm1098]: interestForm1098,
     /* The 1098's box 2: needed with its interest, for the acquisition-debt limit. */
@@ -208,6 +214,28 @@ function giftFigures(inputs: ResolverInputs) {
   };
 }
 
+/*
+ * Line 5b: the real estate tax paid in 2025 less the buyer's part, which Form
+ * 1099-S box 6 shows for the year's sales: "start with the amount of real estate
+ * tax you actually paid in the year of sale. Subtract the buyer's share of real
+ * estate tax, as shown in box 6" (irs-pub-523-2025::sec::reporting-deductions-related-to-your::b03;
+ * irs-1040sa-inst-2025::sec::line-5b::b02). A rental's or a business's sale is
+ * not in it: its tax is on Schedule E or C.
+ *
+ * "If you received a refund or rebate in 2025 of real estate taxes you paid in
+ * an earlier year, don't reduce your deduction by this amount" (line-5b::b03):
+ * the sale then states 0 as its part of box 6. A buyer's part above the tax
+ * paid in 2025 is such a refund, or the tax was stated without it, so the line
+ * waits for the sale (schedule-d/realEstateWaits.ts has the sentence).
+ */
+function realEstateTaxes(inputs: ResolverInputs): { amount?: number; asks: string[] } {
+  const paid = num(inputs, REAL_ESTATE_TAX);
+  if (paid === undefined) return { asks: [] };
+  const joint = spousePropertiesOnReturn(filingStatusOf(inputs));
+  const { amount, saleKeys } = saleDocuments(inputs.facts, joint).buyersRealEstateTax;
+  return amount > paid ? { asks: saleKeys } : { amount: paid - amount, asks: [] };
+}
+
 export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInfo {
   const { decisionByKey } = inputs;
   const loss = disasterLoss(inputs);
@@ -222,18 +250,21 @@ export function resolveScheduleAInfo(inputs: ResolverInputs): ScheduleAFilingInf
   const credit = mortgageCreditReduction(inputs);
   const credited = lessMortgageCredit(deductiblePart(interestForm1098, mortgage.share), credit);
   const limitWaits = mortgage.share === undefined;
+  const taxes = realEstateTaxes(inputs);
   return {
     mustFile: { "schedule-a": resolution },
     /* The increased standard deduction prints no itemized line, so it asks none of their answers. */
     missingInputs: {
       "schedule-a":
-        increasedStandardDeduction === false ? itemizerAnswers(inputs, mortgage, credit) : [],
+        increasedStandardDeduction === false
+          ? [...itemizerAnswers(inputs, mortgage, credit), ...taxes.asks]
+          : [],
     },
     medicalDentalExpenses: num(inputs, "medical.expenses_total"),
     stateLocalIncomeTaxPaid: stateLocalIncomeTaxPaid(inputs),
     generalSalesTaxElection: decisionByKey.get(ELECT_GENERAL_SALES_TAX) as boolean | undefined,
     generalSalesTaxPaid: num(inputs, GENERAL_SALES_TAX),
-    realEstateTaxes: num(inputs, "state_local_tax.real_estate"),
+    realEstateTaxes: taxes.amount,
     personalPropertyTaxes: num(inputs, "state_local_tax.personal_property"),
     mortgageInterestForm1098: credited.interest,
     mortgageLimitShare: mortgage.share,
