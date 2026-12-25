@@ -17,9 +17,9 @@ The golden suite ran 363 scenarios. A jurisdiction's code is its forms and the c
 
 | Jurisdiction | Forms | Fields supported | Branches | Lines |
 | --- | --- | --- | --- | --- |
-| Federal 2025 | 197 | 23,399 of 23,399 (100%) | 77.9% (51,409 of 66,022) | 94.6% (200,490 of 211,936) |
+| Federal 2025 | 197 | 23,399 of 23,399 (100%) | 77.9% (51,409 of 66,022) | 94.6% (200,491 of 211,939) |
 | California 2025 | 62 | 5,774 of 5,774 (100%) | 77.6% (17,552 of 22,627) | 96.3% (68,873 of 71,524) |
-| All | 259 | 29,173 of 29,173 (100%) | 77.8% (68,969 of 88,659) | 95.0% (269,376 of 283,473) |
+| All | 259 | 29,173 of 29,173 (100%) | 77.8% (68,969 of 88,659) | 95.0% (269,377 of 283,476) |
 
 ## By form
 
@@ -29,7 +29,7 @@ The golden suite ran 363 scenarios. A jurisdiction's code is its forms and the c
 | Schedule D | Federal 2025 | 51 | 53 of 53 (100%) | 74.1% | 92.8% |
 | Form 1040 | Federal 2025 | 362 | 199 of 199 (100%) | 85.7% | 96.1% |
 | Schedule A | Federal 2025 | 27 | 32 of 32 (100%) | 79.7% | 96.1% |
-| Schedule B | Federal 2025 | 53 | 72 of 72 (100%) | 80.7% | 96.0% |
+| Schedule B | Federal 2025 | 53 | 72 of 72 (100%) | 80.7% | 95.8% |
 | Form 4562 | Federal 2025 | 8 | 240 of 240 (100%) | 75.2% | 90.4% |
 | Form 8829 | Federal 2025 | 2 | 58 of 58 (100%) | 74.7% | 99.4% |
 | Schedule C | Federal 2025 | 107 | 105 of 105 (100%) | 76.0% | 96.0% |
