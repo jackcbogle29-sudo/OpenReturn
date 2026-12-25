@@ -1,6 +1,6 @@
 # Job 16: a mover's California amount that a later document makes wrong
 
-**Marker line:** `Queue job: 16`. **Branch:** `codex-job-16`. **Waits for:** 08, which is reviewed and fit. It is the last job in line.
+**Marker line:** `Queue job: 16`. **Branch:** `codex-job-16`. **Waits for:** 08, which is reviewed and fit.
 
 **Owns:** `engine/src/state/ca/schedule-ca-540nr/resolveInfo.ts` and what it needs beside it. Job 03 changed the same file for line 2b, and job 06 changed it too: keep your change there easy to merge.
 

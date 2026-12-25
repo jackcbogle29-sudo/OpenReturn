@@ -45,11 +45,13 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 10 People who still have an old business loss | [jobs/10-old-business-loss.md](jobs/10-old-business-loss.md) | nothing | `Queue job: 10` |
 | 11 Error messages in the desktop app | [jobs/11-desktop-errors.md](jobs/11-desktop-errors.md) | nothing | `Queue job: 11` |
 | 12 Spare: a second Form 1098, after a refinance | [jobs/12-second-form-1098.md](jobs/12-second-form-1098.md) | nothing | `Queue job: 12` |
-| 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | `Queue job: 13` |
+| K1 Finish pull request #4, Schedule K-1 | [jobs/k1-finish.md](jobs/k1-finish.md) | nothing | `Queue job: K1` |
+| READER Finish pull request #5, reading documents in the desktop app | [jobs/reader-finish.md](jobs/reader-finish.md) | nothing | `Queue job: READER` |
+| 16 A mover's California amount that a later document makes wrong | [jobs/16-mover-california-amount.md](jobs/16-mover-california-amount.md) | 08 | `Queue job: 16` |
 | 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | `Queue job: 14` |
-| Last: 16 A mover's California amount that a later document makes wrong | [jobs/16-mover-california-amount.md](jobs/16-mover-california-amount.md) | 08 | `Queue job: 16` |
+| 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | `Queue job: 13` |
 
-A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The spares come only after 15 and 03 to 11 are done or taken. 16 comes only after the spares.
+A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The order of the table counts: K1 and READER finish work that is nearly done, so they come before 16, 14 and 13.
 
 ## When something is open or done
 
@@ -65,6 +67,7 @@ The state lives in the pull requests on this fork. Nobody ticks anything here.
 Several agents may work from this queue at the same time. The first push wins.
 
 - **A new job** is taken by its branch, `codex-job-<number>`. Before you write code, commit something on it, push it, and open its pull request as a draft with the marker line.
+- **K1 and READER** go on from a branch and a pull request that are there already. They began in other chats that stopped pushing, so the three-hour rule below makes them free. Fetch again right before you take one. If its branch has a newer push than the job's file names, someone is on it: leave it and take the next job. Otherwise an empty commit on that branch takes it, "Take queue job K1" or "Take queue job READER".
 - **A review note** is taken by an empty commit on the pull request's own branch, "Take review pr-<number> round <round>", pushed before you write code.
 - **If the push is refused, or the branch is already there, someone else has it.** Never force it. Fetch again and take the next one.
 - **It stays yours while you push.** Push at least once an hour. Work that is not done and has had no push for three hours is free again: take it over with a commit that says so, and go on from what is there. Never start it over.
@@ -78,7 +81,7 @@ Several agents may work from this queue at the same time. The first push wins.
 - **Never write to** `codex-queue`, `main`, or a branch that a job names as a source. A review note's own pull request branch is yours to push to.
 - **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes. A review note may name one more base branch: push that one too, and only under the name the note gives.
 - **The document base.** Some jobs start from it. It is `docs-pr-base` with the maintainer's current `main` merged in. It holds the way that forms are matched and corrected (`recordDocument.ts`), which goes to the maintainer before these jobs do.
-- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) are being written in other chats. Don't touch their branches, and don't change a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
+- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) belong to jobs K1 and READER. No other job touches their branches or changes a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
 - **`AGENTS.md`** holds the house rules. Follow it and don't change it. A choice in a `DECISIONS.md` stays: if the official text says it is wrong, say so in the pull request.
 - **The rule comes first.** Work it out from the official form, instructions or law before you read the code's reasoning, and quote it. Work expected amounts out by hand before the engine runs. Never copy an engine amount into an expected value.
 - **A test that fails first,** for each fault, then the fix.

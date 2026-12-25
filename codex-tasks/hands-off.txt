@@ -1,5 +1,5 @@
 # Files that pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) change, on December 25.
-# Don't change them in a job of this queue. The rule and its exceptions are in QUEUE.md, "Hands off".
+# Only job K1 changes those under #4, and only job READER those under #5. The rule and its exceptions are in QUEUE.md, "Hands off".
 
 ## #4
 cade/src/mastra/db/aiDecisions.ts

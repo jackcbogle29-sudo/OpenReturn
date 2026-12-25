@@ -1,6 +1,6 @@
 # Job 14: three small finds
 
-**Marker line:** `Queue job: 14`. **Branch:** `codex-job-14`. **Waits for:** nothing. The last job: only if there is plenty of limit left.
+**Marker line:** `Queue job: 14`. **Branch:** `codex-job-14`. **Waits for:** nothing.
 
 **Owns:** Cade's `ingestSsa1099.ts` and `cade/src/mastra/deductions`.
 
