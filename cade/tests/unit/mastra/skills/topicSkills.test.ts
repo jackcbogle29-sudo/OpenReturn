@@ -6,6 +6,7 @@ import {
   type HomePurchaseDistribution,
   isDisasterRetirementFactKey,
   makeDisasterRetirementFactKey,
+  NOL_KEYS,
   type PlanAndIraAmounts,
   type QualifiedDisaster,
 } from "@openreturn/engine/facts";
@@ -112,6 +113,22 @@ describe("topic skills", () => {
     expect(instructions).toContain(makeDisasterRetirementFactKey(""));
     expect(isDisasterRetirementFactKey(makeDisasterRetirementFactKey("taxpayer-2025"))).toBe(true);
     expect(instructions).toContain(makeDisasterRetirementFactKey("taxpayer-2025"));
+  });
+
+  it("tells Cade how to record an old loss and ask for its papers", () => {
+    const skill = topicSkills.find((topic) => topic.skill.name === "net-operating-loss");
+    expect(skill?.skill.description).toContain("NOL");
+    for (const field of [
+      NOL_KEYS.carryovers,
+      "yearOfLoss",
+      "carryoverTo2025",
+      "excessBusinessLossQbi",
+      NOL_KEYS.spousesMarriedAllYears,
+      "Form 172",
+      "80%",
+      "attach-document",
+    ])
+      expect(skill?.skill.instructions).toContain(field);
   });
 
   it("gives each skill its own name", () => {
