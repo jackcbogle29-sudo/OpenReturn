@@ -50,9 +50,14 @@ describe("the documents", () => {
   }, 120_000);
 
   it("are all there, each with the values it holds", async () => {
-    expect(cases).toHaveLength(61);
+    expect(cases).toHaveLength(66);
+    expect(cases.filter(({ type }) => type === "1099-S")).toHaveLength(4);
     expect(cases.filter((one) => !existsSync(fileOf(one.path)))).toEqual([]);
-    expect(await loadIngestCases("short")).toHaveLength(23);
+    const short = await loadIngestCases("short");
+    expect(short.filter(({ type }) => type === "1099-S").map(({ doc }) => doc)).toEqual([
+      "daerid/01-1099-s-lakeshore-escrow.pdf",
+    ]);
+    expect(short).toHaveLength(24);
   });
 
   it("score 1 when every value is right, and less for a wrong one", () => {
