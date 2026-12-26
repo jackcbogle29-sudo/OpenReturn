@@ -65,6 +65,19 @@ The app keeps a person's data outside the code ([desktop/README.md](../desktop/R
 | `npm --prefix desktop run e2e:intake` | Two whole intakes with a real model. Run it after a change to a tool, a skill or a prompt |
 | `npm run eval:ingest`, `npm run eval:prior-year` | How well a model reads documents and filed returns, in the app's window ([desktop/evals](../desktop/evals/README.md)) |
 
+## ID redaction
+
+The desktop setting **Read documents on this computer** is off by default. When enabled, the reader extracts text from a PDF, scan or photo in a Web Worker. Its OCR engine and language data ship with the app. If the new attachment has no readable pages, the app stops the request and offers manual entry. An unreadable page in a longer document is marked so the user knows what to supply.
+
+- Return chat, deductions and ingest evaluations use the same request path in `desktop/src/core/redactRequest.ts`. It covers files, history, tool calls and results, and the plan before either provider formats them.
+- Each return has a local table of values. Tools restore a token before recording a fact. The screen shows the value, with only the last four digits of ID numbers. Deleting a return removes its table entries.
+- Canon reviews use the return's tokens. Ask and library search use temporary tokens with the person's own returns as context. Switching on local reading cancels ongoing questions and reviews started with uncovered text.
+- Documents and the filed-return reader need page images or the original PDF. Analyze a Return also uses stored tax facts that can include personal details. These paths and the filed-return evaluation stop while local reading is on.
+
+### What is not covered
+
+The model still gets amounts and tax information. The reader looks for tax IDs, bank numbers, names, organizations, addresses, birth dates, phones and emails. It can miss an unlabeled value or misread a scan. Check the figures before relying on them. The original files, facts, chat and token table remain on disk. Turning the setting on cannot recall earlier requests.
+
 ## Boundaries
 
 - Cade never imports Canon's code: it reaches Canon through the two calls that the desktop app gives it. `tests/unit/boundary.test.ts` fails if Cade imports Canon's code or opens `corpus.db`.

@@ -1,5 +1,6 @@
 /* The settings of the app, one row for each. */
 import type { DbAdapter, ProviderId } from "../kernel/types";
+import { followReadHere } from "./readHere";
 
 export type ReasoningEffort = "" | "low" | "medium" | "high";
 
@@ -18,6 +19,8 @@ export interface DesktopSettings {
   lawFederalOn: boolean;
   /** Search California's law library when a question asks for the statute. */
   lawCaOn: boolean;
+  /** Read documents here and send only their masked text to a model. */
+  readHere: boolean;
   theme: "light" | "dark" | "system";
   /** The startup key screen was completed. */
   setupDone: boolean;
@@ -33,6 +36,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   reasoningEffort: "",
   lawFederalOn: true,
   lawCaOn: true,
+  readHere: false,
   theme: "system",
   setupDone: false,
 };
@@ -42,8 +46,9 @@ export async function loadSettings(db: DbAdapter): Promise<DesktopSettings> {
   const saved = new Map(rows.map((row) => [String(row.key), String(row.value)]));
   const text = <K extends keyof DesktopSettings>(key: K): DesktopSettings[K] =>
     (saved.get(key) as DesktopSettings[K] | undefined) ?? DEFAULT_DESKTOP_SETTINGS[key];
-  const flag = (key: "lawFederalOn" | "lawCaOn" | "setupDone"): boolean =>
+  const flag = (key: "lawFederalOn" | "lawCaOn" | "readHere" | "setupDone"): boolean =>
     saved.has(key) ? saved.get(key) === "true" : DEFAULT_DESKTOP_SETTINGS[key];
+  followReadHere(flag("readHere"));
   return {
     provider: text("provider"),
     model: text("model"),
@@ -54,12 +59,14 @@ export async function loadSettings(db: DbAdapter): Promise<DesktopSettings> {
     reasoningEffort: text("reasoningEffort"),
     lawFederalOn: flag("lawFederalOn"),
     lawCaOn: flag("lawCaOn"),
+    readHere: flag("readHere"),
     theme: text("theme"),
     setupDone: flag("setupDone"),
   };
 }
 
 export async function saveSettings(db: DbAdapter, settings: DesktopSettings): Promise<void> {
+  followReadHere(settings.readHere);
   for (const [key, value] of Object.entries(settings)) {
     await db.execute(
       `INSERT INTO desktop_settings (key, value) VALUES (?, ?)

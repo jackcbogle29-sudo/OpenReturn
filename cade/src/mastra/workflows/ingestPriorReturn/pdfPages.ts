@@ -3,7 +3,7 @@
  * or a picture of each. There is no limit on the number of pages.
  */
 import { ParseSpeeds, PDFDocument } from "@cantoo/pdf-lib";
-import type { MessagePart, ReaderTools } from "./readerTools";
+import { stopIfReadingLocally, type MessagePart, type ReaderTools } from "./readerTools";
 
 export const TRIAGE_RENDER_SCALE = 0.9;
 export const EXTRACT_RENDER_SCALE = 1.5;
@@ -61,6 +61,7 @@ export async function pageParts(
   pages: readonly number[],
   opts: { scale: number; asPdf: boolean },
 ): Promise<MessagePart[]> {
+  stopIfReadingLocally();
   if (opts.asPdf)
     return [
       { type: "text", text: `Attached PDF contains original pages: ${pages.join(", ")}.` },

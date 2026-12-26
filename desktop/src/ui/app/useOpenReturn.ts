@@ -70,11 +70,18 @@ function firstNameIn(facts: TaxFactRow[]): string | null {
   return typeof fact?.value === "string" ? fact.value : null;
 }
 
+/** A late update from one return cannot show its names on another. */
+function useFilingPlan(filingId: string | null) {
+  const [displayed, setDisplayed] = useState<{ filingId: string | null; items: PlanItem[] }>();
+  const setPlan = useCallback((items: PlanItem[]) => setDisplayed({ filingId, items }), [filingId]);
+  return { plan: displayed?.filingId === filingId ? displayed.items : [], setPlan };
+}
+
 export function useOpenReturn(services: AppServices, activeFiling: FilingRecord | null) {
   const { store, engineClient } = services;
   const [records, setRecords] = useState<ReturnRecords>(NO_RECORDS);
   const [summary, setSummary] = useState<EngineEvaluationSummary | null>(null);
-  const [plan, setPlan] = useState<PlanItem[]>([]);
+  const { plan, setPlan } = useFilingPlan(activeFiling?.id ?? null);
 
   /* The return on the screen. A refresh that ends after another return opened shows nothing. */
   const shownFilingId = useRef<string | null>(null);

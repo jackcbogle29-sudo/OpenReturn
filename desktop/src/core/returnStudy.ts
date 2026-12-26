@@ -12,6 +12,7 @@ import type { DesktopKernel } from "../kernel/types";
 import { FILED_RETURN_READER, type ShelfDocument, type ShelfReading } from "./documentShelf";
 import { filedReturnIn, withoutSsns } from "./filedReturn";
 import { streamModelTurn, type LlmMessage, type ModelConfig } from "./llm";
+import { stopIfReadHere } from "./readHere";
 import { traceLoneCall } from "./trace";
 
 /** The tax years this tool takes. */
@@ -158,6 +159,10 @@ export async function askAboutReturn(args: {
   messages: StudyMessage[];
   onText: (textSoFar: string) => void;
 }): Promise<string> {
+  stopIfReadHere(
+    "Analyze a Return",
+    "the tax facts sent with a question can include names and addresses",
+  );
   const { kernel, model } = args;
   const messages: LlmMessage[] = args.messages.map(({ role, content }) => ({ role, content }));
 

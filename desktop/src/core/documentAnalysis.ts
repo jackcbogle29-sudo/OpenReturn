@@ -23,6 +23,7 @@ import { filedReturnIn, readReturnPdf, recordFiledReturn, withoutSsns } from "./
 import type { FilingRecord, FilingStore } from "./filingStore";
 import type { LlmAttachment, ModelConfig } from "./llm";
 import { callOneTool } from "./oneToolCall";
+import { stopIfReadHere } from "./readHere";
 import { zodToParameters, type AgentTool } from "./tools";
 
 const NO_READER = "none";
@@ -255,6 +256,7 @@ export async function analyzeDocument(args: {
   await shelf.setStatus(document.id, "reading", null);
   stage("Opening the file");
   try {
+    stopIfReadHere("The Documents page");
     const bytes = await shelf.readBytes(document);
     const attachment = await attachmentFor({
       bytes,
@@ -266,6 +268,8 @@ export async function analyzeDocument(args: {
     const reading = { kernel, model, document, bytes, attachment, onStage: stage };
     const readings = await readForms(reading, await sortForms(reading));
     stage("Saving the reading");
+    // A refusal mid-read must not replace earlier readings or remove their linked facts.
+    stopIfReadHere("The Documents page");
     await shelf.replaceReadings(document.id, readings);
   } catch (err) {
     await shelf.setStatus(document.id, "failed", problemOf(err));
@@ -288,11 +292,13 @@ export async function analyzeAsFiledReturn(args: {
   await shelf.setStatus(document.id, "reading", null);
   stage("Opening the file");
   try {
+    stopIfReadHere("Analyze a Return");
     const bytes = await shelf.readBytes(document);
     const reading = await readAsFiledReturn({ kernel, model, document, bytes, onStage: stage });
     const read = filedReturnIn(reading.input);
     if (read) reading.input = { ...withoutSsns(read) };
     stage("Saving the reading");
+    stopIfReadHere("Analyze a Return");
     await shelf.replaceReadings(document.id, [reading]);
   } catch (err) {
     await shelf.setStatus(document.id, "failed", problemOf(err));

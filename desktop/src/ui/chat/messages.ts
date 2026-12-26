@@ -15,7 +15,7 @@ export function displayedMessages(rows: StoredMessage[]): DisplayMsg[] {
       mapped.push({
         id: row.id,
         role: "tool",
-        content: `${row.toolName ?? "tool"} → ${row.content.slice(0, 140)}`,
+        content: `${row.toolName ?? "tool"} → ${row.content}`,
       });
     } else if (row.content.trim()) {
       mapped.push({ id: row.id, role: row.role, content: row.content });

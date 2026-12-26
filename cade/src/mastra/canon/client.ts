@@ -94,13 +94,16 @@ export async function callCanon<S extends z.ZodType>(
   return parsed.data;
 }
 
-export async function askCanon(input: {
-  question: string;
-  history: AskHistoryTurn[];
-  /** The jurisdictions to search; Canon searches all of them when unset. */
-  jurisdictions?: Jurisdiction[];
-}): Promise<AskRunResult> {
-  return callCanon("run_ask", input, askRunResultSchema);
+export async function askCanon(
+  input: {
+    question: string;
+    history: AskHistoryTurn[];
+    /** The jurisdictions to search; Canon searches all of them when unset. */
+    jurisdictions?: Jurisdiction[];
+  },
+  cancelled?: AbortSignal,
+): Promise<AskRunResult> {
+  return callCanon("run_ask", input, askRunResultSchema, cancelled);
 }
 
 /** `cancelled` stops the judges: the return was deleted. */

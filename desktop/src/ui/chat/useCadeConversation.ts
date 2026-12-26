@@ -1,11 +1,13 @@
 /* One conversation with Cade: its stored messages, and the turn that runs now. */
 import { useEffect, useMemo, useState } from "react";
+import { requireDocumentReader } from "../../../../cade/src/mastra/documents/apart";
 import { workSignal } from "../../../../cade/src/mastra/returnWork";
 import { runAgentTurn } from "../../core/agent";
 import { cadeAgent } from "../../core/cade";
 import type { FilingRecord, FilingStore, RequestedActionRecord } from "../../core/filingStore";
 import type { ModelConfig } from "../../core/llm";
 import { ThreadMemoryStore, type PlanItem } from "../../core/memory";
+import { displayPlan, isReadHere, valueShower } from "../../core/readHere";
 import type { DesktopKernel } from "../../kernel/types";
 import { modelErrorText } from "../format";
 import { displayedMessages, showTurnEvent, type DisplayMsg } from "./messages";
@@ -66,15 +68,41 @@ async function saveAttachment(store: FilingStore, filingId: string, attached: At
 }
 
 export function useCadeConversation(options: ConversationOptions) {
+  const { filing, onPlanChanged } = options;
+  const [rawPlan, setRawPlan] = useState<PlanItem[]>([]);
+  const turn = useTurn({ ...options, onPlanChanged: setRawPlan });
+  // Keep stored messages and plans tokenized. Show values only in this filing.
+  const [shown, setShown] = useState({ words: (text: string) => text });
+  useEffect(() => {
+    let active = true;
+    void valueShower({ userId: filing.ownerId, filingId: filing.id }).then((words) => {
+      if (active) setShown({ words });
+    });
+    return () => {
+      active = false;
+    };
+  }, [filing.ownerId, filing.id, turn.messages.length, turn.busy]);
+
+  useEffect(() => {
+    onPlanChanged(displayPlan(rawPlan, shown.words));
+  }, [rawPlan, shown.words, onPlanChanged]);
+
+  return { ...turn, show: shown.words };
+}
+
+function useTurn(options: ConversationOptions) {
   const { kernel, store, filing, conversation, cadeModel, onPlanChanged, onStateMutated } = options;
   const threadId = `${filing.id}::${conversation}`;
   const memory = useMemo(() => new ThreadMemoryStore(kernel.db), [kernel.db]);
   const [messages, setMessages] = useStoredMessages(memory, threadId, options);
   const [busy, setBusy] = useState(false);
 
-  async function send(text: string, attached: AttachedFile | null) {
+  async function send(text: string, attached: AttachedFile | null, onAccepted: () => void) {
     setBusy(true);
     try {
+      // A refused upload must leave its card ready and the draft available to edit.
+      if (attached && isReadHere()) requireDocumentReader();
+      onAccepted();
       const attachment = attached ? await saveAttachment(store, filing.id, attached) : undefined;
       if (attached) await onStateMutated();
 

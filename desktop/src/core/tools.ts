@@ -7,6 +7,12 @@
  */
 
 import { z } from "zod";
+import { RequestContext } from "../shims/mastra/requestContext";
+
+/** Give Cade's tools the owner of the current return. */
+export function requestContextFor(userId: string) {
+  return new RequestContext({ userId, userEmail: null });
+}
 
 export interface ToolContext {
   filingId: string;
@@ -61,6 +67,10 @@ export class ToolAndSkillRegistry {
 
   getTool(name: string): AgentTool | undefined {
     return this.tools.get(name);
+  }
+
+  toolNames(): string[] {
+    return [...this.tools.keys()];
   }
 
   listSkills(): TopicSkill[] {

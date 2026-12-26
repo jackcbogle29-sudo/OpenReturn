@@ -8,6 +8,7 @@
  * - Easy for any user + coding LLM to inspect, customize, or extend.
  */
 
+import { requireDocumentReader } from "../../../cade/src/mastra/documents/apart";
 import { workSignal } from "../../../cade/src/mastra/returnWork";
 import type { DesktopKernel } from "../kernel/types";
 import { fileLoader, rememberFile, withFiles } from "./conversationFiles";
@@ -19,6 +20,7 @@ import {
   type ModelConfig,
 } from "./llm";
 import { ThreadMemoryStore, type WorkingMemory } from "./memory";
+import { isReadHere } from "./readHere";
 import { ToolAndSkillRegistry, zodToParameters, type AgentTool, type ToolContext } from "./tools";
 import { TurnTrace } from "./trace";
 
@@ -99,6 +101,8 @@ async function storeUserMessage(args: RunAgentTurnArgs): Promise<void> {
   const { kernel, memory, attachment, threadId, userText } = args;
   await memory.ensureTables();
   await memory.ensureThread(threadId, args.ctx.filingId, args.conversation);
+  /* A refused upload must not leave a link that blocks the next typed reply. */
+  if (attachment && isReadHere()) requireDocumentReader();
   const id = makeId("msg-u");
   await memory.appendMessage({
     id,
@@ -134,9 +138,7 @@ async function askModel(turn: Turn): Promise<LlmTurnResult> {
     args.systemPrompt,
     registry.renderSkillIndex(),
     renderWorkingMemoryBlock(workingMemory),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  ].filter(Boolean);
   const tools = [
     ...Array.from(metaTools.values()).map((tool) => ({
       name: tool.name,
@@ -153,6 +155,7 @@ async function askModel(turn: Turn): Promise<LlmTurnResult> {
       config: args.model,
       system,
       messages: history,
+      userId: args.ctx.userId,
       tools,
       onEvent: (event) => {
         if (event.type === "text-delta") {

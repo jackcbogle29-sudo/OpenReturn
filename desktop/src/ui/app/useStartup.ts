@@ -2,12 +2,7 @@
 import { useEffect, useState } from "react";
 import { setFormFiller } from "../../../../cade/src/mastra/fillForms";
 import { connectCade } from "../../core/cade";
-import {
-  DEFAULT_DESKTOP_SETTINGS,
-  type DesktopSettings,
-  type FilingRecord,
-  type FilingStore,
-} from "../../core/filingStore";
+import { type DesktopSettings, type FilingRecord, type FilingStore } from "../../core/filingStore";
 import type { CorpusStatus, DesktopKernel } from "../../kernel/types";
 import type { AppServices } from "./useAppServices";
 
@@ -46,18 +41,25 @@ export function useStartup(
     void (async () => {
       try {
         await connectCade(kernel);
+        await store.deleteEvalReturns();
         setFormFiller(cardEngine.fillForCade);
       } catch (err) {
         if (active) setStartupError(err instanceof Error ? err.message : String(err));
         return;
       }
-      await store.deleteEvalReturns();
-      const [loadedSettings, status, existingFilings] = await Promise.all([
-        store.loadSettings().catch(() => DEFAULT_DESKTOP_SETTINGS),
+      const opened = await Promise.all([
+        store.loadSettings(),
         kernel.corpus.status().catch(() => null),
         store.listFilings(),
-      ]);
+      ]).catch(() => undefined);
       if (!active) return;
+      if (!opened) {
+        setStartupError(
+          "Could not read the saved settings or returns. Reopen the app to try again.",
+        );
+        return;
+      }
+      const [loadedSettings, status, existingFilings] = opened;
       const startSettings = await withKeyFromEnvironment(kernel, store, loadedSettings);
       if (!active) return;
       onSettings(startSettings);

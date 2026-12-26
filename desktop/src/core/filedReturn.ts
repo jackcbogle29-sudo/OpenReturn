@@ -14,6 +14,7 @@ import { askStructured } from "./askStructured";
 import type { FilingRecord, FilingStore } from "./filingStore";
 import type { ModelConfig } from "./llm";
 import { renderPdfPages } from "./pdfRasterizer";
+import { stopIfReadHere } from "./readHere";
 import { tracedTransport } from "./trace";
 
 export type { FiledReturnReading };
@@ -22,6 +23,8 @@ function toolsOf(kernel: Pick<DesktopKernel, "llm" | "db">, model: ModelConfig):
   return {
     readsPdf: model.provider === "anthropic",
     async ask({ name, instructions, parts, schema }) {
+      // The setting may have changed while the pages were being drawn.
+      stopIfReadHere("Reading last year's return");
       const { output, usage } = await askStructured({
         transport: tracedTransport(kernel.llm, kernel.db, `read: ${name}`),
         config: model,
@@ -45,7 +48,7 @@ function inWords({ stage, done, total }: ReadingStage): string {
     : `Reading the forms: part ${Math.min(done + 1, total)} of ${total}`;
 }
 
-export function readReturnPdf(args: {
+export async function readReturnPdf(args: {
   kernel: Pick<DesktopKernel, "llm" | "db">;
   model: ModelConfig;
   bytes: Uint8Array;
@@ -53,6 +56,7 @@ export function readReturnPdf(args: {
   onStage?: (words: string) => void;
 }): Promise<FiledReturnReading> {
   const { kernel, model, bytes, filename, onStage } = args;
+  stopIfReadHere("Reading last year's return");
   return readFiledReturn({
     tools: toolsOf(kernel, model),
     bytes,

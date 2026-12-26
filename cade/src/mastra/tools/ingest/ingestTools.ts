@@ -1,3 +1,4 @@
+import { withIdTokens } from "../../redact/withIdTokens";
 import { topicSkills } from "../../skills";
 
 /*
@@ -8,4 +9,7 @@ export const ingestToolSet = new Set<{ id: string }>(
   topicSkills.flatMap((topic) => Object.values(topic.tools)),
 );
 
-export const ingestTools = Object.fromEntries([...ingestToolSet].map((tool) => [tool.id, tool]));
+/* Each behind the ID-token boundary (redact/withIdTokens.ts): tokens in, real numbers to the tool. */
+export const ingestTools = Object.fromEntries(
+  [...ingestToolSet].map((tool) => [tool.id, withIdTokens(tool as { id: string })]),
+);

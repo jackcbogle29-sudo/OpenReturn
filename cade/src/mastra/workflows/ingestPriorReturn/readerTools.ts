@@ -3,6 +3,16 @@
  * pages. The desktop app gives both (desktop/src/core/filedReturn.ts).
  */
 import type { z } from "zod";
+import { isReadHere } from "../../redact/setting";
+
+/* Unlike a file sent to Cade in a chat, this reader needs the pages themselves. */
+export function stopIfReadingLocally(): void {
+  if (isReadHere())
+    throw new Error(
+      'Reading a filed return is off while "Read documents on this computer" is on. ' +
+        "This reader sends pages to a model. Give the file to Cade in a return or enter the amounts manually.",
+    );
+}
 
 /** A part of a message to the model: words, a picture of a page, or a PDF of some pages. */
 export type MessagePart =

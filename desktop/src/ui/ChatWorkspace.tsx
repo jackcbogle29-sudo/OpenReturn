@@ -32,7 +32,7 @@ export function ChatWorkspace(props: {
   onStateMutated: () => Promise<EngineEvaluationSummary | null>;
 }) {
   const { kernel, store, filing, conversation, summary, modelReady, onStateMutated } = props;
-  const { messages, busy, send } = useCadeConversation(props);
+  const { messages, busy, send, show } = useCadeConversation(props);
   const [input, setInput] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -46,11 +46,11 @@ export function ChatWorkspace(props: {
   async function sendMessage(overrideText?: string, card?: Required<AttachedFile>) {
     const text = (overrideText ?? input).trim();
     if ((!text && !pendingFile) || busy) return;
-    if (!card) {
+    await send(text, card ?? (pendingFile && { file: pendingFile }), () => {
+      if (card) return;
       setInput("");
       setPendingFile(null);
-    }
-    await send(text, card ?? (pendingFile && { file: pendingFile }));
+    });
   }
 
   return (
@@ -72,6 +72,7 @@ export function ChatWorkspace(props: {
             <ChatMessage
               key={message.id}
               message={message}
+              show={show}
               busy={busy}
               onOpenDocument={(id) => void saveDocumentAs(kernel, id)}
             />

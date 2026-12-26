@@ -5,7 +5,7 @@
  */
 import { extractAllGroups } from "./extractors";
 import { countPages } from "./pdfPages";
-import type { ReaderTools } from "./readerTools";
+import { stopIfReadingLocally, type ReaderTools } from "./readerTools";
 import { buildPriorYearFacts, type PriorYearFact } from "./toFacts";
 import { triagePriorReturnPdf } from "./triage";
 
@@ -30,6 +30,7 @@ export async function readFiledReturn(args: {
   expectedYear?: number;
   onStage?: (stage: ReadingStage) => void;
 }): Promise<FiledReturnReading> {
+  stopIfReadingLocally();
   const { tools, bytes, filename, expectedYear } = args;
   const tell = args.onStage ?? (() => undefined);
   const pageCount = await countPages(bytes);

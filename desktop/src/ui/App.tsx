@@ -61,7 +61,9 @@ export function App() {
   if (startupError) {
     return <StartupError message={startupError} />;
   }
-  if (settingsLoaded && !settings.setupDone) {
+  // Wait for the saved document setting before allowing an upload.
+  if (!settingsLoaded) return null;
+  if (!settings.setupDone) {
     return (
       <KeySetupView
         kernel={kernel}

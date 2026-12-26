@@ -44,6 +44,8 @@ export interface LlmAttachment {
   /** Raw base64 (without data: prefix) — PDF for Anthropic, or PNG pages for OpenAI/Ollama. */
   base64Pages: string[];
   isPdfNative: boolean;
+  /** Only the local reader takes the original bytes. */
+  unread?: Uint8Array;
 }
 
 export interface LlmMessage {

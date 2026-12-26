@@ -15,7 +15,7 @@ An eval measures how well a model reads documents, through the desktop app's own
 
 Open **Evals** in the sidebar, choose an eval and press Start. It uses the model that the app is connected to, and it goes on while you use another screen. The page shows each document, each wrong value next to the right one, and the earlier runs.
 
-The tab is there in a development run only (`npm run desktop`, `npm run sandbox`), because the documents are in the repository. The returns that a run makes are hidden and deleted.
+The tab is there in a development run only (`npm run desktop`, `npm run sandbox`), because the documents are in the repository. The returns that a run makes are hidden and deleted. The tab and the commands below both use the saved “Read documents on this computer” setting. With it on, the document eval reads files locally and sends the text with tokens. The filed-return eval stops before loading its files because it needs to send their pages to the model.
 
 ## From a terminal
 

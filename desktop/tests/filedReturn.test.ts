@@ -3,7 +3,7 @@
  * gives a return, and what "Analyze a Return" keeps of somebody else's.
  */
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectCade } from "../src/core/cade";
 import {
   analyzeAsFiledReturn,
@@ -15,6 +15,7 @@ import { filedReturnIn } from "../src/core/filedReturn";
 import { FilingStore } from "../src/core/filingStore";
 import { pictureOfShelf } from "../src/core/lastYearPicture";
 import type { ModelConfig } from "../src/core/llm";
+import { followReadHere } from "../src/core/readHere";
 import { askAboutReturn, studyStateOf } from "../src/core/returnStudy";
 import type { DesktopKernel, LlmProxyRequest } from "../src/kernel/types";
 import { createSqliteKernel } from "./support/sqliteKernel";
@@ -52,7 +53,7 @@ const PAGES = {
 const FORM_1040 = {
   returnYear: 2024,
   filingStatus: "single",
-  taxpayer: person("Dana", "Vance", "400-00-1234"),
+  taxpayer: person("Dana", "Vance", "666-01-0041"),
   spouse: person("", "", ""),
   address: { street: "", apt: "", city: "", state: "", zip: "" },
   dependents: [],
@@ -118,6 +119,8 @@ async function add(profile: ShelfProfile) {
   return document;
 }
 
+afterEach(() => followReadHere(false));
+
 describe("the one reader of a filed return", () => {
   it("looks at a picture of each page, then gives Claude the pages of a form as a PDF", async () => {
     await analyzeAsFiledReturn({ kernel, shelf, model: CLAUDE, document: await add("study") });
@@ -155,23 +158,79 @@ describe("the one reader of a filed return", () => {
     );
     expect(fact?.sourceNote).toContain("pp. 1, 2");
     expect(fact?.value).toMatchObject({
-      taxpayer: { firstName: "Dana", ssn: "400-00-1234" },
+      taxpayer: { firstName: "Dana", ssn: "666-01-0041" },
       lines: { line11: 90_000 },
     });
   });
 
   it("keeps no Social Security number of a return that is only studied, in any field", async () => {
-    FORM_1040.preparerName = "see 400-00-1234 and 12-3456789";
+    FORM_1040.preparerName = "see 666-01-0042 and 12-3456789";
     const document = await add("study");
     await analyzeAsFiledReturn({ kernel, shelf, model: CLAUDE, document });
     const readings = await shelf.listReadings("study");
-    expect(JSON.stringify(readings)).not.toContain("400-00-1234");
+    expect(JSON.stringify(readings)).not.toContain("666-01-0041");
+    expect(JSON.stringify(readings)).not.toContain("666-01-0042");
     expect(JSON.stringify(readings)).toContain("see [number removed] and 12-3456789");
     const [done] = await shelf.listDocuments("study");
     expect(studyStateOf(done, readings)).toMatchObject({
       kind: "ready",
       title: "Dana Vance · 2024 return",
     });
+  });
+
+  it("keeps the previous reading and its linked facts when local reading starts between pages and forms", async () => {
+    const document = await add("you");
+    await analyzeDocument({ kernel, shelf, model: CLAUDE, document });
+    const readings = await shelf.listReadings("you");
+    const store = new FilingStore(kernel);
+    const filing = await store.createFiling(2025, "Synthetic");
+    const used = await recordReadingsInFiling({
+      shelf,
+      store,
+      filing,
+      readings,
+      filenameOf: () => document.filename,
+    });
+    expect(used.failed).toEqual([]);
+    const facts = await store.listFacts(filing.id);
+    expect(facts.some((row) => row.key === "prior_year_return.form_1040")).toBe(true);
+    sent = [];
+    await analyzeDocument({
+      kernel,
+      shelf,
+      model: CLAUDE,
+      document,
+      onStage: (stage) => {
+        if (stage.startsWith("Reading the forms")) followReadHere(true);
+      },
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toContain("Classify these");
+    expect(await shelf.listReadings("you")).toEqual(readings);
+    expect(await store.listFacts(filing.id)).toEqual(facts);
+    const [failed] = await shelf.listDocuments("you");
+    expect(failed.error).toContain("Read documents on this computer");
+  });
+
+  it("keeps a studied return local if the setting changes after the first reading", async () => {
+    const document = await add("study");
+    await analyzeAsFiledReturn({ kernel, shelf, model: LOCAL, document });
+    const [reading] = await shelf.listReadings("study");
+    const stream = vi.spyOn(kernel.llm, "streamRequest");
+    sent = [];
+    followReadHere(true);
+    await expect(
+      askAboutReturn({
+        kernel,
+        model: CLAUDE,
+        reading,
+        taxYear: 2024,
+        messages: [],
+        onText: vi.fn(),
+      }),
+    ).rejects.toThrow(/Analyze a Return is off.*tax facts.*names/);
+    expect(stream).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
   });
 
   it("answers a question from the tax facts: no file, no picture, no Social Security number", async () => {
@@ -188,7 +247,7 @@ describe("the one reader of a filed return", () => {
       onChunk({ type: "data", chunk: `data: ${JSON.stringify(event)}\n\n` });
     };
     /* As an earlier version stored it: the number is taken out again before it is sent. */
-    const old = JSON.parse(JSON.stringify(reading).replace("Dana", "Dana 400-00-1234"));
+    const old = JSON.parse(JSON.stringify(reading).replace("Dana", "Dana 666-01-0042"));
     const messages = [{ id: "q", documentId: "d", role: "user" as const, content: "The AGI?" }];
     for (const model of [CLAUDE, LOCAL]) {
       const args = { kernel, model, reading: old, taxYear: 2024, messages, onText: () => {} };
@@ -197,7 +256,7 @@ describe("the one reader of a filed return", () => {
     expect(asked).toHaveLength(2);
     for (const { body } of asked) {
       expect(body).toContain("90000");
-      expect(body).not.toContain("400-00-1234");
+      expect(body).not.toContain("666-01-0042");
       expect(body).not.toContain("base64");
     }
   });

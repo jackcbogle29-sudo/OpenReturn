@@ -4,6 +4,10 @@
  * The bundler swaps the parts that need Node (see cadeBundle.ts).
  */
 import { setCanonTools } from "../../../cade/src/mastra/canon/client";
+import { valuesOfUser } from "../../../cade/src/mastra/db/idVault";
+import { maskIds } from "../../../cade/src/mastra/redact/find";
+import { stopIfHeld } from "../../../cade/src/mastra/redact/outboundCheck";
+import { isReadHere } from "../../../cade/src/mastra/redact/setting";
 import { answerQuestion, type AskStepLog } from "../../../canon/src/mastra/workflows/ask";
 import { askAnswerer } from "../../../canon/src/mastra/workflows/ask/judges/askAnswerer";
 import { askQueryFormulator } from "../../../canon/src/mastra/workflows/ask/judges/askQueryFormulator";
@@ -17,6 +21,7 @@ import {
   type GroundStepLog,
 } from "../../../canon/src/mastra/workflows/ground/schemas";
 import { setEmbedFetch } from "../../../canon/src/refdocs/embeddings";
+import { LOCAL_USER_ID } from "../core/filingStore";
 import type { ModelConfig } from "../core/llm";
 import type { DesktopKernel } from "../kernel/types";
 import { setJudgeCall, type Agent } from "../shims/mastra/agent";
@@ -76,6 +81,14 @@ const runGround = (raw: unknown, signal: AbortSignal) => {
 function embedThroughKernel(kernel: DesktopKernel): void {
   setEmbedFetch(async (url, init) => {
     const request = { provider: "ollama" as const, url, ...init };
+    /* Search also takes free text directly from the library and command palette. */
+    if (isReadHere()) {
+      const batch = JSON.parse(init.body) as { input: string[] };
+      const held = await valuesOfUser(LOCAL_USER_ID);
+      batch.input = maskIds(batch.input, [], held).texts;
+      stopIfHeld(batch.input, held);
+      request.body = JSON.stringify(batch);
+    }
     const { status, body } = await kernel.llm.jsonRequest(request);
     return new Response(body, { status });
   });

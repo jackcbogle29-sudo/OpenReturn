@@ -2,6 +2,7 @@ import { createStep } from "@mastra/core/workflows";
 import { CanonToolError, groundCanon } from "../../canon/client";
 import { ALL_JURISDICTIONS } from "../../canon/jurisdictions";
 import { getDecisionById, setDecisionVerdict } from "../../db/aiDecisions";
+import { createTokenizer } from "../../db/idVault";
 import {
   completeReviewRun,
   insertReviewRun,
@@ -9,6 +10,9 @@ import {
   setDecisionLatestRunId,
 } from "../../db/reviewRuns";
 import { listFactsByKeys, noteQuestion } from "../../db/taxFacts";
+import { quoted } from "../../redact/idResolve";
+import { stopIfHeldIdsRemain } from "../../redact/outboundCheck";
+import { isReadHere, stopOnLocalReading } from "../../redact/setting";
 import { workSignal } from "../../returnWork";
 import { noteConflictQuestion } from "./conflictQuestion";
 import { decisionJurisdictions } from "./jurisdictions";
@@ -21,6 +25,15 @@ import {
 } from "./schemas";
 
 type Scope = { userId: string; filingId: string };
+
+/* Canon's judges run on a hosted model too: with local reading on they get the tokens Cade's model sees. */
+async function shownToCanon(scope: Scope, carrier: ReviewCarrier): Promise<ReviewCarrier> {
+  if (!isReadHere()) return carrier;
+  const { decision, facts } = carrier;
+  const shown = await (await createTokenizer(scope)).deep({ decision, facts });
+  await stopIfHeldIdsRemain(shown, scope);
+  return { ...carrier, ...shown };
+}
 
 export const initStep = createStep({
   id: "init",
@@ -91,9 +104,13 @@ export const groundStep = createStep({
   outputSchema: reviewCarrierSchema,
   execute: async ({ inputData: carrier }) => {
     const scope = { userId: carrier.userId, filingId: carrier.filingId };
-    const { decision, facts, jurisdictions } = carrier;
     const deleted = workSignal(carrier.filingId);
-    const run = await groundCanon({ decision, facts, jurisdictions }, deleted);
+    const changed = stopOnLocalReading();
+    const signal = changed ? AbortSignal.any([deleted, changed]) : deleted;
+    const { decision, facts, jurisdictions } = await shownToCanon(scope, carrier);
+    signal.throwIfAborted();
+    const reply = await groundCanon({ decision, facts, jurisdictions }, signal);
+    const run = changed ? reply : await quoted(scope, reply);
     for (const step of run.log.steps) {
       await recordReviewStep(scope, {
         id: crypto.randomUUID(),

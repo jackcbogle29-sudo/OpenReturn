@@ -4,6 +4,7 @@ import type { DisplayMsg } from "./messages";
 
 export function ChatMessage(props: {
   message: DisplayMsg;
+  show: (text: string) => string;
   busy: boolean;
   onOpenDocument: (documentId: string) => void;
 }) {
@@ -15,7 +16,7 @@ export function ChatMessage(props: {
         style={{ background: "var(--bg-panel)", color: "var(--text-secondary)" }}
       >
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--accent)" }} />
-        <span className="truncate">{message.content}</span>
+        <span className="truncate">{props.show(message.content).slice(0, 140)}</span>
       </div>
     );
   }
@@ -36,7 +37,7 @@ export function ChatMessage(props: {
       <div className="text-[13px] font-semibold" style={{ color: "var(--accent-fg)" }}>
         Cade
       </div>
-      <Markdown onOpenDocument={props.onOpenDocument}>
+      <Markdown show={props.show} onOpenDocument={props.onOpenDocument}>
         {message.content || (busy ? "Thinking…" : "")}
       </Markdown>
     </div>

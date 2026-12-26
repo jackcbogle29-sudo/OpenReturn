@@ -18,9 +18,13 @@
     "@mastra/core": "^1.79.0",
     "@openreturn/engine": "0.1.0",
     "@openreturn/sources": "0.1.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "7.0.0",
+    "unpdf": "^1.6.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^0.1.100",
     "@types/node": "^24",
     "tsx": "^4.20.5",
     "typescript": "^5",

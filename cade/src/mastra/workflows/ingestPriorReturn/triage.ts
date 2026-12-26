@@ -4,6 +4,7 @@
  * and groups relevant pages into focused <=6-page form-group extraction jobs.
  */
 
+import { stopIfFilesRemain } from "../../redact/attachments";
 import { pageParts, TRIAGE_RENDER_SCALE } from "./pdfPages";
 import type { ReaderTools } from "./readerTools";
 import { triageBatchSchema, type FormCode, type TriagedPage } from "./schemas";
@@ -199,6 +200,7 @@ export async function triagePriorReturnPdf(
       scale: TRIAGE_RENDER_SCALE,
       asPdf: false,
     });
+    stopIfFilesRemain([{ content: pages }]);
     const judged = await tools.ask({
       name: "prior-year-triage",
       instructions: TRIAGE_INSTRUCTIONS,

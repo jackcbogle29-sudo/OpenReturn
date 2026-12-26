@@ -6,6 +6,7 @@
  */
 
 import type { z } from "zod";
+import { stopIfFilesRemain } from "../../redact/attachments";
 import { formYearText, type FormYearText } from "./formYears";
 import { mergeIntoBundle, type ExtractedGroupBundle } from "./mergeBundle";
 import { EXTRACT_RENDER_SCALE, pageParts } from "./pdfPages";
@@ -108,6 +109,7 @@ export async function extractFormGroup(
     scale: EXTRACT_RENDER_SCALE,
     asPdf: tools.readsPdf,
   });
+  stopIfFilesRemain([{ content: pages }]);
   const judged = await tools.ask({
     name: `prior-year-${group.id}`,
     instructions: promptsFor(formYearText(taxYear))[group.kind],

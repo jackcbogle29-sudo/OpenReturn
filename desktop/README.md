@@ -26,13 +26,7 @@ Your returns are in the system's folder for the app's data, on a Mac `~/Library/
 
 ## How it reuses Cade and Canon
 
-`cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page and swaps three kinds of module:
-
-| On a server | In the desktop app | Where |
-| --- | --- | --- |
-| Mastra's agent, tool, skill and workflow modules | small stand-ins | `src/shims/mastra/` |
-| Cade's document store and MCP client to Canon | the kernel, and a direct call | `src/cadeHost/` |
-| Canon's library files (`canon/src/db/libsql.ts`) | the same SQL, run by the kernel | `src/canonHost/` |
+`cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page. The Mastra modules use the small stand-ins in `src/shims/mastra/`. The kernel supplies Cade's files and Canon's library through `src/cadeHost/` and `src/canonHost/`. The local reader in `cade/src/mastra/documents/` runs directly in a Web Worker.
 
 So a change to a tool, a prompt, a judge or a form arrives with no work here. The screens (`src/ui/`), `src/engine/engine.worker.ts` and `src/core/filingStore.ts` are the app's own.
 
@@ -46,6 +40,12 @@ So a change to a tool, a prompt, a judge or a form arrives with no work here. Th
 | Ask the Tax Code | Canon's answers, with the quotes they stand on |
 | Reference Library | The IRS and FTB documents with their charts, the law, section by section, and the form graph: which form reads which, and how many lines are verified |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
+
+**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). Documents and Analyze a Return use a different reader for a filed return. It needs pictures of the pages or the PDF itself. While the setting is on, both screens refuse to send files. Follow-up questions in Analyze a Return also stop because the stored facts can include names and addresses. Prior-year evaluations also stop. You can still use facts already read from your own documents.
+
+The page builds for Safari 16 and Chrome 115. Reading a file locally needs a newer web view (Safari 18.2 or Chromium 128 generation or later). The app checks for worker support, a 2D offscreen canvas, WebAssembly SIMD and `Promise.try` before accepting a file. This check runs on the page. A worker can still fail to start or lack a feature it needs. In that case the file stays on this computer. You can still type the figures into the chat.
+
+Cade reads up to 40 pages in a file, with a budget of 15 pages of pictures. Send the rest as a separate file. The window checks the size of a JPEG, PNG or WebP before decoding it. A PDF page that asks for too many drawing operations or canvases can be lost on its own. These checks cannot cap the memory a web worker uses.
 
 In the sidebar, the arrow of a return shows or hides its screens, the pencil renames it, and the bin deletes it. A deleted return cannot come back.
 
@@ -72,6 +72,18 @@ npm --prefix desktop run e2e                                    # drives the rea
 ```
 
 `npm run sandbox` opens a copy of the app with its own empty data. It runs no test; `e2e`, the intake and the evals then use its window. GitHub runs the four commands above on each pull request.
+
+To test the embedded page on a prepared Linux desktop, close the sandbox first and run the following from the repository root without model keys. The test uses a fresh data directory, disables the keychain and answers model requests locally. Only the first build below adds WebdriverIO to the page. The final build restores the ordinary page.
+
+```sh
+(
+  set -e
+  trap 'OPENRETURN_E2E_PACKAGED=0 npm --prefix desktop run build' EXIT
+  OPENRETURN_E2E_PACKAGED=1 npm --prefix desktop run build
+  cargo build --locked --manifest-path desktop/src-tauri/Cargo.toml --features tauri/custom-protocol
+  OPENRETURN_E2E_PACKAGED=1 npm --prefix desktop run e2e -- --spec e2e/specs/readHere.e2e.ts
+)
+```
 
 `npm --prefix desktop run e2e:intake` takes two made-up taxpayers through a whole intake with a real model, in a sandbox that you started with a model key. It writes `desktop/.scratch/intake/<name>/summary.md`. It costs model calls, so GitHub does not run it.
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FilingStore, type DesktopSettings } from "../core/filingStore";
+import { READ_HERE } from "../core/readHere";
 import type { CorpusStatus, DesktopKernel } from "../kernel/types";
 import { LibraryManager } from "./LibraryManager";
 import { ModelSettings } from "./ModelSettings";
@@ -40,6 +41,49 @@ function AppearanceSection(props: { theme: Theme; onTheme: (theme: Theme) => voi
             </button>
           ))}
         </div>
+      </div>
+    </section>
+  );
+}
+
+function DocumentsSection(props: { readHere: boolean; onChange: (enabled: boolean) => void }) {
+  return (
+    <section
+      id="settings-documents"
+      className="rounded-xl border p-5"
+      style={{ background: "var(--bg-panel)" }}
+    >
+      <h2
+        className="text-[12.5px] font-semibold tracking-wider uppercase"
+        style={{ color: "var(--text-tertiary)" }}
+      >
+        Your Documents
+      </h2>
+      <label className="mt-3.5 flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={props.readHere}
+          onChange={(event) => props.onChange(event.target.checked)}
+          className="mt-1 h-4 w-4 shrink-0"
+        />
+        <span className="text-[15px] font-medium">{READ_HERE}</span>
+      </label>
+      <div
+        className="mt-1.5 space-y-2 pl-7 text-[13.5px] leading-relaxed"
+        style={{ color: "var(--text-secondary)" }}
+      >
+        <p>
+          A file you give Cade in a return is read here. The model gets its text, never the file,
+          and a stand-in such as [SSN-1] for each name, employer, address, ID or account number,
+          birth date and contact detail that is found in the file or in what you type. Ask also
+          hides details found in any of your own returns. Amounts are sent. A photo takes some
+          seconds a page, and a poor one is refused.
+        </p>
+        <p>
+          This can miss something: a name that nothing marks as one, a number with no label, a
+          misread scan. The Documents page and Analyze a Return would send the file itself, so they
+          read nothing while this is on.
+        </p>
       </div>
     </section>
   );
@@ -142,6 +186,12 @@ export function SettingsView(props: {
             onKeysChanged={onKeysChanged}
           />
         </section>
+
+        {/* What the model gets to see */}
+        <DocumentsSection
+          readHere={draft.readHere}
+          onChange={(readHere) => void persistSettings({ ...draft, readHere })}
+        />
 
         {/* Local Data */}
         <DataSection

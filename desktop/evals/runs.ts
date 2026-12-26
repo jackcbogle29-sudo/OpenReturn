@@ -4,6 +4,7 @@
  * next to the returns, so a backup of the returns has no test runs in it.
  */
 import type { ModelConfig } from "../src/core/llm";
+import { followReadHere, stopIfReadHere } from "../src/core/readHere";
 import type { DbAdapter, DesktopKernel } from "../src/kernel/types";
 import { ingestEval } from "./ingest/definition";
 import { priorYearEval } from "./prior-year/definition";
@@ -144,6 +145,15 @@ export async function startRun(options: StartOptions): Promise<EvalRun> {
   show(base);
   try {
     await ensureTables(kernel.db);
+    /*
+     * Both the tab and the CLI can start a run. A saved preference must apply even
+     * before the panel loads. Never turn off a setting the person just switched on.
+     */
+    const [saved] = await kernel.db.query(
+      "SELECT value FROM desktop_settings WHERE key = 'readHere'",
+    );
+    if (saved?.value === "true") followReadHere(true);
+    if (evalId === "prior-year") stopIfReadHere("Reading last year's return");
     const cases = await definition.load({
       scope,
       filter: options.filter,

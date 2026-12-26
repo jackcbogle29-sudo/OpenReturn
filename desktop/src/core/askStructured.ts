@@ -71,6 +71,7 @@ async function send(question: Question<z.ZodType>, headers: Record<string, strin
     body: JSON.stringify(body),
     keychainProvider: keychainProviderFor(config.provider),
   };
+  signal?.throwIfAborted();
   const response = await transport.jsonRequest(request, signal);
   if (response.status < 200 || response.status >= 300)
     throw new Error(`${name} (${response.status}): ${response.body.slice(0, 300)}`);
