@@ -2,7 +2,7 @@
 
 **Marker line:** `Queue job: 27`. **Branch:** `codex-job-27`. **Waits for:** nothing. **Take it on the Windows computer.**
 
-**Tries:** `desktop-build-on-windows` on this fork, at `4d2a16240`. It is not at the maintainer's yet.
+**Tries:** `desktop-build-on-windows` on this fork, at its **newest** commit: fetch right before you start, and name the commit in the result. It is not at the maintainer's yet. If the head is still `4d2a16240`, its test is being fixed: take job 28 first and come back.
 
 **Compares with:** the maintainer's `main` at `f93a302f3`.
 
@@ -22,10 +22,10 @@ Earlier jobs needed a local patch of `desktop/cadeBundle.ts` to run the app on W
 
 A fresh install is part of a clean checkout. A build of the Rust side may be reused if its source is the same. This job uses no local patch at all: if the branch needs one, that is the finding.
 
-**A guess to settle:** the new test may fail on Windows itself. Its case "this system" uses the path rules of Linux and Mac, also when it runs on Windows, and there the test and the plugin then seem to arrive at two different folders. Quote the result.
+Run `cadeBundle.test.ts` by itself too, and quote its result. At `4d2a16240` its case "this system" used the path rules of Linux and Mac on Windows as well, so it would have failed there. The newer commit should have cured that.
 
 If something else stops the app on Windows, such as a script that starts `npm`, name it with its message. It isn't this branch's to fix.
 
 **Enough:** the table. No installer, and no other system.
 
-**Confirmed by reading:** `main` at `f93a302f3` still compares the two kinds of paths. **Not run on Windows:** this exact branch.
+**Confirmed by reading:** `main` at `f93a302f3` still compares the two kinds of paths. **Not run on Windows:** this branch, at any commit.
