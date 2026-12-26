@@ -36,7 +36,7 @@ export function scanOf(lines: Print[], number = 1): Page {
   return { ...page, words: page.words.map((word) => ({ ...word, ocr: true })) };
 }
 
-/* The same three-page fixtures exercise the server and the window. */
+/* Three-page fixtures for the window test. */
 const TITLE = "Form 1099-INT Interest Income, tax year 2025";
 
 /* A letter page of nothing but this content, drawn by pdf.js because there is a picture on it. */

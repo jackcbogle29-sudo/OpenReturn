@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { stopIfFilesRemain } from "../../../../src/mastra/redact/attachments";
+import { followReadHere } from "../../../../src/mastra/redact/setting";
 import {
   extractAllGroups,
   extractFormGroup,
@@ -46,12 +47,12 @@ function reader(readsPdf: boolean) {
 }
 
 afterEach(() => {
-  vi.unstubAllEnvs();
+  followReadHere(false);
   vi.useRealTimers();
 });
 
-describe("a model call of the import with REDACT_IDS on", () => {
-  beforeEach(() => vi.stubEnv("REDACT_IDS", "1"));
+describe("a model call of the import with local reading on", () => {
+  beforeEach(() => followReadHere(true));
 
   it.each([
     ["a PDF", { type: "file", data: "JVBERi0=", mediaType: "application/pdf" }],
@@ -91,10 +92,10 @@ describe("a model call of the import with REDACT_IDS on", () => {
   it.each(["triage", "extraction"])(
     "checks again if the setting changes during %s rendering",
     async (step) => {
-      vi.stubEnv("REDACT_IDS", "0");
+      followReadHere(false);
       const { tools, ask, renderPages } = reader(false);
       renderPages.mockImplementationOnce(async () => {
-        vi.stubEnv("REDACT_IDS", "1");
+        followReadHere(true);
         return [{ page: 2, base64Png: "image" }];
       });
       const reading =
@@ -108,9 +109,9 @@ describe("a model call of the import with REDACT_IDS on", () => {
   );
 });
 
-describe("the import's requests with REDACT_IDS off", () => {
+describe("the import's requests with local reading off", () => {
   beforeEach(() => {
-    vi.stubEnv("REDACT_IDS", "0");
+    followReadHere(false);
     /* A saved PDF holds the time it was made. */
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-02T03:04:05Z") });
   });

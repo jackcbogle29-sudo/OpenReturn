@@ -13,7 +13,7 @@ import { Names } from "../redact/tokens";
 import { asStr, ensureAppSchema, getAppDb, nowIso, type Scope } from "./appDb";
 
 /*
- * The vault behind REDACT_IDS: each ID number the model is shown as a token, with
+ * The vault behind local reading: each ID number the model is shown as a token, with
  * its real value. Tokens are per filing and stable: the same number always gets
  * the same token ([SSN-1]), so the model can still tell two people apart, and a
  * token never resolves in another filing. tax_facts keeps the real values; the

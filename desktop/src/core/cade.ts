@@ -1,9 +1,4 @@
-/*
- * Cade in the desktop app is Cade's own code: the same tools, skills and
- * instructions as the Mastra agents (cade/src/mastra/agents/cade.ts and
- * cadeDeductions.ts), run by the desktop's loop (core/agent.ts) instead of
- * Mastra's. A tool keeps its id as its name, as Mastra names it to the model.
- */
+/* Cade’s instructions and tool registries for the desktop conversation loop. */
 import { z } from "zod";
 import { cadeInstructions } from "../../../cade/src/mastra/agents/cade.instructions";
 import { cadeDeductionsInstructions } from "../../../cade/src/mastra/agents/cadeDeductions.instructions";
@@ -29,6 +24,7 @@ import { setHostKernel } from "../cadeHost/host";
 import { createKernelLibsqlClient } from "../kernel/libsqlClient";
 import type { DesktopKernel } from "../kernel/types";
 import { keepErrors } from "./appLog";
+import { ensureShelfTables } from "./documentShelf";
 import { ensureFactDeletionLog } from "./draftStatus";
 import { FilingStore, LOCAL_USER_ID } from "./filingStore";
 import { settleInterruptedRuns } from "./interruptedRuns";
@@ -51,6 +47,7 @@ export async function connectCade(kernel: DesktopKernel): Promise<void> {
   );
   await ensureFactDeletionLog();
   await ensureTraceTables(kernel.db);
+  await ensureShelfTables(kernel.db);
   await settleInterruptedRuns();
 }
 
@@ -109,7 +106,7 @@ export function readingRegistry(): ToolAndSkillRegistry {
   return registry;
 }
 
-/* The return conversation: cade/src/mastra/agents/cade.ts. */
+/* The return conversation. */
 function returnRegistry(memory: ThreadMemoryStore, threadId: string): ToolAndSkillRegistry {
   const registry = readingRegistry();
   const coreTools: MastraLikeTool[] = [
@@ -125,13 +122,13 @@ function returnRegistry(memory: ThreadMemoryStore, threadId: string): ToolAndSki
     resolveOpenQuestion,
     listAIDecisions,
   ] as unknown as MastraLikeTool[];
-  /* Tokens in, real values to the tool, as cade.ts has it. The other tools come wrapped. */
+  /* Tokens in, real values to the tool. The other tools come wrapped. */
   for (const tool of coreTools) registry.registerTool(fromCadeTool(withIdTokens(tool), false));
   registry.registerTool(updateWorkingMemoryTool(memory, threadId));
   return registry;
 }
 
-/* The deductions conversation: cade/src/mastra/agents/cadeDeductions.ts. */
+/* The deductions conversation. */
 function deductionsRegistry(): ToolAndSkillRegistry {
   const registry = new ToolAndSkillRegistry();
   for (const tool of Object.values(deductionsTools) as unknown as MastraLikeTool[]) {

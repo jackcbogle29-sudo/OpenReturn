@@ -4,16 +4,16 @@
  */
 import { getDocumentProxy } from "unpdf";
 import { afterEach, expect, it, vi } from "vitest";
+import { start } from "../../cade/src/mastra/documents/apart";
+import { drawing, imageIn, PARTS } from "../../cade/src/mastra/documents/canvas";
 import { readPdf } from "../../cade/src/mastra/documents/pdf";
 import { openPdf, type Pdf, type PdfPage } from "../../cade/src/mastra/documents/pdfFile";
 import { lookAt } from "../../cade/src/mastra/documents/pdfLook";
 import { CHAT_LIMITS } from "../../cade/src/mastra/documents/read";
-import { start } from "../src/cadeHost/apart";
-import { drawing, imageIn, PARTS } from "../src/cadeHost/canvas";
 
 vi.mock("unpdf", () => ({ getDocumentProxy: vi.fn() }));
 vi.mock("unpdf/pdfjs", () => ({ OPS: {} }));
-vi.mock("../src/cadeHost/ocrEngine", () => ({ newEngine: vi.fn() }));
+vi.mock("../../cade/src/mastra/documents/ocrEngine", () => ({ newEngine: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

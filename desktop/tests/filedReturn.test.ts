@@ -163,11 +163,14 @@ describe("the one reader of a filed return", () => {
     });
   });
 
-  it("keeps no Social Security number of a return that is only studied", async () => {
+  it("keeps no Social Security number of a return that is only studied, in any field", async () => {
+    FORM_1040.preparerName = "see 666-01-0042 and 12-3456789";
     const document = await add("study");
     await analyzeAsFiledReturn({ kernel, shelf, model: CLAUDE, document });
     const readings = await shelf.listReadings("study");
     expect(JSON.stringify(readings)).not.toContain("666-01-0041");
+    expect(JSON.stringify(readings)).not.toContain("666-01-0042");
+    expect(JSON.stringify(readings)).toContain("see [number removed] and 12-3456789");
     const [done] = await shelf.listDocuments("study");
     expect(studyStateOf(done, readings)).toMatchObject({
       kind: "ready",
@@ -219,17 +222,43 @@ describe("the one reader of a filed return", () => {
     await expect(
       askAboutReturn({
         kernel,
-        shelf,
         model: CLAUDE,
-        document,
         reading,
         taxYear: 2024,
         messages: [],
         onText: vi.fn(),
       }),
-    ).rejects.toThrow("Analyze a Return is off");
+    ).rejects.toThrow(/Analyze a Return is off.*tax facts.*names/);
     expect(stream).not.toHaveBeenCalled();
     expect(sent).toEqual([]);
+  });
+
+  it("answers a question from the tax facts: no file, no picture, no Social Security number", async () => {
+    await analyzeAsFiledReturn({ kernel, shelf, model: CLAUDE, document: await add("study") });
+    const [reading] = await shelf.listReadings("study");
+    const asked: LlmProxyRequest[] = [];
+    kernel.llm.streamRequest = async (request, onChunk) => {
+      asked.push(request);
+      const text = "Line 11: $90,000.";
+      const event =
+        request.provider === "anthropic"
+          ? { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }
+          : { choices: [{ delta: { content: text } }] };
+      onChunk({ type: "data", chunk: `data: ${JSON.stringify(event)}\n\n` });
+    };
+    /* As an earlier version stored it: the number is taken out again before it is sent. */
+    const old = JSON.parse(JSON.stringify(reading).replace("Dana", "Dana 666-01-0042"));
+    const messages = [{ id: "q", documentId: "d", role: "user" as const, content: "The AGI?" }];
+    for (const model of [CLAUDE, LOCAL]) {
+      const args = { kernel, model, reading: old, taxYear: 2024, messages, onText: () => {} };
+      expect(await askAboutReturn(args)).toBe("Line 11: $90,000.");
+    }
+    expect(asked).toHaveLength(2);
+    for (const { body } of asked) {
+      expect(body).toContain("90000");
+      expect(body).not.toContain("666-01-0042");
+      expect(body).not.toContain("base64");
+    }
   });
 
   it("asks for a new reading of a file that an earlier version read", () => {

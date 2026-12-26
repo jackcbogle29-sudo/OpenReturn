@@ -26,14 +26,7 @@ Your returns are in the system's folder for the app's data, on a Mac `~/Library/
 
 ## How it reuses Cade and Canon
 
-`cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page and swaps four kinds of module:
-
-| On a server                                                                                     | In the desktop app                                                      | Where               |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------- |
-| Mastra's agent, tool, skill and workflow modules                                                | small stand-ins                                                         | `src/shims/mastra/` |
-| Cade's document store and MCP client to Canon                                                   | the kernel, and a direct call                                           | `src/cadeHost/`     |
-| What Cade's document reader needs Node for: a process, a canvas library, the OCR engine's files | a Web Worker, the browser's canvas, the same engine as files of the app | `src/cadeHost/`     |
-| Canon's library files (`canon/src/db/libsql.ts`)                                                | the same SQL, run by the kernel                                         | `src/canonHost/`    |
+`cadeBundle.ts` bundles `cade/src/mastra` and `canon/src` for the page. The Mastra modules use the small stand-ins in `src/shims/mastra/`. The kernel supplies Cade's files and Canon's library through `src/cadeHost/` and `src/canonHost/`. The local reader in `cade/src/mastra/documents/` runs directly in a Web Worker.
 
 So a change to a tool, a prompt, a judge or a form arrives with no work here. The screens (`src/ui/`), `src/engine/engine.worker.ts` and `src/core/filingStore.ts` are the app's own.
 
@@ -43,12 +36,12 @@ So a change to a tool, a prompt, a judge or a form arrives with no work here. Th
 | --- | --- |
 | Home | Your returns, each with its refund or amount owed |
 | Documents | Your W-2s, 1099s, last year's return and other files, read once and used in each return |
-| Analyze a Return | A filed return of anybody, read and explained; it never changes your own |
+| Analyze a Return | A filed return of anybody, read and explained; it never changes your own. The model you connected gets its pages once, to read them into tax facts. Your questions then send those facts, with no Social Security number, and never the file |
 | Ask the Tax Code | Canon's answers, with the quotes they stand on |
 | Reference Library | The IRS and FTB documents with their charts, the law, section by section, and the form graph: which form reads which, and how many lines are verified |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
 
-**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). Documents and Analyze a Return use a different reader for a filed return. It needs pictures of the pages or the PDF itself. While the setting is on, both screens refuse to send files. Prior-year evaluations also stop. You can still use facts already read from your own documents.
+**"Read documents on this computer"** in Settings is off by default. With it on, a file you give Cade in a return is read in the window, with nothing fetched, and the model gets its text with a token such as `[SSN-1]` for each private value that was found ([what is not covered](../cade/README.md#what-is-not-covered)). Documents and Analyze a Return use a different reader for a filed return. It needs pictures of the pages or the PDF itself. While the setting is on, both screens refuse to send files. Follow-up questions in Analyze a Return also stop because the stored facts can include names and addresses. Prior-year evaluations also stop. You can still use facts already read from your own documents.
 
 The page builds for Safari 16 and Chrome 115. Reading a file locally needs a newer web view (Safari 18.2 or Chromium 128 generation or later). The app checks for worker support, a 2D offscreen canvas, WebAssembly SIMD and `Promise.try` before accepting a file. This check runs on the page. A worker can still fail to start or lack a feature it needs. In that case the file stays on this computer. You can still type the figures into the chat.
 
@@ -60,11 +53,13 @@ In the sidebar, the arrow of a return shows or hides its screens, the pencil ren
 
 The **Activity** tab of a return's Ledger shows each turn of Cade: each call of the model and each tool, with its input, its output, the time, the tokens and any error. It is stored in the return's own database and deleted with the return.
 
+The command needs a data folder: the one that `npm run sandbox` prints, in `OPENRETURN_DESKTOP_DATA_DIR`. For your own returns, on your own screen, add `--mine` instead.
+
 ```bash
-npm --prefix desktop run trace                 # the last 5 turns, with no word of a conversation
+npm --prefix desktop run trace                 # the last 5 turns, with no word of a conversation or an error
 npm --prefix desktop run trace -- 1 --full     # the last turn with every input and output
 npm --prefix desktop run trace -- --calls      # the last model calls of Canon and the document readers
-npm --prefix desktop run trace -- --log        # errors that no screen showed
+npm --prefix desktop run trace -- --log        # when an error came that no screen showed; --full says which
 ```
 
 ## Test it

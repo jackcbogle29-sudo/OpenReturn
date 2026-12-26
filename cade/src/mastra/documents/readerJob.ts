@@ -4,12 +4,7 @@ import type { DocumentRead, Limits } from "./page";
 import { type Progress, readPdf } from "./pdf";
 import { pageOf, readingOf } from "./picture";
 
-/*
- * The work of one who reads files, wherever it runs: in a process beside a server
- * (readerProcess.ts), or in a Web Worker beside the desktop app's page
- * (desktop/src/cadeHost/reader.worker.ts). All that can hang or fill the memory on a hostile
- * file is done here: the parser, drawing, the decoder, the work on pixels and OCR.
- */
+/* The worker does the parsing, drawing, decoding and OCR off the window thread. */
 
 export interface Job {
   bytes: Uint8Array;

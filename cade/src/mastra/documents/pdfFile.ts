@@ -1,7 +1,7 @@
 import { drawing, PARTS } from "./canvas";
 
 /*
- * Opens a PDF with pdf.js, apart from the server (reader.ts): a broken or
+ * Opens a PDF with pdf.js, off the window thread (reader.ts): a broken or
  * hostile file can keep the parser busy for hours or make it fill the memory, and there it
  * is stopped.
  */

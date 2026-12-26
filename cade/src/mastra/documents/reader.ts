@@ -2,25 +2,20 @@ import { type Apart, start } from "./apart";
 import type { DocumentRead, Page, UnreadPage } from "./page";
 import type { Job, Said } from "./readerJob";
 
-/*
- * Reads files apart from the server's own thread (apart.ts). A broken or hostile file can keep
- * a reader busy for hours, fill the memory, or end the process it is read in, and most of that
- * is in code that a timer of the same thread can't stop. The server's own thread sends the
- * bytes and gets words.
- */
+/* Keep the page responsive even when a document cannot be read. */
 
 /*
  * How long one page may take, or opening the file. A page takes seconds, a poor photo half a
  * minute; on one that is all grain and shadow the OCR engine may not end.
  */
 const PAGE_MS = 120_000;
-/* A process answers in a second or two. One that says nothing in this long is no reader. */
+/* A worker answers in a second or two. One that says nothing in this long is no reader. */
 const START_MS = 30_000;
 /* What a file may take on top of that, for each picture that is read of one: a slow computer needs less. */
 const PICTURE_MS = 20_000;
 /* So many files are read at once, so that one long scan is not in everyone's way. */
 const AT_ONCE = 2;
-/* A process that is warm reads the next file ten times as fast. After a minute with none it goes, and its memory with it. */
+/* A worker that is warm reads the next file ten times as fast. After a minute with none it goes, and its memory with it. */
 const IDLE_MS = 60_000;
 
 let busy = 0;
@@ -48,12 +43,10 @@ function warm(): Apart | undefined {
 }
 function keep(child: Apart) {
   const timer = setTimeout(() => idle.delete(child) && child.stop(), IDLE_MS);
-  /* In a page a timer is a number, and keeps nothing from its end. */
-  timer.unref?.();
   idle.set(child, timer);
 }
 
-/* Has the process read a file, and gives what it says last: nothing when it ended before that, or was stopped. */
+/* Has the worker read a file, and gives what it says last: nothing when it ended before that, or was stopped. */
 async function ask(
   child: Apart,
   job: Job,
@@ -88,8 +81,8 @@ async function ask(
 }
 
 /*
- * The pages of a file, or why there are none. A page that the process had to be stopped on is
- * lost, and the next one is read by a new process, until the file has had its time. When `signal`
+ * The pages of a file, or why there are none. A page that the worker had to be stopped on is
+ * lost, and the next one is read by a new worker, until the file has had its time. When `signal`
  * says that nobody waits for it any more, it stops and throws.
  */
 export function readApart(
@@ -117,7 +110,7 @@ export function readApart(
         }
       });
       if (read) {
-        /* On a damaged picture the decoder may end the process a moment later, with the next file in it. */
+        /* On a damaged picture the decoder may end the worker a moment later, with the next file in it. */
         if ("refused" in read && read.refused === "damaged") child.stop();
         else keep(child);
         return "refused" in read ? read : { pages: [...pages, ...read.pages] };
@@ -125,13 +118,13 @@ export function readApart(
       signal?.throwIfAborted();
       /* It had read before, and ended just as this file was on its way. */
       if (kept && !hasBegun) continue;
-      const { why, isBroken } = child.ending();
+      const why = child.ending();
       console.error(
         hasBegun
           ? `[documents] the reader ended on page ${pages.length + 1}: ${why}`
-          : `[documents] the reader did not answer: ${why}. Does READER_NODE_PATH name a Node?`,
+          : `[documents] the reader did not answer: ${why}.`,
       );
-      if (!count) return { refused: isBroken ? "damaged" : "failed" };
+      if (!count) return { refused: "failed" };
       /* The page that it ended on, and the rest too when the file has had its time. */
       const isLate = performance.now() >= end;
       const last = isLate ? count : Math.min(count, pages.length + 1);

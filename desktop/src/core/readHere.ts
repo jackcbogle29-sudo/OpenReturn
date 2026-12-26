@@ -1,30 +1,22 @@
-/*
- * The setting "Read documents on this computer". Cade's code knows it as REDACT_IDS, which a
- * server gets from its environment: on, a model gets a file as the text read from it here, and
- * tokens such as [SSN-1] in place of private values. AGENTS.md, "ID redaction", says what
- * follows it, and what it does not cover.
- */
 import { PLACEHOLDER_RE } from "@openreturn/engine";
 import { allValues } from "../../../cade/src/mastra/db/idVault";
-import { redactIds, setDesktopRedaction } from "../../../cade/src/mastra/models";
 import { KINDS } from "../../../cade/src/mastra/redact/kinds";
+import { isReadHere } from "../../../cade/src/mastra/redact/setting";
 import { kindOf } from "../../../cade/src/mastra/redact/tokens";
 import type { PlanItem } from "./memory";
 
+export { followReadHere, isReadHere } from "../../../cade/src/mastra/redact/setting";
+
 export const READ_HERE = "Read documents on this computer";
-
-export const isReadHere = redactIds;
-
-export const followReadHere = setDesktopRedaction;
 
 /**
  * For what gives a model a file, or a file's words, outside of a return's conversation. Tokens
  * belong to a return, and without one there is nowhere to keep what they stand for.
  */
-export function stopIfReadHere(what: string): void {
+export function stopIfReadHere(what: string, reason = "it sends the model the file itself"): void {
   if (!isReadHere()) return;
   throw new Error(
-    `${what} is off while "${READ_HERE}" is on, because it sends the model the file itself. ` +
+    `${what} is off while "${READ_HERE}" is on, because ${reason}. ` +
       `Enter the figures by hand, or give Cade a supporting document in a return.`,
   );
 }

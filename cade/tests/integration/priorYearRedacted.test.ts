@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib";
 import { createCanvas } from "@napi-rs/canvas";
 import net from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { followReadHere } from "../../src/mastra/redact/setting";
 import { readFiledReturn } from "../../src/mastra/workflows/ingestPriorReturn/readFiledReturn";
 import type { ReaderTools } from "../../src/mastra/workflows/ingestPriorReturn/readerTools";
 
@@ -82,7 +83,7 @@ const entities = (more: object) => ({
 const filename = "filed.pdf";
 const connect = vi.spyOn(net.Socket.prototype, "connect");
 afterEach(() => {
-  vi.unstubAllEnvs();
+  followReadHere(false);
   expect(connect).not.toHaveBeenCalled();
 });
 
@@ -95,13 +96,13 @@ function reader(readsPdf: boolean) {
   return { tools, ask, renderPages };
 }
 
-describe("reading a filed return with REDACT_IDS on", () => {
+describe("reading a filed return with local reading on", () => {
   it.each([
     { title: "a text PDF", pages: [FORM_1040, SCHEDULE_E] },
     { title: "a scan", pages: [SCAN] },
     { title: "a mix of text and scans", pages: [COVER, FORM_1040, SCAN, SCHEDULE_E] },
   ])("refuses $title without starting work or sending pages", async ({ pages }) => {
-    vi.stubEnv("REDACT_IDS", "1");
+    followReadHere(true);
     const bytes = await (await pdfOf(pages)).save();
     for (const native of [true, false]) {
       const { tools, ask, renderPages } = reader(native);
@@ -119,7 +120,7 @@ describe("reading a filed return with REDACT_IDS on", () => {
   });
 
   it("refuses before parsing even a damaged file", async () => {
-    vi.stubEnv("REDACT_IDS", "on");
+    followReadHere(true);
     const { tools, ask, renderPages } = reader(true);
     await expect(readFiledReturn({ tools, bytes: new Uint8Array(), filename })).rejects.toThrow(
       /Read documents on this computer/,
@@ -129,7 +130,7 @@ describe("reading a filed return with REDACT_IDS on", () => {
   });
 
   it("does not start extraction if local reading is turned on after triage", async () => {
-    vi.stubEnv("REDACT_IDS", "0");
+    followReadHere(false);
     const { tools, ask, renderPages } = reader(true);
     const bytes = await (await pdfOf([FORM_1040])).save();
     ask.mockResolvedValueOnce({
@@ -142,7 +143,7 @@ describe("reading a filed return with REDACT_IDS on", () => {
       bytes,
       filename,
       onStage: ({ stage }) => {
-        if (stage === "forms") vi.stubEnv("REDACT_IDS", "true");
+        if (stage === "forms") followReadHere(true);
       },
     });
     await expect(reading).rejects.toThrow(/Read documents on this computer/);
@@ -152,11 +153,11 @@ describe("reading a filed return with REDACT_IDS on", () => {
 });
 
 /* Script the same structured answers whether extraction uses PDF slices or pictures. */
-describe("reading a filed return with REDACT_IDS off", () => {
+describe("reading a filed return with local reading off", () => {
   it.each([true, false])(
     "keeps scans, page numbers, amounts and carryovers (native PDF %s)",
     async (native) => {
-      vi.stubEnv("REDACT_IDS", native ? undefined : "0");
+      followReadHere(false);
       const bytes = await (await pdfOf([COVER, FORM_1040, SCAN, SCHEDULE_E])).save();
       const { tools, ask, renderPages } = reader(native);
       const onStage = vi.fn();

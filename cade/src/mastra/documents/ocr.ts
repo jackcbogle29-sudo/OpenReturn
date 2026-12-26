@@ -7,7 +7,7 @@ import { newEngine } from "./ocrEngine";
  * npm packages; nothing is fetched. Left to itself tesseract.js starts a thread and gets the
  * language data from a CDN, so its own client is not used: this one calls the script that
  * the thread would run, with every file in hand and no way to fetch one. A page that never
- * ends, or an engine that fills the memory, ends with the process (reader.ts).
+ * ends, or an engine that fills the memory, ends with the worker (reader.ts).
  */
 
 /* A letter as read, how sure the engine is of it, from 0 to 100, and where it stands. */
@@ -31,7 +31,7 @@ export interface Print {
 
 type Ask = (action: string, payload: object) => Promise<unknown>;
 
-/* The packages are looked for when there is a picture to read: a server without them can do everything else. */
+/* Load the engine only for a picture. */
 async function files() {
   try {
     return await newEngine();

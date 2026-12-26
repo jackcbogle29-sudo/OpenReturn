@@ -9,6 +9,7 @@ import { createOwnerFiling } from "../../src/mastra/db/filings";
 import { createTokenizer } from "../../src/mastra/db/idVault";
 import { tokenizedPages } from "../../src/mastra/documents/forModel";
 import { resolveDeep } from "../../src/mastra/redact/idResolve";
+import { followReadHere } from "../../src/mastra/redact/setting";
 import {
   mergeIntoBundle,
   type ExtractedGroupBundle,
@@ -25,9 +26,9 @@ import { planExtractionGroups } from "../../src/mastra/workflows/ingestPriorRetu
  */
 const tempDir = mkdtempSync(path.join(tmpdir(), "prior-forms-"));
 vi.stubEnv("APP_DB_PATH", path.join(tempDir, "app.db"));
-vi.stubEnv("REDACT_IDS", "1");
+followReadHere(true);
 afterAll(() => {
-  vi.unstubAllEnvs();
+  followReadHere(false);
   rmSync(tempDir, { recursive: true, force: true });
 });
 
@@ -189,7 +190,7 @@ const FORM_1040 = {
 const connect = vi.spyOn(net.Socket.prototype, "connect");
 afterEach(() => expect(connect).not.toHaveBeenCalled());
 
-describe("the forms of a whole return, REDACT_IDS on", () => {
+describe("the forms of a whole return, local reading on", () => {
   it.each([
     ["with its fields", false],
     ["printed to a new file", true],

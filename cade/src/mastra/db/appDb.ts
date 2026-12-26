@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 /*
  * There is no RLS: every domain helper takes a Scope and writes its own WHERE clauses.
- * Set APP_DB_PATH: the module-relative default resolves differently in Mastra's bundle.
+ * APP_DB_PATH names another file; the tests use a throwaway one.
  */
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url)); // …/src/mastra/db
@@ -54,7 +54,7 @@ export function getAppDb(): Client {
 }
 
 /*
- * REDACT_IDS: each ID number the model saw as a token ([SSN-1]) and its real value
+ * local reading: each ID number the model saw as a token ([SSN-1]) and its real value
  * as written (idVault.ts). Plaintext like tax_facts. One token per value in a filing.
  * `kind` is the kind in the token's text. `said` lists the kinds the number was
  * called outright ("SSN,ACCT"); empty when its kind was only assumed.

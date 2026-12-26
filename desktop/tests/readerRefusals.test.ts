@@ -119,7 +119,7 @@ it("keeps the saved switch and the file gate together in the production page", a
       rollupOptions: {
         input: "src/core/readHere.ts",
         preserveEntrySignatures: "strict",
-        external: /@openreturn\/engine|\/idVault$|\/redact\//,
+        external: /@openreturn\/engine|\/idVault$|\/redact\/(kinds|tokens)$/,
         output: { format: "cjs" },
       },
     },
@@ -290,4 +290,25 @@ it("checks Ask against the same vault values even when the matcher misses a numb
   } finally {
     missed.mockRestore();
   }
+});
+
+it("covers a free-form library query before the embedding model, only while local reading is on", async () => {
+  const own = await store.createFiling(2025, "Personal");
+  await tokenFor({ userId: own.ownerId, filingId: own.id }, "ACCT", "4455667788");
+  const sent: string[] = [];
+  kernel.llm.jsonRequest = async (request) => {
+    sent.push(request.body);
+    return { status: 200, body: JSON.stringify({ embeddings: [[1]] }) };
+  };
+  connectCanon(kernel, null);
+  const { embedQuery, resolveEmbeddings } = await import("../../canon/src/refdocs/embeddings");
+  const query = "Basis of 4455667788 for SSN 666-40-1327";
+  await embedQuery(resolveEmbeddings(), query);
+  followReadHere(false);
+  await embedQuery(resolveEmbeddings(), query);
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).not.toMatch(/4455667788|666-40-1327/);
+  expect(sent[0]).toContain("[ACCT-1]");
+  expect(sent[0]).toContain("[SSN-1]");
+  expect(sent[1]).toContain(query);
 });

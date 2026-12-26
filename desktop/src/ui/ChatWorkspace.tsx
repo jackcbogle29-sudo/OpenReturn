@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { requireDocumentReader } from "../cadeHost/apart";
+import { requireDocumentReader } from "../../../cade/src/mastra/documents/apart";
+import { workSignal } from "../../../cade/src/mastra/returnWork";
 import { runAgentTurn } from "../core/agent";
 import { cadeAgent } from "../core/cade";
 import { saveDocumentAs } from "../core/documentExport";
@@ -215,6 +216,7 @@ export function ChatWorkspace(props: {
       setRawPlan(wm.plan);
       await onStateMutated();
     } catch (err) {
+      if (workSignal(filing.id).aborted) return;
       const msg = modelErrorText(err);
       setMessages((prev) => [
         ...prev,

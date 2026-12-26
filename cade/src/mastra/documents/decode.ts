@@ -9,7 +9,7 @@ const MOST = 220_000_000;
 /* A canvas like a sheet of paper. */
 export async function paper(width: number, height: number): Promise<Canvas> {
   const canvas = await canvasOf(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)));
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d")!;
   context.fillStyle = "white";
   context.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;
@@ -22,7 +22,7 @@ export async function paper(width: number, height: number): Promise<Canvas> {
 export async function grayOf(from: Image | Canvas, across: number, down: number): Promise<Gray> {
   const canvas = await paper(across, down);
   const { width, height } = canvas;
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d")!;
   context.imageSmoothingQuality = "high";
   context.drawImage(from, 0, 0, width, height);
   const { data } = context.getImageData(0, 0, width, height);

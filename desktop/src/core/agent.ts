@@ -8,7 +8,8 @@
  * - Easy for any user + coding LLM to inspect, customize, or extend.
  */
 
-import { requireDocumentReader } from "../cadeHost/apart";
+import { requireDocumentReader } from "../../../cade/src/mastra/documents/apart";
+import { workSignal } from "../../../cade/src/mastra/returnWork";
 import type { DesktopKernel } from "../kernel/types";
 import { fileLoader, rememberFile, withFiles } from "./conversationFiles";
 import { streamModelTurn, type LlmMessage, type LlmToolCall, type ModelConfig } from "./llm";
@@ -38,7 +39,6 @@ export interface RunAgentTurnArgs {
   attachment?: { documentId: string; filename: string };
   maxSteps?: number;
   onEvent?: (event: AgentEvent) => void;
-  signal?: AbortSignal;
 }
 
 function makeId(prefix: string): string {
@@ -97,6 +97,7 @@ async function runSteps(
   const { kernel, memory, registry, model, systemPrompt, threadId, conversation, ctx, userText } =
     args;
   const maxSteps = args.maxSteps ?? 12;
+  const signal = workSignal(ctx.filingId);
 
   await memory.ensureTables();
   await memory.ensureThread(threadId, ctx.filingId, conversation);
@@ -128,6 +129,7 @@ async function runSteps(
   let finished = false;
 
   while (step < maxSteps) {
+    signal.throwIfAborted();
     step += 1;
     const rawHistory = await memory.listMessages(threadId);
     const history = await withFiles(kernel.db, storedToLlmMessages(rawHistory), loadFile);
@@ -162,9 +164,10 @@ async function runSteps(
             args.onEvent?.({ type: "text-delta", delta: event.delta });
           }
         },
-        signal: args.signal,
+        signal,
       }),
     );
+    signal.throwIfAborted();
 
     await memory.appendMessage({
       id: makeId("msg-a"),
@@ -185,10 +188,12 @@ async function runSteps(
     }
 
     for (const toolCall of turn.toolCalls) {
+      signal.throwIfAborted();
       args.onEvent?.({ type: "tool-start", toolCall });
       const tool = metaTools.get(toolCall.name) ?? registry.getTool(toolCall.name);
 
       const result = await trace.toolCall(toolCall.name, toolCall.arguments, async () => {
+        if (toolCall.problem) return { error: toolCall.problem };
         if (!tool)
           return { error: `Unknown tool "${toolCall.name}". Call load_tool first if lazy.` };
         const parsed = tool.inputSchema.safeParse(toolCall.arguments);

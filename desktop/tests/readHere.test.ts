@@ -280,7 +280,7 @@ it("keeps a file from an earlier turn out of a manual reply on an older web view
   expect(requests[1]).not.toMatch(FILE);
 });
 
-/* The toolRegistries test of Cade's own agents, for the registries that this app makes. */
+/* Check the registries that each conversation actually uses. */
 it("gives no tool a token that was never issued", async () => {
   const ctx = { userId: filing.ownerId, filingId: filing.id, taxYear: 2025 };
   const memory = new ThreadMemoryStore(kernel.db);
@@ -352,4 +352,146 @@ it("sends nothing of a file that belongs to no return", async () => {
   await expect(ask()).rejects.toThrow("is off");
   await expect(ask(filing.ownerId)).rejects.toThrow("nothing was sent");
   expect(requests).toEqual([]);
+});
+
+it.each(["anthropic", "openai", "custom", "ollama"] as const)(
+  "keeps replayed files, plans, calls, errors and results local on %s",
+  async (provider) => {
+    const input = { ssn: SSN, wages: 148500 };
+    const messages = [
+      {
+        role: "user" as const,
+        content: "Please check this.",
+        attachment: {
+          filename: "form.pdf",
+          mimeType: "application/pdf",
+          base64Pages: [],
+          isPdfNative: false,
+          unread: new TextEncoder().encode("%PDF-1.7 synthetic " + provider),
+        },
+      },
+      {
+        role: "assistant" as const,
+        content: "",
+        toolCalls: [{ id: "one", name: "record", arguments: input }],
+      },
+      {
+        role: "tool" as const,
+        toolCallId: "one",
+        content: JSON.stringify({
+          ssn: SSN,
+          copy: { type: "image", data: "duplicate-file" },
+          amount: 148500,
+        }),
+      },
+      {
+        role: "assistant" as const,
+        content: "Try again.",
+        toolCalls: [{ id: "two", name: "record", arguments: input }],
+      },
+      { role: "tool" as const, toolCallId: "two", content: "Invalid SSN " + SSN },
+      {
+        role: "user" as const,
+        content: "Continue. data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAE=",
+      },
+    ];
+    kernel.llm.streamRequest = async ({ body }) => {
+      requests.push(body);
+    };
+    await streamModelTurn({
+      transport: kernel.llm,
+      config: { ...model, provider },
+      userId: filing.ownerId,
+      system: ["A fixed instruction", "Working memory: SSN " + SSN],
+      messages,
+      tools: [],
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).not.toContain(SSN);
+    expect(requests[0]).not.toMatch(/duplicate-file|iVBORw|image_url|"document"|JVBER/);
+    expect(requests[0]).toContain("Working memory: SSN [SSN-1]");
+    expect(requests[0]).toContain("Invalid SSN [SSN-1]");
+    expect(requests[0]).toContain("148,500.00");
+    expect(requests[0]).toContain("148500");
+    expect(input.ssn).toBe(SSN);
+  },
+);
+
+it("covers a deductions turn and keeps the vault with its own return", async () => {
+  const ctx = { userId: filing.ownerId, filingId: filing.id, taxYear: 2025 };
+  const memory = new ThreadMemoryStore(kernel.db);
+  const threadId = filing.id + "::deductions";
+  const { instructions, registry } = cadeAgent("deductions", memory, threadId);
+  await runAgentTurn({
+    kernel,
+    memory,
+    threadId,
+    registry,
+    model,
+    ctx,
+    conversation: "deductions",
+    systemPrompt: instructions,
+    userText: "My SSN is " + SSN + ".",
+  });
+  expect(requests[0]).not.toContain(SSN);
+  expect(requests[0]).toContain("[SSN-1]");
+  expect((await valueShower(ctx))("[SSN-1]")).toBe("…3826");
+  const other = await store.createFiling(2025, "Second");
+  const show = await valueShower({ userId: other.ownerId, filingId: other.id });
+  expect(show("[SSN-1]")).toBe("[SSN-1]");
+  await store.deleteFiling(filing.id);
+  expect((await valueShower(ctx))("[SSN-1]")).toBe("[SSN-1]");
+  expect(await store.listFilings()).toMatchObject([{ id: other.id }]);
+});
+
+it("never repeats the native PDF from an earlier setting or alters the stored file", async () => {
+  const bytes = new TextEncoder().encode("%PDF-1.7 stored synthetic");
+  const saved = await store.saveUserDocument({
+    filingId: filing.id,
+    category: "uploads",
+    filename: "w2.pdf",
+    mimeType: "application/pdf",
+    bytes,
+  });
+  const memory = new ThreadMemoryStore(kernel.db);
+  const threadId = filing.id + "::return";
+  const ctx = { userId: filing.ownerId, filingId: filing.id, taxYear: 2025 };
+  const run = async (first: boolean) => {
+    const { instructions, registry } = cadeAgent("return", memory, threadId);
+    await runAgentTurn({
+      kernel,
+      memory,
+      threadId,
+      registry,
+      ctx,
+      conversation: "return",
+      model: { provider: "anthropic", model: "scripted" },
+      systemPrompt: instructions,
+      userText: first ? "SSN " + SSN : "Check again.",
+      attachment: first ? { documentId: saved.id, filename: saved.filename } : undefined,
+    });
+  };
+  kernel.llm.streamRequest = async ({ body }, send) => {
+    requests.push(body);
+    const event = {
+      type: "content_block_delta",
+      index: 0,
+      delta: { type: "text_delta", text: "Done." },
+    };
+    send({ type: "data", chunk: "data: " + JSON.stringify(event) + "\n\n" });
+  };
+  followReadHere(false);
+  await run(true);
+  followReadHere(true);
+  await run(false);
+  expect(requests[0]).toContain(btoa(new TextDecoder().decode(bytes)));
+  expect(requests[0]).toContain(SSN);
+  expect(requests[1]).not.toContain(SSN);
+  expect(requests[1]).not.toMatch(/JVBER|"document"|"image"/);
+  expect(requests[1]).toContain("[SSN-1]");
+  expect(requests[1]).toContain("148,500.00");
+  const [row] = await kernel.db.query("SELECT storage_path FROM user_documents WHERE id = ?", [
+    saved.id,
+  ]);
+  expect(await kernel.blobs.readBlob(String(row.storage_path))).toEqual(bytes);
 });

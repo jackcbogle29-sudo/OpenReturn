@@ -7,7 +7,7 @@
 import { ingestingDocuments } from "../../../cade/src/mastra/agents/cade.instructions";
 import { runAgentTurn } from "../../src/core/agent";
 import { readingRegistry } from "../../src/core/cade";
-import { FilingStore } from "../../src/core/filingStore";
+import { FilingStore, type FilingRecord } from "../../src/core/filingStore";
 import type { ModelConfig } from "../../src/core/llm";
 import { ThreadMemoryStore } from "../../src/core/memory";
 import { listTurns } from "../../src/core/trace";
@@ -29,57 +29,64 @@ export async function readDocument(args: {
   filename: string;
   bytes: Uint8Array;
 }): Promise<Reading> {
-  const { kernel } = args;
-  const store = new FilingStore(kernel);
-  const memory = new ThreadMemoryStore(kernel.db);
+  const store = new FilingStore(args.kernel);
   const filing = await store.createFiling(2025, "Eval", "eval");
   try {
-    const document = await store.saveUserDocument({
-      filingId: filing.id,
-      category: "uploads",
-      filename: args.filename,
-      mimeType: "application/pdf",
-      bytes: args.bytes,
-    });
-    const started = Date.now();
-    let error: string | undefined;
-    let replyText = "";
-    try {
-      const turn = await runAgentTurn({
-        kernel,
-        memory,
-        registry: readingRegistry(),
-        model: args.model,
-        systemPrompt: INSTRUCTIONS,
-        threadId: `${filing.id}::return`,
-        conversation: "return",
-        ctx: { userId: filing.ownerId, filingId: filing.id, taxYear: filing.taxYear },
-        userText: "Here is one of my tax documents.",
-        attachment: { documentId: document.id, filename: document.filename },
-        maxSteps: MAX_STEPS,
-      });
-      replyText = turn.finalText;
-    } catch (err) {
-      error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
-    }
-    const latencyMs = Date.now() - started;
-    const [turn] = await listTurns(kernel.db, filing.id);
-    const steps = turn?.steps ?? [];
-    const tokens = (side: "input" | "output") =>
-      steps.reduce((sum, step) => sum + (step.tokens?.[side] ?? 0), 0);
-    const facts = await store.listFacts(filing.id);
-    return {
-      facts,
-      toolCalls: steps
-        .filter((step) => step.kind === "tool" && step.name.startsWith("ingest"))
-        .map((step) => step.name),
-      latencyMs,
-      inputTokens: tokens("input"),
-      outputTokens: tokens("output"),
-      replyText,
-      error,
-    };
+    return await readInto(filing, args, store);
   } finally {
     await store.deleteFiling(filing.id);
   }
+}
+
+async function readInto(
+  filing: FilingRecord,
+  { kernel, model, filename, bytes }: Parameters<typeof readDocument>[0],
+  store: FilingStore,
+): Promise<Reading> {
+  const memory = new ThreadMemoryStore(kernel.db);
+  const document = await store.saveUserDocument({
+    filingId: filing.id,
+    category: "uploads",
+    filename,
+    mimeType: "application/pdf",
+    bytes,
+  });
+  const started = Date.now();
+  let error: string | undefined;
+  let replyText = "";
+  try {
+    const turn = await runAgentTurn({
+      kernel,
+      memory,
+      registry: readingRegistry(),
+      model,
+      systemPrompt: INSTRUCTIONS,
+      threadId: `${filing.id}::return`,
+      conversation: "return",
+      ctx: { userId: filing.ownerId, filingId: filing.id, taxYear: filing.taxYear },
+      userText: "Here is one of my tax documents.",
+      attachment: { documentId: document.id, filename: document.filename },
+      maxSteps: MAX_STEPS,
+    });
+    replyText = turn.finalText;
+  } catch (err) {
+    error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+  }
+  const latencyMs = Date.now() - started;
+  const [turn] = await listTurns(kernel.db, filing.id);
+  const steps = turn?.steps ?? [];
+  const tokens = (side: "input" | "output") =>
+    steps.reduce((sum, step) => sum + (step.tokens?.[side] ?? 0), 0);
+  const facts = await store.listFacts(filing.id);
+  return {
+    facts,
+    toolCalls: steps
+      .filter((step) => step.kind === "tool" && step.name.startsWith("ingest"))
+      .map((step) => step.name),
+    latencyMs,
+    inputTokens: tokens("input"),
+    outputTokens: tokens("output"),
+    replyText,
+    error,
+  };
 }

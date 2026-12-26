@@ -65,8 +65,7 @@ export default defineConfig({
   },
   worker: {
     format: "es",
-    /* The document reader's worker runs Cade's code too. */
-    plugins: () => [cadeBundlePlugin()],
+    plugins: () => [],
     rollupOptions: {
       output: {
         inlineDynamicImports: true,
@@ -76,7 +75,7 @@ export default defineConfig({
   build: {
     /*
      * Syntax for the whole app. Newer APIs such as Promise.try are needed only for reading
-     * documents here. Check them on attachment (cadeHost/apart.ts), so typing still works.
+     * documents here. Check them on attachment (documents/apart.ts), so typing still works.
      */
     target: ["es2022", "safari16", "chrome115"],
     outDir: "dist",
