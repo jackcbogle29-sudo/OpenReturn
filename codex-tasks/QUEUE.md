@@ -1,9 +1,9 @@
 # Queue for Codex
 
-**Open now: jobs 25, 21, 22, 24 and 26.**
+**Open now, in this order: jobs 25, 27, 28, 29, 21, 22 and 24. Job 26 is taken.**
 
-- **25, 21, 22 and 24** try pull requests in the desktop app. Take 25 first: it is short. The app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md). The maintainer's `main` has moved on, but these jobs still compare with `d8d60ed3`, so that all of them compare with the same code.
-- **26** is code: it brings the document reader onto the maintainer's new `main`. It comes after the other four. An agent that can't take those, on the Linux machine for example, takes it now.
+- **All but 26** try a change in the desktop app. The app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md). The maintainer's `main` has moved on. Jobs 21, 22, 24 and 25 still compare with `d8d60ed3`, and 27 to 29 with `f93a302f3`: each job says so.
+- **26** is code: it brings the document reader onto the maintainer's new `main`. Finish it.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -50,6 +50,9 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
 | 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | `Queue job: 25` |
+| 27 Does the app build and open on Windows without a patch? | [jobs/27-try-windows-build.md](jobs/27-try-windows-build.md) | nothing | `Queue job: 27` |
+| 28 Try an answer typed in the ledger under the prefilled category | [jobs/28-try-ledger-category.md](jobs/28-try-ledger-category.md) | nothing | `Queue job: 28` |
+| 29 Try #1198 in its new version: deleting a return | [jobs/29-try-delete-a-return.md](jobs/29-try-delete-a-return.md) | nothing | `Queue job: 29` |
 | Closed: 17 Try #1224 in the desktop app: health insurance through an S corporation | [jobs/17-try-1224-health-plan.md](jobs/17-try-1224-health-plan.md) | nothing | Closed. Pull request #23 is reviewed: works in the app |
 | Closed: 18 Try #1219 in the desktop app: community income | [jobs/18-try-1219-community-income.md](jobs/18-try-1219-community-income.md) | nothing: 17 is done | Closed. Pull request #24 is reviewed: works in the app |
 | Closed: 19 Try #1220 in the desktop app: student credit | [jobs/19-try-1220-student-credit.md](jobs/19-try-1220-student-credit.md) | nothing: 17 is done | Closed. Pull request #25 is reviewed: works in the app |
@@ -76,7 +79,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 26, only 25, 21, 22, 24 and 26 are open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 29, only 25, 27, 28, 29, 21, 22, 24 and 26 are open.
 
 ## When something is open or done
 
