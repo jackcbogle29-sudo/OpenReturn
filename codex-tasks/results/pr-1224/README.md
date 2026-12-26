@@ -1,8 +1,12 @@
 # S corporation health plan in the desktop app
 
-**could not be tried** — both checkouts stopped before the window opened. The tax change remains unverified in the app.
+**could not be tried** on the first host. Windows verification is in progress. No window readings yet.
 
-## Setup
+## Windows follow-up
+
+On December 26, 2026 I confirmed the same two revisions in fresh, detached checkouts on a Windows x64 desktop. Both have the same Rust app sources (`desktop/src-tauri` tree `b6552141929b5f35efafad2ab6ee7a1b66ebe5ed`) and Vite resolver (`desktop/cadeBundle.ts` blob `0d79b292213df8ee2eac29540e02fcab5a4da042`). Rust and Cargo 1.101.0, Visual Studio 2022 C++ tools, Windows SDK 10.0.26100.0 and Node.js 24.12.0 are available. The desktop was closed and ports 1420 and 4445 were free. I started an offline Cargo build and pristine frontend checks in isolated temporary directories.
+
+## Earlier Linux attempt
 
 - December 26, 2026, on a cloud Linux computer running Debian 13 (x86_64), Node.js 24.24.0 and npm 11.21.3.
 - Before · `main` at `d8d60ed365797d32fc52abb577d435bee2514000`
@@ -42,7 +46,7 @@ The expected values come from the job instructions. “Blank” describes the ex
 | 24 · Total tax | Blank | $9,666 | Unobserved | Unobserved |
 | 35a · Refund | Blank | $134 | Unobserved | Unobserved |
 
-## What would unblock the check
+## Linux limitations
 
 Use a desktop with the project’s Rust and Tauri prerequisites, or have its operator prepare this computer. Here, `pkg-config` could not find the GTK 3 or WebKitGTK 4.1 development packages. There was no active display and no Xvfb. The Linux setup in `.github/workflows/gates.yml` lists the native build dependencies and virtual display used by the project.
 
