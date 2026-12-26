@@ -1,9 +1,10 @@
 # Queue for Codex
 
-**Open now, in this order: jobs 28, 29, 21, 22, 24 and 30.**
+**Open now: job 31. Take it next.**
 
-- **All but 30** try a change in the desktop app. The app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md). The maintainer's `main` has moved on. Jobs 21, 22 and 24 still compare with `d8d60ed3`, and 28 and 29 with `f93a302f3`: each job says so.
-- **30** is code: it brings the maintainer's newest `main` into the document reader of job 26. It comes after the others. An agent that can't take those, on the Linux machine for example, takes it now.
+- **31** is research and one document: what is different for a Texan. No code. Take it on the Windows computer: a cloud machine may not reach the IRS and Texas sites. It doesn't need the app's window, so it can run while a try in the app is open.
+- **30** is taken, and its merge is pushed. What is left is the description of #29: the new commit, the new counts, what did not run, and the marker line. Whoever holds it finishes it.
+- **28, 29, 21, 22 and 24** are handed in and wait for their review. Nobody takes them.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -49,6 +50,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
+| 31 What is different for a Texan (findings only) | [jobs/31-texas-findings.md](jobs/31-texas-findings.md) | nothing | `Queue job: 31` |
 | Closed: 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | Closed. Pull request #30 is reviewed: works in the app |
 | Closed: 27 Does the app build and open on Windows without a patch? | [jobs/27-try-windows-build.md](jobs/27-try-windows-build.md) | nothing | Closed. Pull request #31 is reviewed: works in the app |
 | 28 Try an answer typed in the ledger under the prefilled category | [jobs/28-try-ledger-category.md](jobs/28-try-ledger-category.md) | nothing | `Queue job: 28` |
@@ -80,7 +82,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 30, only 28, 29, 21, 22, 24 and 30 are open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 31, only 31 is open, and 30 is under way.
 
 ## When something is open or done
 
