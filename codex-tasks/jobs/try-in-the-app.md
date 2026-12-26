@@ -8,7 +8,7 @@ Someone who reads the result knows, without running anything, whether a person w
 
 1. **The real window.** The desktop app itself runs from the pull request's branch, at the commit that the job names. If the branch has moved, use the newer commit and say so. A test run, a page in an ordinary browser or rendered HTML does not count. The app's real window on a virtual display does count: say that it was one.
 2. **A made-up return that reaches the change.** The job names one that the tests use already. No real person's documents or returns, and never the app's normal data folder: use a new, empty one (`desktop/README.md` and `desktop/scripts/sandbox.ts` show how).
-3. **Before and after.** The same return in the app from the maintainer's `main`, `d8d60ed3`, and from the branch. One build of `main` can serve several jobs.
+3. **Before and after.** The same return in the app from the maintainer's `main` at `d8d60ed3`, which has moved on since, and from the branch. One build of `main` can serve several jobs.
 4. **What the window showed,** in plain words, screen by screen: the summary, what is still needed, and the form lines the job names. Give the amounts as shown. Then what differs from the job's table, if anything.
 5. **Pictures** of the main moments, before and after, where the computer allows it. Look at each one before you push it: made-up data only, and no other window, account name or key in sight.
 6. **What could not be tried,** and why.
@@ -23,7 +23,7 @@ How is yours to choose. The app's window tests (`desktop/e2e`) put facts and dec
 
 ## Where the app runs
 
-**Take jobs 18 to 24 on the Windows computer.** Job 17 got the real window open there, on both sides, with nothing left to install. [Its result](https://github.com/jackcbogle29-sudo/openreturn/blob/68a1e20f8/codex-tasks/results/pr-1224/README.md) says how, and is the model for the others. The Linux cloud machine can't run the app: it has no Rust. Don't install it there. An agent on that machine leaves these jobs alone.
+**Take these jobs on the Windows computer.** Job 17 got the real window open there, on both sides, with nothing left to install. [Its result](https://github.com/jackcbogle29-sudo/openreturn/blob/68a1e20f8/codex-tasks/results/pr-1224/README.md) says how, and is the model for the others. The Linux cloud machine can't run the app: it has no Rust. Don't install it there. An agent on that machine leaves these jobs alone.
 
 The Rust side is the same on `main` and on all eight branches, so one build of it serves every job. The build of `main` from job 17 can serve again too.
 

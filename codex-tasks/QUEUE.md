@@ -1,6 +1,8 @@
 # Queue for Codex
 
-**Open now: jobs 18 to 24.** They try seven pull requests in the desktop app. Job 17 is done: the app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Up to three may be taken, but only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md).
+**Open now: jobs 21, 22 and 24.** They try three pull requests in the desktop app. The app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md). The maintainer's `main` has moved on, but these jobs still compare with `d8d60ed3`, so that all of them compare with the same code.
+
+If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
 This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openreturn`. It holds no code. Fetch it again before each job: jobs and review notes are added and reordered here.
 
@@ -45,12 +47,12 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
 | Closed: 17 Try #1224 in the desktop app: health insurance through an S corporation | [jobs/17-try-1224-health-plan.md](jobs/17-try-1224-health-plan.md) | nothing | Closed. Pull request #23 is reviewed: works in the app |
-| 18 Try #1219 in the desktop app: community income | [jobs/18-try-1219-community-income.md](jobs/18-try-1219-community-income.md) | nothing: 17 is done | `Queue job: 18` |
-| 19 Try #1220 in the desktop app: student credit | [jobs/19-try-1220-student-credit.md](jobs/19-try-1220-student-credit.md) | nothing: 17 is done | `Queue job: 19` |
-| 20 Try #1221 in the desktop app: California tax on other states' bond interest | [jobs/20-try-1221-california-bond-interest.md](jobs/20-try-1221-california-bond-interest.md) | nothing: 17 is done | `Queue job: 20` |
+| Closed: 18 Try #1219 in the desktop app: community income | [jobs/18-try-1219-community-income.md](jobs/18-try-1219-community-income.md) | nothing: 17 is done | Closed. Pull request #24 is reviewed: works in the app |
+| Closed: 19 Try #1220 in the desktop app: student credit | [jobs/19-try-1220-student-credit.md](jobs/19-try-1220-student-credit.md) | nothing: 17 is done | Closed. Pull request #25 is reviewed: works in the app |
+| Closed: 20 Try #1221 in the desktop app: California tax on other states' bond interest | [jobs/20-try-1221-california-bond-interest.md](jobs/20-try-1221-california-bond-interest.md) | nothing: 17 is done | Closed. Pull request #26 found something in the app, and a reviewer has it now. Leave it as it is |
 | 21 Try #1222 in the desktop app: an old business loss | [jobs/21-try-1222-old-business-loss.md](jobs/21-try-1222-old-business-loss.md) | nothing: 17 is done | `Queue job: 21` |
 | 22 Try #1223 in the desktop app: care costs | [jobs/22-try-1223-care-costs.md](jobs/22-try-1223-care-costs.md) | nothing: 17 is done | `Queue job: 22` |
-| 23 Try #1226 in the desktop app: whole dollars on Schedule A | [jobs/23-try-1226-whole-dollars.md](jobs/23-try-1226-whole-dollars.md) | nothing: 17 is done | `Queue job: 23` |
+| Closed: 23 Try #1226 in the desktop app: whole dollars on Schedule A | [jobs/23-try-1226-whole-dollars.md](jobs/23-try-1226-whole-dollars.md) | nothing: 17 is done | Closed. Not needed: the maintainer merged #1226 |
 | 24 Try #1225 in the desktop app: the renter's credit | [jobs/24-try-1225-renters-credit.md](jobs/24-try-1225-renters-credit.md) | nothing: 17 is done | `Queue job: 24` |
 | Closed: 15 Two forms from one company, cut for the maintainer | [jobs/15-two-forms-one-company.md](jobs/15-two-forms-one-company.md) | nothing | Closed. Pull request #19 is reviewed and fit |
 | Closed: 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | Closed. Pull request #9 is reviewed and fit |
@@ -69,7 +71,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 18 to 24 waited for job 17's line `The app ran: yes`. It is there, so all seven are open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 24, only 21, 22 and 24 are open.
 
 ## When something is open or done
 
