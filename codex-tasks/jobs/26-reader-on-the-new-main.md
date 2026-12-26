@@ -35,7 +35,7 @@ Start `codex-job-26` from `reader-in-desktop-app`, and merge the maintainer's `m
 
 ## Known
 
-**Confirmed, by a trial merge of `b5346de5` with `c291e3e9`:** 24 files conflict. He deleted ten of them: `cade/.env.example`, and under `cade/src/mastra` `agents/cade.ts`, `agents/cadeDeductions.ts`, `db/resetUserData.ts`, `index.ts`, `models.ts`, and four in `server/`. The other conflicts are in files that both sides changed. A clean merge proves little here: new files of ours that import deleted ones don't show up as conflicts. About a dozen test files do, and five source files import `models`.
+**Confirmed, by a trial merge of `b5346de5` with `c291e3e9`:** 25 files conflict. He deleted ten of them: `cade/.env.example`, and under `cade/src/mastra` `agents/cade.ts`, `agents/cadeDeductions.ts`, `db/resetUserData.ts`, `index.ts`, `models.ts`, and four in `server/`. The other conflicts are in files that both sides changed. A clean merge proves little here: new files of ours that import deleted ones don't show up as conflicts. About a dozen test files do, and five source files import `models`.
 
 **Against `d8d60ed3`, before this job:** 162 files and 18,742 added lines without tests, fixtures and the lock file.
 
