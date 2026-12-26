@@ -1,6 +1,6 @@
 # Job 23: try #1226 in the desktop app, whole dollars on Schedule A
 
-**Marker line:** `Queue job: 23`. **Branch:** `codex-job-23`. **Waits for:** job 17, and only after its pull request says `The app ran: yes`.
+**Marker line:** `Queue job: 23`. **Branch:** `codex-job-23`. **Waits for:** nothing. Job 17 ran the app on the Windows computer: take this one there.
 
 **Tries:** the maintainer's pull request #1226. The same branch is on this fork: `schedule-a-whole-dollars-per-line` at `f5c7606aa`.
 

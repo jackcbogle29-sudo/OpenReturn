@@ -1,6 +1,6 @@
 # Job 22: try #1223 in the desktop app, child care costs when the employer paid a part
 
-**Marker line:** `Queue job: 22`. **Branch:** `codex-job-22`. **Waits for:** job 17, and only after its pull request says `The app ran: yes`.
+**Marker line:** `Queue job: 22`. **Branch:** `codex-job-22`. **Waits for:** nothing. Job 17 ran the app on the Windows computer: take this one there.
 
 **Tries:** the maintainer's pull request #1223. The same branch is on this fork: `care-costs-and-employer-benefits` at `dd3dbe4fd`.
 

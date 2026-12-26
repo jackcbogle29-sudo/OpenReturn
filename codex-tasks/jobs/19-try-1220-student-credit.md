@@ -1,6 +1,6 @@
 # Job 19: try #1220 in the desktop app, a student whom the return leaves out
 
-**Marker line:** `Queue job: 19`. **Branch:** `codex-job-19`. **Waits for:** job 17, and only after its pull request says `The app ran: yes`.
+**Marker line:** `Queue job: 19`. **Branch:** `codex-job-19`. **Waits for:** nothing. Job 17 ran the app on the Windows computer: take this one there.
 
 **Tries:** the maintainer's pull request #1220. The same branch is on this fork: `education-credit-for-students-on-the-return` at `a3691c14b`.
 

@@ -1,6 +1,6 @@
 # Job 21: try #1222 in the desktop app, a loss carried from an old business
 
-**Marker line:** `Queue job: 21`. **Branch:** `codex-job-21`. **Waits for:** job 17, and only after its pull request says `The app ran: yes`.
+**Marker line:** `Queue job: 21`. **Branch:** `codex-job-21`. **Waits for:** nothing. Job 17 ran the app on the Windows computer: take this one there.
 
 **Tries:** the maintainer's pull request #1222. The same branch is on this fork: `old-business-loss-limit` at `ab8511bc0`.
 

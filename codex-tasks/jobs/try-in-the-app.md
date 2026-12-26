@@ -21,6 +21,12 @@ How is yours to choose. The app's window tests (`desktop/e2e`) put facts and dec
 
 **No model is needed,** except where a job says so. Use no model key that you find on the computer, and buy nothing. A model that runs on the computer already is fine, and so is a small scripted stand-in. If you use one, say so, because a stand-in shows only that the path works, not what a real model would say.
 
+## Where the app runs
+
+**Take jobs 18 to 24 on the Windows computer.** Job 17 got the real window open there, on both sides, with nothing left to install. [Its result](https://github.com/jackcbogle29-sudo/openreturn/blob/68a1e20f8/codex-tasks/results/pr-1224/README.md) says how, and is the model for the others. The Linux cloud machine can't run the app: it has no Rust. Don't install it there. An agent on that machine leaves these jobs alone.
+
+The Rust side is the same on `main` and on all eight branches, so one build of it serves every job. The build of `main` from job 17 can serve again too.
+
 ## One app at a time on one computer
 
 The app's debug build loads its page from a dev server on a fixed port, and `desktop/scripts/sandbox.ts` uses a server that answers there already. So a second worktree on the same computer can show the **other branch's** code without a word. Before you write down what a window shows, make sure that its page comes from your worktree at your commit, and say in the result how you know. If two jobs share a computer, only one has its app open at a time: the other gets its facts ready, or waits. Close only what you started yourself.

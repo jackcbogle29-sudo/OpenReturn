@@ -1,6 +1,6 @@
 # Job 18: try #1219 in the desktop app, married couples who file apart in a community property state
 
-**Marker line:** `Queue job: 18`. **Branch:** `codex-job-18`. **Waits for:** job 17, and only after its pull request says `The app ran: yes`.
+**Marker line:** `Queue job: 18`. **Branch:** `codex-job-18`. **Waits for:** nothing. Job 17 ran the app on the Windows computer: take this one there.
 
 **Tries:** the maintainer's pull request #1219. The same branch is on this fork: `community-income-of-separate-filers` at `e1968b034`.
 

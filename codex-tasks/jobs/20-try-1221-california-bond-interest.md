@@ -1,6 +1,6 @@
 # Job 20: try #1221 in the desktop app, California tax on other states' bond interest
 
-**Marker line:** `Queue job: 20`. **Branch:** `codex-job-20`. **Waits for:** job 17, and only after its pull request says `The app ran: yes`.
+**Marker line:** `Queue job: 20`. **Branch:** `codex-job-20`. **Waits for:** nothing. Job 17 ran the app on the Windows computer: take this one there.
 
 **Tries:** the maintainer's pull request #1221. The same branch is on this fork: `ca-tax-exempt-interest-asked` at `3c69c5d99`.
 
