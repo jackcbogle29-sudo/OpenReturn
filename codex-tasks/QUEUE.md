@@ -1,6 +1,6 @@
 # Queue for Codex
 
-**Nothing is open.** Every job and every review note is closed, and all 22 pull requests on this fork passed review. If this line is here, there is nothing to do: change no branch, and stop until the next check. When there is work again, this line goes away.
+**Open now: jobs 17 to 24.** They try eight pull requests in the desktop app. Take job 17 alone. The other seven open when its pull request says `The app ran: yes`. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md).
 
 This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openreturn`. It holds no code. Fetch it again before each job: jobs and review notes are added and reordered here.
 
@@ -44,6 +44,14 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
+| 17 Try #1224 in the desktop app: health insurance through an S corporation | [jobs/17-try-1224-health-plan.md](jobs/17-try-1224-health-plan.md) | nothing | `Queue job: 17` |
+| 18 Try #1219 in the desktop app: community income | [jobs/18-try-1219-community-income.md](jobs/18-try-1219-community-income.md) | 17, with `The app ran: yes` | `Queue job: 18` |
+| 19 Try #1220 in the desktop app: student credit | [jobs/19-try-1220-student-credit.md](jobs/19-try-1220-student-credit.md) | 17, with `The app ran: yes` | `Queue job: 19` |
+| 20 Try #1221 in the desktop app: California tax on other states' bond interest | [jobs/20-try-1221-california-bond-interest.md](jobs/20-try-1221-california-bond-interest.md) | 17, with `The app ran: yes` | `Queue job: 20` |
+| 21 Try #1222 in the desktop app: an old business loss | [jobs/21-try-1222-old-business-loss.md](jobs/21-try-1222-old-business-loss.md) | 17, with `The app ran: yes` | `Queue job: 21` |
+| 22 Try #1223 in the desktop app: care costs | [jobs/22-try-1223-care-costs.md](jobs/22-try-1223-care-costs.md) | 17, with `The app ran: yes` | `Queue job: 22` |
+| 23 Try #1226 in the desktop app: whole dollars on Schedule A | [jobs/23-try-1226-whole-dollars.md](jobs/23-try-1226-whole-dollars.md) | 17, with `The app ran: yes` | `Queue job: 23` |
+| 24 Try #1225 in the desktop app: the renter's credit | [jobs/24-try-1225-renters-credit.md](jobs/24-try-1225-renters-credit.md) | 17, with `The app ran: yes` | `Queue job: 24` |
 | Closed: 15 Two forms from one company, cut for the maintainer | [jobs/15-two-forms-one-company.md](jobs/15-two-forms-one-company.md) | nothing | Closed. Pull request #19 is reviewed and fit |
 | Closed: 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | Closed. Pull request #9 is reviewed and fit |
 | Closed: 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | Closed. Pull request #10 is reviewed and fit |
@@ -61,7 +69,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-**Every job is closed.** A job that waits for another is open once that one's pull request is no longer a draft. Until then take the next one that is free. Jobs that don't wait for each other can run together. The order of the table counts.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 18 to 24 are the exception: they open only when job 17's pull request is no longer a draft **and** its description has the line `The app ran: yes`. If it says no, nothing is open: stop until the next check. Until then take the next one that is free. Jobs that don't wait for each other can run together. The order of the table counts.
 
 ## When something is open or done
 
