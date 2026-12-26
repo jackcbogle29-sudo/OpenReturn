@@ -12,8 +12,10 @@ export function followReadHere(on: boolean): void {
   }
 }
 
-/* Capture before preparing a question or review. A run started with uncovered input
- * must stop even if the person switches back before the next judge is called. */
+/*
+ * Capture before preparing a question or review. A run started with uncovered input
+ * must stop even if the person switches back before the next judge is called.
+ */
 export function stopOnLocalReading(): AbortSignal | undefined {
   if (local) return undefined;
   uncovered ??= new AbortController();

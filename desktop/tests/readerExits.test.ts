@@ -1,5 +1,7 @@
-/* Every model transport used by the page. Adding a sender needs a decision about
- * local reading and a test at that sender, even if it uses no tax data. */
+/*
+ * Every model transport used by the page. Adding a sender needs a decision about
+ * local reading and a test at that sender, even if it uses no tax data.
+ */
 import { expect, it } from "vitest";
 
 it("accounts for streamed calls, structured calls, embeddings and the empty model-list request", () => {

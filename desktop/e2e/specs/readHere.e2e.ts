@@ -205,7 +205,7 @@ describe("Read documents on this computer", () => {
 
   it("is off until the person turns it on, and says what it does not cover", async () => {
     await $('button[title^="Settings"]').click();
-    const box = await $('#settings-documents input[type="checkbox"]');
+    const box = $('#settings-documents input[type="checkbox"]');
     expect(await box.isSelected()).toBe(false);
     await box.click();
     await browser.waitUntil(async () => (await box.isSelected()) === true);

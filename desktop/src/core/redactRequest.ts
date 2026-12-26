@@ -1,5 +1,7 @@
-/* The last step before either provider formats a chat turn. Always rebuild from
- * the stored messages, including files from before local reading was enabled. */
+/*
+ * The last step before either provider formats a chat turn. Always rebuild from
+ * the stored messages, including files from before local reading was enabled.
+ */
 import { isOwnInstructions } from "../../../cade/src/mastra/agents/redaction.instructions";
 import { createTokenizer, type Tokenizer } from "../../../cade/src/mastra/db/idVault";
 import { requireDocumentReader } from "../../../cade/src/mastra/documents/apart";
@@ -91,7 +93,7 @@ export async function redacted(args: {
   /* Revisit early messages when a later page names a value already in them. */
   const ready = await tokenizer.settled(async () => ({
     system: await Promise.all(
-      system.map((text) =>
+      system.map(async (text) =>
         isOwnInstructions(text) ? text : tokenizer.text(withholdDataUrls(text)),
       ),
     ),
