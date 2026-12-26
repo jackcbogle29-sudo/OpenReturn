@@ -2,7 +2,7 @@
 
 **Marker line:** `Queue job: 29`. **Branch:** `codex-job-29`. **Waits for:** nothing. **Take it on the Windows computer.**
 
-**Tries:** the maintainer's pull request #1198 in its new version, `fix-delete-filing-order` on this fork at `edc53e916`.
+**Tries:** the maintainer's pull request #1198 in its new version, `fix-delete-filing-order` on this fork, at its **newest** commit: fetch right before you start, and name the commit in the result. It is being brought up to date with the maintainer's `main`.
 
 **Compares with:** the maintainer's `main` at `f93a302f3`.
 
@@ -27,7 +27,7 @@ After each step, check three places: the list in the window, the rows in the app
 
 How to make the database refuse, and how to lock the file, is yours to choose. Do it from outside the app where you can, so that the app's own code runs unchanged, and say what you did. Only in the test's own data folder.
 
-The branch doesn't have the maintainer's #1218 yet, which `f93a302f3` has. Don't count a difference that comes from there.
+The branch may hold an older or a newer `main` than `f93a302f3`. Don't count a difference that comes from there, and build the Rust side again if its source differs.
 
 Without the fix of job 27, neither side builds on Windows. Apply that fix locally on both, say so, and don't commit it.
 

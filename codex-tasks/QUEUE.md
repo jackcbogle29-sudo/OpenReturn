@@ -1,9 +1,9 @@
 # Queue for Codex
 
-**Open now, in this order: jobs 25, 27, 28, 29, 21, 22 and 24. Job 26 is taken.**
+**Open now, in this order: jobs 28, 29, 21, 22, 24 and 30.**
 
-- **All but 26** try a change in the desktop app. The app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md). The maintainer's `main` has moved on. Jobs 21, 22, 24 and 25 still compare with `d8d60ed3`, and 27 to 29 with `f93a302f3`: each job says so.
-- **26** is code: it brings the document reader onto the maintainer's new `main`. Finish it.
+- **All but 30** try a change in the desktop app. The app runs on the Windows computer, so take them there and not on the Linux cloud machine. Nothing needs installing. Only one has its app open at a time. They change no product code, and have their own rules: [jobs/try-in-the-app.md](jobs/try-in-the-app.md). The maintainer's `main` has moved on. Jobs 21, 22 and 24 still compare with `d8d60ed3`, and 28 and 29 with `f93a302f3`: each job says so.
+- **30** is code: it brings the maintainer's newest `main` into the document reader of job 26. It comes after the others. An agent that can't take those, on the Linux machine for example, takes it now.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -49,8 +49,8 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | `Queue job: 25` |
-| 27 Does the app build and open on Windows without a patch? | [jobs/27-try-windows-build.md](jobs/27-try-windows-build.md) | nothing | `Queue job: 27` |
+| Closed: 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | Closed. Pull request #30 is reviewed: works in the app |
+| Closed: 27 Does the app build and open on Windows without a patch? | [jobs/27-try-windows-build.md](jobs/27-try-windows-build.md) | nothing | Closed. Pull request #31 is reviewed: works in the app |
 | 28 Try an answer typed in the ledger under the prefilled category | [jobs/28-try-ledger-category.md](jobs/28-try-ledger-category.md) | nothing | `Queue job: 28` |
 | 29 Try #1198 in its new version: deleting a return | [jobs/29-try-delete-a-return.md](jobs/29-try-delete-a-return.md) | nothing | `Queue job: 29` |
 | Closed: 17 Try #1224 in the desktop app: health insurance through an S corporation | [jobs/17-try-1224-health-plan.md](jobs/17-try-1224-health-plan.md) | nothing | Closed. Pull request #23 is reviewed: works in the app |
@@ -61,7 +61,8 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 22 Try #1223 in the desktop app: care costs | [jobs/22-try-1223-care-costs.md](jobs/22-try-1223-care-costs.md) | nothing: 17 is done | `Queue job: 22` |
 | Closed: 23 Try #1226 in the desktop app: whole dollars on Schedule A | [jobs/23-try-1226-whole-dollars.md](jobs/23-try-1226-whole-dollars.md) | nothing: 17 is done | Closed. Not needed: the maintainer merged #1226 |
 | 24 Try #1225 in the desktop app: the renter's credit | [jobs/24-try-1225-renters-credit.md](jobs/24-try-1225-renters-credit.md) | nothing: 17 is done | `Queue job: 24` |
-| 26 The document reader, on the maintainer's new `main` | [jobs/26-reader-on-the-new-main.md](jobs/26-reader-on-the-new-main.md) | nothing | `Queue job: 26` |
+| Closed: 26 The document reader, on the maintainer's new `main` | [jobs/26-reader-on-the-new-main.md](jobs/26-reader-on-the-new-main.md) | nothing | Closed. Pull request #29 is handed in. Job 30 goes on from it, and the review comes after that |
+| 30 The document reader, after the maintainer split his desktop files | [jobs/30-reader-after-the-split.md](jobs/30-reader-after-the-split.md) | nothing | `Queue job: 30`, on pull request #29 |
 | Closed: 15 Two forms from one company, cut for the maintainer | [jobs/15-two-forms-one-company.md](jobs/15-two-forms-one-company.md) | nothing | Closed. Pull request #19 is reviewed and fit |
 | Closed: 03 California tax on other states' bond interest | [jobs/03-ca-municipal-interest.md](jobs/03-ca-municipal-interest.md) | nothing | Closed. Pull request #9 is reviewed and fit |
 | Closed: 04 Sales that the return leaves out | [jobs/04-sales-left-out.md](jobs/04-sales-left-out.md) | nothing | Closed. Pull request #10 is reviewed and fit |
@@ -79,7 +80,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 29, only 25, 27, 28, 29, 21, 22, 24 and 26 are open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 30, only 28, 29, 21, 22, 24 and 30 are open.
 
 ## When something is open or done
 
@@ -101,6 +102,7 @@ Several agents may work from this queue at the same time. The first push wins.
   - Anything else: someone is on it. Leave it and take the next job. It is free again only by a "Free for the queue" commit, or after three hours with no push.
 
   An empty commit on that branch takes it, "Take queue job K1" or "Take queue job READER", pushed without force. If the push is refused, or a commit that isn't yours lands after it, the other chat is still working: stop, and leave the job to it.
+- **Job 30** goes on from a branch that is there, `codex-job-26`. It is taken by an empty commit there, "Take queue job 30", and is done when the description of #29 has its marker line.
 - **A review note** is taken by an empty commit on the pull request's own branch, "Take review pr-<number> round <round>", pushed before you write code.
 - **If the push is refused, or the branch is already there, someone else has it.** Never force it. Fetch again and take the next one.
 - **It stays yours while you push.** Push at least once an hour. Work that is not done and has had no push for three hours is free again: take it over with a commit that says so, and go on from what is there. Never start it over.
@@ -114,7 +116,7 @@ Several agents may work from this queue at the same time. The first push wins.
 - **Never write to** `codex-queue`, `main`, or a branch that a job names as a source. A review note's own pull request branch is yours to push to.
 - **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes. A review note may name one more base branch: push that one too, and only under the name the note gives.
 - **The document base.** Some jobs start from it. It is `docs-pr-base` with the maintainer's current `main` merged in. It holds the way that forms are matched and corrected (`recordDocument.ts`), which goes to the maintainer before these jobs do.
-- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) belong to jobs K1 and READER, and the files of #5 now to job 26. No other job touches their branches or changes a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
+- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) belong to jobs K1 and READER, and the files of #5 now to job 30. No other job touches their branches or changes a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
 - **`AGENTS.md`** holds the house rules. Follow it and don't change it. A choice in a `DECISIONS.md` stays: if the official text says it is wrong, say so in the pull request.
 - **The rule comes first.** Work it out from the official form, instructions or law before you read the code's reasoning, and quote it. Work expected amounts out by hand before the engine runs. Never copy an engine amount into an expected value.
 - **A test that fails first,** for each fault, then the fix.
