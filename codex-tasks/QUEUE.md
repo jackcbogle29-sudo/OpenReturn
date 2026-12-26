@@ -4,7 +4,7 @@
 
 - **31** is research and one document: what is different for a Texan. No code. Take it on the Windows computer: a cloud machine may not reach the IRS and Texas sites. It doesn't need the app's window, so it can run while a try in the app is open.
 - **30** is taken, and its merge is pushed. What is left is the description of #29: the new commit, the new counts, what did not run, and the marker line. Whoever holds it finishes it.
-- **28, 29, 21, 22 and 24** are handed in and wait for their review. Nobody takes them.
+- **All the tries in the app** are done and reviewed.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -53,16 +53,16 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | 31 What is different for a Texan (findings only) | [jobs/31-texas-findings.md](jobs/31-texas-findings.md) | nothing | `Queue job: 31` |
 | Closed: 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | Closed. Pull request #30 is reviewed: works in the app |
 | Closed: 27 Does the app build and open on Windows without a patch? | [jobs/27-try-windows-build.md](jobs/27-try-windows-build.md) | nothing | Closed. Pull request #31 is reviewed: works in the app |
-| 28 Try an answer typed in the ledger under the prefilled category | [jobs/28-try-ledger-category.md](jobs/28-try-ledger-category.md) | nothing | `Queue job: 28` |
-| 29 Try #1198 in its new version: deleting a return | [jobs/29-try-delete-a-return.md](jobs/29-try-delete-a-return.md) | nothing | `Queue job: 29` |
+| Closed: 28 Try an answer typed in the ledger under the prefilled category | [jobs/28-try-ledger-category.md](jobs/28-try-ledger-category.md) | nothing | Closed. Pull request #32 is reviewed: works in the app |
+| Closed: 29 Try #1198 in its new version: deleting a return | [jobs/29-try-delete-a-return.md](jobs/29-try-delete-a-return.md) | nothing | Closed. Pull request #33 is reviewed: works in the app |
 | Closed: 17 Try #1224 in the desktop app: health insurance through an S corporation | [jobs/17-try-1224-health-plan.md](jobs/17-try-1224-health-plan.md) | nothing | Closed. Pull request #23 is reviewed: works in the app |
 | Closed: 18 Try #1219 in the desktop app: community income | [jobs/18-try-1219-community-income.md](jobs/18-try-1219-community-income.md) | nothing: 17 is done | Closed. Pull request #24 is reviewed: works in the app |
 | Closed: 19 Try #1220 in the desktop app: student credit | [jobs/19-try-1220-student-credit.md](jobs/19-try-1220-student-credit.md) | nothing: 17 is done | Closed. Pull request #25 is reviewed: works in the app |
 | Closed: 20 Try #1221 in the desktop app: California tax on other states' bond interest | [jobs/20-try-1221-california-bond-interest.md](jobs/20-try-1221-california-bond-interest.md) | nothing: 17 is done | Closed. Pull request #26 found something in the app. It is fixed, and job 25 tries it again |
-| 21 Try #1222 in the desktop app: an old business loss | [jobs/21-try-1222-old-business-loss.md](jobs/21-try-1222-old-business-loss.md) | nothing: 17 is done | `Queue job: 21` |
-| 22 Try #1223 in the desktop app: care costs | [jobs/22-try-1223-care-costs.md](jobs/22-try-1223-care-costs.md) | nothing: 17 is done | `Queue job: 22` |
+| Closed: 21 Try #1222 in the desktop app: an old business loss | [jobs/21-try-1222-old-business-loss.md](jobs/21-try-1222-old-business-loss.md) | nothing: 17 is done | Closed. Pull request #27 is reviewed: works in the app |
+| Closed: 22 Try #1223 in the desktop app: care costs | [jobs/22-try-1223-care-costs.md](jobs/22-try-1223-care-costs.md) | nothing: 17 is done | Closed. Pull request #28 is reviewed: works in the app |
 | Closed: 23 Try #1226 in the desktop app: whole dollars on Schedule A | [jobs/23-try-1226-whole-dollars.md](jobs/23-try-1226-whole-dollars.md) | nothing: 17 is done | Closed. Not needed: the maintainer merged #1226 |
-| 24 Try #1225 in the desktop app: the renter's credit | [jobs/24-try-1225-renters-credit.md](jobs/24-try-1225-renters-credit.md) | nothing: 17 is done | `Queue job: 24` |
+| Closed: 24 Try #1225 in the desktop app: the renter's credit | [jobs/24-try-1225-renters-credit.md](jobs/24-try-1225-renters-credit.md) | nothing: 17 is done | Closed. Pull request #34 is reviewed: works in the app |
 | Closed: 26 The document reader, on the maintainer's new `main` | [jobs/26-reader-on-the-new-main.md](jobs/26-reader-on-the-new-main.md) | nothing | Closed. Pull request #29 is handed in. Job 30 goes on from it, and the review comes after that |
 | 30 The document reader, after the maintainer split his desktop files | [jobs/30-reader-after-the-split.md](jobs/30-reader-after-the-split.md) | nothing | `Queue job: 30`, on pull request #29 |
 | Closed: 15 Two forms from one company, cut for the maintainer | [jobs/15-two-forms-one-company.md](jobs/15-two-forms-one-company.md) | nothing | Closed. Pull request #19 is reviewed and fit |
