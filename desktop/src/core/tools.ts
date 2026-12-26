@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { RequestContext } from "../shims/mastra/requestContext";
 
-/* The request context Cade's tools read (server/requestContext.ts): who the call is for. */
+/** Give Cade's tools the owner of the current return. */
 export function requestContextFor(userId: string) {
   return new RequestContext({ userId, userEmail: null });
 }
@@ -73,10 +73,6 @@ export class ToolAndSkillRegistry {
     return [...this.tools.keys()];
   }
 
-  getSkill(name: string): TopicSkill | undefined {
-    return this.skills.get(name);
-  }
-
   listSkills(): TopicSkill[] {
     return Array.from(this.skills.values());
   }
@@ -130,7 +126,11 @@ export class ToolAndSkillRegistry {
 
   /** Mastra's two meta-tools, with the same names and inputs: `skill` and `load_tool`. */
   createMetaTools(loadedToolNames: Set<string>): AgentTool[] {
-    const skillTool: AgentTool = {
+    return [this.skillTool(), this.loadToolTool(loadedToolNames)];
+  }
+
+  private skillTool(): AgentTool {
+    return {
       name: "skill",
       description:
         "Activate a skill to load its full instructions. You should activate skills proactively when they are relevant to the user's request without asking for permission first.",
@@ -146,8 +146,10 @@ export class ToolAndSkillRegistry {
         return `# ${skill.name}\n\n${skill.instructions}`;
       },
     };
+  }
 
-    const loadToolTool: AgentTool = {
+  private loadToolTool(loadedToolNames: Set<string>): AgentTool {
+    return {
       name: "load_tool",
       description:
         "Load one or more tools into your context. Once loaded, tools will be available for use. Pass a single toolName or an array of toolNames to load multiple tools at once.",
@@ -188,7 +190,5 @@ export class ToolAndSkillRegistry {
         };
       },
     };
-
-    return [skillTool, loadToolTool];
   }
 }

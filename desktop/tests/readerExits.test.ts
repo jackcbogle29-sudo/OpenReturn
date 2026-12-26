@@ -23,9 +23,9 @@ it("accounts for streamed calls, structured calls, embeddings and the empty mode
     "../src/core/llmOpenAi.ts streamRequest",
     "../src/core/trace.ts jsonRequest",
     "../src/core/trace.ts streamRequest",
-    "../src/ui/ModelSettings.tsx jsonRequest",
+    "../src/ui/modelSettings/useServerTest.ts jsonRequest",
   ]);
-  const list = sources["../src/ui/ModelSettings.tsx"]
+  const list = sources["../src/ui/modelSettings/useServerTest.ts"]
     .split("kernel.llm.jsonRequest(")[1]
     .split("});")[0];
   expect(list).toContain("/models");

@@ -15,9 +15,18 @@ import { DocumentShelf } from "../src/core/documentShelf";
 import { readReturnPdf } from "../src/core/filedReturn";
 import { DEFAULT_DESKTOP_SETTINGS, FilingStore } from "../src/core/filingStore";
 import { type ModelConfig } from "../src/core/llm";
-import { displayPlan, followReadHere } from "../src/core/readHere";
+import {
+  displayPlan,
+  followReadHere,
+  isReadHere,
+  READ_HERE,
+  valueShower,
+} from "../src/core/readHere";
 import type { DesktopKernel } from "../src/kernel/types";
+import { ChatMessage } from "../src/ui/chat/ChatMessage";
+import { displayedMessages } from "../src/ui/chat/messages";
 import { Markdown } from "../src/ui/Markdown";
+import { SettingsView } from "../src/ui/SettingsView";
 import { createSqliteKernel } from "./support/sqliteKernel";
 
 let kernel: DesktopKernel;
@@ -48,6 +57,57 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await store.saveSettings(DEFAULT_DESKTOP_SETTINGS);
+});
+
+it("loads the saved switch into both the reader and the Your Documents section", async () => {
+  for (const readHere of [true, false]) {
+    if (!readHere) await store.saveSettings(DEFAULT_DESKTOP_SETTINGS);
+    followReadHere(!readHere);
+    const settings = await store.loadSettings();
+    expect(isReadHere()).toBe(readHere);
+    const html = renderToStaticMarkup(
+      createElement(SettingsView, {
+        kernel,
+        corpusStatus: null,
+        settings,
+        onSaveSettings: async () => {},
+        onLibrariesChanged: async () => {},
+        onKeysChanged: () => {},
+      }),
+    );
+    const section = html.split('id="settings-documents"')[1]?.split("</section>")[0];
+    expect(section).toContain(READ_HERE);
+    expect(section.includes('checked=""')).toBe(readHere);
+  }
+});
+
+it("shows tokens in stored replies and tools before clipping, leaving the person's words alone", async () => {
+  const filing = await store.createFiling(2025, "Synthetic");
+  const scope = { userId: filing.ownerId, filingId: filing.id };
+  // The token crosses the preview limit, but the displayed name fits.
+  const token = await tokenFor(scope, "NAME", "Elm");
+  expect(token).toBe("[NAME-1]");
+  const show = await valueShower(scope);
+  const render = (role: "assistant" | "tool" | "user", content: string) => {
+    const [message] = displayedMessages([
+      {
+        id: "line",
+        threadId: "thread",
+        createdAt: "",
+        role,
+        content,
+        toolName: "t",
+        toolCallId: null,
+        toolCallsJson: null,
+      },
+    ]);
+    return renderToStaticMarkup(
+      createElement(ChatMessage, { message, busy: false, show, onOpenDocument: () => {} }),
+    );
+  };
+  expect(render("assistant", token)).toContain("Elm");
+  expect(render("tool", "x".repeat(133) + token)).toContain("Elm");
+  expect(render("user", token)).toContain(token);
 });
 
 it("stops the shared filed-return reader and its window evaluation before opening a PDF", async () => {
