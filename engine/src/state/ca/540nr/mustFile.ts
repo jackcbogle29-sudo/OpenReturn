@@ -15,10 +15,15 @@ import {
   getGamblingWinningsFacts,
   getNonemployeeCompensationFacts,
   getPaymentTransactionsFacts,
+  isForm1099SFactKey,
   isInterestFactKey,
+  isK1FactKey,
   isMiscIncomeFactKey,
+  isRealEstateSaleFactKey,
+  isRentalFactKey,
   isRetirementDistributionFactKey,
   isW2FactKey,
+  K1_CATEGORY,
   readCaCaliforniaAmounts,
 } from "../../../facts/index.js";
 import type { MustFileResolution } from "../../../filingInfo.js";
@@ -174,6 +179,32 @@ function hasCaliforniaIncome(inputs: ResolverInputs): boolean {
   );
 }
 
+/*
+ * Rent follows the property, not the owner's mailing address (FTB, Part-year
+ * resident and nonresident: "Rent from real property located in California").
+ * A K-1 has no source state and a sale or 1099-S has only a description.
+ * Ask once for an unknown source unless the return already ruled out Form 540.
+ * That older answer cannot rule out a known California rental.
+ */
+function propertyOrK1NeedsReview(inputs: ResolverInputs): boolean {
+  const askIfUnknown = inputs.decisionByKey.get(FORM_540_KEY) !== false;
+  return inputs.facts.some(({ category, key, value }) => {
+    if (category === "rental" && isRentalFactKey(key)) {
+      const address = isRecord(value) ? value.address : undefined;
+      const state = isRecord(address) ? address.state : undefined;
+      if (typeof state !== "string" || !state.trim()) return askIfUnknown;
+      const location = state.trim().toUpperCase();
+      return location === CALIFORNIA || location === "CALIFORNIA";
+    }
+    return (
+      askIfUnknown &&
+      ((category === K1_CATEGORY && isK1FactKey(key)) ||
+        (category === "capital_gains" && isRealEstateSaleFactKey(key)) ||
+        (category === "other" && isForm1099SFactKey(key)))
+    );
+  });
+}
+
 /* A stated amount above 0, or one not stated yet. */
 const notZero = (amount: unknown) => typeof amount !== "number" || amount > 0;
 
@@ -222,13 +253,15 @@ export function form540NRMustFile(inputs: ResolverInputs): MustFileResolution {
   const asks =
     residency === CA_RESIDENCY.partYear ||
     (residency === CA_RESIDENCY.nonresident &&
-      (hasCaliforniaIncome(inputs) || owesCreditRecapture(inputs)));
+      (hasCaliforniaIncome(inputs) ||
+        owesCreditRecapture(inputs) ||
+        propertyOrK1NeedsReview(inputs)));
   if (asks) return { decisionKey: MUST_FILE_540NR_KEY, value: undefined, derivation: undefined };
   return {
     decisionKey: MUST_FILE_540NR_KEY,
     value: false,
     derivation: derivation(
-      `no decision, and the residency (${String(residency ?? "not stated")}) is not a part-year resident's or a nonresident's with a California amount or a credit recapture`,
+      `no decision, and the residency (${String(residency ?? "not stated")}) is not a part-year resident's or a nonresident's with a California amount, a credit recapture or a source to check`,
     ),
   };
 }
@@ -260,9 +293,22 @@ function form540TwoEZInstead(): MustFileResolution {
 /*
  * Form 540's own must-file: its explicit decision, except on a return that
  * files Form 540NR, which does not file Form 540 (which-form-to-use::b01), or
- * Form 540 2EZ. With neither, every return resolves as it did before.
+ * Form 540 2EZ. A nonresident never needs a resident filing decision, even
+ * while the decision about Form 540NR is pending.
  */
 export function form540MustFile(inputs: ResolverInputs): MustFileResolution {
+  if (inputs.decisionByKey.get(CA_RESIDENCY_DECISION_KEY) === CA_RESIDENCY.nonresident) {
+    return {
+      decisionKey: FORM_540_KEY,
+      value: false,
+      derivation: {
+        decidedBy: "engine",
+        rule: "A nonresident uses Form 540NR if a California return is required.",
+        triggeredByFactKeys: [],
+        triggeredByDecisionKeys: [CA_RESIDENCY_DECISION_KEY],
+      },
+    };
+  }
   if (!files540NR(inputs)) {
     if (inputs.decisionByKey.get(FORM_540_2EZ_KEY) === true) return form540TwoEZInstead();
     return resolveMustFile(inputs.decisionByKey, { explicitKey: FORM_540_KEY });
