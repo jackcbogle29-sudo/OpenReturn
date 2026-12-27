@@ -85,6 +85,7 @@ export interface EngineEvaluationSummary {
   pendingFactCount: number;
   pendingDecisionCount: number;
   money: MoneyHeadline;
+  showCalifornia: boolean;
   deductionsRecommendation: {
     federal: string;
     ca: string;
@@ -223,6 +224,7 @@ export function serializeEvaluation(
   const pending = pendingInputs(scenario);
   const deductions = deductionsView(scenario);
   const priorYear = priorYearWorkpaper(scenario);
+  const forms = [...scenario.forms].map(([id, form]) => summaryOf(id, form));
 
   return {
     filingId: scenario.filing.id,
@@ -242,9 +244,9 @@ export function serializeEvaluation(
     deductions,
     attachments: scenario.attachments,
     priorYear,
-    forms: inReadingOrder(
-      [...scenario.forms].map(([formId, evaluated]) => summaryOf(formId, evaluated)),
-    ),
+    // Keep undecided forms visible. A blank 540 balance also occurs on 540NR and 540 2EZ.
+    showCalifornia: forms.some((form) => form.jurisdiction === "state-ca" && !form.notFiling),
+    forms: inReadingOrder(forms),
   };
 }
 

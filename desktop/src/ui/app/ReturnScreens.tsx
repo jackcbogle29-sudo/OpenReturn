@@ -1,5 +1,6 @@
 /* The screens of the open return: its summary, both conversations, its forms and its ledger. */
 import type { FilingRecord } from "../../core/filingStore";
+import { ShowCaliforniaInChat } from "../chat/ConversationStart";
 import { ChatWorkspace } from "../ChatWorkspace";
 import { FormsView } from "../FormsView";
 import { LedgerView } from "../LedgerView";
@@ -38,7 +39,7 @@ export function ReturnScreens(props: {
   };
 
   return (
-    <>
+    <ShowCaliforniaInChat value={summary?.showCalifornia ?? true}>
       {section === "overview" && (
         <OverviewView
           filing={filing}
@@ -92,6 +93,6 @@ export function ReturnScreens(props: {
           }}
         />
       )}
-    </>
+    </ShowCaliforniaInChat>
   );
 }

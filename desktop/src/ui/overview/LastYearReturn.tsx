@@ -90,6 +90,7 @@ export function LastYearReturn(props: {
   onNavigate: (section: NavSection) => void;
 }) {
   const { filing, summary, onNavigate } = props;
+  const scope = summary?.showCalifornia === false ? "federal" : "federal and California";
   return (
     <div className="mt-7">
       <div className="mb-3.5 flex items-center justify-between">
@@ -111,9 +112,9 @@ export function LastYearReturn(props: {
           className="rounded-xl border p-4 text-[14px] leading-relaxed"
           style={{ background: "var(--bg-panel)", color: "var(--text-secondary)" }}
         >
-          Add last year&apos;s federal and California return to Documents, as a PDF. This return
-          then takes what carries over from it: capital losses, last year&apos;s tax for the
-          underpayment penalty, an overpayment applied to this year.
+          {`Add last year's ${scope} return to Documents, as a PDF. This return ` +
+            "then takes what carries over from it: capital losses, last year's tax for the " +
+            "underpayment penalty, an overpayment applied to this year."}
         </div>
       )}
     </div>

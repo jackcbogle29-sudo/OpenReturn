@@ -42,6 +42,7 @@ function ReturnCard(props: {
 }) {
   const { filing, card } = props;
   const money = card?.money;
+  const showCalifornia = card?.showCalifornia ?? true;
   const stillNeeded = card ? card.pendingFactCount + card.pendingDecisionCount : null;
   const federal = balance("Federal", money?.federalRefund ?? null, money?.federalOwed ?? null);
   const california = balance("California", money?.caRefund ?? null, money?.caOwed ?? null);
@@ -52,7 +53,7 @@ function ReturnCard(props: {
         <div>
           <div className="text-[17px] font-semibold">{filing.title}</div>
           <div className="mt-0.5 text-[13px]" style={{ color: "var(--text-secondary)" }}>
-            Tax year {filing.taxYear} · Federal and California
+            Tax year {filing.taxYear} · Federal{showCalifornia && " and California"}
           </div>
         </div>
         <span
@@ -67,10 +68,10 @@ function ReturnCard(props: {
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-4">
+      <div className={`mt-4 grid ${showCalifornia ? "grid-cols-3" : "grid-cols-2"} gap-4`}>
         <Amount label="Income so far" value={money?.agi ?? money?.wages} />
         <Amount {...federal} />
-        <Amount {...california} />
+        {showCalifornia && <Amount {...california} />}
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t pt-3.5">
