@@ -1,8 +1,8 @@
 # Queue for Codex
 
-**Open now: job 32. Take it next.**
+**Open now: jobs 33 and 35.** They share no file, so two agents can take them at once. **34 waits for 33.**
 
-- **32** tries the document reader in the app on the Windows computer. It is small, and changes no code.
+- **33, 34 and 35** are the first three steps for a person who lives in Texas: the engine, Cade, the app. Each is a small pull request of its own, on this fork only. A Californian's return must come out exactly as before.
 - **Everything else** is done and reviewed.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
@@ -49,7 +49,10 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 32 Try the document reader in the desktop app on Windows | [jobs/32-try-the-reader.md](jobs/32-try-the-reader.md) | nothing | `Queue job: 32` |
+| 33 Texas, the engine: no California form and no California question without California income | [jobs/33-texas-engine.md](jobs/33-texas-engine.md) | nothing | `Queue job: 33` |
+| 35 Texas, the app: no California labels when no California form files | [jobs/35-texas-app.md](jobs/35-texas-app.md) | nothing | `Queue job: 35` |
+| 34 Texas, Cade: ask where the person lived first, and accept a full-year Texan | [jobs/34-texas-cade.md](jobs/34-texas-cade.md) | 33 | `Queue job: 34` |
+| Closed: 32 Try the document reader in the desktop app on Windows | [jobs/32-try-the-reader.md](jobs/32-try-the-reader.md) | nothing | Closed. Pull request #36 is reviewed: works in the app |
 | Closed: 31 What is different for a Texan (findings only) | [jobs/31-texas-findings.md](jobs/31-texas-findings.md) | nothing | Closed. Pull request #35 is reviewed, and the findings are with the maintainer |
 | Closed: 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | Closed. Pull request #30 is reviewed: works in the app |
 | Closed: 27 Does the app build and open on Windows without a patch? | [jobs/27-try-windows-build.md](jobs/27-try-windows-build.md) | nothing | Closed. Pull request #31 is reviewed: works in the app |
@@ -82,7 +85,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 32, only 32 is open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 35, only 33, 34 and 35 are open.
 
 ## When something is open or done
 
