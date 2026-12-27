@@ -6,6 +6,8 @@
 
 **Read first:** [docs/texas.md](https://github.com/jackcbogle29-sudo/openreturn/blob/texas-findings/docs/texas.md) on the branch `texas-findings`: "What OpenReturn does with a Texan today" and "California income of a Texan". It holds the rules and the sources. This is number 1 of its list.
 
+**Corrected by** [the review note](../reviews/pr-38-round-1.md). Where the two differ, the note counts: it asks for more signs of California than this file, and it accepts that the sample `becerra` is now asked about Form 540NR.
+
 ## Goal
 
 A person who lived outside California all year, with no California income, gets a federal return and nothing about California. It goes by the residency decision (`decisions.scope.ca_residency` = `non_resident`), never by the address. A nonresident who does have California income is still noticed, and in more cases than today.

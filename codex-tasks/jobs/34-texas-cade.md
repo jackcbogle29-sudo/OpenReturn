@@ -23,6 +23,8 @@ Cade asks where the person lived in the tax year before he asks anything about C
 
 ## Start
 
+**Job 33 is being corrected.** This job is ready for its review only once it holds the corrected job 33: see [the note](../reviews/pr-39-base-update.md). Cade's own part can go on meanwhile.
+
 The head of `codex-job-33`, because Cade's part rests on the engine's. Push that commit as `codex-base-34`. The maintainer's open pull requests #1203, #1204, #1219 and #1225, and #29 on this fork, change `cade.instructions.ts` too, so keep the edits few and close together. `cadeDeductions.instructions.ts` is in the hands-off list. If its wording has to change, write that in the pull request.
 
 ## Known
