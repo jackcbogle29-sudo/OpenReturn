@@ -1,139 +1,155 @@
 # Where the federal return depends on a state
 
-[2025 engine at `4563002f228c6dc98ae135cc335c93be9d71eac2`](https://github.com/jackcbogle29-sudo/OpenReturn/tree/4563002f228c6dc98ae135cc335c93be9d71eac2) · Findings for issue 1227 · 27 December 2026
-
-**Read** marks source evidence, **run** a check on this snapshot and **inferred** a risk or recommendation.
+[2025 engine at `4563002f228c6dc98ae135cc335c93be9d71eac2`](https://github.com/jackcbogle29-sudo/OpenReturn/tree/4563002f228c6dc98ae135cc335c93be9d71eac2) · Issue 1227 · 27 December 2026
 
 ## Decision requested
 
-**Inferred.** Approve steps 1 and 2 first. Test the import boundary, then register California and Texas with no Texas forms. Require identical forms, amounts and questions for every existing return. Move individual rules, prompts and screens later.
+Approve an import test and a separate PR registering forms by state. Preserve all forms, amounts and questions for existing answers before moving any rule.
 
-**Run.** The 22 federal mentions of `state/ca/` are 14 notes, eight code comments and **zero imports**. **Read.** Forms 8889 and 8958 and Schedule A import California keys through shared facts. A state credit can change Schedule C profit. Schedule D builds a California warning.
+### What matters
 
-**Run.** On `karldin`, removing a $1,500 California overpayment applied this year lowered federal Schedule A line 5a from **$146,320** to **$144,820**. Removing only the $10,000 California estimate total left **$146,320**. The general payment record already supplies it. **Inferred.** Adding both counts it twice.
+- **Imports.** The 22 matches for `state/ca` are 14 notes and eight files with comments. Federal code has **zero direct imports**. The sole indirect link is type-only. **222 federal files** import types from the shared filing module. `engine/src/filingInfo.ts:16` imports `CA_SPECS` from `engine/src/state/ca/index.ts`.
+- **Schedule C.** On `liah`, removing either the FTB 3820 credit or its FTB 4197 activity cuts line 31 profit by **$662,622**, from **$1,020,000 to $357,378**. The engine asks nothing if the credit or both records are missing. If only the activity is missing, California asks one question.
+- **Schedule A.** On `karldin`, line 5a counts $10,000 **once** through `state_local_tax.estimated_payments`. It never reads `ca_payments.estimated_tax`. Adding that second answer during the move would count the payment twice.
+- **Three readers** use California keys through shared facts. Form 8889 asks who can be claimed as a dependent, Form 8958 can infer a registered domestic partnership and Schedule A adds a prior overpayment.
 
-Paths start at `engine/src/`. `F` or a form number points into `federal/`, `C` into `state/ca/`, `U` into `desktop/src/ui/`.
+### Order
 
-### The smallest useful profile
+1. Extend `engine/tests/unit/boundary.test.ts`. Reject new imports of a state's implementation by federal code or another state. This test passes today and leaves all returns unchanged. Add the test for state names later.
+2. Have `engine/src/state/index.ts` read only form registrations from profiles in `engine/src/state/ca/` and `engine/src/state/tx/`. Use combined specifications in `engine/src/filingInfo.ts` and combined lists in `engine/src/registry.ts`. Keep federal first, 62 California forms in order and zero Texas forms.
+3. Move one reader at a time. Preserve saved keys and both examples.
+4. Add community property settings when Form 8958 first reads them.
+5. Add income tax status when Cade uses it. Select skills by confirmed residency.
+6. Show filed forms on return screens and available sources in the library.
 
-**Inferred.** Federal rules can query one shared registry by state code. Profiles contain data and form IDs. Only the form index loads implementations, avoiding circular imports. Keep answers, filing decisions and payments on the return. Neither a mailing address nor a California nonresident answer establishes Texas residency.
+### Two choices for the maintainer
 
-| What a caller needs | California, read in the engine | Texas, from [the findings at `03405fc19`](https://github.com/jackcbogle29-sudo/OpenReturn/blob/03405fc192eaf32fa1eac98d440bde0cfe191d2a/docs/texas.md) |
-| --- | --- | --- |
-| Name, income tax, forms | CA, California, yes. `C/index.ts:134,200,265` includes 540, 540 2EZ and 540NR. | TX, Texas. **Read** lines 25–29, Article VIII §24-a, “may not impose a tax on the net incomes of individuals”. **Inferred** no individual income tax, forms, withholding or estimates. |
-| Community property for spouses | Yes, `8958/lines.ts:74–84`. | Yes. **Read** lines 35–43 and 156–160, Family Code §§3.001–3.002 and Form 8958. |
-| Default for ordinary income from separate property | Owner's share, `8958/lines.ts:94–99,260–270`. | Generally shared. **Read** lines 39–55, 158–160, §3.102 and Publication 555. Distinguish gain, agreements, living apart and production royalties. |
-
-**Read.** `8958/lines.ts:86–87` lists states for registered domestic partners (RDPs) separately. **Inferred.** Keep that list, federal rates, document labels and tax elections outside the profile.
-
-### Questions for the maintainer (recommendations inferred)
-
-1. **Where should skills live after the `cade/src/mastra/` rename?** Confirm placement first. Select a skill by confirmed residency.
-2. **Where do federal lists belong?** Use complete, sourced tables with tests. Federal rules query them.
-3. **Change `careane` now?** Defer per issue 1227. **Read.** `careane/facts.ts:143–148,304–310` shares an inherited-land royalty. The Texas findings distinguish production royalties (53, 160). Two-state questions belong to issue 1235.
-
-## Suggested order
-
-**Inferred.** Keep these steps separate. **Read.** The last column shows matching files in 27 open PRs on 27 December. A dash means none.
-
-| Step | Files and result to preserve | Same files |
-| --- | --- | --- |
-| 1. A test alone | Extend `engine/tests/unit/boundary.test.ts:42–55`. Resolve imports, types, re-exports and dynamic imports. Fail if federal code or another state imports a state's implementation. States can still read federal results. | — |
-| 2. Register one profile per state | `state/index.ts:9–13`, `C/index.ts:134,200,265`, `filingInfo.ts:16–29`, `registry.ts:9–15,45`. Add profiles under `state/ca/` and `state/tx/`. Replace the direct `CA_SPECS` type import with combined state specs. Keep federal first and all 62 California form IDs in order. | — |
-| 3. Preserve old answers | One reader per PR in A. Preserve saved keys, both spouses' questions, line 5a and `facts/index.ts` exports. Then isolate `facts/kinds/section280E.ts`, retaining the result at `facts/kinds/business.ts:444`. | 1200 on the facts index and prior-year writer. 1219 on `F/8958/resolveInfo.ts`. 1204 on Schedule C bindings if edited. |
-| 4. Separate state policy | Use profile defaults in `F/8958/lines.ts` and preserve federal tables. Move the home-sale stop, rental amount and header formatter in table B separately. Change only the wording of the `F/8829/deductionChoice.ts` warning. | 1219 on the 8958 resolver. 1200 on `baseFilingInfo.ts` and 1185, 1200, 1207 on `resolverInputs.ts` if moving the status reader. |
-| 5. Select the state skill | Move the instructions and vehicle prompt in D to the selected skill. Keep the current scope and California questions. | 1185, 1203, 1204, 1207, 1219, 1225 touch the main instructions. |
-| 6. Present the forms that file | First the worker and balance screens in table D. Then deductions. Separately, source Ask and Library labels from the available collections. Keep pending amounts distinct from zero. | 1204 on the worker, HomeView, ReturnInspector and MoneyStrip. 1201 on DeductionsStrip and engine deductions. 1231 on CommandPalette and useLibrarySearch. |
-
-**Inferred.** Add tests with each step. Defer the no-return fix. **Read.** PR 1221 touches `C/540nr/mustFile.ts`.
+1. **Where should state skills go after the `cade/src/mastra/` rename?** Confirm placement before creating folders.
+2. **May Form 8958 be the one exception to the ban on federal code naming states?** It needs nine community property states. Only two profiles are planned. I recommend a complete, sourced federal table with tests. The alternative is a small profile for each of the nine.
 
 ## Evidence
 
-### A. The three California-specific imports through shared facts
+### What goes in a profile and when
 
-**Read.** All three import through `facts/index.ts:39,75,84`. Unit test paths start at `engine/tests/unit/`. **Run.** Samples cover the 333 cases in `engine/tests/scenarios/synthetic/`. Each omission used a fresh in-memory copy. **Inferred.** The last column is the failure to prevent.
+**Read.** The Texas column cites [`docs/texas.md` at `03405fc19`](https://github.com/jackcbogle29-sudo/OpenReturn/blob/03405fc192eaf32fa1eac98d440bde0cfe191d2a/docs/texas.md). Each row names the proposed first reader.
 
-| Federal reader and route (read) | Evidence (run) | Keep when moving it (inferred) |
+| First reader | California | Texas |
 | --- | --- | --- |
-| `F/8889/resolveInfo.ts:3,82–84,107,116–118` selects the missing dependency question for the taxpayer or spouse by `ca_return` key. `8889/eligibility.ts:41–43` distinguishes ineligible from unanswered. `8889/missing.ts:43` asks the question. | `federal/8889/lawAuditLimits.test.ts:104–121` checks that a dependent gets zero on lines 3 and 13. No overlap with these keys in `jisao`, `carlinya` or `gabrelle`. **Read** the wait in `claimable/claimableAsDependent.test.ts:216–227`. | Keep the correct person's question. Losing it can let the health savings account limit compute before eligibility is known. |
-| `F/8958/resolveInfo.ts:2,56–82,134–167` uses `filing_status.california` as evidence of a registered partnership for a single or head-of-household federal filer after stronger evidence. | `federal/8958/form.test.ts:178,198–213` exercises that fallback. Removing the status from `annoura` and `reanne` changed state forms only. Neither files 8958. The one 8958 sample, `careane`, lacks that fact. | Keep an explicit answer ahead of the inference. Otherwise a partner can be asked again or treated as a spouse. |
-| `F/schedule-a/stateIncomeTax.ts:17,113–147` adds the prior overpayment once and recognizes mandatory state funds in W-2 box 14. `worksheets/priorYear/resolveCalifornia.ts:40–41` writes the credit from Form 540 line 98 to the key at `facts/kinds/caPayments.ts:14`. | `federal/schedule-a/stateIncomeTax.test.ts:61–69,105–114`. See `karldin/facts.ts:68–71,132–136,196–201` and `karldin/expected.ts:52–53` for the opening example. Dropping only the $21,000 SDI entry gives $125,320. The prior credit affects federal line 5a there. On `zerah` removing it changes only state forms. | Preserve old credits, incoming labels and voluntary-plan exclusions. Never add the California estimate a second time. |
+| Step 2 · `engine/src/state/index.ts:9–13` | `engine/src/state/ca/index.ts:134,200,265` supplies catalogs, form specifications and 62 forms. | Empty lists. Lines 25–29 cite Article VIII §24-a, “may not impose a tax on the net incomes of individuals”. |
+| Step 4 · Form 8958 allocation | Community property for spouses. Ordinary income from separate property generally stays with the owner. See `engine/src/federal/8958/lines.ts:73–107,260–270`. | Community property for spouses. That income is generally shared. Lines 35–55 and 156–160 cite Family Code §§3.001–3.002, 3.102 and Publication 555. Gains, agreements and production royalties need separate treatment. |
+| Step 5 · Cade's state questions | Personal income tax. See the 540 family in `engine/src/state/ca/index.ts:200–264`. | No Texas individual income tax, Texas income tax withholding or Texas estimated payments (lines 25–29). |
 
-**Read.** The dependency answer has a longer route. `facts/kinds/caDependentOfAnother.ts:12–14` and `facts/kinds/caHealthCoverage.ts:127–135` feed `claimable/claimableAsDependent.ts:58–77,129–145` with other answers. `F/1040/answers.ts:149–157,166` shares the result. Renaming only the three imports above misses these readers.
+**Inferred.** Let the registry supply policy data without loading form implementations into federal rules. Keep payments, elections and residence answers with the return. A California nonresident answer alone cannot identify a Texan.
 
-| Reader (read) | What must stay the same (inferred) | Check (run unless marked read) |
+### Order and overlap
+
+**Inferred.** Make each move separately. The overlap column lists matching files from a review of 27 open PRs on 27 December 2026. A dash means none.
+
+| Step | Change and result to preserve | Overlap |
 | --- | --- | --- |
-| `F/1040/resolveInfo.ts:210`, `1040/adjustmentsAndDeductions.ts:57–60`, `1040/deductions.ts:106,151` | Question, checkboxes and deduction on line 12e | `federal/1040/answers.test.ts:246–259,290–300`. Removing these answers on `chesmal` changed line 12e and Schedule 8812. See `chesmal/facts.ts:120–121` and `chesmal/expected.ts:68–69`. |
-| `F/2120/resolveInfo.ts:54–60` | A filer who can be claimed fails the relevant support test | `haman` covers the form. `federal/2120/relativeTests.test.ts:161–163,179` exercises the test helper. No direct California key in that sample. |
-| `F/8962/resolveInfo.ts:208–213,296–297`, `8962/bindings.ts:87–89`, `8962/lines.ts:39–40` | Keep family size and premium credit eligibility separate | No synthetic sample files 8962. **Read.** `federal/8962/lawAudit.test.ts:443–482` covers one and both spouses. |
+| 1. Imports | Extend `engine/tests/unit/boundary.test.ts:42–59` to resolve types, re-exports and dynamic imports too. Allow states to read federal results. No production edits. | — |
+| 2. Forms | Build the lists in `engine/src/state/index.ts:9–13` from the two profiles. Keep the order in `engine/src/registry.ts:9–15,45`. Derive the type in `engine/src/filingInfo.ts:16–29` from all state specifications. No policy fields yet. | — |
+| 3. Saved answers | One PR per reader below. Keep both spouses' questions, payment sources, `engine/src/facts/index.ts` exports and the Schedule C business match. | 1200 on facts and the prior-year writer, 1219 on the 8958 resolver, 1204 on Schedule C bindings. |
+| 4. Rules | Add the separate-property income default with its first use. Keep all nine states and the separate partner list. Move the home-sale warning, rental calculation and state header separately. Keep the Form 8829 stop. | 1219 on the 8958 resolver, 1200 on `engine/src/baseFilingInfo.ts`, 1185, 1200 and 1207 on `engine/src/resolverInputs.ts`. |
+| 5. Skills | Separate state questions from general intake. Keep California's questions and the federal blindness question. | 1185, 1203, 1204, 1207, 1219 and 1225 on Cade's main instructions. |
+| 6. Screens | Start with balances, then deductions, then Ask and Library. Distinguish no return, an unknown amount and zero. | 1204 on the worker and balances, 1201 on deductions, 1231 on CommandPalette and library search. |
 
-**Run.** Eight synthetic returns carry one or more of the three dependency keys. Removing the group changed filings, fields or questions in four. Besides `chesmal`, `adelorna`, `lelaine` and `mezar` changed on the state side or in pending questions. `jarna`, `kairen`, `malind` and `mayam` showed no such difference.
+**Read.** Issue 1227 pairs the `careane` change with the production royalty rule (`engine/tests/scenarios/synthetic/careane/facts.ts:143–148,304–310`). Issue 1235 covers two-state questions. PR 1221 touches `engine/src/state/ca/540nr/mustFile.ts`. Those changes stay separate.
 
-**Read.** Another input takes a different path. The California business credit on FTB 3820 identifies a business through its FTB 4197 activity. The credit and a matching activity are both necessary for this inference. `facts/kinds/section280E.ts:36–59` marks that business subject to federal expense restrictions under IRC 280E. Follow `business.ts:430–444`, `activitiesOnReturn.ts:543–544` and `interestLimitOnReturn.ts:68` in that folder to `F/schedule-c/resolveInfo.ts:56`, `subjectTo280E.ts:25–35`, `bindings.ts:88,395` and `section280E.ts:67–70`. The state adjustment travels separately through `C/schedule-ca/section280E.ts:14–17,58–102`.
+### Two federal amounts to protect
 
-**Run.** `liah/facts.ts:96–111,241–246` links both records. `nalesean/facts.ts:64` states the restriction directly. Their Schedule C line 31 checks are `liah/expected.ts:29` and `nalesean/expected.ts:31`. Removing either link alone changed seven federal forms on `liah`, including Schedule C and Form 1040. `federal/schedule-c/section280E.test.ts:143–165` checks matching and unrelated businesses. `state/ca/schedule-ca/section280E.test.ts:50–69` checks the state side. **Inferred.** Keep this inference when separating facts. A missing link can restore expenses to the federal return. **Read.** Separately, `facts/kinds/activitiesOnReturn.ts:445–467` totals the expenses California restores after federal credits reduce them. See `C/schedule-ca/activities.ts:238`.
+**Run.** Each row starts from a fresh synthetic return. The engine returned these amounts and pending inputs through `engine/src/index.ts:121` and `engine/src/pendingInputs.ts:11–25`.
 
-**Run.** I also omitted one key at a time across all 333 cases. I matched facts and decisions containing a whole segment of `ca`, `california`, `ftb`, `540` or `540nr`, ignoring case and splitting on dots, underscores and hyphens. **Seven of 1,286 omissions changed a filed federal form or field.** Four came from the dependencies above (`chesmal`, `karldin`, both links on `liah`). **Read.** The other three removed ordinary records with state names in their IDs, including two payers (`annoura/facts.ts:244`, `jisao/facts.ts:125`) and a Schedule H wage record (`geofram/facts.ts:185–186`). A key search alone misses state data inside a record, such as the rental amount below.
+| Return and line | Change to one copy | Dollars | Pending input |
+| --- | --- | ---: | --- |
+| `liah` · Schedule C line 31 | None | 1,020,000 | None |
+| | Remove FTB 3820 business | 357,378 | None |
+| | Remove FTB 4197 activity | 357,378 | California Form 3820 asks for its business record |
+| | Remove both | 357,378 | None |
+| `karldin` · Schedule A line 5a | None | 146,320 | None |
+| | Remove California estimate total | 146,320 | California Form 5805 asks for dated payments |
+| | Remove general estimate total | 136,320 | Schedule A asks for that total |
+| | Remove prior credit applied | 144,820 | None |
 
-### B. State behavior a path search misses
+**Read.** In `engine/tests/scenarios/synthetic/liah/facts.ts:76–111,241–246` the expenses total $662,622.25. The credit names the activity, which names the store. That link triggers the federal expense restriction under IRC §280E. Without it, the engine deducts the expenses. The $662,622 difference is in profit before tax. California checks the activity separately in `engine/src/state/ca/3820/resolveInfo.ts:99–108,139–153,243–252`.
 
-| File and route (read) | Risk if moved (inferred) | Sample or check (run) |
+**Read.** In `engine/tests/scenarios/synthetic/karldin/facts.ts:68–71,132–136,196–206`, $113,820 withheld + $21,000 disability insurance + $10,000 estimated tax + $1,500 applied = $146,320. The same estimate has two keys. Only the general key in `engine/src/facts/kinds/stateIncomeTaxPaid.ts:17` enters line 5a. The prior credit is separate (`engine/src/facts/kinds/caPayments.ts:12–14`). The dated payment question comes from `engine/src/state/ca/5805/resolveInfo.ts:141,186`.
+
+### How the answers reach federal forms
+
+**Read.** The first three readers use California keys exported by `engine/src/facts/index.ts:39,75,84`. The fourth receives an answer inferred in shared code. The last column names checks to keep with each move.
+
+| Reader | What would break | Sample or test |
 | --- | --- | --- |
-| `F/8958/lines.ts:74–118,220–225,260–270` selects community jurisdictions and the treatment of income from separate property. `F/1040/communityProperty.ts:2–24` describes the downstream split and the schedules that still stop. | Turning every separate asset into a separate income stream changes the spouses' shares. Keep the classification and the federal split arithmetic separate. | `careane/facts.ts:93,215–235,461`. `federal/8958/lines.test.ts:337–344` assigns the nonowner $300 in Texas and $0 in California on $600 interest. |
-| `F/schedule-d/homeExclusion.ts:119–133` checks for a gain, Peace Corps service and a possible larger state exclusion. `realEstateSales.ts:30,49,163–169,203` collects the reason. `saleDocuments.ts:34,81` carries it to `C/schedule-ca/capitalGain.ts:27–36`. | Losing any link silently drops a stop on Schedule CA line 7a. Give California the sale facts and federal exclusion result. Keep the federal calculation intact. | No sample supplies the service flag. `federal/schedule-d/homeSaleGaps.test.ts:81–103` checks a failed and a met federal test. |
-| `F/rentals/dwellingUse.ts:87–102` scales the state prior depreciation by rental use. `C/3885a/lines.ts:169` falls back to federal depreciation. | Preserve the share and the state amount. Dropping the latter can remove a return attachment. | Removing just that amount removed Form 3885A in `noal` and `olver`. Both have zero personal days (`noal/facts.ts:86,95`, `olver/facts.ts:43,79`). `state/ca/3885a/lines.test.ts:37,51` checks state amounts. **Read** `federal/schedule-e/personalUse.test.ts:114–129` for the share. **Inferred.** Add a combined mixed-use check. |
-| `F/returnNames.ts:18–23` reads `baseFilingInfo.ts:37,82` through `resolverInputs.ts:245–246`. California may file jointly when the federal return names one partner. | Put the state wrapper with its callers. Keep the generic formatter. Otherwise a partner can vanish from a header. | `annoura`, `reanne` and `state/ca/3540/lawAudit.test.ts:179`. |
-| `F/8829/deductionChoice.ts:27–39,51–57` mentions California in a warning. The condition reads the federal deduction choice and Schedule A decision. | Make the warning neutral and keep the stop for duplicated home expenses. | `berisha` exercises 8829. `federal/8829/form.test.ts:79` specifically exercises the stop. |
+| `engine/src/federal/8889/resolveInfo.ts:3,82–84,107,116–118` | The taxpayer and spouse need separate dependency questions. Losing one can settle a health savings account limit early. See `engine/src/federal/8889/eligibility.ts:41–43` and `engine/src/federal/8889/missing.ts:43`. | `engine/tests/unit/claimable/claimableAsDependent.test.ts:216–227` checks the wait. `engine/tests/unit/federal/8889/lawAuditLimits.test.ts:104–121` checks a dependent's zero limit. |
+| `engine/src/federal/8958/resolveInfo.ts:2,56–82,134–167` | `filing_status.california` can identify a registered domestic partner on a single or head-of-household return. Preserve explicit answers first. | `engine/tests/unit/federal/8958/form.test.ts:178,198–213` checks the fallback. |
+| `engine/src/federal/schedule-a/stateIncomeTax.ts:17,31,113–148` | Preserve the prior credit from Form 540 line 98 in `engine/src/worksheets/priorYear/resolveCalifornia.ts:40–41`. Keep mandatory box 14 amounts and exclude voluntary plans. | `karldin`, `zerah` and `engine/tests/unit/federal/schedule-a/stateIncomeTax.test.ts:61–69,105–114`. |
+| `engine/src/facts/kinds/section280E.ts:36–59` → `engine/src/federal/schedule-c/resolveInfo.ts:56` | Keep the restriction on the matching business alone. See `engine/src/federal/schedule-c/subjectTo280E.ts:24–26` and `engine/src/federal/schedule-c/bindings.ts:86–95,394–395`. | `liah` relies on the link. `nalesean` states the restriction. `engine/tests/unit/federal/schedule-c/section280E.test.ts:143–165` checks matching and unrelated businesses. |
 
-**Read.** Shared facts can stay shared. `F/1040/answers.ts:102,179` uses `facts/kinds/returnHeader.ts:29` and `facts/kinds/returnPreparer.ts:11`. `F/1040/headerAnswers.ts:60–69` and `1040/signing.ts:68–84` mention Form 540 but read ordinary address and preparer data. The separate federal refund choice at `1040/filingInfo.ts:167–168` also needs no move.
+**Read.** The business passes through `engine/src/facts/kinds/business.ts:430–444`, `engine/src/facts/kinds/activitiesOnReturn.ts:543–544` and `engine/src/facts/kinds/interestLimitOnReturn.ts:68–70`. California restores expenses separately in `engine/src/state/ca/schedule-ca/section280E.ts:58–102`. See `engine/tests/unit/state/ca/schedule-ca/section280E.test.ts:50–69`.
 
-**Run.** In the other direction, 203 California source files have 383 import or re-export references to 164 federal files, including types. **Read.** Examples include the federal AGI line read in `C/540/taxableIncome.ts:43–51`, the withholding list in `C/540/withholding.ts:7–26` and the header helper in `C/3540/bindings.ts:12,156`. **Inferred.** Allow states to read federal results and reuse common helpers. Preserve the difference between a missing line and zero.
+**Read.** Two California sources contribute to the shared dependency answer. `engine/src/facts/kinds/caDependentOfAnother.ts:12–14` and `engine/src/facts/kinds/caHealthCoverage.ts:127–135` reach `engine/src/claimable/claimableAsDependent.ts:58–77,129–145`, then `engine/src/federal/1040/answers.ts:149–157,166`.
 
-### C. Reconcile the searches
+| Other reader | Result to preserve | Check |
+| --- | --- | --- |
+| `engine/src/federal/1040/resolveInfo.ts:210`, `engine/src/federal/1040/adjustmentsAndDeductions.ts:57–60`, `engine/src/federal/1040/deductions.ts:106,151` | Both checkboxes and the wait on line 12e | `chesmal`, `engine/tests/unit/federal/1040/answers.test.ts:246–259,290–300` |
+| `engine/src/federal/2120/resolveInfo.ts:54–60` | A filer who can be claimed fails the dependency test | `haman` covers the form. `engine/tests/unit/federal/2120/relativeTests.test.ts:161–163,179` checks the condition. |
+| `engine/src/federal/8962/resolveInfo.ts:208–213,296–299`, `engine/src/federal/8962/bindings.ts:87–89`, `engine/src/federal/8962/lines.ts:39–40` | Family size and credit eligibility are separate | `engine/tests/unit/federal/8962/lawAudit.test.ts:443–482`. No synthetic sample files 8962. |
 
-**Run.** From `engine/src/federal`, `git grep -l state/ca -- .` finds **22** files. The next table accounts for each file. Across 2,087 federal TypeScript files I resolved 10,064 module references and followed 19,187 import/export names with the TypeScript checker, including aliases through the facts index. None resolved into a state folder. No literal federal form or field reference matched the 62 California form IDs, and I found no California filing-decision lookup there. This check cannot rule out arbitrary computed keys.
+**Run.** Omitting the dependency answers changed four of the eight synthetic returns that supplied them. Only `chesmal` changed federal fields (1040 and Schedule 8812). No Form 8889 sample supplies these keys. Removing state filing status from `annoura` or `reanne` changed only state forms. Neither files 8958.
 
-| Where (read) | What those files say (read) |
+### Other state behavior inside federal forms
+
+**Read.** These rules, warnings and labels use state information without importing a state implementation.
+
+| Where | What to preserve | Sample or test |
+| --- | --- | --- |
+| `engine/src/federal/8958/lines.ts:19–118,125–126,220–225,260–270`, `engine/src/federal/8958/resolveInfo.ts:89–104` | All nine states for spouses, three for registered partners and four where income from separate property is generally shared. A gain stays distinct. See `engine/src/federal/1040/communityProperty.ts:2–24`. | `careane` and `engine/tests/unit/federal/8958/lines.test.ts:337–352`. On $600 interest the nonowner gets $300 in Texas and $0 in California. |
+| `engine/src/federal/schedule-d/homeExclusion.ts:119–133`, `engine/src/federal/schedule-d/realEstateSales.ts:30,49,163–169,203`, `engine/src/federal/schedule-d/saleDocuments.ts:34,81` | Peace Corps service may change the exclusion. Preserve the stop at `engine/src/state/ca/schedule-ca/capitalGain.ts:27–36` without changing federal gain. | No synthetic service case. `engine/tests/unit/federal/schedule-d/homeSaleGaps.test.ts:81–103` checks both outcomes. |
+| `engine/src/federal/rentals/dwellingUse.ts:87–102`, `engine/src/state/ca/3885a/lines.ts:169` | Keep the rental share of state prior depreciation. Losing it can remove Form 3885A. | `noal` and `olver` have zero personal days. `engine/tests/unit/state/ca/3885a/lines.test.ts:37,51` and `engine/tests/unit/federal/schedule-e/personalUse.test.ts:114–129` cover the pieces. A combined mixed-use check is missing. |
+| `engine/src/federal/returnNames.ts:18–23`, `engine/src/baseFilingInfo.ts:37,82`, `engine/src/resolverInputs.ts:245–246` | Keep both names on a joint state return even when the federal header has one. | `annoura`, `reanne`, `engine/tests/unit/state/ca/3540/lawAudit.test.ts:178–179` |
+| `engine/src/federal/8829/deductionChoice.ts:27–39,51–57` | Remove California from the warning. Keep the stop for duplicate home expenses. | `berisha`, `engine/tests/unit/federal/8829/form.test.ts:79` |
+
+**Run.** The original comparison omitted one fact or decision key at a time across 333 synthetic cases, matching whole segments `ca`, `california`, `ftb`, `540` and `540nr`. Seven of 1,286 omissions changed filed federal results. Four involved `chesmal`, `karldin` and the two links on `liah`. Three removed ordinary records with a state in the ID (`annoura`, `jisao`, `geofram`). A separate check removed the nested depreciation value on `noal` and `olver`. Both lost Form 3885A.
+
+### What the searches find
+
+**Run.** TypeScript resolved 10,064 references in 2,087 federal files. None went directly into `engine/src/state/`. All 222 imports of the shared filing module were type-only, including `engine/src/federal/1040/filingInfo.ts:8`. Excluding `engine/src/filingInfo.ts` removed every path from federal code to a state, even through types. The runtime graph has no such path.
+
+**Read.** `engine/src/filingInfo.ts:16–29` needs the California specifications to assemble a type. The separate runtime registry at `engine/src/registry.ts:9–15,45` combines federal forms and catalogs with those from `engine/src/state/index.ts:9–13`. States use federal results such as adjusted gross income (`engine/src/state/ca/540/taxableIncome.ts:43–51`) and withholding (`engine/src/state/ca/540/withholding.ts:7–26`).
+
+**Run.** In that reverse direction, 203 California files make 383 references to 164 federal files. The original check of 19,187 imported or re-exported names found no hidden state import through an alias, and no literal federal lookup matched a California form ID or filing decision. Computed keys need separate checks.
+
+- `git grep -n state/ca -- engine/src/federal` finds 14 `QUESTIONS.md` files and eight TypeScript files with the path in comments only.
+- `rg -il -g '*.ts' 'California|\bCA\b|must_file_ca' engine/src/federal` finds 42 files. Removing comments with TypeScript's printer leaves 14, so 28 match in comments alone.
+- `git grep -n -e 'Form 540' -e 'FTB' -- 'engine/src/federal/*.ts'` finds 48 lines, all comments.
+
+**Read.** Nine of the 14 executable matches appear above. The other five concern federal geography, zones and unemployment. The wider search also needs identifiers like `CA_DEPENDENT_OF_ANOTHER_KEYS`, which the word boundary misses.
+
+| Federal use | Locations |
 | --- | --- |
-| 14 notes, each `<folder>/QUESTIONS.md` | `172:164–165`, `461:152`, `4970:78`, `4972:76–77`, `5471:30`, `6252:128,197`, `6765:100`, `7204:91`, `8615:10`, `8826:19`, `8833:74`, `8844:80`, `8941:103`, `8994:30`. Cross-references only. |
-| Eight comments in `.ts` files | `4562/assets:5` depreciation, `4952/otherIncome:10` investment income, `6252/totals:135` installment reporting, `8615/resolveInfo:34` child income, `schedule-a/giftLines:62` gifts, `schedule-a/stateIncomeTax:47` withholding, `schedule-c/section280E:5` and `schedule-c/subjectTo280E:19` disallowed costs. The withholding file also has the independent payment read in A. |
+| Foreign tax home, community property names, empowerment zones and eligible homes | `engine/src/federal/2555/dates.ts:38–40,79–127,159–166` (bare Georgia excluded), `engine/src/federal/8379/lines.ts:14–27` (line 5), `engine/src/federal/8844/zones.ts:13–58,75–77`, `engine/src/federal/8908/lines.ts:140–144` |
+| Federal unemployment credit reductions and compulsory payroll funds | `engine/src/federal/schedule-h/partII.ts:29–42` (2025 rates 1.2% CA and 4.5% VI), `engine/src/federal/schedule-a/stateIncomeTax.ts:107–130` (CA, NJ, NY, RI) |
+| Alaska dividend on Schedule 1 | `engine/src/federal/schedule-1/bindings.ts:94–95`, `engine/src/federal/schedule-1/filingInfo.ts:68–69`, `engine/src/federal/schedule-1/resolveInfo.ts:101,145,152,225`, `engine/src/federal/schedule-1/types.ts:54` |
+| Child's Alaska dividend | `engine/src/federal/8814/bindings.ts:78`, `engine/src/federal/8814/children.ts:145`, `engine/src/federal/8814/filingInfo.ts:18–19,39–40`, `engine/src/federal/8814/lines.ts:121–149`, `engine/src/federal/8814/totals.ts:12,33–40`, `engine/src/federal/8814/types.ts:26` |
+| Other calculations using that dividend | `engine/src/federal/4952/bindings.ts:39`, `engine/src/federal/4952/incomeLines.ts:39–50,68`, `engine/src/federal/8960/modifications.ts:90,102`, `engine/src/federal/8960/otherIncome.ts:133`, `engine/src/federal/172/reads.ts:57`, `engine/src/federal/schedule-eic/worksheet1.ts:213` |
+| Trans-Alaska pipeline credit | `engine/src/federal/3800/rows.ts:112`, `engine/src/federal/3800/types.ts:1608–1625` |
+| Alaska and Hawaii poverty tables | `engine/src/federal/8962/bindings.ts:33–34,54–55,126–136`, `engine/src/federal/8962/resolveInfo.ts:86–87`, `engine/src/federal/8962/filingInfo.ts:30`, `engine/src/federal/8962/types.ts:26–30`, `engine/src/federal/8962/core.ts:3,16,41` |
+| D.C. residence and first-time homebuyer credit | `engine/src/federal/1040/header.ts:26,38`, `engine/src/federal/8859/resolveInfo.ts:1,6,15–31`, `engine/src/federal/8859/types.ts:4`, `engine/src/federal/schedule-3/types.ts:42` |
+| Citations and address examples | `engine/src/federal/8915-f/designations.ts:33,87`, `engine/src/federal/8915-f/lines.ts:12,106`, `engine/src/federal/8915-f/periods.ts:16`, `engine/src/federal/8936-schedule-a/bindings.ts:205`, `engine/src/federal/8828/lines.ts:173`, `engine/src/federal/5471-schedule-o/people.ts:18` |
 
-**Run.** The wider `rg -il -g '*.ts' 'California|\bCA\b|must_file_ca' .` finds **42** files (39 case-sensitive). Of 14 with executable matches, nine are in A/B and five are in the first three rows below. Removing comments with the TypeScript printer eliminates the other 28. `8889/resolveInfo.ts` escapes this search because the underscore in `CA_DEPENDENT_OF_ANOTHER_KEYS` continues the word.
+### What users see
 
-| Federal sites (read, `.ts` unless shown) | Treatment (inferred) and checks |
+**Read.** These instructions and screens name a state today. The right column lists what supplies the answer or label.
+
+| Surface | Files and lines |
 | --- | --- |
-| `2555/dates:38–40,79–127,159–166`, `8908/lines:140–144` | Keep federal geography for a foreign tax home and eligible homes. Preserve the exception for bare “Georgia” in 2555. **Run** `bair`, `romanda`, `edelle`, `federal/2555/qualifies.test.ts` and `federal/8908/lines.test.ts`. |
-| `8379/lines:17–27`, `8844/zones:13–58,75–77` | Keep the names for line 5 and the federal list of empowerment zones. **Run** `erian`, `jaret`, `marin` and the two forms' `lines.test.ts` files. |
-| `schedule-h/partII:29–42` | Keep the 2025 federal unemployment credit reductions (CA 0.012, VI 0.045, otherwise zero). **Run** `geofram/facts.ts:110–112,185–186` and `federal/schedule-h/partII.test.ts:149–158`. |
-| `8958/lines:19–99,132` (also counted in B) | Preserve the complete domestic list, community jurisdictions and RDP subset even when only two states have profiles. **Run** `federal/8958/form.test.ts:94–109,178–213`. |
-| Comments alone, besides seven in the path table | `1040/communityProperty:6–7`, `2106/filingInfo:32`, `2441/lines:113`, `4952/resolveInfo:53`, `6251/bindings:175`, `7205/figures:268`, `7218/types:46` (activity letter CA), `8814/sharedConditions:2,8,13`, `8824/deadlines:44`, `8853/results:3`, `8889/filingInfo:79`, `8889/otherIncome:102`, `8889/results:5`, `8915-f/resolveInfo:138`, `982/filingInfo:15`, `982/form:53`, `982/resolveInfo:31`, `schedule-a/bindings:350`, `schedule-a/giftCategories:97`, `schedule-a/giftLimits:106–107`, `schedule-d/bindings:63`. Keep the explanations. |
+| Cade's scope, benefit and tax examples, address, residence, payments, county, use tax, refund and summary | `cade/src/mastra/agents/cade.instructions.ts:8,19–23,53–56,62,75,85–87,94,101,133–134,195–200,226–231,252–282,288,295,300,308,313,350`. Vehicle registration also appears in `cade/src/mastra/deductions/lifeQuestions.ts:21,55–56`. |
+| Fixed filing and balance labels, Form 540 amounts and chat example | `desktop/src/engine/engine.worker.ts:30,68–72,191,202,211–215,240`, `desktop/src/ui/HomeView.tsx:47,55,73`, `desktop/src/ui/overview/MoneyStrip.tsx:21–24,57–66`, `desktop/src/ui/inspector/ReturnInspector.tsx:46–54`, `desktop/src/ui/chat/ConversationStart.tsx:9` |
+| Deductions, current return and last year's return | `desktop/src/ui/DeductionsStrip.tsx:54`, `desktop/src/ui/overview/DeductionsComparison.tsx:11,29`, `desktop/src/ui/overview/LastYearReturn.tsx:114`, `desktop/src/ui/TaxPictureView.tsx:307`, `engine/src/deductions/evaluate.ts:95,172,198–207,279–286`, `desktop/src/core/taxPicture.ts:245–246,261,293,352–355`, `desktop/src/core/lastYearPicture.ts:20` |
+| Ask examples, jurisdiction switches and search | `desktop/src/ui/ask/AskStart.tsx:5–7,18`, `desktop/src/ui/ask/QuestionForm.tsx:5–9,34,41,54,72`, `desktop/src/ui/CommandPalette.tsx:100,178`, `desktop/src/ui/HomeView.tsx:289` |
+| Library publishers, conformance notice, section prefixes and filters | `desktop/src/ui/LibraryView.tsx:22`, `desktop/src/ui/LawReader.tsx:19–23,71,147`, `desktop/src/ui/library/LibraryTabs.tsx:12–14`, `desktop/src/ui/library/SearchForm.tsx:7,30–32`, `desktop/src/ui/library/useLibrarySearch.ts:8–12`, `desktop/src/ui/libraryInfo.ts:7–12,22–24,49,59`, `desktop/src/ui/useCanon.ts:29–31`, `desktop/src/kernel/types.ts:43–44`, `desktop/src/canonHost/lawReader.ts:38`. `desktop/src/ui/AskAnswer.tsx:16` is a comment. |
 
-**Read.** These groups use other state names, postal codes and form labels. **Inferred.** Keep each with the federal rule or the published form. Put the enumerations in reviewed data and have code read them through a neutral lookup.
+**Inferred.** Phase in the state-name test as rules, instructions and screens move. Reject new state keys and fixed names in federal logic, Cade's main prompt and rendered text, including templates and JSX props. Track existing exceptions by symbol and reason. Move federal geography, rates and published labels into shared data. If approved, allow only the sourced 8958 table in federal code. Ignore comments, user data and unrelated codes like `CT-2`. Test a forbidden label and an allowed row.
 
-| Purpose | Additional federal references |
-| --- | --- |
-| Alaska dividends and pipeline credit | `schedule-1/{bindings:94–95,filingInfo:68–69,resolveInfo:101,145,152,225,types:54}`, `8814/{bindings:78,children:145,filingInfo:18–19,39–40,lines:121–149,totals:12,33–40,types:26}`, `4952/{bindings:39,incomeLines:39–50,68}`, `8960/{modifications:90,102,otherIncome:133}`, `172/reads:57`, `schedule-eic/worksheet1:213`, `3800/{rows:112,types:1608–1625}`. **Run** `federal/8814/lines.test.ts:51–59` for the dividend split. |
-| Alaska and Hawaii poverty tables, D.C. coverage and homebuyer credit | `8962/{bindings:33–34,54–55,126–136,resolveInfo:86–87,filingInfo:30,types:26–30,core:3,16,41}`, `1040/header:26,38`, `8859/{resolveInfo:1,6,15–31,types:4}`, `schedule-3/types:42`. |
-| Federal fund labels, references and examples | `schedule-a/stateIncomeTax:107–130` (CA, NJ, NY, RI), `8915-f/{designations:33,87,lines:12,106,periods:16}` (Virginia source), `8936-schedule-a/bindings:205`, `8828/lines:173`, `5471-schedule-o/people:18`. The first group affects amounts. The rest are source or address references. |
-
-**Read.** Additional Form 540 references in comments are `1040/adjustmentsAndDeductions:51`, `1040/answers:144`, the header and signing sites in B, `schedule-2/resolveInfo:161`, `schedule-8812/resolveInfo:76` and `schedule-a/stateIncomeTax:46,55`. Other FTB pointers describe shared inputs, differences or downstream readers. See `2441/filingInfo:46`, `2441/lines:21,88`, `2555/lines:35`, `3468/lines:54`, `3903/resolveInfo:30`, `4562/assets:46,271`, `4562/filingInfo:10`, `4562/lines:4,230`, `461/resolveInfo:130`, `4835/farmTotals:15`, `4835/filingInfo:11`, `4952/lines:149,153,169`, `8582-cr/bindings:101`, `8582-cr/form:49`, `8582/activities:279,287`, `8582/allocation:233`, `8582/magi:32`, `8814/children:108`, `8824/exchange:68,138,164` and `8853/filingInfo:19`.
-
-### D. Where users see state assumptions
-
-**Read.** These are the main instructions, screen text and the helpers that supply it. **Inferred.** A filing label needs a filed return. A library label needs an available source. Those are different conditions.
-
-| Source and lines (read) | What to change or preserve (inferred) |
-| --- | --- |
-| `cade/src/mastra/agents/cade.instructions.ts:8,19–23,53–56,62,75,85–87,94,101` | Separate full-year California scope, benefit and tax examples, model of the two forms and address examples from federal intake. |
-| Same file `133–134,195–198,200,226–231,252–282,350` | Move payment, residence, refund, county and use-tax directions to the selected skill. Preserve the federal blindness question. The Oakland, Burlington (CA or VT) and county examples are instruction text. Also see `cade/src/mastra/deductions/lifeQuestions.ts:21,55–56` for vehicle registration. |
-| Same file `288,295,300,308,313` | Base the refund choices, summary and missing-document advice on the actual forms and returned links. |
-| `U/HomeView.tsx:47,55,73`, `overview/MoneyStrip.tsx:21–24,57–66`, `inspector/ReturnInspector.tsx:46–54`, `chat/ConversationStart.tsx:9` | Replace fixed California balances, filing labels and the chat example. `desktop/src/engine/engine.worker.ts:30,68–72,191,202,211–215,240` currently singles out 540. A null amount alone cannot tell whether a form files. |
-| `U/DeductionsStrip.tsx:54`, `overview/DeductionsComparison.tsx:11,29`, `overview/LastYearReturn.tsx:114`, `TaxPictureView.tsx:307` | Use the available comparisons and the prior packet's actual forms. See `deductions/evaluate.ts:95,172,198–207,279–286`, `desktop/src/core/taxPicture.ts:245–246,261,293,352–355` and `desktop/src/core/lastYearPicture.ts:20`. Keep the prior year distinct from this year. |
-| `U/ask/AskStart.tsx:5–7,18`, `ask/QuestionForm.tsx:5–9,34,41,54,72`, `CommandPalette.tsx:100,178`, `HomeView.tsx:289` | Supply examples, filter choices and search copy from available collections. Respect an explicit selection. |
-| `U/LibraryView.tsx:22`, `LawReader.tsx:19–23,71,147`, `library/LibraryTabs.tsx:12–14`, `library/SearchForm.tsx:7,30–32`, `library/useLibrarySearch.ts:8–12`, `libraryInfo.ts:7–12,22–24,49,59`, `useCanon.ts:29–31` | Keep publisher, conformance notice, section prefix, search and switch behavior together. `U/AskAnswer.tsx:16` is a citation comment. `desktop/src/kernel/types.ts:43–44` and `desktop/src/canonHost/lawReader.ts:38` encode the source identity. |
-
-### How to hold the line
-
-**Inferred.** Start with the import test. For existing violations, record precise file, symbol and reason, and shrink the list as each move lands. Reject new state-specific fact, decision and form identifiers in federal logic, and hard-coded state names in prompt strings, templates, JSX text and props. Check composed screen text too. Allow a sourced federal table or printed field by symbol, never by exempting an entire file. Ignore comments, generated catalogs, user data and unrelated codes such as `CT-2`, `MA MSA` and K-1 box codes. Test both a forbidden label and an allowed federal row.
-
-**Run.** I inventoried 333 made-up scenarios, ran 35 selected returns through `engine/tests/golden/runScenario.ts` with PDF checks off and ran 345 checks in 18 focused test files. All passed. These checks guard existing behavior. They do not independently establish the law. I compared filed fields and `pendingInputs` after omitting only the named facts from `evaluateScenario` inputs. I used only the synthetic subset for the reported results. No code or sample changed. **Read only** for prompts, screens and PR overlap. No app window or model ran.
+**Run.** `git ls-files 'engine/tests/scenarios/synthetic/*/index.ts' | wc -l` counts 333 fixtures. Passed 35/35 selected returns, 345/345 unit checks and 8/8 amount and question cases.
