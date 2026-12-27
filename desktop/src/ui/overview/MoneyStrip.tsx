@@ -8,6 +8,7 @@ export function MoneyStrip(props: {
 }) {
   const { summary, stillNeeded } = props;
   const money = summary?.money;
+  const showCalifornia = summary?.showCalifornia ?? true;
 
   const fedHeadline =
     money?.federalOwed && money.federalOwed > 0
@@ -24,7 +25,10 @@ export function MoneyStrip(props: {
       : { label: "California Refund", amount: money?.caRefund ?? null, tone: "var(--positive-fg)" };
 
   return (
-    <div className="grid grid-cols-4 border-b" style={{ background: "var(--bg-inspector)" }}>
+    <div
+      className={`grid ${showCalifornia ? "grid-cols-4" : "grid-cols-3"} border-b`}
+      style={{ background: "var(--bg-inspector)" }}
+    >
       <div className="border-r px-6 py-5">
         <div className="text-[13px] font-medium" style={{ color: "var(--text-tertiary)" }}>
           Wages
@@ -52,20 +56,22 @@ export function MoneyStrip(props: {
         </div>
       </div>
 
-      <div className="border-r px-6 py-5">
-        <div className="text-[13px] font-medium" style={{ color: "var(--text-tertiary)" }}>
-          {caHeadline.label}
+      {showCalifornia && (
+        <div className="border-r px-6 py-5">
+          <div className="text-[13px] font-medium" style={{ color: "var(--text-tertiary)" }}>
+            {caHeadline.label}
+          </div>
+          <div
+            className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight tabular-nums"
+            style={{ color: caHeadline.amount != null ? caHeadline.tone : "var(--text-primary)" }}
+          >
+            {formatMoney(caHeadline.amount)}
+          </div>
+          <div className="mt-1 text-[13px] tabular-nums" style={{ color: "var(--text-secondary)" }}>
+            Tax {formatMoney(money?.caTax)} · Withheld {formatMoney(money?.caWithheld)}
+          </div>
         </div>
-        <div
-          className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight tabular-nums"
-          style={{ color: caHeadline.amount != null ? caHeadline.tone : "var(--text-primary)" }}
-        >
-          {formatMoney(caHeadline.amount)}
-        </div>
-        <div className="mt-1 text-[13px] tabular-nums" style={{ color: "var(--text-secondary)" }}>
-          Tax {formatMoney(money?.caTax)} · Withheld {formatMoney(money?.caWithheld)}
-        </div>
-      </div>
+      )}
 
       <div className="px-6 py-5">
         <div className="text-[13px] font-medium" style={{ color: "var(--text-tertiary)" }}>

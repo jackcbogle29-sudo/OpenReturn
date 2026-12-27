@@ -1,12 +1,19 @@
 /* What an empty conversation shows: who answers, and questions to begin with. */
-const START = {
+import { createContext, useContext } from "react";
+
+// Both chat headers are nested inside ChatWorkspace, which owns the conversation state.
+export const ShowCaliforniaInChat = createContext(true);
+
+const starts = (showCalifornia: boolean) => ({
   return: {
     title: "Cade, your CPA for",
     intro:
       "Drop a W-2, 1099, or 1098 PDF anywhere in this window, or ask Cade what your return still needs. Every fact is stored with a citation and evaluated in the protected engine.",
     prompts: [
       "Check my case state and tell me what's still missing.",
-      "Walk me through my current Form 1040 and CA 540 numbers.",
+      showCalifornia
+        ? "Walk me through my current Form 1040 and CA 540 numbers."
+        : "Walk me through my current Form 1040 numbers.",
       "I have a new W-2 to add.",
     ],
   },
@@ -19,14 +26,14 @@ const START = {
       "Should I itemize or take the standard deduction?",
     ],
   },
-};
+});
 
 export function ConversationStart(props: {
   conversation: "return" | "deductions";
   filingTitle: string;
   onSend: (prompt: string) => void;
 }) {
-  const start = START[props.conversation];
+  const start = starts(useContext(ShowCaliforniaInChat))[props.conversation];
   return (
     <div className="rounded-2xl border p-6" style={{ background: "var(--bg-panel)" }}>
       <div className="text-[17px] font-semibold">{`${start.title} ${props.filingTitle}`}</div>

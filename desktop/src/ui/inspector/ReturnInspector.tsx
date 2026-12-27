@@ -41,19 +41,22 @@ function LiveTaxPicture({ summary }: { summary: EngineEvaluationSummary | null }
             )}
           </span>
         </div>
-        <div className="flex justify-between px-3.5 py-2.5">
-          <span style={{ color: "var(--text-secondary)" }}>
-            {money?.caOwed && money.caOwed > 0 ? "California Owed" : "California Refund"}
-          </span>
-          <span
-            className="font-bold tabular-nums"
-            style={{
-              color: money?.caOwed && money.caOwed > 0 ? "var(--warning-fg)" : "var(--positive-fg)",
-            }}
-          >
-            {formatMoney(money?.caOwed && money.caOwed > 0 ? money.caOwed : money?.caRefund)}
-          </span>
-        </div>
+        {summary?.showCalifornia !== false && (
+          <div className="flex justify-between px-3.5 py-2.5">
+            <span style={{ color: "var(--text-secondary)" }}>
+              {money?.caOwed && money.caOwed > 0 ? "California Owed" : "California Refund"}
+            </span>
+            <span
+              className="font-bold tabular-nums"
+              style={{
+                color:
+                  money?.caOwed && money.caOwed > 0 ? "var(--warning-fg)" : "var(--positive-fg)",
+              }}
+            >
+              {formatMoney(money?.caOwed && money.caOwed > 0 ? money.caOwed : money?.caRefund)}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

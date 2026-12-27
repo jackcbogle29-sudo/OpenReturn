@@ -2,8 +2,9 @@
  * The line above the deductions conversation: the comparison on each return and
  * the step the conversation is at. The item list opens on request.
  */
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { EngineEvaluationSummary } from "../engine/engineClient";
+import { ShowCaliforniaInChat } from "./chat/ConversationStart";
 import { formatMoney } from "./format";
 
 type Deductions = EngineEvaluationSummary["deductions"];
@@ -43,6 +44,7 @@ function Comparison(props: {
 
 export function DeductionsStrip(props: { deductions: Deductions }) {
   const { deductions } = props;
+  const showCalifornia = useContext(ShowCaliforniaInChat);
   const [showItems, setShowItems] = useState(false);
   const withAmount = deductions.items.filter((item) => item.amount != null && item.amount !== 0);
 
@@ -51,7 +53,7 @@ export function DeductionsStrip(props: { deductions: Deductions }) {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
           <Comparison place="Federal" data={deductions.comparison.federal} />
-          <Comparison place="California" data={deductions.comparison.ca} />
+          {showCalifornia && <Comparison place="California" data={deductions.comparison.ca} />}
         </div>
         <div className="flex items-center gap-3">
           <span style={{ color: "var(--text-secondary)" }}>{STEP_WORDS[deductions.next.step]}</span>
