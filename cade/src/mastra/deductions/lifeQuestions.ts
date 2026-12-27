@@ -122,6 +122,14 @@ export function lifeQuestionStatus(
   const answer = facts.get(lifeFactKey(question.id));
   if (answer === true) return "yes";
   if (answer === false) return "no";
+  /*
+   * Confirmed for every filer, never inferred from a mailing address. Settle
+   * only registration: federal Schedule A line 5c still covers personal property
+   * tax ("based on value alone", 2025 instructions p. 6).
+   */
+  if (question.id === "ca_vehicle" && facts.get("identity.full_year_texas") === true) {
+    return "settled";
+  }
   return itemsOf(question, items).some((item) => item.status !== "unasked") ? "settled" : "unasked";
 }
 
