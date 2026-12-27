@@ -92,7 +92,9 @@ describe("California on the return screens", () => {
       {
         ...falendreScenario,
         decisions: falendreScenario.decisions.filter(
-          (row) => row.decisionKey !== "decisions.scope.must_file_ca_540",
+          (row) =>
+            row.decisionKey !== "decisions.scope.must_file_ca_540" &&
+            row.decisionKey !== "decisions.scope.ca_residency",
         ),
       },
     ],
