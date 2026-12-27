@@ -1,0 +1,41 @@
+Base                                       NY IL NC GA PA NJ CO MI VA OH MA AZ
+AI: Microsoft only                         IL NY NC GA PA MI NJ OH VA CO AZ MA
+AI: Claude only                            NY IL NC GA PA CO NJ MA VA MI AZ OH
+AI: ChatGPT rank only                      NY IL GA NC PA MI VA NJ OH CO AZ MA
+AI: all three                              NY IL NC GA PA NJ MI VA CO OH MA AZ
+AI ignored                                 IL NC PA NY MI GA OH NJ VA CO AZ SC
+AI counts double                           NY IL GA NC NJ CO VA MA PA AZ UT MI
+Size: self-prepared e-filed returns        IL NC NY CO PA GA VA MI OH AZ NJ MA
+Size: all e-filed returns                  NY IL NC PA GA NJ CO MI VA MA OH AZ
+Complexity ignored                         NY IL GA PA NC NJ VA MA OH AZ MI CO
+Complexity counts half                     NY IL GA NC PA NJ VA MA OH MI CO AZ
+Complexity counts more (no fixed cost)     IL NC NY GA CO PA MI NJ VA UT OH MA
+Fixed cost 100                             NY IL GA NC PA NJ VA OH MA MI CO AZ
+All 8 complexity parts equal               NY IL NC PA GA NJ MI CO OH VA MA AZ
+
+Counting choices
+IL: every printed exempt-bond line counted (59, not 29)        IL place 2 | NY IL NC GA PA NJ CO MI
+GA: printed adjustment lines only (5 and 6)                    GA place 3 | NY IL GA NC PA NJ CO MI
+PA: state return only, local return left out                   PA place 3 | NY IL PA NC GA NJ CO MI
+OH: state return only, city and school returns left out        OH place 7 | NY IL NC GA PA NJ OH CO
+CO: printed additions only (7)                                 CO place 7 | NY IL NC GA PA NJ CO MI
+NC: twice the adjustments (74)                                 NC place 5 | NY IL GA PA NC NJ CO MI
+MD: 20 more business credits                                   MD place 14 | NY IL NC GA PA NJ CO MI
+
+5000 random weightings: median place, 5th-95th percentile, share of runs in top 3 and top 5
+ 1 NY median 1 range 1-5 top3 88% top5 96%
+ 2 IL median 2 range 1-2 top3 100% top5 100%
+ 3 NC median 3 range 2-5 top3 52% top5 98%
+ 4 GA median 4 range 3-7 top3 24% top5 80%
+ 5 PA median 5 range 3-7 top3 19% top5 69%
+ 6 NJ median 9 range 5-12 top3 0% top5 6%
+ 7 CO median 8 range 3-12 top3 10% top5 22%
+ 8 MI median 8 range 6-12 top3 0% top5 3%
+ 9 VA median 7 range 4-9 top3 4% top5 21%
+10 OH median 9 range 6-12 top3 0% top5 3%
+11 MA median 11 range 7-13 top3 1% top5 2%
+12 AZ median 10 range 9-12 top3 0% top5 0%
+13 UT median 14 range 12-19 top3 0% top5 0%
+14 MD median 14 range 13-17 top3 0% top5 0%
+15 SC median 17 range 13-22 top3 0% top5 0%
+16 MN median 16 range 14-18 top3 0% top5 0%
