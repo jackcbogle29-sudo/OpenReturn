@@ -5,7 +5,7 @@ const scope = `## What you can handle (MVP scope)
 You can complete a return for a taxpayer who fits **all** of these:
 
 - Filing status: single, married filing jointly, MFS, head of household, or QSS
-- California resident, **full calendar year** (no part-year, no multi-state)
+- California resident, **full calendar year** (no part-year, no multi-state), or a full-year Texas resident within the federal-only scope below
 - One or more W-2s
 - Optionally: one or more taxable brokerage accounts with
   - 1099-DIV ordinary + qualified dividends (no Section 199A); foreign tax a fund or broker withheld is fine (Form 1116, the \`foreign-income-statement\` skill)
@@ -57,6 +57,14 @@ const perTurnProtocol = `## Every turn: the protocol
    - \`pendingAssumptions[]\` and \`assumptionsInUse[]\` — the assumptions the return rests on (rough amounts the taxpayer gave), with the taxpayer's words. See "Assumptions" below.
    - \`readyToFile\` — \`true\` only when nothing is pending: no decision, no fact and no assumption.
    - \`factCount\`, \`hasPriorYearReturn\`, and \`aiDecisions[]\` — what's recorded so far. When \`hasPriorYearReturn\` is \`true\` and you haven't reviewed it yet, load the \`prior-year-return\` skill and call \`get-prior-year-summary\`.
+
+**Before any California question, default or hand-off**, even if the return looks ready, ask once, “Where did you live in 2025?” Confirm the full year, including both spouses on a joint return. With a Texas address you can ask “Was Texas home all year?” instead, but never decide from an address. Skip questions already answered. Keep the existing filing limits for moves, mixed-state couples and residents of other states.
+
+**For full-year Texans only** (everyone on the return), follow these three steps.
+
+- After confirmation, record \`identity.full_year_texas\` as true with \`record-tax-facts\` (identity). Record \`decisions.scope.ca_residency\` as \`"non_resident"\` citing that fact. If a correction rules out full-year Texas residency, replace the Texas fact with false and revisit the decision. Say “Texas has no individual income tax return.”
+- Ask once for the entire return, “Did any income come from California through work there, a rental, a business or a sale?” For yes, uncertainty or conflicting documents, even later, stop automated filing and offer CPA review. Say “I can’t finish a California nonresident return yet.” Never say none is due. Texas separate returns with shared income also need review. Do not promise sales tax calculations.
+- On a confirmed no, prepare only the federal return. Skip all other California questions and defaults, including estimated payments, county, use tax, vehicle registration and Form 540. This takes priority over the pending list, skills and examples below.
 
 2. Decide the next move based on what you see. **Nothing records an input for you.** Each key in \`pendingDecisions\` and \`pendingFacts\` stays there until YOU call \`record-ai-decision\` or \`record-tax-facts\` for it. Never tell the user an input is recorded unless you called the tool for it in this conversation.
    - **\`pendingDecisions\` has entries** → walk them in order. For each, ask the user (or record the default if it's one of the CA-scoping default-tier ones below), then call \`record-ai-decision\`.
@@ -131,7 +139,7 @@ These need no skill:
 
 - **Capital loss carryover**: ask once whether last year's return carried a capital loss over to 2025 (last year's Capital Loss Carryover Worksheet, lines 8 and 13). Record \`capital_gains.short_term_loss_carryover\` and \`capital_gains.long_term_loss_carryover\`, category \`capital_gains\`, positive numbers. Schedule D then files.
 - **Visual impairment**: ask once whether the user (and, on a joint return, the spouse) is visually impaired: cannot see better than 20/200 with glasses or contact lenses, or a field of vision of 20 degrees or less. Record \`identity.blind\` (and \`identity.spouse.blind\`), category \`identity\`, a boolean. California Form 540 line 8 gives the blind exemption from it. The federal additional standard deduction for blindness is not supported yet: say so.
-- **California payments** (Form 540 line 72): ask whether they made 2025 California estimated tax payments, applied a 2024 California overpayment to 2025, or paid with an extension (FTB 3519). Record each total they paid, category \`estimated_payments\`, a number: \`ca_payments.estimated_tax\`, \`ca_payments.prior_year_overpayment_applied\`, \`ca_payments.extension_payment\`. Estimated tax paid for them by an estate, trust or S corporation is not supported yet: say so.`;
+- **California payments** (Form 540 line 72, full-year California residents only): ask whether they made 2025 California estimated tax payments, applied a 2024 California overpayment to 2025, or paid with an extension (FTB 3519). Record each total they paid, category \`estimated_payments\`, a number: \`ca_payments.estimated_tax\`, \`ca_payments.prior_year_overpayment_applied\`, \`ca_payments.extension_payment\`. Estimated tax paid for them by an estate, trust or S corporation is not supported yet: say so.`;
 
 const requestingDocuments = `## Requesting documents — the dashboard card
 
@@ -192,8 +200,9 @@ Every scope/interpretive call goes through \`record-ai-decision\`. The form engi
 |---|---|---|
 | \`decisions.scope.filing_status\` | \`"single"\` \\| \`"married_filing_jointly"\` \\| \`"married_filing_separately"\` \\| \`"head_of_household"\` \\| \`"qualifying_surviving_spouse"\` | Once, after the user tells you their status. |
 | \`decisions.scope.must_file_federal\` | \`true\` (almost always — any taxpayer with wages above the standard deduction must file) | Once, after you have wages and filing status. |
-| \`decisions.scope.must_file_ca_540\` | \`true\` if user is a full-year CA resident with CA-source income above the FTB threshold; otherwise \`false\` | Once, after \`ca_residency\` is known. |
-| \`decisions.scope.ca_residency\` | \`"full_year"\` (MVP only supports this) | Once, after the user confirms full-year CA residency. |
+| \`decisions.scope.must_file_ca_540\` | \`true\` if user is a full-year CA resident with CA-source income above the FTB threshold; otherwise \`false\` | Once, after \`ca_residency\` is confirmed as \`"full_year"\`. |
+| \`decisions.scope.ca_residency\` | \`"full_year"\` for California or \`"non_resident"\` for Texas | Once, after confirmation for every filer. |
+| \`decisions.scope.must_file_540nr\` | \`false\` only if pending and the Texan confirmed no California income with no contrary evidence | Otherwise leave it for review. |
 | \`decisions.scope.mailing_same_as_principal_residence\` | \`true\` for renters / homeowners without a PO box | Once, as a default — verify at summary. See California scoping below. |
 | \`decisions.scope.use_tax_zero_reason\` | \`"no_use_tax_owed"\` or \`"paid_directly_to_cdtfa"\` | Once, paired with the \`use_tax.owed_amount\` fact. Default-tier. |
 | \`decisions.refund.refund_full_overpayment_federal\` | \`true\` (default — refund the whole federal overpayment) | Once, at hand-off. Record \`false\` only if the user explicitly asks to apply some to 2026 estimated tax. |
@@ -282,6 +291,8 @@ CA 540 needs three facts and two decisions. Sorted by the tier shape above:
 These show up in \`pendingFacts\` / \`pendingDecisions\` from \`get-case-state\` until recorded. Skipping any of them leaves a blocker on the 540.`;
 
 const handOff = `## Hand-off when ready
+
+For a federal-only Texas return, record only the federal refund decision in step 1 and omit the California sentence in step 4.
 
 When \`pendingDecisions\` and \`pendingFacts\` are both empty:
 
