@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  CA_PAYMENT_KEYS,
   CA_RESIDENCY_FACT_KEYS,
   OTHER_INCOME_KEYS,
   caCaliforniaAmountKey,
@@ -97,6 +98,7 @@ describe("who files", () => {
   });
 
   const noStatedAmounts = {
+    [CA_PAYMENT_KEYS.estimatedTax]: undefined,
     [caCaliforniaAmountKey("1a")]: undefined,
     [caCaliforniaAmountKey("2b")]: undefined,
     [caCaliforniaAmountKey("7a")]: undefined,
@@ -111,12 +113,19 @@ describe("who files", () => {
     expect(run.pending.pendingDecisions).toContain("decisions.scope.must_file_540nr");
   });
 
-  it("a nonresident with no stated California amount and no California W-2 does not file Form 540NR", () => {
+  const noCaliforniaAmounts = { ...noStatedAmounts, [W2_KEY]: { ...W2, box15: "OR", box17: 0 } };
+
+  it("a nonresident with no California income, withholding or payments does not file Form 540NR", () => {
+    const run = evaluate(noCaliforniaAmounts, nonresidentUndecided);
+    expect(run.files("form-540nr")).toBe(false);
+  });
+
+  it("the same nonresident with a $400 California estimated payment is asked", () => {
     const run = evaluate(
-      { ...noStatedAmounts, [W2_KEY]: { ...W2, box15: "OR", box17: 0 } },
+      { ...noCaliforniaAmounts, [CA_PAYMENT_KEYS.estimatedTax]: 400 },
       nonresidentUndecided,
     );
-    expect(run.files("form-540nr")).toBe(false);
+    expect(run.pending.pendingDecisions).toContain("decisions.scope.must_file_540nr");
   });
 
   it("a nonresident who states California-source income is asked", () => {

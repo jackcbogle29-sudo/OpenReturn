@@ -9,16 +9,31 @@
 import {
   CA_COMPETES_KEYS,
   CA_HISTORIC_REHAB_KEYS,
+  CA_PAYMENT_KEYS,
   CA_RESIDENCY,
   CA_RESIDENCY_DECISION_KEY,
+  CA_RETURN_AMOUNT_KEYS,
   getCaApportioningBusinessFacts,
   getGamblingWinningsFacts,
   getNonemployeeCompensationFacts,
   getPaymentTransactionsFacts,
+  isBusinessFactKey,
+  isBusinessPropertySaleFactKey,
+  isDividendFactKey,
+  isFarmFactKey,
+  isFarmRentalFactKey,
+  isForm1099SFactKey,
+  isGovernmentPaymentsFactKey,
+  isInstallmentSaleFactKey,
   isInterestFactKey,
+  isK1FactKey,
+  isLikeKindExchangeFactKey,
   isMiscIncomeFactKey,
+  isRealEstateSaleFactKey,
+  isRentalFactKey,
   isRetirementDistributionFactKey,
   isW2FactKey,
+  K1_CATEGORY,
   readCaCaliforniaAmounts,
 } from "../../../facts/index.js";
 import type { MustFileResolution } from "../../../filingInfo.js";
@@ -43,11 +58,19 @@ const aboveZero = (amount: unknown) => typeof amount === "number" && amount > 0;
 interface StateBoxes {
   state: string;
   amounts: string[];
+  checkWhenBlank?: boolean;
 }
 
-/* A form whose state box names California with an amount above 0 in one of its amount boxes. */
-const showsCaliforniaAmount = (form: Boxes, boxes: StateBoxes) =>
-  namesCalifornia(form[boxes.state]) && boxes.amounts.some((box) => aboveZero(form[box]));
+/* A California W-2 with neither amount filled in needs a check. A stated 0 is an answer. */
+function needsStateCheck(form: Boxes, boxes: StateBoxes): boolean {
+  if (!namesCalifornia(form[boxes.state])) return false;
+  const amounts = boxes.amounts.map((box) => form[box]);
+  return (
+    amounts.some(aboveZero) ||
+    (boxes.checkWhenBlank === true &&
+      amounts.every((value) => value == null || (typeof value === "string" && !value.trim())))
+  );
+}
 
 const valuesOf = (rows: ReadonlyArray<{ value: unknown }>) => rows.map((row) => row.value as Boxes);
 const keyed = (inputs: ResolverInputs, category: string, isKey: (key: string) => boolean) =>
@@ -55,13 +78,19 @@ const keyed = (inputs: ResolverInputs, category: string, isKey: (key: string) =>
 
 /*
  * The forms with a state box, and the boxes that hold California income or
- * California tax withheld: W-2 boxes 15 to 17, W-2G 13 to 15, 1099-INT 15 and
+ * California tax withheld: W-2 boxes 15 to 17, W-2G 13 to 15,
+ * 1099-DIV 14 and 16, 1099-G 10a and 11, 1099-INT 15 and
  * 17, 1099-MISC 16 to 18, 1099-K 6 and 8, 1099-NEC 5 to 7, 1099-R 14 to 16
  * (the forms' state boxes, as state/ca/540/withholding.ts reads them).
  */
 function californiaForms(inputs: ResolverInputs): Array<[Boxes[], StateBoxes]> {
   return [
-    [keyed(inputs, "wages", isW2FactKey), { state: "box15", amounts: ["box16", "box17"] }],
+    [
+      keyed(inputs, "wages", isW2FactKey),
+      { state: "box15", amounts: ["box16", "box17"], checkWhenBlank: true },
+    ],
+    [keyed(inputs, "investment_income", isDividendFactKey), { state: "box14", amounts: ["box16"] }],
+    [keyed(inputs, "other", isGovernmentPaymentsFactKey), { state: "box10a", amounts: ["box11"] }],
     [
       getGamblingWinningsFacts(inputs.facts) as unknown as Boxes[],
       { state: "box13", amounts: ["box14", "box15"] },
@@ -169,9 +198,62 @@ function hasCaliforniaIncome(inputs: ResolverInputs): boolean {
     stated ||
     apportioning ||
     californiaForms(inputs).some(([forms, boxes]) =>
-      forms.some((form) => showsCaliforniaAmount(form, boxes)),
+      forms.some((form) => needsStateCheck(form, boxes)),
     )
   );
+}
+
+/*
+ * 2025 Form 540NR booklet, lines 82 and 83: "California Estimated Tax and
+ * Other Payments" and "Withholding (Form 592-B and/or Form 593)". A payment
+ * warrants a filing check even without a stated California income amount.
+ */
+const paymentKeys = [
+  ...Object.values(CA_PAYMENT_KEYS),
+  CA_RETURN_AMOUNT_KEYS.withholding592B,
+  CA_RETURN_AMOUNT_KEYS.withholding593,
+];
+
+/* Form 4797 identifies buildings, land and farmland by kind. Never read a place from a description. */
+function businessRealEstate(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.kind === "section_1250" || value.kind === "land" || value.kind === "section_1252")
+  );
+}
+
+/*
+ * FTB, Part-year resident and nonresident: "Rent from real property located
+ * in California" and "Income from a California business, trade or profession".
+ * Only the property's or business's own state counts. An old Form 540 no
+ * settles an unknown location but cannot rule out a known California source.
+ */
+function propertyOrBusinessNeedsReview(inputs: ResolverInputs): boolean {
+  const askIfUnknown = inputs.decisionByKey.get(FORM_540_KEY) !== false;
+  return inputs.facts.some(({ category, key, value }) => {
+    if (
+      (category === "rental" && isRentalFactKey(key)) ||
+      (category === "self_employment" && isBusinessFactKey(key))
+    ) {
+      const address = isRecord(value) ? value.address : undefined;
+      const state = isRecord(address) ? address.state : undefined;
+      if (typeof state !== "string" || !state.trim()) return askIfUnknown;
+      const location = state.trim().toUpperCase();
+      return location === CALIFORNIA || location === "CALIFORNIA";
+    }
+    if (!askIfUnknown) return false;
+    return (
+      (category === K1_CATEGORY && isK1FactKey(key)) ||
+      (category === "self_employment" && isFarmFactKey(key)) ||
+      (category === "rental" && isFarmRentalFactKey(key)) ||
+      (category === "capital_gains" &&
+        (isRealEstateSaleFactKey(key) || isInstallmentSaleFactKey(key))) ||
+      (category === "other" &&
+        (isForm1099SFactKey(key) ||
+          isLikeKindExchangeFactKey(key) ||
+          (isBusinessPropertySaleFactKey(key) && businessRealEstate(value))))
+    );
+  });
 }
 
 /* A stated amount above 0, or one not stated yet. */
@@ -195,7 +277,7 @@ function owesCreditRecapture(inputs: ResolverInputs): boolean {
 
 /*
  * The explicit decision decides. Without it, a part-year resident, or a
- * nonresident with California-source income or a credit recapture, is asked: the filing requirement
+ * nonresident with a California filing signal, is asked: the filing requirement
  * compares gross income and AGI from all sources under California law with the
  * booklet's charts (ca-540nr-booklet-2025::sec::do-i-have-to-file::b01, Steps 1
  * to 4), amounts the resolver cannot see, so Cade decides it. Anyone else does
@@ -222,13 +304,17 @@ export function form540NRMustFile(inputs: ResolverInputs): MustFileResolution {
   const asks =
     residency === CA_RESIDENCY.partYear ||
     (residency === CA_RESIDENCY.nonresident &&
-      (hasCaliforniaIncome(inputs) || owesCreditRecapture(inputs)));
+      (inputs.decisionByKey.get(FORM_540_KEY) === true ||
+        paymentKeys.some((key) => aboveZero(inputs.factByKey.get(key))) ||
+        hasCaliforniaIncome(inputs) ||
+        owesCreditRecapture(inputs) ||
+        propertyOrBusinessNeedsReview(inputs)));
   if (asks) return { decisionKey: MUST_FILE_540NR_KEY, value: undefined, derivation: undefined };
   return {
     decisionKey: MUST_FILE_540NR_KEY,
     value: false,
     derivation: derivation(
-      `no decision, and the residency (${String(residency ?? "not stated")}) is not a part-year resident's or a nonresident's with a California amount or a credit recapture`,
+      `no decision, and the residency (${String(residency ?? "not stated")}) is not a part-year resident's or a nonresident's with a conflicting filing answer, a California amount, a credit recapture or a source to check`,
     ),
   };
 }
@@ -260,9 +346,22 @@ function form540TwoEZInstead(): MustFileResolution {
 /*
  * Form 540's own must-file: its explicit decision, except on a return that
  * files Form 540NR, which does not file Form 540 (which-form-to-use::b01), or
- * Form 540 2EZ. With neither, every return resolves as it did before.
+ * Form 540 2EZ. A nonresident never needs a resident filing decision, even
+ * while the decision about Form 540NR is pending.
  */
 export function form540MustFile(inputs: ResolverInputs): MustFileResolution {
+  if (inputs.decisionByKey.get(CA_RESIDENCY_DECISION_KEY) === CA_RESIDENCY.nonresident) {
+    return {
+      decisionKey: FORM_540_KEY,
+      value: false,
+      derivation: {
+        decidedBy: "engine",
+        rule: "A nonresident uses Form 540NR if a California return is required.",
+        triggeredByFactKeys: [],
+        triggeredByDecisionKeys: [CA_RESIDENCY_DECISION_KEY],
+      },
+    };
+  }
   if (!files540NR(inputs)) {
     if (inputs.decisionByKey.get(FORM_540_2EZ_KEY) === true) return form540TwoEZInstead();
     return resolveMustFile(inputs.decisionByKey, { explicitKey: FORM_540_KEY });
