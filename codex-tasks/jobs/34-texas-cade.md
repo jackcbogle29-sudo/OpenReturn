@@ -1,5 +1,7 @@
 # Job 34: Cade asks where the person lived first, and accepts a full-year Texan
 
+**On hold.** Don't work on this until a new note says so. The split by state comes first, and Cade's part then becomes a skill for each state.
+
 **Marker line:** `Queue job: 34`. **Branch:** `codex-job-34`. **Waits for:** 33.
 
 **Owns:** `cade/src/mastra/agents/cade.instructions.ts`, `cade/src/mastra/deductions/lifeQuestions.ts`, and their tests.

@@ -1,5 +1,9 @@
 # Job 33: no California form and no California question for a person who has nothing to do with California
 
+**On hold.** Don't work on this until a new note says so. The maintainer keeps only the small fix here: a nonresident with **no** California income gets no California form and no California question. Noticing a rental, a K-1 or a sale moves to his issue #1235. The fix comes after the split by state.
+
+**For whoever writes that note:** a nonresident **with** California income must never be finished without a word. The review of #38 showed how that happens: once the general question is gone, every sign that the code doesn't look for ends in "ready". So the small fix may not take a missing sign as proof. Where nobody has said that there is no California income, today's question stays.
+
 **Marker line:** `Queue job: 33`. **Branch:** `codex-job-33`. **Waits for:** nothing.
 
 **Owns:** `engine/src/state/ca/540nr/mustFile.ts`, its tests, and `engine/src/state/ca/540/QUESTIONS.md` if a choice has to be written down.

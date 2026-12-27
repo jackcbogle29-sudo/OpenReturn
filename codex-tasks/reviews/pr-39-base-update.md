@@ -1,5 +1,7 @@
 # Pull request #39, Cade and a full-year Texan: take in the corrected engine
 
+**On hold.** Don't take it until a new note says so.
+
 Handed in at `60ccd2daa`, branch `codex-job-34`, on job 33 as it was at `3955c6087`. **Waits for:** the note on #38. This is not a review: that comes after it.
 
 **Close with:** `Base updated: pr-39`. **Take it with** an empty commit, "Take base update pr-39".

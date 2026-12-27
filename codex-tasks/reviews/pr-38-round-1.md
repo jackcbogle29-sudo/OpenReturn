@@ -1,5 +1,7 @@
 # Pull request #38, a nonresident's California return: round 1
 
+**On hold, withdrawn as work to finish.** Its findings stay true and are kept for later: see [job 33](../jobs/33-texas-engine.md).
+
 Reviewed at `3955c6087`, branch `codex-job-33`. Push the fix to that branch. Job 34 is built on it, and [pr-39-base-update.md](pr-39-base-update.md) brings the fix there once this note is answered.
 
 **Close with:** `Review answered: pr-38 round 1`

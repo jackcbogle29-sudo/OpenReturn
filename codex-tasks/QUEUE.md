@@ -1,8 +1,10 @@
 # Queue for Codex
 
-**Open now: two review notes, on #38 and #37.** They share no file. The third, on #39, waits for the one on #38.
+**Open now: job 36. Take it next.** It is research and one document.
 
-- **Jobs 33, 34 and 35** are handed in, so nobody takes them again. What is left of them is in the three notes.
+**On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The maintainer wants the code split by state before anything for Texas is built. If you are working on one of them, push what you have, write "On hold" at the top of its description, and stop there, finished or not. Don't take them up until a new note here says so. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
+
+- **The question in #38, whether it may change `engine/src/resolverInputs.ts`:** no. Its review note is withdrawn as work to finish.
 - **Everything else** is done and reviewed.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
@@ -24,9 +26,9 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-38-round-1.md](reviews/pr-38-round-1.md) | #38, a nonresident's California return (job 33) | `540nr/mustFile.ts` and its tests | `Review answered: pr-38 round 1` |
-| [reviews/pr-37-round-1.md](reviews/pr-37-round-1.md) | #37, no California labels in the app (job 35) | one test in `desktop/tests` | `Review answered: pr-37 round 1` |
-| [reviews/pr-39-base-update.md](reviews/pr-39-base-update.md). **Waits for** the note on #38 | #39, Cade and a full-year Texan (job 34) | the files of job 34 | `Base updated: pr-39` |
+| On hold: [reviews/pr-38-round-1.md](reviews/pr-38-round-1.md) | #38, a nonresident's California return (job 33) | | On hold. Withdrawn as work to finish. Don't take it |
+| Closed: [reviews/pr-37-round-1.md](reviews/pr-37-round-1.md) | #37, no California labels in the app (job 35) | | Closed. The line in the test is in, at `2ad8436c9` |
+| On hold: [reviews/pr-39-base-update.md](reviews/pr-39-base-update.md) | #39, Cade and a full-year Texan (job 34) | | On hold. Don't take it |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-4-round-1.md](reviews/pr-4-round-1.md) | #4, Schedule K-1 (job K1) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-5-round-1.md](reviews/pr-5-round-1.md) | #5, reading documents in the desktop app (job READER) | | Closed. Reviewed again and fit |
@@ -46,15 +48,16 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Closed: [reviews/pr-22-round-1.md](reviews/pr-22-round-1.md) | #22, Form 1099-C (job 13) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | | Closed. Reviewed again and fit |
 
-A row that says "Closed" is finished: don't take it. It holds none of the three places, even when its pull request lacks the marker line.
+A row that says "On hold" is not to be taken, and holds none of the three places either. A row that says "Closed" is finished: don't take it. It holds none of the three places, even when its pull request lacks the marker line.
 
 ## Jobs, in this order
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 33 Texas, the engine: no California form and no California question without California income | [jobs/33-texas-engine.md](jobs/33-texas-engine.md) | nothing | Handed in as #38. Its review note is open above |
-| 35 Texas, the app: no California labels when no California form files | [jobs/35-texas-app.md](jobs/35-texas-app.md) | nothing | Handed in as #37 and fit. One line in a test is open above |
-| 34 Texas, Cade: ask where the person lived first, and accept a full-year Texan | [jobs/34-texas-cade.md](jobs/34-texas-cade.md) | 33 | Handed in as #39. It takes in the corrected job 33 first, see the note above. The review comes after that |
+| 36 What has to move so that federal code names no state (findings only) | [jobs/36-state-split-findings.md](jobs/36-state-split-findings.md) | nothing | `Queue job: 36` |
+| On hold: 33 Texas, the engine: no California form and no California question without California income | [jobs/33-texas-engine.md](jobs/33-texas-engine.md) | nothing | On hold. #38 will be cut down to a small fix, on top of the split by state |
+| On hold: 35 Texas, the app: no California labels when no California form files | [jobs/35-texas-app.md](jobs/35-texas-app.md) | nothing | On hold. #37 is reviewed and fit, and waits for the split by state |
+| On hold: 34 Texas, Cade: ask where the person lived first, and accept a full-year Texan | [jobs/34-texas-cade.md](jobs/34-texas-cade.md) | 33 | On hold. #39 is handed in and not reviewed |
 | Closed: 32 Try the document reader in the desktop app on Windows | [jobs/32-try-the-reader.md](jobs/32-try-the-reader.md) | nothing | Closed. Pull request #36 is reviewed: works in the app |
 | Closed: 31 What is different for a Texan (findings only) | [jobs/31-texas-findings.md](jobs/31-texas-findings.md) | nothing | Closed. Pull request #35 is reviewed, and the findings are with the maintainer |
 | Closed: 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | Closed. Pull request #30 is reviewed: works in the app |
@@ -88,7 +91,7 @@ A row that says "Closed" is finished: don't take it. It holds none of the three 
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 35 are all handed in.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 36, only 36 is open, and 33 to 35 are on hold.
 
 ## When something is open or done
 
