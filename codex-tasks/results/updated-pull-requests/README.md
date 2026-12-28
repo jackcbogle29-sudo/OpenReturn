@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204.
+**Works in the app** — #1204, #1201.
 
-**Not tried yet** — #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
+**Not tried yet** — #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -23,6 +23,14 @@ I opened Nesta, then Alex, then used Fill PDF for Nesta’s Form 1040. I read th
 
 [main](1204-main.png) · [branch](1204-branch.png)
 
+### #1201 · Large cash gift · `330464149`
+
+Alex had no itemize decision. I removed the Schedule CA decision and added $20,000 cash under `charitable`. On main, Deductions recommended standard ($15,750 against $4,035) without flagging the omitted gift. On the branch it showed dashes and Summary’s comparison said “Not decided”, though Summary still called the return ready.
+
+In Ledger I entered `charitable.all_to_fifty_percent_organizations` as true. Both sides then showed $24,035 itemized against $15,750 standard. On the branch I recorded the itemized choice through the filing store. The window then showed $7,009 tax, $9,420 withheld and $2,411 on line 35a, with nine answers still needed.
+
+[main](1201-main.png) · [branch](1201-branch.png)
+
 ## Verified
 
-I checked 1 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 2 of the eleven updated pull requests in the Windows dev window. The rest are pending.
