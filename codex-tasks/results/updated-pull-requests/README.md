@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220.
 
-**Not tried yet** — #1220, #1222, #1223.
+**Not tried yet** — #1222, #1223.
 
 ## How I checked
 
@@ -93,6 +93,16 @@ I kept Careane’s identity, filing, address and decision records and used one $
 
 [before answer](1219-before-answer.png) · [answered](1219-answered.png)
 
+### #1220 · Student outside the return · `a7c59f7ec`
+
+I added Soren’s 1098-T and student record to Lini, then entered `false` for `education.credit_student.soren` under `education` in Ledger.
+
+| [Earlier main](https://github.com/jackcbogle29-sudo/OpenReturn/blob/bdda2b2f4/codex-tasks/results/pr-1220/README.md) | Branch |
+| --- | --- |
+| Ready with a $10,228 refund including the extra student. | Still Needed asked about Soren. The $6,903 refund appeared beside “In progress” and one answer needed, with both credit lines absent. After the answer, the question cleared. Form 1040 line 29 was 1,000, Schedule 3 line 3 was 1,500 and the ready return showed $9,228 on line 35a. |
+
+[question](1220-question.png) · [answered](1220-answered.png)
+
 ## Verified
 
-I checked 8 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 9 of the eleven updated pull requests in the Windows dev window. The rest are pending.
