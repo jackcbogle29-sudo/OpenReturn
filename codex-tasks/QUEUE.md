@@ -1,8 +1,6 @@
 # Queue for Codex
 
-**Open now: one small review note on the gift tax return (Form 709), #44 round 2.** It needs no app window, so the cloud machine can do it. It may change `codex-job-39` too, as the note says.
-
-- **Parts 3 to 7 of the brief** are not open. Don't start them.
+**Nothing is open now.** Both parts of the gift tax return (Form 709), #43 and #44, are reviewed and fit. Leave them and their branches as they are. Parts 3 to 7 of that brief are not open, so don't start them.
 
 **On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The maintainer wants the code split by state before anything for Texas is built. If you are working on one of them, push what you have, write "On hold" at the top of its description, and stop there, finished or not. Don't take them up until a new note here says so. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
 
@@ -28,7 +26,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-44-round-2.md](reviews/pr-44-round-2.md) | #44, the filled Form 709 (job 40), with one line from #43 | the files that #43 and #44 change | `Review answered: pr-44 round 2` |
+| Closed: [reviews/pr-44-round-2.md](reviews/pr-44-round-2.md) | #44, the filled Form 709 (job 40), with one line from #43 | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-43-round-1.md](reviews/pr-43-round-1.md) | #43, must a person file a gift tax return? (job 39) | | Closed. Its five points are fixed |
 | Closed: [reviews/pr-44-round-1.md](reviews/pr-44-round-1.md) | #44, the filled Form 709 (job 40) | | Closed. Round 2 follows |
 | Closed: [reviews/pr-40-round-1.md](reviews/pr-40-round-1.md) | #40, what the split by state has to move (job 36) | | Closed. Reviewed again, and the findings are with the maintainer |
@@ -60,8 +58,8 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | Handed in as #43. Round 2 of #44 may still change one condition |
-| 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | Handed in as #44. Round 2 of its review is open |
+| Closed: 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | Closed. Pull request #43 is reviewed and fit |
+| Closed: 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | Closed. Pull request #44 is reviewed and fit |
 | Closed: 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Closed. Pull request #41 is reviewed: works in the app |
 | Closed: 38 Try eleven updated pull requests in the desktop app | [jobs/38-try-the-updated-pull-requests.md](jobs/38-try-the-updated-pull-requests.md) | 37 | Closed. Pull request #42 is reviewed: works in the app |
 | Closed: 36 What has to move so that federal code names no state (findings only) | [jobs/36-state-split-findings.md](jobs/36-state-split-findings.md) | nothing | Closed. Pull request #40 is reviewed, and the findings are with the maintainer |
@@ -101,7 +99,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 40, none is open to take: 39 and 40 are handed in and have review notes, and 33 to 35 are on hold.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 40, none is open: 33 to 35 are on hold, and the rest are closed.
 
 ## When something is open or done
 
