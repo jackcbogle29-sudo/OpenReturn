@@ -57,8 +57,8 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | --- | --- | --- | --- |
 | 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | `Queue job: 39` |
 | 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | `Queue job: 40` |
-| 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Handed in as #41 |
-| 38 Try eleven updated pull requests in the desktop app | [jobs/38-try-the-updated-pull-requests.md](jobs/38-try-the-updated-pull-requests.md) | 37 | Handed in as #42 |
+| Closed: 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Closed. Pull request #41 is reviewed: works in the app |
+| Closed: 38 Try eleven updated pull requests in the desktop app | [jobs/38-try-the-updated-pull-requests.md](jobs/38-try-the-updated-pull-requests.md) | 37 | Closed. Pull request #42 is reviewed: works in the app |
 | Closed: 36 What has to move so that federal code names no state (findings only) | [jobs/36-state-split-findings.md](jobs/36-state-split-findings.md) | nothing | Closed. Pull request #40 is reviewed, and the findings are with the maintainer |
 | On hold: 33 Texas, the engine: no California form and no California question without California income | [jobs/33-texas-engine.md](jobs/33-texas-engine.md) | nothing | On hold. #38 will be cut down to a small fix, on top of the split by state |
 | On hold: 35 Texas, the app: no California labels when no California form files | [jobs/35-texas-app.md](jobs/35-texas-app.md) | nothing | On hold. #37 is reviewed and fit, and waits for the split by state |
