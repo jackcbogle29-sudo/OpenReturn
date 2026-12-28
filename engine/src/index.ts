@@ -27,12 +27,12 @@ export {
 export type { DeductionsComparison, JurisdictionComparison } from "./deductions/compare.js";
 export type { DeductionsSummary } from "./deductions/evaluate.js";
 export type { ItemState, ItemStatus } from "./deductions/items.js";
+export type { DonorDetails } from "./federal/709/details.js";
+export { prepareGiftReturns, type GiftReturn } from "./federal/709/prepare.js";
 // Which Form 8949 column (f) codes let column (g) hold -0- (Cade's sale ingest nets a wash sale onto them).
 export { zeroAmountAllowed } from "./federal/8949/lines.js";
 export { checkGifts } from "./giftTax/filing.js";
 export { giftInput, type GiftInput } from "./giftTax/input.js";
-export { prepareGiftReturns, type GiftReturn } from "./federal/709/prepare.js";
-export type { DonorDetails } from "./federal/709/details.js";
 export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
 export type { AttachmentKind, RequiredAttachment } from "./requiredAttachments.js";
