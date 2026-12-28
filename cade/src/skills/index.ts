@@ -17,6 +17,7 @@ import { form1099SASkill } from "./form1099SA";
 import { form3921Skill } from "./form3921";
 import { futuresStatementSkill } from "./futuresStatement";
 import { gamblingSkill } from "./gambling";
+import { giftTaxSkill } from "./giftTax";
 import { investmentsSkill } from "./investments";
 import { mortgageCreditCertificateSkill } from "./mortgageCreditCertificate";
 import { otherIncomeSkill } from "./otherIncome";
@@ -60,6 +61,7 @@ export const topicSkills = [
   rentalSkill,
   scheduleK1Skill,
   dependentsSkill,
+  giftTaxSkill,
   investmentsSkill,
   otherIncomeSkill,
   creditQuestionsSkill,
