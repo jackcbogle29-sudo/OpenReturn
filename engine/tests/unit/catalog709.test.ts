@@ -32,7 +32,11 @@ it("writes and reads every real widget on the 2026 blank, including unused secti
           : index === 6
             ? "TX"
             : String((index % 9) + 1);
-    return { ...row, result: ok(value, "synthetic widget test", []) } as AnyFormField;
+    return {
+      ...row,
+      formFieldKind: row.formId + "." + row.valueType,
+      result: ok(value, "synthetic widget test", []),
+    } satisfies AnyFormField;
   });
   const filled = await fillFromCatalog({
     blankPdfBytes,

@@ -31,6 +31,8 @@ export type { ItemState, ItemStatus } from "./deductions/items.js";
 export { zeroAmountAllowed } from "./federal/8949/lines.js";
 export { checkGifts } from "./giftTax/filing.js";
 export { giftInput, type GiftInput } from "./giftTax/input.js";
+export { prepareGiftReturns, type GiftReturn } from "./federal/709/prepare.js";
+export type { DonorDetails } from "./federal/709/details.js";
 export { pendingInputs, readyToFile, type PendingInputs } from "./pendingInputs.js";
 export { FORMS, getFormSpec, type FormSpec } from "./registry.js";
 export type { AttachmentKind, RequiredAttachment } from "./requiredAttachments.js";
