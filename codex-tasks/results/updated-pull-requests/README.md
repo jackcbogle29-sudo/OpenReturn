@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201.
+**Works in the app** — #1204, #1201, #1203.
 
-**Not tried yet** — #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
+**Not tried yet** — #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -31,6 +31,16 @@ In Ledger I entered `charitable.all_to_fifty_percent_organizations` as true. Bot
 
 [main](1201-main.png) · [branch](1201-branch.png)
 
+### #1203 · Estimated payment · `1bec1f361`
+
+Alex started at $585. In Ledger → Add Fact I set `estimated_payments`, `estimated_tax.payment.q1` and `4000`. The saved value was 4,000 on each side.
+
+| Main | Branch |
+| --- | --- |
+| The developer log said `[return] could not be read: {}`. Summary still said “Ready for review” and “Every answer is in.” It showed $585 with no visible error there. | Form 1040 showed 4,000 on line 26 and 4,585 on line 35a. Summary showed a $4,585 refund. It labeled the $13,420 total “Withheld”, including the estimated payment. |
+
+[main](1203-main.png) · [branch line 26](1203-branch-line-26.png)
+
 ## Verified
 
-I checked 2 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 3 of the eleven updated pull requests in the Windows dev window. The rest are pending.
