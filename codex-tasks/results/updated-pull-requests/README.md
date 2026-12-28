@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222.
 
-**Not tried yet** — #1222, #1223.
+**Not tried yet** — #1223.
 
 ## How I checked
 
@@ -103,6 +103,18 @@ I added Soren’s 1098-T and student record to Lini, then entered `false` for `e
 
 [question](1220-question.png) · [answered](1220-answered.png)
 
+### #1222 · Old business loss · `0b606639d`
+
+I used Wren’s original ages for the $40,000 case in `limitOnReturn.test.ts`, with $24,000 of Social Security and a $20,000 loss from 2022. The separate over-65 variant in job 21 has different figures.
+
+| [Earlier main](https://github.com/jackcbogle29-sudo/OpenReturn/blob/c646658f4/codex-tasks/results/pr-1222/README.md) | Branch |
+| --- | --- |
+| Ready despite blank loss and tax lines. | Schedule 1 line 8a showed 17,040. Form 1040 showed 1,480 on 6b, −17,040 on 8, 24,440 on 11a and 0 on 24. Summary remained “In progress”. |
+
+“Required attachments (2)” offered an Attach PDF button for each of Form 172 for the loss carried to 2025 and the statement of the 80% limit and loss carried to 2026. I checked the requests and left the files unattached.
+
+[line 11a](1222-line-11a.png) · [attachments](1222-attachments.png)
+
 ## Verified
 
-I checked 9 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 10 of the eleven updated pull requests in the Windows dev window. The rest are pending.
