@@ -1,8 +1,6 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222.
-
-**Not tried yet** — #1223.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -115,6 +113,18 @@ I used Wren’s original ages for the $40,000 case in `limitOnReturn.test.ts`, w
 
 [line 11a](1222-line-11a.png) · [attachments](1222-attachments.png)
 
+### #1223 · Child care and employer benefits · `ed5d48555`
+
+I set Ottilie’s two child costs to $3,000 and $2,000, with $5,000 in all and the sample’s employer benefit.
+
+| [Earlier main](https://github.com/jackcbogle29-sudo/OpenReturn/blob/49263c055/codex-tasks/results/pr-1223/README.md) | Branch |
+| --- | --- |
+| Ready, $760 federal and $258 California credits. | “In progress”, three answers needed. Neither the federal credit on Form 2441 line 11 nor the California credit on FTB 3506 line 12 appeared. Summary showed a $3,254 federal refund and a dash for California. |
+
+Still Needed listed total expenses and both qualifying-person keys again. The child keys were clipped. Neither this panel nor Summary explained that the amounts double-counted the employer’s share.
+
+[summary](1223-summary.png) · [questions](1223-questions.png)
+
 ## Verified
 
-I checked 10 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked the eleven named cases in the Windows dev app and compared the first five with main at `5ae08f8c7`. All eleven showed the requested behavior, including the draft stamp on both pages and a single gain after the same sale was entered twice. The care-cost screen asked again for three values without explaining why they conflicted.
