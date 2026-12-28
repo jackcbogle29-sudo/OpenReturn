@@ -197,16 +197,22 @@ export function checkGifts(input: GiftInput) {
 function considerSplitting(data: GiftInput, answers: ReturnType<typeof assess>[]) {
   const shared = data.gifts.some((gift) => gift.owner === "community" || gift.owner === "joint");
   /*
-   * §2513(a), Form 709 Part III lines 4–5. Ask about the election even for
-   * a part-year marriage. A preparer checks dates and consent before splitting.
+   * §2513(a), Form 709 Part III lines 4–5 and 7. Ask even for part-year
+   * marriages. A non-giver's status at the time of the gift may still need
+   * checking, and a deceased spouse's executor may consent.
    */
   const canSplit =
     (data.household === "married" || data.household === "changed") &&
-    data.giver.status === "US" &&
-    data.partner?.status === "US" &&
-    ![data.giver, data.partner].some((person) =>
-      person?.history?.includes("already filed for this year"),
-    );
+    answers.every(({ owner, totals }) => {
+      const person = data[owner];
+      if (person?.history?.includes("already filed for this year")) return false;
+      if (person?.status === "US") return true;
+      return (
+        data.split === undefined &&
+        !totals.length &&
+        (person?.status === undefined || person.status === "died")
+      );
+    });
   const inactive = answers.find((answer) => !answer.totals.length);
   for (const answer of answers) {
     answer.maySplit &&= canSplit;

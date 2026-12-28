@@ -446,14 +446,46 @@ describe("Form 709 review of each giver's year", () => {
     expect(due([married, small], changed)).toEqual([false, false]);
   });
 
+  describe.each(["married", "changed"] as const)("split choice when %s", (household) => {
+    const files = { required: true, stops: [], questions: [], maySplit: true };
+    const inactive = { required: false, stops: [], questions: [], maySplit: false, totals: [] };
+
+    it("keeps the choice open without a partner record", () => {
+      const home = { ...one, household };
+      expect(example([own], home).answers).toMatchObject([files, inactive]);
+      expect(example([small], home).answers[0]?.maySplit).toBe(false);
+    });
+
+    it.each([undefined, "died", "nonresident noncitizen"] as const)(
+      "checks the non-giver's status (%s) separately from who files",
+      (status) => {
+        const donor = { ...files, maySplit: status !== "nonresident noncitizen" };
+        const home = { ...two, household, partner: { status } };
+        expect(example([own], home).answers).toMatchObject([donor, inactive]);
+        const reverse = { ...two, household, giver: { status } };
+        expect(example([{ ...own, owner: "partner" }], reverse).answers).toMatchObject([
+          inactive,
+          donor,
+        ]);
+      },
+    );
+
+    it("does not reopen a declined split", () => {
+      for (const status of [undefined, "died"] as const) {
+        const home = { ...two, household, partner: { status }, split: false };
+        expect(example([own], home).answers).toMatchObject([
+          { ...files, maySplit: false },
+          inactive,
+        ]);
+      }
+    });
+  });
+
   it.each([undefined, "nonresident noncitizen", "died"] as const)(
-    "does not hold a giver's return for an inactive partner with status %s",
+    "still checks status %s for shared gifts or an active 529 election",
     (status) => {
       const home = { ...two, partner: { status } };
-      expect(example([own], home).answers).toMatchObject([
-        { required: true, stops: [], questions: [], maySplit: false },
-        { required: false, stops: [], questions: [], totals: [] },
-      ]);
+      expect(example([own, { ...small, owner: "partner" }], home).answers[0]?.maySplit).toBe(false);
       expect(example([community(70000)], home).answers[1]?.required).toBeNull();
       expect(
         example([], { ...home, partner: { status, prior529: [fifth] } }).answers[1]?.required,

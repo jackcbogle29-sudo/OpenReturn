@@ -523,6 +523,41 @@ describe("Form 709 paper review", () => {
     relationship: "Daughter-in-law",
   };
 
+  describe.each(["married", "changed"] as const)("inactive spouse, %s", (household) => {
+    const details = { married: true };
+    it.each([
+      { scenario: "absent partner", partner: undefined },
+      { scenario: "missing status", partner: {} },
+      { scenario: "deceased spouse", partner: { status: "died" as const } },
+    ])("asks before printing No with $scenario", async ({ partner }) => {
+      const home = partner ? { ...base, household, partner } : { ...base, household };
+      blank.mockClear();
+      const pending = await build([own], details, home);
+      expect(pending.answers).toMatchObject([
+        { required: true },
+        { required: false, questions: [], stops: [] },
+      ]);
+      expect(pending.stops.join()).toMatch(/split/i);
+      expect(pending.returns).toEqual([]);
+      expect(blank).not.toHaveBeenCalled();
+
+      const no = await build([own], details, { ...home, split: false });
+      expect(no.stops).toEqual([]);
+      expect(no.returns.map((form) => form.owner)).toEqual(["giver"]);
+      const box = await read(no.returns[0]!.pdfBytes);
+      expect([box("c2_1"), box("c2_1", 1), box("f6_11")]).toEqual([false, true, "41,000"]);
+    });
+
+    it("prints No without asking when the other spouse is a nonresident noncitizen", async () => {
+      const partner = { status: "nonresident noncitizen" as const };
+      const result = await build([own], details, { ...base, household, partner });
+      expect(result.stops).toEqual([]);
+      expect(result.returns.map((form) => form.owner)).toEqual(["giver"]);
+      const box = await read(result.returns[0]!.pdfBytes);
+      expect([box("c2_1"), box("c2_1", 1), box("f6_11")]).toEqual([false, true, "41,000"]);
+    });
+  });
+
   it.each(["joint charity", "married during the year"])(
     "waits for the election beside %s",
     async (situation) => {
