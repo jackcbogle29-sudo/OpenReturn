@@ -3,7 +3,7 @@ import type { checkGifts } from "../../giftTax/filing.js";
 import { limits, type GiftInput } from "../../giftTax/input.js";
 import { key, total } from "../../giftTax/shares.js";
 
-const text = z.string().trim().min(1);
+const text = z.string().trim().min(1).normalize();
 const recipient = z.strictObject({
   label: text,
   name: text,
@@ -58,6 +58,30 @@ export type DonorDetails = z.infer<typeof donorDetails>;
 export type Answer = ReturnType<typeof checkGifts>["answers"][number];
 export type Listed = Answer["rows"][number];
 
+/*
+ * Part I line 17 counts a person once. Check supplied identities even if
+ * neither label alone reached the filing threshold.
+ */
+export function duplicateRecipient(answer: Answer, donor?: DonorDetails) {
+  const names = new Map<string, string>();
+  const labels = new Set(answer.totals.map(({ to }) => key(to)));
+  const donees = donorDetails.shape.donees.safeParse(donor?.donees);
+  if (!donees.success) return;
+  for (const { label, name, address } of donees.data) {
+    if (!labels.has(key(label))) continue;
+    const identity = JSON.stringify([key(name), key(address)]);
+    const other = names.get(identity);
+    if (other && key(other) !== key(label))
+      return (
+        other +
+        " and " +
+        label +
+        " have the same name and address. Confirm who received the gifts and correct the labels or details."
+      );
+    names.set(identity, label);
+  }
+}
+
 // An omission or ambiguity for either giver blocks the household, never just one page.
 export function issues(answer: Answer, data: GiftInput, donor: DonorDetails) {
   const stops: string[] = [];
@@ -89,7 +113,21 @@ export function issues(answer: Answer, data: GiftInput, donor: DonorDetails) {
     stops.push("Is a five-year 529 election being made?");
   if (answer.rows.length > 10)
     stops.push("Schedule A needs a continuation for more than ten gifts.");
-  for (const row of answer.rows) checkRecipient(row, donor, stops);
+  for (const row of answer.rows) {
+    checkRecipient(row, donor, stops);
+    const original = data.gifts[row.source]?.to;
+    if (original?.length !== 2) continue;
+    const recipients = answer.rows
+      .filter((item) => item.source === row.source)
+      .map((item) => key(item.to));
+    if (
+      new Set(recipients).size !== recipients.length ||
+      (recipients.length === 1 && !original.map(key).includes(key(row.to)))
+    )
+      stops.push(
+        "Confirm two distinct recipients for the transfer to " + original.join(" and ") + ".",
+      );
+  }
   return [...new Set(stops)];
 }
 

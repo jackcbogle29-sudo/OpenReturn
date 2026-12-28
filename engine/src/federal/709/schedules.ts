@@ -1,6 +1,6 @@
-import type { GiftInput } from "../../giftTax/input.js";
+import { limits, type GiftInput } from "../../giftTax/input.js";
 import { key } from "../../giftTax/shares.js";
-import { roundToPlaces, sum } from "../../money.js";
+import { roundDollars, roundToPlaces, sum } from "../../money.js";
 import type { Answer, DonorDetails, Listed } from "./details.js";
 import type { Form709 } from "./types.js";
 
@@ -45,6 +45,48 @@ function description(row: Listed, input: GiftInput) {
 }
 
 /*
+ * Keep the filing decision on the exact shares. Print indivisible cents
+ * in rotation for repeated transfers to the same people. With two owners
+ * and two recipients the order is giver A, partner B, giver B, partner A.
+ */
+function printedRows(answer: Answer, input: GiftInput) {
+  if (answer.rows.every((row) => roundToPlaces(row.amount, 2) === row.amount)) return answer.rows;
+  const next = new Map<string, number>();
+  const remaining = new Map<string, number>();
+  const printed: Listed[] = [];
+  for (const source of new Set(answer.rows.map((row) => row.source))) {
+    const gift = input.gifts[source]!;
+    const rows = answer.rows.filter((row) => row.source === source);
+    const labels = gift.to.map(key);
+    const sorted = [...labels].sort();
+    const group = JSON.stringify([gift.owner, gift.kind, ...sorted]);
+    const shared = gift.owner === "community" || gift.owner === "joint";
+    const count = labels.length * (shared ? 2 : 1);
+    const cents = roundDollars(rows[0]!.amount * count * 100);
+    const extra = cents % count;
+    const start = next.get(group) ?? 0;
+    next.set(group, (start + extra) % count);
+    for (const [index, row] of rows.entries()) {
+      const id = key(row.to);
+      // With both rows listed their original order survives a later change of spouse label.
+      const recipient = sorted.indexOf(rows.length === labels.length ? labels[index]! : id);
+      const slot = !shared
+        ? recipient
+        : answer.owner === "giver"
+          ? 2 * recipient
+          : count - 1 - 2 * recipient;
+      const oddCent = (slot + count - start) % count < extra ? 1 : 0;
+      const amount = ((cents - extra) / count + oddCent) / 100;
+      const available = remaining.get(id) ?? limits[input.year].annual;
+      const exclusion = row.kind === "Trump account" ? 0 : Math.min(amount, available);
+      remaining.set(id, roundToPlaces(available - exclusion, 2));
+      printed.push({ ...row, amount, exclusion });
+    }
+  }
+  return printed;
+}
+
+/*
  * DECISION (2026-12-28, by the author, 709-1): Rev. Proc. 2026-25 §6
  * requires reporting as future interests but gives no row. Use Schedule A
  * Part 1, "Gifts Subject Only to Gift Tax", for non-skip Trump accounts.
@@ -56,8 +98,9 @@ export function scheduleA(
   input: GiftInput,
   donor: DonorDetails,
 ) {
-  const charity = answer.rows.filter((row) => row.kind === "charity");
-  const rows = [...charity, ...answer.rows.filter((row) => row.kind !== "charity")];
+  const printed = printedRows(answer, input);
+  const charity = printed.filter((row) => row.kind === "charity");
+  const rows = [...charity, ...printed.filter((row) => row.kind !== "charity")];
   for (const [index, row] of rows.entries()) {
     const item = items[index]!;
     const person = donor.donees.find((donee) => key(donee.label) === key(row.to))!;

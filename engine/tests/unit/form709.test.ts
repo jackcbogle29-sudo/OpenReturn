@@ -2,6 +2,7 @@ import {
   PDFCheckBox,
   PDFDict,
   PDFDocument,
+  PDFName,
   PDFRawStream,
   PDFTextField,
   decodePDFRawStream,
@@ -487,9 +488,9 @@ it("joint ownership preserves half dollars on both returns and allows different 
   for (const [index, form] of result.returns.entries()) {
     const box = await read(form.pdfBytes);
     expect(box("f3_4")).toMatch(/1\/2 joint/);
-    expect(amounts(box, "f3_", 5, 1)).toEqual(["35000.5"]);
-    expect(amounts(box, "f1_", 17, 2)).toEqual(["16000.5", index ? "0" : "650000"]);
-    expect(amounts(box, "f1_", 22, 1)).toEqual([index ? "3000.1" : "5920.19"]);
+    expect(amounts(box, "f3_", 5, 1)).toEqual(["35000.50"]);
+    expect(amounts(box, "f1_", 17, 2)).toEqual(["16000.50", index ? "0" : "650000"]);
+    expect(amounts(box, "f1_", 22, 1)).toEqual([index ? "3000.10" : "5920.19"]);
     expect(box("f7_1")).toBe(index ? "" : "2023");
   }
 }, 30000);
@@ -505,3 +506,306 @@ it("accepts a non-electing 529 contribution and a confirmed no to splitting", as
   expect([box("c2_1", 1), box("c3_2"), box("f3_4")]).toEqual([true, false, "529 contribution"]);
   expect(amounts(box, "f6_", 11, 1)).toEqual(["31000"]);
 }, 30000);
+
+describe("Form 709 paper review", () => {
+  const own = gift(60000, "Cleo");
+  const church = { ...gift(100, "Church", "charity"), owner: "joint" } satisfies Gift;
+  const alias = {
+    ...ben,
+    label: "Benjamin",
+    name: "BEN  Example",
+    address: ben.address.toLowerCase(),
+  };
+  const long = {
+    ...ben,
+    name: "Alexandra Bea Example-Fernández",
+    address: "7428 South Summer Shadow Avenue, Example City, CA 00000",
+    relationship: "Daughter-in-law",
+  };
+
+  it.each(["joint charity", "married during the year"])(
+    "waits for the election beside %s",
+    async (situation) => {
+      const changed = situation === "married during the year";
+      const home = changed ? { ...couple, household: "changed" as const } : couple;
+      const gifts = changed ? [own] : [own, church];
+      blank.mockClear();
+      const pending = await build(gifts, { married: true }, home);
+      expect(pending.stops.join()).toMatch(/split/i);
+      expect(pending.returns).toEqual([]);
+      expect(blank).not.toHaveBeenCalled();
+      const no = await build(gifts, { married: true }, { ...home, split: false });
+      expect(no.stops).toEqual([]);
+      const box = await read(no.returns[0]!.pdfBytes);
+      expect([box("c2_1"), box("c2_1", 1), box("f6_11")]).toEqual([false, true, "41,000"]);
+      const yes = await build(gifts, { married: true }, { ...home, split: true });
+      expect(yes.stops.join()).toMatch(/split/i);
+      expect(yes.returns).toEqual([]);
+    },
+  );
+
+  it.each([25000, 15000])(
+    "checks two labels for one name and address at %i dollars each",
+    async (value) => {
+      blank.mockClear();
+      const result = await build([gift(value), gift(value, "Benjamin")], { donees: [ben, alias] });
+      expect(result.stops.join()).toMatch(/same name and address/i);
+      expect(result.returns).toEqual([]);
+      expect(blank).not.toHaveBeenCalled();
+    },
+  );
+
+  it("holds both spouses' paper on a duplicate but allows different names at one address", async () => {
+    const gifts = [shared, { ...shared, to: ["Cleo"] }];
+    const result = await prepareGiftReturns(
+      { ...couple, gifts },
+      {
+        giver: donor,
+        partner: { ...spouse, donees: [ben, { ...alias, label: "Cleo" }] },
+      },
+      blank,
+    );
+    expect(result.stops.join()).toMatch(/partner.*same name and address/i);
+    expect(result.returns).toEqual([]);
+    const distinct = await build([gift(25000), gift(25000, "Cleo")]);
+    expect(distinct.stops).toEqual([]);
+    const box = await read(distinct.returns[0]!.pdfBytes);
+    expect([box("f1_16"), box("f6_2"), box("f6_11")]).toEqual(["2", "38,000", "12,000"]);
+  });
+
+  it("keeps both lines of the donee and relationship inside their boxes at 6 points or more", async () => {
+    const result = await build([gift(50000)], { donees: [long] });
+    expect(result.stops).toEqual([]);
+    const pdf = await PDFDocument.load(result.returns[0]!.pdfBytes);
+    const form = pdf.getForm();
+    const font = form.getDefaultFont();
+    for (const field of form.getFields()) {
+      if (!(field instanceof PDFTextField) || !field.getText() || field.isReadOnly()) continue;
+      const text = field.getText()!;
+      const lines = text.split(/\r?\n/);
+      const size = Number(field.acroField.getDefaultAppearance()?.match(/([\d.]+)\s+Tf/)?.[1]);
+      expect(size, field.getName()).toBeGreaterThanOrEqual(6);
+      const box = field.acroField.getWidgets()[0]!.getRectangle();
+      for (const line of lines) {
+        const width = [...line].reduce(
+          (sum, glyph) => sum + font.widthOfTextAtSize(glyph, size),
+          0,
+        );
+        expect(width, field.getName()).toBeLessThanOrEqual(box.width - 3);
+      }
+      if (/\.f3_[23]\[0\]$/.test(field.getName())) {
+        expect(field.isMultiline()).toBe(true);
+        expect(lines).toHaveLength(2);
+        expect(font.heightAtSize(size) * 1.2 * lines.length).toBeLessThanOrEqual(box.height - 3);
+        expect(text.replace(/-\n/g, "-").replace(/\n/g, " ")).toBe(
+          field.getName().endsWith("f3_2[0]") ? long.name + ", " + long.address : long.relationship,
+        );
+      }
+    }
+  });
+
+  it("draws both lines of the name and relationship on the flattened Schedule A", async () => {
+    const result = await prepareGiftReturns(
+      { ...base, gifts: [gift(50000)] },
+      { giver: { ...donor, donees: [long] } },
+      blank,
+    );
+    expect(result.stops).toEqual([]);
+    const pdf = await PDFDocument.load(result.returns[0]!.pdfBytes);
+    const objects = pdf.getPage(2).node.Resources()!.lookup(PDFName.of("XObject"), PDFDict);
+    const streams = objects.keys().map((key) => {
+      const stream = objects.lookup(key);
+      if (!(stream instanceof PDFRawStream)) throw new Error("Missing Schedule A appearance");
+      return Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+    });
+    for (const word of ["Alexandra", "Daughter"]) {
+      const drawn = streams.find((stream) =>
+        stream.includes(Buffer.from(word).toString("hex").toUpperCase()),
+      )!;
+      const size = Number(drawn.match(/([\d.]+)\s+Tf/)?.[1]);
+      expect(size).toBeGreaterThanOrEqual(6);
+      const baselines = [...drawn.matchAll(/([\d.-]+) Tm/g)].map((match) => Number(match[1]));
+      expect(baselines).toHaveLength(2);
+      expect(baselines[0]! + size * 0.72).toBeLessThan(17);
+      expect(baselines[1]! - size * 0.21).toBeGreaterThan(1);
+    }
+  });
+
+  it.each(["name", "relationship", "street"])(
+    "stops both returns for a %s that cannot fit",
+    async (field) => {
+      const huge = "W".repeat(160);
+      const fields =
+        field === "street" ? { street: huge } : { donees: [{ ...ben, [field]: huge }] };
+      const result = await build([shared], fields, couple);
+      expect(result.stops.join()).toMatch(/fit.*6|6.*fit/i);
+      expect(result.returns).toEqual([]);
+      expect(result.handoff).toBeUndefined();
+    },
+  );
+
+  it("refuses unsupported letters instead of printing a question mark on either return", async () => {
+    for (const fields of [
+      { last: "Nguyễn" },
+      { donees: [{ ...ben, name: "Nguyễn" }] },
+      {
+        previous: [{ ...prior(2024, 0), office: "東京" }],
+        addressChanged: false,
+      },
+    ]) {
+      const result = await build([shared], fields, couple);
+      expect(result.stops.join()).toMatch(/letter|character|font/i);
+      expect(result.returns).toEqual([]);
+    }
+    const supported = await build([gift(50000)], { first: "Jose\u0301" });
+    expect(supported.stops).toEqual([]);
+    expect((await read(supported.returns[0]!.pdfBytes))("f1_1")).toBe("José");
+  });
+
+  it("prints cents, including the final zero, with matching taxable gifts and tax", async () => {
+    const result = await build([gift(25005.5)]);
+    const box = await read(result.returns[0]!.pdfBytes);
+    expect([box("f3_5"), box("f3_7"), box("f3_9"), box("f3_181"), box("f6_1")]).toEqual(
+      Array(5).fill("25,005.50"),
+    );
+    expect([box("f6_2"), box("f6_11"), box("f1_17"), box("f1_20")]).toEqual([
+      "19,000",
+      "6,005.50",
+      "6,005.50",
+      "1,080.99",
+    ]);
+  });
+
+  it("conserves an odd cent across four shares and carries each printed sum to Part II", async () => {
+    const result = await build(
+      [{ ...shared, amount: 1000000.33, to: ["Ben", "Cleo"] }],
+      {},
+      couple,
+    );
+    expect(result.stops).toEqual([]);
+    expect(result.returns).toHaveLength(2);
+    const values = [];
+    for (const { pdfBytes } of result.returns) {
+      const box = await read(pdfBytes);
+      const pair = [box("f3_9"), box("f3_18")];
+      values.push(...pair);
+      const extra = pair.includes("250,000.09");
+      const gross = extra ? "500,000.17" : "500,000.16";
+      const taxable = extra ? "462,000.17" : "462,000.16";
+      expect([box("f3_181"), box("f6_1"), box("f6_2"), box("f6_11"), box("f1_17")]).toEqual([
+        gross,
+        gross,
+        "38,000",
+        taxable,
+        taxable,
+      ]);
+    }
+    expect(values.sort()).toEqual(["250,000.08", "250,000.08", "250,000.08", "250,000.09"]);
+  });
+
+  it("decides filing on exact halves even when one printed share lands on the threshold", async () => {
+    const result = await build([{ ...shared, amount: 38000.01 }], {}, couple);
+    expect(result.answers.map((answer) => answer.required)).toEqual([true, true]);
+    const pairs = await Promise.all(
+      result.returns.map(async ({ pdfBytes }) => {
+        const box = await read(pdfBytes);
+        return [box("f3_9"), box("f6_2"), box("f6_11")];
+      }),
+    );
+    expect(pairs).toEqual(
+      expect.arrayContaining([
+        ["19,000.01", "19,000", "0.01"],
+        ["19,000", "19,000", "0"],
+      ]),
+    );
+  });
+
+  it("keeps the decimal point in a thirteen-character Schedule A total", async () => {
+    const result = await build([gift(5500000.5), gift(5500000.5), gift(21000.5)]);
+    expect(result.stops).toEqual([]);
+    const box = await read(result.returns[0]!.pdfBytes);
+    expect([box("f3_181"), box("f6_1"), box("f6_11")]).toEqual([
+      "11,021,001.50",
+      "11,021,001.50",
+      "11,002,001.50",
+    ]);
+  });
+});
+
+it("balances repeated odd cents for each donor and keeps every transfer intact", async () => {
+  const entry = { ...shared, amount: 21000.01, owner: "joint" } satisfies Gift;
+  const result = await build([entry, entry], {}, couple);
+  expect(result.stops).toEqual([]);
+  expect(result.returns).toHaveLength(2);
+  const rows = [];
+  for (const { pdfBytes } of result.returns) {
+    const box = await read(pdfBytes);
+    rows.push([box("f3_9"), box("f3_18")]);
+    expect([box("f3_181"), box("f6_11"), box("f1_17")]).toEqual([
+      "21,000.01",
+      "2,000.01",
+      "2,000.01",
+    ]);
+  }
+  for (const index of [0, 1])
+    expect(rows.map((pair) => pair[index]).sort()).toEqual(["10,500", "10,500.01"]);
+});
+
+it("rotates four indivisible cents through two recipients and both owners", async () => {
+  const entry = { ...shared, to: ["Ben", "Cleo"], amount: 40000.01 };
+  const result = await build(Array(4).fill(entry), {}, couple);
+  expect(result.stops).toEqual([]);
+  expect(result.returns).toHaveLength(2);
+  const extra = [0, 0, 0, 0];
+  for (const { pdfBytes } of result.returns) {
+    const box = await read(pdfBytes);
+    for (const offset of [9, 18]) {
+      const shares = extra.map((_, index) => {
+        const share = box("f3_" + (offset + index * 18));
+        if (share === "10,000.01") extra[index] = extra[index]! + 1;
+        return share;
+      });
+      expect(shares.sort()).toEqual(["10,000", "10,000", "10,000", "10,000.01"]);
+    }
+    expect([box("f3_181"), box("f6_11")]).toEqual(["80,000.02", "42,000.02"]);
+  }
+  expect(extra).toEqual([1, 1, 1, 1]);
+});
+
+it("preserves both shares when a later marriage changes the first recipient's label", async () => {
+  const before = { ...gift(50000.01), to: ["Ben", "Alex"] };
+  const after = { ...gift(1, "Benny", "spouse"), date: "2026-10-02", marriedThen: true };
+  const result = await build(
+    [before, after, { ...after, to: ["Ben"], date: "2026-11-02" }],
+    { married: true, donees: [donee("Benny"), donee("Alex")] },
+    { ...couple, household: "changed", split: false },
+  );
+  expect(result.stops).toEqual([]);
+  const box = await read(result.returns[0]!.pdfBytes);
+  expect([box("f3_9"), box("f3_18")].sort()).toEqual(["25,000", "25,000.01"]);
+  expect([box("f3_181"), box("f6_11")]).toEqual(["50,000.01", "12,000.01"]);
+});
+
+it("stops when spouse labels collapse both recipients of a single transfer", async () => {
+  const before = { ...gift(50000.01), to: ["Ben", "Benny"] };
+  const after = { ...gift(1, "Benny", "spouse"), date: "2026-10-02", marriedThen: true };
+  const result = await build(
+    [before, after, { ...after, to: ["Ben"], date: "2026-11-02" }],
+    { married: true, donees: [donee("Benny")] },
+    { ...couple, household: "changed", split: false },
+  );
+  expect(result.stops.join()).toMatch(/distinct recipients/i);
+  expect(result.returns).toEqual([]);
+});
+
+it("adds both recipients' shares for one giver's ordinary odd-cent transfer", async () => {
+  const result = await build([{ ...gift(50000.01), to: ["Ben", "Alex"] }]);
+  expect(result.stops).toEqual([]);
+  const box = await read(result.returns[0]!.pdfBytes);
+  expect([box("f3_181"), box("f6_2"), box("f6_11"), box("f1_20")]).toEqual([
+    "50,000.01",
+    "38,000",
+    "12,000.01",
+    "2,200",
+  ]);
+});

@@ -1,5 +1,5 @@
 import { limits } from "../../giftTax/input.js";
-import { formatDollars, roundToPlaces } from "../../money.js";
+import { formatDollars, roundDollars, roundToPlaces } from "../../money.js";
 import type { DonorDetails } from "./details.js";
 import type { Form709 } from "./types.js";
 
@@ -57,7 +57,10 @@ const earlier: readonly [number, number][] = [
 ];
 
 export function amount(value: number) {
-  return Number.isInteger(value) ? formatDollars(value) : String(roundToPlaces(value, 4));
+  const cents = roundDollars(value * 100);
+  const fraction = cents % 100;
+  const dollars = formatDollars((cents - fraction) / 100);
+  return fraction ? dollars + "." + String(fraction).padStart(2, "0") : dollars;
 }
 
 /*

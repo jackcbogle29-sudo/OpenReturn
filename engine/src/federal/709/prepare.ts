@@ -9,8 +9,14 @@ import type { BlankPdfLoader } from "../../index.js";
 import { fillFromCatalog } from "../../render/fillFromCatalog.js";
 import { makeDecisionsView, makeFactsView, type EvaluatedForm } from "../../types.js";
 import raw from "./catalog.json";
-import { donorDetails, issues, type Answer, type DonorDetails } from "./details.js";
-import { finishPdf } from "./print.js";
+import {
+  donorDetails,
+  duplicateRecipient,
+  issues,
+  type Answer,
+  type DonorDetails,
+} from "./details.js";
+import { finishPdf, PrintStop, unprintable } from "./print.js";
 import { general, scheduleA } from "./schedules.js";
 import { amount, priorGifts, taxComputation } from "./tax.js";
 import type { Form709 } from "./types.js";
@@ -100,6 +106,12 @@ function prepare(answer: Answer, data: GiftInput, details: unknown, stops: strin
     stops.push(...problems.map((reason) => owner + ": " + reason));
     return [];
   }
+  const bad = unprintable(paper);
+  if (bad) {
+    const label = catalog.getField(id + "." + bad)?.label;
+    stops.push(owner + ": the Form 709 font cannot print a character in " + label + ".");
+    return [];
+  }
   const form = evaluate(paper);
   if (
     !form.mustFile.ok ||
@@ -148,10 +160,13 @@ export async function prepareGiftReturns(
   }
   const data = parsed.data;
   const checked = checkGifts(data);
-  for (const answer of checked.answers)
+  for (const answer of checked.answers) {
     stops.push(
       ...[...answer.questions, ...answer.stops].map((reason) => answer.owner + ": " + reason),
     );
+    const duplicate = duplicateRecipient(answer, details?.[answer.owner]);
+    if (duplicate) stops.push(answer.owner + ": " + duplicate);
+  }
   const result = { ...checked, stops, returns, handoff: undefined as string | undefined };
   if (stops.length || data.year !== 2026) return result;
   const forms = checked.answers.flatMap((answer) =>
@@ -173,11 +188,16 @@ export async function prepareGiftReturns(
         flatten: false,
       });
       if (filled.warnings.length) throw new Error("Form 709 field not written");
-      returns.push({ ...prepared, pdfBytes: await finishPdf(filled.pdfBytes, options.flatten) });
+      returns.push({
+        ...prepared,
+        pdfBytes: await finishPdf(filled.pdfBytes, prepared.form, catalog, options.flatten),
+      });
     }
-  } catch {
+  } catch (error) {
     stops.push(
-      "Could not fill every field of the official 2026 Form 709. Check the blank and donor details with a preparer.",
+      error instanceof PrintStop
+        ? error.message
+        : "Could not fill every field of the official 2026 Form 709. Check the blank and donor details with a preparer.",
     );
     return { ...result, returns: [] as GiftReturn[] };
   }
