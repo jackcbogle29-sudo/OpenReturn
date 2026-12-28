@@ -174,7 +174,12 @@ it("checks spouse citizenship only if it can matter, by year and in total", () =
   ]);
 });
 it("keeps cents and only excludes actual direct, unreimbursed payments", () => {
-  const med = cash(30000, "Ben", { kind: "medical", direct: true, reimbursed: 19000 });
+  const med = cash(30000, "Ben", {
+    kind: "medical",
+    direct: true,
+    reimbursed: 19000,
+    reimbursedOn: "2026-10-01",
+  });
   expect(first(med).required).toBe(false);
   expect(first(med, cash(0.01)).required).toBe(true);
   expect(first({ ...med, direct: false }).required).toBe(true);
@@ -287,4 +292,44 @@ it("checks ownership and the relevant gift facts before a negative answer", () =
     expect(
       example([cash(50000)], { ...one, giver: { ...one.giver, status } }).answers[0]?.stops.join(),
     ).toContain(status);
+});
+
+it("counts the reimbursed portion on the recipient's insurance payment date, even across years", () => {
+  const medical = cash(15000, "Ben", {
+    kind: "medical",
+    direct: true,
+    date: "2025-12-11",
+    reimbursed: 5000,
+    reimbursedOn: "2026-01-15",
+  });
+  expect(first(medical, cash(15000))).toMatchObject({
+    required: true,
+    rows: [{ date: "2026-01-15", amount: 5000 }, { amount: 15000 }],
+  });
+  expect(
+    due([medical, cash(15000, "Ben", { date: "2025-12-12" })], { ...one, year: 2025 }),
+  ).toEqual([false]);
+  expect(first({ ...medical, reimbursedOn: undefined }).required).toBeNull();
+  expect(first({ ...medical, reimbursedOn: "2025-10-01" }).required).toBeNull();
+});
+it("does not stack the spouse exclusion on an earlier gift to the same person", () => {
+  const before = cash(19000, "Pat", { kind: "spouse", marriedThen: false, date: "2026-01-11" });
+  const after = cash(194000, "Pat", { kind: "spouse", marriedThen: true, date: "2026-10-10" });
+  const home = { ...two, household: "changed" } as const;
+  expect(due([before, after], home)).toEqual([null, false]);
+  expect(due([before, { ...after, citizen: false }], home)).toEqual([true, false]);
+  expect(due([before, { ...after, citizen: true }], home)).toEqual([false, false]);
+  expect(due([before, { ...after, amount: 175000 }], home)).toEqual([false, false]);
+  expect(due([{ ...before, to: ["Alex"] }, after], home)).toEqual([false, false]);
+});
+it("asks about a Trump beneficiary's generation only when filing and names a GST stop", () => {
+  const gift = trump("Gus");
+  expect(first(gift).questions).toEqual([]);
+  const trigger = cash(50000);
+  expect(first(trigger, gift).questions.join()).toMatch(/skip/);
+  expect(first(trigger, { ...gift, skip: true })).toMatchObject({
+    required: true,
+    stops: [expect.stringMatching(/skip/)],
+  });
+  expect(first(trigger, { ...gift, skip: false }).questions).toEqual([]);
 });

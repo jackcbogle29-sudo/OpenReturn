@@ -74,11 +74,18 @@ function accounts(data: GiftInput, owner: Owner, all: Share[], review: Review) {
     donor?.trumpTax ||
     donor?.history?.includes("already filed for this year") ||
     trump.some((share) => total(all, share.to) > limits[data.year].annual);
-  if (fail)
+  if (fail) {
+    for (const share of trump) {
+      const skip = data.gifts[share.source]!.skip;
+      if (skip === undefined)
+        review.questions.add("Is " + share.to + " a skip person for this giver?");
+      else if (skip)
+        review.stops.add("A preparer must handle a Trump account gift to a skip person.");
+    }
     review.reasons.add(
       "All this giver's Trump account contributions must be reported as future interests.",
     );
-  else if (donor?.trumpTax === undefined || donor.otherReturn === undefined)
+  } else if (donor?.trumpTax === undefined || donor.otherReturn === undefined)
     review.questions.add(
       "Do contributions leave any gift or GST tax after credits and exemptions? Is another gift return required or being filed for the year?",
     );

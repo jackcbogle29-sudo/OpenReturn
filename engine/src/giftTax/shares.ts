@@ -95,13 +95,19 @@ function amount(gift: Gift, review: Review): number {
  * donee's qualifying deposit can complete the gift before the bank pays.
  */
 function transfer(data: GiftInput, gift: Gift, source: number, review: Review): Share[] {
-  const date = gift.kind === "check" ? gift.deposited : gift.date;
+  // 26 CFR 25.2503-6(b)(3) uses the date the donee receives reimbursement.
+  const delayed = gift.kind === "medical" && gift.direct && (gift.reimbursed ?? 0) > 0;
+  const date = delayed ? gift.reimbursedOn : gift.kind === "check" ? gift.deposited : gift.date;
   if (!date || date < gift.date) {
-    review.questions.add("When was the check deposited or cashed? Confirm the completion date.");
+    review.questions.add(
+      delayed
+        ? "When did the recipient get the insurance reimbursement?"
+        : "When was the check deposited or cashed? Confirm the completion date.",
+    );
     return [];
   }
   if (!date.startsWith(String(data.year))) {
-    if (gift.kind !== "check")
+    if (!delayed && gift.kind !== "check")
       review.questions.add(
         "Separate gifts by year. Check the date for " + gift.to.join(" and ") + ".",
       );
@@ -142,20 +148,16 @@ function spouseGifts(data: GiftInput, shares: Share[], review: Review) {
   if (data.household === "single" || data.household === "domestic partners")
     review.questions.add("Check marriage status on the gift date.");
   const limit = limits[data.year].spouse;
-  if (
-    total(
-      spouse.map((share) => ({ ...share, to: "spouse" })),
-      "spouse",
-    ) <= limit
-  )
-    return;
-  const citizenship = spouse.map((share) => data.gifts[share.source]!.citizen);
+  // 26 CFR 25.2523(i)-1(c)(1): the higher limit is "in lieu of" the ordinary one.
+  const above = spouse.filter((share) => total(shares, share.to) > limit);
+  if (!above.length) return;
+  const citizenship = above.map((share) => data.gifts[share.source]!.citizen);
   if (citizenship.includes(undefined))
     review.questions.add("Was the spouse a US citizen on each gift date?");
   else if (citizenship.includes(true) && citizenship.includes(false))
     review.stops.add("The spouse's citizenship changed during the year.");
   else if (citizenship.includes(false)) {
-    review.reasons.add("Outright gifts to a noncitizen spouse exceed $" + limit + ".");
+    review.reasons.add("Total gifts to the same noncitizen spouse exceed $" + limit + ".");
     review.stops.add("A preparer must report the gifts to a noncitizen spouse.");
   }
 }

@@ -111,6 +111,13 @@ const gift = z.strictObject({
     .optional()
     .describe("For a qualifying personal check, date deposited, cashed or presented."),
   direct: z.boolean().optional(),
+  reimbursedOn: z.iso.date().optional(),
+  skip: z
+    .boolean()
+    .optional()
+    .describe(
+      "Is the Trump account beneficiary a skip person for this giver? Ask only when reporting.",
+    ),
   reimbursed: z.number().nonnegative().multipleOf(0.01).optional(),
   marriedThen: z.boolean().optional(),
   citizen: z.boolean().optional().describe("US citizen spouse on the gift date"),
