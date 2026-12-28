@@ -1,0 +1,28 @@
+# Updated pull requests in the Windows app
+
+**Works in the app** — #1204.
+
+**Not tried yet** — #1201, #1203, #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
+
+## How I checked
+
+Windows laptop, Windows 11 Home build 26300, WebView2 159.0.4402.78, December 27, 2026. I used the real Tauri dev window with WebDriver and a fresh app database and WebView profile for each run. I checked out the fork heads shown below and merged the Windows build fix `5bd45f4d1` locally into each and into main `5ae08f8c7`. No merge is in this report.
+
+Each window used the same main dev kernel. I matched the Rust tree and binary hash, checked the source and merge parents, started Vite in that checkout on an unused strict port, matched the listening processes, and checked the runtime page origin and served source against the worktree. I closed the window and server before switching. I used the running app's filing store for repository samples, then its screens for the answers unless noted. All data were synthetic. No model, key, normal data folder, packaged builds or test suites for this job.
+
+The first five comparisons include fresh main runs. For the other six, the earlier main observations are labeled separately. Screenshots show the app only.
+
+### #1204 · Readiness and draft pages · `0c6f069f7`
+
+| Return | Main | Branch |
+| --- | --- | --- |
+| Nesta | Home and Summary said “Ready for review” with dashes for the balances. | Both said “Unfinished” and “OpenReturn cannot figure the result of this return yet.” Summary also said “No result yet” and suggested continuing with Cade. |
+| Alex | Ready on both screens, federal refund $585. | Still ready on both, same $585. |
+
+I opened Nesta, then Alex, then used Fill PDF for Nesta’s Form 1040. I read the PDF from the app's preview and found “UNFINISHED DRAFT. NOT FOR FILING.” on both pages.
+
+[main](1204-main.png) · [branch](1204-branch.png)
+
+## Verified
+
+I checked 1 of the eleven updated pull requests in the Windows dev window. The rest are pending.
