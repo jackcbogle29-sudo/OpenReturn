@@ -56,6 +56,10 @@ const donor = z.strictObject({
     .describe("Check these stops once filing is due. [] confirms none."),
 });
 
+// Rev. Proc. 2026-25 §4.02(2).
+export const contributionQuestion =
+  "Were personal Trump account contributions made by cash, check, money order, or electronic funds transfer?";
+
 const gift = z.strictObject({
   to: z
     .array(label)
@@ -64,7 +68,11 @@ const gift = z.strictObject({
     .describe(
       "Use the same distinct label for each recipient throughout. Two means an equal gift to both.",
     ),
-  owner: z.enum(["giver", "partner", "joint", "community"]),
+  owner: z
+    .enum(["giver", "partner", "joint", "community"])
+    .describe(
+      "For a joint bank account, ask who put the money in and whether it was community property. Use joint only for confirmed equal ownership.",
+    ),
   amount: amount.describe("The entire transfer in dollars, before dividing."),
   date: z.iso.date(),
   kind: z.enum([
@@ -119,9 +127,14 @@ const gift = z.strictObject({
       "Is the Trump account beneficiary a skip person for this giver? Ask only when reporting.",
     ),
   reimbursed: z.number().nonnegative().multipleOf(0.01).optional(),
-  marriedThen: z.boolean().optional(),
+  marriedThen: z
+    .boolean()
+    .optional()
+    .describe(
+      "Use kind spouse for outright money to a husband or wife. Were they married on the gift date?",
+    ),
   citizen: z.boolean().optional().describe("US citizen spouse on the gift date"),
-  cashContribution: z.boolean().optional(),
+  cashContribution: z.boolean().optional().describe(contributionQuestion),
   birthYear: z.int().optional(),
   loanPeak: amount
     .optional()

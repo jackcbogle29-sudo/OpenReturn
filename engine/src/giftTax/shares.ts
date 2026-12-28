@@ -1,8 +1,18 @@
 import { roundDollars } from "../money.js";
-import { type Gift, type GiftInput, type Owner, type Share, limits } from "./input.js";
+import {
+  contributionQuestion,
+  limits,
+  type Gift,
+  type GiftInput,
+  type Owner,
+  type Share,
+} from "./input.js";
 
 export type Review = { stops: Set<string>; questions: Set<string>; reasons: Set<string> };
-export const key = (name: string) => name.trim().toLowerCase();
+const label = (name: string) => name.normalize().trim().replace(/\s+/gu, " ");
+// Compare ß/ẞ/SS and both forms of Greek sigma alike, preserving accents and the display label.
+export const key = (name: string) =>
+  label(name).toLowerCase().toUpperCase().toLowerCase().normalize();
 export function total(shares: Share[], name: string) {
   // Twentieths of a cent also cover halves, two recipients and a running fifth.
   return (
@@ -10,6 +20,15 @@ export function total(shares: Share[], name: string) {
       .filter((share) => key(share.to) === key(name))
       .reduce((units, share) => units + roundDollars(share.amount * 2000), 0) / 2000
   );
+}
+
+// Include the totals even when no rows go on a return. Only the giver can resolve nicknames.
+export function recipientTotals(shares: Share[]) {
+  const names = new Map<string, string>();
+  for (const { to } of shares) {
+    if (!names.has(key(to))) names.set(key(to), label(to));
+  }
+  return [...names.values()].map((to) => ({ to, amount: total(shares, to) }));
 }
 
 // IRC 2503(e), Form 709 instructions, Transfers Not Subject to the Gift Tax.
@@ -32,8 +51,7 @@ function payment(gift: Gift, review: Review) {
 }
 function account(gift: Gift, review: Review) {
   const year = Number(gift.date.slice(0, 4));
-  if (gift.cashContribution === undefined)
-    review.questions.add("Were the personal Trump account contributions cash?");
+  if (gift.cashContribution === undefined) review.questions.add(contributionQuestion);
   if (gift.cashContribution === false)
     review.stops.add("Have a preparer review the noncash Trump account transfer.");
   if (gift.date < "2026-07-04")
@@ -147,11 +165,21 @@ function spouseGifts(data: GiftInput, shares: Share[], review: Review) {
   if (!spouse.length) return;
   if (data.household === "single" || data.household === "domestic partners")
     review.questions.add("Check marriage status on the gift date.");
+  const names = new Set(spouse.map((gift) => key(gift.to)));
+  const first = spouse.reduce((earliest, gift) => (earliest.date <= gift.date ? earliest : gift));
+  for (const share of shares) {
+    if (!names.has(key(share.to))) continue;
+    // §2503(b)(1) excludes the "first" gifts. Do not grant another exclusion after divorce.
+    if (share.kind !== "spouse" && share.date > first.date)
+      review.stops.add(
+        "Have a preparer check the annual exclusion for gifts to the same person before and after divorce.",
+      );
+    share.to = first.to;
+  }
   const limit = limits[data.year].spouse;
   // 26 CFR 25.2523(i)-1(c)(1): the higher limit is "in lieu of" the ordinary one.
-  const above = spouse.filter((share) => total(shares, share.to) > limit);
-  if (!above.length) return;
-  const citizenship = above.map((share) => data.gifts[share.source]!.citizen);
+  if (total(shares, first.to) <= limit) return;
+  const citizenship = spouse.map((share) => data.gifts[share.source]!.citizen);
   if (citizenship.includes(undefined))
     review.questions.add("Was the spouse a US citizen on each gift date?");
   else if (citizenship.includes(true) && citizenship.includes(false))
@@ -174,5 +202,5 @@ export function sharesFor(data: GiftInput, owner: Owner, review: Review) {
       : [],
   );
   spouseGifts(data, shares, review);
-  return shares.filter((share) => share.kind !== "spouse");
+  return shares;
 }

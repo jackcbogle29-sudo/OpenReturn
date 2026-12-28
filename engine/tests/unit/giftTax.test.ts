@@ -333,3 +333,154 @@ it("asks about a Trump beneficiary's generation only when filing and names a GST
   });
   expect(first(trigger, { ...gift, skip: false }).questions).toEqual([]);
 });
+
+describe("Form 709 review of each giver's year", () => {
+  const own = cash(60000, "Cleo");
+  const changed: GiftInput = { ...two, household: "changed" };
+  const married = cash(100000, "Pat", {
+    kind: "spouse",
+    marriedThen: true,
+    date: "2026-01-09",
+    citizen: true,
+  });
+  const outside = cash(15000, "PAT", {
+    kind: "spouse",
+    marriedThen: false,
+    date: "2026-09-09",
+  });
+
+  it.each([
+    [cash(100, "church", { kind: "charity", owner: "joint" }), false],
+    [community(70000), true],
+  ] as const)("keeps a separate gift eligible beside %o", (other, partnerFiles) => {
+    const gifts = [own, other];
+    expect(example(gifts, two).answers).toMatchObject([
+      { required: true, maySplit: true },
+      { required: partnerFiles, maySplit: false },
+    ]);
+    expect(example(gifts, { ...two, split: true }).answers[0]?.stops.join()).toMatch(
+      /joint|community/i,
+    );
+  });
+
+  it("offers a review after a change of status but not for a known pre-wedding gift", () => {
+    expect(example([own], changed).answers[0]?.maySplit).toBe(true);
+    expect(example([{ ...outside, amount: 60000 }], changed).answers[0]?.maySplit).toBe(false);
+    expect(example([own], { ...changed, split: true }).answers[0]?.stops.join()).toMatch(
+      /marriage/i,
+    );
+  });
+
+  it("counts separate money in the same total, never another recipient's shared gift", () => {
+    const ownHalf = cash(1, "ben", { owner: "partner" });
+    expect(example([community(38000), ownHalf], two).answers).toMatchObject([
+      { required: false, maySplit: false },
+      { required: true, maySplit: true },
+    ]);
+    expect(example([community(70000), small], two).answers[0]?.maySplit).toBe(false);
+  });
+
+  it("offers a split for new money alongside a fifth, not for the fifth or an account alone", () => {
+    const home = { ...two, giver: running.giver };
+    expect(example([cash(1)], home).answers[0]?.maySplit).toBe(true);
+    expect(example([cash(1)], { ...home, split: true }).answers[0]?.stops.join()).toMatch(/529/);
+    expect(example([trump("Ben")], home).answers[0]?.maySplit).toBe(false);
+    expect(example([community(38000)], home).answers[0]?.maySplit).toBe(false);
+  });
+
+  it.each([
+    ["Ben Smith", " BEN  smith "],
+    ["José", "Jose\u0301"],
+    ["Straße", "STRASSE"],
+    ["Νίκος", "Νίκοσ"],
+  ])("one exclusion for %s and %s", (label, variant) => {
+    expect(first(cash(15000, label), cash(15000, variant))).toMatchObject({
+      required: true,
+      totals: [{ to: label, amount: 30000 }],
+      rows: [{ exclusion: 15000 }, { exclusion: 4000 }],
+    });
+    expect(first(cash(15000, label, { to: [label, variant] })).required).toBeNull();
+  });
+
+  it("shows distinct labels for confirmation even when nobody files", () => {
+    expect(first(cash(15000, "José"), cash(15000, "Jose")).required).toBe(false);
+    expect(first(cash(15000), cash(15000, "Benjamin"))).toMatchObject({
+      required: false,
+      rows: [],
+      totals: [
+        { to: "Ben", amount: 15000 },
+        { to: "Benjamin", amount: 15000 },
+      ],
+    });
+    expect(example([cash(0.01, "BEN")], running).answers[0]).toMatchObject({
+      totals: [{ to: "BEN", amount: 19000.01 }],
+    });
+  });
+
+  it("sums spouse labels before checking the single noncitizen spouse limit", () => {
+    const gift = { ...married, amount: 150000, citizen: false };
+    const other = { ...gift, to: ["my wife"] };
+    expect(example([gift, other], two).answers[0]).toMatchObject({
+      required: true,
+      stops: [expect.stringMatching(/noncitizen/)],
+      totals: [{ to: "Pat", amount: 300000 }],
+    });
+    expect(due([gift, { ...other, amount: 44000 }], two)).toEqual([false, false]);
+    expect(due([gift, { ...other, citizen: undefined }], two)).toEqual([null, false]);
+  });
+
+  it("stops for gifts after divorce even in reverse input order, not for gifts before marriage", () => {
+    for (const gift of [outside, cash(15000, "Pat", { date: outside.date })]) {
+      expect(example([gift, married], changed).answers[0]).toMatchObject({
+        required: null,
+        stops: [expect.stringMatching(/divorce|after the marriage/i)],
+      });
+    }
+    expect(
+      example([outside, { ...married, date: "2026-10-02" }], changed).answers[0],
+    ).toMatchObject({
+      required: false,
+      stops: [],
+      totals: [{ to: "Pat", amount: 115000 }],
+    });
+    expect(due([married, small], changed)).toEqual([false, false]);
+  });
+
+  it.each([undefined, "nonresident noncitizen", "died"] as const)(
+    "does not hold a giver's return for an inactive partner with status %s",
+    (status) => {
+      const home = { ...two, partner: { status } };
+      expect(example([own], home).answers).toMatchObject([
+        { required: true, stops: [], questions: [], maySplit: false },
+        { required: false, stops: [], questions: [], totals: [] },
+      ]);
+      expect(example([community(70000)], home).answers[1]?.required).toBeNull();
+      expect(
+        example([], { ...home, partner: { status, prior529: [fifth] } }).answers[1]?.required,
+      ).toBeNull();
+    },
+  );
+
+  it.each(["giver", "partner"] as const)(
+    "keeps the split review with the only active donor (%s)",
+    (owner) => {
+      const inactive = owner === "giver" ? "partner" : "giver";
+      for (const status of [undefined, "US", "nonresident noncitizen", "died"] as const) {
+        const home = { ...two, split: true, [inactive]: { status } };
+        const { answers } = example([{ ...own, owner }], home);
+        expect(answers.find((answer) => answer.owner === inactive)).toMatchObject({
+          required: false,
+          questions: [],
+          stops: [],
+          totals: [],
+        });
+        const donor = answers.find((answer) => answer.owner === owner)!;
+        expect(donor.required).toBe(true);
+        expect(donor.stops.join()).toMatch(/split/i);
+        expect(donor.questions.join()).toMatch(/already filed/i);
+        if (status === undefined) expect(donor.questions.join()).toMatch(/citizen|resident/i);
+        if (status && status !== "US") expect(donor.stops.join()).toContain(status);
+      }
+    },
+  );
+});

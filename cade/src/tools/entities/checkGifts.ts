@@ -10,15 +10,18 @@ export const checkGiftReturn = createTool({
     const { answers, notice } = checkGifts(data);
     return {
       notice,
-      answers: answers.map(({ owner, required, reasons, dueDate, questions, stops, maySplit }) => ({
-        owner,
-        required,
-        reasons,
-        dueDate,
-        questions,
-        stops,
-        maySplit,
-      })),
+      answers: answers.map(
+        ({ owner, required, reasons, dueDate, questions, stops, maySplit, totals }) => ({
+          owner,
+          required,
+          reasons,
+          dueDate,
+          questions,
+          stops,
+          maySplit,
+          totals,
+        }),
+      ),
     };
   },
 });

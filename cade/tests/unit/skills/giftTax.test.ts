@@ -47,3 +47,48 @@ describe("Cade's stateless gift check", () => {
     ).toMatchObject({ answers: [{ required: null }] });
   });
 });
+
+describe("Cade confirms how gifts were counted", () => {
+  const instructions = topicSkills.find((topic) => topic.skill.name === "gift-tax")!.skill
+    .instructions;
+  const giver = { status: "US", prior529: [], history: [] };
+
+  it("reads the recipient totals back and checks for aliases before saying no", async () => {
+    const ben = { ...gift, amount: 15000 };
+    expect(await call(giver, [ben, { ...ben, to: ["Benjamin"] }])).toMatchObject({
+      answers: [
+        {
+          required: false,
+          totals: [
+            { to: "Ben", amount: 15000 },
+            { to: "Benjamin", amount: 15000 },
+          ],
+        },
+      ],
+    });
+    expect(await call(giver, [ben, ben])).toMatchObject({
+      answers: [{ required: true, totals: [{ to: "Ben", amount: 30000 }] }],
+    });
+    expect(instructions).toMatch(/read back.*totals.*before.*no/i);
+  });
+
+  it("clarifies what counts as cash for personal Trump account contributions", async () => {
+    const result = await call(giver, [
+      { ...gift, kind: "Trump account", date: "2026-07-09", birthYear: 2016 },
+    ]);
+    const methods = /cash, check, money order, or electronic funds transfer/i;
+    expect(result).toMatchObject({
+      answers: [{ questions: expect.arrayContaining([expect.stringMatching(methods)]) }],
+    });
+    expect(instructions).toMatch(methods);
+  });
+
+  it("asks who funded a joint bank account and about community property", () => {
+    expect(instructions).toMatch(/joint bank account.*who put.*community property/i);
+  });
+
+  it("identifies outright gifts to a husband or wife as spouse gifts", () => {
+    expect(instructions).toMatch(/kind spouse.*husband or wife/i);
+    expect(instructions).toMatch(/married.*gift date.*remarr/i);
+  });
+});

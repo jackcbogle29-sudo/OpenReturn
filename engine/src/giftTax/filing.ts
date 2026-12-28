@@ -1,5 +1,5 @@
 import { giftInput, limits, type GiftInput, type Owner, type Share } from "./input.js";
-import { key, sharesFor, total, type Review } from "./shares.js";
+import { key, recipientTotals, sharesFor, total, type Review } from "./shares.js";
 
 /*
  * DECISION (2026-12-28, by the author, giftTax-2): Schedule A says "you need not
@@ -132,11 +132,16 @@ function assess(data: GiftInput, owner: Owner) {
   const review: Review = { questions: new Set(), reasons: new Set(), stops: new Set() };
   const person = data[owner];
   const annual = limits[data.year].annual;
-  const shares = [...sharesFor(data, owner, review), ...fifths(data, owner, review)];
-  if (!person?.status)
-    review.questions.add("Is the giver a living US citizen or gift-tax resident?");
-  else if (person.status !== "US")
-    review.stops.add("Check the filing rules and deadline with a preparer: " + person.status + ".");
+  const gifts = [...sharesFor(data, owner, review), ...fifths(data, owner, review)];
+  const shares = gifts.filter((share) => share.kind !== "spouse");
+  if (gifts.length) {
+    if (!person?.status)
+      review.questions.add("Is the giver a living US citizen or gift-tax resident?");
+    else if (person.status !== "US")
+      review.stops.add(
+        "Check the filing rules and deadline with a preparer: " + person.status + ".",
+      );
+  }
   const ordinary = shares.filter(
     (share) => !["charity", "future interest", "Trump account"].includes(share.kind),
   );
@@ -164,7 +169,11 @@ function assess(data: GiftInput, owner: Owner) {
     reasons: [...review.reasons],
     questions: [...review.questions],
     stops: [...review.stops],
-    maySplit: false,
+    totals: recipientTotals(gifts),
+    maySplit: ordinary.some((share) => {
+      const gift = data.gifts[share.source];
+      return gift?.owner === owner && gift.marriedThen !== false && over.has(key(share.to));
+    }),
     rows: required ? listed(shares, over, annual) : [],
   };
 }
@@ -187,31 +196,43 @@ export function checkGifts(input: GiftInput) {
 
 function considerSplitting(data: GiftInput, answers: ReturnType<typeof assess>[]) {
   const shared = data.gifts.some((gift) => gift.owner === "community" || gift.owner === "joint");
+  /*
+   * §2513(a), Form 709 Part III lines 4–5. Ask about the election even for
+   * a part-year marriage. A preparer checks dates and consent before splitting.
+   */
   const canSplit =
-    data.household === "married" &&
-    !shared &&
-    !data.giver.prior529?.length &&
-    !data.partner?.prior529?.length &&
+    (data.household === "married" || data.household === "changed") &&
     data.giver.status === "US" &&
     data.partner?.status === "US" &&
     ![data.giver, data.partner].some((person) =>
       person?.history?.includes("already filed for this year"),
-    ) &&
-    !answers.some((answer) => answer.stops.length);
+    );
+  const inactive = answers.find((answer) => !answer.totals.length);
   for (const answer of answers) {
-    answer.maySplit =
-      canSplit &&
-      answer.rows.some(
-        (share) => !["charity", "Trump account", "future interest"].includes(share.kind),
-      );
-    if (!data.split) continue;
+    answer.maySplit &&= canSplit;
+    if (!data.split || !answer.totals.length) continue;
     if (!data.giver.history || !data.partner?.history)
       answer.questions.push("Has either spouse already filed a return for the year?");
+    if (inactive) {
+      const status = data[inactive.owner]?.status;
+      if (!status)
+        answer.questions.push(
+          "For splitting, is the other spouse a living US citizen or gift-tax resident?",
+        );
+      else if (status !== "US") {
+        answer.stops.push(
+          "A preparer must review gift splitting because of the other spouse's status (" +
+            status +
+            ").",
+        );
+        continue;
+      }
+    }
     answer.stops.push(
       data.household !== "married"
         ? "Review the marriage dates with a preparer before splitting."
         : shared
-          ? "Do not combine splitting with community or jointly held property."
+          ? "A preparer must check splitting with community or jointly held property."
           : data.giver.prior529?.length || data.partner?.prior529?.length
             ? "A preparer must check splitting with a running 529 fifth."
             : "These answers are before gift splitting. A preparer must review both spouses and consent.",
