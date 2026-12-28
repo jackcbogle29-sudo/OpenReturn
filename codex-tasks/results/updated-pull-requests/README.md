@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202, #1199.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232.
 
-**Not tried yet** — #1232, #1221, #1219, #1220, #1222, #1223.
+**Not tried yet** — #1221, #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -10,7 +10,7 @@ Windows laptop, Windows 11 Home build 26300, WebView2 159.0.4402.78, December 27
 
 Each window used the same main dev kernel. I matched the Rust tree and binary hash, checked the source and merge parents, started Vite in that checkout on an unused strict port, matched the listening processes, and checked the runtime page origin and served source against the worktree. I closed the window and server before switching. I used the running app's filing store for repository samples, then its screens for the answers unless noted. All data were synthetic. No model, key, normal data folder, packaged builds or test suites for this job.
 
-The first five comparisons include fresh main runs. For the other six, the earlier main observations are labeled separately. Screenshots show the app only.
+The first five comparisons include fresh main runs. For the last six, I used the earlier main observations linked below, at `f93a302f3` for #1232 and `d8d60ed3` for the other five. Screenshots show the app only.
 
 ### #1204 · Readiness and draft pages · `0c6f069f7`
 
@@ -61,6 +61,16 @@ I used the branch’s Vayelle sample on both sides without `health_coverage.ptc.
 
 [main](1199-main.png) · [answered](1199-answered.png)
 
+### #1232 · Ledger category · `9836774fb`
+
+I removed `additional_taxes.section_409a_interest` from Nesta. It was the only item in Still Needed and line 24 was absent. In Ledger → Add Fact I left the category at `identity`, entered that key, `1180` and a source.
+
+| [Earlier main](https://github.com/jackcbogle29-sudo/OpenReturn/blob/8c5e91af2/codex-tasks/results/ledger-category/README.md) | Branch |
+| --- | --- |
+| The answer stayed under `identity`. The question remained and line 24 stayed blank. | Ledger showed `other` and 1,180. The question disappeared, Summary became ready and Form 1040 line 24 showed 224,891. |
+
+[ledger](1232-ledger.png) · [line 24](1232-line-24.png)
+
 ## Verified
 
-I checked 5 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 6 of the eleven updated pull requests in the Windows dev window. The rest are pending.
