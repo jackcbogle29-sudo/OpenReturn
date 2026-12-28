@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221, #1219.
 
-**Not tried yet** — #1219, #1220, #1222, #1223.
+**Not tried yet** — #1220, #1222, #1223.
 
 ## How I checked
 
@@ -83,6 +83,16 @@ Ledger displayed the answer as `{"amount":20000,"taxExemptInterest":20000}`.
 
 [ledger](1221-ledger.png) · [line 64](1221-line-64.png)
 
+### #1219 · Community income · `e0485cb90`
+
+I kept Careane’s identity, filing, address and decision records and used one $60,000 W-2 with $6,000 withheld. In Ledger I answered `community_property.splits_income` with `false` under `other`.
+
+| [Earlier main](https://github.com/jackcbogle29-sudo/OpenReturn/blob/445d59762/codex-tasks/results/pr-1219/README.md) | Branch |
+| --- | --- |
+| Ready without asking about the split. | Still Needed showed the split key. Summary already showed a $925 refund, alongside “In progress” and one answer needed. After no, the question cleared and it was ready. Lines 1a, 24 and 35a showed 60,000, 5,075 and 925. |
+
+[before answer](1219-before-answer.png) · [answered](1219-answered.png)
+
 ## Verified
 
-I checked 7 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 8 of the eleven updated pull requests in the Windows dev window. The rest are pending.
