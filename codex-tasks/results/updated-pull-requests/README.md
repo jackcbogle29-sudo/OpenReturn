@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203.
+**Works in the app** — #1204, #1201, #1203, #1202.
 
-**Not tried yet** — #1202, #1199, #1232, #1221, #1219, #1220, #1222, #1223.
+**Not tried yet** — #1199, #1232, #1221, #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -41,6 +41,16 @@ Alex started at $585. In Ledger → Add Fact I set `estimated_payments`, `estima
 
 [main](1203-main.png) · [branch line 26](1203-branch-line-26.png)
 
+### #1202 · One sale submitted twice · `77446fea3`
+
+I removed Alex’s Schedule D and Form 8949 filing decisions. In the running app I called Cade’s `ingest-1099-b` reader twice with the same basis-reported long-term sale of 10.5 shares ($30,000 proceeds less $10,000 basis). On both sides the store returned two rows with one distinct trade key. After refresh, both Summaries said “In progress” with one answer needed.
+
+| Main | Branch |
+| --- | --- |
+| Line 7a was 0. Tax stayed $8,835 and the refund $585. | Line 7a was 20,000. Tax rose once by $3,000 to $11,835. With $9,420 withheld, Summary and line 37 showed $2,415 owed. |
+
+[main](1202-main.png) · [branch](1202-branch.png)
+
 ## Verified
 
-I checked 3 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 4 of the eleven updated pull requests in the Windows dev window. The rest are pending.
