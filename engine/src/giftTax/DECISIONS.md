@@ -1,0 +1,9 @@
+# Decisions for gift reporting
+
+| # | Date | Form | Question | Text A | Text B | Decision | Dollars | Where | What the statute says (26 U.S.C.) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| giftTax-1 | 2026-12-28 | 709 | Must each joint owner file? | Who Must File says each files. | §6019(1) excepts excluded transfers. | Test each half first. | $38,000 to a child, neither files. | shares.ts | §2503(b) applies to each donor. |
+| giftTax-2 | 2026-12-28 | 709 | List a running fifth on another return? | Schedule A allows omitting gifts within the exclusion. | Line B shows the fifth on a required return. | Use the specific example. | List $19,000, taxable $0. | filing.ts | §529(c)(2)(B) spreads the elected gift ratably. |
+| giftTax-3 | 2026-12-28 | 709 | Does a fifth affect the Trump account test? | Rev. Proc. 2026-25 §4.02(3) counts total gifts. | Line B excuses filing for a fifth alone. | Include it in the child's total. | $19,000 plus $5,000 requires a return. | filing.ts | §529(c)(2)(B) treats the fifth as given this year. |
+| giftTax-4 | 2026-12-28 | 709 | Charity alongside a small personal gift? | Gifts to charities refers to charity alone. 26 CFR 25.6019-1(f) predates the exception. | §6019(3) excepts the whole qualifying interest separately. | Include charities only if otherwise filing. | $25,000 to charity and $12,000 to a child, no filing. | filing.ts | §6019(1) and (3) exempt both transfers. |
+| giftTax-5 | 2026-12-28 | 709 | How much may run from a prior 529 election? | §529(c)(2)(B) says such aggregate amount. | Line B and [proposed §1.529-5(b)(2)](https://www.govinfo.gov/content/pkg/FR-1998-08-24/html/98-22465.htm) cap it at five annual exclusions. | Check that cap in the contribution year. The preamble permits reliance. | On $120,000 in 2025, $25,000 counts immediately in addition to the first $19,000. | filing.ts | §529 does not state the cap. |
