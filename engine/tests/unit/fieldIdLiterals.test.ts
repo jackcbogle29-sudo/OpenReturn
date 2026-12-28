@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import giftCatalog from "../../src/federal/709/catalog.json";
 import { FEDERAL_CATALOGS } from "../../src/federal/index.js";
 import { FORMS } from "../../src/registry.js";
 import { STATE_CATALOGS } from "../../src/state/index.js";
@@ -57,6 +58,7 @@ function knownIds(): Set<string> {
   const fieldIds = [...FEDERAL_CATALOGS, ...STATE_CATALOGS].flatMap((catalog) =>
     catalog.fields.map((field) => field.fieldId),
   );
+  fieldIds.push(...giftCatalog.fields.map((field) => field.fieldId));
   const attachmentIds = FORMS.flatMap((spec) =>
     (spec.attachments ?? []).map((attachment) => attachment.id),
   );
