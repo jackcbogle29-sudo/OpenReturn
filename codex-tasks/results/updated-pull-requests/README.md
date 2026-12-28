@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199, #1232, #1221.
 
-**Not tried yet** — #1221, #1219, #1220, #1222, #1223.
+**Not tried yet** — #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -71,6 +71,18 @@ I removed `additional_taxes.section_409a_interest` from Nesta. It was the only i
 
 [ledger](1232-ledger.png) · [line 24](1232-line-24.png)
 
+### #1221 · California bond interest · `f95169a40`
+
+I used `tcb-ca-006` with one $450,000 W-2, $20,000 of interest in box 8 and Schedule CA set to yes. The branch initially needed four answers and omitted lines 17 and 64. In Ledger → Add Fact I changed the category to `state_local_tax` and entered `20000` for `ca_540.schedule_ca.addition.2b`.
+
+| [Earlier main](https://github.com/jackcbogle29-sudo/OpenReturn/blob/cffa157e4/codex-tasks/results/pr-1221/README.md) | Branch |
+| --- | --- |
+| No bond question. Form 540 lines 17 and 64 were 450,000 and 33,360. | The bond question cleared. Both occupations and a phone number remained. Lines 17 and 64 were 470,000 and 35,220. Summary showed $31,712 owed to California. |
+
+Ledger displayed the answer as `{"amount":20000,"taxExemptInterest":20000}`.
+
+[ledger](1221-ledger.png) · [line 64](1221-line-64.png)
+
 ## Verified
 
-I checked 6 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 7 of the eleven updated pull requests in the Windows dev window. The rest are pending.
