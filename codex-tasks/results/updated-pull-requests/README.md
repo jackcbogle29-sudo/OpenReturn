@@ -1,8 +1,8 @@
 # Updated pull requests in the Windows app
 
-**Works in the app** — #1204, #1201, #1203, #1202.
+**Works in the app** — #1204, #1201, #1203, #1202, #1199.
 
-**Not tried yet** — #1199, #1232, #1221, #1219, #1220, #1222, #1223.
+**Not tried yet** — #1232, #1221, #1219, #1220, #1222, #1223.
 
 ## How I checked
 
@@ -51,6 +51,16 @@ I removed Alex’s Schedule D and Form 8949 filing decisions. In the running app
 
 [main](1202-main.png) · [branch](1202-branch.png)
 
+### #1199 · Dependent income on Form 8962 · `490782088`
+
+I used the branch’s Vayelle sample on both sides without `health_coverage.ptc.dependents_modified_agi`.
+
+| Main | Branch |
+| --- | --- |
+| “Ready for review” with dashes for tax and refund. No Still Needed list. | “In progress” with one answer needed. Still Needed contained the missing key, clipped at the right edge. Entering `17240` in Ledger under `health_coverage` made it ready. Line 24 was 3,156 and line 35a was 44. |
+
+[main](1199-main.png) · [answered](1199-answered.png)
+
 ## Verified
 
-I checked 4 of the eleven updated pull requests in the Windows dev window. The rest are pending.
+I checked 5 of the eleven updated pull requests in the Windows dev window. The rest are pending.
