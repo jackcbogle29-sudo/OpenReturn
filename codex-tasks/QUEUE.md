@@ -1,6 +1,6 @@
 # Queue for Codex
 
-**Open now: job 41. Take it next.** It is research only: how projects like this one set their rules for contributors. It writes one document and changes no code, so skip the test runs that the last section asks for. It needs a computer that can read public web pages, and no app window.
+**Open now: job 41. Take it next.** It is research only: how projects like this one set their goal and their rules for contributors. It writes one document and changes no code, so skip the test runs that the last section asks for. It needs a computer that can read public web pages, and no app window.
 
 - **Form 709:** #43 and #44 are reviewed and fit. Leave them and their branches as they are. Parts 3 to 7 of that brief are not open, so don't start them.
 
@@ -60,7 +60,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 41 How projects like this one set their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | `Queue job: 41` |
+| 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | `Queue job: 41` |
 | Closed: 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | Closed. Pull request #43 is reviewed and fit |
 | Closed: 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | Closed. Pull request #44 is reviewed and fit |
 | Closed: 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Closed. Pull request #41 is reviewed: works in the app |
