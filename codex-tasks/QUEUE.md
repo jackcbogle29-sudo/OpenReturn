@@ -1,6 +1,6 @@
 # Queue for Codex
 
-**Open now: job 41. Take it next.** It is research only: how projects like this one set their goal and their rules for contributors. It writes one document and changes no code, so skip the test runs that the last section asks for. It needs a computer that can read public web pages, and no app window.
+**Nothing is open now.** Job 41 is withdrawn: the same research is being done in another chat. Don't take it. If you have started on it, push nothing more, stop, and leave its branch alone.
 
 - **Form 709:** #43 and #44 are reviewed and fit. Leave them and their branches as they are. Parts 3 to 7 of that brief are not open, so don't start them.
 
@@ -60,7 +60,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | `Queue job: 41` |
+| Closed: 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | Closed. Withdrawn before anyone took it. Done in another chat |
 | Closed: 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | Closed. Pull request #43 is reviewed and fit |
 | Closed: 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | Closed. Pull request #44 is reviewed and fit |
 | Closed: 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Closed. Pull request #41 is reviewed: works in the app |
@@ -102,7 +102,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 41, only 41 is open. 33 to 35 are on hold, and the rest are closed.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 41, none is open: 33 to 35 are on hold, and the rest are closed.
 
 ## When something is open or done
 

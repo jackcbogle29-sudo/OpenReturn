@@ -1,5 +1,7 @@
 # Job 41: how projects like this one set their goal and their rules for contributors (research only)
 
+**Withdrawn on December 29. Don't take this job:** the same research is being done in another chat.
+
 **Marker line:** `Queue job: 41`. **Branch:** `codex-job-41`, from the maintainer's current `main`. **Waits for:** nothing.
 
 **Owns:** `codex-tasks/results/contributor-rules/README.md`, a new file on your own branch. Nothing else changes: no code, no rule file, no template.
