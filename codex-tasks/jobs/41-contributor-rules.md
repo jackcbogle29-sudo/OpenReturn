@@ -1,7 +1,5 @@
 # Job 41: how projects like this one set their goal and their rules for contributors (research only)
 
-**Withdrawn on December 29. Don't take this job:** the same research is being done in another chat.
-
 **Marker line:** `Queue job: 41`. **Branch:** `codex-job-41`, from the maintainer's current `main`. **Waits for:** nothing.
 
 **Owns:** `codex-tasks/results/contributor-rules/README.md`, a new file on your own branch. Nothing else changes: no code, no rule file, no template.
@@ -65,6 +63,7 @@ Leads from memory, unchecked, so drop any that don't hold: curl, Ghostty, tldraw
 - **Say plainly what is missing.** Two leads to confirm or correct against the full files: nothing limits how many pull requests one person has open, and nothing says when to start with an issue or a discussion.
 - **Where each new rule belongs,** in the two files that exist or in a new one, and why. A rule in two places drifts apart.
 - **The words you would add,** ten lines at most, shown in your document as a proposal. Don't put them in his files.
+- **Do / Don't / Threshold,** for a project with one maintainer, in a form that an AI tool can follow. One table, twelve rows at most: what to do, what not to do, and the number or the sign that says when (for example how many open pull requests, how many lines, or which kind of change needs an issue first). Each row names the part of the goal it serves and its source, or says "our judgment". A number that nobody has tested says so. This is best practice for such a project in general. The words you would add here come from it.
 - **What it costs him.** Prefer what he never has to police.
 - **The questions the two should settle first,** five at most, each answerable in a sentence, with the options. The first is the goal: what is this project for, in one sentence? Others, for example: does the limit count drafts, or pull requests that wait on his own answer? What happens to the ones that are over the limit now?
 
