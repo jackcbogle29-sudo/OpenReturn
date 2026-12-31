@@ -4,7 +4,12 @@
  * runs Canon's SQL as it is (corpus_query), so no schema is made here and nothing writes.
  */
 import type { Client, InStatement, ResultSet } from "@libsql/client";
-import { lawLibrary, type LawLibrary, type Library } from "../../../canon/src/db/libraryNames";
+import {
+  isLawLibrary,
+  lawLibrary,
+  type LawLibrary,
+  type Library,
+} from "../../../canon/src/db/libraryNames";
 import { ALL_JURISDICTIONS, type Jurisdiction } from "../../../canon/src/jurisdiction";
 import { hostKernel } from "../cadeHost/host";
 import { createKernelLibsqlClient } from "../kernel/libsqlClient";
@@ -21,8 +26,12 @@ export function setLawSwitches(off: readonly LawLibrary[]): void {
 }
 
 export function getLibraryDb(library: Library): Client {
-  const query = (sql: string, params: SqlValue[] = []) =>
-    hostKernel().corpus.query(library, sql, params);
+  const query = async (sql: string, params: SqlValue[] = []) => {
+    // An in-flight search may have checked availability before the file was switched off.
+    if (isLawLibrary(library) && switchedOff.has(library))
+      throw new Error("This law is switched off.");
+    return hostKernel().corpus.query(library, sql, params);
+  };
   const run = async (sql: string, params?: SqlValue[]): Promise<SqlResult> => ({
     rows: await query(sql, params),
     rowsAffected: 0,
@@ -40,7 +49,7 @@ export const openLibraryDb = (library: Library): Promise<Client> =>
 
 /* False for a file that is missing, empty or switched off: a missing file is an error of the kernel. */
 export async function libraryInstalled(library: Library): Promise<boolean> {
-  if (switchedOff.has(library as LawLibrary)) return false;
+  if (isLawLibrary(library) && switchedOff.has(library)) return false;
   const statement: InStatement = "SELECT EXISTS(SELECT 1 FROM ref_documents) AS found";
   const found: ResultSet | null = await getLibraryDb(library)
     .execute(statement)

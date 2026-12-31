@@ -19,10 +19,6 @@ pub struct CorpusStatus {
     pub corpus_doc_count: i64,
     pub corpus_block_count: i64,
     pub corpus_size_mb: f64,
-    pub federal_law_exists: bool,
-    pub federal_law_doc_count: i64,
-    pub ca_law_exists: bool,
-    pub ca_law_doc_count: i64,
     pub app_db_path: String,
     pub libraries: Vec<LibraryStatus>,
     /// True when the library files are the app's own (its data folder). False in a
@@ -336,10 +332,29 @@ fn read_text(path: &Path, sql: &str) -> Option<String> {
         .flatten()
 }
 
-fn library_status(state: &KernelState, library: &str) -> LibraryStatus {
-    let path = resolve_library_path(state, library);
+/// Every command uses this rule. An unknown name must never open the instructions.
+fn library_path(corpus: &Path, laws: &Path, name: &str) -> Result<PathBuf, String> {
+    if name == "corpus" {
+        return Ok(corpus.to_path_buf());
+    }
+    if let Some(code) = name.strip_prefix("law:") {
+        if code == "federal" || (code.len() == 2 && code.bytes().all(|b| b.is_ascii_uppercase())) {
+            return Ok(laws.join(format!("{}.db", code.to_ascii_lowercase())));
+        }
+    }
+    Err(format!("Unknown library: {name}"))
+}
+
+impl KernelState {
+    fn library_path(&self, name: &str) -> Result<PathBuf, String> {
+        library_path(&self.corpus_db_path, &self.law_dir, name)
+    }
+}
+
+fn library_status(state: &KernelState, library: &str) -> Result<LibraryStatus, String> {
+    let path = state.library_path(library)?;
     let exists = path.exists();
-    LibraryStatus {
+    Ok(LibraryStatus {
         library: library.to_string(),
         path: path.display().to_string(),
         exists,
@@ -351,14 +366,7 @@ fn library_status(state: &KernelState, library: &str) -> LibraryStatus {
             "SELECT value FROM ref_meta WHERE key = 'embedding_model'",
         ),
         last_ingested: read_text(&path, "SELECT max(ingested_at) FROM ref_documents"),
-    }
-}
-
-fn known_library(library: &str) -> Result<(), String> {
-    match library {
-        "corpus" | "law:federal" | "law:CA" => Ok(()),
-        other => Err(format!("Unknown library: {other}")),
-    }
+    })
 }
 
 fn require_managed(state: &KernelState) -> Result<(), String> {
@@ -376,7 +384,7 @@ pub fn corpus_install_library(
     library: String,
     source_path: String,
 ) -> Result<(), String> {
-    known_library(&library)?;
+    let target = state.library_path(&library)?;
     require_managed(&state)?;
     let source = PathBuf::from(&source_path);
     let docs: i64 = open_readonly(&source)?
@@ -385,7 +393,6 @@ pub fn corpus_install_library(
     if docs == 0 {
         return Err("That library file holds no documents.".to_string());
     }
-    let target = resolve_library_path(&state, &library);
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -397,9 +404,8 @@ pub fn corpus_install_library(
 /// Deletes a library file from the app's data folder.
 #[tauri::command]
 pub fn corpus_remove_library(state: State<'_, KernelState>, library: String) -> Result<(), String> {
-    known_library(&library)?;
+    let target = state.library_path(&library)?;
     require_managed(&state)?;
-    let target = resolve_library_path(&state, &library);
     match std::fs::remove_file(&target) {
         Ok(()) => Ok(()),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -407,56 +413,29 @@ pub fn corpus_remove_library(state: State<'_, KernelState>, library: String) -> 
     }
 }
 
-fn resolve_library_path(state: &KernelState, library: &str) -> PathBuf {
-    match library {
-        "law:federal" => state.law_dir.join("federal.db"),
-        "law:CA" => state.law_dir.join("ca.db"),
-        _ => state.corpus_db_path.clone(),
-    }
-}
-
 #[tauri::command]
-pub fn corpus_status(state: State<'_, KernelState>) -> CorpusStatus {
-    let corpus_exists = state.corpus_db_path.exists();
-    let corpus_size_mb = std::fs::metadata(&state.corpus_db_path)
-        .map(|m| (m.len() as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0)
-        .unwrap_or(0.0);
-    let fed_path = state.law_dir.join("federal.db");
-    let ca_path = state.law_dir.join("ca.db");
-
-    CorpusStatus {
-        corpus_path: state.corpus_db_path.display().to_string(),
-        corpus_exists,
-        corpus_doc_count: if corpus_exists {
-            count_table(&state.corpus_db_path, "ref_documents")
-        } else {
-            0
-        },
-        corpus_block_count: if corpus_exists {
-            count_table(&state.corpus_db_path, "ref_blocks")
-        } else {
-            0
-        },
-        corpus_size_mb,
-        federal_law_exists: fed_path.exists(),
-        federal_law_doc_count: if fed_path.exists() {
-            count_table(&fed_path, "ref_documents")
-        } else {
-            0
-        },
-        ca_law_exists: ca_path.exists(),
-        ca_law_doc_count: if ca_path.exists() {
-            count_table(&ca_path, "ref_documents")
-        } else {
-            0
-        },
-        app_db_path: state.app_db_path.display().to_string(),
-        libraries: ["corpus", "law:federal", "law:CA"]
-            .iter()
-            .map(|library| library_status(&state, library))
-            .collect(),
-        managed: state.libraries_managed,
+pub fn corpus_status(
+    state: State<'_, KernelState>,
+    libraries: Option<Vec<String>>,
+) -> Result<CorpusStatus, String> {
+    // A caller asking only for the instructions can omit the list.
+    let mut files = vec![library_status(&state, "corpus")?];
+    for name in libraries.unwrap_or_default() {
+        if name != "corpus" {
+            files.push(library_status(&state, &name)?);
+        }
     }
+    let corpus = &files[0];
+    Ok(CorpusStatus {
+        corpus_path: corpus.path.clone(),
+        corpus_exists: corpus.exists,
+        corpus_doc_count: corpus.doc_count,
+        corpus_block_count: corpus.block_count,
+        corpus_size_mb: (corpus.size_bytes as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0,
+        app_db_path: state.app_db_path.display().to_string(),
+        libraries: files,
+        managed: state.libraries_managed,
+    })
 }
 
 /// Off the main thread: a vector scan takes a few hundred milliseconds.
@@ -467,8 +446,7 @@ pub fn corpus_query(
     sql: String,
     params: Vec<JsonValue>,
 ) -> Result<Vec<Map<String, JsonValue>>, String> {
-    known_library(&library)?;
-    query_library_file(&resolve_library_path(&state, &library), &sql, &params)
+    query_library_file(&state.library_path(&library)?, &sql, &params)
 }
 
 #[tauri::command]
@@ -477,7 +455,7 @@ pub fn corpus_list_documents(
     library: Option<String>,
 ) -> Result<Vec<LibraryDocument>, String> {
     let lib = library.unwrap_or_else(|| "corpus".to_string());
-    list_library_documents_file(&resolve_library_path(&state, &lib))
+    list_library_documents_file(&state.library_path(&lib)?)
 }
 
 #[tauri::command]
@@ -489,7 +467,7 @@ pub fn corpus_get_sections(
 ) -> Result<Vec<LibrarySection>, String> {
     let lib = library.unwrap_or_else(|| "corpus".to_string());
     list_document_sections_file(
-        &resolve_library_path(&state, &lib),
+        &state.library_path(&lib)?,
         &doc_id,
         limit.unwrap_or(300).min(1000),
     )
@@ -505,7 +483,7 @@ pub fn corpus_get_blocks(
 ) -> Result<Vec<LibraryBlock>, String> {
     let lib = library.unwrap_or_else(|| "corpus".to_string());
     read_section_blocks_file(
-        &resolve_library_path(&state, &lib),
+        &state.library_path(&lib)?,
         &doc_id,
         section_id.as_deref(),
         limit.unwrap_or(120).min(500),
@@ -519,5 +497,42 @@ pub fn corpus_get_source(
     doc_id: String,
 ) -> Result<DocumentSourcePayload, String> {
     let lib = library.unwrap_or_else(|| "corpus".to_string());
-    read_document_source_file(&resolve_library_path(&state, &lib), &doc_id)
+    read_document_source_file(&state.library_path(&lib)?, &doc_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn path(name: &str) -> Result<PathBuf, String> {
+        library_path(Path::new("corpus.db"), Path::new("law"), name)
+    }
+
+    #[test]
+    fn library_name_accepts_every_state() {
+        assert_eq!(path("corpus").unwrap(), Path::new("corpus.db"));
+        for code in ["federal", "CA", "ZZ"] {
+            let file = format!("{}.db", code.to_ascii_lowercase());
+            assert_eq!(path(&format!("law:{code}")).unwrap(), Path::new("law").join(file));
+        }
+    }
+
+    #[test]
+    fn unknown_library_cannot_list_the_instructions() {
+        for name in ["", "other", "law:", "law:ca", "law:A", "law:AAA", "law:A9",
+                     "law:../x", "law:A/", "law:FEDERAL", "law:ZZ.db", "law:Å"] {
+            let result = path(name).and_then(|db| list_library_documents_file(&db));
+            assert_eq!(result.unwrap_err(), format!("Unknown library: {name}"));
+        }
+    }
+
+    #[test]
+    fn every_law_in_the_manifest_has_a_path() {
+        let manifest: JsonValue =
+            serde_json::from_str(include_str!("../../../canon/seed/law.manifest.json")).unwrap();
+        for file in manifest["files"].as_array().unwrap() {
+            let code = file["jurisdiction"].as_str().unwrap();
+            path(&format!("law:{code}")).unwrap();
+        }
+    }
 }

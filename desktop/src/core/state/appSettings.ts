@@ -15,10 +15,11 @@ import {
   saveSettings,
   type DesktopSettings,
 } from "../desktopSettings";
+import { lawsInUse, LIBRARIES } from "../lawLibraries";
 import type { ModelConfig } from "../llm";
 import { cadeModelOf, connectedModelsOf, judgeModelOf, PROVIDERS } from "../modelConfig";
 import { modelErrorText } from "../modelErrorText";
-import { StateCell, type Readable } from "./readable";
+import { derived, StateCell, type Readable } from "./readable";
 
 /** The models of Cade and of Canon. */
 export interface Connection {
@@ -75,6 +76,8 @@ export class AppSettings {
   readonly keys: Readable<KeySources> = this.keysCell;
   private readonly librariesCell = new StateCell<CorpusStatus | null>(null);
   readonly libraries: Readable<CorpusStatus | null> = this.librariesCell;
+  private readonly choices = derived([this.settings], ({ lawOn }) => lawOn);
+  readonly laws = derived([this.choices, this.libraries], lawsInUse);
   private readonly workCell = new StateCell<SettingsWork>({
     settingUp: false,
     serverAnswers: {},
@@ -178,9 +181,18 @@ export class AppSettings {
     }
   }
 
-  /** Asks for a library file and installs it. */
+  /** Always replace the whole map: a save merges only the top level. */
+  switchLaw(library: CorpusLibrary, on: boolean): Promise<void> {
+    if (library === "corpus") return Promise.resolve();
+    return this.save({ lawOn: { ...this.settingsCell.get().lawOn, [library]: on } });
+  }
+
+  /** Adding a file includes it. Cancelling the file picker changes no choice. */
   installLibrary(library: CorpusLibrary): Promise<void> {
-    return this.changeLibraries(() => this.kernel.corpus.installLibrary?.(library));
+    return this.changeLibraries(async () => {
+      if ((await this.kernel.corpus.installLibrary?.(library)) !== true) return false;
+      await this.switchLaw(library, true);
+    });
   }
 
   removeLibrary(library: CorpusLibrary): Promise<void> {
@@ -202,7 +214,7 @@ export class AppSettings {
   private async changeLibraries(work: () => Promise<unknown> | undefined): Promise<void> {
     this.tell(null);
     try {
-      await work();
+      if ((await work()) === false) return;
       await this.readLibraries();
       this.connect();
     } catch (err) {
@@ -222,7 +234,7 @@ export class AppSettings {
   }
 
   private async readLibraries(): Promise<void> {
-    this.librariesCell.set(await this.kernel.corpus.status().catch(() => null));
+    this.librariesCell.set(await this.kernel.corpus.status(LIBRARIES).catch(() => null));
   }
 
   /* A model is connected when its provider has what it needs: a key, or an address. */

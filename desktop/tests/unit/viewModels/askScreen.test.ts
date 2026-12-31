@@ -115,13 +115,13 @@ describe("Ask the Tax Code", () => {
 
   it("searches what the switches say, and everything when both are off", async () => {
     const { actions, ask, state } = open();
-    actions.searchCalifornia(false);
+    actions.searchIn("CA", false);
     ask("Federal only");
     await canonGetsQuestion(1);
     expect(asked[0].input).toMatchObject({ jurisdictions: ["federal"] });
     asked[0].answers("Yes");
     await vi.waitFor(() => expect(state.get().busy).toBe(false));
-    actions.searchFederal(false);
+    actions.searchIn("federal", false);
     ask("Both off");
     await canonGetsQuestion(2);
     expect(asked[1].input).toMatchObject({ jurisdictions: ["federal", "CA"] });

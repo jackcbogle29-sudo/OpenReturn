@@ -1,10 +1,11 @@
 /* Ask the Tax Code: the earlier questions, the open one, and the one Canon works on now. */
-import type { Jurisdiction } from "../../../cade/src/canon/jurisdictions";
 import type { AskTurn } from "../core/askTurn";
 import type { AskThreadRecord } from "../core/filingStore";
+import { LAWS, type Law } from "../core/lawLibraries";
 import type { AppModel } from "../core/state/appModel";
 import type { RunningQuestion } from "../core/state/questions";
 import { derived, following, StateCell, type Readable } from "../core/state/readable";
+import type { Jurisdiction } from "../kernel/types";
 import { chartsOf, type ChartOf } from "./charts";
 import type { ViewModel } from "./viewModel";
 
@@ -21,8 +22,9 @@ export interface AskScreenState {
   busy: boolean;
   canonReady: boolean;
   draft: string;
-  searchFederal: boolean;
-  searchCalifornia: boolean;
+  switches: { id: Jurisdiction; label: string; on: boolean }[];
+  scopeProblem: string | null;
+  jurisdictions: Jurisdiction[];
   chartOf: ChartOf;
 }
 
@@ -30,24 +32,38 @@ export interface AskScreenActions {
   open(threadId: string): void;
   startNew(): void;
   write(question: string): void;
-  searchFederal(on: boolean): void;
-  searchCalifornia(on: boolean): void;
+  searchIn(id: Jurisdiction, on: boolean): void;
   ask(): void;
 }
 
 interface Choices {
   draft: string;
-  searchFederal: boolean;
-  searchCalifornia: boolean;
+  off: Jurisdiction[];
 }
 
-const FIRST_CHOICES: Choices = { draft: "", searchFederal: true, searchCalifornia: true };
+const FIRST_CHOICES: Choices = { draft: "", off: [] };
 
-/* With both switches off, Canon searches everything. */
-function jurisdictionsOf({ searchFederal, searchCalifornia }: Choices): Jurisdiction[] {
-  const all = searchFederal === searchCalifornia;
-  if (all) return ["federal", "CA"];
-  return searchFederal ? ["federal"] : ["CA"];
+/*
+ * With every switch off, search all the jurisdictions shown. Canon needs instruction
+ * passages before a judge can ask for a statute, so a law-only question must wait.
+ */
+function scopeOf(included: Law[], off: Jurisdiction[]) {
+  const shown = LAWS.filter((law) => law.publisher || included.includes(law));
+  const switches = shown.map(({ id, name, publisher }) => ({
+    id,
+    label: publisher ? `${name} (${publisher})` : `${name} law`,
+    on: !off.includes(id),
+  }));
+  const on = shown.filter(({ id }) => !off.includes(id));
+  const selected = on.length ? on : shown;
+  const instructions = shown
+    .filter((law) => law.publisher)
+    .map((law) => law.name)
+    .join(" or ");
+  const scopeProblem = selected.some((law) => law.publisher)
+    ? null
+    : `${selected.map((law) => law.name).join(" and ")} ${selected.length === 1 ? "has" : "have"} law here but no instructions. Keep ${instructions} on too.`;
+  return { switches, scopeProblem, jurisdictions: selected.map(({ id }) => id) };
 }
 
 function askState(
@@ -67,9 +83,11 @@ function askState(
       questions.problems,
       connection,
       choices,
+      model.appSettings.laws,
     ],
-    (threads, threadId, turns, asked, problems, { canonReady }, chosen): AskScreenState => ({
-      ...chosen,
+    (threads, threadId, turns, asked, problems, { canonReady }, chosen, laws): AskScreenState => ({
+      draft: chosen.draft,
+      ...scopeOf(laws, chosen.off),
       threads,
       isOpen: threadId !== null,
       turns: turns.filter((turn) => turn.id !== asked?.turnId),
@@ -98,12 +116,15 @@ export function askScreen(
       open: openThread.set,
       startNew: () => openThread.set(null),
       write: (draft) => choose({ draft }),
-      searchFederal: (searchFederal) => choose({ searchFederal }),
-      searchCalifornia: (searchCalifornia) => choose({ searchCalifornia }),
+      searchIn(id, on) {
+        const off = choices.get().off.filter((value) => value !== id);
+        choose({ off: on ? off : [...off, id] });
+      },
       ask() {
         const question = choices.get().draft.trim();
         if (!question || !connection.get().canonReady) return;
-        const jurisdictions = jurisdictionsOf(choices.get());
+        const { jurisdictions, scopeProblem } = state.get();
+        if (scopeProblem) return;
         const threadId = questions.ask({ threadId: openThread.get(), question, jurisdictions });
         if (!threadId) return;
         choose({ draft: "" });

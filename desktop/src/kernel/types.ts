@@ -3,6 +3,10 @@
  * and Layer 2 (Native Desktop Kernel in Rust / Tauri v2, or Node/Memory for tests).
  */
 
+import type { Library as CorpusLibrary } from "../../../canon/src/db/libraryNames";
+export type { Jurisdiction } from "../../../canon/src/jurisdiction";
+export type { CorpusLibrary };
+
 export type SqlValue = string | number | boolean | null;
 
 export interface SqlResult {
@@ -40,19 +44,12 @@ export interface PickedFiles {
   skipped: number;
 }
 
-export type CorpusLibrary = "corpus" | "law:federal" | "law:CA";
-export type Jurisdiction = "federal" | "CA";
-
 export interface CorpusStatus {
   corpusPath: string;
   corpusExists: boolean;
   corpusDocCount: number;
   corpusBlockCount: number;
   corpusSizeMb: number;
-  federalLawExists: boolean;
-  federalLawDocCount: number;
-  caLawExists: boolean;
-  caLawDocCount: number;
   appDbPath: string;
   /** One entry per library file. Missing from a kernel that has no library files. */
   libraries?: LibraryStatus[];
@@ -108,7 +105,7 @@ export interface DocumentSourcePayload {
 }
 
 export interface CorpusAdapter {
-  status(): Promise<CorpusStatus>;
+  status(libraries: CorpusLibrary[]): Promise<CorpusStatus>;
   /** One read-only query on a library file, with libSQL's vector functions. Canon's code writes the SQL. */
   query(
     library: CorpusLibrary,

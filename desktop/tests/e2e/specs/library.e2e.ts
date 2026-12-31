@@ -13,6 +13,16 @@ import {
   switchUser,
 } from "../support/app.ts";
 
+async function hasLaw(library: string): Promise<boolean> {
+  const status = await invoke<{ libraries: { library: string; docCount: number }[] }>(
+    "corpus_status",
+    {
+      libraries: [library],
+    },
+  );
+  return status.libraries.some((file) => file.library === library && file.docCount > 0);
+}
+
 describe("the Reference Library", () => {
   before(openApp);
 
@@ -30,6 +40,37 @@ describe("the Reference Library", () => {
       "Forms and publications": places["Form graph"],
       "The law": places["Form graph"],
     });
+  });
+
+  it("rejects an unknown library instead of listing the instructions", async () => {
+    const problem = await browser.execute(async () => {
+      const { core } = (
+        window as unknown as {
+          __TAURI__: { core: { invoke: (name: string, args: unknown) => Promise<unknown> } };
+        }
+      ).__TAURI__;
+      try {
+        await core.invoke("corpus_list_documents", { library: "law:zz" });
+        return "";
+      } catch (error) {
+        return String(error);
+      }
+    });
+    expect(problem).toContain("Unknown library: law:zz");
+  });
+
+  it("names each checkbox and explains a missing file to the keyboard user", async () => {
+    await openScreen("Reference Library");
+    await $("button=The law").click();
+    for (const law of ["Federal", "California"]) {
+      const input = $(`main input[aria-label="Include ${law} law"]`);
+      await input.waitForDisplayed();
+      if (!(await input.isEnabled())) {
+        expect(await input.isSelected()).toBe(false);
+        const reason = await input.getAttribute("aria-describedby");
+        expect(await $(`[id="${reason}"]`).getText()).toMatch(/Not on this computer|can.t be read/);
+      }
+    }
   });
 
   it("lists the documents and filters them by title", async function () {
@@ -69,8 +110,7 @@ describe("the Reference Library", () => {
   });
 
   it("opens a law section at the cited subdivision, and its place in the contents", async function () {
-    const status = await invoke<{ federalLawDocCount: number }>("corpus_status");
-    if (status.federalLawDocCount === 0) return this.skip();
+    if (!(await hasLaw("law:federal"))) return this.skip();
 
     await openScreen("Reference Library");
     await $("button=The law").click();
@@ -92,8 +132,7 @@ describe("the Reference Library", () => {
   });
 
   it("reads a bare number on the California tab as California's code", async function () {
-    const status = await invoke<{ caLawDocCount: number }>("corpus_status");
-    if (status.caLawDocCount === 0) return this.skip();
+    if (!(await hasLaw("law:CA"))) return this.skip();
 
     await openScreen("Reference Library");
     await $("button=The law").click();
@@ -106,8 +145,7 @@ describe("the Reference Library", () => {
   });
 
   it("goes from a quote of the law to its section, and back to the question", async function () {
-    const status = await invoke<{ federalLawDocCount: number }>("corpus_status");
-    if (status.federalLawDocCount === 0) return this.skip();
+    if (!(await hasLaw("law:federal"))) return this.skip();
 
     const write = (sql: string, params: string[]) => invoke("db_execute", { sql, params });
     const question = "When are suspended passive losses allowed?";
@@ -151,8 +189,7 @@ describe("the Reference Library", () => {
   });
 
   it("goes from a decision to the law, and back to the decisions of the ledger", async function () {
-    const status = await invoke<{ federalLawDocCount: number }>("corpus_status");
-    if (status.federalLawDocCount === 0) return this.skip();
+    if (!(await hasLaw("law:federal"))) return this.skip();
 
     const filing = await openNewSampleReturn();
     await invoke("db_execute", {

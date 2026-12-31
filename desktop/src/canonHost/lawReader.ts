@@ -3,16 +3,21 @@
  * Canon's own code from the law files. A citation in any form Canon reads opens its section:
  * "469(g)(1)", "26 CFR § 1.469-5T(a)", "CA 17041(a)", or the block id of a checked quote.
  */
+import { lawLibrary } from "../../../canon/src/db/libraryNames";
+import { jurisdictionName, jurisdictionOfLawSource } from "../../../canon/src/jurisdiction";
 import {
+  citationIn,
   parseLawTarget,
   resolvePath,
+  sourceOfTarget,
   type LawSource,
   type LawTarget,
 } from "../../../canon/src/law/citation";
-import { isLawBlockId } from "../../../canon/src/law/lawIds";
+import { isLawBlockId, lawSourceOfId } from "../../../canon/src/law/lawIds";
 import { sectionBlocks, sourceOfFormat } from "../../../canon/src/law/lawRead";
 import { readLawSection, type LawSectionPage } from "../../../canon/src/law/lawSection";
 import { readLawToc, type LawToc } from "../../../canon/src/law/lawToc";
+import { libraryInstalled } from "./libraryDb";
 
 export { isLawBlockId };
 export type { LawSource, LawToc };
@@ -33,16 +38,26 @@ export function lawPlaceOf(text: string): LawPlace | null {
   return { kind: "section", citation: text.trim() };
 }
 
-/* A section number names its own library: a bare one is the Code, "CA 17041" is California's. */
-const nameOf = (source: LawSource, number: string) =>
-  source === "california" ? `CA ${number}` : number;
+/** A link in an earlier answer can outlive the library that supplied it. */
+async function needLaw(source: LawSource): Promise<void> {
+  const id = jurisdictionOfLawSource(source);
+  if (await libraryInstalled(lawLibrary(id))) return;
+  throw new Error(
+    `Include ${jurisdictionName(id)} law on the Reference Library’s law tab to read this passage.`,
+  );
+}
 
 async function sectionNameOf(target: LawTarget): Promise<string | null> {
   if (target.kind === "block") {
+    const source = lawSourceOfId(target.blockId);
+    if (!source) return null;
+    await needLaw(source);
     const section = await sectionBlocks(target.blockId.split("::").slice(0, 3).join("::"));
-    return section ? nameOf(section.source, section.number) : null;
+    return section ? citationIn(section.source, section.number, []) : null;
   }
-  return nameOf(target.kind === "california" ? "california" : "statute", target.section);
+  const source = sourceOfTarget(target);
+  await needLaw(source);
+  return citationIn(source, target.section, []);
 }
 
 /** The library a law document belongs to, from its format in the file. */
@@ -60,6 +75,7 @@ export async function openLawSection(citation: string): Promise<LawSectionView> 
 }
 
 export async function openLawContents(source: LawSource, node?: string): Promise<LawToc> {
+  await needLaw(source);
   const contents = await readLawToc(source, node);
   if (!contents) throw new Error("This part of the law is not installed, or it is switched off.");
   return contents;

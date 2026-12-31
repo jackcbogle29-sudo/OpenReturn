@@ -7,7 +7,12 @@ import type { Loaded } from "../../../src/core/state/loaded";
 import { StateCell } from "../../../src/core/state/readable";
 import type { StatuteCoverageData } from "../../../src/core/statuteCoverage";
 import generatedCoverage from "../../../src/data/statute-coverage.json";
-import type { CorpusLibrary, DesktopKernel, LibraryDocument } from "../../../src/kernel/types";
+import type {
+  CorpusLibrary,
+  CorpusStatus,
+  DesktopKernel,
+  LibraryDocument,
+} from "../../../src/kernel/types";
 import { libraryRows, type LibraryRows } from "../../../src/viewModels/libraryRows";
 import { libraryScreen } from "../../../src/viewModels/libraryScreen";
 import { createNavigation, type Navigation } from "../../../src/viewModels/navigation";
@@ -65,8 +70,16 @@ beforeEach(async () => {
       });
     });
   const corpus: Partial<DesktopKernel["corpus"]> = {
+    status: async () =>
+      ({
+        libraries: ["law:federal", "law:CA"].map((library) => ({
+          library,
+          exists: true,
+          docCount: 1,
+        })),
+      }) as CorpusStatus,
     listDocuments: async (library: CorpusLibrary = "corpus") => {
-      if (library === "law:CA") throw new Error("Library database not found: law:CA");
+      if (library === "law:CA") return [documentOf("ca-rtc", "California code", "FTB")];
       return library === "corpus" ? [W2, BOOKLET] : [CODE];
     },
     query: async () => [{ doc_id: "usc-26", sections: 2394 }],
@@ -75,6 +88,7 @@ beforeEach(async () => {
     getSource: (docId) => waits(`file of ${docId}`),
   };
   Object.assign(app.model.kernel.corpus, corpus);
+  await app.model.appSettings.load();
 });
 
 async function open() {
@@ -111,6 +125,56 @@ describe("the Reference Library", () => {
     actions.write("");
     actions.filterBy("federal");
     expect(titles(state.get().rows)).toEqual([W2.title]);
+  });
+
+  it.each([
+    { law: "federal", search: false },
+    { law: "federal", search: true },
+    { law: "CA", search: false },
+    { law: "CA", search: true },
+  ])("keeps both publishers after visiting $law law (search: $search)", async ({ law, search }) => {
+    if (law === "CA") await app.model.appSettings.switchLaw("law:federal", false);
+    const { state, actions } = await open();
+    const searches = vi.spyOn(app.model.library, "search");
+    actions.openTab("law");
+    expect(state.get().filter).toBe(law);
+    if (search) {
+      actions.write("income");
+      actions.search();
+      expect(searches).toHaveBeenLastCalledWith({
+        library: `law:${law}`,
+        query: "income",
+        jurisdictions: undefined,
+      });
+      found[0].end("income");
+      await vi.waitFor(() => expect(state.get().hits?.[0]?.text).toBe("income"));
+    }
+    actions.openTab("forms");
+    expect(state.get().filter).toBe("all");
+    actions.write("");
+    expect(titles(state.get().rows)).toEqual([W2.title, BOOKLET.title]);
+    actions.write("540");
+    expect(titles(state.get().rows)).toEqual([BOOKLET.title]);
+    actions.search();
+    expect(searches).toHaveBeenLastCalledWith({
+      library: "corpus",
+      query: "540",
+      jurisdictions: undefined,
+    });
+  });
+
+  it("shares explicit filter choices, even when a different law is shown by default", async () => {
+    await app.model.appSettings.switchLaw("law:federal", false);
+    const { state, actions } = await open();
+    actions.filterBy("federal");
+    actions.openTab("law");
+    expect(state.get().filter).toBe("CA");
+    actions.openTab("forms");
+    expect(titles(state.get().rows)).toEqual([W2.title]);
+    actions.openTab("law");
+    actions.filterBy("CA");
+    actions.openTab("forms");
+    expect(titles(state.get().rows)).toEqual([BOOKLET.title]);
   });
 
   it("gives a form one row, with its printed form before its instructions", () => {
@@ -206,6 +270,9 @@ describe("the Reference Library", () => {
     actions.search();
     expect(nav.law.get().place).toEqual({ kind: "section", citation: "469(g)" });
     actions.backFromLaw();
+    vi.spyOn(app.model.kernel.corpus, "listDocuments").mockRejectedValueOnce(
+      new Error("Library database not found: law:CA"),
+    );
     actions.filterBy("CA");
     await vi.waitFor(() => expect(state.get().problem).toContain("law:CA"));
     actions.write("17041");

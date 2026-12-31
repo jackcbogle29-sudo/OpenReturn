@@ -1,6 +1,7 @@
 /* The Reference Library: its tabs, the search, the open document, and the law. */
 import { lawPlaceOf, lawSourceOf, type LawPlace } from "../canonHost/lawReader";
 import type { LibraryHit } from "../canonHost/librarySearch";
+import { LAWS, type Law } from "../core/lawLibraries";
 import type { AppModel } from "../core/state/appModel";
 import type { DocumentOf } from "../core/state/library";
 import { NOT_LOADED, type Loaded } from "../core/state/loaded";
@@ -40,6 +41,7 @@ export interface LibraryScreenState {
   query: string;
   /** The jurisdictions that the open tab shows. The law shows one at a time. */
   filter: JurisdictionFilter;
+  filters: readonly (readonly [JurisdictionFilter, string])[];
   /** The forms and publications whose title has what is typed. */
   rows: LibraryRows;
   /** The books of the law, and how many sections each has. */
@@ -71,7 +73,7 @@ export interface LibraryScreenActions {
 
 interface Choices {
   /** The library whose documents the list shows, also behind the graph. */
-  library: CorpusLibrary;
+  library: CorpusLibrary | null;
   query: string;
   filter: JurisdictionFilter;
   /** The words of the search whose passages show; null for the list of documents. */
@@ -94,21 +96,31 @@ const FIRST_CHOICES: Choices = {
 
 const CLOSED = { document: null, sectionId: null, pdfOpen: false };
 
-/* The library behind a tab. The graph has none: it keeps the one of the tab before. */
-function libraryOn(tab: LibraryTab, { library, filter }: Choices): CorpusLibrary {
-  if (tab === "graph") return library;
-  if (tab === "forms") return "corpus";
-  return filter === "CA" ? "law:CA" : "law:federal";
+const INSTRUCTIONS = LAWS.filter(({ publisher }) => publisher);
+const option = ({ id, name }: Law) => [id, name] as const;
+const FORM_FILTERS = [
+  ["all", INSTRUCTIONS.map(({ name }) => name).join(" and ")] as const,
+  ...INSTRUCTIONS.map(option),
+];
+
+/*
+ * The graph keeps the last tab behind it. A state with no instructions must not
+ * filter forms; an excluded or missing law must not keep a tab or a search.
+ */
+function choicesOn(tab: LibraryTab, chosen: Choices, laws: Law[]): Choices {
+  if (tab === "graph") return chosen;
+  const active = laws.find((law) => law.id === chosen.filter) ?? laws[0];
+  const library = tab === "forms" ? "corpus" : (active?.library ?? null);
+  const filter =
+    tab === "law"
+      ? (active?.id ?? "all")
+      : INSTRUCTIONS.some((law) => law.id === chosen.filter)
+        ? chosen.filter
+        : "all";
+  if (library === chosen.library) return { ...chosen, filter };
+  return { ...chosen, library, filter, ...CLOSED, searched: null };
 }
 
-/* What was open or searched in one library does not show in another. */
-function choicesOn(tab: LibraryTab, chosen: Choices): Choices {
-  const library = libraryOn(tab, chosen);
-  if (library === chosen.library) return chosen;
-  return { ...chosen, library, ...CLOSED, searched: null };
-}
-
-const PUBLISHER_OF: Record<Jurisdiction, string> = { federal: "IRS", CA: "FTB" };
 const NOTHING: Readable<Loaded<never>> = new StateCell<Loaded<never>>(NOT_LOADED);
 
 const NO_ROWS: LibraryRows = { forms: [], publications: [] };
@@ -116,16 +128,19 @@ const NO_ROWS: LibraryRows = { forms: [], publications: [] };
 /* What is typed filters the titles at once; a search looks at the text itself. */
 function listed(documents: LibraryDocument[], { library, filter, query }: Choices) {
   if (library !== "corpus") return { rows: NO_ROWS, books: documents };
-  const chosen = documents.filter(
-    ({ publisher }) => filter === "all" || publisher === PUBLISHER_OF[filter],
-  );
+  const wanted = INSTRUCTIONS.find(({ id }) => id === filter)?.publisher;
+  const chosen = documents.filter(({ publisher }) => !wanted || publisher === wanted);
   return { rows: libraryRows(chosen, query), books: [] };
 }
 
-/* On the California tab a bare number is California's: "17041" is "CA 17041". */
-function citationTyped(library: CorpusLibrary, typed: string): string {
-  const isNumber = typed[0] >= "0" && typed[0] <= "9";
-  return library === "law:CA" && isNumber ? `CA ${typed}` : typed;
+/*
+ * A bare number belongs to the state being browsed. If Canon cannot read that
+ * citation, search for the typed words here, never as a federal regulation.
+ */
+function citationTyped(filter: JurisdictionFilter, typed: string): string {
+  return filter !== "federal" && filter !== "all" && /^[0-9]/.test(typed)
+    ? `${filter} ${typed}`
+    : typed;
 }
 
 /* The open document: each part of it is read under its own name. */
@@ -133,7 +148,8 @@ function openDocument({ library }: AppModel, choices: Readable<Choices>) {
   const named = derived(
     [choices],
     (chosen): DocumentOf | null =>
-      chosen.document && { library: chosen.library, docId: chosen.document.docId },
+      chosen.document &&
+      chosen.library && { library: chosen.library, docId: chosen.document.docId },
   );
   const sections = following(named, (one) => (one ? library.sections(one) : NOTHING));
   const sectionId = derived(
@@ -163,59 +179,76 @@ function openDocument({ library }: AppModel, choices: Readable<Choices>) {
 
 function searchOf({ library }: AppModel, choices: Readable<Choices>) {
   const asked = derived([choices], ({ library: of, searched, filter }) => {
-    if (searched === null) return null;
+    if (searched === null || !of) return null;
     const jurisdictions = of === "corpus" && filter !== "all" ? [filter] : undefined;
     return { library: of, query: searched, jurisdictions };
   });
   return following(asked, (search) => (search ? library.search(search) : NOTHING));
 }
 
-const activeFilter = (tab: LibraryTab, filter: JurisdictionFilter): JurisdictionFilter =>
-  tab === "law" && filter === "all" ? "federal" : filter;
+function catalogOf(model: AppModel, nav: Navigation, choices: Readable<Choices>) {
+  const libraryOf = derived([choices], ({ library }) => library);
+  const documents = following(libraryOf, (library) =>
+    library ? model.library.documents(library) : NOTHING,
+  );
+  const list = derived([documents, choices], ({ value }, chosen) => listed(value ?? [], chosen));
+  const sectionCounts = following(libraryOf, (library) =>
+    !library || library === "corpus" ? NOTHING : model.library.sectionCounts(library),
+  );
+  const coverage = model.library.statuteCoverage();
+  const verifiedSections = derived([nav.libraryTab, choices, coverage], (tab, chosen, loaded) =>
+    tab === "law" && chosen.filter !== "all"
+      ? verifiedSectionsFor(loaded.value, chosen.filter)
+      : [],
+  );
+
+  return derived(
+    [list, documents, sectionCounts, verifiedSections],
+    (shown, { problem }, counts, verified) => ({
+      ...shown,
+      problem,
+      sectionCounts: counts.value,
+      verifiedSections: verified,
+    }),
+  );
+}
 
 export function libraryScreen(
   model: AppModel,
   nav: Navigation,
 ): ViewModel<LibraryScreenState, LibraryScreenActions> {
   const made = new StateCell(FIRST_CHOICES);
-  const choices = derived([nav.libraryTab, made], choicesOn);
-  const choose = (change: Partial<Choices>) => made.set({ ...choices.get(), ...change });
-  const libraryOf = derived([choices], ({ library }) => library);
-  const documents = following(libraryOf, (library) => model.library.documents(library));
-  const list = derived([documents, choices], ({ value }, chosen) => listed(value ?? [], chosen));
-  const sectionCounts = following(libraryOf, (library) =>
-    library === "corpus" ? NOTHING : model.library.sectionCounts(library),
-  );
+  const { laws } = model.appSettings;
+  const choices = derived([nav.libraryTab, made, laws], choicesOn);
+  const choose = (change: Partial<Choices>) => {
+    const current = choices.get();
+    // Browsing the default law is not a choice to narrow Forms and publications.
+    const filter = current.library === "corpus" ? current.filter : made.get().filter;
+    made.set({ ...current, filter, ...change });
+  };
   const chartOf = chartsOf(model);
-  const coverage = model.library.statuteCoverage();
-  const verifiedSections = derived([nav.libraryTab, choices, coverage], (tab, chosen, loaded) =>
-    verifiedSectionsFor(loaded.value, activeFilter(tab, chosen.filter) === "CA" ? "CA" : "federal"),
-  );
-
+  const catalog = catalogOf(model, nav, choices);
   const state = derived(
     [
       nav.libraryTab,
       choices,
-      documents,
+      catalog,
       openDocument(model, choices),
       searchOf(model, choices),
       lawPageState(model, nav),
-      list,
-      sectionCounts,
-      verifiedSections,
+      laws,
     ],
-    (tab, chosen, { problem }, open, found, law, shown, counted, verified): LibraryScreenState => ({
+    (tab, chosen, shown, open, found, law, included): LibraryScreenState => ({
       ...shown,
       tab,
       law,
       open,
       query: chosen.query,
-      filter: activeFilter(tab, chosen.filter),
-      sectionCounts: counted.value,
-      verifiedSections: verified,
+      filter: chosen.filter,
+      filters: tab === "law" ? included.map(option) : FORM_FILTERS,
       hits: found.value,
       searching: chosen.searched !== null && !found.value && !found.problem,
-      problem: found.problem ?? problem,
+      problem: found.problem ?? shown.problem,
       chartOf,
     }),
   );
@@ -236,9 +269,10 @@ function libraryActions(
     write: (query) => choose({ query, searched: null }),
     filterBy: (filter) => choose({ filter }),
     search() {
-      const { library, query } = choices.get();
+      const { library, filter, query } = choices.get();
+      if (!library) return;
       const typed = query.trim();
-      const cited = library === "corpus" ? null : lawPlaceOf(citationTyped(library, typed));
+      const cited = library === "corpus" ? null : lawPlaceOf(citationTyped(filter, typed));
       if (cited) nav.goToLaw(cited);
       else choose({ searched: typed || null });
     },

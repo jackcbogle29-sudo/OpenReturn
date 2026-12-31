@@ -1,9 +1,9 @@
 /*
  * The list of library files with what each holds, and the actions on each:
- * switch a law library on or off, install a file, remove a file. The status bar
- * and Settings both show it.
+ * switch a law library on or off, install a file, remove a file. The law tab,
+ * status bar and Settings all show it.
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { AppModel } from "../core/state/appModel";
 import type { CorpusLibrary } from "../kernel/types";
 import { libraryManager, type LibraryFile } from "../viewModels/libraryManager";
@@ -26,9 +26,9 @@ function LibraryFileActions(props: {
   return (
     <div className="mt-2.5 flex items-center gap-2">
       <button onClick={props.onInstall} className="desktop-btn h-8 px-3 text-[12.5px]">
-        {lib.exists ? "Replace from a file…" : "Add from a file…"}
+        {lib.available ? "Replace from a file…" : "Add from a file…"}
       </button>
-      {lib.exists && lib.optional && !confirming && (
+      {lib.available && lib.optional && !confirming && (
         <button
           onClick={() => props.onConfirming(true)}
           className="desktop-btn h-8 px-3 text-[12.5px]"
@@ -59,8 +59,6 @@ function LibraryFileActions(props: {
 
 function LibraryCard(props: {
   library: LibraryFile;
-  /** This app can add and remove the files. */
-  managed: boolean;
   confirming: boolean;
   onSwitch: (on: boolean) => void;
   onConfirming: (confirming: boolean) => void;
@@ -68,6 +66,7 @@ function LibraryCard(props: {
   onRemove: () => void;
 }) {
   const { library: lib } = props;
+  const reason = useId();
   return (
     <div className="rounded-lg border p-3" style={{ background: "var(--bg-canvas)" }}>
       <div className="flex items-start justify-between gap-3">
@@ -81,38 +80,52 @@ function LibraryCard(props: {
             />
             {lib.shortName}
           </div>
-          <div className="mt-0.5 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>
-            {lib.longName}
-          </div>
+          {lib.longName && (
+            <div className="mt-0.5 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>
+              {lib.longName}
+            </div>
+          )}
         </div>
-        {lib.optional && lib.exists && (
+        {lib.optional && (
           <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[12.5px]">
             <input
               type="checkbox"
+              aria-label={`Include ${lib.shortName}`}
+              disabled={!lib.available}
+              aria-describedby={lib.available ? undefined : reason}
               checked={lib.on}
               onChange={(event) => props.onSwitch(event.target.checked)}
             />
-            Search it
+            Include
           </label>
         )}
       </div>
 
-      <div className="mt-2 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>
-        {lib.exists ? (
+      <div id={reason} className="mt-2 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>
+        {lib.available ? (
           <>
             <span className="font-medium" style={{ color: "var(--text-primary)" }}>
               {lib.version}
             </span>
             {" · "}
-            {lib.docCount.toLocaleString()} documents · {lib.blockCount.toLocaleString()} passages ·{" "}
+            {lib.docCount.toLocaleString()} {lib.docCount === 1 ? "document" : "documents"} ·{" "}
+            {lib.blockCount.toLocaleString()} {lib.blockCount === 1 ? "passage" : "passages"} ·{" "}
             {sizeLabel(lib.sizeBytes)}
           </>
         ) : (
-          <>Not installed. The published file is {lib.published}.</>
+          <>
+            {lib.version}
+            {lib.command && (
+              <>
+                {" "}
+                Run <code>{lib.command}</code>, then open the app again.
+              </>
+            )}
+          </>
         )}
       </div>
 
-      {props.managed && (
+      {lib.canInstall && (
         <LibraryFileActions
           library={lib}
           confirming={props.confirming}
@@ -125,8 +138,10 @@ function LibraryCard(props: {
   );
 }
 
-export function LibraryManager({ model }: { model: AppModel }) {
-  const [{ files, managed }, actions] = useViewModel(() => libraryManager(model));
+export function LibraryManager({ model, lawsOnly }: { model: AppModel; lawsOnly?: boolean }) {
+  const [{ files, managed, problem }, actions] = useViewModel(() =>
+    libraryManager(model, lawsOnly),
+  );
   const [confirmRemove, setConfirmRemove] = useState<CorpusLibrary | null>(null);
 
   if (files.length === 0) {
@@ -139,11 +154,15 @@ export function LibraryManager({ model }: { model: AppModel }) {
 
   return (
     <div className="space-y-3">
+      {lawsOnly && problem && (
+        <p role="alert" className="text-[13.5px]" style={{ color: "var(--danger-fg)" }}>
+          {problem}
+        </p>
+      )}
       {files.map((file) => (
         <LibraryCard
           key={file.library}
           library={file}
-          managed={managed}
           confirming={confirmRemove === file.library}
           onSwitch={(on) => actions.switchOn(file.library, on)}
           onConfirming={(confirming) => setConfirmRemove(confirming ? file.library : null)}
@@ -155,7 +174,7 @@ export function LibraryManager({ model }: { model: AppModel }) {
         />
       ))}
 
-      {!managed && (
+      {!managed && !lawsOnly && (
         <div className="text-[12.5px] leading-relaxed" style={{ color: "var(--text-tertiary)" }}>
           This development run reads the repository&apos;s library files, so it cannot add or remove
           them. Use <span className="font-mono">npm run corpus</span> for that. A law library can

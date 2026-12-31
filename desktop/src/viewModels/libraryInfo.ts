@@ -1,58 +1,63 @@
-/* What the status bar and Settings say about each library file. */
+/* What the law tab, status bar and Settings say about the same files. */
 import corpusManifest from "../../../canon/seed/corpus.manifest.json";
-import lawManifest from "../../../canon/seed/law.manifest.json";
-import type { DesktopSettings } from "../core/filingStore";
-import type { CorpusLibrary, CorpusStatus, LibraryStatus } from "../kernel/types";
+import {
+  jurisdictionName,
+  jurisdictionOfLawSource,
+  lawSourcesOf,
+} from "../../../canon/src/jurisdiction";
+import type { LawSource } from "../canonHost/lawReader";
+import { LAWS, LIBRARIES, type Law } from "../core/lawLibraries";
+import type { CorpusStatus, LibraryStatus } from "../kernel/types";
 
-export const LIBRARY_ORDER: CorpusLibrary[] = ["corpus", "law:federal", "law:CA"];
-
-export const LIBRARY_NAMES: Record<CorpusLibrary, { short: string; long: string }> = {
-  corpus: { short: "Instructions", long: "IRS and FTB forms, instructions and publications" },
-  "law:federal": { short: "Federal law", long: "Internal Revenue Code and Treasury regulations" },
-  "law:CA": { short: "California law", long: "California Revenue and Taxation Code" },
+const SOURCE_TITLE: Partial<Record<LawSource, string>> = {
+  statute: "Internal Revenue Code",
+  regulations: "Treasury Regulations",
+  california: "California Revenue and Taxation Code",
 };
 
-/** The published release each library file is compared with: its name and its size. */
-const RELEASES: Record<CorpusLibrary, { version: string; sizeBytes: number | null }> = {
-  corpus: { version: corpusManifest.version, sizeBytes: corpusManifest.sizeBytes },
-  "law:federal": {
-    version: lawManifest.version,
-    sizeBytes: lawManifest.files.find((file) => file.jurisdiction === "federal")?.sizeBytes ?? null,
-  },
-  "law:CA": {
-    version: lawManifest.version,
-    sizeBytes: lawManifest.files.find((file) => file.jurisdiction === "CA")?.sizeBytes ?? null,
-  },
-};
-
-export function librariesOf(status: CorpusStatus | null): LibraryStatus[] {
-  const found = status?.libraries ?? [];
-  return LIBRARY_ORDER.flatMap((library) => found.filter((item) => item.library === library));
-}
+export const sourceTitle = (source: LawSource) =>
+  SOURCE_TITLE[source] ?? `${jurisdictionName(jurisdictionOfLawSource(source))} law`;
 
 /** The release name when the file is the published one, else the date it was built here. */
-export function libraryVersion(library: LibraryStatus): string {
-  if (!library.exists) return "Not installed";
-  const release = RELEASES[library.library];
-  if (release.sizeBytes === library.sizeBytes) return release.version;
-  const day = library.lastIngested?.slice(0, 10);
+function installedVersion(file: LibraryStatus, release: Law["release"]): string {
+  if (release?.sizeBytes === file.sizeBytes) return release.version;
+  const day = file.lastIngested?.slice(0, 10);
   return day ? `Built here on ${day}` : "Built here";
 }
 
-export function latestRelease(library: CorpusLibrary): string {
-  return RELEASES[library].version;
+function describe(file: LibraryStatus, included: Law[], managed: boolean) {
+  const law = LAWS.find(({ library }) => library === file.library);
+  const available = file.exists && file.docCount > 0;
+  const release = law ? law.release : corpusManifest;
+  const missing = release ? "Not on this computer." : "Not published yet.";
+  const unreadable = release
+    ? "This file can’t be read."
+    : "This file can’t be read. Not published yet.";
+  const titles = law ? lawSourcesOf([law.id]).map(sourceTitle) : [];
+  const shortName = law ? `${law.name} law` : "Instructions";
+  return {
+    ...file,
+    shortName,
+    longName: law
+      ? [...new Set(titles)].filter((title) => title !== shortName).join(" and ")
+      : "IRS and FTB forms, instructions and publications",
+    on: law ? included.includes(law) : available,
+    optional: !!law,
+    available,
+    version: available ? installedVersion(file, release) : file.exists ? unreadable : missing,
+    canInstall: managed && (available || !!release),
+    command:
+      !managed && !available && release && law
+        ? `npm run corpus -- law fetch --jurisdiction ${law.id}${file.exists ? " --force" : ""}`
+        : null,
+  };
 }
 
-/** The corpus is always searched; a law library can be switched off in Settings. */
-export function libraryIsOn(library: CorpusLibrary, settings: DesktopSettings): boolean {
-  if (library === "law:federal") return settings.lawFederalOn;
-  if (library === "law:CA") return settings.lawCaOn;
-  return true;
-}
+export type LibraryFile = ReturnType<typeof describe>;
 
-/** The change of the settings that switches a law library on or off. */
-export function librarySwitch(library: CorpusLibrary, on: boolean): Partial<DesktopSettings> {
-  if (library === "law:federal") return { lawFederalOn: on };
-  if (library === "law:CA") return { lawCaOn: on };
-  return {};
+export function librariesOf(status: CorpusStatus | null, included: Law[]): LibraryFile[] {
+  return LIBRARIES.flatMap((name) => {
+    const file = status?.libraries?.find(({ library }) => library === name);
+    return file ? [describe(file, included, status?.managed === true)] : [];
+  });
 }

@@ -18,8 +18,9 @@ import type {
 } from "../../kernel/types";
 import { loadFormGraph, type ScreenGraph } from "../formGraph";
 import { loadStatuteCoverage, type StatuteCoverageData } from "../statuteCoverage";
+import type { AppSettings } from "./appSettings";
 import { loadedByKey, type Loaded } from "./loaded";
-import type { Readable } from "./readable";
+import { derived, following, type Readable } from "./readable";
 
 const MAX_SECTIONS = 400;
 const MAX_BLOCKS = 120;
@@ -77,15 +78,29 @@ function loadedBy<Key, T>(load: (key: Key) => Promise<T>) {
   return (key: Key) => byText(JSON.stringify(key));
 }
 
-export function libraryOf({ corpus }: DesktopKernel): Library {
+/*
+ * A file can change while its tab stays open. New files get fresh cells: a late
+ * answer for an older copy can never arrive under the new one's name.
+ */
+function reloading<Key, T>(files: Readable<unknown>, load: (key: Key) => Promise<T>) {
+  const edition = derived([files], (_files) => loadedBy(load));
+  return (key: Key) => following(edition, (read) => read(key));
+}
+
+export function libraryOf({ corpus }: DesktopKernel, { libraries, laws }: AppSettings): Library {
+  const available = (library: CorpusLibrary) =>
+    library === "corpus" || laws.get().some((law) => law.library === library);
   const graph = loadedByKey(loadFormGraph);
   const coverage = loadedByKey(loadStatuteCoverage);
   return {
-    documents: loadedBy((library: CorpusLibrary) => corpus.listDocuments(library)),
+    documents: reloading(libraries, async (library: CorpusLibrary) =>
+      available(library) ? corpus.listDocuments(library) : [],
+    ),
     sections: loadedBy(({ library, docId }: DocumentOf) =>
       corpus.getSections(docId, library, MAX_SECTIONS),
     ),
-    sectionCounts: loadedBy(async (library: CorpusLibrary) => {
+    sectionCounts: reloading(libraries, async (library: CorpusLibrary) => {
+      if (!available(library)) return {};
       const rows = await corpus.query(library, COUNT_SECTIONS, []);
       return Object.fromEntries(rows.map((row) => [String(row.doc_id), Number(row.sections)]));
     }),
@@ -96,11 +111,13 @@ export function libraryOf({ corpus }: DesktopKernel): Library {
       const source = await corpus.getSource(docId, library);
       return source.format === "pdf" ? source.bytes : null;
     }) as Library["pdf"],
-    search: loadedBy((search: LibrarySearch) => searchLibrary({ ...search, limit: MAX_HITS })),
+    search: reloading(libraries, (search: LibrarySearch) =>
+      searchLibrary({ ...search, limit: MAX_HITS }),
+    ),
     quickSearch: loadedByKey((query) =>
       searchLibrary({ query, limit: MAX_QUICK_HITS, mode: "fts" }),
     ),
-    lawPage: loadedBy(lawPageAt),
+    lawPage: reloading(laws, lawPageAt),
     chart: loadedByKey(figureImage) as Library["chart"],
     formGraph: () => graph("graph"),
     statuteCoverage: () => coverage("statute-coverage"),

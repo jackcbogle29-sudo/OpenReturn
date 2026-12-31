@@ -54,7 +54,7 @@ export function createAppModel(
     conversations,
     reviews: new Reviews(store, writes),
     activity: activityOf(kernel.db, writes),
-    library: libraryOf(kernel),
+    library: libraryOf(kernel, appSettings),
     shelves,
     documentWork: new DocumentWork(kernel, store, shelf, shelves),
     questions: new Questions(store, writes),

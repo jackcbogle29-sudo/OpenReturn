@@ -51,10 +51,6 @@ const emptyLibrary: DesktopKernel["corpus"] = {
       corpusDocCount: 0,
       corpusBlockCount: 0,
       corpusSizeMb: 0,
-      federalLawExists: false,
-      federalLawDocCount: 0,
-      caLawExists: false,
-      caLawDocCount: 0,
       appDbPath: "(memory)",
     };
   },
