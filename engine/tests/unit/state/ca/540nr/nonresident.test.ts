@@ -134,11 +134,17 @@ describe("a residency correction and a joint return", () => {
   it("reopens an old Form 540 yes instead of filing a resident return", () => {
     const run = evaluateVariant(haviarScenario, {}, corrected);
     check(run, source, resident);
-    expect(california(run)).toEqual(["schedule-ca"]);
+    // These four attachments read the old yes directly until it is corrected.
+    const attachments = ["form-3814", "schedule-ca", "schedule-p", "schedule-s"];
+    expect(california(run)).toEqual(attachments);
     expect(run.files("form-540")).toBeUndefined();
+
+    const noNR = evaluateVariant(haviarScenario, {}, { ...corrected, [nonresident]: false });
+    check(noNR, resident);
+    expect(california(noNR)).toEqual(attachments);
   });
 
-  it("clears the remaining schedule after both answers are no", () => {
+  it("clears all four attachments after both answers are no", () => {
     const run = evaluateVariant(
       haviarScenario,
       {},
