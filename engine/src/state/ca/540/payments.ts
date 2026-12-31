@@ -3,9 +3,10 @@
  * 71 adds is read in withholding.ts.
  */
 
+import type { Form8958FilingInfo } from "../../../federal/8958/filingInfo.js";
 import { sumOfSentParts, type PartAmount } from "../../../lineAmount.js";
 import { roundDollars, sum, sumOrBlank } from "../../../money.js";
-import { assumedNone, unsupported } from "../../../types.js";
+import { assumedNone, unsupported, type Unsupported } from "../../../types.js";
 import { caEitcOutcome, creditLine, NONE, type CaCreditOutcome } from "../3514/credit.js";
 import { fytcOutcome, yctcOutcome } from "../3514/youngChildAndFosterYouth.js";
 import { files3541 } from "../3541/creditUsed.js";
@@ -37,6 +38,23 @@ const ownPart = (amount: number | undefined): PartAmount =>
   amount === undefined ? "none" : roundDollars(amount);
 
 /*
+ * R&TC 19002(a) credits the recipient of the income. Form 8958 divides
+ * federal withholding only. The other person's California withholding is
+ * unknown on a separate return, even when the wages balance. A joint RDP
+ * return adds both partners' amounts (ca-540-inst-2025::sec::line-71-california-income-tax-withheld::b01).
+ */
+export function dividedPayGap(
+  info: Pick<Form8958FilingInfo, "form8958Shares" | "californiaFilingStatus">,
+): Unsupported | undefined {
+  const pay = info.form8958Shares?.wages;
+  if (pay?.kind !== "amounts" || !pay.hasSplit) return undefined;
+  if (info.californiaFilingStatus === "married_filing_jointly") return undefined;
+  return unsupported(
+    "Form 8958 splits wages with a spouse or partner, but the engine does not divide the California tax withheld from those wages, so a CPA needs to finish the California return.",
+  );
+}
+
+/*
  * MANUAL EDIT: round the W-2 box 17 sum to the nearest dollar.
  * MANUAL EDIT: W-2 box 17 and the other forms' California withholding (withholding.ts).
  * On a joint RDP return, plus the other partner's stated California
@@ -46,6 +64,8 @@ export const line71CaIncomeTaxWithheld: Form540Line<"line.71_ca_income_tax_withh
   _,
   info,
 ) => {
+  const gap = dividedPayGap(info);
+  if (gap) return gap;
   const ownWithholding = ownPart(sumOrBlank(info.w2StateWithholding, info.caWithholdingOtherForms));
   const partnerWithholding = partnerPart(info, (partner) => partner.californiaWithholding);
   return sumOfSentParts(ownWithholding, partnerWithholding);

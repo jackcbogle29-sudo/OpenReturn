@@ -16,6 +16,7 @@ import { scheduleOGainWaits, scheduleORecognizedGainGap } from "../8865-schedule
 import { line4bWithFundingDistribution } from "../8889/receivers.js";
 import { line4bWithForm8915F, line5bWithForm8915F } from "../8915-f/receivers.js";
 import { withLaterForm8919Copies } from "../8919/laterCopies.js";
+import type { Form8958FilingInfo } from "../8958/filingInfo.js";
 import { roundedWithReceived } from "../passThrough/receipts.js";
 import { educatorExpensesBeforeExclusion } from "../schedule-1/adjustments.js";
 import { PUB_590A_GAP } from "../schedule-1/pub590a.js";
@@ -124,8 +125,13 @@ export function line1hAmount(_: unknown, info: Form1040FilingInfo) {
   );
 }
 
-export const line1z = (form: Form) =>
-  sum(
+type WageInfo = Form1040FilingInfo & Pick<Form8958FilingInfo, "form8958Shares">;
+
+const sharedPayWaits = (info: WageInfo) => info.form8958Shares?.wages?.kind === "waits";
+
+export function line1z(form: Form, info: WageInfo) {
+  if (sharedPayWaits(info)) return undefined;
+  return sum(
     form["line.1a"],
     form["line.1b"],
     form["line.1c"],
@@ -135,6 +141,7 @@ export const line1z = (form: Form) =>
     form["line.1g"],
     form["line.1h_amount"],
   );
+}
 
 /*
  * MANUAL EDIT: 1099-INT box 8 less box 13, 1099-DIV box 12 (taxExemptInterest.ts),
@@ -341,8 +348,9 @@ export function line8(form: Form) {
 const partOf = (value: unknown, waits: boolean): LineAmount =>
   typeof value === "number" ? value : waits ? undefined : 0;
 
-/* Line 1z adds line 1a, which waits for a W-2's box 11 answer or a Form 2106 answer, and line 1h. */
-const line1zWaits = (info: Form1040FilingInfo) =>
+/* Line 1a can wait for Form 8958, W-2 box 11 or Form 2106. Line 1h can also wait. */
+const line1zWaits = (info: WageInfo) =>
+  sharedPayWaits(info) ||
   info.line1aWaits === true ||
   info.line1hWaits === true ||
   (!info.form2106Totals?.excessReimbursement &&

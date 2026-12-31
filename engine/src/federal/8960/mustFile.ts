@@ -29,6 +29,7 @@ import {
   sumW2Box,
   type ResolverInputs,
 } from "../../resolverInputs.js";
+import { communityWagesInLine1a } from "../1040/communityProperty.js";
 import { resolve4137Info } from "../4137/resolveInfo.js";
 import { activityOf } from "../4797/activities.js";
 import { form4797GainUpperBound } from "../4797/upperBound.js";
@@ -41,6 +42,7 @@ import { line1Row } from "../6781/lines.js";
 import { form8621IncomeUpperBound, form8621Totals } from "../8621/totals.js";
 import { form8814IncomeUpperBound } from "../8814/children.js";
 import { form8824GainUpperBound, form8824HasInvestmentIncome } from "../8824/upperBound.js";
+import { resolve8958Info } from "../8958/resolveInfo.js";
 import { form8992IncomeUpperBound } from "../8992/receivers.js";
 import {
   passThroughHasInvestmentIncome,
@@ -135,6 +137,9 @@ export function magiUpperBound(inputs: ResolverInputs, joint: boolean): number {
   const statutoryWages = statutoryEmployeeW2Rows(inputs.facts).map(({ value }) => value.box1);
   return sum(
     sumW2Box(inputs, "box1"),
+    // Include only the change to line 1a from Form 8958 column B. At most
+    // half the spouse's wages can enter MAGI (cfr-26-2025::sec::s1.66-1::a).
+    communityWagesInLine1a(resolve8958Info(inputs)),
     -sum(...statutoryWages),
     // Unreported, allocated and noncash tips reach line 1z through 1040 line 1c.
     resolve4137Info(inputs).tipIncomeNotOnLine1a,
