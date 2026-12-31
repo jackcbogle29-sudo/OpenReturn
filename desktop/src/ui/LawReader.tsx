@@ -11,6 +11,7 @@ import type {
   SectionCoverageSummary,
 } from "../core/statuteCoverage";
 import type { LawReaderState, LawSection } from "../viewModels/lawPage";
+import { sourceTitle } from "../viewModels/libraryInfo";
 import {
   BlockCoverageBadges,
   BlockCoverageDrawer,
@@ -20,11 +21,6 @@ import {
   type CoverageBlockFilter,
 } from "./library/LawCoverage";
 
-const SOURCE_TITLE: Record<LawSource, string> = {
-  statute: "Internal Revenue Code",
-  regulations: "Treasury Regulations",
-  california: "California Revenue and Taxation Code",
-};
 /* California adopts the Code as of a fixed date (§ 17024.5); the library's Code is newer. */
 const CONFORMITY_NOTE =
   "California follows the Internal Revenue Code as of a fixed date, with its own changes (§ 17024.5). A federal rule enacted after that date may not apply in California.";
@@ -40,7 +36,7 @@ function Crumbs(props: {
   onGo: Go;
 }) {
   const { source, levels, onGo } = props;
-  const crumbs = [{ node: undefined, heading: SOURCE_TITLE[source] }, ...levels];
+  const crumbs = [{ node: undefined, heading: sourceTitle(source) }, ...levels];
   return (
     <nav aria-label="Contents" className="text-[12.5px]" style={MUTED}>
       {crumbs.map(({ node, heading }, index) => (
@@ -72,12 +68,11 @@ function Contents(props: {
 }) {
   const { contents, verifiedSections, onGo } = props;
   const { source, node, ancestors, children, release } = contents;
-  const sectionName = (number: string) => (source === "california" ? `CA ${number}` : number);
   return (
     <>
       {node && <Crumbs source={source} levels={ancestors} onGo={onGo} />}
       <h1 className="mt-2 text-[21px] leading-snug font-semibold">
-        {node?.heading ?? SOURCE_TITLE[source]}
+        {node?.heading ?? sourceTitle(source)}
       </h1>
       <Release {...release} />
       <div className="mt-5 overflow-hidden rounded-xl border">
@@ -91,7 +86,7 @@ function Contents(props: {
                 onGo(
                   child.kind === "group"
                     ? { kind: "contents", source, node: child.node }
-                    : { kind: "section", citation: sectionName(child.number) },
+                    : { kind: "section", citation: child.citation },
                 )
               }
               className="flex w-full items-baseline justify-between gap-3 border-b px-4 py-2.5 text-left text-[14px] last:border-b-0 hover:bg-[var(--bg-hover)]"

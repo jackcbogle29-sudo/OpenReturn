@@ -33,13 +33,13 @@ export function QuestionForm(props: { state: AskScreenState; actions: AskScreenA
           <input
             value={draft}
             onChange={(event) => actions.write(event.target.value)}
-            placeholder="Ask a federal or California tax question…"
+            placeholder="Ask a federal or state tax question…"
             className="h-9 flex-1 bg-transparent px-2 text-[15px] outline-none"
             style={{ color: "var(--text-primary)" }}
           />
           <button
             type="submit"
-            disabled={busy || !canonReady || !draft.trim()}
+            disabled={busy || !canonReady || !draft.trim() || !!state.scopeProblem}
             className="desktop-btn desktop-btn-primary h-9 px-4"
           >
             {busy ? "Researching…" : "Ask Canon"}
@@ -50,17 +50,20 @@ export function QuestionForm(props: { state: AskScreenState; actions: AskScreenA
           style={{ color: "var(--text-secondary)" }}
         >
           <span>Search in:</span>
-          <SearchSwitch
-            label="Federal (IRS)"
-            on={state.searchFederal}
-            onChange={actions.searchFederal}
-          />
-          <SearchSwitch
-            label="California (FTB)"
-            on={state.searchCalifornia}
-            onChange={actions.searchCalifornia}
-          />
+          {state.switches.map(({ id, label, on }) => (
+            <SearchSwitch
+              key={id}
+              label={label}
+              on={on}
+              onChange={(next) => actions.searchIn(id, next)}
+            />
+          ))}
         </div>
+        {state.scopeProblem && (
+          <p role="status" className="mt-2 px-2 text-[13px]">
+            {state.scopeProblem}
+          </p>
+        )}
       </div>
     </form>
   );

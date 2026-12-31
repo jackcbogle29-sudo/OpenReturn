@@ -135,8 +135,8 @@ function LibraryStatusItem(props: PanelState & { model: AppModel }) {
             <span>Library: {libraryVersion}</span>
             {laws.map((law) => (
               <span key={law.name} className="ml-1.5 flex items-center gap-1.5">
-                <Dot on={law.searched} />
-                {law.name}
+                <Dot on />
+                {law.name} on
               </span>
             ))}
           </>

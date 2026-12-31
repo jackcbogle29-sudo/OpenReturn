@@ -55,8 +55,8 @@ Work belongs to the Model, not to the screen where it began: you can leave a scr
 | Home | Your returns, each with its refund or amount owed |
 | Documents | Your W-2s, 1099s, last year's return and other files, read once. Cade looks through them and adds a file to the return you ask him in |
 | Analyze a Return | A filed return of anybody, read and explained; it never changes your own. The model you connected gets its pages once, to read them into tax facts. Your questions then send those facts, with no Social Security number, and never the file |
-| Ask the Tax Code | Canon's answers, with the quotes they stand on |
-| Reference Library | The form graph, which it opens on: which form reads which, and how many lines are verified. Then the forms with their instructions and the publications, and the law, section by section. Each has a switch for federal and California |
+| Ask the Tax Code | Pick which instructions and included laws Canon searches. A state with law alone needs an instruction source selected too. Each answer keeps its checked quotes. |
+| Reference Library | The form graph, which it opens on: which form reads which, and how many lines are verified. Browse forms and publications or read the law section by section. On The law, include or exclude each local law file. Settings and the status bar share that choice. Federal and California law start on. Other states start off. |
 | Summary, Talk to Cade, Deductions, Forms & PDFs, Ledger | One return: its result, its two conversations, its filled forms, and each fact and decision |
 
 In the sidebar, the arrow of a return shows or hides its screens, the pencil renames it, and the bin deletes it. A deleted return cannot come back.

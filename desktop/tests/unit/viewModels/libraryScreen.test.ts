@@ -7,7 +7,12 @@ import type { Loaded } from "../../../src/core/state/loaded";
 import { StateCell } from "../../../src/core/state/readable";
 import type { StatuteCoverageData } from "../../../src/core/statuteCoverage";
 import generatedCoverage from "../../../src/data/statute-coverage.json";
-import type { CorpusLibrary, DesktopKernel, LibraryDocument } from "../../../src/kernel/types";
+import type {
+  CorpusLibrary,
+  CorpusStatus,
+  DesktopKernel,
+  LibraryDocument,
+} from "../../../src/kernel/types";
 import { libraryRows, type LibraryRows } from "../../../src/viewModels/libraryRows";
 import { libraryScreen } from "../../../src/viewModels/libraryScreen";
 import { createNavigation, type Navigation } from "../../../src/viewModels/navigation";
@@ -65,6 +70,14 @@ beforeEach(async () => {
       });
     });
   const corpus: Partial<DesktopKernel["corpus"]> = {
+    status: async () =>
+      ({
+        libraries: ["law:federal", "law:CA"].map((library) => ({
+          library,
+          exists: true,
+          docCount: 1,
+        })),
+      }) as CorpusStatus,
     listDocuments: async (library: CorpusLibrary = "corpus") => {
       if (library === "law:CA") throw new Error("Library database not found: law:CA");
       return library === "corpus" ? [W2, BOOKLET] : [CODE];
@@ -75,6 +88,7 @@ beforeEach(async () => {
     getSource: (docId) => waits(`file of ${docId}`),
   };
   Object.assign(app.model.kernel.corpus, corpus);
+  await app.model.appSettings.load();
 });
 
 async function open() {

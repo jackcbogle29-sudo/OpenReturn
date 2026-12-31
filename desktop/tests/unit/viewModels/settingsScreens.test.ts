@@ -4,6 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FormFiller } from "../../../../cade/src/fillForms";
+import { ALL_JURISDICTIONS } from "../../../../canon/src/jurisdiction";
+import { searchStatute } from "../../../../canon/src/workflows/statute";
 import { loadSettings } from "../../../src/core/desktopSettings";
 import { startOf } from "../../../src/core/state/startup";
 import type { CorpusStatus, DesktopKernel, ProviderId } from "../../../src/kernel/types";
@@ -201,10 +203,26 @@ describe("the libraries", () => {
     const { nav } = await started();
     const bar = shown(statusBar(app.model, nav));
     const manager = shown(libraryManager(app.model));
-    expect(bar.state.get().laws).toEqual([{ name: "California law", searched: true }]);
+    expect(bar.state.get().laws).toEqual([{ name: "California law" }]);
     manager.actions.switchOn("law:CA", false);
-    expect(bar.state.get().laws).toEqual([{ name: "California law", searched: false }]);
+    expect(bar.state.get().laws).toEqual([]);
     expect(manager.state.get().files.map(({ on }) => on)).toEqual([true, false]);
+  });
+
+  it("keeps missing and excluded files out of the statute round shared by Ask and reviews", async () => {
+    await started();
+    const query = vi.spyOn(kernel.corpus, "query");
+    await app.model.appSettings.switchLaw("law:CA", false);
+    const result = await searchStatute(["example"], {
+      jurisdictions: ALL_JURISDICTIONS,
+      hitsPerQuery: 1,
+    });
+    expect(result).toMatchObject({
+      status: "skipped",
+      skipped: "not_installed",
+      missing: ALL_JURISDICTIONS,
+    });
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("say why a file could not be removed", async () => {

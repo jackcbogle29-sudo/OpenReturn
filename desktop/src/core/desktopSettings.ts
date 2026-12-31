@@ -1,5 +1,22 @@
 /* The settings of the app, one row for each. */
+import type { LawLibrary } from "../../../canon/src/db/libraryNames";
 import type { DbAdapter, ProviderId } from "../kernel/types";
+import { LAWS, type LawChoices } from "./lawLibraries";
+
+/** Older builds read and write exactly these two rows. New laws keep their library names. */
+const OLD_NAMES: Partial<Record<LawLibrary, string>> = {
+  "law:federal": "lawFederalOn",
+  "law:CA": "lawCaOn",
+};
+
+function lawChoices(saved: ReadonlyMap<string, string>): LawChoices {
+  return Object.fromEntries(
+    LAWS.map(({ library, publisher }) => {
+      const choice = saved.get(OLD_NAMES[library] ?? library);
+      return [library, choice === undefined ? !!publisher : choice === "true"];
+    }),
+  ) as LawChoices;
+}
 
 export type ReasoningEffort = "" | "low" | "medium" | "high";
 
@@ -14,10 +31,7 @@ export interface DesktopSettings {
   customUrl: string;
   /** Sent as `reasoning_effort` to Ollama and custom servers; "" sends nothing. */
   reasoningEffort: ReasoningEffort;
-  /** Search the federal law library when a question asks for the statute. */
-  lawFederalOn: boolean;
-  /** Search California's law library when a question asks for the statute. */
-  lawCaOn: boolean;
+  lawOn: LawChoices;
   theme: "light" | "dark" | "system";
   /** The startup key screen was completed. */
   setupDone: boolean;
@@ -31,8 +45,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   ollamaUrl: "http://127.0.0.1:11434/v1",
   customUrl: "",
   reasoningEffort: "",
-  lawFederalOn: true,
-  lawCaOn: true,
+  lawOn: lawChoices(new Map()),
   theme: "system",
   setupDone: false,
 };
@@ -42,8 +55,6 @@ export async function loadSettings(db: DbAdapter): Promise<DesktopSettings> {
   const saved = new Map(rows.map((row) => [String(row.key), String(row.value)]));
   const text = <K extends keyof DesktopSettings>(key: K): DesktopSettings[K] =>
     (saved.get(key) as DesktopSettings[K] | undefined) ?? DEFAULT_DESKTOP_SETTINGS[key];
-  const flag = (key: "lawFederalOn" | "lawCaOn" | "setupDone"): boolean =>
-    saved.has(key) ? saved.get(key) === "true" : DEFAULT_DESKTOP_SETTINGS[key];
   return {
     provider: text("provider"),
     model: text("model"),
@@ -52,15 +63,16 @@ export async function loadSettings(db: DbAdapter): Promise<DesktopSettings> {
     ollamaUrl: text("ollamaUrl"),
     customUrl: text("customUrl"),
     reasoningEffort: text("reasoningEffort"),
-    lawFederalOn: flag("lawFederalOn"),
-    lawCaOn: flag("lawCaOn"),
+    lawOn: lawChoices(saved),
     theme: text("theme"),
-    setupDone: flag("setupDone"),
+    setupDone: saved.get("setupDone") === "true",
   };
 }
 
 export async function saveSettings(db: DbAdapter, settings: DesktopSettings): Promise<void> {
-  for (const [key, value] of Object.entries(settings)) {
+  const { lawOn, ...others } = settings;
+  const laws = LAWS.map(({ library }) => [OLD_NAMES[library] ?? library, lawOn[library]] as const);
+  for (const [key, value] of [...Object.entries(others), ...laws]) {
     await db.execute(
       `INSERT INTO desktop_settings (key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,

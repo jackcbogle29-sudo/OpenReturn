@@ -3,7 +3,9 @@
  * `npm --prefix formal run dafny:duvet` writes `desktop/src/data/statute-coverage.json`
  * directly from compiled Dafny modules, StatuteNumber quotes, and conflict ledgers.
  */
+import type { LawSource } from "../canonHost/lawReader";
 import coverageUrl from "../data/statute-coverage.json?url";
+import type { Jurisdiction } from "../kernel/types";
 
 export interface ClauseCallerRef {
   name: string;
@@ -140,14 +142,14 @@ export function sectionIdOfBlock(blockId: string): string {
 /** Verified statute sections for a Reference Library law jurisdiction. */
 export function verifiedSectionsFor(
   data: StatuteCoverageData | null,
-  jurisdiction: "federal" | "CA",
+  jurisdiction: Jurisdiction,
 ): SectionCoverageSummary[] {
   if (!data) return [];
-  const wanted = jurisdiction === "CA" ? "california" : "federal";
+  const wanted = jurisdiction === "CA" ? "california" : jurisdiction;
   return Object.values(data.sections).filter((section) => section.jurisdiction === wanted);
 }
 
-const SOURCE_PREFIX: Record<"statute" | "regulations" | "california", string> = {
+const SOURCE_PREFIX: Partial<Record<LawSource, string>> = {
   statute: "usc-26",
   regulations: "cfr-26",
   california: "ca-rtc",
@@ -156,10 +158,11 @@ const SOURCE_PREFIX: Record<"statute" | "regulations" | "california", string> = 
 /** Indexes verified sections for one law book by uppercase section number (e.g. `24`, `199A`). */
 export function verifiedSectionsByNumber(
   data: StatuteCoverageData | null,
-  source: "statute" | "regulations" | "california",
+  source: LawSource,
 ): Readonly<Record<string, SectionCoverageSummary>> {
   if (!data) return {};
   const prefix = SOURCE_PREFIX[source];
+  if (!prefix) return {};
   const indexed: Record<string, SectionCoverageSummary> = {};
   for (const section of Object.values(data.sections)) {
     if (!section.sectionId.startsWith(prefix)) continue;

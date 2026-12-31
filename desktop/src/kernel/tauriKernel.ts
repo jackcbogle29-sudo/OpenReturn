@@ -120,8 +120,8 @@ const blobs: DesktopKernel["blobs"] = {
 };
 
 const corpus: DesktopKernel["corpus"] = {
-  async status(): Promise<CorpusStatus> {
-    return invoke<CorpusStatus>("corpus_status");
+  async status(libraries): Promise<CorpusStatus> {
+    return invoke<CorpusStatus>("corpus_status", { libraries });
   },
   async query(library, sql, params) {
     return invoke<Record<string, unknown>[]>("corpus_query", { library, sql, params });

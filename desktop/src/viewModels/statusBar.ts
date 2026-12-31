@@ -3,7 +3,7 @@ import { providerLabel } from "../core/modelConfig";
 import type { AppModel } from "../core/state/appModel";
 import { derived, following } from "../core/state/readable";
 import type { EngineEvaluationSummary } from "../engine/engineClient";
-import { LIBRARY_NAMES, librariesOf, libraryIsOn, libraryVersion } from "./libraryInfo";
+import { librariesOf } from "./libraryInfo";
 import type { Navigation } from "./navigation";
 import type { ViewModel } from "./viewModel";
 
@@ -12,7 +12,7 @@ export interface StatusBarState {
   summary: EngineEvaluationSummary | null;
   /** The version of the library of instructions; null with no library file at all. */
   libraryVersion: string | null;
-  laws: { name: string; searched: boolean }[];
+  laws: { name: string }[];
   /** "anthropic/claude-haiku-5-5" */
   modelName: string;
   provider: string;
@@ -39,22 +39,19 @@ export function statusBar(
         openReturn,
         appSettings.settings,
         appSettings.libraries,
+        appSettings.laws,
         appSettings.connection,
         appSettings.work,
       ],
-      ({ summary }, settings, status, { ready }, { notice }) => {
-        const files = librariesOf(status);
+      ({ summary }, settings, status, included, { ready }, { notice }) => {
+        const files = librariesOf(status, included);
         const corpus = files.find(({ library }) => library === "corpus");
         return {
           summary,
-          libraryVersion:
-            files.length === 0 ? null : corpus ? libraryVersion(corpus) : "not installed",
+          libraryVersion: files.length === 0 ? null : (corpus?.version ?? "not installed"),
           laws: files
-            .filter(({ library }) => library !== "corpus")
-            .map(({ library, exists }) => ({
-              name: LIBRARY_NAMES[library].short,
-              searched: exists && libraryIsOn(library, settings),
-            })),
+            .filter(({ optional, on }) => optional && on)
+            .map(({ shortName }) => ({ name: shortName })),
           modelName: `${settings.provider}/${settings.model}`,
           provider: providerLabel(settings.provider),
           modelReady: ready,

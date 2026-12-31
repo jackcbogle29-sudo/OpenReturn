@@ -10,6 +10,7 @@ import { LibraryFrame } from "./library/LibraryFrame";
 import { JurisdictionSwitch, SearchForm } from "./library/SearchForm";
 import { SearchHits } from "./library/SearchHits";
 import { VerifiedStatuteList } from "./library/VerifiedStatuteList";
+import { LibraryManager } from "./LibraryManager";
 import { useViewModel } from "./useViewModel";
 
 const TABS = [
@@ -30,9 +31,23 @@ export function LibraryView({ model, nav }: { model: AppModel; nav: Navigation }
   return (
     <LibraryFrame
       tabs={tabs}
-      beside={<JurisdictionSwitch tab={tab} filter={state.filter} onPick={actions.filterBy} />}
+      beside={
+        state.filters.length > 0 && (
+          <JurisdictionSwitch
+            filters={state.filters}
+            filter={state.filter}
+            onPick={actions.filterBy}
+          />
+        )
+      }
     >
-      <SearchForm tab={tab} state={state} actions={actions} />
+      {tab === "law" && (
+        <section className="space-y-2">
+          <h2 className="text-[15px] font-semibold">Laws to include</h2>
+          <LibraryManager model={model} lawsOnly />
+        </section>
+      )}
+      {state.filters.length > 0 && <SearchForm tab={tab} state={state} actions={actions} />}
 
       {problem && (
         <div
@@ -53,14 +68,16 @@ export function LibraryView({ model, nav }: { model: AppModel; nav: Navigation }
       ) : tab === "forms" ? (
         <FormList rows={state.rows} onOpen={actions.openDocument} />
       ) : (
-        <div className="space-y-6">
-          <LawList
-            books={state.books}
-            sections={state.sectionCounts}
-            onOpen={actions.openDocument}
-          />
-          <VerifiedStatuteList sections={state.verifiedSections} onOpen={actions.openLaw} />
-        </div>
+        state.filters.length > 0 && (
+          <div className="space-y-6">
+            <LawList
+              books={state.books}
+              sections={state.sectionCounts}
+              onOpen={actions.openDocument}
+            />
+            <VerifiedStatuteList sections={state.verifiedSections} onOpen={actions.openLaw} />
+          </div>
+        )
       )}
     </LibraryFrame>
   );

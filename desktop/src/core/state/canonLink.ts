@@ -6,20 +6,18 @@ import { retryUnreachedReviews } from "../../../../cade/src/workflows/reviewDeci
 import { connectCanon } from "../../canonHost";
 import { setLawSwitches } from "../../canonHost/libraryDb";
 import type { DesktopKernel } from "../../kernel/types";
+import { LAWS } from "../lawLibraries";
 import type { AppSettings } from "./appSettings";
 import type { ReturnList } from "./returnList";
 
 export function keepCanonConnected(
   kernel: DesktopKernel,
-  { settings, canonModel }: AppSettings,
+  { laws, canonModel }: AppSettings,
   { state }: ReturnList,
 ): void {
   const setSwitches = () => {
-    const { lawFederalOn, lawCaOn } = settings.get();
-    setLawSwitches([
-      ...(lawFederalOn ? [] : (["law:federal"] as const)),
-      ...(lawCaOn ? [] : (["law:CA"] as const)),
-    ]);
+    const included = laws.get();
+    setLawSwitches(LAWS.filter((law) => !included.includes(law)).map(({ library }) => library));
   };
 
   let retriedFor: string | null = null;
@@ -40,7 +38,7 @@ export function keepCanonConnected(
     retryReviews();
   };
 
-  settings.subscribe(setSwitches);
+  laws.subscribe(setSwitches);
   canonModel.subscribe(connect);
   state.subscribe(retryReviews);
   setSwitches();
