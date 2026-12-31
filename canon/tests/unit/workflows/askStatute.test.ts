@@ -121,7 +121,7 @@ describe("answerQuestion and the statute", () => {
     const { result, kinds } = await run(judges([askStatute, second], prompts));
     // One round, with no list: the Code, then California's code.
     const calls = law.search.mock.calls as unknown as [{ source?: string }][];
-    expect(calls.map(([opts]) => opts.source)).toEqual(["statute", "california"]);
+    expect(calls.map(([opts]) => opts.source)).toEqual(["statute", "california", "texas"]);
     expect(kinds).toEqual([
       "formulate",
       "retrieve",

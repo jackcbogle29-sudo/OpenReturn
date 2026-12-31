@@ -15,6 +15,13 @@
       "sha256": "ffddcb98a3351b8f0634b34c19482118a51448494736717008ec8d61cfeeccc7",
       "sizeBytes": 56733696,
       "url": "https://github.com/captaincole/openreturn/releases/download/law-v3/law-ca.db"
+    },
+    {
+      "jurisdiction": "TX",
+      "file": "law-tx.db",
+      "sha256": "",
+      "sizeBytes": 0,
+      "url": ""
     }
   ],
   "_notes": "GitHub Release assets (law-v3 tag), one per jurisdiction: `law fetch` installs each to canon/.data/law/<jurisdiction>.db (federal.db, ca.db), and `law fetch --jurisdiction CA` installs one. A new state is one more entry; a state can be published again without the federal file. Optional: nothing needs the law until an agent or a person asks for it. Embeddings are EmbeddingGemma 2 (ollama/embeddinggemma-2, stamped in each file's ref_meta)."

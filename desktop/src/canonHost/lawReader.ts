@@ -4,8 +4,10 @@
  * "469(g)(1)", "26 CFR § 1.469-5T(a)", "CA 17041(a)", or the block id of a checked quote.
  */
 import {
+  citationIn,
   parseLawTarget,
   resolvePath,
+  sourceOfTarget,
   type LawSource,
   type LawTarget,
 } from "../../../canon/src/law/citation";
@@ -33,16 +35,12 @@ export function lawPlaceOf(text: string): LawPlace | null {
   return { kind: "section", citation: text.trim() };
 }
 
-/* A section number names its own library: a bare one is the Code, "CA 17041" is California's. */
-const nameOf = (source: LawSource, number: string) =>
-  source === "california" ? `CA ${number}` : number;
-
 async function sectionNameOf(target: LawTarget): Promise<string | null> {
   if (target.kind === "block") {
     const section = await sectionBlocks(target.blockId.split("::").slice(0, 3).join("::"));
-    return section ? nameOf(section.source, section.number) : null;
+    return section ? citationIn(section.source, section.number, []) : null;
   }
-  return nameOf(target.kind === "california" ? "california" : "statute", target.section);
+  return citationIn(sourceOfTarget(target), target.section, []);
 }
 
 /** The library a law document belongs to, from its format in the file. */

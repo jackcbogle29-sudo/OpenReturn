@@ -15,19 +15,26 @@ const fakes = vi.hoisted(() => ({
     },
   ]),
   lawSearch: vi.fn(async ({ source }: { source?: string }) => [
-    source === "california"
+    source === "texas"
       ? {
-          blockId: "ca-rtc-2025::sec::s17014::a",
-          citation: "Cal. Rev. & Tax. Code § 17014(a)",
-          text: "Resident includes every individual who is in this state for other than a temporary or transitory purpose.",
+          blockId: "tx-law-2025::sec::fam-3.102::a",
+          citation: "Tex. Fam. Code § 3.102(a)",
+          text: "During marriage, each spouse has the sole management",
           score: 1,
         }
-      : {
-          blockId: "usc-26-2025::sec::s7701::b-1",
-          citation: "26 U.S.C. § 7701(b)(1)",
-          text: "An alien individual shall be treated as a resident of the United States.",
-          score: 1,
-        },
+      : source === "california"
+        ? {
+            blockId: "ca-rtc-2025::sec::s17014::a",
+            citation: "Cal. Rev. & Tax. Code § 17014(a)",
+            text: "Resident includes every individual who is in this state for other than a temporary or transitory purpose.",
+            score: 1,
+          }
+        : {
+            blockId: "usc-26-2025::sec::s7701::b-1",
+            citation: "26 U.S.C. § 7701(b)(1)",
+            text: "An alien individual shall be treated as a resident of the United States.",
+            score: 1,
+          },
   ]),
 }));
 
@@ -155,19 +162,20 @@ describe("groundDecision and the jurisdictions", () => {
     ]);
   });
 
-  it("searches every jurisdiction and both statutes with no list, federal first", async () => {
+  it("searches every jurisdiction and all statutes with no list, federal first", async () => {
     const prompts: string[] = [];
     const out = await groundDecision(judges(prompts), { decision });
     expect(searchedLists()).toEqual([
-      ["federal", "CA"],
-      ["federal", "CA"],
+      ["federal", "CA", "TX"],
+      ["federal", "CA", "TX"],
     ]);
-    expect(out.jurisdictions).toEqual(["federal", "CA"]);
-    expect(lawSources()).toEqual(["statute", "california"]);
+    expect(out.jurisdictions).toEqual(["federal", "CA", "TX"]);
+    expect(lawSources()).toEqual(["statute", "california", "texas"]);
     expect(prompts.at(-1)).toContain(
-      "Statute passages (26 U.S.C. and Cal. Rev. & Tax. Code, the law the passages above explain;",
+      "Statute passages (26 U.S.C. and Cal. Rev. & Tax. Code and Texas law, the law the passages above explain;",
     );
     const last = prompts.at(-1)!;
+    expect(last).toContain("Tex. Fam. Code § 3.102(a)");
     expect(last.indexOf("26 U.S.C. § 7701(b)(1)")).toBeLessThan(last.indexOf("§ 17014(a)"));
   });
 

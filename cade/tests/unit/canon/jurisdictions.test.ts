@@ -35,13 +35,16 @@ describe("Cade's jurisdictions", () => {
     expect(canonJurisdictions()).toEqual([...ALL_JURISDICTIONS]);
   });
 
-  it("read a stored list, and every jurisdiction for a row from before the list", () => {
+  it("keep the original two jurisdictions on a row from before the list", () => {
     expect(storedJurisdictions(["CA"])).toEqual(["CA"]);
     expect(storedJurisdictions(undefined)).toEqual(["federal", "CA"]);
     expect(storedJurisdictions([])).toEqual(["federal", "CA"]);
   });
 
   it("name the jurisdiction of an engine form and of a library block", () => {
+    expect(jurisdictionOfEngineForm("state-tx")).toBe("TX");
+    expect(jurisdictionOfBlock("tx-law-2025::sec::fam-3.102::a")).toBe("TX");
+    expect(storedJurisdictions(["TX"])).toEqual(["TX"]);
     expect(jurisdictionOfEngineForm("state-ca")).toBe("CA");
     expect(jurisdictionOfEngineForm("federal")).toBe("federal");
     expect(jurisdictionOfEngineForm("state-ny")).toBeUndefined();

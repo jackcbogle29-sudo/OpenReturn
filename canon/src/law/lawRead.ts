@@ -22,6 +22,7 @@ import {
 } from "./citation";
 import { CA_VERSION_MARK } from "./lawIds";
 import { lawLibraryOfId, lawLibraryOfSource } from "./lawLibrary";
+import { splitTexasCitation } from "./texasCitation";
 
 /*
  * Reads the law files by citation. Only the law library: nothing here opens
@@ -84,12 +85,13 @@ const FORMAT_OF: Record<LawSource, string> = {
   statute: "uslm",
   regulations: "ecfr",
   california: "caml",
+  texas: "txhtml",
 };
 
 /** The format of a source's document in its law file (a sidecar's format). */
 export const formatOfSource = (source: LawSource): string => FORMAT_OF[source];
 
-/** "uslm" is the statute, "ecfr" the regulations, "caml" California's code. */
+/** "uslm" is the statute, "ecfr" the regulations, "caml" California, "txhtml" Texas. */
 export const sourceOfFormat = (format: string): LawSource =>
   (Object.keys(FORMAT_OF) as LawSource[]).find((source) => FORMAT_OF[source] === format) ??
   "statute";
@@ -110,7 +112,7 @@ export async function lawDocIdOf(source: LawSource): Promise<string | null> {
 }
 
 export const CITATION_HINT =
-  'try 469, "469(g)(1)", 1.469-5T, "1.469-5T(a)(1)", California\'s "CA 17041(a)" or a block id';
+  'try 469, "469(g)(1)", 1.469-5T, "1.469-5T(a)(1)", California\'s "CA 17041(a)", "TX 3.102(a)" or a block id';
 
 /** The section row of a citation, or null when its source is not installed. */
 export async function targetSectionId(target: SectionTarget): Promise<string | null> {
@@ -190,7 +192,7 @@ export interface StoredBlock extends PathBlock {
 
 export interface StoredSection {
   source: LawSource;
-  /** As printed: "469", "1400Z–2", "1.469-5T", "17024.5". */
+  /** Citation key. Texas includes the book, e.g. "fam-3.102". */
   number: string;
   heading: string;
   blocks: StoredBlock[];
@@ -234,6 +236,8 @@ function storedBlock(blockId: string, text: string, metadataJson: unknown): Stor
  * without the closing period.
  */
 function headingParts(heading: string): { number: string; catchline: string } {
+  const texas = splitTexasCitation(heading);
+  if (texas) return { number: texas.section, catchline: texas.rest.trim() };
   const afterMark = heading.replace(/^§\s*/, "");
   const space = afterMark.indexOf(" ");
   const word = space < 0 ? afterMark : afterMark.slice(0, space);

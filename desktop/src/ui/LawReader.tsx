@@ -24,6 +24,7 @@ const SOURCE_TITLE: Record<LawSource, string> = {
   statute: "Internal Revenue Code",
   regulations: "Treasury Regulations",
   california: "California Revenue and Taxation Code",
+  texas: "Texas Constitution and Family Code",
 };
 /* California adopts the Code as of a fixed date (§ 17024.5); the library's Code is newer. */
 const CONFORMITY_NOTE =
@@ -72,7 +73,6 @@ function Contents(props: {
 }) {
   const { contents, verifiedSections, onGo } = props;
   const { source, node, ancestors, children, release } = contents;
-  const sectionName = (number: string) => (source === "california" ? `CA ${number}` : number);
   return (
     <>
       {node && <Crumbs source={source} levels={ancestors} onGo={onGo} />}
@@ -91,7 +91,7 @@ function Contents(props: {
                 onGo(
                   child.kind === "group"
                     ? { kind: "contents", source, node: child.node }
-                    : { kind: "section", citation: sectionName(child.number) },
+                    : { kind: "section", citation: child.citation },
                 )
               }
               className="flex w-full items-baseline justify-between gap-3 border-b px-4 py-2.5 text-left text-[14px] last:border-b-0 hover:bg-[var(--bg-hover)]"

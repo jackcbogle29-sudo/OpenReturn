@@ -185,7 +185,7 @@ describe("reviewDecision", () => {
     ground = async () => okRun;
     const id = await seedDecision(scope, "decisions.scope.ca_residency");
     const out = await review.reviewDecision(scope, id);
-    expect(out.jurisdictions).toEqual(["federal", "CA"]);
+    expect(out.jurisdictions).toEqual(["federal", "CA", "TX"]);
   });
 
   it("names the FTB instructions and California's code in a California conflict", async () => {

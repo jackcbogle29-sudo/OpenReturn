@@ -14,7 +14,7 @@ import { isPublishedDate } from "../refdocs/published";
  * from the Legislature's session archive (caExtract.ts). All are gitignored.
  */
 
-export type LawFormat = "uslm" | "ecfr" | "caml";
+export type LawFormat = "uslm" | "ecfr" | "caml" | "txhtml";
 
 /** One downloaded file of a document published in parts. */
 export interface LawSourceFile {
@@ -39,7 +39,7 @@ export interface LawSidecar {
    */
   releasePoint: string;
   published: string | null;
-  /** The parts of an "ecfr" document, in order; empty for the others. */
+  /** The parts of an "ecfr" or "txhtml" document, in order; empty for the others. */
   files: LawSourceFile[];
 }
 
@@ -86,7 +86,7 @@ async function loadEntry(root: string, sidecarPath: string): Promise<LawEntry> {
 }
 
 const SIDECAR_RULE =
-  'needs docId, title, publisher and releasePoint as text, published as YYYY-MM[-DD], and either format "uslm" or "caml" with a sha256, or format "ecfr" with files (each file, sourceUrl and sha256)';
+  'needs docId, title, publisher and releasePoint as text, published as YYYY-MM[-DD], and either format "uslm" or "caml" with a sha256, or format "ecfr" or "txhtml" with files (each file, sourceUrl and sha256)';
 
 /* One zip, pinned by its sha256: the Code's release, or California's extract. */
 const ONE_ZIP_FORMATS = new Set(["uslm", "caml"]);
@@ -120,11 +120,12 @@ function pinOf(record: Record<string, unknown>): Pin | null {
     const format = record.format as "uslm" | "caml";
     return isText(record.sha256) ? { format, sha256: record.sha256, files: [] } : null;
   }
-  if (record.format !== "ecfr" || !Array.isArray(record.files)) return null;
+  if ((record.format !== "ecfr" && record.format !== "txhtml") || !Array.isArray(record.files))
+    return null;
   const files = record.files.map(coerceFile);
   if (files.length === 0 || files.some((file) => file === null)) return null;
   const parts = files as LawSourceFile[];
-  return { format: "ecfr", sha256: partsSha256(parts), files: parts };
+  return { format: record.format, sha256: partsSha256(parts), files: parts };
 }
 
 function coerceFile(value: unknown): LawSourceFile | null {

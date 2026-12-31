@@ -1,15 +1,44 @@
 import { describe, expect, it } from "vitest";
 import {
+  citationIn,
   formatCitation,
   parseLawTarget,
   printsPath,
   resolvePath,
   sectionIdOf,
+  sourceOfTarget,
   subdivisionsOf,
   type PathBlock,
 } from "../../../src/law/citation.js";
 
 describe("parseLawTarget", () => {
+  it.each([
+    "26 U.S.C. § 469(g)(1)(A)",
+    "26 CFR § 1.469-5T(a)(1)",
+    "Cal. Rev. & Tax. Code § 17041(a)",
+    "Tex. Fam. Code § 3.102(a)",
+    "Tex. Fam. Code § 2.404(a-1)(1)",
+    "Tex. Const. art. XVI, § 15",
+  ])("reads its printed citation back: %s", (citation) => {
+    const target = parseLawTarget(citation);
+    if (!target || target.kind === "block") throw new Error(citation);
+    expect(citationIn(sourceOfTarget(target), target.section, target.path)).toBe(citation);
+  });
+
+  it("requires a named Texas code and keeps the article distinct from a Family Code chapter", () => {
+    expect(parseLawTarget("3.001")?.kind).toBe("regulation");
+    expect(parseLawTarget("Tex. Tax Code § 171.0002")).toBeNull();
+    expect(parseLawTarget("TX 3.102")).toMatchObject({ kind: "texas", section: "fam-3.102" });
+    expect(parseLawTarget("Texas Family Code section 3.102")).toEqual(parseLawTarget("TX 3.102"));
+    expect(parseLawTarget("Tex. Const. art. 16, § 15")).toMatchObject({
+      kind: "texas",
+      section: "const-16.15",
+    });
+    expect(parseLawTarget("Tex. Const. art. XVI, § 15")).toEqual(
+      parseLawTarget("Tex. Const. art. 16, § 15"),
+    );
+  });
+
   it.each([
     ["469", "469", []],
     ["469(g)", "469", ["g"]],

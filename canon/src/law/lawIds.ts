@@ -24,6 +24,7 @@ export const LAW_DOC_PREFIXES = {
   statute: "usc-",
   regulations: "cfr-",
   california: "ca-rtc-",
+  texas: "tx-law-",
 } as const;
 
 type LawDocSource = keyof typeof LAW_DOC_PREFIXES;

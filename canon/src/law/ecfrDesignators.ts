@@ -23,6 +23,8 @@ export type Kind = string;
  * ecfrLevels.ts places numbers on an outline with any scheme.
  */
 export interface OutlineScheme {
+  /** Escape one number when it contains the separator between id segments. */
+  idSegment?(token: string): string;
   kindsOf(designator: Designator): Kind[];
   rankOf(kind: Kind): number;
   isFirstOf(kind: Kind, token: string): boolean;

@@ -74,6 +74,7 @@ describe("an Ask turn", () => {
     ask = async () => ({
       ...answered,
       statuteConsulted: true,
+      jurisdictions: ["federal", "CA"],
       conflicts: [conflict],
       log: { steps: [{ kind: "statute", queries: [] }] },
     });

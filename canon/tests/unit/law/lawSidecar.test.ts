@@ -10,6 +10,7 @@ describe("the law sidecars", () => {
       "cfr-26-2025",
       "usc-26-2025",
       "ca-rtc-2025",
+      "tx-law-2025",
     ]);
     const entry = entries[1];
     expect(entry.sidecar).toMatchObject({
@@ -52,12 +53,27 @@ describe("the law sidecars", () => {
     expect(entry.zipRelPath).toBe("2025/law/state/ca/rtc/law.zip");
   });
 
+  it("pins four Texas pages as one law document, without inventing a publication date", async () => {
+    const entry = (await walkLaw()).find(({ sidecar }) => sidecar.docId === "tx-law-2025")!;
+    const { files, sha256, published, title, releasePoint } = entry.sidecar;
+    expect(files.map((part) => part.file)).toEqual([
+      "CN.16.htm",
+      "FA.2.htm",
+      "FA.3.htm",
+      "FA.4.htm",
+    ]);
+    expect(title).toContain("as of " + releasePoint);
+    expect(published).toBeNull();
+    expect(sha256).toBe(partsSha256(files));
+  });
+
   it("is not a corpus document, and the corpus walk does not flag its folder", async () => {
     const walk = await walkCorpus();
     const docIds = walk.entries.map((entry) => entry.sidecar.docId);
     expect(docIds).not.toContain("usc-26-2025");
     expect(docIds).not.toContain("cfr-26-2025");
     expect(docIds).not.toContain("ca-rtc-2025");
+    expect(docIds).not.toContain("tx-law-2025");
     expect(walk.unconfigured.filter((item) => item.sourceRelPath.includes("/law/"))).toEqual([]);
   });
 

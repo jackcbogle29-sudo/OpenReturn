@@ -21,29 +21,31 @@ const fakes = vi.hoisted(() => ({
     },
   ]),
   lawSearch: vi.fn(async ({ source }: { source?: string }) =>
-    source === "california"
-      ? [
-          {
-            blockId: "ca-rtc-2025::sec::s17073.5::a",
-            source: "california",
-            citation: "Cal. Rev. & Tax. Code § 17073.5(a)",
-            sectionHeading: "§ 17073.5",
-            headings: [],
-            text: "The standard deduction shall be an amount set by this section.",
-            score: 1,
-          },
-        ]
-      : [
-          {
-            blockId: "usc-26-2025::sec::s63::c-1",
-            source: "statute",
-            citation: "26 U.S.C. § 63(c)(1)",
-            sectionHeading: "§ 63",
-            headings: [],
-            text: "The term standard deduction means the sum of the basic standard deduction.",
-            score: 1,
-          },
-        ],
+    source === "texas"
+      ? []
+      : source === "california"
+        ? [
+            {
+              blockId: "ca-rtc-2025::sec::s17073.5::a",
+              source: "california",
+              citation: "Cal. Rev. & Tax. Code § 17073.5(a)",
+              sectionHeading: "§ 17073.5",
+              headings: [],
+              text: "The standard deduction shall be an amount set by this section.",
+              score: 1,
+            },
+          ]
+        : [
+            {
+              blockId: "usc-26-2025::sec::s63::c-1",
+              source: "statute",
+              citation: "26 U.S.C. § 63(c)(1)",
+              sectionHeading: "§ 63",
+              headings: [],
+              text: "The term standard deduction means the sum of the basic standard deduction.",
+              score: 1,
+            },
+          ],
   ),
 }));
 
@@ -192,14 +194,20 @@ describe("answerQuestion and the jurisdictions", () => {
       expect(prompt).toContain("Libraries searched: California only.\n\nPassages:");
   });
 
+  it("keeps both judges' prompts unqualified with federal and California on", async () => {
+    const { prompts } = await run(["federal", "CA"]);
+    expect(lawSources()).toEqual(["statute", "california"]);
+    expect([...prompts.formulate, ...prompts.answer].join(" ")).not.toContain("Libraries searched");
+  });
+
   it("searches every jurisdiction and the statute with no list, and the prompts have no line", async () => {
     const { result, prompts, searched } = await run();
     expect(searched).toEqual([
-      ["federal", "CA"],
-      ["federal", "CA"],
+      ["federal", "CA", "TX"],
+      ["federal", "CA", "TX"],
     ]);
-    expect(result.jurisdictions).toEqual(["federal", "CA"]);
-    expect(lawSources()).toEqual(["statute", "california"]);
+    expect(result.jurisdictions).toEqual(["federal", "CA", "TX"]);
+    expect(lawSources()).toEqual(["statute", "california", "texas"]);
     expect(result.statutePassages.map((passage) => passage.blockId)).toEqual([
       "usc-26-2025::sec::s63::c-1",
       "ca-rtc-2025::sec::s17073.5::a",
