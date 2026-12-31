@@ -1,10 +1,12 @@
 # Queue for Codex
 
-**First: the review note on #48,** education credit. It is one small round, and the only note that is open. Take it before any new job. Work that is already in hand goes on.
+**First: the review note on #54,** the Texas engine step (job 60). Its code is fit. What is left is words and one list. It is the only note that is open. Work that is already in hand goes on.
 
-**Then: the next Texas steps, jobs 60, 61, 62 and 63a, in that order.** They replace jobs 33 to 35 and the closed pull request #1219, and build on `codex-job-49`. With 60 to 62 a full-year Texan gets a federal return from start to end. The numbers jump to 60 so that no job shares a number with a pull request. Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
+**Then: job 63a,** the first part of shared income. 60, 61 and 62 are handed in, so it is free to go on. With 60 to 62 a full-year Texan gets a federal return from start to end. Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
 
-**Done:** #46, #47, #49, #50, #51, #52 and #53 are reviewed and fit. Leave them and their branches as they are. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
+**Handed in, and next to be reviewed:** #56, Cade's Texas step (job 61). Leave its branch as it is until a note here asks for something.
+
+**Done:** #46 to #53 and #55 are reviewed and fit. Leave them and their branches as they are. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
 
 **New since December 30: the maintainer's `CONTRIBUTING.md`.** It sets the form of a description and a self-review before each pull request. "The pull request", at the end of this file, says how that works here. It holds for every pull request that is open in this queue.
 
@@ -29,13 +31,14 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-48-round-1.md](reviews/pr-48-round-1.md) | #48, education credit (job 44) | the files of job 44 | `Review answered: pr-48 round 1` |
+| [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | `540nr/QUESTIONS.md`, `caResidency.ts` (a comment), `compareFiled/support.ts`, the description | `Review answered: pr-54 round 1` |
+| Closed: [reviews/pr-48-round-1.md](reviews/pr-48-round-1.md) | #48, education credit (job 44) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-51-round-1.md](reviews/pr-51-round-1.md) | #51, care costs (job 47) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-49-round-1.md](reviews/pr-49-round-1.md) | #49, California tax on other states' bond interest (job 45) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-50-round-1.md](reviews/pr-50-round-1.md) | #50, an old business loss (job 46) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-47-round-1.md](reviews/pr-47-round-1.md) | #47, which state laws are in the Reference Library (job 43) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-46-round-1.md](reviews/pr-46-round-1.md) | #46, the Texas law library (job 42) | | Closed. Reviewed again and fit |
-| On hold: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #48, education credit (job 44) | | On hold. The note on #48 above covers it. Don't take it |
+| Closed: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #48, education credit (job 44) | | Closed. The description is ready |
 | Closed: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #52, the import test (job 48) | | Closed. The description is ready |
 | Closed: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #53, state profiles (job 49) | | Closed. The description is ready |
 | Closed: [reviews/pr-44-round-2.md](reviews/pr-44-round-2.md) | #44, the filled Form 709 (job 40), with one line from #43 | | Closed. Reviewed again and fit |
@@ -70,9 +73,9 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | `Queue job: 60` |
+| Closed: 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | Closed. Pull request #54 is handed in, and its review note is open above |
 | 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | `Queue job: 61` |
-| 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | `Queue job: 62` |
+| Closed: 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | Closed. Pull request #55 is reviewed and fit |
 | 63a Shared income, part 1: three lines that ignore a split | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 60, 61 and 62 | `Queue job: 63a` |
 | Not open yet: 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63a, and a new note here | `Queue job: 63b` |
 | Not open yet: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63b reviewed, and a new note here | `Queue job: 63c` |
@@ -80,7 +83,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Not open yet: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 61 reviewed, a run with a real model, and a new note here | `Queue job: 61b` |
 | Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is reviewed and fit |
 | Closed: 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | Closed. Pull request #47 is reviewed and fit |
-| Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is handed in, and its review note is open above |
+| Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is reviewed and fit |
 | Closed: 45 California tax on other states' bond interest, fixes from the review of #1221 | [jobs/45-california-interest-fixes.md](jobs/45-california-interest-fixes.md) | nothing | Closed. Pull request #49 is reviewed and fit |
 | Closed: 46 An old business loss, fixes from the review of #1222 | [jobs/46-old-business-loss-fixes.md](jobs/46-old-business-loss-fixes.md) | nothing | Closed. Pull request #50 is reviewed and fit |
 | Closed: 47 Care costs, the fix from the review of #1223 | [jobs/47-care-costs-fix.md](jobs/47-care-costs-fix.md) | nothing | Closed. Pull request #51 is reviewed and fit |
@@ -128,7 +131,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49 are closed. 60, 61, 62 and 63a are open, in the order of the table and as far as "Waits for" allows.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 and 62 are closed. 61 is handed in, and 63a is open.
 
 ## When something is open or done
 
