@@ -1,4 +1,9 @@
 import { evaluateScenario } from "@openreturn/engine";
+import {
+  DEPENDENT_CARE_KEYS,
+  makeDependentCareQualifyingPersonFactKey,
+  type DependentCareQualifyingPersonFactValue,
+} from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import { buildCaseStateForScenario } from "../../src/tools/core/caseState";
@@ -56,6 +61,48 @@ describe("case-state pending lists", () => {
       { key: USE_TAX, value: useTax.value, sourceNote: "About nothing, verbal." },
     ]);
     expect(state.readyToFile).toBe(false);
+  });
+
+  it("withholds the balance until a conflicting care cost is corrected under the same key", async () => {
+    const { facts, decisions } = await loadScenario("ottilie");
+    const wholeCost = facts.find((fact) => fact.key === DEPENDENT_CARE_KEYS.expensesIncurred)!;
+    // The payments, carryover, forfeiture and total can explain $2.48, but not $3.
+    const rounded = { ...wholeCost, id: "rounded", value: 9498 };
+    expect(caseStateFor(decisions, [rounded, ...facts]).readyToFile).toBe(true);
+    const short = { ...wholeCost, id: "short", value: 9497 };
+    const pending = caseStateFor(decisions, [short, ...facts]);
+    expect(pending.pendingFacts).toEqual([
+      DEPENDENT_CARE_KEYS.benefitsForfeited,
+      DEPENDENT_CARE_KEYS.benefitsGracePeriodCarryover,
+      wholeCost.key,
+      makeDependentCareQualifyingPersonFactKey("ines-varela"),
+      makeDependentCareQualifyingPersonFactKey("mateo-quintana"),
+    ]);
+    expect(pending.readyToFile).toBe(false);
+    expect(pending.money).toBeNull();
+    const corrected = caseStateFor(decisions, [{ ...wholeCost, id: "corrected" }, short, ...facts]);
+    expect(corrected.pendingFacts).toEqual([]);
+    expect(corrected.readyToFile).toBe(true);
+    expect(corrected.money).not.toBeNull();
+  });
+
+  it("waits for each missing care cost once and accepts a stated zero", async () => {
+    const { facts, decisions } = await loadScenario("ottilie");
+    const ines = makeDependentCareQualifyingPersonFactKey("ines-varela");
+    const mateo = makeDependentCareQualifyingPersonFactKey("mateo-quintana");
+    const rows = facts.filter(({ key }) => key === ines || key === mateo);
+    const costs = (expensesPaid?: number) =>
+      rows.map((row) => ({
+        ...row,
+        value: { ...(row.value as DependentCareQualifyingPersonFactValue), expensesPaid },
+      }));
+    const pending = caseStateFor(decisions, [...costs(), ...facts]);
+    expect(pending.pendingFacts).toEqual([ines, mateo]);
+    expect(pending.readyToFile).toBe(false);
+    expect(pending.money).toBeNull();
+    const answered = caseStateFor(decisions, [...costs(0), ...facts]);
+    expect(answered.pendingFacts).toEqual([]);
+    expect(answered.readyToFile).toBe(true);
   });
 
   it("name the filing status when it is missing", () => {

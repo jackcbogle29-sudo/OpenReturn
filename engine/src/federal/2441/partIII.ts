@@ -7,8 +7,9 @@
  */
 
 import type { BindingFn, FormAccessor } from "../../defineForm.js";
-import { atLeast, roundDollars } from "../../money.js";
-import { unsupported, type Unsupported } from "../../types.js";
+import { DEPENDENT_CARE_KEYS } from "../../facts/index.js";
+import { atLeast, roundDollars, roundToPlaces, sum } from "../../money.js";
+import { askAgain, unsupported, type Unsupported } from "../../types.js";
 import type { Form2441FilingInfo } from "./filingInfo.js";
 import { BARRED_SPLIT_GAP, withCombatPay } from "./household.js";
 import {
@@ -47,6 +48,8 @@ const PLAN_LIMIT_OF_SEVERAL_PLANS =
   "A plan limit under $5,000 with box 10 on two or more W-2s is not modeled: one limit fact cannot describe each employer's plan.";
 const TAXABLE_BENEFITS_IN_COLUMN_D =
   "With taxable benefits (line 26), column (d) leaves out only the benefits on line 28, and the qualifying-person facts record expenses net of all benefits.";
+const COSTS_OVER_LINE_16 =
+  "The qualifying persons' expenses plus the benefits exceed the whole cost of care. Check each amount, including cents.";
 export const SPOUSE_EARNED_INCOME =
   "Married filing separately and not treated as unmarried: the spouse's earned income (line 19) has no fact.";
 
@@ -210,6 +213,39 @@ function exclusionBindings(): Bindings {
   };
 }
 
+/*
+ * MANUAL EDIT: line 30 leaves out line 28 benefits (irs-2441-inst-2025::sec::line-2::b03).
+ * Ask only when the least paid and used exceeds the most incurred (::line-16::b01).
+ * Whole dollars can be 50¢ high or 49¢ low (2025 Form 1040 instructions, p. 23).
+ * Treat a stated zero as none, even for forfeitures. A partnership may round
+ * its K-1 (Form 1065 instructions, pp. 8–9), but W-2 box 10 reports cents
+ * (General Instructions for Forms W-2 and W-3, p. 16).
+ */
+const least = (amount: number) => (amount > 0 && Number.isInteger(amount) ? amount - 0.5 : amount);
+const most = (amount: number) => (amount > 0 && Number.isInteger(amount) ? amount + 0.49 : amount);
+
+function costsOverLine16(form: Form, info: Form2441FilingInfo): boolean {
+  const lines = filledLines(
+    form["1.line.15_combined_benefits"],
+    form["1.line.16_qualified_expenses"],
+    form["1.line.28_add_lines_24_25"],
+    form["1.line.29_line_27_minus_28"],
+    info.dependentCareExpensesIncurred,
+    info.dependentCareGracePeriodCarryover,
+    info.dependentCareBenefitsForfeited,
+  );
+  if (lines === undefined || info.dependentCareBarredSplitGap === true) return false;
+  const [line15, line16, line28, line29, incurred, carryover, forfeited] = lines;
+  // Past the credit stop, only excess benefits that line 26 taxes need checking.
+  if (line29 <= 0 && line15 <= line16) return false;
+  const k1 = info.dependentCareOwnBusinessBenefits ?? 0;
+  const w2 = (info.dependentCareBenefits ?? 0) - k1;
+  const used = atLeast(0, w2 + least(k1) + least(carryover) - most(forfeited));
+  const benefits = line28 === line15 ? used : Math.min(line28, used);
+  const paid = (info.dependentCarePersons ?? []).map((person) => least(person.expensesPaid));
+  return roundToPlaces(sum(...paid) + benefits - most(incurred), 2) > 0;
+}
+
 /* Lines 27 to 31: the credit's expense limit after excluded benefits. */
 function creditLimitBindings(): Bindings {
   return {
@@ -234,11 +270,21 @@ function creditLimitBindings(): Bindings {
      */
     "1.line.30_line_2_col_d_total": (form, info) => {
       const line29 = form["1.line.29_line_27_minus_28"];
-      if (line29 === undefined || line29 <= 0) return undefined;
+      if (line29 === undefined) return undefined;
+      if (costsOverLine16(form, info)) {
+        return askAgain(COSTS_OVER_LINE_16, [
+          DEPENDENT_CARE_KEYS.expensesIncurred,
+          DEPENDENT_CARE_KEYS.benefitsGracePeriodCarryover,
+          DEPENDENT_CARE_KEYS.benefitsForfeited,
+          ...(info.dependentCarePersons ?? []).map((person) => person.factKey),
+        ]);
+      }
+      if (line29 <= 0) return undefined;
       const line26 = form["1.line.26_taxable_benefits"];
       if (typeof line26 === "number" && line26 > 0)
         return unsupported(TAXABLE_BENEFITS_IN_COLUMN_D);
       if (info.dependentCareBarredSplitGap === true) return unsupported(BARRED_SPLIT_GAP);
+      // 2025 Form 2441, line 30: "add the amounts in column (d)" as printed, just like line 3.
       return expensesPaid(info);
     },
     "1.line.31_smaller_line_29_30": (form) => {

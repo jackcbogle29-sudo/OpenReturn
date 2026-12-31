@@ -25,11 +25,12 @@ TypeScript enforces both properties; `engine/src/categorization/categorize.ts` r
 
 ## What a binding returns
 
-Each binding in `bindings.ts` returns one of three results:
+Each binding in `bindings.ts` returns one of four results:
 
 1. **A value:** the line's amount, text, or checkbox value.
 2. **`undefined`:** blank — either nothing applies, or the line is waiting on an answer whose key is listed in `missingInputs` by the form's resolver. Never wait without asking: `engine/tests/integration/requiredInputs.test.ts` fails if a form reads an unlisted answer. Intentionally optional answers live with reasons in `engine/tests/integration/optionalInputs/`. (`npm run test:integration` checks a 10-scenario sample of shared answers; `npm run test:inputs` runs the full matrix.)
 3. **`unsupported(reason)`** (`engine/src/types.ts`): one-sentence explanation of an unhandled case on a line the engine otherwise computes. Fields the engine never computes go in the form's `unsupported` list. Never return `undefined` for an engine gap.
+4. **`askAgain(reason, factKeys)`** (`engine/src/types.ts`): when only computed lines reveal conflicting answers (e.g. Form 2441 lines 28 and 30), the line waits and each named fact becomes pending again. Name at least one key. If the facts alone show the conflict, list the keys in the resolver. Explain the conflict in the skill that asks.
 
 ### Gap propagation (`gapsOnRead.ts`)
 
