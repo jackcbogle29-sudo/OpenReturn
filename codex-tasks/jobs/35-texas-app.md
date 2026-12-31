@@ -1,5 +1,7 @@
 # Job 35: no California amounts or labels in the app when no California form files
 
+**Closed. Replaced by [job 62](62-texas-app.md).** What follows is kept as background.
+
 **On hold.** #37 is reviewed and fit. Don't work on it until a new note says so. The split by state comes first.
 
 **Marker line:** `Queue job: 35`. **Branch:** `codex-job-35`. **Waits for:** nothing. **Take it on the Windows computer,** for the last step.

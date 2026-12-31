@@ -1,5 +1,7 @@
 # Job 33: no California form and no California question for a person who has nothing to do with California
 
+**Closed. Replaced by [job 60](60-texas-engine.md).** What follows is kept as background.
+
 **On hold.** Don't work on this until a new note says so. The maintainer keeps only the small fix here: a nonresident with **no** California income gets no California form and no California question. Noticing a rental, a K-1 or a sale moves to his issue #1235. The fix comes after the split by state.
 
 **For whoever writes that note:** a nonresident **with** California income must never be finished without a word. The review of #38 showed how that happens: once the general question is gone, every sign that the code doesn't look for ends in "ready". So the small fix may not take a missing sign as proof. Where nobody has said that there is no California income, today's question stays.

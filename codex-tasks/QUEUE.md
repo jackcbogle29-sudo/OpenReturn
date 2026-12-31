@@ -1,12 +1,12 @@
 # Queue for Codex
 
-**Open now: five review notes, then three descriptions.** All eight jobs from 42 to 49 are handed in and reviewed. No return came out with a wrong tax amount. Three passed. Five need one short round each: #51, #49, #50, #47 and #46, in that order. Finish these five before anything new. More jobs come here after them.
+**First: the five review notes and the three descriptions.** Jobs 42 to 49 are handed in and reviewed. Three passed. Five need one short round each: #51, #49, #50, #47 and #46. They come before anything new: take no job while one of the eight rows at the top of the review notes is not answered yet.
+
+**Then: the next Texas steps, jobs 60, 61, 62 and 63a, in that order.** They replace jobs 33 to 35 and the closed pull request #1219, and build on `codex-job-49`. With 60 to 62 a full-year Texan gets a federal return from start to end. The numbers jump to 60 so that no job shares a number with a pull request. Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
 
 **New since December 30: the maintainer's `CONTRIBUTING.md`.** It sets the form of a description and a self-review before each pull request. "The pull request", at the end of this file, says how that works here. It holds for every pull request that is open in this queue.
 
 **Model and effort.** The work is written for Astra 6.3 at Extra High. The files give the goal, the proof and the traps, and leave the detailed solution to you.
-
-**On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The first pass of the split by state, jobs 48 and 49, is reviewed now. Their designs are being checked against it, and they come back here as new jobs. Don't take them up until then. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -39,9 +39,9 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Closed: [reviews/pr-43-round-1.md](reviews/pr-43-round-1.md) | #43, must a person file a gift tax return? (job 39) | | Closed. Its five points are fixed |
 | Closed: [reviews/pr-44-round-1.md](reviews/pr-44-round-1.md) | #44, the filled Form 709 (job 40) | | Closed. Round 2 follows |
 | Closed: [reviews/pr-40-round-1.md](reviews/pr-40-round-1.md) | #40, what the split by state has to move (job 36) | | Closed. Reviewed again, and the findings are with the maintainer |
-| On hold: [reviews/pr-38-round-1.md](reviews/pr-38-round-1.md) | #38, a nonresident's California return (job 33) | | On hold. Withdrawn as work to finish. Don't take it |
+| Closed: [reviews/pr-38-round-1.md](reviews/pr-38-round-1.md) | #38, a nonresident's California return (job 33) | | Closed. Job 60 takes its place |
 | Closed: [reviews/pr-37-round-1.md](reviews/pr-37-round-1.md) | #37, no California labels in the app (job 35) | | Closed. The line in the test is in, at `2ad8436c9` |
-| On hold: [reviews/pr-39-base-update.md](reviews/pr-39-base-update.md) | #39, Cade and a full-year Texan (job 34) | | On hold. Don't take it |
+| Closed: [reviews/pr-39-base-update.md](reviews/pr-39-base-update.md) | #39, Cade and a full-year Texan (job 34) | | Closed. Job 61 takes its place |
 | Closed: [reviews/pr-3-round-1.md](reviews/pr-3-round-1.md) | #3, student credit | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-4-round-1.md](reviews/pr-4-round-1.md) | #4, Schedule K-1 (job K1) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-5-round-1.md](reviews/pr-5-round-1.md) | #5, reading documents in the desktop app (job READER) | | Closed. Reviewed again and fit |
@@ -61,12 +61,20 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Closed: [reviews/pr-22-round-1.md](reviews/pr-22-round-1.md) | #22, Form 1099-C (job 13) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-17-round-1.md](reviews/pr-17-round-1.md) | #17, error messages in the desktop app (job 11) | | Closed. Reviewed again and fit |
 
-A row that says "On hold" is not to be taken, and holds none of the three places either. A row that says "Closed" is finished: don't take it. It holds none of the three places, even when its pull request lacks the marker line.
+A row that says "On hold" or "Not open yet" is not to be taken, and holds none of the three places either. A row that says "Closed" is finished: don't take it. It holds none of the three places, even when its pull request lacks the marker line.
 
 ## Jobs, in this order
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
+| 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | the review notes above | `Queue job: 60` |
+| 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | `Queue job: 61` |
+| 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | the review notes above | `Queue job: 62` |
+| 63a Shared income, part 1: three lines that ignore a split | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 60, 61 and 62 | `Queue job: 63a` |
+| Not open yet: 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63a, and a new note here | `Queue job: 63b` |
+| Not open yet: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63b reviewed, and a new note here | `Queue job: 63c` |
+| Not open yet: 63d Shared income, part 4: Cade and a Texan who files separately | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63c and 61 reviewed, and a new note here | `Queue job: 63d` |
+| Not open yet: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 61 reviewed, a run with a real model, and a new note here | `Queue job: 61b` |
 | Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is handed in, and its review note is open above |
 | Closed: 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | Closed. Pull request #47 is handed in, and its review note is open above |
 | Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is reviewed and fit |
@@ -81,9 +89,9 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | Closed: 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Closed. Pull request #41 is reviewed: works in the app |
 | Closed: 38 Try eleven updated pull requests in the desktop app | [jobs/38-try-the-updated-pull-requests.md](jobs/38-try-the-updated-pull-requests.md) | 37 | Closed. Pull request #42 is reviewed: works in the app |
 | Closed: 36 What has to move so that federal code names no state (findings only) | [jobs/36-state-split-findings.md](jobs/36-state-split-findings.md) | nothing | Closed. Pull request #40 is reviewed, and the findings are with the maintainer |
-| On hold: 33 Texas, the engine: no California form and no California question without California income | [jobs/33-texas-engine.md](jobs/33-texas-engine.md) | nothing | On hold. #38 will be cut down to a small fix, on top of the split by state |
-| On hold: 35 Texas, the app: no California labels when no California form files | [jobs/35-texas-app.md](jobs/35-texas-app.md) | nothing | On hold. #37 is reviewed and fit, and waits for the split by state |
-| On hold: 34 Texas, Cade: ask where the person lived first, and accept a full-year Texan | [jobs/34-texas-cade.md](jobs/34-texas-cade.md) | 33 | On hold. #39 is handed in and not reviewed |
+| Closed: 33 Texas, the engine: no California form and no California question without California income | [jobs/33-texas-engine.md](jobs/33-texas-engine.md) | nothing | Closed. Replaced by job 60. Pull request #38 stays as it is, as a source |
+| Closed: 35 Texas, the app: no California labels when no California form files | [jobs/35-texas-app.md](jobs/35-texas-app.md) | nothing | Closed. Replaced by job 62. Pull request #37 stays as it is, as a source |
+| Closed: 34 Texas, Cade: ask where the person lived first, and accept a full-year Texan | [jobs/34-texas-cade.md](jobs/34-texas-cade.md) | 33 | Closed. Replaced by job 61. Pull request #39 stays as it is, as a source |
 | Closed: 32 Try the document reader in the desktop app on Windows | [jobs/32-try-the-reader.md](jobs/32-try-the-reader.md) | nothing | Closed. Pull request #36 is reviewed: works in the app |
 | Closed: 31 What is different for a Texan (findings only) | [jobs/31-texas-findings.md](jobs/31-texas-findings.md) | nothing | Closed. Pull request #35 is reviewed, and the findings are with the maintainer |
 | Closed: 25 Try the ledger entry of #1221 again, after a fix | [jobs/25-try-1221-ledger-again.md](jobs/25-try-1221-ledger-again.md) | nothing | Closed. Pull request #30 is reviewed: works in the app |
@@ -117,7 +125,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 49, 33 to 35 are on hold and the rest are closed. No job is open now, only the notes above.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49 are closed. 60, 61, 62 and 63a are open, in the order of the table and as far as "Waits for" allows.
 
 ## When something is open or done
 
