@@ -17,7 +17,7 @@ import { walkCorpus } from "../../src/refdocs/walkCorpus.js";
 
 describe("parseJurisdictions", () => {
   it("turns every jurisdiction on when the caller names none", () => {
-    expect(parseJurisdictions(undefined)).toEqual(["federal", "CA"]);
+    expect(parseJurisdictions(undefined)).toEqual(["federal", "CA", "TX"]);
     expect(resolveJurisdictions()).toEqual([...ALL_JURISDICTIONS]);
   });
 
@@ -74,6 +74,13 @@ describe("what a search keeps", () => {
     expect(publisherFilter(["CA"])).toEqual(["FTB", "Legislative Counsel of California"]);
     expect(publisherFilter(["federal"])).toContain("IRS");
     expect(publisherFilter(["federal"])).not.toContain("FTB");
+  });
+
+  it("Texas has law only, so leaving it off changes no instruction search or prompt", () => {
+    expect(lawSourcesOf(["TX"])).toEqual(["texas"]);
+    expect(statutesOf(ALL_JURISDICTIONS)).toEqual(["statute", "california", "texas"]);
+    expect(publisherFilter(["federal", "CA"])).toEqual(publisherFilter(ALL_JURISDICTIONS));
+    expect(searchedLine(["federal", "CA"])).toEqual(searchedLine(ALL_JURISDICTIONS));
   });
 
   it("writes a prompt line only when some jurisdiction is off", () => {

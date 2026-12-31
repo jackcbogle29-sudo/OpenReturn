@@ -22,20 +22,30 @@ import { lawSourceOfId } from "./law/lawIds";
 const JURISDICTION_TABLE = {
   federal: {
     name: "federal",
+    hasInstructions: true,
     publishers: ["IRS", "OLRC", "OFR"],
     lawSources: ["statute", "regulations"],
     statutes: ["statute"],
   },
   CA: {
     name: "California",
+    hasInstructions: true,
     publishers: ["FTB", "Legislative Counsel of California"],
     lawSources: ["california"],
     statutes: ["california"],
+  },
+  TX: {
+    name: "Texas",
+    hasInstructions: false,
+    publishers: ["Texas Legislative Council"],
+    lawSources: ["texas"],
+    statutes: ["texas"],
   },
 } as const satisfies Record<
   string,
   {
     name: string;
+    hasInstructions: boolean;
     publishers: readonly string[];
     lawSources: readonly LawSource[];
     statutes: readonly LawSource[];
@@ -101,25 +111,29 @@ export const jurisdictionName = (jurisdiction: Jurisdiction): string =>
 export const coversAll = (jurisdictions: readonly Jurisdiction[]): boolean =>
   KNOWN.every((jurisdiction) => jurisdictions.includes(jurisdiction));
 
+// A law-only jurisdiction has no documents in corpus.db. Its absence changes no instruction prompt.
+const coversInstructions = (on: readonly Jurisdiction[]) =>
+  KNOWN.every((key) => !JURISDICTION_TABLE[key].hasInstructions || on.includes(key));
+
 /**
- * The publishers whose documents a search keeps, or null for no filter. Every
- * jurisdiction on is no filter, so that search is the same as a search with no list.
+ * The publishers whose documents a search keeps, or null for no filter
+ * when all jurisdictions with instructions are on.
  */
 export function publisherFilter(jurisdictions?: readonly Jurisdiction[]): string[] | null {
-  if (jurisdictions === undefined || coversAll(jurisdictions)) return null;
+  if (jurisdictions === undefined || coversInstructions(jurisdictions)) return null;
   return jurisdictions.flatMap((jurisdiction) => [...JURISDICTION_TABLE[jurisdiction].publishers]);
 }
 
-/** "California only", for one line of a judge's prompt when not every jurisdiction is on. */
+/** "California only", for one line of a judge's prompt when some instructions are excluded. */
 export function searchedLine(jurisdictions: readonly Jurisdiction[]): string | null {
-  if (coversAll(jurisdictions)) return null;
+  if (coversInstructions(jurisdictions)) return null;
   const names = jurisdictions.map((jurisdiction) => JURISDICTION_TABLE[jurisdiction].name);
   return `Libraries searched: ${names.join(" and ")} only.`;
 }
 
 /**
  * The law sources of the jurisdictions on, in table order: "statute",
- * "regulations", then "california". searchLaw searches each one on its own.
+ * "regulations", "california", then "texas". searchLaw searches each one on its own.
  */
 export function lawSourcesOf(jurisdictions: readonly Jurisdiction[]): LawSource[] {
   return resolveJurisdictions(jurisdictions).flatMap((jurisdiction) => [

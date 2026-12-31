@@ -23,24 +23,24 @@ import {
 
 const FEDERAL: readonly Jurisdiction[] = ["federal"];
 const CA: readonly Jurisdiction[] = ["CA"];
-const ALL = ALL_JURISDICTIONS;
+const FEDERAL_AND_CA: readonly Jurisdiction[] = ["federal", "CA"];
 
 export const DECISION_JURISDICTIONS: Readonly<Record<string, readonly Jurisdiction[]>> = {
   // Form 1040 and Form 540 both read the filing status.
-  "decisions.scope.filing_status": ALL,
+  "decisions.scope.filing_status": FEDERAL_AND_CA,
   // The example key in record-ai-decision's description. No form reads it.
-  "decisions.filing_status_eligibility": ALL,
+  "decisions.filing_status_eligibility": FEDERAL_AND_CA,
   // Residency is a California question: Forms 540, 3514 and 3800 (CA) read it.
   "decisions.scope.ca_residency": CA,
   "decisions.ca_residency": CA,
   /* Federal forms (Schedule A, 6251, 8379, the QBI forms) and California forms (Schedule P, Form 3800) read it. */
-  "decisions.itemize_vs_standard": ALL,
+  "decisions.itemize_vs_standard": FEDERAL_AND_CA,
   /* A federal form that also files when only California itemizes: California starts from it (deductions/closing.ts). */
-  "decisions.scope.must_file_schedule_a": ALL,
+  "decisions.scope.must_file_schedule_a": FEDERAL_AND_CA,
   // Read only by federal Schedule A (line 5a).
   "decisions.itemized.elect_general_sales_tax": FEDERAL,
   /* The election to deduct capital gain property at its basis with the 50% limit: Schedule A reads it, and California's itemized deductions start from Schedule A. */
-  "decisions.charitable.capital_gain_fifty_percent_election": ALL,
+  "decisions.charitable.capital_gain_fifty_percent_election": FEDERAL_AND_CA,
   // Read only by federal Schedule B.
   "decisions.rounding.schedule_b": FEDERAL,
   // Read only by federal Form 1116 (and AMT Form 1116 on Form 6251 line 8).
@@ -65,7 +65,7 @@ export const PREFIX_JURISDICTIONS: readonly {
   // The Form 8949 box of one trade (engine/src/facts/kinds/trade.ts).
   { prefix: "decisions.trade.", jurisdictions: FEDERAL },
   // An expense named in the deductions conversation can count on either return.
-  { prefix: "decisions.deductions.named.", jurisdictions: ALL },
+  { prefix: "decisions.deductions.named.", jurisdictions: FEDERAL_AND_CA },
 ];
 
 const mustFileByYear = new Map<number, Map<string, Jurisdiction[]>>();
@@ -89,7 +89,7 @@ export function mustFileJurisdictions(taxYear: number): Map<string, Jurisdiction
       const form = scenario.forms.get(formId);
       const jurisdiction = form && jurisdictionOfEngineForm(form.jurisdiction);
       // A form of a jurisdiction Cade's table lacks: every jurisdiction.
-      const found = jurisdiction ? [jurisdiction] : [...ALL];
+      const found = jurisdiction ? [jurisdiction] : [...ALL_JURISDICTIONS];
       byKey.set(
         resolution.decisionKey,
         inTableOrder([...(byKey.get(resolution.decisionKey) ?? []), ...found]),
@@ -115,5 +115,5 @@ export function decisionJurisdictions(
   if (prefixed) return { jurisdictions: [...prefixed.jurisdictions], rule: "prefix" };
   const form = mustFileJurisdictions(taxYear).get(decisionKey);
   if (form) return { jurisdictions: [...form], rule: "form" };
-  return { jurisdictions: [...ALL], rule: "default" };
+  return { jurisdictions: [...ALL_JURISDICTIONS], rule: "default" };
 }

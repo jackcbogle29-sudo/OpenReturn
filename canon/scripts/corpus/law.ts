@@ -57,7 +57,7 @@ const usageOf = (command: Command) =>
 export const lawCommand: Command = {
   name: "law",
   summary:
-    "The law library (one file per jurisdiction: the Internal Revenue Code and the regulations, California's code): sync, fetch, check, search, read, reembed, extract-ca, split",
+    "The law library (one file per jurisdiction: the Internal Revenue Code and the regulations, California and Texas law): sync, fetch, check, search, read, reembed, extract-ca, split",
   usage: "<command>",
   options: SUBCOMMANDS.map((command) => ({ flag: usageOf(command), desc: command.summary })),
   run,

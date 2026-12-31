@@ -112,8 +112,8 @@ function judges(ruleReplies: Reply[], prompts: string[] = []): JudgeRun {
   return fakeJudges({ queryFormulator: formulator, riskJudge: assessor, ruleJudge: rule });
 }
 
-// With no list, one statute round searches two statutes: the Code, then California's code.
-const ONE_ROUND = 2;
+// With no list, one statute round searches three statutes: the Code, California, then Texas.
+const ONE_ROUND = 3;
 
 const kinds = (steps: GroundStepLog[]) => steps.map((step) => `${step.iteration}:${step.kind}`);
 
@@ -136,6 +136,7 @@ describe("groundDecision and the statute", () => {
     for (const [nth, source] of [
       [1, "statute"],
       [2, "california"],
+      [3, "texas"],
     ] as const)
       expect(law.search).toHaveBeenNthCalledWith(nth, {
         query: "excess business loss capital assets",
@@ -184,7 +185,10 @@ describe("groundDecision and the statute", () => {
     expect(law.search).not.toHaveBeenCalled();
     expect(existsSync(process.env.LAW_DB_DIR!)).toBe(false);
     const statute = out.log.steps.find((step) => step.kind === "statute")!;
-    expect(statute.output).toMatchObject({ skipped: "not_installed", missing: ["federal", "CA"] });
+    expect(statute.output).toMatchObject({
+      skipped: "not_installed",
+      missing: ["federal", "CA", "TX"],
+    });
     expect(prompts[1]).toContain("The statute is not available in this review.");
     expect(out.statuteConsulted).toBe(false);
   });

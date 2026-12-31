@@ -4,6 +4,7 @@ import { versionOfSectionId } from "./caCitation";
 import { citationIn, type LawSource } from "./citation";
 import { lawLibraryOfId, lawLibraryOfSource } from "./lawLibrary";
 import { catchlineOf, lawDocIdOf, sectionNumber } from "./lawRead";
+import { splitTexasCitation } from "./texasCitation";
 
 /*
  * The table of contents of the law: one level of the tree at a time, for the
@@ -48,9 +49,10 @@ const sectionIdOfNode = (docId: string, node: string) => `${docId}${SECTION_ID_M
 const nodeOf = (sectionId: string) =>
   sectionId.slice(sectionId.indexOf(SECTION_ID_MARK) + SECTION_ID_MARK.length);
 
-// A section's heading starts with "§"; a structure level's ("Subtitle A—…", "PART 1—…") does not.
+// A section heading starts with a section mark or a full Texas citation; a structure level's ("Subtitle A—…", "PART 1—…") does not.
 const SECTION_MARK = "§";
-export const isSectionHeading = (heading: string): boolean => heading.startsWith(SECTION_MARK);
+export const isSectionHeading = (heading: string): boolean =>
+  heading.startsWith(SECTION_MARK) || splitTexasCitation(heading) !== null;
 
 /** null when the library has no such document, or no structure level with that node. */
 export async function readLawToc(source: LawSource, node?: string): Promise<LawToc | null> {

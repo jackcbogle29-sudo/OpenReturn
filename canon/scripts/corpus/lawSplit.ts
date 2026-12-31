@@ -1,3 +1,4 @@
+import { createClient } from "@libsql/client";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { deleteDocument, listDocuments } from "../../src/db/corpusStore";
@@ -17,7 +18,15 @@ async function split(argv: string[]): Promise<void> {
   if (!from) throw new Error("required: the path of the old law.db");
   const source = resolve(from);
   if (!existsSync(source)) throw new Error(`${source} does not exist`);
-  for (const jurisdiction of ALL_JURISDICTIONS) await splitOne(source, jurisdiction);
+  const db = createClient({ url: `file:${source}` });
+  try {
+    const docs = await db.execute("SELECT doc_id FROM ref_documents");
+    const present = new Set(docs.rows.map((row) => jurisdictionOfLawId(String(row.doc_id))));
+    for (const jurisdiction of ALL_JURISDICTIONS)
+      if (present.has(jurisdiction)) await splitOne(source, jurisdiction);
+  } finally {
+    db.close();
+  }
 }
 
 async function splitOne(source: string, jurisdiction: Jurisdiction): Promise<void> {

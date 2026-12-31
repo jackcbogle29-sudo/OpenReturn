@@ -1,0 +1,30 @@
+{
+  "docId": "tx-law-2025",
+  "title": "Texas Constitution, Article XVI, Section 15 and Family Code, Chapters 2–4 (as of 2026-12-31)",
+  "publisher": "Texas Legislative Council",
+  "taxYear": 2025,
+  "format": "txhtml",
+  "releasePoint": "2026-12-31",
+  "files": [
+    {
+      "file": "CN.16.htm",
+      "sourceUrl": "https://tcss.legis.texas.gov/resources/CN/htm/CN.16.htm",
+      "sha256": "a51da43bf4b28752dda38c01e8520601580603f00abf19449903ebd9c0af5d2e"
+    },
+    {
+      "file": "FA.2.htm",
+      "sourceUrl": "https://tcss.legis.texas.gov/resources/FA/htm/FA.2.htm",
+      "sha256": "5d0925a4c1a3128b5e6aea2e3509e62f2394ed85c1dcf1fcbbdcaaf380224f18"
+    },
+    {
+      "file": "FA.3.htm",
+      "sourceUrl": "https://tcss.legis.texas.gov/resources/FA/htm/FA.3.htm",
+      "sha256": "ed76712a7e9e25b7317ff745fce71af4bc9fe9923129c2d6e0c1a686539056d3"
+    },
+    {
+      "file": "FA.4.htm",
+      "sourceUrl": "https://tcss.legis.texas.gov/resources/FA/htm/FA.4.htm",
+      "sha256": "5553aa0c4a702b13b19737a3ae0421c1d19231f8b9916f2f3311cdc2a21853c6"
+    }
+  ]
+}

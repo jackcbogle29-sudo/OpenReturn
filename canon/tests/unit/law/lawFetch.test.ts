@@ -73,7 +73,11 @@ describe("the law manifest", () => {
   it("lists one file for each jurisdiction of the table", () => {
     const manifest = readLawManifest();
     expect(manifest.files.map((entry) => entry.jurisdiction)).toEqual([...ALL_JURISDICTIONS]);
-    expect(manifest.files.map((entry) => entry.file)).toEqual(["law-federal.db", "law-ca.db"]);
+    expect(manifest.files.map((entry) => entry.file)).toEqual([
+      "law-federal.db",
+      "law-ca.db",
+      "law-tx.db",
+    ]);
     expect(lawFilesToInstall(manifest, "CA").map((entry) => entry.file)).toEqual(["law-ca.db"]);
   });
 
@@ -93,7 +97,21 @@ describe("law fetch", () => {
     expect(existsSync(libraryDbPath("law:federal"))).toBe(false);
     expect(download).toHaveBeenCalledTimes(1);
 
+    manifest.files.push({
+      jurisdiction: "TX",
+      file: "law-tx.db",
+      url: "",
+      sha256: "",
+      sizeBytes: 0,
+    });
+    const log = vi.spyOn(console, "log");
     await fetchLaw(manifest, { force: false });
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/Texas.*not published yet/));
+    log.mockRestore();
+    expect(existsSync(libraryDbPath("law:TX"))).toBe(false);
+    await expect(fetchLaw(manifest, { force: false, jurisdiction: "TX" })).rejects.toThrow(
+      /not published yet/,
+    );
     expect(existsSync(libraryDbPath("law:federal"))).toBe(true);
     // ca.db was there already: only the federal file was downloaded.
     expect(download).toHaveBeenCalledTimes(2);

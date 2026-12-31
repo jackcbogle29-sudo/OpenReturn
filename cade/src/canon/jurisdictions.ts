@@ -32,6 +32,14 @@ const JURISDICTION_TABLE = {
     instructions: "the FTB instructions",
     law: "California's code",
   },
+  TX: {
+    name: "Texas",
+    engine: "state-tx",
+    docIdPrefixes: ["tx-law-"],
+    lawDocIdPrefixes: ["tx-law-"],
+    instructions: "the instructions",
+    law: "Texas law",
+  },
 } as const;
 
 export type Jurisdiction = keyof typeof JURISDICTION_TABLE;
@@ -55,10 +63,10 @@ export const coversAll = (jurisdictions: readonly Jurisdiction[]): boolean =>
 const isJurisdiction = (value: unknown): value is Jurisdiction =>
   typeof value === "string" && (KNOWN as readonly string[]).includes(value);
 
-/** A list stored in a JSON column. A row from before the list is every jurisdiction. */
+/** A list stored in a JSON column. Old rows only ever searched federal and California. */
 export function storedJurisdictions(value: unknown): Jurisdiction[] {
   const known = Array.isArray(value) ? value.filter(isJurisdiction) : [];
-  return known.length > 0 ? inTableOrder(known) : [...ALL_JURISDICTIONS];
+  return known.length > 0 ? inTableOrder(known) : ["federal", "CA"];
 }
 
 /** The jurisdiction of an engine form ("state-ca" → "CA"); undefined for one this table lacks. */

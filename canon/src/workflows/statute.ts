@@ -13,7 +13,7 @@ import { mergeByRank } from "./ask/mergeHits";
  * the judge reports both quotes and nothing here picks a winner.
  *
  * The statute is that of each jurisdiction on: the Internal Revenue Code for
- * federal, California's Revenue and Taxation Code for CA. Never the
+ * federal, California's Revenue and Taxation Code for CA, Texas law for TX. Never the
  * regulations: the judges' prompts are written for a statute. Each
  * jurisdiction's law is its own file: a jurisdiction whose file is missing is
  * not searched, and the log names it in missing.
@@ -109,6 +109,11 @@ const STATUTE_NAMES: Record<LawSource, { name: string; short: string; title: str
     name: "California's Revenue and Taxation Code",
     short: "Cal. Rev. & Tax. Code",
     title: "California Revenue and Taxation Code",
+  },
+  texas: {
+    name: "the Texas Constitution and Family Code",
+    short: "Texas law",
+    title: "Texas Constitution and Family Code",
   },
 };
 const NAME_ORDER = Object.keys(STATUTE_NAMES) as LawSource[];

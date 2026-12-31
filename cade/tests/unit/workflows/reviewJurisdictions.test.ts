@@ -80,7 +80,9 @@ describe("decision jurisdictions", () => {
     ["decisions.itemize_vs_standard", ["federal", "CA"], "table"],
     ["decisions.trade.t-1.form_8949_box", ["federal"], "prefix"],
     ["decisions.deductions.named.home_office", ["federal", "CA"], "prefix"],
-    ["decisions.something_new", ["federal", "CA"], "default"],
+    ["decisions.charitable.capital_gain_fifty_percent_election", ["federal", "CA"], "table"],
+    ["decisions.filing_status_eligibility", ["federal", "CA"], "table"],
+    ["decisions.something_new", ["federal", "CA", "TX"], "default"],
   ])("%s → %j (%s)", (key, jurisdictions, rule) => {
     expect(decisionJurisdictions(key, YEAR)).toEqual({ jurisdictions, rule });
   });

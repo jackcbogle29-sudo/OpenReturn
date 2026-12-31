@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { lawFileName, lawLibrary } from "../../src/db/libsql";
-import { jurisdictionSchema, type Jurisdiction } from "../../src/jurisdiction";
+import { jurisdictionName, jurisdictionSchema, type Jurisdiction } from "../../src/jurisdiction";
 import { installLibrary, manifestPath, SEED_DIR, type ReleaseFile } from "./fetch";
 
 /*
@@ -69,13 +69,18 @@ export async function fetchLaw(
   opts: { force: boolean; jurisdiction?: Jurisdiction },
 ): Promise<void> {
   for (const entry of lawFilesToInstall(manifest, opts.jurisdiction)) {
+    const seedPath = seedPathOf(entry.file);
+    if (!opts.jurisdiction && !entry.sha256 && !existsSync(seedPath)) {
+      console.log(`[law fetch] ${jurisdictionName(entry.jurisdiction)} law is not published yet.`);
+      continue;
+    }
     await installLibrary(
       {
         library: lawLibrary(entry.jurisdiction),
         tag: `[law fetch ${lawFileName(entry.jurisdiction)}]`,
         version: manifest.version,
         release: published(entry),
-        seedPath: seedPathOf(entry.file),
+        seedPath,
         reembed: `npm run corpus -- law reembed --jurisdiction ${entry.jurisdiction} --all`,
         unavailable: (target) =>
           `${target} is missing, and law release ${manifest.version} is not published yet: build it with \`npm run corpus -- law sync\`.`,

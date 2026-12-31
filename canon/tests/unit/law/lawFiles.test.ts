@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /*
  * One law file per jurisdiction: a document goes to the file of its
@@ -46,9 +46,10 @@ async function installFederal(): Promise<void> {
   await writeDocument(lawPayload(entry, parseUslmTitle(xml, sidecar.docId)), "law:federal");
 }
 
+beforeAll(installFederal);
+
 describe("law files with only the federal file installed", () => {
   it("say that California's is not installed, and create no California file", async () => {
-    await installFederal();
     await expect(searchLaw({ query: "resident", jurisdictions: ["CA"] })).rejects.toThrow(
       "npm run corpus -- law fetch --jurisdiction CA",
     );
@@ -83,5 +84,17 @@ describe("law sync", () => {
     expect((await listDocuments("law:federal")).map((doc) => doc.docId)).toEqual(["usc-26-2025"]);
     expect(existsSync(federalFile()) && existsSync(caFile())).toBe(true);
     expect(await readLaw("CA 17014(a)")).toMatchObject({ source: "california" });
+
+    const { ALL_JURISDICTIONS } = await import("../../../src/jurisdiction");
+    const { searchStatute, statuteSearchLog } = await import("../../../src/workflows/statute");
+    const result = await searchStatute(["resident"], {
+      jurisdictions: ALL_JURISDICTIONS,
+      hitsPerQuery: 6,
+    });
+    expect(statuteSearchLog(result)).toMatchObject({
+      sources: ["statute", "california"],
+      missing: ["TX"],
+    });
+    expect(existsSync(libraryDbPath("law:TX"))).toBe(false);
   });
 });

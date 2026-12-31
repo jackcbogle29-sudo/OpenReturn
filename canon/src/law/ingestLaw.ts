@@ -17,14 +17,16 @@ import type { LawEntry } from "./lawSidecar";
 import { ensureLawParts, ensureLawZip } from "./lawSource";
 import { parseCaExtract } from "./parseCaml";
 import { parseEcfrParts } from "./parseEcfr";
+import { parseTexas } from "./parseTexas";
 import { parseUslmTitle } from "./parseUslm";
 import { readZip } from "./unzip";
 
 /*
  * Builds one law document in its jurisdiction's law file (federal.db,
- * ca.db): source → XML → rows → embeddings. The
+ * ca.db, tx.db): source → XML or HTML → rows → embeddings. The
  * Code is one USLM zip; the regulations are eCFR XML, one file per part;
  * California's code is one extract zip of law tables and CAML XML files.
+ * Texas supplies one HTML page per article or chapter.
  * No model writes the context: the parser builds each block's header and
  * the lead text above it, so contextualSummary stays null and there is no
  * Haiku cost.
@@ -60,12 +62,19 @@ export async function ingestLaw(
 ): Promise<LawIngestResult> {
   const { docId, sha256 } = entry.sidecar;
   const library = lawLibraryOfId(docId);
+  /*
+   * Texas publishes rolling pages. Verify even on a sha skip, before a
+   * first sync could create an empty tx.db or a rebuild replace its rows.
+   */
+  const texas = entry.sidecar.format === "txhtml" ? await ensureLawParts(entry) : null;
   const existing = await getDocument(docId, library);
   if (existing?.sha256 === sha256 && !opts.force) {
     console.log(`  ${docId}: sha unchanged (${sha256.slice(0, 12)}…), skipping ingest`);
     return { docId, skipped: true, replaced: false, sections: -1, blocks: -1, embedded: -1 };
   }
-  const { parsed, blob } = await readSource(entry);
+  const { parsed, blob } = texas
+    ? { parsed: parseTexas(texas.files, docId), blob: texas.zip }
+    : await readSource(entry);
   console.log(`  parsed ${parsed.sections.length} sections, ${parsed.blocks.length} blocks`);
   console.log(`  ${JSON.stringify(parsed.stats)}`);
   if (existing) await deleteDocument(docId, library);

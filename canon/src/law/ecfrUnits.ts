@@ -173,7 +173,7 @@ function addPiece(layout: Layout, piece: Piece): boolean {
   const parent = materialize(layout, placement.depth - 1);
   const lead = piece.text ? layout.sink.write(piece.text) : null;
   const unit = draft(designator.token, piece.numText, piece.heading, piece.body, lead);
-  attach(parent, unit);
+  attach(parent, unit, layout.scheme.idSegment?.(unit.segment));
   layout.open.push(unit);
   layout.current = unit;
   if (piece.text) layout.before = piece.text;
@@ -236,7 +236,7 @@ function materialize(layout: Layout, depth: number): Draft {
   const parent = materialize(layout, depth - 1);
   const last = layout.outline[depth].last;
   const unit = draft(last, `(${last})`, "", "", null);
-  attach(parent, unit);
+  attach(parent, unit, layout.scheme.idSegment?.(unit.segment));
   layout.open[depth] = unit;
   return unit;
 }

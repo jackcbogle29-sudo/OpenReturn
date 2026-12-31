@@ -91,7 +91,7 @@ export const lawFetchCommand: Command = {
   name: "fetch",
   summary: "Install the prebuilt law files (one per jurisdiction) from seed/law.manifest.json",
   options: [
-    { flag: "--jurisdiction federal|CA", desc: "install the file of this jurisdiction only" },
+    { flag: "--jurisdiction federal|CA|TX", desc: "install the file of this jurisdiction only" },
     { flag: "--force", desc: "replace an existing law file even if its sha differs" },
   ],
   run: lawFetchCli,
@@ -102,7 +102,7 @@ export const lawReembedCommand: Command = {
   summary: "Embed the law blocks that have no vector (or --all after a model change)",
   options: [
     { flag: "--all", desc: "re-embed every block" },
-    { flag: "--jurisdiction federal|CA", desc: "the file of this jurisdiction only" },
+    { flag: "--jurisdiction federal|CA|TX", desc: "the file of this jurisdiction only" },
   ],
   run: reembed,
 };
