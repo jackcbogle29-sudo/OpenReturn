@@ -86,6 +86,8 @@ const LINE_7 = "form-8863.0.line.7_tentative_american_opportunity_credit";
  */
 export function aotcClaim(form: Lines, info: Form8862FilingInfo): Box {
   if (!files(info, "form-8863")) return false;
+  // An unresolved student can still claim the AOTC even when Part III has no one yet.
+  if (info.form8863?.studentsMissing) return undefined;
   if (info.form8863?.americanOpportunity === false) return false;
   if (above0(numberOrBlank(form[LINE_8_ID]))) return true;
   if (numberOrBlank(form[LINE_4_AOTC]) === 0) return false;

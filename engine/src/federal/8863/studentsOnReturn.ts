@@ -12,10 +12,12 @@ import {
   getClaimedDependentFacts,
   getEducationCreditStudentFacts,
   getForm1098TFactKeys,
+  isStudentLeftOut,
   makeEducationCreditStudentFactKey,
   readForm1098TFact,
   SPOUSE_KEYS,
   type EducationCreditStudentFact,
+  type StudentTinConfirmation,
 } from "../../facts/index.js";
 import { text, type ResolverInputs } from "../../resolverInputs.js";
 import { ssnOf, type SSN } from "../../values.js";
@@ -60,6 +62,17 @@ function numberOnReturn(numbers: ReadonlyArray<SSN>, stated: unknown): SSN | und
   return found.length === 1 ? found[0] : undefined;
 }
 
+/* The same evidence settles a mismatch and a choice to leave a match out. */
+function confirmed(
+  pair: StudentTinConfirmation | undefined,
+  printed: string | undefined,
+  ssn: SSN,
+): boolean {
+  return (
+    studentDigits(pair?.studentTin) === studentDigits(printed) && ssnOf(pair?.studentSsn) === ssn
+  );
+}
+
 /*
  * A mismatch asks whose statement it is. Line 21 takes the number on the
  * return (irs-8863-inst-2025::sec::line-21::b01), so the filer can confirm
@@ -75,47 +88,64 @@ function conflictsWithStatement(
     const printed = readForm1098TFact(inputs.factByKey, form1098TKey)?.studentTin;
     const digits = studentDigits(printed);
     if (digits === undefined || ssn.endsWith(digits)) return false;
-    const confirmed = fact.value.confirmedTinMismatches?.[form1098TKey];
-    return studentDigits(confirmed?.studentTin) !== digits || ssnOf(confirmed?.studentSsn) !== ssn;
+    return !confirmed(fact.value.confirmedTinMismatches?.[form1098TKey], printed, ssn);
   });
 }
 
 /*
- * `onReturn` earns a credit. `unplaced` holds the student fact keys the return
- * still asks for, so a credit is neither given nor lost in silence: a student
- * whose number is not on page 1 (someone else's student, a dependent not
- * recorded yet, a misread number), and one whose Form 1098-T no student fact
- * names. The answer false says the student is not on this return and settles
- * both, until the Form 1098-T shows a number that is.
+ * A plain no can predate a new dependent. When a statement matches someone
+ * now, ask once about that match. The filer can still decline this student's
+ * credit (26 U.S.C. 25A(e)) or confirm the statement belongs to someone else.
  */
+function leftOut(
+  answer: unknown,
+  key: string,
+  printed: string | undefined,
+  numbers: SSN[],
+): boolean {
+  if (answer !== false && !isStudentLeftOut(answer)) return false;
+  const match = numberOnReturn(numbers, printed);
+  return (
+    match === undefined || (answer !== false && confirmed(answer.leftOut?.[key], printed, match))
+  );
+}
+
+/* One Part III per student. Repeating a statement inside one record is not a conflict. */
+function sharesNumberOrStatement(student: StudentOnReturn, candidates: StudentOnReturn[]): boolean {
+  const statements = new Set(student.fact.value.institutions.map((each) => each.form1098TKey));
+  return candidates.some(
+    (other) =>
+      other !== student &&
+      (other.ssn === student.ssn ||
+        other.fact.value.institutions.some(
+          ({ form1098TKey }) => !!form1098TKey && statements.has(form1098TKey),
+        )),
+  );
+}
+
+/* Ask about every unsettled record. Only undisputed students go on the draft, in their recorded order. */
 export function studentsOnReturn(
   inputs: ResolverInputs,
   joint: boolean,
 ): { onReturn: StudentOnReturn[]; unplaced: string[] } {
   const numbers = numbersOnReturn(inputs, joint);
   const facts = getEducationCreditStudentFacts(inputs.facts);
-  const onReturn: StudentOnReturn[] = [];
+  const candidates: StudentOnReturn[] = [];
   const unplaced = new Set<string>();
   for (const fact of facts) {
     const ssn = numberOnReturn(numbers, fact.value.studentSsn);
-    // One Part III per student. Two students cannot claim the same statement.
-    const statements = fact.value.institutions.map((each) => each.form1098TKey);
-    const previous = onReturn.find(
-      (student) =>
-        student.ssn === ssn ||
-        student.fact.value.institutions.some(
-          ({ form1098TKey }) => form1098TKey !== undefined && statements.includes(form1098TKey),
-        ),
-    );
     if (ssn === undefined || conflictsWithStatement(inputs, fact, ssn)) {
       unplaced.add(fact.key);
-    } else if (previous) {
-      // Database rows arrive newest first. Neither row's position tells us which one to keep.
-      unplaced.add(previous.fact.key);
-      unplaced.add(fact.key);
     } else {
-      onReturn.push({ fact, ssn });
+      candidates.push({ fact, ssn });
     }
+  }
+
+  // Check the full list: a record disputed by one student can also share a statement with another.
+  const onReturn: StudentOnReturn[] = [];
+  for (const student of candidates) {
+    if (sharesNumberOrStatement(student, candidates)) unplaced.add(student.fact.key);
+    else onReturn.push(student);
   }
   const named = new Set(
     facts.flatMap((fact) => fact.value.institutions.map((each) => each.form1098TKey)),
@@ -124,9 +154,7 @@ export function studentsOnReturn(
     if (named.has(key)) continue;
     const student = makeEducationCreditStudentFactKey(form1098TStudentSlug(key) ?? "");
     const printed = readForm1098TFact(inputs.factByKey, key)?.studentTin;
-    const settled =
-      inputs.factByKey.get(student) === false && numberOnReturn(numbers, printed) === undefined;
-    if (!settled) unplaced.add(student);
+    if (!leftOut(inputs.factByKey.get(student), key, printed, numbers)) unplaced.add(student);
   }
   return { onReturn, unplaced: [...unplaced] };
 }

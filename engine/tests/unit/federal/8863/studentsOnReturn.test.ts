@@ -8,7 +8,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  EIC_KEYS,
   FEDERAL_RETURN_KEYS,
+  FORM_8862_KEYS,
   makeDependentFactKey,
   makeEducationCreditStudentFactKey,
   makeForm1098TFactKey,
@@ -97,8 +99,16 @@ function evaluate(
   };
   const form = result.forms.get("form-8863");
   const pending = pendingInputs(result);
+  const recertify = result.forms.get("form-8862")?.mustFile;
   return {
     files: form?.mustFile.ok && form.mustFile.value,
+    students: result.filingInfo.form8863?.students.map((each) => each.factKey) ?? [],
+    line20: value("form-8863.1.line.20_student_name"),
+    recertification: {
+      files: recertify?.ok && recertify.value,
+      box: value("form-8862.0.line.2_claiming_aotc"),
+      firstStudent: value("form-8862.2.line.18a_student_1_name"),
+    },
     credits: [value("form-1040.line.29"), value("schedule-3.0.line.3")],
     ssn: [1, 2, 3].map((part) => value(`form-8863.1.line.21_student_ssn_part${part}`)).join("-"),
     pending: pending.pendingFacts,
@@ -345,5 +355,199 @@ describe("the spouse", () => {
     const run = evaluate({}, { base: perrin, status: "married_filing_separately" });
     expect(run.files).toBe(false);
     expect(run.pending).not.toContain(MARISOL_STUDENT);
+  });
+});
+
+const MIRA_STUDENT = makeEducationCreditStudentFactKey("mira");
+const MIRA_1098T = makeForm1098TFactKey("second-college", "mira");
+const miraSsn = valueIn<DependentFactValue>(lini, makeDependentFactKey("mira")).ssn!;
+const mira1098T = { ...dara1098T, studentName: "Mira Thornbury", studentTin: "XXX-XX-8871" };
+const miraStudent = {
+  ...daraStudent,
+  studentName: mira1098T.studentName,
+  studentSsn: miraSsn,
+  institutions: [{ form1098TKey: MIRA_1098T, received2024Form1098TBox7: false }],
+};
+
+const decline = (key: string, studentTin: string, studentSsn: string) => ({
+  leftOut: { [key]: { studentTin, studentSsn } },
+});
+
+describe("leaving out a statement whose number is also on this return (26 USC 25A(e))", () => {
+  const filer = "666-01-2222";
+  it.each([
+    ["the filer's whole number", filer, filer],
+    ["Mira's last four digits", mira1098T.studentTin, miraSsn],
+  ])("Soren's school printed %s: ask once, then keep Dara's credit", (_, studentTin, ssn) => {
+    const facts = {
+      "identity.ssn": filer,
+      [SOREN_1098T]: { ...soren1098T, studentTin },
+    };
+    expect(evaluate({ ...facts, [SOREN_STUDENT]: false }).pending).toEqual([SOREN_STUDENT]);
+    const run = evaluate({ ...facts, [SOREN_STUDENT]: decline(SOREN_1098T, studentTin, ssn) });
+    expect(run).toMatchObject({
+      credits: DARA_ALONE,
+      students: [DARA_STUDENT],
+      pending: [],
+      ready: true,
+    });
+  });
+
+  const noDara = decline(COLLEGE_1098T_KEY, dara1098T.studentTin!, daraStudent.studentSsn);
+  it("the filer declines the only student's credit", () => {
+    const run = evaluate({ [DARA_STUDENT]: noDara });
+    expect(run).toMatchObject({ files: false, credits: WAITS, pending: [], ready: true });
+  });
+
+  it("the filer declines Mira's credit alone", () => {
+    const run = evaluate({
+      [MIRA_1098T]: mira1098T,
+      [MIRA_STUDENT]: decline(MIRA_1098T, mira1098T.studentTin, miraSsn),
+    });
+    expect(run).toMatchObject({
+      credits: DARA_ALONE,
+      students: [DARA_STUDENT],
+      pending: [],
+      ready: true,
+    });
+  });
+
+  it("a confirmed no leaves the box 4 recapture question open", () => {
+    const run = evaluate({
+      [COLLEGE_1098T_KEY]: { ...dara1098T, box4: 900 },
+      [DARA_STUDENT]: noDara,
+    });
+    expect(run.pending).toEqual([FEDERAL_RETURN_KEYS.educationCreditRecapture]);
+  });
+
+  it("asks again when the school corrects the number to Dara's", () => {
+    const run = evaluate({
+      "identity.ssn": filer,
+      [DARA_STUDENT]: decline(COLLEGE_1098T_KEY, filer, filer),
+    });
+    expect(run).toMatchObject({ pending: [DARA_STUDENT], ready: false });
+  });
+
+  it("asks again when the same last four now match a different person", () => {
+    const run = evaluate({
+      [DARA_STUDENT]: noDara,
+      [DARA]: undefined,
+      "identity.ssn": "666-02-8873",
+    });
+    expect(run.pending).toContain(DARA_STUDENT);
+  });
+
+  it("a no covers only the confirmed statements, even at the same number", () => {
+    const school = makeForm1098TFactKey("new-college", "dara");
+    const facts = { [school]: dara1098T, [DARA_STUDENT]: noDara };
+    expect(evaluate(facts).pending).toEqual([DARA_STUDENT]);
+    const both = { leftOut: { ...noDara.leftOut, [school]: noDara.leftOut[COLLEGE_1098T_KEY] } };
+    expect(evaluate({ ...facts, [DARA_STUDENT]: both })).toMatchObject({
+      files: false,
+      ready: true,
+    });
+  });
+});
+
+// Each student's 2,100 + 2,200 + 250 reaches the $4,000 cap. Two credits of 2,500
+// give 2,000 refundable and 3,000 limited to the tax on 26,375 (2025 HOH table).
+const TWO_STUDENTS = [2000, 2825];
+const SECOND = makeEducationCreditStudentFactKey("dara-second");
+const otherSchool = {
+  name: "Second College",
+  ein: "00-0000123",
+  received2025Form1098T: true,
+  received2024Form1098TBox7: false,
+};
+
+describe("Part III leaves every disputed record open, in any order", () => {
+  // Add Dara with the other student records so their insertion order is the one under test.
+  const base = { ...lini, facts: lini.facts.filter((fact) => fact.key !== DARA_STUDENT) };
+  const pair = {
+    [DARA_STUDENT]: daraStudent,
+    [SECOND]: { ...daraStudent, institutions: [otherSchool] },
+  };
+
+  it.each([true, false])("two records for Dara, original first: %s", (first) => {
+    const facts = first ? pair : { [SECOND]: pair[SECOND], [DARA_STUDENT]: daraStudent };
+    const run = evaluate(facts, { base });
+    expect(run.pending).toEqual([DARA_STUDENT, SECOND]);
+    expect(run).toMatchObject({ credits: WAITS, students: [], line20: undefined, ready: false });
+  });
+
+  // A and B give Dara's number. B and C name the same statement, which has no printed TIN.
+  const records = {
+    A: [DARA_STUDENT, daraStudent],
+    B: [SECOND, { ...daraStudent, institutions: miraStudent.institutions }],
+    C: [MIRA_STUDENT, miraStudent],
+  };
+  it.each(["ABC", "ACB", "BAC", "BCA", "CAB", "CBA"])("overlap %s: ask all three", (order) => {
+    const rows = [...order].map((key) => records[key as keyof typeof records]);
+    const facts = {
+      [MIRA_1098T]: { ...mira1098T, studentTin: undefined },
+      ...Object.fromEntries(rows),
+    };
+    const run = evaluate(facts, { base });
+    expect(run.pending).toEqual([DARA_STUDENT, SECOND, MIRA_STUDENT]);
+    expect(run).toMatchObject({ credits: WAITS, students: [], line20: undefined, ready: false });
+    const settled = evaluate({ ...facts, [SECOND]: false }, { base });
+    const students =
+      order.indexOf("A") < order.indexOf("C")
+        ? [DARA_STUDENT, MIRA_STUDENT]
+        : [MIRA_STUDENT, DARA_STUDENT];
+    expect(settled).toMatchObject({ credits: TWO_STUDENTS, students, pending: [], ready: true });
+  });
+
+  it("prints only the undisputed student and waits to add the credits", () => {
+    const facts = { ...pair, [MIRA_STUDENT]: miraStudent, [MIRA_1098T]: mira1098T };
+    expect(evaluate(facts)).toMatchObject({
+      students: [MIRA_STUDENT],
+      line20: miraStudent.studentName,
+      credits: WAITS,
+      ready: false,
+    });
+    expect(evaluate({ ...facts, [SECOND]: false })).toMatchObject({
+      credits: TWO_STUDENTS,
+      ready: true,
+    });
+  });
+
+  it("two blank statement keys do not name the same statement", () => {
+    const institutions = [{ ...otherSchool, form1098TKey: "" }];
+    const run = evaluate({
+      [COLLEGE_1098T_KEY]: undefined,
+      [DARA_STUDENT]: { ...daraStudent, institutions },
+      [MIRA_STUDENT]: { ...miraStudent, institutions },
+    });
+    expect(run).toMatchObject({ pending: [], ready: true, credits: TWO_STUDENTS });
+  });
+
+  it("two mentions by one student still give one Part III and one credit", () => {
+    const institutions = [...daraStudent.institutions, ...daraStudent.institutions];
+    const run = evaluate({ [DARA_STUDENT]: { ...daraStudent, institutions } });
+    expect(run).toMatchObject({
+      students: [DARA_STUDENT],
+      pending: [],
+      ready: true,
+      credits: DARA_ALONE,
+    });
+  });
+
+  it("keeps Form 8862 open when only a prior AOTC denial requires it", () => {
+    const facts = {
+      ...pair,
+      [EIC_KEYS.deniedInEarlierYear]: false,
+      [FORM_8862_KEYS.ctcDeniedInEarlierYear]: false,
+    };
+    expect(evaluate(facts).recertification).toEqual({
+      files: true,
+      box: undefined,
+      firstStudent: undefined,
+    });
+    expect(evaluate({ ...facts, [SECOND]: false }).recertification).toEqual({
+      files: true,
+      box: true,
+      firstStudent: daraStudent.studentName,
+    });
   });
 });

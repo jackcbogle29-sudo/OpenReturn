@@ -104,3 +104,15 @@ it("asks whether someone actually claims the filer", () => {
   expect(instructions).toContain("someone claims the filer as a dependent");
   expect(instructions).not.toContain("someone can claim the filer");
 });
+
+it("explains all three choices when a no conflicts with a number on the return", () => {
+  const instructions = form1098TSkill.skill.instructions;
+  expect(instructions).toContain("combine the schools");
+  expect(instructions).toContain("leftOut");
+  expect(instructions).toContain("studentTin, studentSsn");
+  expect(instructions).toContain("wants the credit");
+  expect(instructions).toContain("belongs to someone else");
+  expect(instructions).toContain("give up");
+  expect(instructions).toContain("only after the filer confirms");
+  expect(instructions).toContain("return becomes joint");
+});
