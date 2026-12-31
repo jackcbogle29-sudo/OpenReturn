@@ -7,7 +7,7 @@
  */
 
 import type { FormsPass } from "../evaluateForms.js";
-import { isNoncashGiftFactKey, MORTGAGE_KEYS } from "../facts/index.js";
+import { isNoncashGiftFactKey, MORTGAGE_KEYS, NOL_KEYS } from "../facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../facts/rows.js";
 import { standardDeductionOnReturn } from "../federal/1040/deductions.js";
 import {
@@ -236,11 +236,12 @@ function stateOf(
   input: DeductionsInput,
   stated: Map<string, unknown>,
   pass: FormsPass,
+  giftPass: FormsPass,
 ): ItemState {
   const { filingInfo: info, forms } = pass;
   const forCpa = item.id === "mortgage_interest" && mortgageForCpa(info, stated);
   const statedInterest = stated.get(MORTGAGE_KEYS.interestForm1098);
-  const gifts = giftAsks(item.id, pass, stated);
+  const gifts = giftAsks(item.id, giftPass, stated);
   const waits = forCpa || gifts.length > 0;
   return itemState(item, {
     amount: waits ? undefined : lineAmount(item.id, info, forms),
@@ -329,35 +330,56 @@ function comparisonOf(
   assumedKeys: ReadonlySet<string>,
   pass: FormsPass,
   run: ItemizedRun,
+  bound: Changes,
 ): DeductionsComparison | undefined {
   const agi = evaluatedNumber(pass.forms, AGI);
   const { federal, ca } = standardsOf(pass);
   if (agi === undefined || !pass.filingInfo.filingStatus || federal === undefined) return undefined;
-  /*
-   * A loan over the debt limit leaves line 17 blank until its Pub. 936 Table 1 balances are stated.
-   * The comparison counts the 1098's full interest, the most the line can be:
-   * it runs the forms with the principal under the limit.
-   */
-  const bound: Changes = items.some((state) => state.status === "for_cpa")
-    ? {
-        [MORTGAGE_KEYS.outstandingPrincipalForm1098]: 0,
-        [MORTGAGE_KEYS.principalNotForm1098]: 0,
-      }
-    : {};
   const comparison = compareDeductions({
-    totals: totalsOf(Object.keys(bound).length > 0 ? run(bound) : pass),
+    totals: totalsOf(pass),
     standards: { federal, ca },
     whatIfs: whatIfs(items, stated, assumedKeys, run, bound),
   });
   return comparison.federal || comparison.ca ? comparison : undefined;
 }
 
+/*
+ * A gift answer can hold Schedule A line 17, so the 80% NOL limit waits for
+ * line 12e and leaves AGI blank. Ask what Schedule A needs on the return
+ * without carryovers (§172(a)(2)(B)). Never compare amounts from that pass.
+ */
+function passForGiftQuestions(input: DeductionsInput, pass: FormsPass): FormsPass {
+  const info = pass.filingInfo;
+  if (
+    info.nolLimitIncome !== "waiting" ||
+    !info.giftLimits?.waits ||
+    !info.filingStatus ||
+    !files(info, "form-1040")
+  ) {
+    return pass;
+  }
+  const facts = input.facts.filter((row) => row.key !== NOL_KEYS.carryovers);
+  return itemizedRun(input.taxYear, facts, input.decisions)();
+}
+
 export function evaluateDeductions(input: DeductionsInput): DeductionsSummary {
   const run = itemizedRun(input.taxYear, input.facts, input.decisions);
   const pass = run();
   const stated = new Map(input.facts.map((fact) => [fact.key, fact.value]));
-  const items = DEDUCTION_ITEMS.map((item) => stateOf(item, input, stated, pass));
-  const comparison = comparisonOf(items, stated, input.assumedKeys, pass, run);
+  // While Pub. 936 Table 1 waits, the full interest is an upper bound.
+  // Apply it before reading AGI: the NOL limit itself needs the itemized total.
+  const { filingInfo: info } = pass;
+  const forCpa =
+    mortgageForCpa(info, stated) &&
+    info.filingStatus &&
+    (evaluatedNumber(pass.forms, AGI) !== undefined || info.nolLimitIncome === "waiting");
+  const bound: Changes = forCpa
+    ? { [MORTGAGE_KEYS.outstandingPrincipalForm1098]: 0, [MORTGAGE_KEYS.principalNotForm1098]: 0 }
+    : {};
+  const compared = forCpa ? run(bound) : pass;
+  const giftPass = passForGiftQuestions(input, compared);
+  const items = DEDUCTION_ITEMS.map((item) => stateOf(item, input, stated, pass, giftPass));
+  const comparison = comparisonOf(items, stated, input.assumedKeys, compared, run, bound);
   const gap = gapOn(pass.forms, FEDERAL_TOTAL);
   return { items, ...(comparison && { comparison }), ...(gap && { gap }) };
 }
