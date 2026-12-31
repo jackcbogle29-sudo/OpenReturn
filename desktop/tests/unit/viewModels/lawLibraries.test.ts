@@ -167,11 +167,15 @@ describe("the library, status bar, Ask and Canon see the same laws", () => {
       command: "npm run corpus -- law fetch --jurisdiction CA",
     });
     expect(row("law:federal")?.version).toMatch(/can.t be read/);
+    expect(row("law:federal")?.command).toBe(
+      "npm run corpus -- law fetch --jurisdiction federal --force",
+    );
     expect(screen.state.get().filters).toEqual([]);
     expect(model.kernel.corpus.listDocuments).not.toHaveBeenCalledWith("law:federal");
     managed = true;
     await model.appSettings.load();
     expect(row("law:CA")).toMatchObject({ canInstall: true, command: null });
+    expect(row("law:federal")).toMatchObject({ canInstall: true, command: null });
     expect(row(extra)).toMatchObject({ canInstall: false, command: null });
   });
 

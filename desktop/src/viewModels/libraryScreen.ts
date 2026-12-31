@@ -220,7 +220,12 @@ export function libraryScreen(
   const made = new StateCell(FIRST_CHOICES);
   const { laws } = model.appSettings;
   const choices = derived([nav.libraryTab, made, laws], choicesOn);
-  const choose = (change: Partial<Choices>) => made.set({ ...choices.get(), ...change });
+  const choose = (change: Partial<Choices>) => {
+    const current = choices.get();
+    // Browsing the default law is not a choice to narrow Forms and publications.
+    const filter = current.library === "corpus" ? current.filter : made.get().filter;
+    made.set({ ...current, filter, ...change });
+  };
   const chartOf = chartsOf(model);
   const catalog = catalogOf(model, nav, choices);
   const state = derived(

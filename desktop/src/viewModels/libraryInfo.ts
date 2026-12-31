@@ -48,7 +48,7 @@ function describe(file: LibraryStatus, included: Law[], managed: boolean) {
     canInstall: managed && (available || !!release),
     command:
       !managed && !available && release && law
-        ? `npm run corpus -- law fetch --jurisdiction ${law.id}`
+        ? `npm run corpus -- law fetch --jurisdiction ${law.id}${file.exists ? " --force" : ""}`
         : null,
   };
 }
