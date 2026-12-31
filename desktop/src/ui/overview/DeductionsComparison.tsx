@@ -7,8 +7,9 @@ export function DeductionsComparison(props: {
   onNavigate: (section: NavSection) => void;
 }) {
   const { summary, onNavigate } = props;
-  const fedDed = summary?.deductions.comparison.federal;
-  const caDed = summary?.deductions.comparison.ca;
+  const comparison = summary?.deductions.comparison;
+  const places = [{ label: "Federal", data: comparison?.federal }];
+  if (!summary?.noCaliforniaForms) places.push({ label: "California", data: comparison?.ca });
   return (
     <div className="mt-7">
       <div className="mb-3.5 flex items-center justify-between">
@@ -23,11 +24,8 @@ export function DeductionsComparison(props: {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        {[
-          { label: "Federal", data: fedDed },
-          { label: "California", data: caDed },
-        ].map(({ label, data }) => (
+      <div className={`grid ${summary?.noCaliforniaForms ? "grid-cols-1" : "grid-cols-2"} gap-4`}>
+        {places.map(({ label, data }) => (
           <div
             key={label}
             className="rounded-xl border p-4"

@@ -54,7 +54,8 @@ function ReturnCard(props: { shown: HomeReturn; onOpen: (section: NavSection) =>
         <div>
           <div className="text-[17px] font-semibold">{filing.title}</div>
           <div className="mt-0.5 text-[13px]" style={{ color: "var(--text-secondary)" }}>
-            Tax year {filing.taxYear} · Federal and California
+            Tax year {filing.taxYear}
+            {card?.noCaliforniaForms ? " · Federal" : " · Federal and California"}
           </div>
         </div>
         <span
@@ -69,10 +70,10 @@ function ReturnCard(props: { shown: HomeReturn; onOpen: (section: NavSection) =>
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-4">
+      <div className={`mt-4 grid ${card?.noCaliforniaForms ? "grid-cols-2" : "grid-cols-3"} gap-4`}>
         <Amount label="Income so far" value={money?.agi ?? money?.wages} />
         <Amount {...federal} />
-        <Amount {...california} />
+        {!card?.noCaliforniaForms && <Amount {...california} />}
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t pt-3.5">

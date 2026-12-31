@@ -30,7 +30,9 @@ export function ChatWorkspace(props: {
 
   return (
     <FileDropArea onFile={actions.attach}>
-      {deductions && <DeductionsStrip deductions={deductions} />}
+      {deductions && (
+        <DeductionsStrip deductions={deductions} noCaliforniaForms={screen.noCaliforniaForms} />
+      )}
       {!modelReady && <NoModelNotice onOpenSettings={props.onOpenSettings} />}
 
       {/* Conversation feed — Claude Desktop 15px prose & generous line height */}
@@ -40,6 +42,7 @@ export function ChatWorkspace(props: {
             <ConversationStart
               conversation={conversation}
               filingTitle={filing.title}
+              noCaliforniaForms={screen.noCaliforniaForms}
               onSend={actions.say}
             />
           )}

@@ -4,9 +4,11 @@ const START = {
     title: "Cade, your CPA for",
     intro:
       "Drop a W-2, 1099, or 1098 PDF anywhere in this window, or ask Cade what your return still needs. Every fact is stored with a citation and evaluated in the protected engine.",
-    prompts: [
+    prompts: (noCaliforniaForms: boolean) => [
       "Check my case state and tell me what's still missing.",
-      "Walk me through my current Form 1040 and CA 540 numbers.",
+      noCaliforniaForms
+        ? "Walk me through my current Form 1040 numbers."
+        : "Walk me through my current Form 1040 and CA 540 numbers.",
       "I have a new W-2 to add.",
     ],
   },
@@ -14,7 +16,7 @@ const START = {
     title: "Deductions for",
     intro:
       "Walk through mortgage interest, property taxes, charitable giving, and medical expenses to verify whether itemizing beats the standard deduction.",
-    prompts: [
+    prompts: () => [
       "Check my deductions and ask the life questions.",
       "Should I itemize or take the standard deduction?",
     ],
@@ -24,6 +26,7 @@ const START = {
 export function ConversationStart(props: {
   conversation: "return" | "deductions";
   filingTitle: string;
+  noCaliforniaForms: boolean;
   onSend: (prompt: string) => void;
 }) {
   const start = START[props.conversation];
@@ -37,7 +40,7 @@ export function ConversationStart(props: {
         {start.intro}
       </p>
       <div className="mt-4 flex flex-wrap gap-2.5">
-        {start.prompts.map((prompt) => (
+        {start.prompts(props.noCaliforniaForms).map((prompt) => (
           <button key={prompt} onClick={() => props.onSend(prompt)} className="desktop-btn">
             {prompt}
           </button>
