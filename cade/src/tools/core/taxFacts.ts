@@ -5,6 +5,7 @@ import { inTurn } from "../../db/inTurn";
 import { listFacts, listOpenQuestions, recordFacts, resolveQuestion } from "../../db/taxFacts";
 import { createTool } from "../../tool";
 import { paymentConflicts, paymentRefusal } from "./estimatedTaxFacts";
+import { bindInterestAnswers } from "./interestAnswers";
 import { requireUserContext } from "./userContext";
 
 export const CATEGORIES = [
@@ -91,8 +92,7 @@ export const recordTaxFacts = createTool({
   outputSchema: z.object({
     recorded: z.array(z.object({ key: z.string(), id: z.string() })),
   }),
-  execute: async (input, context) => {
-    const { facts, year } = input;
+  execute: async ({ facts, year }, context) => {
     if (facts.length === 0 || facts.length > MAX_FACTS_PER_CALL) {
       throw new Error(
         `record-tax-facts takes 1 to ${MAX_FACTS_PER_CALL} facts; got ${facts.length}. Nothing was recorded. Split the facts into calls of ${MAX_FACTS_PER_CALL} or fewer.`,
@@ -139,6 +139,7 @@ export const recordTaxFacts = createTool({
         const recorded = await listFacts(scope, { taxYear: year, limit: 2000 });
         throwIfRefused(paymentConflicts(payments, recorded));
       }
+      await bindInterestAnswers(scope, year, rows);
       await recordFacts(scope, rows);
     });
     return { recorded: rows.map(({ key, id }) => ({ key, id })) };

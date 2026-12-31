@@ -1,4 +1,5 @@
 import {
+  caScheduleCaAdditionKey,
   isK1HoldingFactKey,
   makePartnershipK1FactKey,
   readK1Facts,
@@ -22,6 +23,9 @@ vi.mock("../../../src/db/filings", () => ({
 vi.mock("../../../src/db/taxFacts", () => ({
   recordFact: async (_scope: unknown, fact: StoredFact) => {
     written.push({ key: fact.key, value: fact.value, category: fact.category });
+  },
+  recordFacts: async (_scope: unknown, facts: StoredFact[]) => {
+    written.push(...facts.map(({ key, value, category }) => ({ key, value, category })));
   },
   listFactsByKeys: async (_scope: unknown, _year: number, keys: string[]) =>
     keys.flatMap((key) => written.filter((fact) => fact.key === key).slice(-1)),
@@ -119,6 +123,24 @@ describe("ingest-schedule-k1", () => {
     await ingest(inputFor("cairhien-builders", partnershipK1));
     expect(written).toEqual([{ key, value: partnershipK1, category: "k1" }]);
     expect(readK1Facts(written).malformedKeys).toEqual([]);
+  });
+
+  it("takes back California's answer about tax-exempt interest when the K-1 changes it", async () => {
+    const california = caScheduleCaAdditionKey("2b");
+    const answer = { key: california, value: 0, category: "state_local_tax" };
+    const withInterest = (amount: number) =>
+      inputFor("cairhien-builders", {
+        ...partnershipK1,
+        boxes: [...partnershipK1.boxes, { box: "18", code: "A", amount }],
+      });
+    // A K-1 fact that no reader takes stands under the key already.
+    const key = makePartnershipK1FactKey("cairhien-builders");
+    written.push(answer, { key, value: { boxes: "18A 700" }, category: "k1" });
+    expect((await ingest(withInterest(700))).askAgain).toEqual([california]);
+    expect(written.at(-1)).toEqual({ ...answer, value: null });
+    written.push(answer);
+    expect((await ingest(withInterest(700))).askAgain).toBeUndefined();
+    expect((await ingest(withInterest(650))).askAgain).toEqual([california]);
   });
 
   it("refuses a call that fills another form's part, and records nothing", async () => {

@@ -70,12 +70,13 @@ function adjustmentFromLine27(ownColumn: unknown, otherColumn: unknown): number 
  * ca-540-inst-2025::sec::line-16-california-adjustments-additions-from-schedule-ca-540-part-i-line-27-column-c::b01).
  */
 /*
- * Schedule CA files and a Part I line waits for an answer: line 27 is blank
- * (schedule-ca/partIWaits.ts), and lines 14 and 16 wait with it. The filing
- * info holds every form's slots, Schedule CA's among them.
+ * Form 540NR borrows these lines through fromForm540. When an adjustment
+ * waits, line 27 of whichever Schedule CA files is blank, so lines 14 and
+ * 16 wait too. The filing info holds both schedules' slots.
  */
 const scheduleCaWaits = (info: Form540FilingInfo) =>
-  info.mustFile?.["schedule-ca"]?.value === true &&
+  (info.mustFile?.["schedule-ca"]?.value === true ||
+    info.mustFile?.["schedule-ca-540nr"]?.value === true) &&
   partIWaits(info as unknown as ScheduleCaFilingInfo);
 
 export const line14CaAdjustmentsSubtractions: Form540Line<"line.14_ca_adjustments_subtractions"> = (

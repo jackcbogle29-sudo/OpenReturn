@@ -11,6 +11,7 @@ import { defineForm, type FormSpec } from "../../../defineForm.js";
 import { numberOrBlank } from "../../../money.js";
 import { unsupported } from "../../../types.js";
 import { gapFor } from "../540nr/form540NRBinding.js";
+import { partIWaits } from "../schedule-ca/partIWaits.js";
 import { gapsOnRdpFiling, RDP_ON_FORM_540NR } from "../schedule-rdp/rdpFiling.js";
 import catalog from "./catalog.json";
 import { columnDOf, columnEOf, columnEValue, type PartIILine } from "./columns.js";
@@ -120,7 +121,20 @@ function baseRuleOf(field: string): Rule {
   if (field in OWN) return { bind: OWN[field] };
   if (field.endsWith(COLUMN_D)) {
     const line = lineOf(field, COLUMN_D);
-    return { bind: (form) => columnDOf(form, line) };
+    return {
+      bind: (form, info) => {
+        // Column D cannot use column A alone while an adjustment in B or C waits.
+        if ((line === "b10" || line === "c27") && partIWaits(info)) return undefined;
+        if (
+          line === "2b" &&
+          (info.caTreasuryInterest === "waits" ||
+            info.caHsaEarnings === "waits" ||
+            info.caExemptInterestWaits)
+        )
+          return undefined;
+        return columnDOf(form, line);
+      },
+    };
   }
   if (field.endsWith(COLUMN_E)) {
     const line = lineOf(field, COLUMN_E);
