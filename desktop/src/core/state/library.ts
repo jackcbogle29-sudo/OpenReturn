@@ -78,8 +78,10 @@ function loadedBy<Key, T>(load: (key: Key) => Promise<T>) {
   return (key: Key) => byText(JSON.stringify(key));
 }
 
-/* A file can change while its tab stays open. New files get fresh cells: a late
- * answer for an older copy can never arrive under the new one's name. */
+/*
+ * A file can change while its tab stays open. New files get fresh cells: a late
+ * answer for an older copy can never arrive under the new one's name.
+ */
 function reloading<Key, T>(files: Readable<unknown>, load: (key: Key) => Promise<T>) {
   const edition = derived([files], (_files) => loadedBy(load));
   return (key: Key) => following(edition, (read) => read(key));

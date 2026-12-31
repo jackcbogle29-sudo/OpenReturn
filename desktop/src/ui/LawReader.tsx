@@ -205,7 +205,9 @@ function Section(props: { section: LawSection; onGo: Go }) {
     setExpandedIds(new Set());
   }, [section.citation]);
 
-  useEffect(() => target.current?.scrollIntoView({ block: "center" }), [section]);
+  useEffect(() => {
+    target.current?.scrollIntoView({ block: "center" });
+  }, [section]);
 
   const visibleBlocks =
     showOverlay && section.coverage

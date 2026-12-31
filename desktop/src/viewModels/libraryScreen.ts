@@ -103,8 +103,10 @@ const FORM_FILTERS = [
   ...INSTRUCTIONS.map(option),
 ];
 
-/* The graph keeps the last tab behind it. A state with no instructions must not
- * filter forms; an excluded or missing law must not keep a tab or a search. */
+/*
+ * The graph keeps the last tab behind it. A state with no instructions must not
+ * filter forms; an excluded or missing law must not keep a tab or a search.
+ */
 function choicesOn(tab: LibraryTab, chosen: Choices, laws: Law[]): Choices {
   if (tab === "graph") return chosen;
   const active = laws.find((law) => law.id === chosen.filter) ?? laws[0];
@@ -131,8 +133,10 @@ function listed(documents: LibraryDocument[], { library, filter, query }: Choice
   return { rows: libraryRows(chosen, query), books: [] };
 }
 
-/* A bare number belongs to the state being browsed. If Canon cannot read that
- * citation, search for the typed words here, never as a federal regulation. */
+/*
+ * A bare number belongs to the state being browsed. If Canon cannot read that
+ * citation, search for the typed words here, never as a federal regulation.
+ */
 function citationTyped(filter: JurisdictionFilter, typed: string): string {
   return filter !== "federal" && filter !== "all" && /^[0-9]/.test(typed)
     ? `${filter} ${typed}`

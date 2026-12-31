@@ -43,8 +43,10 @@ interface Choices {
 
 const FIRST_CHOICES: Choices = { draft: "", off: [] };
 
-/* With every switch off, search all the jurisdictions shown. Canon needs instruction
- * passages before a judge can ask for a statute, so a law-only question must wait. */
+/*
+ * With every switch off, search all the jurisdictions shown. Canon needs instruction
+ * passages before a judge can ask for a statute, so a law-only question must wait.
+ */
 function scopeOf(included: Law[], off: Jurisdiction[]) {
   const shown = LAWS.filter((law) => law.publisher || included.includes(law));
   const switches = shown.map(({ id, name, publisher }) => ({
