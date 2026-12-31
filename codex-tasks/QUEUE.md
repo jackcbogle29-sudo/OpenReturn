@@ -1,8 +1,10 @@
 # Queue for Codex
 
-**First: the five review notes and the three descriptions.** Jobs 42 to 49 are handed in and reviewed. Three passed. Five need one short round each: #51, #49, #50, #47 and #46. They come before anything new: take no job while one of the eight rows at the top of the review notes is not answered yet.
+**First: the review note on #48,** education credit. It is one small round, and the only note that is open. Take it before any new job. Work that is already in hand goes on.
 
 **Then: the next Texas steps, jobs 60, 61, 62 and 63a, in that order.** They replace jobs 33 to 35 and the closed pull request #1219, and build on `codex-job-49`. With 60 to 62 a full-year Texan gets a federal return from start to end. The numbers jump to 60 so that no job shares a number with a pull request. Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
+
+**Done:** #46, #47, #49, #50, #51, #52 and #53 are reviewed and fit. Leave them and their branches as they are. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
 
 **New since December 30: the maintainer's `CONTRIBUTING.md`.** It sets the form of a description and a self-review before each pull request. "The pull request", at the end of this file, says how that works here. It holds for every pull request that is open in this queue.
 
@@ -27,14 +29,15 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-51-round-1.md](reviews/pr-51-round-1.md) | #51, care costs (job 47) | `engine/AGENTS.md`, the description | `Review answered: pr-51 round 1` |
-| [reviews/pr-49-round-1.md](reviews/pr-49-round-1.md) | #49, California tax on other states' bond interest (job 45) | the two tests it names | `Review answered: pr-49 round 1` |
-| [reviews/pr-50-round-1.md](reviews/pr-50-round-1.md) | #50, an old business loss (job 46) | `engine/src/deductions/`, its tests | `Review answered: pr-50 round 1` |
-| [reviews/pr-47-round-1.md](reviews/pr-47-round-1.md) | #47, which state laws are in the Reference Library (job 43) | the files of job 43 | `Review answered: pr-47 round 1` |
-| [reviews/pr-46-round-1.md](reviews/pr-46-round-1.md) | #46, the Texas law library (job 42) | the files of job 42, `canon/AGENTS.md` | `Review answered: pr-46 round 1` |
-| [reviews/ready-to-send.md](reviews/ready-to-send.md) | #48, education credit (job 44) | the description only | `Ready to send: pr-48` |
-| [reviews/ready-to-send.md](reviews/ready-to-send.md) | #52, the import test (job 48) | the description only | `Ready to send: pr-52` |
-| [reviews/ready-to-send.md](reviews/ready-to-send.md) | #53, state profiles (job 49) | the description only | `Ready to send: pr-53` |
+| [reviews/pr-48-round-1.md](reviews/pr-48-round-1.md) | #48, education credit (job 44) | the files of job 44 | `Review answered: pr-48 round 1` |
+| Closed: [reviews/pr-51-round-1.md](reviews/pr-51-round-1.md) | #51, care costs (job 47) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-49-round-1.md](reviews/pr-49-round-1.md) | #49, California tax on other states' bond interest (job 45) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-50-round-1.md](reviews/pr-50-round-1.md) | #50, an old business loss (job 46) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-47-round-1.md](reviews/pr-47-round-1.md) | #47, which state laws are in the Reference Library (job 43) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-46-round-1.md](reviews/pr-46-round-1.md) | #46, the Texas law library (job 42) | | Closed. Reviewed again and fit |
+| On hold: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #48, education credit (job 44) | | On hold. The note on #48 above covers it. Don't take it |
+| Closed: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #52, the import test (job 48) | | Closed. The description is ready |
+| Closed: [reviews/ready-to-send.md](reviews/ready-to-send.md) | #53, state profiles (job 49) | | Closed. The description is ready |
 | Closed: [reviews/pr-44-round-2.md](reviews/pr-44-round-2.md) | #44, the filled Form 709 (job 40), with one line from #43 | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-43-round-1.md](reviews/pr-43-round-1.md) | #43, must a person file a gift tax return? (job 39) | | Closed. Its five points are fixed |
 | Closed: [reviews/pr-44-round-1.md](reviews/pr-44-round-1.md) | #44, the filled Form 709 (job 40) | | Closed. Round 2 follows |
@@ -67,20 +70,20 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | the review notes above | `Queue job: 60` |
+| 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | `Queue job: 60` |
 | 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | `Queue job: 61` |
-| 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | the review notes above | `Queue job: 62` |
+| 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | `Queue job: 62` |
 | 63a Shared income, part 1: three lines that ignore a split | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 60, 61 and 62 | `Queue job: 63a` |
 | Not open yet: 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63a, and a new note here | `Queue job: 63b` |
 | Not open yet: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63b reviewed, and a new note here | `Queue job: 63c` |
 | Not open yet: 63d Shared income, part 4: Cade and a Texan who files separately | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63c and 61 reviewed, and a new note here | `Queue job: 63d` |
 | Not open yet: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 61 reviewed, a run with a real model, and a new note here | `Queue job: 61b` |
-| Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is handed in, and its review note is open above |
-| Closed: 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | Closed. Pull request #47 is handed in, and its review note is open above |
-| Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is reviewed and fit |
-| Closed: 45 California tax on other states' bond interest, fixes from the review of #1221 | [jobs/45-california-interest-fixes.md](jobs/45-california-interest-fixes.md) | nothing | Closed. Pull request #49 is handed in, and its review note is open above |
-| Closed: 46 An old business loss, fixes from the review of #1222 | [jobs/46-old-business-loss-fixes.md](jobs/46-old-business-loss-fixes.md) | nothing | Closed. Pull request #50 is handed in, and its review note is open above |
-| Closed: 47 Care costs, the fix from the review of #1223 | [jobs/47-care-costs-fix.md](jobs/47-care-costs-fix.md) | nothing | Closed. Pull request #51 is handed in, and its review note is open above |
+| Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is reviewed and fit |
+| Closed: 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | Closed. Pull request #47 is reviewed and fit |
+| Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is handed in, and its review note is open above |
+| Closed: 45 California tax on other states' bond interest, fixes from the review of #1221 | [jobs/45-california-interest-fixes.md](jobs/45-california-interest-fixes.md) | nothing | Closed. Pull request #49 is reviewed and fit |
+| Closed: 46 An old business loss, fixes from the review of #1222 | [jobs/46-old-business-loss-fixes.md](jobs/46-old-business-loss-fixes.md) | nothing | Closed. Pull request #50 is reviewed and fit |
+| Closed: 47 Care costs, the fix from the review of #1223 | [jobs/47-care-costs-fix.md](jobs/47-care-costs-fix.md) | nothing | Closed. Pull request #51 is reviewed and fit |
 | Closed: 48 Split by state, step 1: a test stops new imports of one state's code | [jobs/48-state-import-test.md](jobs/48-state-import-test.md) | nothing | Closed. Pull request #52 is reviewed and fit |
 | Closed: 49 Split by state, step 2: each state hands in its forms through one profile | [jobs/49-state-profiles.md](jobs/49-state-profiles.md) | 48 | Closed. Pull request #53 is reviewed and fit |
 | Closed: 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | Closed. Pull request #45 is reviewed |
