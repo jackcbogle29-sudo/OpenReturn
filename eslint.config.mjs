@@ -7,13 +7,6 @@ import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 import reactHooks from "eslint-plugin-react-hooks";
 
-/* The desktop screens that have a view model. A screen that gets one joins the list. */
-const DESKTOP_VIEWS_WITH_A_VIEW_MODEL = [
-  "desktop/src/ui/{ChatWorkspace,FormsView,DeductionReplies,DeductionsStrip,UploadCards}.tsx",
-  "desktop/src/ui/{DocumentsView,AskView,AskAnswer,AnalyzeView}.tsx",
-  "desktop/src/ui/{chat,forms,documents,ask,analyze}/**/*.{ts,tsx}",
-];
-
 export default [
   {
     ignores: [
@@ -21,6 +14,7 @@ export default [
       "**/.data/**",
       ".scratch/**",
       ".claude/**",
+      ".agents/workflows/**",
       "**/dist/**",
       "desktop/src-tauri/target/**",
       "desktop/src-tauri/gen/**",
@@ -85,7 +79,7 @@ export default [
    * the types of the state it shows.
    */
   {
-    files: DESKTOP_VIEWS_WITH_A_VIEW_MODEL,
+    files: ["desktop/src/ui/**/*.{ts,tsx}"],
     plugins: { "@typescript-eslint": tsPlugin },
     rules: {
       "@typescript-eslint/no-restricted-imports": [
@@ -93,7 +87,11 @@ export default [
         {
           patterns: [
             {
-              group: ["**/core/**", "**/engine/**", "**/kernel/**", "**/cade/src/**"],
+              group: [
+                "**/{core,engine,kernel,canonHost,cadeHost}/**",
+                "**/cade/src/**",
+                "**/evals/runs",
+              ],
               allowTypeImports: true,
               message: "A view reads its state and sends actions: put this in its view model.",
             },
@@ -196,7 +194,6 @@ export default [
       "canon/tests/**",
       "cade/tests/**",
       "desktop/tests/**",
-      "desktop/e2e/**",
       "**/*.test.ts",
     ],
     rules: {
