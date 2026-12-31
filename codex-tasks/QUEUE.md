@@ -1,14 +1,12 @@
 # Queue for Codex
 
-**Open now: jobs 42 to 49.** Take them from the top, at most three at once. They are eight separate pieces, each with its own branch and its own pull request.
+**Open now: five review notes, then three descriptions.** All eight jobs from 42 to 49 are handed in and reviewed. No return came out with a wrong tax amount. Three passed. Five need one short round each: #51, #49, #50, #47 and #46, in that order. Finish these five before anything new. More jobs come here after them.
 
-- **42 and 43** bring the Texas law library: the law text itself, and the choice of states in the app. They can be built side by side.
-- **44 to 47** answer the maintainer's reviews of four pull requests that are closed for now. They are small, and the new fixes touch no file in common. They go on branches that are there already: read "Jobs on a branch that exists" below.
-- **48 and 49** are the first two steps of the split by state. 49 waits for 48.
+**New since December 30: the maintainer's `CONTRIBUTING.md`.** It sets the form of a description and a self-review before each pull request. "The pull request", at the end of this file, says how that works here. It holds for every pull request that is open in this queue.
 
-**Model and effort.** These jobs are written for Astra 6.3 at Extra High. The job files give the goal, the proof and the traps, and leave the detailed solution to you. Write the model and the effort that the work really ran on in each pull request's description, one line: `Built with: <model>, <effort>`. If you can't see the effort, say so there.
+**Model and effort.** The work is written for Astra 6.3 at Extra High. The files give the goal, the proof and the traps, and leave the detailed solution to you.
 
-**On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The maintainer has now approved the plan for the split by state. These three come back after its first pass, jobs 48 and 49, is reviewed. Don't take them up until a new note here says so. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
+**On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The first pass of the split by state, jobs 48 and 49, is reviewed now. Their designs are being checked against it, and they come back here as new jobs. Don't take them up until then. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -29,6 +27,14 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
+| [reviews/pr-51-round-1.md](reviews/pr-51-round-1.md) | #51, care costs (job 47) | `engine/AGENTS.md`, the description | `Review answered: pr-51 round 1` |
+| [reviews/pr-49-round-1.md](reviews/pr-49-round-1.md) | #49, California tax on other states' bond interest (job 45) | the two tests it names | `Review answered: pr-49 round 1` |
+| [reviews/pr-50-round-1.md](reviews/pr-50-round-1.md) | #50, an old business loss (job 46) | `engine/src/deductions/`, its tests | `Review answered: pr-50 round 1` |
+| [reviews/pr-47-round-1.md](reviews/pr-47-round-1.md) | #47, which state laws are in the Reference Library (job 43) | the files of job 43 | `Review answered: pr-47 round 1` |
+| [reviews/pr-46-round-1.md](reviews/pr-46-round-1.md) | #46, the Texas law library (job 42) | the files of job 42, `canon/AGENTS.md` | `Review answered: pr-46 round 1` |
+| [reviews/ready-to-send.md](reviews/ready-to-send.md) | #48, education credit (job 44) | the description only | `Ready to send: pr-48` |
+| [reviews/ready-to-send.md](reviews/ready-to-send.md) | #52, the import test (job 48) | the description only | `Ready to send: pr-52` |
+| [reviews/ready-to-send.md](reviews/ready-to-send.md) | #53, state profiles (job 49) | the description only | `Ready to send: pr-53` |
 | Closed: [reviews/pr-44-round-2.md](reviews/pr-44-round-2.md) | #44, the filled Form 709 (job 40), with one line from #43 | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-43-round-1.md](reviews/pr-43-round-1.md) | #43, must a person file a gift tax return? (job 39) | | Closed. Its five points are fixed |
 | Closed: [reviews/pr-44-round-1.md](reviews/pr-44-round-1.md) | #44, the filled Form 709 (job 40) | | Closed. Round 2 follows |
@@ -61,14 +67,14 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | `Queue job: 42` |
-| 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | `Queue job: 43` |
-| 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | `Queue job: 44` |
-| 45 California tax on other states' bond interest, fixes from the review of #1221 | [jobs/45-california-interest-fixes.md](jobs/45-california-interest-fixes.md) | nothing | `Queue job: 45` |
-| 46 An old business loss, fixes from the review of #1222 | [jobs/46-old-business-loss-fixes.md](jobs/46-old-business-loss-fixes.md) | nothing | `Queue job: 46` |
-| 47 Care costs, the fix from the review of #1223 | [jobs/47-care-costs-fix.md](jobs/47-care-costs-fix.md) | nothing | `Queue job: 47` |
-| 48 Split by state, step 1: a test stops new imports of one state's code | [jobs/48-state-import-test.md](jobs/48-state-import-test.md) | nothing | `Queue job: 48` |
-| 49 Split by state, step 2: each state hands in its forms through one profile | [jobs/49-state-profiles.md](jobs/49-state-profiles.md) | 48 | `Queue job: 49` |
+| Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is handed in, and its review note is open above |
+| Closed: 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | Closed. Pull request #47 is handed in, and its review note is open above |
+| Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is reviewed and fit |
+| Closed: 45 California tax on other states' bond interest, fixes from the review of #1221 | [jobs/45-california-interest-fixes.md](jobs/45-california-interest-fixes.md) | nothing | Closed. Pull request #49 is handed in, and its review note is open above |
+| Closed: 46 An old business loss, fixes from the review of #1222 | [jobs/46-old-business-loss-fixes.md](jobs/46-old-business-loss-fixes.md) | nothing | Closed. Pull request #50 is handed in, and its review note is open above |
+| Closed: 47 Care costs, the fix from the review of #1223 | [jobs/47-care-costs-fix.md](jobs/47-care-costs-fix.md) | nothing | Closed. Pull request #51 is handed in, and its review note is open above |
+| Closed: 48 Split by state, step 1: a test stops new imports of one state's code | [jobs/48-state-import-test.md](jobs/48-state-import-test.md) | nothing | Closed. Pull request #52 is reviewed and fit |
+| Closed: 49 Split by state, step 2: each state hands in its forms through one profile | [jobs/49-state-profiles.md](jobs/49-state-profiles.md) | 48 | Closed. Pull request #53 is reviewed and fit |
 | Closed: 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | Closed. Pull request #45 is reviewed |
 | Closed: 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | Closed. Pull request #43 is reviewed and fit |
 | Closed: 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | Closed. Pull request #44 is reviewed and fit |
@@ -111,7 +117,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 41, 33 to 35 are on hold and the rest are closed. 42 to 49 are open, 49 once 48 is handed in.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 49, 33 to 35 are on hold and the rest are closed. No job is open now, only the notes above.
 
 ## When something is open or done
 
@@ -119,34 +125,35 @@ The state lives in the pull requests on this fork. Nobody ticks anything here.
 
 - **A review note is done** when the description of its pull request has the note's marker line and the pull request is not a draft.
 - **A job is done** when a pull request on this fork that is not a draft has the job's marker line in its description. A closed or merged one counts too.
-- **Waiting for a person:** if a choice is not yours to make, write the question and the options at the top of the description, add the line `Waiting for an answer: yes` beside the marker line, and go on to the next job. It counts as done until a review note answers it.
+- **Waiting for a person:** if a choice is not yours to make, write the question and the options first under `## Fork only`, add the line `Waiting for an answer: yes` beside the marker line, and go on to the next job. It counts as done until a review note answers it.
 - If the work of a note turns out to be done already, check it against the note, add the marker line, and go on.
 
 ## Taking work
 
 Several agents may work from this queue at the same time. The first push wins.
 
-- **A new job** is taken by its branch, `codex-job-<number>`. Before you write code, commit something on it, push it, and open its pull request as a draft with the marker line.
+- **A new job** is taken by its branch, `codex-job-<number>`. First take it with a take branch (below). Then push `codex-job-<number>` with your first real commit, and open its pull request as a draft with the marker line.
+- **The take branch** holds the place, so that no "Take" commit ends up in a pull request that goes to the maintainer. Its name is `codex-take-job-<number>` or `codex-take-pr-<number>-round-<round>`. Put one empty commit on it, on top of the branch you will work from, and push it without force before you write code. If the push is refused, or the branch is there already, someone else has the work. Never merge a take branch.
 - **K1 and READER** are both handed in, so nobody takes them now, whatever the last commit is. What follows is how they were taken. They go on from a branch and a pull request that are there already. They began in other chats. Fetch again right before you take one, and look at the last commit on its branch:
   - "Free for the queue": it is free at once, however new that commit is.
   - Still a commit that the job's file names: nobody has pushed since, and the three-hour rule below makes it free.
   - Anything else: someone is on it. Leave it and take the next job. It is free again only by a "Free for the queue" commit, or after three hours with no push.
 
   An empty commit on that branch takes it, "Take queue job K1" or "Take queue job READER", pushed without force. If the push is refused, or a commit that isn't yours lands after it, the other chat is still working: stop, and leave the job to it.
-- **A review note** is taken by an empty commit on the pull request's own branch, "Take review pr-<number> round <round>", pushed before you write code.
+- **A review note** is taken by its take branch. The work goes on the pull request's own branch. The three "Ready to send" rows need no take branch: add `In work: yes` under "Fork only" and take that line out at the end.
 - **If the push is refused, or the branch is already there, someone else has it.** Never force it. Fetch again and take the next one.
-- **It stays yours while you push.** Push at least once an hour. Work that is not done and has had no push for three hours is free again: take it over with a commit that says so, and go on from what is there. Never start it over.
+- **It stays yours while you push.** Push at least once an hour, to the work branch or, if there is nothing whole to commit yet, an empty commit to the take branch. Work that is not done and has had no push for three hours is free again: take it over with a commit that says so, and go on from what is there. Never start it over.
 - **Each agent has its own worktree and its own install.** A linked `node_modules` runs the tests on another agent's code.
 - **Stay in the files that the job owns.** Its file lists them. If you need a file that another open job owns, make the smallest change there and name it in the pull request.
 - Generated files (`docs/coverage.md`, `docs/form-graph.md`, `desktop/src/data/form-graph.json`, `docs/rule-decisions.md` and the like) may differ between jobs. Make them again on your own branch and expect to make them again later.
 
-## Jobs on a branch that exists (44 to 47)
+## Jobs on a branch that exists
 
-The branch is the one of the closed pull request, and the job's file names it. For these four jobs it is yours to push to.
+Some jobs go on with the branch of a pull request that the maintainer closed for now. The job's file names the branch, and for that job it is yours to push to. A review note on such a pull request works the same way.
 
 1. Fetch, and merge the maintainer's current `main` into the branch as an ordinary merge, a commit of its own. Never rebase, never force.
 2. Push the `main` you merged as `codex-base-<job number>`.
-3. Push the merge and open a **draft** pull request on this fork, from that branch to `codex-base-<job number>`, with the marker line. **That push takes the job**, in place of a `codex-job-<number>` branch. If it is refused, someone else has it.
+3. Push the merge and open a **draft** pull request on this fork, from that branch to `codex-base-<job number>`, with the marker line. The take branch comes first, as for every job.
 4. The description covers the whole change, since the maintainer will read it again from the start: what the pull request does, then what the review asked and what you did about each point.
 
 Pushing there changes nothing in the maintainer's repository. Don't reopen, comment on or open anything there.
@@ -169,6 +176,21 @@ Pushing there changes nothing in the maintainer's repository. Don't reopen, comm
 
 ## The pull request
 
-Written for a maintainer who has five minutes: **Before** and **After** in plain words with one worked example, what changed, what you ran with counts, **what did not run**, what you left out, and the marker line. End with a verdict: right, right after changes, or not finished and why.
+**The description has two parts.** Above the heading `## Fork only` stands exactly the text that the maintainer will read, and nothing else. Below it stands what is only for this queue. When the pull request goes to him, everything from that heading on is cut.
+
+**Above: the maintainer's form.** `CONTRIBUTING.md` on his `main` is the source. Read it and follow it.
+
+- **At most 250 words.** Lists of PDF links don't count. If it doesn't fit, say less. Don't squeeze sentences into fragments: he reads it on a phone.
+- **A change in `engine/` or `sources/`** takes his exact form: one or two sentences on what was wrong and what changed, Issue, Risk (`routine` or `high`, with the harm), Authority (Statute, Regulation, Instructions, Decision), a Before / After table, Verified (Ran, Not run, Self-review), and the PDFs if any changed.
+- **Anything else** takes the same short shape: headline, Risk, what changed, an example before and after, Verified and Not run, Self-review.
+- **Before means the maintainer's `main`,** never an earlier round of the same branch.
+- **Issue:** the number of a real issue. Work on Texas and on the split by state belongs to #1227. If there is none, write "None", and name the closed pull request that this one brings back.
+- **Authority:** quote only what you read in the library or at the official source, with its id. "None" is a right answer.
+
+**The self-review comes before the marker line.** Run his skills from `.agents/plugins/openreturn/skills/` on your whole diff against the base, with the finder and the skeptic as separate passes: `review-pr` for every pull request, and `review-tax-correctness` with `verify-form` too when `engine/` or `sources/` changes. Fix what stands, and run them again, at most three passes. The receipt is one line: the skills, the model that ran them, the number of passes, and what was fixed. Write only what ran. If a skill could not run, or the law library was missing, say so there. A review by Claude on this fork is not part of that line.
+
+**Below `## Fork only`:** the marker line, `Built with: <model>, <effort>`, what you left out or were unsure of, longer counts, links to pictures, and your verdict: right, right after changes, or not finished and why.
+
+**Commits.** Each commit says what the code does now. No commit that only reports progress ("Verify 439 so far"), and no empty one: those go on the take branch. Commits that are pushed already stay as they are. Never force. Pictures and results stay out of the pull request's files.
 
 Run: the new tests, every sample return (`npm test`), the unit and integration tests your change can reach, `npm run test:inputs` and `npm run test:pdf` for the samples it touches, `typecheck`, `lint`, `format:check`, and `npm run decisions -- --check`. Setup is as in [check-tax-fixes.md](https://github.com/jackcbogle29-sudo/openreturn/blob/codex-check-tax-fixes/codex-tasks/check-tax-fixes.md#setup).
