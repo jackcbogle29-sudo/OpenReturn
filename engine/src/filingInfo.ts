@@ -13,11 +13,11 @@ import { resolveQbiInfo } from "./federal/qbi/resolveInfo.js";
 import type { DeclaredFormSpec, FormSpec } from "./formSpec.js";
 import { FORMS } from "./registry.js";
 import { makeResolverInputs, type ResolverInputs } from "./resolverInputs.js";
-import type { CA_SPECS } from "./state/ca/index.js";
+import type { StateSpec } from "./state/index.js";
 
 export type { BaseFilingInfo, MustFileResolution } from "./baseFilingInfo.js";
 
-type SpecOfRegistry = (typeof FEDERAL_SPECS)[number] | (typeof CA_SPECS)[number];
+type SpecOfRegistry = (typeof FEDERAL_SPECS)[number] | StateSpec;
 type InfoOf<Spec> = Spec extends DeclaredFormSpec<infer TInfo> ? TInfo : never;
 /* (A | B | C) → A & B & C. */
 type AllOf<Union> = (Union extends unknown ? (part: Union) => void : never) extends (

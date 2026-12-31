@@ -15,12 +15,12 @@ const ENGINE_ROOT = resolve(__dirname, "../../src");
 const ALLOWED_PACKAGES = new Set(["zod", "@cantoo/pdf-lib"]);
 
 /*
- * Exact pairs. Drop the type import with state profiles and the last two
+ * Exact pairs. FilingInfo can import only types here. Drop the last two
  * when the deductions comparison moves to each state.
  */
 const EXCEPTIONS = [
   ["registry.ts", "state/index.ts"],
-  ["filingInfo.ts", "state/ca/index.ts"],
+  ["filingInfo.ts", "state/index.ts"],
   ["deductions/evaluate.ts", "state/ca/schedule-ca/standardDeduction.ts"],
   ["deductions/evaluate.ts", "state/ca/schedule-ca-540nr/fromScheduleCa.ts"],
 ] as const;
@@ -195,6 +195,7 @@ describe("engine boundary", () => {
 
 const federal = "federal/1040/deductions.ts";
 const california = "../../state/ca/540/taxableIncome.js";
+const filingInfo = 'import type { StateSpec } from "./state/index.js"; import "./registry.js";';
 const deductions = `
   import "../state/ca/schedule-ca/standardDeduction.js";
   import "../state/ca/schedule-ca-540nr/fromScheduleCa.js";
@@ -205,8 +206,7 @@ function planted(files: Record<string, string>): string[] {
   const sources = new Map(
     Object.entries({
       "registry.ts": 'import "./state/index.js";',
-      "filingInfo.ts":
-        'import type { CA_SPECS } from "./state/ca/index.js"; import "./registry.js";',
+      "filingInfo.ts": filingInfo,
       "deductions/evaluate.ts": deductions,
       "state/index.ts": 'import "./ca/index.js";',
       ...files,
@@ -267,10 +267,18 @@ describe("state import examples", () => {
     ).toEqual([expect.stringContaining("deductions/evaluate.ts:4 → state/ca/540/spec.ts")]);
   });
 
-  it("allows only a type dependency on California in filingInfo", () => {
-    expect(planted({ "filingInfo.ts": 'import "./state/ca/index.js";' })).toEqual([
-      expect.stringContaining("filingInfo.ts:1 → state/ca/index.ts"),
+  it("allows only a type dependency on the joined state registry in filingInfo", () => {
+    expect(planted({ "filingInfo.ts": 'import "./state/index.js";' })).toEqual([
+      expect.stringContaining("filingInfo.ts:1 → state/index.ts"),
     ]);
+  });
+
+  it("refuses even a type import from an individual state in filingInfo", () => {
+    expect(
+      planted({
+        "filingInfo.ts": filingInfo + '\nimport type { CA_SPECS } from "./state/ca/index.js";',
+      }),
+    ).toEqual([expect.stringContaining("filingInfo.ts:2 → state/ca/index.ts")]);
   });
 
   it.each([
