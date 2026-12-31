@@ -4,7 +4,6 @@
  */
 
 import { fixtureFileSchema } from "../../catalog.js";
-import type { FormSpec } from "../../formSpec.js";
 
 import form3461CatalogJson from "./3461/catalog.json";
 import { form3461Spec } from "./3461/spec.js";
@@ -262,4 +261,4 @@ export const CA_SPECS = [
   scheduleRdpSpec,
 ] as const;
 
-export const CA_FORMS: FormSpec[] = [...CA_SPECS];
+export const CA_PROFILE = { specs: CA_SPECS, catalogs: CA_CATALOGS };

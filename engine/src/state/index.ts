@@ -1,12 +1,20 @@
 /*
- * To add a state: create ./<st>/ with an index.ts that exports <ST>_FORMS
- * and <ST>_CATALOGS, then add one import and one spread here.
- * A state may import from ../ (core) and read federal results cross-form,
- * but never from another state. The boundary test enforces both rules.
+ * Add a state with one import and one entry in PROFILES. Keep the tuple
+ * inferred so each form retains its resolver's return type.
+ * Use import type for StateSpec to avoid a cycle through the forms loaded here.
+ *
+ * A state may import from core and read federal results, but never import
+ * another state. Only this file joins the state registries. The boundary
+ * test enforces both rules.
  */
 
 import type { FormSpec } from "../formSpec.js";
-import { CA_CATALOGS, CA_FORMS } from "./ca/index.js";
+import { CA_PROFILE } from "./ca/index.js";
+import { TX_PROFILE } from "./tx/index.js";
 
-export const STATE_FORMS: FormSpec[] = [...CA_FORMS];
-export const STATE_CATALOGS = [...CA_CATALOGS];
+const PROFILES = [CA_PROFILE, TX_PROFILE] as const;
+
+export type StateSpec = (typeof PROFILES)[number]["specs"][number];
+
+export const STATE_FORMS: FormSpec[] = PROFILES.flatMap((profile) => profile.specs);
+export const STATE_CATALOGS = PROFILES.flatMap((profile) => profile.catalogs);

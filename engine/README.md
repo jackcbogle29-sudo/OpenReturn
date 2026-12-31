@@ -94,8 +94,9 @@ src/
 │                     share, federal/rentals/ the passive-activity tests Schedule E and Form 8582 share,
 │                     and federal/passThrough/ the K-1 items, box tables, loss limits and routes (its README)
 └── state/
-    ├── index.ts      one import + one spread per supported state
-    └── ca/           CA registry + one folder per CA form (+ ca/data/ tables)
+    ├── index.ts      combines the specs and catalogs from each state profile
+    ├── ca/           California profile, form folders and data tables
+    └── tx/           empty profile (no individual income tax forms)
 ```
 
 Each form's folder is its `relativeDir` (`federal/1040`, `state/ca/540`).
@@ -177,15 +178,14 @@ work together:
 
 ## Adding a state
 
-1. Create `state/<st>/` containing the state's forms (steps 2 to 4 above per
-   form), its `index.ts` exporting `<ST>_SPECS` (a tuple, `as const`),
-   `<ST>_FORMS` + `<ST>_CATALOGS`, and its
-   data tables under `state/<st>/data/`.
-2. Add one import + two spreads in `state/index.ts`, and the state's
-   `<ST>_SPECS` to the `FilingInfo` type in `filingInfo.ts`.
+1. Create `state/<st>/` with the state's forms (steps 2 to 4 above per form)
+   and any data tables. In its `index.ts`, export a profile with `specs` (a
+   tuple, `as const`) and `catalogs`. The tuple preserves each resolver's
+   return type for `FilingInfo`.
+2. In `state/index.ts`, import the profile and add it to `PROFILES`.
 
-That's the whole diff outside your state's folder. States may read core and
-federal results (CA 540 reads federal AGI cross-form) but never each other.
+States may read core and federal results (CA 540 reads federal AGI
+cross-form) but never each other.
 
 ## Conventions
 
