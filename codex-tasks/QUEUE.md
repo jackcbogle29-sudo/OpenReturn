@@ -1,13 +1,14 @@
 # Queue for Codex
 
-**Open now: job 41. Take it next.** It was withdrawn for a few minutes on December 29 and is open again. It is research only: how projects like this one set their goal and their rules for contributors. It writes one document and changes no code, so skip the test runs that the last section asks for. It needs a computer that can read public web pages, and no app window.
+**Open now: jobs 42 to 49.** Take them from the top, at most three at once. They are eight separate pieces, each with its own branch and its own pull request.
 
-- **Form 709:** #43 and #44 are reviewed and fit. Leave them and their branches as they are. Parts 3 to 7 of that brief are not open, so don't start them.
+- **42 and 43** bring the Texas law library: the law text itself, and the choice of states in the app. They can be built side by side.
+- **44 to 47** answer the maintainer's reviews of four pull requests that are closed for now. They are small, and the new fixes touch no file in common. They go on branches that are there already: read "Jobs on a branch that exists" below.
+- **48 and 49** are the first two steps of the split by state. 49 waits for 48.
 
-**On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The maintainer wants the code split by state before anything for Texas is built. If you are working on one of them, push what you have, write "On hold" at the top of its description, and stop there, finished or not. Don't take them up until a new note here says so. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
+**Model and effort.** These jobs are written for Astra 6.3 at Extra High. The job files give the goal, the proof and the traps, and leave the detailed solution to you. Write the model and the effort that the work really ran on in each pull request's description, one line: `Built with: <model>, <effort>`. If you can't see the effort, say so there.
 
-- **The question in #38, whether it may change `engine/src/resolverInputs.ts`:** no. Its review note is withdrawn as work to finish.
-- **Everything else** is done and reviewed.
+**On hold: jobs 33, 34 and 35, pull requests #38, #39 and #37.** The maintainer has now approved the plan for the split by state. These three come back after its first pass, jobs 48 and 49, is reviewed. Don't take them up until a new note here says so. Nothing is deleted, and the branches stay as they are. A row on hold takes none of the three places.
 
 If the desktop of the Windows computer has disconnected, don't start the app. Push what is there, say so in the draft, and go on at a later check, when it is back.
 
@@ -60,7 +61,15 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
-| 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | `Queue job: 41` |
+| 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | `Queue job: 42` |
+| 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | `Queue job: 43` |
+| 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | `Queue job: 44` |
+| 45 California tax on other states' bond interest, fixes from the review of #1221 | [jobs/45-california-interest-fixes.md](jobs/45-california-interest-fixes.md) | nothing | `Queue job: 45` |
+| 46 An old business loss, fixes from the review of #1222 | [jobs/46-old-business-loss-fixes.md](jobs/46-old-business-loss-fixes.md) | nothing | `Queue job: 46` |
+| 47 Care costs, the fix from the review of #1223 | [jobs/47-care-costs-fix.md](jobs/47-care-costs-fix.md) | nothing | `Queue job: 47` |
+| 48 Split by state, step 1: a test stops new imports of one state's code | [jobs/48-state-import-test.md](jobs/48-state-import-test.md) | nothing | `Queue job: 48` |
+| 49 Split by state, step 2: each state hands in its forms through one profile | [jobs/49-state-profiles.md](jobs/49-state-profiles.md) | 48 | `Queue job: 49` |
+| Closed: 41 How projects like this one set their goal and their rules for contributors (research only) | [jobs/41-contributor-rules.md](jobs/41-contributor-rules.md) | nothing | Closed. Pull request #45 is reviewed |
 | Closed: 39 Form 709, part 1: must a person file a gift tax return? | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | nothing | Closed. Pull request #43 is reviewed and fit |
 | Closed: 40 Form 709, part 2: the form in the engine | [jobs/39-40-form-709.md](jobs/39-40-form-709.md) | 39 | Closed. Pull request #44 is reviewed and fit |
 | Closed: 37 Try the document reader again in the built Windows app | [jobs/37-try-the-reader-again.md](jobs/37-try-the-reader-again.md) | nothing | Closed. Pull request #41 is reviewed: works in the app |
@@ -102,7 +111,7 @@ A row that says "On hold" is not to be taken, and holds none of the three places
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 41, only 41 is open. 33 to 35 are on hold, and the rest are closed.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Of jobs 17 to 41, 33 to 35 are on hold and the rest are closed. 42 to 49 are open, 49 once 48 is handed in.
 
 ## When something is open or done
 
@@ -131,13 +140,24 @@ Several agents may work from this queue at the same time. The first push wins.
 - **Stay in the files that the job owns.** Its file lists them. If you need a file that another open job owns, make the smallest change there and name it in the pull request.
 - Generated files (`docs/coverage.md`, `docs/form-graph.md`, `desktop/src/data/form-graph.json`, `docs/rule-decisions.md` and the like) may differ between jobs. Make them again on your own branch and expect to make them again later.
 
+## Jobs on a branch that exists (44 to 47)
+
+The branch is the one of the closed pull request, and the job's file names it. For these four jobs it is yours to push to.
+
+1. Fetch, and merge the maintainer's current `main` into the branch as an ordinary merge, a commit of its own. Never rebase, never force.
+2. Push the `main` you merged as `codex-base-<job number>`.
+3. Push the merge and open a **draft** pull request on this fork, from that branch to `codex-base-<job number>`, with the marker line. **That push takes the job**, in place of a `codex-job-<number>` branch. If it is refused, someone else has it.
+4. The description covers the whole change, since the maintainer will read it again from the start: what the pull request does, then what the review asked and what you did about each point.
+
+Pushing there changes nothing in the maintainer's repository. Don't reopen, comment on or open anything there.
+
 ## Rules for every job
 
 - **Only this fork.** Never open, comment on or push to anything in `captaincole/OpenReturn`. Fetching its `main` is fine.
 - **Never write to** `codex-queue`, `main`, or a branch that a job names as a source. A review note's own pull request branch is yours to push to.
-- **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes. A review note may name one more base branch: push that one too, and only under the name the note gives.
+- **New branches.** A new job starts from the maintainer's current `main`, unless its file says otherwise. If `main` has moved since the commit that a file names, take the newest and check the file's line numbers again. This fork's own `main` is old. Push the commit you started from as `codex-base-<job number>`, and use it as the base of the pull request, so the pull request shows only the job's changes. A review note may name one more base branch: push that one too, and only under the name the note gives.
 - **The document base.** Some jobs start from it. It is `docs-pr-base` with the maintainer's current `main` merged in. It holds the way that forms are matched and corrected (`recordDocument.ts`), which goes to the maintainer before these jobs do.
-- **Hands off.** Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) belong to jobs K1 and READER, and the reader's own branch, `codex-job-26`, is reviewed and stays as it is. No other job touches their branches or changes a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
+- **Hands off, for jobs up to 41.** The list is from December 25 and does not bind jobs 42 to 49. Each of those names its own files. Pull requests #4 (Schedule K-1) and #5 (reading documents in the desktop app) belong to jobs K1 and READER, and the reader's own branch, `codex-job-26`, is reviewed and stays as it is. No other job touches their branches or changes a file listed in [hands-off.txt](hands-off.txt). If a job can't be right without one, leave that part out and write in the pull request what has to change there. A job's file names its exceptions. Lists that every new form must join, such as the index files, are not in there: add your lines and nothing more.
 - **`AGENTS.md`** holds the house rules. Follow it and don't change it. A choice in a `DECISIONS.md` stays: if the official text says it is wrong, say so in the pull request.
 - **The rule comes first.** Work it out from the official form, instructions or law before you read the code's reasoning, and quote it. Work expected amounts out by hand before the engine runs. Never copy an engine amount into an expected value.
 - **A test that fails first,** for each fault, then the fix.
