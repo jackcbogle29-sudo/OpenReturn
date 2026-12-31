@@ -16,6 +16,7 @@ Read root [AGENTS.md](../AGENTS.md) first for repo-wide rules, safety invariants
 
 - Keep `cade/src/agents/cade.instructions.ts` minimal — only rules needed on every turn (plus unconditional return-wide questions).
 - Put document-specific rules (W-2, 1099-B, 1098, …) and topic rules (self-employment, dependents, credits) in `cade/src/skills/`, one file per skill, registered once manually in `cade/src/skills/index.ts`. Cade loads them via the `skill` tool.
+- Choose a state's skill by confirmed residency for the tax year. An address alone does not establish residency.
 - Tools in `cade/src/tools/` sit in four subfolders by role:
   - `core/` — always-loaded return & state tools
   - `ingest/` — document readers (loaded on demand via `load_tool`)

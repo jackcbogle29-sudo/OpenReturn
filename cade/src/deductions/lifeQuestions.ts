@@ -7,9 +7,16 @@
  * amount to ask has a question that opens it (the unit test checks).
  */
 
-import type { ItemId, ItemState } from "@openreturn/engine";
+import {
+  DEDUCTION_ITEMS,
+  type EvaluatedScenario,
+  type ItemId,
+  type ItemState,
+} from "@openreturn/engine";
 import {
   CA_MISC_DEDUCTION_KEYS,
+  CA_RESIDENCY,
+  CA_RESIDENCY_DECISION_KEY,
   INVESTMENT_INTEREST_KEYS,
   MORTGAGE_KEYS,
 } from "@openreturn/engine/facts";
@@ -100,6 +107,30 @@ export const LIFE_QUESTIONS: readonly LifeQuestion[] = [
   },
 ];
 
+/* Keep all questions until residency is known. A 540NR still uses Schedule CA. */
+export function lifeQuestionsFor(scenario: EvaluatedScenario): readonly LifeQuestion[] {
+  const residency = scenario.decisions.find((row) => row.decisionKey === CA_RESIDENCY_DECISION_KEY);
+  if (residency?.decision !== CA_RESIDENCY.nonresident) return LIFE_QUESTIONS;
+
+  const { mustFile } = scenario.filingInfo;
+  const filesCa = mustFile?.["form-540"]?.value || mustFile?.["form-540nr"]?.value;
+  return LIFE_QUESTIONS.filter(
+    ({ items }) =>
+      filesCa ||
+      items.length === 0 ||
+      DEDUCTION_ITEMS.some((item) => item.federal.deducts && items.includes(item.id)),
+  ).map((question) =>
+    question.id === "ca_vehicle"
+      ? {
+          ...question,
+          // Schedule A line 5c: only the part based on value alone.
+          ask: (year) =>
+            `In ${year}, did you pay a yearly tax on a car, boat or other personal property based only on its value?`,
+        }
+      : question,
+  );
+}
+
 /* Each answer is a fact: the taxpayer said it, and the source note holds their words. */
 export const lifeFactKey = (id: LifeQuestionId): string => `deductions.life.${id}`;
 
@@ -178,10 +209,12 @@ export function planLifeAnswers(
   year: number,
   answers: readonly LifeAnswer[],
   stated: StatedAmounts,
+  questions: readonly LifeQuestion[] = LIFE_QUESTIONS,
 ): AnswerPlan {
   const plan: AnswerPlan = { facts: [], conflicts: [] };
   for (const answer of answers) {
-    const question = LIFE_QUESTIONS.find((candidate) => candidate.id === answer.id)!;
+    const question = questions.find((candidate) => candidate.id === answer.id);
+    if (!question) continue; // Residency changed since the question was offered.
     const answerFact: PlannedFact = {
       category: "other",
       key: lifeFactKey(question.id),
