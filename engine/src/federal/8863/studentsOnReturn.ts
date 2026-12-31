@@ -49,14 +49,9 @@ function studentDigits(stated: unknown): string | undefined {
   return digits.length >= PRINTED_DIGITS && /[1-9]/.test(digits) ? digits : undefined;
 }
 
-/*
- * The one number on the return that is the student's: line 21 is the number "as
- * shown on page 1 of your tax return" (line-21::b01). A whole number must be the
- * same; a masked one needs its last four digits. A name does not decide: a
- * parent and a child can share one.
- */
-function numberOnReturn(numbers: ReadonlyArray<SSN>, stated: unknown): SSN | undefined {
-  const digits = studentDigits(stated);
+/* A school may print only the last four digits. A unique match can reopen a no. */
+function statementMatch(numbers: ReadonlyArray<SSN>, printed: string | undefined): SSN | undefined {
+  const digits = studentDigits(printed);
   if (digits === undefined) return undefined;
   const found = numbers.filter((number) => number.endsWith(digits));
   return found.length === 1 ? found[0] : undefined;
@@ -104,7 +99,7 @@ function leftOut(
   numbers: SSN[],
 ): boolean {
   if (answer !== false && !isStudentLeftOut(answer)) return false;
-  const match = numberOnReturn(numbers, printed);
+  const match = statementMatch(numbers, printed);
   return (
     match === undefined || (answer !== false && confirmed(answer.leftOut?.[key], printed, match))
   );
@@ -133,7 +128,9 @@ export function studentsOnReturn(
   const candidates: StudentOnReturn[] = [];
   const unplaced = new Set<string>();
   for (const fact of facts) {
-    const ssn = numberOnReturn(numbers, fact.value.studentSsn);
+    // Line 21 needs the full number on page 1. A matching suffix can belong to someone else.
+    const digits = studentDigits(fact.value.studentSsn);
+    const ssn = numbers.find((number) => number === digits);
     if (ssn === undefined || conflictsWithStatement(inputs, fact, ssn)) {
       unplaced.add(fact.key);
     } else {

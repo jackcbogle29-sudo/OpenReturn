@@ -110,7 +110,10 @@ function evaluate(
       firstStudent: value("form-8862.2.line.18a_student_1_name"),
     },
     credits: [value("form-1040.line.29"), value("schedule-3.0.line.3")],
-    ssn: [1, 2, 3].map((part) => value(`form-8863.1.line.21_student_ssn_part${part}`)).join("-"),
+    ssn: [1, 2, 3]
+      .map((part) => value(`form-8863.1.line.21_student_ssn_part${part}`))
+      .filter((part) => part !== undefined)
+      .join("-"),
     pending: pending.pendingFacts,
     ready: readyToFile(pending),
   };
@@ -187,11 +190,55 @@ describe("the student's number, as shown on page 1 of the return (line 21)", () 
   const withNumber = (studentSsn: string | undefined, dependent = dara) =>
     evaluate({ [DARA]: dependent, [DARA_STUDENT]: { ...daraStudent, studentSsn } });
 
-  it("the last four digits of a masked number are enough, and line 21 prints page 1's number", () => {
-    const run = withNumber("XXX-XX-8873");
-    expect(run.credits).toEqual(DARA_ALONE);
-    expect(run.ssn).toBe("400-00-8873");
-    expect(run.ready).toBe(true);
+  const masked = { ...daraStudent, studentSsn: "XXX-XX-8873" };
+  const full = { ...daraStudent, studentSsn: "666-01-8873" };
+  const dependent = { ...dara, ssn: full.studentSsn };
+  const waitsForDara = {
+    pending: [DARA_STUDENT],
+    ready: false,
+    credits: WAITS,
+    students: [],
+    line20: undefined,
+    ssn: "",
+  };
+
+  it("asks for the full number even when the last four identify just one person", () => {
+    expect(withNumber(masked.studentSsn, dependent)).toMatchObject(waitsForDara);
+  });
+
+  it("does not identify a student by matching all-zero placeholders", () => {
+    const zeros = "0".repeat(9);
+    const run = evaluate({
+      [DARA]: { ...dara, ssn: zeros },
+      [DARA_STUDENT]: { ...daraStudent, studentSsn: zeros },
+      [COLLEGE_1098T_KEY]: { ...dara1098T, studentTin: undefined },
+    });
+    expect(run.pending).toContain(DARA_STUDENT);
+    expect(run.credits).toEqual(WAITS);
+  });
+
+  it("never moves Dara's credit to Mira when they share the last four and Dara leaves", () => {
+    const mira = makeDependentFactKey("mira");
+    const facts = {
+      [mira]: { ...valueIn<DependentFactValue>(lini, mira), ssn: "666-02-8873" },
+      [DARA]: dependent,
+      [DARA_STUDENT]: masked,
+    };
+    expect(evaluate(facts)).toMatchObject(waitsForDara);
+    expect(evaluate({ ...facts, [DARA]: undefined })).toMatchObject(waitsForDara);
+    expect(evaluate({ ...facts, [DARA]: undefined, [DARA_STUDENT]: full })).toMatchObject(
+      waitsForDara,
+    );
+
+    const run = evaluate({ ...facts, [DARA_STUDENT]: full });
+    expect(run).toMatchObject({
+      pending: [],
+      ready: true,
+      credits: DARA_ALONE,
+      line20: full.studentName,
+      ssn: full.studentSsn,
+    });
+    expect(dara1098T.studentTin).toBe(masked.studentSsn);
   });
 
   it("an ITIN counts as well as an SSN", () => {

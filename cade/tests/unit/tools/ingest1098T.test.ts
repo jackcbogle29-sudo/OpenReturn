@@ -98,6 +98,14 @@ it("keeps a printed TIN separate from the taxpayer's explicit confirmation", () 
   expect(instructions).toContain("Keep the Form 1098-T as printed");
 });
 
+it("records the full page 1 number in the student's answers even for a masked statement", () => {
+  const instructions = form1098TSkill.skill.instructions;
+  const answers = instructions.split("**The student's answers**")[1]?.split("\n")[0];
+  expect(answers).toContain("full SSN or other TIN from page 1");
+  expect(answers).toContain("for `studentSsn`");
+  expect(answers).toContain("Leave the Form 1098-T as printed");
+});
+
 // Pub. 970, chapter 2: the student may claim the credit if the parent does not claim the student.
 it("asks whether someone actually claims the filer", () => {
   const instructions = form1098TSkill.skill.instructions;
