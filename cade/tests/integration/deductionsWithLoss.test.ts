@@ -104,7 +104,8 @@ describe("an open 80% loss limit", flowTimeout, () => {
       [itemized, 55_000, 7_020],
     ] as const) {
       const fields = result.forms.get("form-1040")!.fields;
-      const line = (id: string) => fields.find((f) => f.fieldId === `form-1040.line.${id}`)?.result;
+      const line = (id: string) =>
+        fields.find((field) => field.fieldId === `form-1040.line.${id}`)?.result;
       expect(line("15")).toMatchObject({ ok: true, value: income });
       expect(line("24")).toMatchObject({ ok: true, value: tax });
     }
@@ -175,7 +176,7 @@ describe("an open 80% loss limit", flowTimeout, () => {
     const result = example({ wages: 100_000, year: 2022, extra: [cash(25_000), remic] });
     const line = result.forms
       .get("schedule-1")
-      ?.fields.find((f) => f.fieldId === "schedule-1.0.line.8a");
+      ?.fields.find((field) => field.fieldId === "schedule-1.0.line.8a");
     expect(line?.result).toMatchObject({
       unsupported: true,
       reason: expect.stringContaining("860E(a)(3)"),

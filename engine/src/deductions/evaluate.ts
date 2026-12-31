@@ -366,8 +366,10 @@ export function evaluateDeductions(input: DeductionsInput): DeductionsSummary {
   const run = itemizedRun(input.taxYear, input.facts, input.decisions);
   const pass = run();
   const stated = new Map(input.facts.map((fact) => [fact.key, fact.value]));
-  // While Pub. 936 Table 1 waits, the full interest is an upper bound.
-  // Apply it before reading AGI: the NOL limit itself needs the itemized total.
+  /*
+   * While Pub. 936 Table 1 waits, the full interest is an upper bound.
+   * Apply it before reading AGI because the NOL limit itself needs the itemized total.
+   */
   const { filingInfo: info } = pass;
   const forCpa =
     mortgageForCpa(info, stated) &&
