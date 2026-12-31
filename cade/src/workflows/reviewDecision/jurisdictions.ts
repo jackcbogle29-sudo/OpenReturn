@@ -32,6 +32,8 @@ export const DECISION_JURISDICTIONS: Readonly<Record<string, readonly Jurisdicti
   "decisions.filing_status_eligibility": ALL,
   // Residency is a California question: Forms 540, 3514 and 3800 (CA) read it.
   "decisions.scope.ca_residency": CA,
+  // Form 540NR asks a nonresident about California income.
+  "decisions.scope.has_ca_source_income": CA,
   "decisions.ca_residency": CA,
   /* Federal forms (Schedule A, 6251, 8379, the QBI forms) and California forms (Schedule P, Form 3800) read it. */
   "decisions.itemize_vs_standard": ALL,
