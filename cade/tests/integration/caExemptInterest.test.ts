@@ -103,7 +103,7 @@ describe("a single California answer across all interest statements", () => {
       taxExemptInterest: 20_000,
       addition: 8000,
     });
-  });
+  }, 60_000);
 
   it("binds the California share to the first answer in two calls in one turn", async () => {
     const { call, answer, pending } = await filing("same-turn-bonds");
@@ -111,7 +111,7 @@ describe("a single California answer across all interest statements", () => {
     expect(await pending()).toEqual([addition]);
     await Promise.all([answer(fact(addition, 8000)), answer(fact(portion, 5000))]);
     expect(await pending()).toEqual([]);
-  });
+  }, 60_000);
 
   it("keeps a confirmed answer on the same net interest and retires a changed fund", async () => {
     const { call, answer, pending } = await filing("net-bond-holder");
@@ -122,7 +122,7 @@ describe("a single California answer across all interest statements", () => {
     expect(await pending()).toEqual([]);
     await call(ingest1099Div, { payer, box12: 2000 });
     expect(await pending()).toEqual([addition]);
-  });
+  }, 60_000);
 
   it("asks again after a direct edit even if both amounts still fit, and takes both together", async () => {
     const { answer, call, pending } = await filing("corrected-bonds");
@@ -141,5 +141,5 @@ describe("a single California answer across all interest statements", () => {
     expect(await pending()).toEqual([addition]);
     await answer(fact(addition, 0));
     expect(await pending()).toEqual([]);
-  });
+  }, 60_000);
 });

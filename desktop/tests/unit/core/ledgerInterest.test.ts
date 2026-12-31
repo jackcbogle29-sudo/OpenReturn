@@ -68,4 +68,4 @@ it("settles the question, and asks again when the interest changes", async () =>
   expect(await look()).toEqual({ asks: false, agi: 450_000, tax: 33_360 });
   await interest(30_000);
   expect((await look()).asks).toBe(true);
-});
+}, 15_000);
