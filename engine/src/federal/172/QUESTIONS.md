@@ -138,7 +138,7 @@ sentence of each item says "Done", or why the rest waits.
     before 2022"; the carryback years are 2023 and 2024. Default: blank. No
     dollars. Done.
 15. **The 80% limit on Schedule 1 line 8a.** Done. For a loss from 2018
-    on, the engine settles the same return without any carryovers of federal
+    on, the engine runs the same return once without any carryovers of federal
     NOLs. It takes Form 1040 line 11b less lines 12e and 13b, before the QBI
     deduction, and subtracts the losses before 2018 before applying 80%
     (section 172(a)(2), `how-to-carry-an-nol-back-or-forward::b02`). The actual
@@ -146,6 +146,8 @@ sentence of each item says "Done", or why the rest waits.
     with only older losses needs no extra pass. Losses before 2005 have
     expired. Schedule 1 asks for each applicable loss year's Form 172 and,
     when the limit applies, a statement showing the limit and the carryover.
+    A positive REMIC excess inclusion stops line 8a because section 860E(a)(3)
+    requires figuring the limit without it (`usc-26-2025::sec::s860e::a-3`).
     The 2026 carryover is a separate computation under section 172(b)(2).
     For example, section 172(d)(3) excludes the senior deduction under
     section 151(d)(5)(C) from that computation. This return calculates

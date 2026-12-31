@@ -41,9 +41,9 @@ Decisions are in `DECISIONS.md`.
    (`irs-1040se-inst-2025::sec::part-iv::b01`). Not now: the fact is the Schedule Q
    amounts as reported, and Form 8082 does not read it. No dollars on Schedule E.
 5. **Net operating loss.** Excess inclusions do not count in a net operating loss
-   (section 860E(a)(3), `usc-26-2025::sec::s860e::a-3`). Not now: Form 172 already
-   lists line 39 as income its instructions do not sort, so a return with an NOL and a
-   REMIC shows that gap.
+   (section 860E(a)(3), `usc-26-2025::sec::s860e::a-3`). Form 172 cannot classify
+   line 39, and a positive excess inclusion also stops the 80% limit on Schedule 1
+   line 8a for losses from 2018 on.
 
 6. **Days counted twice (section 280A).** Done. A day rented at a fair rental on which
    the owner also used the unit counts as rental to divide the expenses and as personal

@@ -23,7 +23,7 @@ export type Info = Pick<
 >;
 
 /* The earlier losses are allowed in full. Only the later ones need another pass. */
-function deductionOf(info: Info): number | Unsupported | undefined {
+function deductionOf(info: Info): number | Unsupported | "waiting" | undefined {
   if (info.nolCarryoverGap) return unsupported(info.nolCarryoverGap);
   const rows = info.nolCarryovers;
   if (!rows?.length) return undefined;
@@ -41,7 +41,10 @@ function deductionOf(info: Info): number | Unsupported | undefined {
   return nolDeduction(totals, info.nolLimitIncome);
 }
 
-export const line8a = (_: unknown, info: Info) => deductionOf(info);
+export function line8a(_: unknown, info: Info) {
+  const deduction = deductionOf(info);
+  return deduction === "waiting" ? undefined : deduction;
+}
 
 /*
  * Schedule 1 lines 9 and 10, Form 172 line 23 and Form 6251 line 2e must

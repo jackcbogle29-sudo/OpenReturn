@@ -3,10 +3,14 @@
  * carryovers. The actual return must then recalculate its income and deductions.
  */
 import { describe, expect, it, vi } from "vitest";
+import * as engine from "../../../../src/engine.js";
 import { evaluateForms } from "../../../../src/evaluateForms.js";
 import {
   AMT_ADJUSTMENT_KEYS,
+  makeCanceledDebtFactKey,
   makeDividendFactKey,
+  makeForm1099CFactKey,
+  makeRemicResidualInterestFactKey,
   makeRentalFactKey,
   makeSocialSecurityFactKey,
   makeStudentLoanInterestFactKey,
@@ -21,7 +25,6 @@ import {
   type RentalFactValue,
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
-import * as filing from "../../../../src/filesWhenItsLines.js";
 import { readyToFile } from "../../../../src/index.js";
 import { scenarioHarness } from "../../../helpers/scenarioHarness.js";
 import { wrenScenario as wren } from "../../../scenarios/synthetic/wren/index.js";
@@ -76,12 +79,17 @@ function inputs({ wages, single, senior, itemize, extra = [] }: Case) {
   return { facts, decisions };
 }
 
-function calculate(test: Case, rows?: unknown) {
+function returnInputs(test: Case, rows?: unknown) {
   const { facts, decisions } = inputs(test);
   if (rows !== undefined) {
     facts.push(carryovers(rows));
     if (!test.single) facts.push(row("other", NOL_KEYS.spousesMarriedAllYears, true));
   }
+  return { facts, decisions };
+}
+
+function calculate(test: Case, rows?: unknown) {
+  const { facts, decisions } = returnInputs(test, rows);
   return evaluate(facts, decisions);
 }
 
@@ -114,6 +122,26 @@ const itemizer: Case = {
 };
 
 const senior = { wages: 90_000, single: true, senior: true };
+
+const rentalCase = (activeParticipation?: boolean) => ({
+  single: true,
+  wages: 120_000,
+  extra: [
+    row("rental", RENTAL_KEYS.realEstateProfessional, false),
+    row("rental", RENTAL_KEYS.paymentsRequire1099, false),
+    row("rental", makeRentalFactKey("rental"), {
+      propertyType: "single_family",
+      address: { street: "1 Sample Street", city: "Austin", state: "TX", zip: "78701" },
+      fairRentalDays: 365,
+      personalUseDays: 0,
+      rentsReceived: 10_000,
+      expenses: { taxes: 40_000 },
+      activeParticipation,
+      allInvestmentAtRisk: true,
+      priorYearUnallowedLoss: 0,
+    } satisfies RentalFactValue),
+  ],
+});
 
 describe("The 80% limit on Schedule 1 line 8a", () => {
   it("refigures taxable Social Security on both sides of the deduction", () => {
@@ -207,25 +235,7 @@ describe("The 80% limit on Schedule 1 line 8a", () => {
   });
 
   it("refigures the Form 8582 allowance for an actively managed rental", () => {
-    const rental = {
-      single: true,
-      wages: 120_000,
-      extra: [
-        row("rental", RENTAL_KEYS.realEstateProfessional, false),
-        row("rental", RENTAL_KEYS.paymentsRequire1099, false),
-        row("rental", makeRentalFactKey("rental"), {
-          propertyType: "single_family",
-          address: { street: "1 Sample Street", city: "Austin", state: "TX", zip: "78701" },
-          fairRentalDays: 365,
-          personalUseDays: 0,
-          rentsReceived: 10_000,
-          expenses: { taxes: 40_000 },
-          activeParticipation: true,
-          allInvestmentAtRisk: true,
-          priorYearUnallowedLoss: 0,
-        } satisfies RentalFactValue),
-      ],
-    };
+    const rental = rentalCase(true);
     // Without the loss, half of $150,000 − $120,000 limits the allowance.
     expect(calculate(rental).value("form-8582", "0.line.9_special_allowance")).toBe(15_000);
     const run = calculate(rental, [loss(80_000)]);
@@ -264,7 +274,7 @@ describe("The 80% limit on Schedule 1 line 8a", () => {
   });
 
   it("only runs the extra calculation for a positive limited carryover", () => {
-    const spy = vi.spyOn(filing, "withFormsFiledByTheirLines");
+    const spy = vi.spyOn(engine, "evaluateAllForms");
     try {
       const { facts, decisions } = inputs({ wages: 60_000 });
       for (const [rows, passes] of [
@@ -276,7 +286,8 @@ describe("The 80% limit on Schedule 1 line 8a", () => {
       ] as const) {
         spy.mockClear();
         const run = evaluateForms(2025, rows ? [...facts, carryovers(rows)] : facts, decisions);
-        expect(spy).toHaveBeenCalledTimes(passes);
+        // Ignore the probes that evaluate just one form against the settled return.
+        expect(spy.mock.calls.filter(([ids]) => ids.length > 1)).toHaveLength(passes);
         if (rows === undefined) {
           expect(run.attachments).toEqual([]);
           const taxable = run.forms
@@ -299,20 +310,6 @@ describe("What the return still needs", () => {
     expect(readyToFile(run.pending)).toBe(false);
     expect(run.line("11a")).toBeUndefined();
     expect(run.result.attachments).toEqual([]);
-  });
-
-  it("keeps the Schedule 1-A question and names the missing deduction on line 8a", () => {
-    const { facts, decisions } = inputs(senior);
-    const run = evaluate(
-      [...facts.filter((fact) => fact.key !== "identity.ssn"), carryovers([loss(60_000)])],
-      decisions,
-    );
-    expect(run.pending.pendingFacts).toContain("identity.ssn");
-    expect(run.field("schedule-1", "0.line.8a")).toMatchObject({
-      unsupported: true,
-      reason: expect.stringContaining("13b"),
-    });
-    expect(run.line("15")).toBeUndefined();
   });
 
   it("asks a joint filer about a change of marriage even without a current loss", () => {
@@ -355,6 +352,175 @@ describe("What the return still needs", () => {
   it("asks for no limit statement for older losses and no papers for zero or expired rows", () => {
     const run = calculate(test, [loss(10_000, 2016), loss(0), loss(1_000, 2004)]);
     expect(run.pending.pendingFacts).toEqual(["attachment.schedule-1.nol-form-172.2016"]);
+  });
+});
+
+const papers = ["attachment.schedule-1.nol-form-172.2022", "attachment.schedule-1.nol-limit"];
+
+function expectWait(run: ReturnType<typeof evaluate>, key: string) {
+  expect([...run.pending.pendingFacts, ...run.pending.pendingDecisions]).toEqual(
+    expect.arrayContaining([...papers, key]),
+  );
+  expect(run.field("schedule-1", "0.line.8a")).toMatchObject({ ok: false });
+  expect(run.field("schedule-1", "0.line.8a")).not.toHaveProperty("unsupported", true);
+  expect(run.field("schedule-1", "0.line.8a")).not.toHaveProperty("behindGap");
+  expect(run.files("form-6251")).toBe(false);
+  expect(run.files("form-172")).toBe(false);
+  for (const id of ["11a", "15", "24", "35a", "37"]) expect(run.line(id), id).toBeUndefined();
+}
+
+describe("The 80% limit distinguishes an open answer from an engine gap", () => {
+  const joint = { wages: 60_000 };
+  const mustFile = "decisions.scope.must_file_federal";
+
+  it("waits on the senior's SSN without reporting an unsupported line on Form 1040", () => {
+    const { facts, decisions } = returnInputs(senior, [loss(60_000)]);
+    const run = evaluate(
+      facts.filter((fact) => fact.key !== "identity.ssn"),
+      decisions,
+    );
+    expectWait(run, "identity.ssn");
+    expect(run.pending.pendingFacts).toEqual([...papers, "identity.ssn"]);
+    expect(
+      run.result.forms
+        .get("form-1040")
+        ?.fields.filter(({ result }) => !result.ok && result.unsupported),
+    ).toEqual([]);
+  });
+
+  it("asks about active participation instead of filing Forms 6251 and 172", () => {
+    expectWait(calculate(rentalCase(), [loss(80_000)]), makeRentalFactKey("rental"));
+  });
+
+  it("allows the entire carryover with no active participation", () => {
+    // No rental loss. 80% × (120,000 − 15,750) = 83,400, more than the carryover.
+    const run = calculate(rentalCase(false), [loss(80_000)]);
+    expect(deduction(run)).toBe(80_000);
+    expect(run.line("15")).toBe(24_250);
+  });
+
+  it.each(["identity.dob", "decisions.scope.filing_status"])("waits for %s", (key) => {
+    const { facts, decisions } = returnInputs(joint, [loss(60_000)]);
+    expectWait(
+      evaluate(
+        facts.filter((fact) => fact.key !== key),
+        decisions.filter((choice) => choice.decisionKey !== key),
+      ),
+      key,
+    );
+    const complete = evaluate(facts, decisions);
+    expect(deduction(complete)).toBe(22_800);
+    expect(complete.line("15")).toBe(5_700);
+  });
+
+  it("waits for the decision to file Form 1040 with only Social Security", () => {
+    const { facts, decisions } = returnInputs(benefits, [loss(60_000)]);
+    const run = evaluate(
+      facts.filter((fact) => fact.category !== "wages"),
+      decisions.filter((choice) => choice.decisionKey !== mustFile),
+    );
+    expect(run.files("form-1040")).toBeUndefined();
+    expectWait(run, mustFile);
+  });
+
+  it("names an explicit decision not to file Form 1040", () => {
+    const { facts, decisions } = returnInputs(joint, [loss(60_000)]);
+    const run = evaluate(facts, [decision(mustFile, false), ...decisions]);
+    expect(run.files("form-1040")).toBe(false);
+    expect(run.field("schedule-1", "0.line.8a")).toMatchObject({
+      unsupported: true,
+      reason: expect.stringContaining("Form 1040 does not file"),
+    });
+  });
+
+  it.each([false, true])("keeps the root Form 1099-C gap, birth date missing: %s", (missing) => {
+    const debt = row("other", makeCanceledDebtFactKey("example"), {
+      form1099CKey: makeForm1099CFactKey("missing", "1"),
+      kind: "personal",
+      title11Case: false,
+      insolventBefore: false,
+    });
+    const { facts, decisions } = returnInputs({ ...joint, extra: [debt] }, [loss(60_000)]);
+    const run = evaluate(
+      facts.filter((fact) => !missing || fact.key !== "identity.dob"),
+      decisions,
+    );
+    expect(run.field("schedule-1", "0.line.8a")).toMatchObject({
+      unsupported: true,
+      reason: expect.stringContaining("Form 1099-C that is not among the facts"),
+    });
+  });
+
+  it.each([
+    ["form-540", "line.17_ca_agi", "line.64_total_tax"],
+    ["form-540nr", "1.line.17_agi_all_sources", "2.line.74_total_tax"],
+  ])("leaves %s income and tax blank while line 8a waits", (form, agi, tax) => {
+    const { facts, decisions } = returnInputs(senior, [loss(60_000)]);
+    const resident = form === "form-540";
+    const run = evaluate(
+      facts.filter((fact) => fact.key !== "identity.ssn"),
+      [
+        decision("decisions.scope.must_file_ca_540", resident),
+        decision("decisions.scope.must_file_540nr", !resident),
+        decision("decisions.scope.ca_residency", resident ? "full_year" : "non_resident"),
+        ...decisions,
+      ],
+    );
+    expect(run.files(form)).toBe(true);
+    expectWait(run, "identity.ssn");
+    for (const id of [agi, tax]) expect(run.field(form, id)).toMatchObject({ ok: false });
+  });
+});
+
+describe("REMIC excess inclusion and the Schedule 1 deduction", () => {
+  const key = makeRemicResidualInterestFactKey("example");
+  const remic = (excessInclusion?: number) => ({
+    single: true,
+    wages: 60_000,
+    extra: [
+      row("investment_income", key, {
+        remicName: "Example REMIC",
+        remicEin: "00-0000002",
+        taxableIncomeOrNetLoss: 10_000,
+        line3bIncome: 0,
+        excessInclusion,
+      }),
+    ],
+  });
+
+  it.each([false, true])("stops for a positive inclusion, birth date missing: %s", (missing) => {
+    const { facts, decisions } = returnInputs(remic(10_000), [loss(80_000)]);
+    const run = evaluate(
+      facts.filter((fact) => !missing || fact.key !== "identity.dob"),
+      decisions,
+    );
+    expect(run.field("schedule-1", "0.line.8a")).toMatchObject({
+      unsupported: true,
+      reason: expect.stringContaining("860E(a)(3)"),
+    });
+    expect(run.field("schedule-1", "0.line.8a")).toMatchObject({
+      reason: expect.stringContaining("usc-26-2025::sec::s860e::a-3"),
+    });
+    expect(run.pending.pendingFacts).toEqual([...papers, ...(missing ? ["identity.dob"] : [])]);
+    expect(run.files("form-172")).toBe(false);
+    expect(run.files("form-6251")).toBe(true);
+    expect(run.line("15")).toBeUndefined();
+  });
+
+  it("waits for an unstated inclusion without guessing zero", () => {
+    expectWait(calculate(remic(), [loss(80_000)]), key);
+  });
+
+  it("counts ordinary REMIC income when the inclusion is explicitly zero", () => {
+    const run = calculate(remic(0), [loss(80_000)]);
+    expect(deduction(run)).toBe(43_400);
+    expect(run.line("15")).toBe(10_850);
+  });
+
+  it("leaves the earlier loss unlimited and retains the line 15 floor", () => {
+    const run = calculate(remic(10_000), [loss(50_000, 2016)]);
+    expect(deduction(run)).toBe(50_000);
+    expect(run.line("15")).toBe(10_000);
   });
 });
 
