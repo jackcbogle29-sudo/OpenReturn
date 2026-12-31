@@ -356,9 +356,11 @@ const returnLines = [
 ];
 const amounts = ({ value }: ReturnType<typeof run>) => returnLines.map(value);
 
-// Single, no bonds: $94,294 falls in the $94,251–94,350 row ($5,209).
-// With $20,000 taxable and no California share: $114,294, Schedule X tax
-// $7,068. At .5000 the deduction is $2,853. $57,147 × .0618 − $77 = $3,455.
+/*
+ * Single, no bonds: $94,294 falls in the $94,251–94,350 row ($5,209).
+ * With $20,000 taxable and no California share: $114,294, Schedule X tax
+ * $7,068. At .5000 the deduction is $2,853. $57,147 × .0618 − $77 = $3,455.
+ */
 describe.each([
   {
     name: "nonresident",
