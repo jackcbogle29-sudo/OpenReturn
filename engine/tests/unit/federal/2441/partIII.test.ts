@@ -207,8 +207,10 @@ describe("Form 2441 line 30: check stated costs before adding the printed amount
     return value.unsupported ? "gap" : value.missingFactKeys;
   };
   const ask = (...paid: number[]) => [
-    ...paid.map((amount) => person(amount).factKey),
     DEPENDENT_CARE_KEYS.expensesIncurred,
+    DEPENDENT_CARE_KEYS.benefitsGracePeriodCarryover,
+    DEPENDENT_CARE_KEYS.benefitsForfeited,
+    ...paid.map((amount) => person(amount).factKey),
   ];
 
   it("asks again when a person's cost holds the benefits, or the whole cost leaves them out", () => {
@@ -233,7 +235,7 @@ describe("Form 2441 line 30: check stated costs before adding the printed amount
     expect(line30(5002, [2803], less)).toBe(2803);
   });
 
-  it("allows nothing for costs stated with cents or for whole-dollar benefits", () => {
+  it("allows nothing for costs stated with cents or for whole-dollar W-2 benefits", () => {
     // With cents on every cost even one cent over the total is a contradiction.
     expect(line30(5500.5, [250.25, 250.25])).toBe(500);
     expect(line30(5500.49, [250.25, 250.25])).toEqual(ask(250.25, 250.25));
@@ -271,8 +273,47 @@ describe("Form 2441 line 30: check stated costs before adding the printed amount
       dependentCareOwnBusinessBenefits: 400,
     };
     expect(line30(2500, [1500], mixed)).toBe(1500);
-    expect(line30(2500, [1501], mixed)).toEqual(ask(1501));
+    expect(line30(2500, [1501], mixed)).toBe(1501);
+    expect(line30(2500, [1502], mixed)).toEqual(ask(1502));
     expect(line30(2500, [800], mixed)).toBe(800);
+  });
+
+  it("keeps W-2 box 10 exact alongside K-1 benefits stated in cents", () => {
+    const mixed = {
+      dependentCareBenefits: 1000.01,
+      dependentCareBenefitsByW2: [600],
+      dependentCareOwnBusinessBenefits: 400.01,
+    };
+    expect(line30(2999.96, [1500.25, 499.7], mixed)).toBe(2000);
+    expect(line30(2999.95, [1500.25, 499.7], mixed)).toEqual(ask(1500.25, 499.7));
+  });
+
+  it("never subtracts benefits from payments when the entire plan was forfeited", () => {
+    const allForfeited = { dependentCareBenefitsForfeited: 5000 };
+    expect(line30(1500.02, [1000.25, 499.77], allForfeited)).toBe(1500);
+    expect(line30(1500.01, [1000.25, 499.77], allForfeited)).toEqual(ask(1000.25, 499.77));
+  });
+
+  it("allows no rounding of benefits above the binding $5,000 exclusion limit", () => {
+    const capped = {
+      dependentCareBenefits: 5400,
+      dependentCareBenefitsByW2: [],
+      dependentCareOwnBusinessBenefits: 5400,
+      dependentCareGracePeriodCarryover: 100,
+      dependentCareBenefitsForfeited: 100,
+    };
+    expect(line30(5999, [600, 400], capped)).toBe(1000);
+    expect(line30(5998, [600, 400], capped)).toEqual(ask(600, 400));
+  });
+
+  it("allows 50 cents for a rounded K-1 benefit even with exact payments", () => {
+    const partnership = {
+      dependentCareBenefits: 3001,
+      dependentCareBenefitsByW2: [],
+      dependentCareOwnBusinessBenefits: 3001,
+    };
+    expect(line30(8000.75, [3000.15, 2000.1], partnership)).toBe(5000);
+    expect(line30(8000.74, [3000.15, 2000.1], partnership)).toEqual(ask(3000.15, 2000.1));
   });
 
   it("counts the benefits that were used: none forfeited, and those of 2024 used in 2025", () => {

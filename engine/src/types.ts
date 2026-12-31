@@ -77,10 +77,10 @@ export const unsupported = (reason: string): Unsupported => ({
  */
 export type AskAgain = DerivationBlocked & { missingFactKeys: string[] };
 
-export const askAgain = (reason: string, factKeys: string[]): AskAgain => ({
+export const askAgain = (reason: string, factKeys: readonly [string, ...string[]]): AskAgain => ({
   ok: false,
   reason,
-  missingFactKeys: factKeys,
+  missingFactKeys: [...factKeys],
 });
 
 /*

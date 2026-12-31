@@ -66,12 +66,14 @@ describe("case-state pending lists", () => {
   it("withholds the balance until a conflicting care cost is corrected under the same key", async () => {
     const { facts, decisions } = await loadScenario("ottilie");
     const wholeCost = facts.find((fact) => fact.key === DEPENDENT_CARE_KEYS.expensesIncurred)!;
-    // Two rounded payments can explain a dollar of difference, but not two.
-    const rounded = { ...wholeCost, id: "rounded", value: 9499 };
+    // The payments, carryover, forfeiture and total can explain $2.48, but not $3.
+    const rounded = { ...wholeCost, id: "rounded", value: 9498 };
     expect(caseStateFor(decisions, [rounded, ...facts]).readyToFile).toBe(true);
-    const short = { ...wholeCost, id: "short", value: 9498 };
+    const short = { ...wholeCost, id: "short", value: 9497 };
     const pending = caseStateFor(decisions, [short, ...facts]);
     expect(pending.pendingFacts).toEqual([
+      DEPENDENT_CARE_KEYS.benefitsForfeited,
+      DEPENDENT_CARE_KEYS.benefitsGracePeriodCarryover,
       wholeCost.key,
       makeDependentCareQualifyingPersonFactKey("ines-varela"),
       makeDependentCareQualifyingPersonFactKey("mateo-quintana"),

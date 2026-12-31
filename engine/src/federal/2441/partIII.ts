@@ -214,13 +214,16 @@ function exclusionBindings(): Bindings {
 }
 
 /*
- * MANUAL EDIT: line 16 is the whole cost of the 2025 care, whoever paid it
- * (irs-2441-inst-2025::sec::line-16::b01), and line 30 leaves out "any benefits
- * shown on line 28" (::line-2::b03). Compare the actual costs in cents.
- * When all the benefits qualify, use the amounts behind lines 12 to 14:
- * rounding each line can put a valid total over line 16 or hide an overlap.
- * When a limit applies, count only the part on line 28.
+ * MANUAL EDIT: line 30 leaves out line 28 benefits (irs-2441-inst-2025::sec::line-2::b03).
+ * Ask only when the least paid and used exceeds the most incurred (::line-16::b01).
+ * Whole dollars can be 50¢ high or 49¢ low (2025 Form 1040 instructions, p. 23).
+ * Treat a stated zero as none, even for forfeitures. A partnership may round
+ * its K-1 (Form 1065 instructions, pp. 8–9), but W-2 box 10 reports cents
+ * (General Instructions for Forms W-2 and W-3, p. 16).
  */
+const least = (amount: number) => (amount > 0 && Number.isInteger(amount) ? amount - 0.5 : amount);
+const most = (amount: number) => (amount > 0 && Number.isInteger(amount) ? amount + 0.49 : amount);
+
 function costsOverLine16(form: Form, info: Form2441FilingInfo): boolean {
   const lines = filledLines(
     form["1.line.15_combined_benefits"],
@@ -235,17 +238,12 @@ function costsOverLine16(form: Form, info: Form2441FilingInfo): boolean {
   const [line15, line16, line28, line29, incurred, carryover, forfeited] = lines;
   // Past the credit stop, only excess benefits that line 26 taxes need checking.
   if (line29 <= 0 && line15 <= line16) return false;
-  const used = sum(info.dependentCareBenefits, carryover) - forfeited;
+  const k1 = info.dependentCareOwnBusinessBenefits ?? 0;
+  const w2 = (info.dependentCareBenefits ?? 0) - k1;
+  const used = atLeast(0, w2 + least(k1) + least(carryover) - most(forfeited));
   const benefits = line28 === line15 ? used : Math.min(line28, used);
-  const paid = (info.dependentCarePersons ?? []).map((person) => person.expensesPaid);
-  /*
-   * 2025 Form 1040 instructions, p. 23: 50 cents rounds up. A positive payment
-   * stated in whole dollars can be 50 cents high, the total at most 49 cents
-   * low. A stated zero cannot be high. Keep cents and known benefits exact.
-   */
-  const roundedPayments = paid.filter((cost) => cost > 0 && Number.isInteger(cost)).length;
-  const allowance = roundedPayments * 0.5 + (Number.isInteger(incurred) ? 0.49 : 0);
-  return roundToPlaces(sum(...paid) + benefits - incurred, 2) > allowance;
+  const paid = (info.dependentCarePersons ?? []).map((person) => least(person.expensesPaid));
+  return roundToPlaces(sum(...paid) + benefits - most(incurred), 2) > 0;
 }
 
 /* Lines 27 to 31: the credit's expense limit after excluded benefits. */
@@ -274,8 +272,12 @@ function creditLimitBindings(): Bindings {
       const line29 = form["1.line.29_line_27_minus_28"];
       if (line29 === undefined) return undefined;
       if (costsOverLine16(form, info)) {
-        const keys = (info.dependentCarePersons ?? []).map((each) => each.factKey);
-        return askAgain(COSTS_OVER_LINE_16, [...keys, DEPENDENT_CARE_KEYS.expensesIncurred]);
+        return askAgain(COSTS_OVER_LINE_16, [
+          DEPENDENT_CARE_KEYS.expensesIncurred,
+          DEPENDENT_CARE_KEYS.benefitsGracePeriodCarryover,
+          DEPENDENT_CARE_KEYS.benefitsForfeited,
+          ...(info.dependentCarePersons ?? []).map((person) => person.factKey),
+        ]);
       }
       if (line29 <= 0) return undefined;
       const line26 = form["1.line.26_taxable_benefits"];
