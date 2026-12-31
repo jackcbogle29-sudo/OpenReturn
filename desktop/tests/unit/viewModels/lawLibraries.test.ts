@@ -264,8 +264,8 @@ describe("the library, status bar, Ask and Canon see the same laws", () => {
       "law:CA",
     );
     files = [file("law:CA", false)];
-    manager.actions.switchOn("law:CA", true);
     await model.appSettings.load();
+    await model.appSettings.switchLaw("law:CA", true);
     await expect(openLawSection("CA 17041(a)")).rejects.toThrow(/Include California law/);
     expect(vi.mocked(model.kernel.corpus.query).mock.calls.map(([lib]) => lib)).not.toContain(
       "law:CA",
