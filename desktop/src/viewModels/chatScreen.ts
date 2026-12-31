@@ -17,6 +17,7 @@ export interface ChatScreenState {
   busy: boolean;
   /** A model is connected. */
   modelReady: boolean;
+  noCaliforniaForms: boolean;
   /** The comparison; null in the return's conversation, and until the engine computed it. */
   deductions: EngineEvaluationSummary["deductions"] | null;
   /** The answers to tap fit the question that Cade asked last. */
@@ -69,6 +70,7 @@ function shownState(
     messages: withProblem(said.messages, said.problem),
     busy: said.busy,
     modelReady,
+    noCaliforniaForms: summary?.noCaliforniaForms ?? false,
     deductions: conversation === "deductions" ? (summary?.deductions ?? null) : null,
     canTapAnswer: modelReady && !said.busy && said.messages.length > 0,
     uploadCards: requestedActions.filter(

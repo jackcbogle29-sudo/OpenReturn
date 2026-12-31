@@ -84,6 +84,8 @@ export interface EngineEvaluationSummary {
   pendingAssumptions: string[];
   pendingFactCount: number;
   pendingDecisionCount: number;
+  /** True only when the engine ruled out every California form, including schedules. */
+  noCaliforniaForms: boolean;
   money: MoneyHeadline;
   deductionsRecommendation: {
     federal: string;
@@ -211,6 +213,9 @@ export function serializeEvaluation(
   const pending = pendingInputs(scenario);
   const deductions = deductionsView(scenario);
   const priorYear = priorYearWorkpaper(scenario);
+  const forms = inReadingOrder(
+    [...scenario.forms].map(([formId, evaluated]) => summaryOf(formId, evaluated)),
+  );
 
   return {
     filingId: scenario.filing.id,
@@ -222,6 +227,7 @@ export function serializeEvaluation(
     pendingAssumptions: pending.pendingAssumptions,
     pendingFactCount: pending.pendingFacts.length,
     pendingDecisionCount: pending.pendingDecisions.length,
+    noCaliforniaForms: forms.every((form) => form.jurisdiction !== "state-ca" || form.notFiling),
     money: moneyOf(scenario),
     deductionsRecommendation: {
       federal: scenario.deductions.comparison?.federal?.recommendation ?? "pending",
@@ -230,9 +236,7 @@ export function serializeEvaluation(
     deductions,
     attachments: scenario.attachments,
     priorYear,
-    forms: inReadingOrder(
-      [...scenario.forms].map(([formId, evaluated]) => summaryOf(formId, evaluated)),
-    ),
+    forms,
   };
 }
 
