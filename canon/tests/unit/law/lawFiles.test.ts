@@ -87,11 +87,11 @@ describe("law sync", () => {
 
     const { ALL_JURISDICTIONS } = await import("../../../src/jurisdiction");
     const { searchStatute, statuteSearchLog } = await import("../../../src/workflows/statute");
-    const result = await searchStatute(["resident"], {
+    const search = await searchStatute(["resident"], {
       jurisdictions: ALL_JURISDICTIONS,
       hitsPerQuery: 6,
     });
-    expect(statuteSearchLog(result)).toMatchObject({
+    expect(statuteSearchLog(search)).toMatchObject({
       sources: ["statute", "california"],
       missing: ["TX"],
     });
