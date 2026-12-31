@@ -105,6 +105,14 @@ describe("a single California answer across all interest statements", () => {
     });
   });
 
+  it("binds the California share to the first answer in two calls in one turn", async () => {
+    const { call, answer, pending } = await filing("same-turn-bonds");
+    await call(ingest1099Int, { payer, box8: 20_000 });
+    expect(await pending()).toEqual([addition]);
+    await Promise.all([answer(fact(addition, 8000)), answer(fact(portion, 5000))]);
+    expect(await pending()).toEqual([]);
+  });
+
   it("keeps a confirmed answer on the same net interest and retires a changed fund", async () => {
     const { call, answer, pending } = await filing("net-bond-holder");
     await call(ingest1099Int, { payer, box8: 20_000 });

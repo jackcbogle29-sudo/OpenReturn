@@ -5,18 +5,18 @@
  * bond interest.
  */
 import { expect, it } from "vitest";
-import { loadAndEvaluateScenario } from "../../cade/src/loadScenario";
+import { loadAndEvaluateScenario } from "../../../../cade/src/loadScenario";
 import {
   caScheduleCaAdditionKey,
   makeInterestFactKey,
   makeW2FactKey,
   type W2FactValue,
-} from "../../engine/src/facts/index";
-import { inspectScenario } from "../../engine/tests/helpers/scenarioHarness";
-import { tcbCa006Scenario as couple } from "../../engine/tests/scenarios/tcb-ca-006/index";
-import { connectCade } from "../src/core/cade";
-import { FilingStore } from "../src/core/filingStore";
-import { createSqliteKernel } from "./support/sqliteKernel";
+} from "../../../../engine/src/facts/index";
+import { inspectScenario } from "../../../../engine/tests/helpers/scenarioHarness";
+import { tcbCa006Scenario as couple } from "../../../../engine/tests/scenarios/tcb-ca-006/index";
+import { connectCade } from "../../../src/core/cade";
+import { FilingStore } from "../../../src/core/filingStore";
+import { createSqliteKernel } from "../support/sqliteKernel";
 
 const KEY = caScheduleCaAdditionKey("2b");
 

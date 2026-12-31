@@ -109,12 +109,15 @@ export function register(): void {
         return Math.min(roundDollars(elected), line4c, line4b);
       },
       // ca-3526-inst-2025::sec::face-page-1::b01: "Add line 4a, line 4d, and line 4e".
-      "0.line.4f_investment_income": (form) =>
-        sumOrBlank(
-          form["0.line.4a_gross_investment_income"],
+      "0.line.4f_investment_income": (form) => {
+        const gross = form["0.line.4a_gross_investment_income"];
+        if (gross === undefined) return undefined;
+        return sum(
+          gross,
           form["0.line.4d_net_gain_less_capital_gain"],
           form["0.line.4e_elected_net_capital_gain"],
-        ),
+        );
+      },
       /*
        * ca-3526-inst-2025::sec::line-5::b01: "allowed deductions, other than
        * interest expense, directly connected with the production of investment

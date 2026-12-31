@@ -19,6 +19,7 @@ import { caCaliforniaAmountKey, type CaStatedAmountLine } from "../../../facts/i
 import { numberOrBlank, roundDollars, sum } from "../../../money.js";
 import { unsupported, type Unsupported } from "../../../types.js";
 import { columnD } from "../540nr/lines.js";
+import { partIWaits } from "../schedule-ca/partIWaits.js";
 import { figuredColumnE, type ColumnE, type ColumnEContext } from "./figuredColumnE.js";
 import type { ScheduleCa540NRFilingInfo } from "./filingInfo.js";
 import { TOTALS, type PartIILine, type TotalLine } from "./partIILines.js";
@@ -177,6 +178,8 @@ function totalLine(form: Form, info: Info, line: TotalLine): ColumnE {
   const parts = TOTALS[line].map((part: PartIILine) => columnEOf(form, info, part));
   const gap = parts.find((part) => part.kind === "gap");
   if (gap) return gap;
+  // A missing adjustment can leave line 2b entirely blank, with no share to ask for yet.
+  if (line === "b10" && partIWaits(info)) return { kind: "waits" };
   if (parts.some((part) => part.kind === "waits")) return { kind: "waits" };
   if (parts.every((part) => part.kind === "blank")) return { kind: "blank" };
   return { kind: "amount", value: sum(...parts.map(amountOf)) };

@@ -390,6 +390,8 @@ const partI: Bindings = {
       "1.line.18_itemized_deductions_limitation",
     );
     if (gap !== undefined) return gap;
+    // Both schedules need taxable income, including when it is zero.
+    if (form["0.line.15_taxable_income"] === undefined) return undefined;
     // Line 14 waits (an unknown adjustment, or line 13c's amount): so does AMTI.
     const line14 = form["0.line.14_total_adjustments_preferences"];
     const line14Waits =

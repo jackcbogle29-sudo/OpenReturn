@@ -16,10 +16,12 @@ import {
   caScheduleCaAdditionKey,
   INVESTMENT_INTEREST_KEYS,
   K1_CATEGORY,
+  makeBusinessFactKey,
   makeDividendFactKey,
   makeInterestFactKey,
   makeSCorporationK1FactKey,
   makeW2FactKey,
+  type BusinessFactValue,
   type W2FactValue,
 } from "../../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../../src/facts/rows.js";
@@ -28,6 +30,7 @@ import { californiaGrossInvestmentIncome } from "../../../../../src/state/ca/352
 import { factQualification } from "../../../../../src/state/ca/540-2ez/qualification.js";
 import { form540NRMustFile } from "../../../../../src/state/ca/540nr/mustFile.js";
 import { nildraScenario as nildra } from "../../../../scenarios/synthetic/nildra/index.js";
+import { tcbCa005Scenario as itemizers } from "../../../../scenarios/tcb-ca-005/index.js";
 import { tcbCa006Scenario as couple } from "../../../../scenarios/tcb-ca-006/index.js";
 import { malenarin, nr, run, stated, withDecisions } from "../schedule-ca-540nr/helpers.js";
 
@@ -312,3 +315,192 @@ describe("a nonresident without an explicit decision to file Form 540NR", () => 
     expect(mustFile(stated(CALIFORNIA_PART, 5000))).toBeUndefined();
   });
 });
+
+/*
+ * 2025 Schedule CA (540NR), Part II: "The total on line 27, column D should be
+ * the same as the amount on Form 540NR, line 17" (ca-540nr-sched-ca-inst-2025
+ * ::sec::line-9b1-through-line-9b3::b01). The California share in column E
+ * feeds line 32. Both are needed to prorate the $5,706 standard deduction.
+ */
+const bonds = interest({ box8: 20_000 });
+const wageRows = (rows: TaxFactRow[]) =>
+  rows.filter(
+    ({ category, key }) =>
+      category === "identity" ||
+      category === "wages" ||
+      key === "health_coverage.full_year_mec" ||
+      key === caCaliforniaAmountKey("1a"),
+  );
+const nonresident = wageRows(malenarin.facts).map((row) => {
+  if (row.category === "wages") {
+    const value = {
+      ...(row.value as W2FactValue),
+      box1: 100_000,
+      box3: 100_000,
+      box5: 100_000,
+      box16: 60_000,
+    };
+    return { ...row, value };
+  }
+  return row.key === caCaliforniaAmountKey("1a") ? { ...row, value: 60_000 } : row;
+});
+const partYear = wageRows(nildra.facts);
+const noSales = withDecisions(nildra.decisions, { "decisions.scope.has_reportable_sales": false });
+
+const returnLines = [
+  "form-540nr.1.line.17_agi_all_sources",
+  "form-540nr.1.line.31_tax_amount",
+  "form-540nr.1.line.32_ca_agi",
+  "form-540nr.1.line.35_ca_taxable_income",
+  "form-540nr.2.line.74_total_tax",
+];
+const amounts = ({ value }: ReturnType<typeof run>) => returnLines.map(value);
+
+// Single, no bonds: $94,294 falls in the $94,251–94,350 row ($5,209).
+// With $20,000 taxable and no California share: $114,294, Schedule X tax
+// $7,068. At .5000 the deduction is $2,853. $57,147 × .0618 − $77 = $3,455.
+describe.each([
+  {
+    name: "nonresident",
+    rows: nonresident,
+    decisions: malenarin.decisions,
+    share: 0,
+    before: [100_000, 5209, 60_000, 56_576, 3031],
+    after: [120_000, 7068, 60_000, 57_147, 3455],
+  },
+  {
+    name: "September move",
+    rows: partYear,
+    decisions: noSales,
+    share: 5000,
+    before: [114_000, 6510, 36_000, 34_198, 2007],
+    after: [134_000, 8370, 41_000, 39_254, 2512],
+  },
+  {
+    name: "move and sales",
+    rows: nildra.facts,
+    decisions: nildra.decisions,
+    share: 5000,
+    before: [113_400, 6454, 33_800, 32_099, 1877],
+    after: [133_400, 8314, 38_800, 37_140, 2373],
+  },
+])("Form 540NR, $name", ({ rows, decisions, share, before, after }) => {
+  const evaluate = (...more: TaxFactRow[]) => run([...rows, ...more], decisions);
+
+  it("waits for C on both sides of the allocation, keeping federal amounts and wages", () => {
+    const open = evaluate(bonds);
+    expect(open.pending()).toContain(KEY);
+    expect(open.pending()).not.toContain(CALIFORNIA_PART);
+    expect(amounts(open)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    const settled = evaluate(bonds, answer(0));
+    for (const formId of ["form-540nr", "schedule-ca-540nr"]) {
+      for (const { fieldId, valueType } of open.result.forms.get(formId)!.fields) {
+        if (valueType === "boolean") continue;
+        const waits =
+          formId === "form-540nr"
+            ? /\.line\.(14|15|16|17|19|31|32|3[5-9]|40|42|63|74|101|103|104|125)_/.test(fieldId)
+            : /\.(b10|c27)_(?!federal)|\.2b_(additions|total_ca_law|ca_amounts)|\.part4\.[1345]_/.test(
+                fieldId,
+              );
+        if (waits) {
+          expect(open.value(fieldId), fieldId).toBeUndefined();
+          expect(open.gap(fieldId), fieldId).toBe(false);
+          expect(open.behindGapOf(fieldId), fieldId).toBeUndefined();
+        } else if (/\.line\.([789]|1[01238]|81|88)_|_federal$|\.1a_/.test(fieldId)) {
+          expect(open.value(fieldId), fieldId).toEqual(settled.value(fieldId));
+        }
+      }
+    }
+  });
+
+  it("a confirmed zero settles like no bonds, without asking E", () => {
+    for (const result of [evaluate(), evaluate(bonds, answer(0))]) {
+      expect(amounts(result)).toEqual(before);
+      expect(result.pending()).not.toContain(KEY);
+      expect(result.pending()).not.toContain(CALIFORNIA_PART);
+    }
+  });
+
+  it("only the California amounts wait once C is known, then E settles them", () => {
+    const partial = evaluate(bonds, answer(20_000));
+    expect(partial.pending()).toContain(CALIFORNIA_PART);
+    expect(amounts(partial)).toEqual([after[0], after[1], undefined, undefined, undefined]);
+    const complete = evaluate(bonds, answer(20_000), allocation(share, 20_000, 20_000));
+    expect(complete.pending()).not.toContain(CALIFORNIA_PART);
+    expect(amounts(complete)).toEqual(after);
+    expect(complete.value(nr("3.line.c27_total_ca_law"))).toBe(after[0]);
+  });
+});
+
+it("ordinary interest stays in column A without filling D or the tax before C", () => {
+  const mixed = run([...nonresident, interest({ box8: 20_000, box1: 1000 })]);
+  expect(mixed.value(nr("0.line.2b_federal"))).toBe(1000);
+  expect(mixed.value(nr("0.line.2b_total_ca_law"))).toBeUndefined();
+  expect(mixed.value("form-540nr.1.line.19_total_taxable_income")).toBeUndefined();
+  expect(amounts(mixed)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+});
+
+it("the same totals wait on a business's California depreciation", () => {
+  const business = makeBusinessFactKey("tervayne-trail-design");
+  const rows = malenarin.facts.map((row) => {
+    if (row.key !== business) return row;
+    const value = row.value as BusinessFactValue;
+    return { ...row, value: { ...value, expenses: { ...value.expenses, depreciation: 2000 } } };
+  });
+  const open = run(rows);
+  expect(open.pending()).toContain(business);
+  expect(amounts(open)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+});
+
+it("FTB 3526 waits for gross income without removing the federal interest deduction", () => {
+  const evaluate = (...more: TaxFactRow[]) =>
+    run([...itemizers.facts, bonds, ...more], itemizers.decisions);
+  const open = evaluate();
+  for (const line of [
+    "4a_gross_investment_income",
+    "4f_investment_income",
+    "6_net_investment_income",
+    "7_disallowed_interest_carryforward",
+    "8_investment_interest_deduction",
+    "10_california_adjustment",
+  ]) {
+    expect(open.value("form-3526.0.line." + line), line).toBeUndefined();
+  }
+  // $1,900 real estate tax + $8,059 mortgage + $1,900 investment interest + $30,000 gifts.
+  expect(open.value("form-540.line.18_deductions")).toBe(41_859);
+  for (const addition of [0, 20_000]) {
+    const resolved = evaluate(answer(addition));
+    expect(resolved.value("form-3526.0.line.4a_gross_investment_income")).toBe(5200 + addition);
+    expect(resolved.value("form-3526.0.line.8_investment_interest_deduction")).toBe(1900);
+  }
+});
+
+it.each([
+  {
+    id: "schedule-p",
+    rows: facts,
+    choices: decisions,
+    key: "decisions.scope.must_file_schedule_p",
+  },
+  {
+    id: "schedule-p-540nr",
+    rows: nonresident,
+    choices: malenarin.decisions,
+    key: "decisions.scope.must_file_schedule_p_540nr",
+  },
+])(
+  "$id waits for taxable income before combining it with adjustments",
+  ({ id, rows, choices, key }) => {
+    const file = withDecisions(choices, { [key]: true });
+    const open = run([...rows, bonds], file);
+    const settled = run([...rows, bonds, answer(0)], file);
+    const fields = open.result.forms
+      .get(id)!
+      .fields.filter(({ fieldId }) => /\.line\.(15|19|2[0-4])_/.test(fieldId));
+    expect(fields).toHaveLength(7);
+    for (const { fieldId } of fields) {
+      expect(open.value(fieldId), fieldId).toBeUndefined();
+      if (!fieldId.includes(".20_")) expect(settled.value(fieldId), fieldId).toBeDefined();
+    }
+  },
+);
