@@ -85,7 +85,7 @@ export function lawPageState(
     contents: value?.kind === "contents" ? value.contents : null,
     section: value?.kind === "section" ? sectionOf(value.section, loadedCoverage.value) : null,
     verifiedSections:
-      value?.kind === "contents"
+      value?.kind === "contents" && value.contents.source !== "texas"
         ? verifiedSectionsByNumber(loadedCoverage.value, value.contents.source)
         : {},
     problem,

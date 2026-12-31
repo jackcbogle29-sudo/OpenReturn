@@ -21,8 +21,11 @@ export function setLawSwitches(off: readonly LawLibrary[]): void {
 }
 
 export function getLibraryDb(library: Library): Client {
-  const query = (sql: string, params: SqlValue[] = []) =>
-    hostKernel().corpus.query(library, sql, params);
+  const query = (sql: string, params: SqlValue[] = []) => {
+    // Until the kernel has a Texas library, report it as missing like any other absent file.
+    if (library === "law:TX") return Promise.reject(new Error("Texas law is not installed."));
+    return hostKernel().corpus.query(library, sql, params);
+  };
   const run = async (sql: string, params?: SqlValue[]): Promise<SqlResult> => ({
     rows: await query(sql, params),
     rowsAffected: 0,
