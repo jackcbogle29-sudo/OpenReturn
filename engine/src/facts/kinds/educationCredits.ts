@@ -11,6 +11,10 @@
  * - an education credit student: one person the filer claims a credit for, with
  *   the answers of Part III and the Adjusted Qualified Education Expenses
  *   Worksheet for each academic period (irs-8863-inst-2025::sec::adjusted-qualified-education-expenses::b01).
+ *   The value false says that the student is not on this return: not the filer,
+ *   the spouse on a joint return, or a dependent it claims. With a matching
+ *   number on the return, leftOut records the filer's explicit confirmation
+ *   instead (8863/studentsOnReturn.ts).
  * - the refundable-credit answers: Part I line 7, asked only of a filer under
  *   24 at the end of 2025 who does not file a joint return
  *   (irs-8863-inst-2025::sec::line-7::b02, b03).
@@ -92,6 +96,17 @@ export interface EducationAcademicPeriod {
   refunds?: number;
 }
 
+/* The two numbers the filer confirmed, keyed by the exact Form 1098-T fact. */
+export interface StudentTinConfirmation {
+  studentTin: string;
+  studentSsn: string;
+}
+type StudentTinConfirmations = Record<string, StudentTinConfirmation>;
+
+export function isStudentLeftOut(value: unknown): value is { leftOut: StudentTinConfirmations } {
+  return typeof value === "object" && value !== null && "leftOut" in value;
+}
+
 export interface EducationCreditStudentFactValue {
   /* Line 20: the student's name as shown on page 1 of the return. */
   studentName: string;
@@ -99,6 +114,12 @@ export interface EducationCreditStudentFactValue {
   studentSsn: string;
   /* Line 22: each institution the student attended; a third one goes on another page 2. */
   institutions: EducationInstitution[];
+  /*
+   * Only when the filer confirms that a Form 1098-T belongs to this student
+   * despite a different TIN. By form1098TKey: the number printed on that
+   * statement and the full number on page 1 when the filer confirmed it.
+   */
+  confirmedTinMismatches?: StudentTinConfirmations;
   /* Line 23: the American opportunity credit was claimed for this student for any 4 tax years before 2025. */
   aocClaimedFourPriorYears: boolean;
   /*
@@ -196,13 +217,16 @@ export interface EducationCreditStudentFact {
   value: EducationCreditStudentFactValue;
 }
 
-/* Every student, in the order recorded: the order of the Parts III. */
+/* Every student with answers, in the order recorded: the order of the Parts III. Neither kind of no holds any. */
 export function getEducationCreditStudentFacts(
   facts: ReadonlyArray<FactRow>,
 ): EducationCreditStudentFact[] {
   return facts
     .filter((row) => row.category === EDUCATION_CATEGORY)
     .filter((row) => isEducationCreditStudentFactKey(row.key))
+    .filter(
+      (row) => typeof row.value === "object" && row.value !== null && !isStudentLeftOut(row.value),
+    )
     .map((row) => ({ key: row.key, value: row.value as EducationCreditStudentFactValue }));
 }
 

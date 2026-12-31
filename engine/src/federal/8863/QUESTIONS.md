@@ -49,7 +49,7 @@ Each item is a place where the form and its instructions do not settle a rule. I
 ## 8. Who cannot claim a credit
 
 - Text: a filer claimed as a dependent, or a nonresident alien for part of 2025 who did not elect resident status, cannot claim a credit (`who-can-claim-an-education-credit::b03`; irs-1040-inst-2025::sec::line-3-2::b01).
-- Default: the dependency is checked (law audit 8863-F2). When the taxpayer is one of the students and the return is not joint, the form asks Schedule 1 line 21's question, `student_loan.claimed_as_dependent` (the same test in the same words). A yes does not file the form; with an explicit decision lines 2–9 and 11–19 are unsupported. A filer who claims a credit for a dependent student is not asked: a filer claimed by another has no dependents (26 U.S.C. 152(b)(1)). No fact holds the nonresident alien answer; Cade asks before he records a student fact. Married filing separately is checked the same way as the dependency.
+- Default: the dependency is checked (law audit 8863-F2). When the taxpayer is one of the students and the return is not joint, the form asks Schedule 1 line 21's question, `student_loan.claimed_as_dependent` (the same test in the same words). A yes does not file the form; with an explicit decision lines 2–9 and 11–19 are unsupported. A filer who claims a credit for a dependent student is not asked: a filer claimed by another has no dependents (26 U.S.C. 152(b)(1)). No fact holds the nonresident alien answer; Cade asks both before he records a student fact, and records `decisions.scope.must_file_8863 = false` for a yes. Married filing separately is checked the same way as the dependency.
 - Changes dollars: yes, if Cade records a student for such a filer.
 
 ## 9. The ages on line 7
@@ -67,7 +67,7 @@ Each item is a place where the form and its instructions do not settle a rule. I
 ## 11. Who files: AGI from facts, and a lone Form 1098-T
 
 - Text: no credit when MAGI is $90,000 or more ($180,000 joint) (`who-can-claim-an-education-credit::b03`). "To be eligible ... the law requires a taxpayer (or a dependent) to have received Form 1098-T" (`future-developments::b01`).
-- Default: a student fact or a Form 1098-T files the form, unless the least AGI the facts allow (`agiFloor`, as Form 8880 does) is already at the limit. A Form 1098-T that no student fact names asks for that student (`education.credit_student.<slug>`, the slug of the 1098-T key), and the totals wait. `decisions.scope.must_file_8863 = false` turns the form off for a student the filer does not claim.
+- Default: a student fact or a Form 1098-T files the form, unless the least AGI the facts allow (`agiFloor`, as Form 8880 does) is already at the limit. A Form 1098-T that no student fact names asks for that student (`education.credit_student.<slug>`, the slug of the 1098-T key), and the totals wait. Under that key, `false` says the student is not on this return. When the statement matches someone here, `leftOut` confirms the filer wants to leave it out anyway (item 19). `decisions.scope.must_file_8863 = false` turns the form off for a filer who cannot take the credit at all (item 8).
 - Changes dollars: no; it changes what Cade asks.
 
 ## 12. Worksheet line 5 credits the engine does not compute
@@ -111,6 +111,16 @@ Each item is a place where the form and its instructions do not settle a rule. I
 - Text: "Lifetime learning credit: Qualified education expenses include amounts paid for books, supplies, and equipment only if required to be paid to the institution as a condition of enrollment or attendance" (`qualified-education-expenses::b01`).
 - Default: `courseMaterialsPaid` counts for the American opportunity credit only. Materials that must be paid to the school belong in `tuitionAndFeesPaid`. The blind fill made the same choice.
 - Changes dollars: yes, if materials that must be paid to the school are stated as course materials.
+
+## 19. Whose student it is
+
+- Text: "You may be able to claim an education credit if you, your spouse, or a dependent you claim on your tax return was a student" (`who-can-claim-an-education-credit::b01`; 26 U.S.C. 25A(f)(1)(A)). Line 21 is the student's number "as shown on page 1 of your tax return" (`line-21::b01`).
+- Default: a student counts when the full number in the answer is the filer's, the spouse's on a joint return, or that of a dependent on the Dependents table (`studentsOnReturn.ts`). The school may show only the last four digits on Form 1098-T (irs-1098et-inst-2025::sec::specific-instructions-for-form-1098-t::b07). Those digits alone never identify a student for the credit. A name does not decide, since a parent and a child can share one. The engine cannot tell a stranger from a dependent who is not recorded yet or a misread number, so the form asks for the student fact and its totals wait. If two otherwise eligible records share a number or statement, Part III omits both until the filer resolves the conflict.
+- A no: `false` settles a statement with no unique match. If it matches someone here, ask again: the filer may have added a dependent since answering. The filer can still decline the credit for one student under 26 U.S.C. 25A(e) (“A taxpayer may elect not to have this section apply” to one individual's expenses), or confirm the statement belongs to someone else. Record `leftOut` by statement key with its printed `studentTin` and the matching full `studentSsn` on page 1. Ask again if a match changes.
+- Limit: a later dependent or joint return can make a no stale without revealing a match. With a missing or wrong number, or last four digits shared by two people, the engine cannot tell from the name. Cade revisits earlier no answers when a dependent is added or the return becomes joint.
+- Not asked: a dependent the filer could claim and does not ("don't claim on your tax return a dependent who is an eligible student (even if entitled to claim the dependent)", irs-pub-970-2025::sec::who-can-claim-a::b02). No dependent fact, no credit. Cade says that the credit goes with the claim.
+- Form 1040 line 16's recapture question (Form 1098-T box 4) stays for a student left out: the refund can be of tuition claimed in an earlier year.
+- Changes dollars: yes. Without this rule a stranger's tuition raised the credit.
 
 ## Second opinions
 

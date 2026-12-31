@@ -24,6 +24,7 @@ import {
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   makeW2FactKey,
+  STUDENT_LOAN_KEYS,
   type BusinessFactValue,
   type ForeignEarnedIncomeFactValue,
   type Form8867AnswersFactValue,
@@ -34,6 +35,7 @@ import type { AIDecisionRow, TaxFactRow } from "../../../../src/facts/rows.js";
 import { evaluateScenario } from "../../../../src/index.js";
 import { decisionRow } from "../../../helpers/fixtureBuilders.js";
 import { bairScenario } from "../../../scenarios/synthetic/bair/index.js";
+import { COLLEGE_1098T_KEY, MAIGAN } from "../../../scenarios/synthetic/maigan/facts.js";
 import { maiganScenario as base } from "../../../scenarios/synthetic/maigan/index.js";
 
 /* Each case evaluates whole returns synchronously: yield to the event loop first. */
@@ -94,7 +96,18 @@ function evaluate(facts: TaxFactRow[], decisions: AIDecisionRow[] = base.decisio
         each.mustFile.ok && each.mustFile.value,
         each.fields.map((one) => [one.fieldId, JSON.stringify(one.result)]),
       ]);
-  return { files, line, checked, field, missing: form?.missingInputs ?? [], valuesOf };
+  const limit = result.forms
+    .get("form-8863")
+    ?.fields.find((each) => each.fieldId === "form-8863.0.line.4_limit_minus_agi")?.result;
+  return {
+    files,
+    line,
+    checked,
+    field,
+    missing: form?.missingInputs ?? [],
+    valuesOf,
+    limit: limit?.ok ? limit.value : undefined,
+  };
 }
 
 describe("Form 8867 who files (irs-8867-inst-2025::sec::general-instructions::b01)", () => {
@@ -288,14 +301,28 @@ describe("Form 8867 lines the return settles", () => {
 
   it("unchecks AOTC and settles HOH-only N/A / form exit when MAGI phases out AOTC at line 4 = 0 (8867-F1)", () => {
     const tavi = base.facts.find((fact) => fact.key === TAVI)!.value as object;
-    const hohFacts = withFacts(
-      {
-        [TAVI]: { ...tavi, releasedToNoncustodialParent: true },
-        [makeDependentFactKey("rhea")]: null,
+    // With neither child claimed, keep the filer as the student so line 4 actually runs.
+    const filerStudied = {
+      [makeDependentFactKey("rhea")]: null,
+      [RHEA_STUDENT]: {
+        ...(base.facts.find((fact) => fact.key === RHEA_STUDENT)!.value as object),
+        studentName: `${MAIGAN.firstName} ${MAIGAN.lastName}`,
+        studentSsn: MAIGAN.ssn,
       },
-      [row(GAMBLING_KEYS.winningsNotOnW2G, 60_000)],
-    );
+      [COLLEGE_1098T_KEY]: {
+        ...(base.facts.find((fact) => fact.key === COLLEGE_1098T_KEY)!.value as object),
+        studentName: `${MAIGAN.firstName} ${MAIGAN.lastName}`,
+        studentTin: undefined,
+      },
+      [STUDENT_LOAN_KEYS.claimedAsDependent]: false,
+      [GAMBLING_KEYS.winningsNotOnW2G]: 60_000,
+    };
+    const hohFacts = withFacts({
+      ...filerStudied,
+      [TAVI]: { ...tavi, releasedToNoncustodialParent: true },
+    });
     const hohRun = evaluate(hohFacts);
+    expect(hohRun.limit).toBe(0);
     expect(hohRun.files).toBe(true);
     expect(hohRun.line("0.line.credit_claimed_aotc")).toBe(false);
     expect(hohRun.checked("0.line.2_completed_credit_worksheets")).toBe("na");
@@ -303,17 +330,12 @@ describe("Form 8867 lines the return settles", () => {
     expect(hohRun.checked("0.line.7a_completed_form_8862")).toBe("na");
     expect(hohRun.checked("1.line.13_aotc_substantiation_provided")).toBeUndefined();
 
-    const singleFacts = withFacts(
-      {
-        [TAVI]: null,
-        [makeDependentFactKey("rhea")]: null,
-      },
-      [row(GAMBLING_KEYS.winningsNotOnW2G, 60_000)],
-    );
+    const singleFacts = withFacts({ ...filerStudied, [TAVI]: null });
     const singleRun = evaluate(
       singleFacts,
       withDecision("decisions.scope.filing_status", "single"),
     );
+    expect(singleRun.limit).toBe(0);
     expect(singleRun.files).toBe(false);
     expect(singleRun.missing).toEqual([]);
   });
