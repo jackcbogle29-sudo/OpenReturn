@@ -449,8 +449,10 @@ describe("leaving out a statement whose number is also on this return (26 USC 25
   });
 });
 
-// Each student's 2,100 + 2,200 + 250 reaches the $4,000 cap. Two credits of 2,500
-// give 2,000 refundable and 3,000 limited to the tax on 26,375 (2025 HOH table).
+/*
+ * Each student's 2,100 + 2,200 + 250 reaches the $4,000 cap. Two credits of 2,500
+ * give 2,000 refundable and 3,000 limited to the tax on 26,375 (2025 HOH table).
+ */
 const TWO_STUDENTS = [2000, 2825];
 const SECOND = makeEducationCreditStudentFactKey("dara-second");
 const otherSchool = {
