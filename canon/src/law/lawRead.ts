@@ -192,7 +192,7 @@ export interface StoredBlock extends PathBlock {
 
 export interface StoredSection {
   source: LawSource;
-  /** As printed: "469", "1400Z–2", "1.469-5T", "17024.5". */
+  /** Citation key. Texas includes the book, e.g. "fam-3.102". */
   number: string;
   heading: string;
   blocks: StoredBlock[];

@@ -16,7 +16,7 @@ Search, Ask, and Ground all accept an optional `jurisdictions` list of active ju
 
 - A document's jurisdiction comes from its publisher in the single table `canon/src/jurisdiction.ts` (adding a state is one row).
 - The filter applies inside both search legs before top-N ranking.
-- `searchLaw` searches `lawSources` for active jurisdictions; statute rounds in Ask and Ground search only the statutes (IRC / CA RTC), never regulations, within one statute's hit budget. Every result records the jurisdictions searched.
+- `searchLaw` searches `lawSources` for active jurisdictions; statute rounds in Ask and Ground search only the statutes (IRC / CA RTC / Texas law), never regulations, within one statute's hit budget. Every result records the jurisdictions searched.
 
 ## Ask & Ground workflows
 
@@ -63,11 +63,12 @@ Rows are written before embedding so an Ollama outage never wastes contextualiza
 
 ## The law library (`canon/.data/law/<jurisdiction>.db`)
 
-One SQLite/libsql file per jurisdiction (`federal.db`, `ca.db`), same schema/search as `corpus.db`, addressed via `Library = "corpus" | "law:<jurisdiction>"` (`canon/src/law/lawLibrary.ts`). Manifest: `canon/seed/law.manifest.json`.
+One SQLite/libsql file per jurisdiction (`federal.db`, `ca.db`, `tx.db`), same schema/search as `corpus.db`, addressed via `Library = "corpus" | "law:<jurisdiction>"` (`canon/src/law/lawLibrary.ts`). Manifest: `canon/seed/law.manifest.json`.
 
-- **Documents:** Federal IRC (`usc-26-2025`, `parseUslm.ts`) and 26 CFR Parts 1 & 301 (`cfr-26-2025`, `parseEcfr.ts`) under `sources/2025/law/federal/`; California RTC Division 2 (`ca-rtc-2025`, `CA_LIBRARY_SCOPE` in `canon/src/law/caScope.ts`, extracted via `npm run corpus -- law extract-ca <zip>`) under `sources/2025/law/state/ca/rtc/`.
+- **Documents:** Federal IRC (`usc-26-2025`, `parseUslm.ts`) and 26 CFR Parts 1 & 301 (`cfr-26-2025`, `parseEcfr.ts`) under `sources/2025/law/federal/`; California RTC Division 2 (`ca-rtc-2025`, `CA_LIBRARY_SCOPE` in `canon/src/law/caScope.ts`, extracted via `npm run corpus -- law extract-ca <zip>`) under `sources/2025/law/state/ca/rtc/`; Texas Constitution art. XVI, § 15 and Family Code chapters 2–4 (`tx-law-2025`, `parseTexas.ts`, four pinned pages) under `sources/2025/law/state/tx/statutes/`.
 - **Never searched by default:** Only searched on explicit `law search` / `law read` or when Ask/Ground judges ask for statutes. `searchLaw` interleaves documents (statute first) so larger regulation sets don't drown out statute hits.
 - **California specifics:** Bare citations resolve to IRC; California requires `source: "california"`, `jurisdictions: ["CA"]`, or `"CA 17041(a)"`. Dual-operative sections have two rows (`s17058`, `s17058-v2`). Note IRC conformity date (CA RTC § 17024.5: Jan 1, 2025 for 2025+). See `docs/california-law-sources.md` before adding new CA legal sources.
+- **Texas specifics:** Texas has law only, no instructions in `corpus.db`. With federal and CA on, leaving `TX` off changes no instruction search or prompt (`hasInstructions` in `jurisdiction.ts`). Use `"TX 3.102(a)"`, `"Tex. Const. art. XVI, § 15"`, `source: "texas"` or `jurisdictions: ["TX"]`. A bare `3.102` is a regulation. The title's date is the UTC download date. Each section's heading gives its latest history note.
 - **Block IDs & ingest:** Citation-based IDs (`usc-26-2025::sec::s469::g-1`, `cfr-26-2025::sec::s1.469-5t::a-1`). No LLM call at ingest; statutory notes stay in the stored source zip.
 - **CLI for coding agents:** `npm run corpus -- search "<words>"`, `read <blockId>`, `cite <blockId>`, `law search`, `law read`. In a git worktree these automatically read the main checkout's library.
 

@@ -1,7 +1,7 @@
 import { asStr, getDocument } from "../db/corpusStore";
 import { openLibraryDb } from "../db/libsql";
 import { versionOfSectionId } from "./caCitation";
-import { citationIn, type LawSource } from "./citation";
+import { type LawSource, sectionLabel } from "./citation";
 import { lawLibraryOfId, lawLibraryOfSource } from "./lawLibrary";
 import { catchlineOf, lawDocIdOf, sectionNumber } from "./lawRead";
 import { splitTexasCitation } from "./texasCitation";
@@ -99,11 +99,9 @@ async function childrenOf(
 
 function tocChild(source: LawSource, sectionId: string, heading: string): LawTocChild {
   if (!isSectionHeading(heading)) return { kind: "group", node: nodeOf(sectionId), heading };
-  const number = sectionNumber(heading);
   return {
     kind: "section",
-    number,
-    citation: citationIn(source, number, []),
+    ...sectionLabel(source, sectionNumber(heading)),
     heading: catchlineOf(heading),
     version: source === "california" ? versionOfSectionId(sectionId) : 1,
   };

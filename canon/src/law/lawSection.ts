@@ -1,6 +1,6 @@
 import { getDocument } from "../db/corpusStore";
 import { versionOfSectionId } from "./caCitation";
-import { citationIn, type LawSource, parseLawTarget, sourceOfTarget } from "./citation";
+import { type LawSource, parseLawTarget, sectionLabel, sourceOfTarget } from "./citation";
 import { lawLibraryOfSource } from "./lawLibrary";
 import {
   catchlineOf,
@@ -70,8 +70,7 @@ export async function readLawSection(input: string): Promise<LawSectionPage | nu
   return {
     source,
     section: {
-      number: first.number,
-      citation: citationIn(source, first.number, []),
+      ...sectionLabel(source, first.number),
       heading: catchlineOf(first.heading),
       breadcrumbs: await ancestorsOf(ids[0]),
     },

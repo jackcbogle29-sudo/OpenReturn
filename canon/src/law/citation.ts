@@ -9,7 +9,7 @@ import {
   regSlugOf,
   slugOf,
 } from "./lawIds";
-import { splitTexasCitation, texasCitationOf } from "./texasCitation";
+import { splitTexasCitation, texasCitationOf, texasSectionLabel } from "./texasCitation";
 
 /*
  * Citations as people write them, and the blocks they name. A Code
@@ -194,6 +194,12 @@ export function sectionIdIn(docId: string, source: LawSource, section: string): 
   if (source === "california") return `${docId}::sec::${caSlugOf(section)}`;
   if (source === "regulations") return `${docId}::sec::${regSlugOf(section)}`;
   return `${docId}::sec::${slugOf(`s${section}`)}`;
+}
+
+/** The printed number and the full citation that reopens the section. */
+export function sectionLabel(source: LawSource, section: string) {
+  if (source === "texas") return texasSectionLabel(section);
+  return { number: section, citation: citationIn(source, section, []) };
 }
 
 /** The citation of a path within one source. */

@@ -1,7 +1,7 @@
 /*
  * A Texas number needs its book. The Family Code and the Constitution
- * share a law file, but not a number space. Both the section id and the
- * reader's section number include the book ("fam-3.102", "const-16.15").
+ * share a law file. Keys include the book ("fam-3.102", "const-16.15"),
+ * while the reader shows the printed number ("3.102", "15").
  * A bare 3.102 stays a federal regulation.
  */
 
@@ -17,9 +17,13 @@ export function splitTexasCitation(raw: string): { section: string; rest: string
   return article ? { section: "const-16." + article[1], rest: article[2] } : null;
 }
 
+export function texasSectionLabel(section: string) {
+  const family = section.startsWith("fam-");
+  const number = section.slice(family ? "fam-".length : "const-16.".length);
+  const prefix = family ? "Tex. Fam. Code § " : "Tex. Const. art. XVI, § ";
+  return { number, citation: prefix + number };
+}
+
 export function texasCitationOf(section: string, path: string[]): string {
-  const head = section.startsWith("fam-")
-    ? "Tex. Fam. Code § " + section.slice("fam-".length)
-    : "Tex. Const. art. XVI, § " + section.slice("const-16.".length);
-  return head + path.map((part) => "(" + part + ")").join("");
+  return texasSectionLabel(section).citation + path.map((part) => "(" + part + ")").join("");
 }

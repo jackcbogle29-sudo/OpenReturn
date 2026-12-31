@@ -37,6 +37,7 @@ const pages = {
  <p class="left">Amended by:</p>
  <p>Acts 2009, 81st Leg., R.S., Ch. 978 (H.B. 3666), Sec. 9, eff. September 1, 2009.</p>`,
   "FA.3.htm": `<p class="center">CHAPTER 3. MARITAL PROPERTY RIGHTS AND LIABILITIES</p>
+ <p class="center">SUBCHAPTER B. MANAGEMENT, CONTROL, AND DISPOSITION OF MARITAL PROPERTY</p>
  <p><a>Sec. 3.102. MANAGING COMMUNITY PROPERTY.</a> (a) During marriage, each spouse has the sole management</p>
  <p>(1) personal earnings;</p><p>(2) revenue from separate property;</p>`,
   "FA.4.htm": `<p class="center">CHAPTER 4. PREMARITAL AND MARITAL PROPERTY AGREEMENTS</p>
@@ -80,10 +81,50 @@ it("rejects the first changed download before creating a database, with both ful
     const error = await ingestLaw(entry).catch((err: Error) => err.message);
     for (const word of [first.file, first.sha256, sha256(newer), "sidecar"])
       expect(error).toContain(word);
+    expect(error).toContain("law fetch --jurisdiction TX");
     expect(existsSync(file)).toBe(false);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it.each([
+  ["ch3-subchapter-b", "3.102", "Tex. Fam. Code § 3.102"],
+  ["art16", "15", "Tex. Const. art. XVI, § 15"],
+])("shows the printed number in %s and opens its full citation", async (node, number, citation) => {
+  await ingestLaw(fixture());
+  const child = (await readLawToc("texas", node))!.children[0];
+  expect(child).toMatchObject({ kind: "section", number, citation });
+  if (child.kind !== "section") throw new Error("Expected a section");
+  const page = await readLawSection(child.citation);
+  expect(page?.section).toMatchObject({ number, citation });
+  expect((await readLaw(page!.section.citation))?.citation).toBe(citation);
+});
+
+it.each([
+  ["1-a", "1-b"],
+  ["1-1", "1-2"],
+])("cites (%s) and (%s) separately from (1) and (2) when (a) splits", async (first, second) => {
+  const changed = pages["FA.3.htm"].replace(
+    "<p>(2)",
+    `<p>(${first}) inserted one;</p><p>(${second}) inserted two;</p><p>(2)` +
+      " Long text.".repeat(120),
+  );
+  await ingestLaw(fixture({ "FA.3.htm": changed }));
+  expect((await readLaw("TX 3.102(a)(1)"))!.blocks[0].text).not.toContain("inserted");
+  for (const [mark, word] of [
+    [first, "one"],
+    [second, "two"],
+  ]) {
+    const inserted = await readLaw(`TX 3.102(a)(${mark})`);
+    expect(inserted?.blocks[0]).toMatchObject({
+      citation: `Tex. Fam. Code § 3.102(a)(${mark})`,
+      text: `(${mark}) inserted ${word};`,
+    });
+  }
+  expect((await readLaw("TX 3.102(a)(2)"))?.blocks[0].citation).toBe(
+    "Tex. Fam. Code § 3.102(a)(2)",
+  );
 });
 
 it("keeps separate cites for (a-1) and (a)(1), even when the parent splits", async () => {
@@ -159,6 +200,7 @@ it("rechecks saved pages even on a sha skip, retains the database and restores a
   const error = await ingestLaw(entry).catch((err: Error) => err.message);
   for (const word of ["FA.4.htm", entry.sidecar.files[3].sha256, sha256(changed), "sidecar"])
     expect(error).toContain(word);
+  expect(error).toContain("law fetch --jurisdiction TX");
   expect(sha256(readFileSync(file))).toBe(before);
   rmSync(page);
   expect((await ingestLaw(entry)).skipped).toBe(true);

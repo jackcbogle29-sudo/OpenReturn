@@ -1,4 +1,4 @@
-import { CA_SCHEME } from "./caDesignators";
+import { CA_SCHEME, nextLetters } from "./caDesignators";
 import type { OutlineScheme } from "./ecfrDesignators";
 import type { Entry } from "./ecfrEntries";
 
@@ -11,16 +11,19 @@ export const TEXAS_SCHEME: OutlineScheme = {
   ...CA_SCHEME,
   kindsOf: ({ token, italic }) => CA_SCHEME.kindsOf({ token: token.split("-")[0], italic }),
   follows(kind, last, token) {
-    const [base, inserted = "0"] = last.split("-");
-    if (token.includes("-")) return token === base + "-" + (Number(inserted) + 1);
-    return CA_SCHEME.follows(kind, base, token);
+    const [base, inserted] = last.split("-");
+    if (!token.includes("-")) return CA_SCHEME.follows(kind, base, token);
+    // Insertions after (1) run (1-a), (1-b), while (a) takes (a-1), (a-2).
+    if (kind === "number" && /-[a-z]+$/.test(token))
+      return token === base + "-" + (inserted ? nextLetters(inserted) : "a");
+    return token === base + "-" + (Number(inserted ?? 0) + 1);
   },
   idSegment: (token) => token.replace("-", "_"),
 };
 
 // The Council prints one number at the start of each numbered paragraph.
 export function texasEntry(text: string): Entry {
-  const mark = /^\(([a-zA-Z0-9]+(?:-\d+)?)\)(?: |$)/.exec(text);
+  const mark = /^\(([a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)?)\)(?: |$)/.exec(text);
   if (!mark) return { kind: "text", text, example: false };
   return {
     kind: "paragraph",
