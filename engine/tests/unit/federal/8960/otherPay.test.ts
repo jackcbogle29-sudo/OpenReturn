@@ -271,9 +271,11 @@ describe("pay outside W-2 box 1 and the income tests", () => {
       qualifiedPropertyUbia: 0,
     });
     const run = evaluate([...identity, w2(180_000), household(30_000), business]);
-    // $230,000 less $268 half SE tax and $15,750 standard deduction.
-    // ($213,982 − $197,300) / $50,000 = .33364. $19,732 × .66636 = $13,149.
-    // 20% gives $2,630 less the phased-in wage limit ($877).
+    /*
+     * $230,000 less $268 half SE tax and $15,750 standard deduction.
+     * ($213,982 − $197,300) / $50,000 = .33364. $19,732 × .66636 = $13,149.
+     * 20% gives $2,630 less the phased-in wage limit ($877).
+     */
     expect(run.files("form-8995-a")).toBe(true);
     expect(run.files("form-8995")).toBe(false);
     expect(run.value("form-8995-a", "1.line.33")).toBe(213_982);
