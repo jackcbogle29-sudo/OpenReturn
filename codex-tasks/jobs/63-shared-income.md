@@ -78,16 +78,31 @@ The base return is `careane` with only her identity and filing answers, one W-2 
 
 # Part 63c: filers who are not "married filing separately"
 
-A person divorced in 2025, a married head of household and a registered partner share income too. The engine asks them only with a sign on file: the answer that they were married in the year, a joint or separate 2024 return, a former spouse's number on line 26, a lived-apart answer, or a California partner status with a home in California, Nevada or Washington. The cases are in the old `splitsIncome.test.ts`. Two things change:
+A person divorced in 2025, a married head of household and a registered partner share income too. The engine asks them only with a sign on file: the answer that they were married in the year, a joint or separate 2024 return, a former spouse's number on line 26, a lived-apart answer, or a California partner status with a home in California, Nevada or Washington. The cases are in the old `splitsIncome.test.ts`. The base return below is the one of 63b: pay of $60,000 with $6,000 withheld, and a spouse with $120,000 and $15,000. Every amount was run on the old branch and worked by hand.
 
+| # | Return | Expected | Old branch |
+| --- | --- | --- | --- |
+| 1 | Texas, head of household, nothing else said | Asks once whether the filer was married at any time in 2025 | **Ready**, tax $4,025, refund $1,975, no question |
+| 2 | Row 1, never married in the year | Ready, $4,025 and $1,975 | As expected |
+| 3 | Row 1, married, or an answer that they lived apart for the last six months | Asks whether income is shared | As expected |
+| 4 | Row 3, yes, both pays stated, nothing else shared | Line 1a **$90,000**, 25a **$10,500**, tax **$7,778**, refund **$2,722**. Also in California, on the federal lines | As expected |
+| 5 | Row 3, but apart only for the last six months of 2025, and the filer says "so it's a no" | The apart rule needs the whole year: the answer is yes, row 4 | Rests on Cade's text |
+| 6 | Single, divorced June 30, 2025. Own pay $30,000 before and $30,000 after, the spouse's $60,000 with $7,500 withheld all before | Line 1a **$75,000**, 25a **$8,250**, tax **$7,955**, refund **$295** | As expected, once the marriage is on file |
+| 7 | Single, nothing that points to a marriage | Exactly as today. Cade asks (63d), not the engine | As expected |
+
+Three things change:
+
+- **A head of household is asked.** It is the one unmarried rate that a married person can use, so the status is a sign of its own. With a home in a community property state, and no answer from FTB 3532, ask `community_property.married_during_year`. A California return asks through FTB 3532, as below: one question, not two. Four samples have such a return: `porter`, `ellorien`, `maigan` and `takima`. Read what each says about a marriage, and give it the answer that fits. Don't do the same for single filers: 247 of the 362 samples are single with a home in one of the nine states. Name that gap in the pull request.
 - **Partners get one question.** Today and on the old branch, a partner who files separately in California is asked `ca_rdp.community_income_split`. They say yes, and the federal return keeps their own pay in full, $5,075, with no word (ran). Ask the federal question, and let Schedule RDP read its answer. California reads federal, never the reverse.
 - **No new California key in federal code.** The old branch read FTB 3532's marital answer there, and so asked people who divorced years ago. Let FTB 3532's own resolver (`state/ca/3532/resolveInfo.ts:101`) ask `community_property.married_during_year` when its answer names a marriage. The federal question follows from a yes.
 
-Samples: `annoura` and `reanne` say no. Pull request #49 changes `annoura` too.
+**In Cade's `community-property` skill, two sentences.** A head of household who is married lived apart for the last six months at least, which is not the whole year that the apart rule needs. In Texas shared income runs until the divorce, and moving out doesn't end it. In California it ends when the couple separates for good (row 12 of 63b).
+
+Samples: `annoura` and `reanne` say no too. Pull request #49 changes `annoura` too.
 
 # Part 63d: Cade
 
-Remove the stop for separate returns from `cade/src/skills/texasResident.ts`. In the Texas skill and in California scoping, add one clause to the filing status question of a single or head of household filer: were they married or in a registered partnership at any time in 2025? Record `community_property.married_during_year`. Job 61b moves California scoping word for word, so whichever comes second carries this line along. No list of states, nothing in the shared rows.
+Remove from `cade/src/skills/texasResident.ts` the stop for separate returns, and the two that the review of #56 adds: a head of household who was married in 2025, and a single filer whose marriage ended in 2025. Each of the three now gets the questions of 63b and 63c instead. None may be removed before the engine asks: today a married Texan who files as head of household gets $4,025 in place of $7,778. In the Texas skill and in California scoping, add one clause to the filing status question of a single or head of household filer: were they married or in a registered partnership at any time in 2025? Record `community_property.married_during_year`. Job 61b moves California scoping word for word, so whichever comes second carries this line along. No list of states, nothing in the shared rows.
 
 ## Law: cite now, cite later
 
@@ -105,7 +120,7 @@ Remove the stop for separate returns from `cade/src/skills/texasResident.ts`. In
 
 ## Confirmed and not checked
 
-**Ran:** every amount above, each also worked by hand from the law or the form. The merge with `83985b948` conflicts only in `cade.instructions.ts`. On the merged tree the old branch's 176 nearest tests and the import, cycle and field name tests pass. All 362 samples keep every line and question there, and also on the prototype of 63a and 63b. Without the new answer only `carter`, `tcb-ca-007`, `annoura` and `reanne` are asked. The prototype gives all of 63a (540 2EZ was read only) and rows 1 to 7 and 10 to 18 of 63b (row 13 on line 1b). Rows 8 and 9 rest on Cade's text: with that answer the engine gives them.
+**Ran:** every amount above, each also worked by hand from the law or the form. The merge with `83985b948` conflicts only in `cade.instructions.ts`. On the merged tree the old branch's 176 nearest tests and the import, cycle and field name tests pass. All 362 samples keep every line and question there, and also on the prototype of 63a and 63b. Without the new answer only `carter`, `tcb-ca-007`, `annoura` and `reanne` are asked. The prototype gives all of 63a (540 2EZ was read only) and rows 1 to 7 and 10 to 18 of 63b (row 13 on line 1b). Rows 8 and 9 rest on Cade's text: with that answer the engine gives them. Rows 1 to 4, 6 and 7 of 63c ran on the merged tree. The question to every head of household is a decision of this file and has no prototype.
 **Read:** Form 8958 with its instructions (the blank in `sources/`), IRC 66 and 879, 26 CFR 1.66-2, the Texas sections and FTB Pub. 1031, the last four as extracts.
 **Not checked:** Pub. 555 and the Form 8959 instructions themselves. Today Form 8959 takes the filer's own Medicare wages only, and no part changes that: read it. *Seaborn* and the royalty case, from memory or an older note. R&TC on withholding. PDFs, typecheck, lint, the full input suite, the app, any model.
 
@@ -116,6 +131,6 @@ Remove the stop for separate returns from `cade/src/skills/texasResident.ts`. In
 
 ## Check
 
-- **Fails first:** 63a its first three rows. 63b rows 1, 3, 4, 13, 15 and 17 on `main`, and row 16 as a test that must stay quiet. 63c the partner and the FTB 3532 case. Whole returns through `pendingInputs` and `readyToFile`, line 24 included.
+- **Fails first:** 63a its first three rows. 63b rows 1, 3, 4, 13, 15 and 17 on `main`, and row 16 as a test that must stay quiet. 63c rows 1, 3 and 4, the partner and the FTB 3532 case. 63d one test for each of the three stops: the question comes, and no total before the answer. Whole returns through `pendingInputs` and `readyToFile`, line 24 included.
 - **Must not move:** all samples but the named ones, and rows 16, 18 and 19.
 - **Run** what the queue lists, `npm run test:inputs` in full, and for 63b and 63d Cade's tests. Write "no real model has been asked" under Not run.
