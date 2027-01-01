@@ -26,6 +26,14 @@ export const CA_RESIDENCY = {
   nonresident: "non_resident",
 } as const;
 
+/*
+ * A nonresident's answer about all income on the return. False means none
+ * came from California, including the spouse's income on a joint return.
+ * On a joint return, `non_resident` means both spouses lived outside
+ * California all year.
+ */
+export const CA_SOURCE_INCOME_DECISION_KEY = "decisions.scope.has_ca_source_income";
+
 /* Part I line 1: the person's residency during 2025, as the form's three boxes name it. */
 export type CaPersonResidency = "resident" | "part_year_resident" | "nonresident";
 

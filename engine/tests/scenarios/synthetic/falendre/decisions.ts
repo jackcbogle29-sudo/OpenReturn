@@ -27,7 +27,7 @@ export const falendreDecisions: AIDecisionRow[] = [
     true,
     "Texas has no income tax: she deducts general sales taxes on line 5a.",
   ),
-  dec("decisions.scope.must_file_ca_540", false, "Full-year Texas resident."),
+  dec("decisions.scope.has_ca_source_income", false, "She reports no California income in 2025."),
   dec("decisions.scope.ca_residency", "non_resident", "Lived in Dripping Springs, TX all of 2025."),
   dec(
     "decisions.refund.refund_full_overpayment_federal",

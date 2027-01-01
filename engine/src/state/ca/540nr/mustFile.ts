@@ -11,6 +11,7 @@ import {
   CA_HISTORIC_REHAB_KEYS,
   CA_RESIDENCY,
   CA_RESIDENCY_DECISION_KEY,
+  CA_SOURCE_INCOME_DECISION_KEY,
   getCaApportioningBusinessFacts,
   getGamblingWinningsFacts,
   getNonemployeeCompensationFacts,
@@ -194,23 +195,20 @@ function owesCreditRecapture(inputs: ResolverInputs): boolean {
 }
 
 /*
- * The explicit decision decides. Without it, a part-year resident, or a
- * nonresident with California-source income or a credit recapture, is asked: the filing requirement
- * compares gross income and AGI from all sources under California law with the
- * booklet's charts (ca-540nr-booklet-2025::sec::do-i-have-to-file::b01, Steps 1
- * to 4), amounts the resolver cannot see, so Cade decides it. Anyone else does
- * not file: the engine does not test residency, and a nonresident with no
- * California-source income and no recapture has nothing for California to tax
- * (::how-nonresidents-and-part-year-residents-are-taxed::b01).
+ * An explicit Form 540NR decision settles filing. Otherwise ask a
+ * part-year resident, or a nonresident with a California amount, credit
+ * recapture or reported California income (ca-540nr-booklet-2025::sec::do-i-have-to-file::b01).
+ * Without a signal, ask about source: the records alone can miss rental
+ * income. Keep a prior Form 540 no for returns without a source answer.
  */
 export function form540NRMustFile(inputs: ResolverInputs): MustFileResolution {
   const explicit = inputs.decisionByKey.get(MUST_FILE_540NR_KEY);
   const residency = inputs.decisionByKey.get(CA_RESIDENCY_DECISION_KEY);
-  const derivation = (rule: string) => ({
+  const derivation = (rule: string, key = MUST_FILE_540NR_KEY) => ({
     decidedBy: "engine" as const,
     rule,
     triggeredByFactKeys: [],
-    triggeredByDecisionKeys: [MUST_FILE_540NR_KEY, CA_RESIDENCY_DECISION_KEY],
+    triggeredByDecisionKeys: [key, CA_RESIDENCY_DECISION_KEY],
   });
   if (typeof explicit === "boolean") {
     return {
@@ -219,11 +217,25 @@ export function form540NRMustFile(inputs: ResolverInputs): MustFileResolution {
       derivation: derivation(`explicit decision: ${MUST_FILE_540NR_KEY} = ${explicit}`),
     };
   }
-  const asks =
-    residency === CA_RESIDENCY.partYear ||
-    (residency === CA_RESIDENCY.nonresident &&
-      (hasCaliforniaIncome(inputs) || owesCreditRecapture(inputs)));
-  if (asks) return { decisionKey: MUST_FILE_540NR_KEY, value: undefined, derivation: undefined };
+  const ask = (decisionKey: string) => ({ decisionKey, value: undefined, derivation: undefined });
+  if (residency === CA_RESIDENCY.partYear) return ask(MUST_FILE_540NR_KEY);
+  if (residency === CA_RESIDENCY.nonresident) {
+    if (hasCaliforniaIncome(inputs) || owesCreditRecapture(inputs)) return ask(MUST_FILE_540NR_KEY);
+    const source = inputs.decisionByKey.get(CA_SOURCE_INCOME_DECISION_KEY);
+    if (source === true) return ask(MUST_FILE_540NR_KEY);
+    if (source !== false && inputs.decisionByKey.get(FORM_540_KEY) !== false) {
+      return ask(CA_SOURCE_INCOME_DECISION_KEY);
+    }
+    const key = source === false ? CA_SOURCE_INCOME_DECISION_KEY : FORM_540_KEY;
+    return {
+      decisionKey: MUST_FILE_540NR_KEY,
+      value: false,
+      derivation: derivation(
+        `nonresident: ${key} = false and no California amount or recapture found`,
+        key,
+      ),
+    };
+  }
   return {
     decisionKey: MUST_FILE_540NR_KEY,
     value: false,
@@ -258,11 +270,29 @@ function form540TwoEZInstead(): MustFileResolution {
 }
 
 /*
- * Form 540's own must-file: its explicit decision, except on a return that
- * files Form 540NR, which does not file Form 540 (which-form-to-use::b01), or
- * Form 540 2EZ. With neither, every return resolves as it did before.
+ * Form 540 is for residents (which-form-to-use::b01). Do not ask a
+ * nonresident about it unless a yes remains after a residency correction:
+ * other California forms still read that answer directly.
  */
 export function form540MustFile(inputs: ResolverInputs): MustFileResolution {
+  if (inputs.decisionByKey.get(CA_RESIDENCY_DECISION_KEY) === CA_RESIDENCY.nonresident) {
+    const answer = inputs.decisionByKey.get(FORM_540_KEY);
+    if (answer === true) {
+      return { decisionKey: FORM_540_KEY, value: undefined, derivation: undefined };
+    }
+    if (answer === undefined) {
+      return {
+        decisionKey: FORM_540_KEY,
+        value: false,
+        derivation: {
+          decidedBy: "engine",
+          rule: "A nonresident does not file the resident Form 540",
+          triggeredByFactKeys: [],
+          triggeredByDecisionKeys: [CA_RESIDENCY_DECISION_KEY],
+        },
+      };
+    }
+  }
   if (!files540NR(inputs)) {
     if (inputs.decisionByKey.get(FORM_540_2EZ_KEY) === true) return form540TwoEZInstead();
     return resolveMustFile(inputs.decisionByKey, { explicitKey: FORM_540_KEY });

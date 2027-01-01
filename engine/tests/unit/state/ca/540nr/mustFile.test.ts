@@ -27,9 +27,16 @@ type Fact = { key: string; category: string; value: unknown };
 
 const RESIDENCY = "decisions.scope.ca_residency";
 
-function mustFile(facts: Fact[], residency: string | null = "non_resident") {
-  const decisions = residency === null ? [] : [{ decisionKey: RESIDENCY, decision: residency }];
-  return form540NRMustFile(makeResolverInputs({ facts, decisions })).value;
+function mustFile(facts: Fact[], residency: string | null = "non_resident", source?: boolean) {
+  const decisions = [
+    ...(residency === null ? [] : [{ decisionKey: RESIDENCY, decision: residency }]),
+    ...(source === undefined
+      ? []
+      : [{ decisionKey: "decisions.scope.has_ca_source_income", decision: source }]),
+  ];
+  const result = form540NRMustFile(makeResolverInputs({ facts, decisions }));
+  expect(result.decisionKey).toBe("decisions.scope.must_file_540nr");
+  return result.value;
 }
 
 const w2 = (box15: string, box16: number, box17 = 0): Fact => ({
@@ -46,7 +53,7 @@ describe("a nonresident's California wages", () => {
     expect(mustFile([w2("CA 123-4567-8", 60000)])).toBeUndefined();
   });
   it("a W-2 of another state does not file", () => {
-    expect(mustFile([w2("OR", 60000)])).toBe(false);
+    expect(mustFile([w2("OR", 60000)], "non_resident", false)).toBe(false);
   });
 });
 
@@ -108,7 +115,7 @@ describe("a nonresident's California information returns", () => {
       category: "other",
       value: { box2: 4000, box17: "CA" },
     };
-    expect(mustFile([nec, misc])).toBe(false);
+    expect(mustFile([nec, misc], "non_resident", false)).toBe(false);
   });
 });
 
@@ -120,6 +127,7 @@ describe("a nonresident who owes a credit recapture", () => {
       value: { event: "residence_not_principal", creditAllowed: 2000 },
     };
     expect(mustFile([w2("OR", 50000), recapture])).toBeUndefined();
+    expect(mustFile([recapture], "non_resident", false)).toBeUndefined();
   });
   it("an FTB 3531 recapture of a credit used before is asked", () => {
     const recapture: Fact = {
@@ -135,7 +143,7 @@ describe("a nonresident who owes a credit recapture", () => {
       category: "state_local_tax",
       value: { recaptured: 2000, previouslyUsed: 0 },
     };
-    expect(mustFile([recapture])).toBe(false);
+    expect(mustFile([recapture], "non_resident", false)).toBe(false);
   });
 });
 
@@ -176,7 +184,7 @@ describe("a nonresident's apportioning business (Schedule R)", () => {
       qualifiedBusinessActivity: false,
       sales: { otherReceiptsEverywhere: 500_000, servicesCalifornia: 0 },
     });
-    expect(mustFile([biz])).toBe(false);
+    expect(mustFile([biz], "non_resident", false)).toBe(false);
   });
 
   it("a full-year resident with an apportioning business is not asked for Form 540NR", () => {
