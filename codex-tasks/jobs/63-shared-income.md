@@ -52,7 +52,7 @@ The base return is `careane` with only her identity and filing answers, one W-2 
 | 10 | California, FTB Pub. 1031, example 1: pay $15,000 and $30,000, own dividends of $5,000 on inherited shares | $22,500 + $5,000 = AGI $27,500, tax $1,178 | As expected |
 | 11 | Row 10 in Texas | $22,500 + $2,500. Named stop on line 3b, which names the $2,500 | As expected |
 | 12 | California, example 2: separated June 30, own pay $30,000 before and $30,000 after, spouse $10,000 after | $45,000. With 10% withheld: $4,500, tax $3,275 | As expected |
-| 13 | Yes, and own pay with no W-2 ($3,000, line 1b) | Named stop. Lines 1c to 1h the same | **Ready.** All $3,000 taxed to the filer |
+| 13 | Yes, and own pay with no W-2 ($3,000, line 1b) | With a pay item for it: the right amount, or the named stop of #57 when line 1a would be below 0. With no item for it: asked for the item. Lines 1c to 1h the same | **Ready.** All $3,000 taxed to the filer |
 | 14 | Yes, and own interest of $1,200 on file that no item states | Named stop on line 2b | As expected |
 | 15 | Pay items on file, the question never answered, own interest of $1,200 | The question is asked | **Ready.** All $1,200 taxed to the filer |
 | 16 | Home in Florida, a W-2 with CA in box 15 | Not asked. Box 15 is where they worked, not where they live | **Asked** |
@@ -69,14 +69,14 @@ The base return is `careane` with only her identity and filing answers, one W-2 
 
 **California's answers never settle it.** The question comes also when Form 540 is answered no, with or without the answer on California income, and when that answer is no and nothing else is open. Test both on a Texan. Without this question such a return is ready today.
 
-**On a yes, one rule for everything that is not pay.** The filer's own items for a line, added up, must equal the line within a dollar. If not, the line stops and names both amounts. It covers lines 1b to 1h, 2b, 3b, 5b, 6a, 7a, 8 and 25b. Itemized deductions always stop. An IRA (4b) never needs an item. The form wants the items in any case: each payer on a line of its own, separate income too. The line keeps the amount of the filer's papers, so the dollar can't change a return.
+**On a yes, one rule for everything that is not pay.** The filer's own items for a line, added up, must equal the line within a dollar. If not, the line stops and names both amounts. It covers lines 2b, 3b, 5b, 6a, 7a, 8 and 25b. Lines 1b to 1h belong to the pay check. Itemized deductions always stop. An IRA (4b) never needs an item. The form wants the items in any case: each payer on a line of its own, separate income too. The line keeps the amount of the filer's papers, so the dollar can't change a return.
 
 **This replaces the old branch's largest part.** Drop `scheduleOne.ts`, `matchesOwnItems`, `documentTotal`, `capitalGainTotal`, `hasSource` and most of `communityDocuments.test.ts`. They follow cents through Schedules B, C, D and E to compare what was said with the papers. In the rare case where the simple rule is stricter, it names both amounts and Cade corrects the item. A prototype of 63a and 63b adds 246 lines in `engine/src`, the old branch 670.
 
 **Structure**
 - `facts/kinds/communityProperty.ts:133`: the keys of the old branch, and one for the spouse's other shared income. An item of the spouse on another line answers it too. A yes to it with no item stays open.
 - `federal/8958/question.ts`, new and about 40 lines, called from `federal/1040/resolveInfo.ts:192`. The states come from `federal/8958/lines.ts:74`, the one table. This job adds **no list of states** anywhere, in Cade's text either.
-- `federal/8958/resolveInfo.ts:143`: a yes files the form, a no keeps it off. The round on #57 builds the check that the filer's own pay items don't come to more than the Forms W-2. Take that one check and widen it: after a yes they have to be equal, more or less. `payNotStated` of the old branch shows the cases. Don't build a second check beside it.
+- `federal/8958/resolveInfo.ts:143`: a yes files the form, a no keeps it off. Round 2 on #57 works out one number: what is left of the filer's pay on file, lines 1a to 1h, when the own pay items are taken off. There it asks when the number is below 0. Take that one number and widen the question: after a yes it has to be 0, with the same $0.50 for each item. `payNotStated` of the old branch shows the cases. Don't build a second check beside it.
 - `federal/1040/communityProperty.ts`: the rule, beside `checked` (line 98). `shares.ts` keeps the code of 63a, but an IRA gets a group of its own.
 - Numbers 10, 15, 16 and 17 of `8958/QUESTIONS.md`, rewritten for this.
 - **Samples:** `careane` says yes, `carter` and `tcb-ca-007` say no, with the old branch's reasons. No line of theirs moves. Keep the canary notice.
