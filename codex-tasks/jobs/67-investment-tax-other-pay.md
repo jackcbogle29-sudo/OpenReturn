@@ -42,6 +42,7 @@ With $3,000 in place of the household pay, each of these loses the same $57 on `
 ## Success
 
 - The four returns above, and one test for each of the eight sources.
+- **One test more, added January 1: shared pay with taxable care benefits.** Head of household in Texas, own pay $215,000 and spouse's $179,000, all shared, $5,000 in box 10 with $3,000 of care costs ($2,000 taxable on line 1e), $2,000 of separate interest: AGI $201,000, Form 8960 **$38**, line 24 **$33,851**. It passes on `main` and on #61 today. It is there for the join: #57 alone loses the $38, so this test goes red if somebody merges the two wrongly. With the two pays swapped ($179,000 own) the $38 is still missed on #61 alone and comes back only with #57 joined, so that one is not for this pull request.
 - Nothing is counted twice. Tips (1c), and on 1h disability pensions and corrective distributions, are in the bound already, so don't add the total of line 1h.
 - No new question and no empty Form 8960 for anybody below the limit. All samples keep every line and question, as they do on the prototype.
 

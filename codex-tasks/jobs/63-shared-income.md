@@ -1,11 +1,11 @@
 # Job 63: shared income of couples who file separately, in four small pull requests
 
-**63a is done:** #57 is reviewed and fit at `168fe6e1b`, with one small fix to come. **63b is open** once that fix is pushed. 63c and 63d open later, each with a note in the queue: don't start them before. This brings back closed pull request #1219. The maintainer wants it back on the Texas track after the split by state. It had 32 files and nearly 2,000 lines, so it comes back in four parts, each with one purpose.
+**63a is done:** #57 is reviewed and fit at `9fea707bd`. **63b is open.** 63c and 63d open later, each with a note in the queue: don't start them before. This brings back closed pull request #1219. The maintainer wants it back on the Texas track after the split by state. It had 32 files and nearly 2,000 lines, so it comes back in four parts, each with one purpose.
 
 | Part | What | Branch | Base | Marker line | Waits for |
 | --- | --- | --- | --- | --- | --- |
 | **63a** | Three lines that still ignore a split Form 8958 has made | `codex-job-63a` | the head of `codex-job-49`, pushed as `codex-base-63a` | `Queue job: 63a` | nothing |
-| **63b** | A person who files separately is asked whether income is shared. Shared pay is worked out, anything else stops by name | `codex-job-63b` | the head of `codex-job-63a` with the fix of [pr-57-before-sending](../reviews/pr-57-before-sending.md), as `codex-base-63b` | `Queue job: 63b` | that fix |
+| **63b** | A person who files separately is asked whether income is shared. Shared pay is worked out, anything else stops by name | `codex-job-63b` | `9fea707bd`, the head of `codex-job-63a`, as `codex-base-63b` | `Queue job: 63b` | nothing |
 | **63c** | The same for single and head of household filers with a spouse or registered partner in the year | `codex-job-63c` | the head of 63b, as `codex-base-63c` | `Queue job: 63c` | 63b reviewed as fit |
 | **63d** | Cade: a Texan who files separately is no longer turned away | `codex-job-63d` | the head of 63c with `codex-job-61` merged in, as `codex-base-63d` | `Queue job: 63d` | 63c, and [job 61](61-texas-cade.md) part 61a, both reviewed as fit |
 
@@ -33,6 +33,25 @@
 **Structure.** `magiUpperBound` in `federal/8960/mustFile.ts:116` counts only the filer's own W-2s. Add the most that Form 8958 can bring in: half of the spouse's stated pay. With all of it, the last row files an empty Schedule 2 (ran). `federal/1040/income.ts:345`, `line1zWaits`, must know that the pay waits. `dividedPayGap` and its three callers come from the old branch (`state/ca/540/payments.ts:45`, `540nr/payments.ts:18`, `540-2ez/credits.ts:78`), with their tests and with the flag `hasSplit` in `federal/8958/shares.ts`. Without that flag equal pay looks undivided, and line 71 is $2,000 again (ran). Partners with a joint California return don't stop, and neither do spouses under the apart rule.
 
 # Part 63b: the question, and shared pay
+
+**How this meets #61 (job 67).** #61 goes to the maintainer first, then #57, then 63b. #57 and #61 conflict in one place, `magiUpperBound` in `engine/src/federal/8960/mustFile.ts`. The merge is small and is done by hand when #57 goes up:
+
+```ts
+sumW2Box(inputs, "box1"),
+pay.additional,
+communityWagesInLine1a(allocation),
+```
+
+`additionalWagesForMagi` leaves that sum. Then nothing reads it, so it also leaves `8958/shares.ts` and `8958/resolveInfo.ts`.
+
+- **In 63b:** leave `mustFile.ts` alone and build nothing on `additionalWagesForMagi`. Don't merge #61 in.
+- **Before you hand in:** try the three together in a local merge that you don't push, and run these. Texas, all pay shared. Each return in the first two rows has $2,000 of its own interest, and $5,000 in box 10 with $3,000 of care costs, so $2,000 is taxable on line 1e. Write the result under `## Fork only`.
+
+| Return | Right | #57 without #61 |
+| --- | --- | --- |
+| Head of household, own pay $215,000, spouse's $179,000 | AGI $201,000, Form 8960 **$38**, tax **$33,851** | No form, $33,813, ready |
+| The same, own pay $179,000, spouse's $215,000 | Form 8960 **$38**, tax **$33,716** | No form, $33,678, ready. `main` too |
+| Separate return, own pay $60,000, spouse's $180,000, household pay $3,000 | The bound of `magiUpperBound` is **$123,000** | $123,000. A wrong merge gives $126,000 |
 
 **Goal.** Nobody who files separately and may share income gets a finished return without being asked. A couple who share only pay get the right numbers. Everybody else sees nothing new.
 
