@@ -207,6 +207,7 @@ const DECISION_KEYS = new Set<string>([
   "decisions.refund.refund_full_overpayment_federal",
   "decisions.scope.ca_residency",
   "decisions.scope.filing_status",
+  "decisions.scope.has_ca_source_income",
   "decisions.scope.has_digital_assets",
   "decisions.scope.has_foreign_financial_account",
   "decisions.scope.has_foreign_trust",

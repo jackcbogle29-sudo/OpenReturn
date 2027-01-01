@@ -29,6 +29,8 @@ export const CA_RESIDENCY = {
 /*
  * A nonresident's answer about all income on the return. False means none
  * came from California, including the spouse's income on a joint return.
+ * On a joint return, `non_resident` means both spouses lived outside
+ * California all year.
  */
 export const CA_SOURCE_INCOME_DECISION_KEY = "decisions.scope.has_ca_source_income";
 
