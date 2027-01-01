@@ -1,5 +1,7 @@
-/* A partner's Form 8995 line 1(c) or Form 8995-A line 2 includes their own
- * Schedule SE line 13 share (26 CFR 1.199A-3(b)(1)(vi)). */
+/*
+ * A partner's Form 8995 line 1(c) or Form 8995-A line 2 includes their own
+ * Schedule SE line 13 share (26 CFR 1.199A-3(b)(1)(vi)).
+ */
 import { describe, expect, it } from "vitest";
 import {
   makeBusinessFactKey,
