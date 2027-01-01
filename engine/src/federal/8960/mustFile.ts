@@ -135,13 +135,16 @@ export function magiUpperBound(inputs: ResolverInputs, joint: boolean): number {
   if (!Number.isFinite(form5471Bound)) return Infinity;
   // A statutory employee's W-2 box 1 is its Schedule C's line 1, counted with the businesses below.
   const statutoryWages = statutoryEmployeeW2Rows(inputs.facts).map(({ value }) => value.box1);
+  const allocation = resolve8958Info(inputs);
+  const wages = allocation.form8958Shares?.wages;
   return sum(
     sumW2Box(inputs, "box1"),
     /*
-     * Include only the change to line 1a from Form 8958 column B. At most
-     * half the spouse's wages can enter MAGI (cfr-26-2025::sec::s1.66-1::a).
+     * Form 8958 splits wages on lines 1a–1h. Include all the pay behind
+     * that adjustment (cfr-26-2025::sec::s1.66-1::a), including household pay.
      */
-    communityWagesInLine1a(resolve8958Info(inputs)),
+    wages?.kind === "amounts" ? wages.additionalWagesForMagi : undefined,
+    communityWagesInLine1a(allocation),
     -sum(...statutoryWages),
     // Unreported, allocated and noncash tips reach line 1z through 1040 line 1c.
     resolve4137Info(inputs).tipIncomeNotOnLine1a,

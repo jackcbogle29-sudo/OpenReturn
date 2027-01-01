@@ -1,13 +1,14 @@
 import {
   CA_FILING_STATUS_KEY,
   COMMUNITY_PROPERTY_KEYS,
+  FEDERAL_RETURN_KEYS,
   getCommunityPropertyItemFacts,
   getEstimatedTaxPaymentFacts,
   OTHER_INCOME_KEYS,
   SPOUSE_KEYS,
   type CommunityPropertyItemFact,
 } from "../../facts/index.js";
-import { roundDollars, sum } from "../../money.js";
+import { atLeast, roundDollars, sum } from "../../money.js";
 import {
   filingStatusOf,
   missingInputs,
@@ -18,7 +19,15 @@ import {
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import type { FilingStatus } from "../../values.js";
-import { w2WagesForLine1a } from "../1040/wageLines.js";
+import { resolveRetirementSlots } from "../1040/retirementSlots.js";
+import { line1aWaits, w2WagesForLine1a } from "../1040/wageLines.js";
+import { resolve2106Info } from "../2106/resolveInfo.js";
+import { hasBenefits } from "../2441/lines.js";
+import { resolve2441Info } from "../2441/resolveInfo.js";
+import { resolve3903Info } from "../3903/resolveInfo.js";
+import { separateReturnTips } from "../4137/resolveInfo.js";
+import { resolve8839Info } from "../8839/resolveInfo.js";
+import { resolve8919Info } from "../8919/resolveInfo.js";
 import type { Form8958FilingInfo } from "./filingInfo.js";
 import { form8958Table, itemsThatWait, type ContextState } from "./form.js";
 import {
@@ -28,7 +37,7 @@ import {
   US_STATES_AND_DC,
   type Relationship,
 } from "./lines.js";
-import { form8958Shares } from "./shares.js";
+import { form8958Shares, type PayOnFile } from "./shares.js";
 
 const FILING_STATUS_KEY = "decisions.scope.filing_status";
 
@@ -136,42 +145,95 @@ const estimatedPaid = (inputs: ResolverInputs) =>
   roundDollars(sum(...getEstimatedTaxPaymentFacts(inputs.facts).map((fact) => fact.value?.amount)));
 
 /*
- * Lines 1a and 25a replace the filer's own items with column B. Only
- * subtract pay actually in box 1 and not routed to Schedule 1, or tax
- * actually in box 2. The W-2 can include other, separate amounts.
- * The credit follows the wages (26 CFR 1.31-1(a)), so it waits with them.
+ * Lines 1e and 1f depend on the very wages being allocated: Form 2441
+ * line 26 needs earned income and Form 8839 line 31 needs modified AGI.
+ * The resolver cannot take an unknown taxable benefit as zero or ask for
+ * a W-2 to cover it (irs-2441-inst-2025::sec::line-26::b01,
+ * irs-1040-inst-2025::sec::line-1f::b01).
  */
+function benefitGap(inputs: ResolverInputs) {
+  const care = resolve2441Info(inputs);
+  if (care.mustFile?.["form-2441"]?.value && hasBenefits(care)) {
+    return "Form 8958 cannot allocate wages before Form 2441 determines taxable care benefits on Form 1040 line 1e.";
+  }
+  const adoption = resolve8839Info(inputs);
+  if (adoption.mustFile?.["form-8839"]?.value && adoption.adoptionPartIII !== "skipped") {
+    return "Form 8958 cannot allocate wages before Form 8839 determines adoption benefits on Form 1040 line 1f.";
+  }
+  return undefined;
+}
+
+/* The same sources as Form 1040 lines 1a–1h (irs-1040-inst-2025::sec::line-1a::b01 through line-1h::b03). */
+function wagesOnFile(inputs: ResolverInputs): PayOnFile {
+  const onScheduleOne = sum(
+    num(inputs, OTHER_INCOME_KEYS.nonqualifiedPensionInW2Box1),
+    num(inputs, OTHER_INCOME_KEYS.inmateWagesInW2Box1),
+  );
+  const box1 = w2WagesForLine1a(inputs);
+  const w2 = box1 === undefined ? 0 : box1 - onScheduleOne;
+  const expenses = resolve2106Info(inputs);
+  const retirement = resolveRetirementSlots(inputs).slots;
+  const move = resolve3903Info(inputs);
+  const waits = line1aWaits(inputs) || (expenses.missingInputs?.["form-2106"]?.length ?? 0) > 0;
+  const gap =
+    expenses.form2106TotalsGap ??
+    retirement.line1hGap ??
+    move.movingTotalsGap ??
+    (retirement.line1hWaits
+      ? "Form 8958 cannot allocate wages until the other earned income on Form 1040 line 1h is known."
+      : benefitGap(inputs));
+  const household = atLeast(0, num(inputs, FEDERAL_RETURN_KEYS.householdEmployeeWages));
+  const medicaid = atLeast(0, num(inputs, FEDERAL_RETURN_KEYS.medicaidWaiverPayments));
+  const tips = separateReturnTips(inputs);
+  const firm = resolve8919Info(inputs);
+  const line1g = firm.uncollectedWagesTotal ?? 0;
+  const firmPay =
+    line1g === 0
+      ? 0
+      : sum(...(firm.form8919Filers ?? []).flatMap(({ rows }) => rows.map((row) => row.wages)));
+  const from1099R = sum(retirement.disabilityPensionWages, retirement.correctiveDistributionWages);
+  const line1h = sum(from1099R, retirement.excessDeferralWages, move.movingReimbursementExcess);
+  const printed = sum(
+    roundDollars(household),
+    tips.printed,
+    roundDollars(medicaid),
+    line1g,
+    roundDollars(line1h),
+  );
+  return {
+    w2,
+    waits,
+    gap,
+    other: { total: sum(household, tips.total, medicaid, firmPay, line1h), printed },
+    /*
+     * The MAGI bound already includes W-2s, tips and Forms 1099-R. Bring the
+     * remaining pay and the rounding on the printed wage lines into that bound.
+     */
+    additionalWagesForMagi: sum(
+      printed - tips.printed - from1099R,
+      roundDollars(w2) - w2,
+      expenses.form2106Totals?.excessReimbursement,
+    ),
+  };
+}
+
 function checkedPay(
   inputs: ResolverInputs,
   items: CommunityPropertyItemFact[],
   context: ContextState,
 ) {
-  const shares = form8958Shares(items, context, estimatedPaid(inputs));
+  const pay = items.some(({ value }) => value.line === "wages")
+    ? { wages: wagesOnFile(inputs), wageWithholding: { w2: sumW2Box(inputs, "box2") } }
+    : {};
+  const shares = form8958Shares(items, context, estimatedPaid(inputs), pay);
   const { wages, wageWithholding } = shares;
-  const pending: string[] = [];
-  if (wages?.kind === "waits") shares.wageWithholding = wages;
-  if (wages?.kind !== "amounts") return { shares, pending };
-  const onScheduleOne = sum(
-    num(inputs, OTHER_INCOME_KEYS.nonqualifiedPensionInW2Box1),
-    num(inputs, OTHER_INCOME_KEYS.inmateWagesInW2Box1),
-  );
-  const available = roundDollars((w2WagesForLine1a(inputs) ?? 0) - onScheduleOne);
-  const payShort = wages.ownItems !== undefined && wages.ownItems > 0 && wages.ownItems > available;
-  const taxShort =
-    wageWithholding?.kind === "amounts" &&
-    wageWithholding.ownItems !== undefined &&
-    wageWithholding.ownItems > roundDollars(sumW2Box(inputs, "box2"));
-  // The split is known for California withholding even while a W-2 is missing.
-  if (payShort) shares.wages = { kind: "waits", hasSplit: wages.hasSplit };
-  if (payShort || taxShort) {
-    shares.wageWithholding = { kind: "waits" };
-    for (const { key, value } of items) {
-      if (value.line !== "wages" || value.owner !== "taxpayer") continue;
-      if ((payShort && value.amount > 0) || (taxShort && (value.federalWithholding ?? 0) > 0)) {
-        pending.push(key);
-      }
-    }
+  const pending = new Set<string>();
+  for (const share of [wages, wageWithholding]) {
+    if (share?.kind !== "waits") continue;
+    for (const key of share.missingItemKeys ?? []) pending.add(key);
   }
+  // Credit follows the wages (26 CFR 1.31-1(a)), including a gap or pending answer.
+  if (wages?.kind === "waits" || wages?.kind === "gap") shares.wageWithholding = wages;
   return { shares, pending };
 }
 
