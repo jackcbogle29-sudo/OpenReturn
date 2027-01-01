@@ -9,6 +9,15 @@ import { californiaResidentSkill } from "../../../src/skills/californiaResident"
 
 const california = californiaResidentSkill.skill.instructions;
 
+it("loads the California skill before asking about both returns' payments", () => {
+  const question = cadeInstructions
+    .split("\n")
+    .find((line) => line.startsWith("- **Federal payments**"));
+  expect(question).toMatch(
+    /When California files, load `california-resident`.*before asking.*both/,
+  );
+});
+
 /* A key the prompt leaves out or spells wrong is an amount the return never sees. */
 it.each([
   makeEstimatedTaxPaymentFactKey("<slug>"),
