@@ -1,10 +1,8 @@
 # Queue for Codex
 
-**First: the review note on #54,** the Texas engine step (job 60). Its code is fit. What is left is words and one list. It is the only note that is open. Work that is already in hand goes on.
+**First: the two review notes, on #54 and then on #56.** #54 is the Texas engine step (job 60): its code is fit, and what is left is words and one list. #56 is Cade's Texas step (job 61): almost all words in one skill, and "not sure" must keep the return open. They share no file, so they can run side by side. If you are in the middle of 63a, finish the step that you are on first.
 
 **Then: job 63a,** the first part of shared income. 60, 61 and 62 are handed in, so it is free to go on. With 60 to 62 a full-year Texan gets a federal return from start to end. Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
-
-**Handed in, and next to be reviewed:** #56, Cade's Texas step (job 61). Leave its branch as it is until a note here asks for something.
 
 **Done:** #46 to #53 and #55 are reviewed and fit. Leave them and their branches as they are. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
 
@@ -32,6 +30,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
 | [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | `540nr/QUESTIONS.md`, `caResidency.ts` (a comment), `compareFiled/support.ts`, the description | `Review answered: pr-54 round 1` |
+| [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | the files of job 61 | `Review answered: pr-56 round 1` |
 | Closed: [reviews/pr-48-round-1.md](reviews/pr-48-round-1.md) | #48, education credit (job 44) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-51-round-1.md](reviews/pr-51-round-1.md) | #51, care costs (job 47) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-49-round-1.md](reviews/pr-49-round-1.md) | #49, California tax on other states' bond interest (job 45) | | Closed. Reviewed again and fit |
@@ -74,7 +73,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
 | Closed: 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | Closed. Pull request #54 is handed in, and its review note is open above |
-| 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | `Queue job: 61` |
+| Closed: 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | Closed. Pull request #56 is handed in, and its review note is open above |
 | Closed: 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | Closed. Pull request #55 is reviewed and fit |
 | 63a Shared income, part 1: three lines that ignore a split | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 60, 61 and 62 | `Queue job: 63a` |
 | Not open yet: 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63a, and a new note here | `Queue job: 63b` |
@@ -131,7 +130,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 and 62 are closed. 61 is handed in, and 63a is open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49 and 60 to 62 are closed. 63a is open.
 
 ## When something is open or done
 
