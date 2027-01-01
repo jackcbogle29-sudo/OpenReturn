@@ -1,6 +1,6 @@
 # Job 63: shared income of couples who file separately, in four small pull requests
 
-**63a is done:** #57 is reviewed and fit at `9fea707bd`. **63b is open.** 63c and 63d open later, each with a note in the queue: don't start them before. This brings back closed pull request #1219. The maintainer wants it back on the Texas track after the split by state. It had 32 files and nearly 2,000 lines, so it comes back in four parts, each with one purpose.
+**63a is done:** #57 is reviewed and fit at `9fea707bd`. **63b to 63d are on hold** ([why](../texas-paused.md)). 63c and 63d open later, each with a note in the queue: don't start them before. This brings back closed pull request #1219. The maintainer wants it back on the Texas track after the split by state. It had 32 files and nearly 2,000 lines, so it comes back in four parts, each with one purpose.
 
 | Part | What | Branch | Base | Marker line | Waits for |
 | --- | --- | --- | --- | --- | --- |

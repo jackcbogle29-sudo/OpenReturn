@@ -1,6 +1,6 @@
 # Pull request #58, California's rules in a skill: take in round 2 of #56
 
-**Not open yet.** It opens when round 2 on #56 is reviewed as fit. The queue will name that head.
+**On hold** ([why](../texas-paused.md)). It opens when round 2 on #56 is reviewed as fit. The queue will name that head.
 
 #58 stands on #56. The live run in [job 65](../jobs/65-california-real-conversation.md) must use the final words of both.
 
