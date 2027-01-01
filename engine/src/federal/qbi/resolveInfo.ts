@@ -5,7 +5,6 @@ import {
   isStatutoryEmployeeBusiness,
   k1FormOfKey,
   ownerOf,
-  type Section199AStatement,
 } from "../../facts/index.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
@@ -98,7 +97,7 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
  * A basis loss carried from an earlier year and allowed now goes on Form 8995
  * line 3, not line 1 (irs-8995-inst-2025::sec::specific-instructions::b02,
  * ::line-3::b01): its qualified part (the holding's answer; the QBI Loss
- * Tracking Worksheet's column B, ::specific-instructions-2::b01), the oldest
+ * Tracking Worksheet's column I, ::specific-instructions-2::b01), the oldest
  * year's loss used first (carriedLoss.ts). A carried passive or at-risk loss
  * allowed this year is included when carriedPassiveQualifiedBusinessLoss is
  * stated on the holding; otherwise carriedPassiveLossNeedsAnswer flags it.
@@ -162,16 +161,12 @@ const carriedPassiveLossNeedsAnswer = (routed: RoutedEntity) =>
   );
 
 const CARRIED_PASSIVE_QBI_GAP = (title: string) =>
-  `${title}: a passive or at-risk loss carried from an earlier year and allowed this year is a QBI loss carryforward (Form 8995 line 3), whose qualified part is not modeled.`;
+  `${title}: a passive or at-risk loss carried from an earlier year is allowed this year, but the K-1 holding does not state its qualified part for Form 8995 line 3 or Schedule C (Form 8995-A) line 2.`;
 
 /* The K-1s whose allowed carried loss waits on the holding's qualified part. */
 export function k1sWithoutCarriedQbiAnswer(inputs: ResolverInputs): string[] {
   return routedOnReturn(inputs)
-    .filter(
-      (routed) =>
-        routed.entity.k1.section199A?.qualifiedBusinessIncome !== undefined &&
-        priorYearQbiLossOf(routed) === "waiting",
-    )
+    .filter((routed) => hasQbiBusiness(routed) && priorYearQbiLossOf(routed) === "waiting")
     .map((routed) => routed.entity.holdingKey);
 }
 
@@ -185,8 +180,14 @@ export function k1sWithoutCarriedQbiAnswer(inputs: ResolverInputs): string[] {
 const NO_QBI_GAP = (title: string) =>
   `${title}: the section 199A statement gives W-2 wages or UBIA of qualified property but no QBI amount, and Form 8995-A lines 4 and 7 count them only with the business's QBI.`;
 
-const hasLimitAmounts = (statement: Section199AStatement | undefined) =>
-  (statement?.w2Wages ?? 0) > 0 || (statement?.qualifiedPropertyUbia ?? 0) > 0;
+function hasQbiBusiness({ entity }: RoutedEntity): boolean {
+  const statement = entity.k1.section199A;
+  return (
+    statement?.qualifiedBusinessIncome !== undefined ||
+    (statement?.w2Wages ?? 0) > 0 ||
+    (statement?.qualifiedPropertyUbia ?? 0) > 0
+  );
+}
 
 /* What a routed K-1 gives its QBI row: the statement's QBI, the carried qualified loss, or a gap. */
 function passThroughQbi(routed: RoutedEntity) {
@@ -205,6 +206,7 @@ function passThroughQbi(routed: RoutedEntity) {
   return {
     statementQbi: priorYear === "waiting" ? undefined : scaled?.qbi,
     priorYearQbiLoss: typeof priorYear === "number" ? priorYear : undefined,
+    priorYearQbiLossGap: passiveGap,
     qbiGap: limitGap ?? noQbiGap ?? trustGap ?? passiveGap ?? scaled?.gap,
   };
 }
@@ -223,11 +225,8 @@ function passThroughQbi(routed: RoutedEntity) {
  * together, since the excess business loss stage adds them all.
  */
 function qbiPassThroughs(inputs: ResolverInputs): QbiBusiness[] {
-  const withStatement = (routed: RoutedEntity) =>
-    routed.entity.k1.section199A?.qualifiedBusinessIncome !== undefined ||
-    hasLimitAmounts(routed.entity.k1.section199A);
   return routedOnReturn(inputs)
-    .filter(withStatement)
+    .filter(hasQbiBusiness)
     .map((routed): QbiBusiness => {
       const { entity } = routed;
       const statement = entity.k1.section199A;

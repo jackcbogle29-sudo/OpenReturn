@@ -6,13 +6,12 @@
  * losses or deductions suspended from use in calculating taxable income in the
  * year generated that are included in taxable income in the current year."
  *
- * The engine adds the stated carryforward and each K-1's carried qualified basis
+ * The engine adds the stated carryforward and each K-1's carried qualified
  * loss allowed this year (QbiBusiness.priorYearQbiLoss): "the qualified portion
  * of the loss or deduction allowed under each provision is treated as a
  * qualified net loss carryforward from a separate trade or business"
- * (irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b18, ::b19). Three
- * cases are gaps: the line needs a part the engine does not figure, and every line that adds
- * line 2 (lines 3, 5 and 6, columns (b) and (c), Form 8995-A line 2) shows the gap.
+ * (irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b18, ::b19).
+ * Every line that adds line 2 shares its gaps.
  */
 
 import { unsupported, type Unsupported } from "../../types.js";
@@ -50,16 +49,17 @@ function rentalWithSuspendedLoss(info: Info, business: QbiBusiness): boolean {
 }
 
 /*
- * Why line 2 cannot be figured, or undefined. A K-1 whose QBI is a gap leaves its
- * carried qualified loss unknown too (a passive or at-risk carryover, a loss the
- * limits cannot route): its gap is line 2's.
+ * Current QBI matters only for Part I. An unknown carried loss matters even
+ * for a business that Part I leaves out this year.
  */
 export function carryforwardGap(form: Read, info: Info): Unsupported | undefined {
   const businesses = partIBusinesses(form, info) ?? [];
   if (businesses.some((business) => rentalWithSuspendedLoss(info, business))) {
     return unsupported(RENTAL_CARRIED_LOSS_GAP);
   }
-  const gap = qbiGapOf(businesses);
+  const gap =
+    qbiGapOf(businesses) ??
+    info.qbiBusinesses?.find((business) => business.priorYearQbiLossGap)?.priorYearQbiLossGap;
   if (gap) return unsupported(gap);
   const sstb = businesses.some(
     (business) => hasCarriedLoss(business) && needsScheduleA(form, info, business),
@@ -68,15 +68,13 @@ export function carryforwardGap(form: Read, info: Info): Unsupported | undefined
 }
 
 /*
- * Each K-1's carried qualified loss allowed this year, unrounded. It is the
- * qualified part as stated (k1Holding carriedQualifiedBusinessLoss), and goes on
- * line 2 whole, a specified service business's too: "Any qualified loss or
- * deduction from an SSTB allowed in calculating taxable income isn't included
- * on the Schedule A (Form 8995-A) as the applicable percentage was previously
- * determined" (irs-8995a-inst-2025::sec::determining-your-qbi-deduction::b19).
+ * Each K-1's carried qualified loss allowed this year, unrounded. A specified
+ * service business keeps the percentage from the year the loss arose, even
+ * above this year's range (cfr-26-2025::sec::s1.199a-3::b-1-iv-C-2 and
+ * ::b-1-iv-D-cont-p3, Example 2). Line 2 therefore reads all businesses.
  */
-export function carriedQbiLosses(form: Read, info: Info): number[] {
-  return (partIBusinesses(form, info) ?? [])
+export function carriedQbiLosses(info: Info): number[] {
+  return (info.qbiBusinesses ?? [])
     .filter(hasCarriedLoss)
     .map((business) => business.priorYearQbiLoss ?? 0);
 }
