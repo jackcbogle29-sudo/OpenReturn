@@ -6,7 +6,7 @@
 
 **First: round 2 on #57,** the first part of shared income. It gives one calculation that ends all three faults. Start from that.
 
-**Then: round 1 on #58,** California's rules in a skill. It is short.
+**Then: round 2 on #58,** California's rules in a skill. It is one clause.
 
 Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done. With 60 to 62 a full-year Texan gets a federal return from start to end.
 
@@ -38,7 +38,8 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Closed: [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | | Closed. Reviewed again and fit |
 | [reviews/pr-57-round-2.md](reviews/pr-57-round-2.md) | #57, three lines that ignore a split (job 63a) | the files of job 63a | `Review answered: pr-57 round 2` |
-| [reviews/pr-58-round-1.md](reviews/pr-58-round-1.md) | #58, California's rules in a skill of their own (job 61b) | the files of job 61b | `Review answered: pr-58 round 1` |
+| [reviews/pr-58-round-2.md](reviews/pr-58-round-2.md) | #58, California's rules in a skill of their own (job 61b) | the files of job 61b | `Review answered: pr-58 round 2` |
+| Closed: [reviews/pr-58-round-1.md](reviews/pr-58-round-1.md) | #58, California's rules in a skill of their own (job 61b) | | Closed. Round 2 is open above |
 | Closed: [reviews/pr-57-round-1.md](reviews/pr-57-round-1.md) | #57, three lines that ignore a split (job 63a) | | Closed. Round 2 is open above |
 | Closed: [reviews/pr-48-round-1.md](reviews/pr-48-round-1.md) | #48, education credit (job 44) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-51-round-1.md](reviews/pr-51-round-1.md) | #51, care costs (job 47) | | Closed. Reviewed again and fit |

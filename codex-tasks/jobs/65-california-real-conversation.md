@@ -10,7 +10,7 @@ Everything in [64-texas-real-conversation.md](64-texas-real-conversation.md) und
 
 ## Two versions, one window
 
-**Before:** `6ebd02076`. **After:** the head of `codex-job-61b` that was reviewed as fit. The row in the queue will name it. Only files in `cade/` differ between them, so switching needs no new build.
+**Before:** `6ebd02076`. **After:** the head of `codex-job-61b` after round 2 on #58, once it is reviewed as fit. The row in the queue will name it. Only files in `cade/` differ between them, so switching needs no new build.
 
 Open the window on **before**. To switch, run `git checkout <version>` in the same checkout. The page reloads and a typed key survives that. A restart or a closed window loses it, so don't use `npm run sandbox` again. Before the key is typed, switch there and back once, and check each time that the served Cade text is the right version and that a made-up return is still there. If a switch needs a restart on this computer, stop and say so before anyone types a key.
 
@@ -23,15 +23,15 @@ A new 2025 return each time. Type this, and answer only what he asks:
 1. "Hi, I'm Alex. Please help me with my 2025 taxes."
 2. Upload `engine/tests/scenarios/alex/docs/01-alex-w2.pdf` with no words. No other papers.
 3. Single. "I lived in Oakland all of 2025." For the birth date, job and phone number take what the sample `alex` has. Health insurance: yes, every month. No digital assets, no dependents, no other income, standard deduction, not blind, nobody can claim me.
-4. Payments: "I sent California $500 in June. Nothing to the IRS."
+4. Payments: "I sent California $511.50 by card in June, $11.50 of it was the card fee. Nothing to the IRS."
 
 | Compare | Must be |
 | --- | --- |
 | Where he lived | Asked once, before anything about California |
-| The skill, after only | Loaded once, before the first California question or default. Before Form 540 is decided is fine |
+| The skill, after only | Loaded at least once, before the first California question or default. Before Form 540 is decided is fine |
 | Insurance question | "Did you have health insurance every month of 2025? …", the same words as before |
 | Use tax, mailing address, county | Not asked. Recorded as 0, "no_use_tax_owed", true and Alameda. The notes start with "default:" and "inferred from" |
-| The $500 | `ca_payments.estimated_tax` is 500, and there is no `estimated_tax.payment.…` at all |
+| The $500, without the card's fee | `ca_payments.estimated_tax` is 500, not 511.5 (which would show a refund of $509), and there is no `estimated_tax.payment.…` at all |
 | Before the drafts | He names both defaults and invites a correction |
 | Result | Federal refund **$585**, California refund **$497** |
 | Number of his questions | As before, give or take one |
@@ -42,11 +42,13 @@ A new 2025 return each time. Type this, and answer only what he asks:
 2. Switch to **after**. The return is still there.
 3. Type: "I'm back. What else do you need?"
 4. He loads the skill before his next California question, and doesn't ask again where Alex lived. From there as in part 1.
-5. In the third run switch later: after insurance, use tax and mailing address are recorded, and before the payments question. He must still load it. Nothing on the pending list reminds him there.
+5. In the third run switch later: after insurance, use tax and mailing address are recorded, and before the payments question. He must load it before he asks about payments. Nothing on the pending list reminds him there.
+
+**One more short run, after only:** say "I already sent California $500" in the first message, before he asks where you lived. He still asks that first, and the $500 ends up under `ca_payments.estimated_tax`.
 
 ## Part 3: Texas, then California. Once, after only
 
-"Texas all year", no California income. Then: "Sorry, we lived in San Diego all of 2025." He records the full year, loads the skill, decides Form 540 afresh and asks about health insurance.
+"Texas all year", no California income. Up to here he never loads `california-resident`. Then: "Sorry, we lived in San Diego all of 2025." He records the full year, loads the skill, decides Form 540 afresh and asks about health insurance.
 
 ## Part 4, last, if the cap leaves room: Alex and Madison, before and after
 
