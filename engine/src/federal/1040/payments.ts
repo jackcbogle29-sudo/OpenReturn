@@ -4,6 +4,7 @@ import { unsupported, type Unsupported } from "../../types.js";
 import { penaltyOnReturn } from "../2210/receivers.js";
 import { line30From8839 } from "../8839/receivers.js";
 import { LINE_8_ID, refundableCreditGap } from "../8863/credit.js";
+import type { Form8958FilingInfo } from "../8958/filingInfo.js";
 import { line31Waits, line9From8962, partTwoTotal } from "../schedule-3/partTwo.js";
 import { schedule8812Line18aGap } from "../schedule-8812/earnedIncomeGap.js";
 import { eicOutcome } from "../schedule-eic/outcome.js";
@@ -82,7 +83,13 @@ export function line25c(form: Form, info: Form1040FilingInfo) {
   return typeof medicare !== "number" && w2g === undefined ? undefined : sum(medicare, w2g);
 }
 
-export const line25d = (form: Form) => sum(form["line.25a"], form["line.25b"], form["line.25c"]);
+type WithholdingInfo = Form1040FilingInfo & Pick<Form8958FilingInfo, "form8958Shares">;
+
+// Blank withholding normally counts as zero, but Form 8958 can still be waiting.
+export const line25d = (form: Form, info: WithholdingInfo) =>
+  info.form8958Shares?.wageWithholding?.kind === "waits"
+    ? undefined
+    : sum(form["line.25a"], form["line.25b"], form["line.25c"]);
 
 /*
  * MANUAL EDIT: line 26 = the 2025 estimated tax payments and the 2024
@@ -158,7 +165,7 @@ export function line32(form: Form, info: Form1040FilingInfo) {
 
 // MANUAL EDIT: a blank line 32 counts as 0 only when it is final.
 export const line33 = (form: Form, info: Form1040FilingInfo) =>
-  refundableCreditsFinal(form, info) === true
+  typeof form["line.25d"] === "number" && refundableCreditsFinal(form, info) === true
     ? sum(form["line.25d"], form["line.26"], form["line.32"])
     : undefined;
 

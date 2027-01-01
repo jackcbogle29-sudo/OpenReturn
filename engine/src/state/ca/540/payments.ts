@@ -47,7 +47,7 @@ export function dividedPayGap(
   info: Pick<Form8958FilingInfo, "form8958Shares" | "californiaFilingStatus">,
 ): Unsupported | undefined {
   const pay = info.form8958Shares?.wages;
-  if (pay?.kind !== "amounts" || !pay.hasSplit) return undefined;
+  if (!pay || pay.kind === "gap" || !pay.hasSplit) return undefined;
   if (info.californiaFilingStatus === "married_filing_jointly") return undefined;
   return unsupported(
     "Form 8958 splits wages with a spouse or partner, but the engine does not divide the California tax withheld from those wages, so a CPA needs to finish the California return.",

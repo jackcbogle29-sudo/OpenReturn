@@ -20,7 +20,7 @@ import type {
   CommunityPropertyItemFact,
   CommunityPropertyItemFactValue,
 } from "../../facts/index.js";
-import { sum } from "../../money.js";
+import { roundDollars, sum } from "../../money.js";
 import type { ContextState } from "./form.js";
 import { rowOf, splitOf, withholdingRow, type Form8958Row } from "./lines.js";
 
@@ -43,7 +43,7 @@ export type ShareGroup =
  * undefined when an item does not say whose it is.
  */
 export type GroupShare =
-  | { kind: "waits" }
+  | { kind: "waits"; hasSplit?: boolean }
   | { kind: "gap"; reason: string }
   | { kind: "amounts"; taxpayerShare: number; ownItems: number | undefined; hasSplit?: boolean };
 
@@ -96,9 +96,20 @@ function membersByGroup(items: CommunityPropertyItemFact[]): Map<ShareGroup, Mem
 }
 
 /* Column A of the filer's own items; undefined when an item names no owner. */
-function ownColumnA(rows: Array<{ member: Member; row: Form8958Row }>): number | undefined {
+function ownColumnA(
+  group: ShareGroup,
+  rows: Array<{ member: Member; row: Form8958Row }>,
+): number | undefined {
   if (rows.some(({ member }) => member.fact.value.owner === undefined)) return undefined;
   const own = rows.filter(({ member }) => member.fact.value.owner === "taxpayer");
+  /*
+   * Lines 1a and 25a subtract the same rounded total the W-2s contributed
+   * (irs-1040-inst-2025::sec::rounding-off-to-whole::b01).
+   */
+  if (group === "wages" || group === "wageWithholding") {
+    const key = group === "wages" ? "amount" : "federalWithholding";
+    return roundDollars(sum(...own.map(({ member }) => member.fact.value[key])));
+  }
   return sum(...own.map(({ row }) => row.a));
 }
 
@@ -120,9 +131,13 @@ function groupShare(
     if (member.fact.value.amount !== 0 && split.fraction > 0 && split.fraction < 1) hasSplit = true;
     rows.push({ member, row: member.makeRow(split.fraction) });
   }
-  const taxpayerShare = sum(...rows.map(({ row }) => row.b));
   // Joint estimated tax has no owner: the filer's own payments are the stated payment facts.
-  const ownItems = group === "estimatedPayments" ? estimatedPaid : ownColumnA(rows);
+  const ownItems = group === "estimatedPayments" ? estimatedPaid : ownColumnA(group, rows);
+  // Without a split, leave the W-2 total intact, even when rows round differently.
+  const taxpayerShare =
+    !hasSplit && ownItems !== undefined && (group === "wages" || group === "wageWithholding")
+      ? ownItems
+      : sum(...rows.map(({ row }) => row.b));
   return { kind: "amounts", taxpayerShare, ownItems, hasSplit };
 }
 

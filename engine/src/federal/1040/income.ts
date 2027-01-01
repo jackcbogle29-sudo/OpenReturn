@@ -258,7 +258,7 @@ export const line5cRollover = (_: unknown, info: Form1040FilingInfo) =>
 export const line6a = (_: unknown, info: Form1040FilingInfo) =>
   roundDollars(info.socialSecurityBenefits);
 
-export function line6b(form: Form, info: Form1040FilingInfo) {
+export function line6b(form: Form, info: WageInfo) {
   // MANUAL EDIT: Pub. 590-A's worksheets figure 6b with an IRA contribution (schedule-1/pub590a.ts).
   if (info.socialSecurityBenefits !== undefined && info.pub590aWorksheets)
     return unsupported(PUB_590A_GAP);
@@ -281,6 +281,8 @@ export function line6b(form: Form, info: Form1040FilingInfo) {
    */
   const americanSamoaExcluded = form4563Line15Total(info);
   if (files4563(info) && americanSamoaExcluded === undefined) return undefined;
+  // The Social Security Benefits Worksheet includes line 1z on its line 3.
+  if (benefits > 0 && sharedPayWaits(info)) return undefined;
   return socialSecurityTaxable({
     benefits,
     otherIncome: sum(

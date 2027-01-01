@@ -3,6 +3,7 @@ import {
   COMMUNITY_PROPERTY_KEYS,
   getCommunityPropertyItemFacts,
   getEstimatedTaxPaymentFacts,
+  OTHER_INCOME_KEYS,
   SPOUSE_KEYS,
   type CommunityPropertyItemFact,
 } from "../../facts/index.js";
@@ -10,11 +11,14 @@ import { roundDollars, sum } from "../../money.js";
 import {
   filingStatusOf,
   missingInputs,
+  num,
   resolveMustFile,
+  sumW2Box,
   text,
   type ResolverInputs,
 } from "../../resolverInputs.js";
 import type { FilingStatus } from "../../values.js";
+import { w2WagesForLine1a } from "../1040/wageLines.js";
 import type { Form8958FilingInfo } from "./filingInfo.js";
 import { form8958Table, itemsThatWait, type ContextState } from "./form.js";
 import {
@@ -132,6 +136,46 @@ const estimatedPaid = (inputs: ResolverInputs) =>
   roundDollars(sum(...getEstimatedTaxPaymentFacts(inputs.facts).map((fact) => fact.value?.amount)));
 
 /*
+ * Lines 1a and 25a replace the filer's own items with column B. Only
+ * subtract pay actually in box 1 and not routed to Schedule 1, or tax
+ * actually in box 2. The W-2 can include other, separate amounts.
+ * The credit follows the wages (26 CFR 1.31-1(a)), so it waits with them.
+ */
+function checkedPay(
+  inputs: ResolverInputs,
+  items: CommunityPropertyItemFact[],
+  context: ContextState,
+) {
+  const shares = form8958Shares(items, context, estimatedPaid(inputs));
+  const { wages, wageWithholding } = shares;
+  const pending: string[] = [];
+  if (wages?.kind === "waits") shares.wageWithholding = wages;
+  if (wages?.kind !== "amounts") return { shares, pending };
+  const onScheduleOne = sum(
+    num(inputs, OTHER_INCOME_KEYS.nonqualifiedPensionInW2Box1),
+    num(inputs, OTHER_INCOME_KEYS.inmateWagesInW2Box1),
+  );
+  const available = roundDollars((w2WagesForLine1a(inputs) ?? 0) - onScheduleOne);
+  const payShort = wages.ownItems !== undefined && wages.ownItems > 0 && wages.ownItems > available;
+  const taxShort =
+    wageWithholding?.kind === "amounts" &&
+    wageWithholding.ownItems !== undefined &&
+    wageWithholding.ownItems > roundDollars(sumW2Box(inputs, "box2"));
+  // The split is known for California withholding even while a W-2 is missing.
+  if (payShort) shares.wages = { kind: "waits", hasSplit: wages.hasSplit };
+  if (payShort || taxShort) {
+    shares.wageWithholding = { kind: "waits" };
+    for (const { key, value } of items) {
+      if (value.line !== "wages" || value.owner !== "taxpayer") continue;
+      if ((payShort && value.amount > 0) || (taxShort && (value.federalWithholding ?? 0) > 0)) {
+        pending.push(key);
+      }
+    }
+  }
+  return { shares, pending };
+}
+
+/*
  * Who files: a separate return with community property items, domiciled in a
  * community property jurisdiction (spouses: the nine states; RDPs: Nevada,
  * Washington and California; foreign countries and U.S. possessions file with
@@ -175,12 +219,13 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
     [SPOUSE_KEYS.lastName]: text(inputs, SPOUSE_KEYS.lastName),
     [SPOUSE_KEYS.ssn]: text(inputs, SPOUSE_KEYS.ssn),
   };
+  const { shares, pending } = checkedPay(inputs, items, context);
   return {
     ...filed,
     form8958: form8958Table(items, context),
-    form8958Shares: form8958Shares(items, context, estimatedPaid(inputs)),
+    form8958Shares: shares,
     missingInputs: {
-      "form-8958": [...missingInputs(answers), ...itemsThatWait(items, context)],
+      "form-8958": [...missingInputs(answers), ...itemsThatWait(items, context), ...pending],
     },
   };
 }
