@@ -1,8 +1,10 @@
 # Queue for Codex
 
-**Job 64 is handed in as #59 and is being reviewed.** Its window is closed and the key is gone, so nothing holds the app any more. Change no prompt and no code for what it found: notes follow here after the review.
+**Job 64, the live Texas test, is reviewed.** #54 and #55 hold as they are. #56 gets one small round of words, below. Nothing else changes for it: the return that the app wrongly calls ready belongs to the maintainer's issue #1235.
 
 **First: finish #57,** the first part of shared income. Its fix is right, and the comment lines are in order at `9fea707bd`. Left: the test counts in the description, and the marker line.
+
+**Then: round 2 on #56,** four sentences that Cade says to a Texan. It is small, and the next live run waits for it.
 
 **Then: job 63b,** the question about shared income. It starts from #57 with that fix in.
 
@@ -10,7 +12,7 @@
 
 Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done. With 60 to 62 a full-year Texan gets a federal return from start to end.
 
-**Done:** #46 to #58 and #60 are reviewed and fit. Leave them and their branches as they are, apart from the one fix in #57. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
+**Done:** #46 to #60 are reviewed. Leave them and their branches as they are, apart from #57 and #56 as above. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
 
 **New since December 30: the maintainer's `CONTRIBUTING.md`.** It sets the form of a description and a self-review before each pull request. "The pull request", at the end of this file, says how that works here. It holds for every pull request that is open in this queue.
 
@@ -36,8 +38,10 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
 | Closed: [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | | Closed. Reviewed again and fit |
-| Closed: [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | | Closed. Reviewed again and fit |
+| Closed: [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | | Closed. Round 2 followed the live test |
 | [reviews/pr-57-before-sending.md](reviews/pr-57-before-sending.md) | #57, three lines that ignore a split (job 63a) | `engine/src/federal/8958/shares.ts` and its test | `Review answered: pr-57 before sending` |
+| [reviews/pr-56-round-2.md](reviews/pr-56-round-2.md) | #56, Cade guides a full-year Texan (job 61) | `cade/src/skills/texasResident.ts` and its tests | `Review answered: pr-56 round 2` |
+| Not open yet: [reviews/pr-58-take-in-56.md](reviews/pr-58-take-in-56.md) | #58, California's rules in a skill of their own (job 61b) | Waits for round 2 on #56 to be reviewed as fit | `Review answered: pr-58 takes in pr-56 round 2` |
 | Closed: [reviews/pr-57-round-2.md](reviews/pr-57-round-2.md) | #57, three lines that ignore a split (job 63a) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-58-round-2.md](reviews/pr-58-round-2.md) | #58, California's rules in a skill of their own (job 61b) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-58-round-1.md](reviews/pr-58-round-1.md) | #58, California's rules in a skill of their own (job 61b) | | Closed. Round 2 followed |
@@ -84,13 +88,13 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
 | Closed: 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | Closed. Pull request #54 is reviewed and fit |
-| Closed: 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | Closed. Pull request #56 is reviewed and fit |
+| Closed: 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | Closed. Pull request #56 is handed in, and its review note is open above |
 | Closed: 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | Closed. Pull request #55 is reviewed and fit |
 | Closed: 63a Shared income, part 1: three lines that ignore a split | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 60, 61 and 62 | Closed. Pull request #57 is reviewed and fit, with one small fix open above |
 | Closed: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | nothing | Closed. Pull request #58 is reviewed and fit. It goes to the maintainer only after job 65 |
-| Closed: 64 A real conversation with Cade about a Texan's return (Windows computer, and a key that a person types into the window) | [jobs/64-texas-real-conversation.md](jobs/64-texas-real-conversation.md) | nothing | Closed. Pull request #59 is handed in and being reviewed |
+| Closed: 64 A real conversation with Cade about a Texan's return (Windows computer, and a key that a person types into the window) | [jobs/64-texas-real-conversation.md](jobs/64-texas-real-conversation.md) | nothing | Closed. Pull request #59 is reviewed |
 | Closed: 66 Cade: what he says about the federal deduction for blindness | [jobs/66-blindness-sentence.md](jobs/66-blindness-sentence.md) | nothing | Closed. Pull request #60 is reviewed and fit |
-| Not open yet: 65 A real conversation with Cade about a Californian's return (Windows computer, and a key that a person types) | [jobs/65-california-real-conversation.md](jobs/65-california-real-conversation.md) | the review of job 64, and a new note here. It may add rows from job 64 to the same window. "After" is `e6bef2968` | `Queue job: 65` |
+| Not open yet: 65 A real conversation with Cade about a Californian's return, and four Texas rows again (Windows computer, and a key that a person types) | [jobs/65-california-real-conversation.md](jobs/65-california-real-conversation.md) | round 2 on #56, then #58 with that taken in, and a new note here with the heads | `Queue job: 65` |
 | 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | the fix in [reviews/pr-57-before-sending.md](reviews/pr-57-before-sending.md) | `Queue job: 63b` |
 | 67 The 3.8% investment tax is missed when pay with no W-2 lifts income over the limit | [jobs/67-investment-tax-other-pay.md](jobs/67-investment-tax-other-pay.md) | nothing | `Queue job: 67` |
 | Not open yet: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63b reviewed, and a new note here | `Queue job: 63c` |
