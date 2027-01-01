@@ -81,7 +81,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Not open yet: 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63a reviewed as fit, and a new note here | `Queue job: 63b` |
 | Not open yet: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63b reviewed, and a new note here | `Queue job: 63c` |
 | Not open yet: 63d Shared income, part 4: Cade and a Texan who files separately | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63c and 61 reviewed, and a new note here | `Queue job: 63d` |
-| Not open yet: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 61 reviewed, job 64, and a new note here | `Queue job: 61b` |
+| Not open yet: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 61 reviewed as fit, and a new note here. It goes to the maintainer only after a run with a real model | `Queue job: 61b` |
 | Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is reviewed and fit |
 | Closed: 43 Texas: a person picks which states' law is in the Reference Library | [jobs/43-library-per-state.md](jobs/43-library-per-state.md) | nothing | Closed. Pull request #47 is reviewed and fit |
 | Closed: 44 Education credit, two fixes from the review of #1220 | [jobs/44-education-credit-fixes.md](jobs/44-education-credit-fixes.md) | nothing | Closed. Pull request #48 is reviewed and fit |

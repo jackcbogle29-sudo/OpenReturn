@@ -1,11 +1,11 @@
 # Job 63: shared income of couples who file separately, in four small pull requests
 
-**Only 63a is open, once jobs 60, 61 and 62 are handed in.** 63b to 63d get rows of their own later: don't start them. This brings back closed pull request #1219. The maintainer wants it back on the Texas track after the split by state. It had 32 files and nearly 2,000 lines, so it comes back in four parts, each with one purpose.
+**63a is handed in. 63b to 63d open later, each with a note in the queue: don't start them before.** This brings back closed pull request #1219. The maintainer wants it back on the Texas track after the split by state. It had 32 files and nearly 2,000 lines, so it comes back in four parts, each with one purpose.
 
 | Part | What | Branch | Base | Marker line | Waits for |
 | --- | --- | --- | --- | --- | --- |
 | **63a** | Three lines that still ignore a split Form 8958 has made | `codex-job-63a` | the head of `codex-job-49`, pushed as `codex-base-63a` | `Queue job: 63a` | nothing |
-| **63b** | A person who files separately is asked whether income is shared. Shared pay is worked out, anything else stops by name | `codex-job-63b` | the head of 63a, as `codex-base-63b` | `Queue job: 63b` | 63a handed in |
+| **63b** | A person who files separately is asked whether income is shared. Shared pay is worked out, anything else stops by name | `codex-job-63b` | the head of 63a after its round, as `codex-base-63b` | `Queue job: 63b` | 63a reviewed as fit |
 | **63c** | The same for single and head of household filers with a spouse or registered partner in the year | `codex-job-63c` | the head of 63b, as `codex-base-63c` | `Queue job: 63c` | 63b reviewed as fit |
 | **63d** | Cade: a Texan who files separately is no longer turned away | `codex-job-63d` | the head of 63c with `codex-job-61` merged in, as `codex-base-63d` | `Queue job: 63d` | 63c, and [job 61](61-texas-cade.md) part 61a, both reviewed as fit |
 
@@ -59,6 +59,11 @@ The base return is `careane` with only her identity and filing answers, one W-2 
 | 17 | The state written "Texas", not "TX" | Asked | **Ready, not asked** |
 | 18 | Home and W-2 in any of the 41 other states or D.C. | Not asked | As expected |
 | 19 | Joint, surviving spouse, single, head of household | Exactly as today | |
+| 20 | Yes, own pay stated as $60,000, and the Forms W-2 on file hold less or more, or there is none | The return asks. Lines 1a, 25a, 25d, 33, AGI and tax are blank, none of them $0 or negative | Asks. **25d and 33 show $0** |
+| 21 | Yes, and no own pay at all: no item above 0, no W-2 | Column B alone: $60,000 and $7,500, tax $5,075 | As expected |
+| 22 | California, yes, row 4, and the filer's own separate business with $30,000 of profit, no wages, no property | Form 8995. Line 13a **$5,576**, tax **$20,399** | |
+| 23 | Row 22 with $600,000 of pay for the spouse | The shared pay lifts income over the limit: Form 8995-A, line 13a **$0**, tax **$93,531** | |
+| 24 | Row 22 or 23 with the business shared | Named stop on line 8. Line 13a is blank too, not $0 | |
 
 **Who is asked.** Married filing separately, no decision on Form 8958, and a community property state in the stated home state, or without one in the home address or box f of a W-2. A state the engine can't read counts as one, so it asks. Leave out box 15 and the California residency: a move between states is the maintainer's issue #1235.
 
@@ -69,11 +74,11 @@ The base return is `careane` with only her identity and filing answers, one W-2 
 **Structure**
 - `facts/kinds/communityProperty.ts:133`: the keys of the old branch, and one for the spouse's other shared income. An item of the spouse on another line answers it too. A yes to it with no item stays open.
 - `federal/8958/question.ts`, new and about 40 lines, called from `federal/1040/resolveInfo.ts:192`. The states come from `federal/8958/lines.ts:74`, the one table. This job adds **no list of states** anywhere, in Cade's text either.
-- `federal/8958/resolveInfo.ts:143`: a yes files the form, a no keeps it off, `payNotStated` from the old branch.
+- `federal/8958/resolveInfo.ts:143`: a yes files the form, a no keeps it off. The round on #57 builds the check that the filer's own pay items don't come to more than the Forms W-2. Take that one check and widen it: after a yes they have to be equal, more or less. `payNotStated` of the old branch shows the cases. Don't build a second check beside it.
 - `federal/1040/communityProperty.ts`: the rule, beside `checked` (line 98). `shares.ts` keeps the code of 63a, but an IRA gets a group of its own.
 - Numbers 10, 15, 16 and 17 of `8958/QUESTIONS.md`, rewritten for this.
 - **Samples:** `careane` says yes, `carter` and `tcb-ca-007` say no, with the old branch's reasons. No line of theirs moves. Keep the canary notice.
-- **Cade:** `cade/src/skills/communityProperty.ts` and its entry in `skills/index.ts`. Take the old text with four changes. Its description names only the `community_property.*` keys on the pending list. The apart rule gets its missing condition, and says that a posting or a job away is not living apart (26 CFR 1.66-2(b)). It asks about the spouse's other shared income. A royalty for oil or gas from land that one of them owns alone is stated as `separate_property`, which stops in Texas. Don't let Cade decide it: a court case treats it as the owner's, and that is number 10 of the Texas list.
+- **Cade:** `cade/src/skills/communityProperty.ts` and its entry in `skills/index.ts`. Take the old text with four changes. Its description names only the `community_property.*` keys on the pending list. The apart rule gets its missing condition, and says that a posting or a job away is not living apart (26 CFR 1.66-2(b)). It asks about the spouse's other shared income. When the filer's own pay and the Forms W-2 differ, he asks for the missing W-2 first, and only then for the item again: the pending list names the item alone. A royalty for oil or gas from land that one of them owns alone is stated as `separate_property`, which stops in Texas. Don't let Cade decide it: a court case treats it as the owner's, and that is number 10 of the Texas list.
 - `cade.instructions.ts` is **not** touched. That is the merge conflict: `main` rewrote the row for `must_file_federal`, since a W-2 now puts Form 1040 on the return by itself (decision 1040-5). Keep `main`'s two rows. The old sentence listed nine states in everybody's prompt.
 
 # Part 63c: filers who are not "married filing separately"
@@ -120,7 +125,7 @@ Remove from `cade/src/skills/texasResident.ts` the stop for separate returns, an
 
 ## Confirmed and not checked
 
-**Ran:** every amount above, each also worked by hand from the law or the form. The merge with `83985b948` conflicts only in `cade.instructions.ts`. On the merged tree the old branch's 176 nearest tests and the import, cycle and field name tests pass. All 362 samples keep every line and question there, and also on the prototype of 63a and 63b. Without the new answer only `carter`, `tcb-ca-007`, `annoura` and `reanne` are asked. The prototype gives all of 63a (540 2EZ was read only) and rows 1 to 7 and 10 to 18 of 63b (row 13 on line 1b). Rows 8 and 9 rest on Cade's text: with that answer the engine gives them. Rows 1 to 4, 6 and 7 of 63c ran on the merged tree. The question to every head of household is a decision of this file and has no prototype.
+**Ran:** every amount above, each also worked by hand from the law or the form. The merge with `83985b948` conflicts only in `cade.instructions.ts`. On the merged tree the old branch's 176 nearest tests and the import, cycle and field name tests pass. All 362 samples keep every line and question there, and also on the prototype of 63a and 63b. Without the new answer only `carter`, `tcb-ca-007`, `annoura` and `reanne` are asked. The prototype gives all of 63a (540 2EZ was read only) and rows 1 to 7 and 10 to 18 of 63b (row 13 on line 1b). Rows 8 and 9 rest on Cade's text: with that answer the engine gives them. Rows 20 to 24 ran on the prototype too: all as expected but lines 25d and 33 of row 20. Rows 1 to 4, 6 and 7 of 63c ran on the merged tree. The question to every head of household is a decision of this file and has no prototype.
 **Read:** Form 8958 with its instructions (the blank in `sources/`), IRC 66 and 879, 26 CFR 1.66-2, the Texas sections and FTB Pub. 1031, the last four as extracts.
 **Not checked:** Pub. 555 and the Form 8959 instructions themselves. Today Form 8959 takes the filer's own Medicare wages only, and no part changes that: read it. *Seaborn* and the royalty case, from memory or an older note. R&TC on withholding. PDFs, typecheck, lint, the full input suite, the app, any model.
 
@@ -131,6 +136,6 @@ Remove from `cade/src/skills/texasResident.ts` the stop for separate returns, an
 
 ## Check
 
-- **Fails first:** 63a its first three rows. 63b rows 1, 3, 4, 13, 15 and 17 on `main`, and row 16 as a test that must stay quiet. 63c rows 1, 3 and 4, the partner and the FTB 3532 case. 63d one test for each of the three stops: the question comes, and no total before the answer. Whole returns through `pendingInputs` and `readyToFile`, line 24 included.
+- **Fails first:** 63a its first three rows. 63b rows 1, 3, 4, 13, 15, 17 and 20 on `main`, and row 16 as a test that must stay quiet. 63c rows 1, 3 and 4, the partner and the FTB 3532 case. 63d one test for each of the three stops: the question comes, and no total before the answer. Whole returns through `pendingInputs` and `readyToFile`, line 24 included.
 - **Must not move:** all samples but the named ones, and rows 16, 18 and 19.
 - **Run** what the queue lists, `npm run test:inputs` in full, and for 63b and 63d Cade's tests. Write "no real model has been asked" under Not run.
