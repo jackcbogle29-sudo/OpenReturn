@@ -208,6 +208,8 @@ function qcdRowsOffForm8606(
 }
 
 export interface RetirementSlots {
+  /* A 1099-R reported as pay keeps its withholding on 25b, never 25a. */
+  line1hWithholding: number;
   slots: Form1040FilingInfo;
   /* The answers lines 4b and 5b wait for, for the form's missing inputs. */
   questions: Record<string, unknown>;
@@ -248,6 +250,7 @@ export function resolveRetirementSlots(inputs: ResolverInputs): RetirementSlots 
   // MANUAL EDIT: line 1h's excess elective deferrals (excessDeferrals.ts).
   const deferrals = line1hDeferrals(inputs, corrective.length);
   return {
+    line1hWithholding: sum(...[...onLine1h, ...corrective].map((row) => row.box4)),
     slots: {
       iraDistributions: iraRows.length === 0 ? undefined : iraLine(inputs, iraRows),
       disabilityPensionWages,

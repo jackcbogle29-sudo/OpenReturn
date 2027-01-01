@@ -1,10 +1,14 @@
 import {
+  COMMUNITY_PROPERTY_KEYS,
+  type CommunityPropertyBasis,
+  type CommunityPropertyLine,
   type DisasterRetirementFactValue,
   type EarlierForm8915F,
   EIC_KEYS,
   FORM_8862_KEYS,
   type HomePurchaseDistribution,
   isDisasterRetirementFactKey,
+  makeCommunityPropertyItemFactKey,
   makeDisasterRetirementFactKey,
   type PlanAndIraAmounts,
   PREMIUM_TAX_CREDIT_KEYS,
@@ -124,6 +128,55 @@ describe("topic skills", () => {
     expect(instructions).toContain(makeDisasterRetirementFactKey(""));
     expect(isDisasterRetirementFactKey(makeDisasterRetirementFactKey("taxpayer-2025"))).toBe(true);
     expect(instructions).toContain(makeDisasterRetirementFactKey("taxpayer-2025"));
+  });
+
+  it("asks about shared income only when prompted and checks all four living-apart conditions", () => {
+    const topic = topicSkills.find(({ skill }) => skill.name === "community-property");
+    expect(topic?.skill.description).toBe(
+      "Use when `pendingFacts` lists a `community_property.*` key.",
+    );
+    const text = topic?.skill.instructions ?? "";
+    expect(text).toContain("lived apart all year");
+    expect(text).toContain("temporary absence");
+    expect(text).toContain("no joint return");
+    expect(text).toContain("at least one spouse had earned income that was community income");
+    expect(text).toContain("neither transferred");
+    expect(text).toContain("leave the question open");
+  });
+
+  it("checks the spouse's other income and asks for missing papers before changing pay", () => {
+    const text = topicSkills.find(({ skill }) => skill.name === "community-property")?.skill
+      .instructions;
+    expect(text).toContain("community_property.spouse_other_shared_income");
+    expect(text).toContain("Never ingest the spouse's W-2");
+    expect(text).toMatch(/missing W-2 first.*correct the same item/);
+    expect(text).toContain("one item per period");
+    expect(text).toContain("oil or gas");
+    const lines: Record<Exclude<CommunityPropertyLine, "self_employment_tax">, true> = {
+      wages: true,
+      interest: true,
+      dividends: true,
+      state_income_tax_refund: true,
+      self_employment_income: true,
+      capital_gain_or_loss: true,
+      pension: true,
+      rents_royalties_partnerships_estates_trusts: true,
+      other: true,
+    };
+    const bases: Record<CommunityPropertyBasis, true> = {
+      community: true,
+      separate: true,
+      separate_property: true,
+      part_community: true,
+    };
+    const keys = [
+      ...Object.values(COMMUNITY_PROPERTY_KEYS),
+      makeCommunityPropertyItemFactKey("taxpayer_pay"),
+      makeCommunityPropertyItemFactKey("spouse_pay"),
+      ...Object.keys(lines),
+      ...Object.keys(bases),
+    ];
+    expect(keys.filter((key) => !text?.includes(`\`${key}\``))).toEqual([]);
   });
 
   it("gives each skill its own name", () => {

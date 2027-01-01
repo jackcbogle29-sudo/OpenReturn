@@ -1,6 +1,7 @@
 import {
   CA_FILING_STATUS_KEY,
   COMMUNITY_PROPERTY_KEYS,
+  COMMUNITY_PROPERTY_PAY_KEYS,
   FEDERAL_RETURN_KEYS,
   getCommunityPropertyItemFacts,
   getEstimatedTaxPaymentFacts,
@@ -37,6 +38,7 @@ import {
   US_STATES_AND_DC,
   type Relationship,
 } from "./lines.js";
+import { MUST_FILE_8958_KEY } from "./question.js";
 import { form8958Shares, type PayOnFile } from "./shares.js";
 
 const FILING_STATUS_KEY = "decisions.scope.filing_status";
@@ -170,9 +172,10 @@ function wagesOnFile(inputs: ResolverInputs): PayOnFile {
     num(inputs, OTHER_INCOME_KEYS.inmateWagesInW2Box1),
   );
   const box1 = w2WagesForLine1a(inputs);
-  const w2 = box1 === undefined ? 0 : box1 - onScheduleOne;
   const expenses = resolve2106Info(inputs);
-  const retirement = resolveRetirementSlots(inputs).slots;
+  const excess = expenses.form2106Totals?.excessReimbursement;
+  const w2 = sum(box1 === undefined ? 0 : box1 - onScheduleOne, excess);
+  const { slots: retirement, line1hWithholding } = resolveRetirementSlots(inputs);
   const move = resolve3903Info(inputs);
   const waits = line1aWaits(inputs) || (expenses.missingInputs?.["form-2106"]?.length ?? 0) > 0;
   const gap =
@@ -202,6 +205,7 @@ function wagesOnFile(inputs: ResolverInputs): PayOnFile {
   );
   return {
     w2,
+    line1hWithholding,
     waits,
     gap,
     other: { total: sum(household, tips.total, medicaid, firmPay, line1h), printed },
@@ -209,25 +213,69 @@ function wagesOnFile(inputs: ResolverInputs): PayOnFile {
      * The MAGI bound already includes W-2s, tips and Forms 1099-R. Bring the
      * remaining pay and the rounding on the printed wage lines into that bound.
      */
-    additionalWagesForMagi: sum(
-      printed - tips.printed - from1099R,
-      roundDollars(w2) - w2,
-      expenses.form2106Totals?.excessReimbursement,
-    ),
+    additionalWagesForMagi: sum(printed - tips.printed - from1099R, roundDollars(w2) - w2, excess),
   };
+}
+
+/* A separate return never reads the spouse's W-2. A zero needs to be
+ * stated too, and a yes to other shared income needs the items themselves.
+ */
+function missingStatements(
+  inputs: ResolverInputs,
+  items: CommunityPropertyItemFact[],
+  context: ContextState,
+) {
+  const pending = new Set<string>();
+  const other = COMMUNITY_PROPERTY_KEYS.spouseOtherSharedIncome;
+  let spousePay = "livingApartRules" in context && context.livingApartRules;
+  let spouseOther = inputs.factByKey.get(other) === false;
+  for (const { key, value } of items) {
+    const spouse = value.owner === "spouse";
+    if (value.line !== "wages") {
+      if (spouse) spouseOther = true;
+      continue;
+    }
+    if (spouse) spousePay = true;
+    if (
+      !Number.isFinite(value.amount) ||
+      (spouse && value.amount !== 0 && !Number.isFinite(value.federalWithholding))
+    ) {
+      pending.add(key);
+    }
+  }
+  if (!spousePay) pending.add(COMMUNITY_PROPERTY_PAY_KEYS.spouse);
+  if (!spouseOther) pending.add(other);
+  return pending;
 }
 
 function checkedPay(
   inputs: ResolverInputs,
   items: CommunityPropertyItemFact[],
   context: ContextState,
+  requireAll: boolean,
 ) {
-  const pay = items.some(({ value }) => value.line === "wages")
-    ? { wages: wagesOnFile(inputs), wageWithholding: { w2: sumW2Box(inputs, "box2") } }
-    : {};
+  const pay =
+    requireAll || items.some(({ value }) => value.line === "wages")
+      ? {
+          wages: { ...wagesOnFile(inputs), requireAll },
+          wageWithholding: { w2: sumW2Box(inputs, "box2"), requireAll },
+        }
+      : {};
   const shares = form8958Shares(items, context, estimatedPaid(inputs), pay);
+  // A wage item does not identify its document. A 1099-R's box 4 belongs
+  // on line 25b, not 25a (irs-1040-inst-2025::sec::line-25b-form-s-1099::b01).
+  if (pay.wages?.line1hWithholding && (requireAll || shares.wageWithholding?.kind === "waits")) {
+    shares.wageWithholding = {
+      kind: "gap",
+      reason:
+        "A preparer must divide the Form 1099-R withholding on line 1h pay between the returns on Form 1040 line 25b.",
+    };
+  }
+  const pending = requireAll ? missingStatements(inputs, items, context) : new Set<string>();
+  if (pending.size && shares.wages?.kind !== "waits") {
+    shares.wages = { kind: "waits", hasSplit: shares.wages?.hasSplit };
+  }
   const { wages, wageWithholding } = shares;
-  const pending = new Set<string>();
   for (const share of [wages, wageWithholding]) {
     if (share?.kind !== "waits") continue;
     for (const key of share.missingItemKeys ?? []) pending.add(key);
@@ -237,8 +285,35 @@ function checkedPay(
   return { shares, pending };
 }
 
+/* An explicit 8958 decision still wins. Without a yes or no, preserve
+ * the existing treatment of returns that already carry individual items.
+ */
+function filingDecision(
+  inputs: ResolverInputs,
+  items: CommunityPropertyItemFact[],
+  subject: boolean,
+  splits: unknown,
+) {
+  return resolveMustFile(inputs.decisionByKey, {
+    explicitKey: MUST_FILE_8958_KEY,
+    fallbacks: [
+      {
+        rule: "the filer says the spouses divide community income",
+        value: splits === true,
+        triggeredByFactKeys: [COMMUNITY_PROPERTY_KEYS.splitsIncome],
+      },
+      {
+        rule: `fallback: ${items.length} community property item(s) on a separate return subject to community property law`,
+        value: splits !== false && items.length > 0 && subject,
+        triggeredByFactKeys: items.map((item) => item.key),
+      },
+    ],
+  });
+}
+
 /*
- * Who files: a separate return with community property items, domiciled in a
+ * Who files: a yes, or in the absence of an answer, a separate return
+ * with community property items, domiciled in a
  * community property jurisdiction (spouses: the nine states; RDPs: Nevada,
  * Washington and California; foreign countries and U.S. possessions file with
  * a named gap under IRC § 66(d)(3)), or domiciled in a non-CP U.S. state with
@@ -252,16 +327,11 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
   const relationshipState = relationshipOf(inputs, status);
   const domicileState = text(inputs, COMMUNITY_PROPERTY_KEYS.domicileState)?.trim().toUpperCase();
   const subject = isSubjectDomicile(items, relationshipState, domicileState);
-  const mustFile = resolveMustFile(inputs.decisionByKey, {
-    explicitKey: "decisions.scope.must_file_8958",
-    fallbacks: [
-      {
-        rule: `fallback: ${items.length} community property item(s) on a separate return subject to community property law`,
-        value: items.length > 0 && subject,
-        triggeredByFactKeys: items.map((item) => item.key),
-      },
-    ],
-  });
+  const splits =
+    status === "married_filing_separately"
+      ? inputs.factByKey.get(COMMUNITY_PROPERTY_KEYS.splitsIncome)
+      : undefined;
+  const mustFile = filingDecision(inputs, items, subject, splits);
   const filed = { mustFile: { "form-8958": mustFile } };
   if (mustFile.value !== true) return filed;
   const context = contextOf(inputs, relationshipState, domicileState);
@@ -281,13 +351,16 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
     [SPOUSE_KEYS.lastName]: text(inputs, SPOUSE_KEYS.lastName),
     [SPOUSE_KEYS.ssn]: text(inputs, SPOUSE_KEYS.ssn),
   };
-  const { shares, pending } = checkedPay(inputs, items, context);
+  const { shares, pending } = checkedPay(inputs, items, context, splits === true);
   return {
     ...filed,
     form8958: form8958Table(items, context),
     form8958Shares: shares,
+    splitsCommunityIncome: splits === true,
     missingInputs: {
-      "form-8958": [...missingInputs(answers), ...itemsThatWait(items, context), ...pending],
+      "form-8958": [
+        ...new Set([...missingInputs(answers), ...itemsThatWait(items, context), ...pending]),
+      ],
     },
   };
 }
