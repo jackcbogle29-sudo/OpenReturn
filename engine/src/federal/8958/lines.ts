@@ -231,12 +231,14 @@ function selfEmploymentTaxSplit(
 function communityFraction(item: CommunityPropertyItemFactValue): Split {
   const { amount, communityAmount, communityMonths, participationMonths } = item;
   if (communityAmount !== undefined) {
+    if (!Number.isFinite(communityAmount)) return MISSING;
     if (amount === 0) return { gap: "the item's total is 0, so its community part has no share" };
     const fraction = communityAmount / amount;
     if (fraction < 0 || fraction > 1) return { gap: "the community part is not within the total" };
     return { fraction };
   }
   if (communityMonths === undefined || participationMonths === undefined) return MISSING;
+  if (!Number.isFinite(communityMonths) || !Number.isFinite(participationMonths)) return MISSING;
   if (participationMonths <= 0 || communityMonths < 0 || communityMonths > participationMonths) {
     return { gap: "the community months are not within the months of participation" };
   }

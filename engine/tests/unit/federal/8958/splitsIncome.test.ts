@@ -35,6 +35,7 @@ const other = COMMUNITY_PROPERTY_KEYS.spouseOtherSharedIncome;
 const domicile = COMMUNITY_PROPERTY_KEYS.domicileState;
 const { taxpayer: own, spouse } = COMMUNITY_PROPERTY_PAY_KEYS;
 const w2 = makeW2FactKey("clinic");
+const secondW2 = makeW2FactKey("hospital");
 const savings = makeInterestFactKey("bank");
 const status = "decisions.scope.filing_status";
 const caIncome = "decisions.scope.has_ca_source_income";
@@ -58,6 +59,7 @@ const child = makeAdoptionChildFactKey("kit");
 const categories: Record<string, string> = {
   [child]: "dependents",
   [w2]: "wages",
+  [secondW2]: "wages",
   [savings]: "investment_income",
   [dividends]: "investment_income",
   [shop]: "self_employment",
@@ -111,7 +113,7 @@ function evaluate(changes: Record<string, unknown> = {}) {
   });
   const pending = pendingInputs(result);
   const field = (id: string) =>
-    result.forms.get(id.split(".")[0]!)?.fields.find((f) => f.fieldId === id)?.result;
+    result.forms.get(id.split(".")[0]!)?.fields.find((field) => field.fieldId === id)?.result;
   const line = (number: string) => field("form-1040.line." + number);
   const files = (id: string) => result.forms.get(id)?.mustFile;
   return {
@@ -325,6 +327,28 @@ describe("Pay on all wage lines counts once", () => {
     expect(run.line("25a")).toEqual(gap(/1099-R/));
     for (const id of ["25d", "33", "34", "37"]) expect(run.line(id)).toMatchObject({ ok: false });
   });
+  it("points back to each existing pay item that could be missing withholding", () => {
+    const half = { employerName: "Clinic", box1: 30000, box2: 3000 };
+    const two = {
+      ...shared,
+      [w2]: half,
+      [secondW2]: { ...half, employerName: "Hospital" },
+      [own]: pay("taxpayer", 30000, 3000),
+      [extra]: { ...pay("taxpayer", 30000, 0), federalWithholding: undefined },
+    };
+    const missing = evaluate(two);
+    expect(missing.pending).toContain(extra);
+    expect(missing.line("25d")).toMatchObject({ ok: false });
+    expect(missing.line("33")).toMatchObject({ ok: false });
+    const corrected = evaluate({ ...two, [extra]: pay("taxpayer", 30000, 3000) });
+    expect(corrected.ready).toBe(true);
+    expect(corrected.line("25d")).toEqual(amount(10500));
+  });
+  it("asks for withholding on a custom pay item without suggesting a new item", () => {
+    const run = evaluate({ ...shared, [own]: undefined, [extra]: pay("taxpayer", 60000, 0) });
+    expect(run.pending).toEqual([extra]);
+    expect(run.line("33")).toMatchObject({ ok: false });
+  });
   it("requires the spouse's withholding and asks when an own W-2 tax amount is omitted", () => {
     const unstated = evaluate({
       ...shared,
@@ -368,6 +392,19 @@ describe("Lines other than pay need matching own items before accepting the pape
     expect(evaluate({ ...ira, [extra]: { ...pension, kind: "ira" } }).line("24")).toEqual(
       evaluate(ira).line("24"),
     );
+  });
+  it("the IRA stays on 4b while its withholding needs a 25b item", () => {
+    const ira = { ...retirement, box7: "7", box7IraSepSimple: true };
+    expect(evaluate({ ...shared, [policy]: ira }).line("4b")).toEqual(amount(3000));
+    const papers = { ...shared, [policy]: { ...ira, box4: 400 } };
+    expect(evaluate(papers).line("25b")).toEqual(gap(/400/));
+    const run = evaluate({
+      ...papers,
+      [extra]: { ...statement("pension", 3000), kind: "ira", federalWithholding: 400 },
+    });
+    expect(run.line("4b")).toEqual(amount(3000));
+    expect(run.line("25b")).toEqual(amount(400));
+    expect(run.line("25d")).toEqual(amount(10900));
   });
   it("a stop on gross Social Security reaches taxable benefits and tax", () => {
     const papers = { ...shared, [ssa]: benefit, [SPOUSE_KEYS.livedApartAllYear]: false };
@@ -543,13 +580,47 @@ describe("Who answers and what each spouse reports", () => {
     expect(run.line("24")).toEqual(amount(5075));
     expect(run.ready, JSON.stringify(run.pending)).toBe(true);
   });
+  const spouseInterest = {
+    description: "Bank",
+    line: "interest",
+    basis: "community",
+    owner: "spouse",
+  };
+  it.each([undefined, "unknown", null])(
+    "asks only for the incomplete spouse interest item when its amount is %s",
+    (value) => {
+      const row = value === undefined ? spouseInterest : { ...spouseInterest, amount: value };
+      const run = evaluate({ ...shared, [other]: true, [extra]: row });
+      expect(run.pending).toEqual([extra]);
+      expectWait(run);
+    },
+  );
+  it.each([undefined, "bank_interest"])(
+    "asks for the existing spouse item when its Form 8958 line is %s",
+    (line) => {
+      const row = { description: "Bank", owner: "spouse", amount: 40000, basis: "community" };
+      const run = evaluate({ ...shared, [other]: true, [extra]: line ? { ...row, line } : row });
+      expect(run.pending).toEqual([extra]);
+      expectWait(run);
+    },
+  );
+  it("accepts an explicit zero for spouse interest", () => {
+    const run = evaluate({ ...shared, [other]: true, [extra]: { ...spouseInterest, amount: 0 } });
+    expect(run.ready).toBe(true);
+    expect(run.line("24")).toEqual(amount(11255));
+    expect(run.line("37")).toEqual(amount(755));
+  });
   it("a spouse interest item answers the other-income question and stops the affected line", () => {
     const run = evaluate({
       ...shared,
       [other]: true,
-      [extra]: { ...statement("interest", 40000), basis: "community", owner: "spouse" },
+      [extra]: { ...spouseInterest, amount: 40000 },
     });
     expect(run.pending).not.toContain(other);
+    expect(run.pending).not.toContain(extra);
+    expect(run.field("form-8958.0.line.2_interest_income_each_payer_row_1_col_b")).toEqual(
+      amount(20000),
+    );
     expect(run.line("2b")).toEqual(gap(/20,000/));
     expect(run.line("24")).toMatchObject({ ok: false });
   });
@@ -579,6 +650,98 @@ describe("Who answers and what each spouse reports", () => {
     });
     expect(run.line("3b")).toEqual(gap(/2,000/));
     expect(run.line("24")).toMatchObject({ ok: false });
+  });
+  const pensionShare = {
+    ...statement("pension", 40000),
+    basis: "part_community",
+    owner: "spouse",
+  };
+  it.each([
+    { communityAmount: null },
+    { communityMonths: null, participationMonths: 24 },
+    { communityMonths: 12, participationMonths: "unknown" },
+  ])("keeps an incomplete pension share pending with %j", (parts) => {
+    const run = evaluate({ ...shared, [other]: true, [extra]: { ...pensionShare, ...parts } });
+    expect(run.pending).toEqual([extra]);
+    expect(run.ready).toBe(false);
+    expect(run.line("24")).toMatchObject({ ok: false });
+  });
+  it("keeps an incomplete pension share pending even for spouses living apart", () => {
+    const run = evaluate({
+      ...shared,
+      [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules]: true,
+      [extra]: { ...pensionShare, communityAmount: null },
+    });
+    expect(run.pending).toEqual([extra]);
+    expect(run.line("24")).toMatchObject({ ok: false });
+  });
+  it("keeps an incomplete pension share pending even with a matching Form 1099-R", () => {
+    const run = evaluate({
+      ...shared,
+      [policy]: { ...retirement, box1: 40000, box2a: 40000, box7: "7" },
+      [extra]: { ...pensionShare, owner: "taxpayer", communityAmount: null },
+    });
+    expect(run.pending).toEqual([extra]);
+    expect(run.line("24")).toMatchObject({ ok: false });
+  });
+  it("distinguishes zero from half the spouse's pension earned in the community", () => {
+    // IRS Pub. 555 (2025), civil service example (in-idaho-…::b13): $40,000 × 12/24 × 1/2.
+    const facts = { ...shared, [other]: true };
+    const zero = evaluate({ ...facts, [extra]: { ...pensionShare, communityAmount: 0 } });
+    expect(zero.ready).toBe(true);
+    expect(zero.line("24")).toEqual(amount(11255));
+    const half = { ...pensionShare, communityMonths: 12, participationMonths: 24 };
+    const run = evaluate({ ...facts, [extra]: half });
+    expect(run.pending).not.toContain(extra);
+    expect(run.field("form-8958.0.line.7_pension_income_row_1_col_b")).toEqual(amount(10000));
+    expect(run.line("5b")).toEqual(gap(/10,000/));
+    expect(run.line("24")).toMatchObject({ ok: false });
+  });
+  it("does not require a participation period for an owner-only IRA", () => {
+    const ira = { ...pensionShare, kind: "ira", communityAmount: null };
+    const run = evaluate({ ...shared, [extra]: ira });
+    expect(run.pending).not.toContain(extra);
+    expect(run.line("24")).toEqual(amount(11255));
+  });
+  const partPay = { ...both[spouse], basis: "part_community" };
+  it.each([
+    ["amount", { communityAmount: null }],
+    ["amount", { communityAmount: "unknown" }],
+    ["community months", { communityMonths: null, participationMonths: 12 }],
+    ["community months", { communityMonths: "unknown", participationMonths: 12 }],
+    ["participation months", { communityMonths: 6, participationMonths: null }],
+    ["participation months", { communityMonths: 6, participationMonths: "unknown" }],
+  ] as const)("asks for the spouse pay item with invalid %s %j", (_component, parts) => {
+    const run = evaluate({ ...shared, [spouse]: { ...partPay, ...parts } });
+    expect(run.pending).toEqual([spouse]);
+    expectWait(run);
+  });
+  it.each([
+    [{ communityAmount: 0 }, 30000, 3000, 1475],
+    [{ communityMonths: 0, participationMonths: 12 }, 30000, 3000, 1475],
+    [
+      { communityAmount: 60000, communityMonths: null, participationMonths: null },
+      60000,
+      6750,
+      5075,
+    ],
+    [{ communityMonths: 6, participationMonths: 12 }, 60000, 6750, 5075],
+  ] as const)("uses only the stated share of spouse pay with %j", (parts, wages, credit, tax) => {
+    const run = evaluate({ ...shared, [spouse]: { ...partPay, ...parts } });
+    expect(run.ready).toBe(true);
+    expect(run.line("1a")).toEqual(amount(wages));
+    expect(run.line("25a")).toEqual(amount(credit));
+    expect(run.line("24")).toEqual(amount(tax));
+  });
+  it("ignores unused part amounts when the apart rules assign pay to the earner", () => {
+    const run = evaluate({
+      ...shared,
+      [COMMUNITY_PROPERTY_KEYS.spousesLivingApartRules]: true,
+      [spouse]: { ...partPay, communityAmount: null },
+    });
+    expect(run.pending).not.toContain(spouse);
+    expect(run.line("1a")).toEqual(amount(60000));
+    expect(run.line("24")).toEqual(amount(5075));
   });
   it("FTB Pub. 1031 example 2 keeps post-separation income separate", () => {
     const run = evaluate({

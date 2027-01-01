@@ -115,7 +115,7 @@ function checked(fieldId: string, info: Info): Override {
 
 /*
  * Compare the printed amount once, before any limit. An IRA belongs
- * wholly to its owner (irs-8958-form-2025::sec::identifying-income-and-deductions::b02).
+ * wholly to its owner (irs-8958-form-2025::sec::identifying-income-and-deductions::b01).
  */
 const OWN_ITEMS: Readonly<Record<string, ShareGroup>> = {
   "line.2b": "interest",
@@ -154,8 +154,10 @@ function reconcile(
     form["line.8"] === undefined
   )
     return { value: undefined };
-  // Forms 2441 and 8839 need the allocated wages first. Only an actual
-  // taxable benefit needs a preparer; a plan alone does not stop the return.
+  /*
+   * Forms 2441 and 8839 need the allocated wages first. Send a taxable
+   * benefit to a preparer once the form has determined the amount.
+   */
   if (fieldId === "line.1z") {
     const line = form["line.1e"] ? "1e" : form["line.1f"] ? "1f" : undefined;
     if (line)
@@ -179,7 +181,7 @@ function matchDocuments(
   value: unknown,
 ): Override {
   if (value !== undefined && typeof value !== "number") return { value };
-  // Schedule D line 16 precedes the $1,500 separate-return loss limit on line 7a.
+  // Compare before the $1,500 loss limit (irs-1040sd-face-2025::sec::face-part-iii::b02).
   const beforeLimit =
     group === "capitalGain"
       ? numberOrBlank(form["schedule-d.1.line.16_combined_gain_loss"])

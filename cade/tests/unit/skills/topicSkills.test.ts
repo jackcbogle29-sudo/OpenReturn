@@ -152,12 +152,13 @@ describe("topic skills", () => {
     expect(text).toMatch(/missing W-2 first.*correct the same item/);
     expect(text).toContain("one item per period");
     expect(text).toContain("oil or gas");
-    const lines: Record<Exclude<CommunityPropertyLine, "self_employment_tax">, true> = {
+    const lines: Record<CommunityPropertyLine, true> = {
       wages: true,
       interest: true,
       dividends: true,
       state_income_tax_refund: true,
       self_employment_income: true,
+      self_employment_tax: true,
       capital_gain_or_loss: true,
       pension: true,
       rents_royalties_partnerships_estates_trusts: true,
@@ -177,6 +178,13 @@ describe("topic skills", () => {
       ...Object.keys(bases),
     ];
     expect(keys.filter((key) => !text?.includes(`\`${key}\``))).toEqual([]);
+  });
+
+  it("identifies Social Security and keeps IRA withholding separate from wages", () => {
+    const text = topicSkills.find(({ skill }) => skill.name === "community-property")?.skill
+      .instructions;
+    expect(text).toMatch(/Social Security.*`other`.*`social_security`/);
+    expect(text).toMatch(/IRA.*withholding.*`pension`.*`ira`.*`federalWithholding`/);
   });
 
   it("gives each skill its own name", () => {

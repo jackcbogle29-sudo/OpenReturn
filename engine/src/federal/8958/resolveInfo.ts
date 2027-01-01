@@ -39,7 +39,7 @@ import {
   type Relationship,
 } from "./lines.js";
 import { MUST_FILE_8958_KEY } from "./question.js";
-import { form8958Shares, type PayOnFile } from "./shares.js";
+import { form8958Shares, isItemLine, type PayOnFile } from "./shares.js";
 
 const FILING_STATUS_KEY = "decisions.scope.filing_status";
 
@@ -173,8 +173,10 @@ function wagesOnFile(inputs: ResolverInputs): PayOnFile {
   );
   const box1 = w2WagesForLine1a(inputs);
   const expenses = resolve2106Info(inputs);
-  const excess = expenses.form2106Totals?.excessReimbursement;
-  const w2 = sum(box1 === undefined ? 0 : box1 - onScheduleOne, excess);
+  const w2 = sum(
+    box1 === undefined ? 0 : box1 - onScheduleOne,
+    expenses.form2106Totals?.excessReimbursement,
+  );
   const { slots: retirement, line1hWithholding } = resolveRetirementSlots(inputs);
   const move = resolve3903Info(inputs);
   const waits = line1aWaits(inputs) || (expenses.missingInputs?.["form-2106"]?.length ?? 0) > 0;
@@ -213,11 +215,16 @@ function wagesOnFile(inputs: ResolverInputs): PayOnFile {
      * The MAGI bound already includes W-2s, tips and Forms 1099-R. Bring the
      * remaining pay and the rounding on the printed wage lines into that bound.
      */
-    additionalWagesForMagi: sum(printed - tips.printed - from1099R, roundDollars(w2) - w2, excess),
+    additionalWagesForMagi: sum(
+      printed - tips.printed - from1099R,
+      roundDollars(w2) - w2,
+      expenses.form2106Totals?.excessReimbursement,
+    ),
   };
 }
 
-/* A separate return never reads the spouse's W-2. A zero needs to be
+/*
+ * A separate return never reads the spouse's W-2. A zero needs to be
  * stated too, and a yes to other shared income needs the items themselves.
  */
 function missingStatements(
@@ -231,15 +238,13 @@ function missingStatements(
   let spouseOther = inputs.factByKey.get(other) === false;
   for (const { key, value } of items) {
     const spouse = value.owner === "spouse";
+    if (!isItemLine(value.line) || !Number.isFinite(value.amount)) pending.add(key);
     if (value.line !== "wages") {
       if (spouse) spouseOther = true;
       continue;
     }
     if (spouse) spousePay = true;
-    if (
-      !Number.isFinite(value.amount) ||
-      (spouse && value.amount !== 0 && !Number.isFinite(value.federalWithholding))
-    ) {
+    if (spouse && value.amount !== 0 && !Number.isFinite(value.federalWithholding)) {
       pending.add(key);
     }
   }
@@ -262,8 +267,10 @@ function checkedPay(
         }
       : {};
   const shares = form8958Shares(items, context, estimatedPaid(inputs), pay);
-  // A wage item does not identify its document. A 1099-R's box 4 belongs
-  // on line 25b, not 25a (irs-1040-inst-2025::sec::line-25b-form-s-1099::b01).
+  /*
+   * A wage item does not identify its document. Keep 1099-R box 4 on
+   * line 25b (irs-1040-inst-2025::sec::line-25b-form-s-1099::b01).
+   */
   if (pay.wages?.line1hWithholding && (requireAll || shares.wageWithholding?.kind === "waits")) {
     shares.wageWithholding = {
       kind: "gap",
@@ -271,9 +278,13 @@ function checkedPay(
         "A preparer must divide the Form 1099-R withholding on line 1h pay between the returns on Form 1040 line 25b.",
     };
   }
-  const pending = requireAll ? missingStatements(inputs, items, context) : new Set<string>();
-  if (pending.size && shares.wages?.kind !== "waits") {
-    shares.wages = { kind: "waits", hasSplit: shares.wages?.hasSplit };
+  const pending = new Set(itemsThatWait(items, context));
+  if (requireAll) {
+    for (const key of missingStatements(inputs, items, context)) pending.add(key);
+    // An incomplete split can otherwise leave a wage-only tax on the return.
+    if (pending.size && shares.wages?.kind !== "waits") {
+      shares.wages = { kind: "waits", hasSplit: shares.wages?.hasSplit };
+    }
   }
   const { wages, wageWithholding } = shares;
   for (const share of [wages, wageWithholding]) {
@@ -285,7 +296,8 @@ function checkedPay(
   return { shares, pending };
 }
 
-/* An explicit 8958 decision still wins. Without a yes or no, preserve
+/*
+ * An explicit 8958 decision still wins. Without a yes or no, preserve
  * the existing treatment of returns that already carry individual items.
  */
 function filingDecision(
@@ -358,9 +370,7 @@ export function resolve8958Info(inputs: ResolverInputs): Form8958FilingInfo {
     form8958Shares: shares,
     splitsCommunityIncome: splits === true,
     missingInputs: {
-      "form-8958": [
-        ...new Set([...missingInputs(answers), ...itemsThatWait(items, context), ...pending]),
-      ],
+      "form-8958": [...new Set([...missingInputs(answers), ...pending])],
     },
   };
 }

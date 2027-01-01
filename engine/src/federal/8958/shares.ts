@@ -72,6 +72,10 @@ const LINE_GROUP: Record<CommunityPropertyItemFactValue["line"], ShareGroup> = {
   other: "otherItems",
 };
 
+export function isItemLine(line: unknown): boolean {
+  return typeof line === "string" && Object.hasOwn(LINE_GROUP, line);
+}
+
 function incomeGroup(item: CommunityPropertyItemFactValue): ShareGroup {
   if (item.kind === "ira") return "ira";
   if (item.kind === "social_security") return "socialSecurity";
@@ -88,18 +92,23 @@ interface Member {
   makeRow: (fraction: number) => Form8958Row;
 }
 
-function membersByGroup(items: CommunityPropertyItemFact[]): Map<ShareGroup, Member[]> {
+function membersByGroup(
+  items: CommunityPropertyItemFact[],
+  requireAll: boolean,
+): Map<ShareGroup, Member[]> {
   const groups = new Map<ShareGroup, Member[]>();
   const add = (group: ShareGroup, member: Member) =>
     groups.set(group, [...(groups.get(group) ?? []), member]);
   for (const fact of items) {
+    if (requireAll && !isItemLine(fact.value.line)) continue;
     const { description, amount, federalWithholding = 0 } = fact.value;
     add(incomeGroup(fact.value), {
       fact,
       amount,
       makeRow: (fraction) => rowOf(description, amount, fraction),
     });
-    if (federalWithholding === 0) continue;
+    // Keep the payer's real key even when the withholding still needs to be entered.
+    if (federalWithholding === 0 && !(requireAll && fact.value.line === "wages")) continue;
     add(withholdingGroup(fact.value), {
       fact,
       amount: federalWithholding,
@@ -136,7 +145,7 @@ function matchedPay(
   if (file.waits) return { kind: "waits", hasSplit };
   const stated = sum(...own.map((member) => member.amount));
   const difference = roundToPlaces(sum(file.w2, file.other?.total) - stated, 2);
-  const allowance = own.length * 0.5;
+  const allowance = own.filter(({ amount }) => amount !== 0).length * 0.5;
   /*
    * When known pay covers the items, lines 1e and 1f can settle after the split.
    * Only a shortfall needs the unresolved pay from another form.
@@ -198,7 +207,9 @@ function groupShare(
   }
   const own = rows.filter(({ member }) => member.fact.value.owner === "taxpayer");
   if (file) {
-    const stated = own.map(({ member }) => member).filter(({ amount }) => amount !== 0);
+    const stated = own
+      .map(({ member }) => member)
+      .filter(({ amount }) => file.requireAll || amount !== 0);
     return matchedPay(file, stated, taxpayerShare, hasSplit);
   }
   const ownItems = sum(...own.map(({ row }) => row.a));
@@ -211,7 +222,7 @@ export function form8958Shares(
   estimatedPaid: number,
   pay: Partial<Record<ShareGroup, PayOnFile>>,
 ): Form8958Shares {
-  const groups = membersByGroup(items);
+  const groups = membersByGroup(items, pay.wageWithholding?.requireAll === true);
   // Even an empty list must reconcile to the documents after an explicit yes.
   for (const group of ["wages", "wageWithholding"] as const) {
     if (pay[group]?.requireAll && !groups.has(group)) groups.set(group, []);
