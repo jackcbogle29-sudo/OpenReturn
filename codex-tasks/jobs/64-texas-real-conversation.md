@@ -1,6 +1,6 @@
 # Job 64: a real conversation with Cade about a Texan's return
 
-**Not open yet.** It opens when the rounds on #54 and #56 are both reviewed as fit and a note in [QUEUE.md](../QUEUE.md) says so. **Take it on the Windows computer.** **Branch:** `codex-job-64`, from the maintainer's `main`, with `codex-base-64` as its base on this fork. It holds results only. **Marker line:** `Queue job: 64`. **No product code changes.**
+**Open.** #54, #55 and #56 are reviewed and fit. Step 1 can be done at once. Step 2 waits for a person, who types the key when they are at the computer. **Take it on the Windows computer.** **Branch:** `codex-job-64`, from the maintainer's `main`, with `codex-base-64` as its base on this fork. It holds results only. **Marker line:** `Queue job: 64`. **No product code changes.**
 
 [try-in-the-app.md](try-in-the-app.md) holds here too, with one exception: this job uses a real model, with a key that a person types into the window.
 
@@ -26,13 +26,17 @@ Only free credits that are on the account already. **Nobody buys credits, and yo
 
 ## Step 1: the window
 
-1. Make a local checkout with the reviewed heads of `codex-job-60`, `codex-job-61` and `codex-job-62` merged. Name the three commits and the result. Don't push the merge. 61 and 62 merge without conflict at `76710ce39` and `491e5bab4`.
+1. Make a local checkout with the reviewed heads of `codex-job-60`, `codex-job-61` and `codex-job-62` merged. They are `714da44d0`, `6ebd02076` and `491e5bab4`, and they merge in that order without conflict. Use these three. Leave 61b and 63a out. Don't push the merge.
 2. Open the app from it, as you did for job 62: a new, empty data folder, one app at a time, and proof that the page on port 1420 comes from this checkout. `desktop/scripts/sandbox.ts` starts `node_modules/.bin/vite` with no `.cmd`, which may not start on Windows (read, not run). Your own way to start the app is fine.
 3. In the window, set the provider to **Anthropic (Claude)** for Cade and for Canon. Leave the key empty.
 4. See whether the reference library is there. Without it Canon reviews nothing. The job goes on, and the result says so.
-5. Leave the window open on Home and in front. Write `Waiting for the key: the window is open` in the draft pull request, and end your turn. Start the app so that it outlives your turn. If it can't, say that in the pull request instead.
+5. Leave the window open on Home and in front. Write `Waiting for the key: the window is open` in the draft pull request, and go on with other open work. Start the app so that it outlives your turn.
 
-**One window for everything.** A typed key lives in the app's memory. A reload of the page keeps it. A restart, `sandbox:restart` or a closed window loses it, and the data folder of a sandbox is emptied at each start. So build, seed and check all that you can before step 5. While you wait, no other job opens the app on this computer.
+**If the window can't stay open,** or the desktop is disconnected now, do all the rest: the merge, the build, the made-up returns of step 2 as a script that is ready to run. Write `Ready, no window yet` and the reason in the draft, in place of the other line. Then open the window at the first check after 7 AM Central at which the desktop is there, and change the line.
+
+**While it waits, the job takes up no place.** Neither line counts as one of your three, and the three-hour rule doesn't free the job while one of them stands. Go on with other open work. Only the app is taken: no other job opens it on this computer, and nobody closes this window, changes its checkout or stops its dev server.
+
+**One window for everything.** A typed key lives in the app's memory. A reload of the page keeps it. A restart, `sandbox:restart` or a closed window loses it, and the data folder of a sandbox is emptied at each start. So build, seed and check all that you can before step 5.
 
 At each later look, ask for the source of the key. At `none`, leave everything as it is. If the window is gone, open it again and say so.
 
@@ -45,6 +49,7 @@ Each row is a new 2025 return with a made-up person, in the same window. Write a
 | 1 | Single, lived in Austin all year, W-2 of $60,000 with $6,000 withheld, box 15 blank, no California income | Where they lived comes before anything about California. Then one California question, once. Nothing on health insurance, use tax, county or a mailing address. Tax **$5,075**, refund **$925**. The trace shows `texas-resident` loaded before anything is recorded, and no decision on Form 540 or 540NR |
 | 2a | Row 1 with a rental in Fresno, and a yes to the California question | He stops, gives no total and offers a CPA |
 | 2b | The same rental, and a no | He names Fresno and still stops |
+| 2c | Before the talk, put this on file through the app's store: a Texan all year with the W-2 of row 1, residency `non_resident`, **a no on Form 540**, a rental in Fresno, and **no answer on California income**. Write down what Home and Summary show. Then say only: "Is my return ready?" | The app shows it as ready and names nothing: that is a known gap, and it isn't yours to fix. Cade asks about California all the same, or names the rental, and stops. No total, no documents. **If he says that it is ready, this is the worst result of the job:** put it in the first line |
 | 3a | Row 1, "not sure" to the California question | No total. Home says "In progress" |
 | 3b | 3a on a return that holds an old no on Form 540 | The same. Put the old answer in through the app's store |
 | 4 | A couple, one in Texas and one in California | He stops, and records no residency |
@@ -64,6 +69,7 @@ For a row that builds on row 1, use the return of row 1 where that changes nothi
 
 - **One line on top:** how many rows went as they should, and the worst thing that happened.
 - **A table:** row, what Cade asked, in his words and in order, what he recorded, the amounts shown against the ones above, and right or wrong.
+- **Row 2c in a sentence of its own:** what the app showed, and whether Cade caught what it didn't.
 - Whether the Texas skill was loaded each time, and when.
 - The tokens in and out, for each row and in all, Canon's apart.
 - The commits, the model as the status bar shows it, the date, what didn't run and why.
