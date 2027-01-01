@@ -1,6 +1,6 @@
 # Job 61: Cade asks where the person lived first, and finishes a full-year Texan's federal return
 
-Two parts, in this order. Each is one pull request. **61a is done:** #56 is reviewed and fit at `6ebd02076`. **61b is handed in as #58,** and its review note is in the queue.
+Two parts, in this order. Each is one pull request. **61a is done:** #56 is reviewed and fit at `6ebd02076`. **61b is done:** #58 is reviewed and fit at `e6bef2968`.
 
 | Part | What | Branch | Base | Marker line | Waits for |
 | --- | --- | --- | --- | --- | --- |

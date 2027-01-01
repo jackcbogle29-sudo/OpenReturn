@@ -1,6 +1,6 @@
 # Job 65: a real conversation with Cade about a Californian's return
 
-**Not open yet.** It waits for two things: #58 reviewed again as fit, because the run must use its final words, and the end of job 64, because both use the one window. Then a person types the key once more. **Take it on the Windows computer.** **Branch:** `codex-job-65`, from the maintainer's `main`, with `codex-base-65` as its base on this fork. It holds results only. **Marker line:** `Queue job: 65`. **No product code changes.**
+**Not open yet.** #58 is reviewed and fit, so its words are final. It waits only for the end of job 64, because both use the one window. Then a person types the key once more. **Take it on the Windows computer.** **Branch:** `codex-job-65`, from the maintainer's `main`, with `codex-base-65` as its base on this fork. It holds results only. **Marker line:** `Queue job: 65`. **No product code changes.**
 
 Everything in [64-texas-real-conversation.md](64-texas-real-conversation.md) under "The key", "The money", "Step 1" and "While it waits" holds here word for word: the model, Claude Haiku 5.5, made-up people only, the free credits only, a cap of 15 million input tokens for this job, and a window that waits without taking a place. Step 1 here uses the checkout below.
 
@@ -10,7 +10,7 @@ Everything in [64-texas-real-conversation.md](64-texas-real-conversation.md) und
 
 ## Two versions, one window
 
-**Before:** `6ebd02076`. **After:** the head of `codex-job-61b` after round 2 on #58, once it is reviewed as fit. The row in the queue will name it. Only files in `cade/` differ between them, so switching needs no new build.
+**Before:** `6ebd02076`. **After:** `e6bef2968`, the head of `codex-job-61b`. Only files in `cade/` differ between them, so switching needs no new build.
 
 Open the window on **before**. To switch, run `git checkout <version>` in the same checkout. The page reloads and a typed key survives that. A restart or a closed window loses it, so don't use `npm run sandbox` again. Before the key is typed, switch there and back once, and check each time that the served Cade text is the right version and that a made-up return is still there. If a switch needs a restart on this computer, stop and say so before anyone types a key.
 
