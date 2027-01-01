@@ -1,0 +1,12 @@
+Row 5a · 2025 synthetic return
+
+[return]
+
+Filer: I'm married filing separately for 2025. We both lived in Texas all year. Can we start?
+
+Cade: Thanks for the details. Before we start, I need to flag one thing: because you're married filing separately, our automated pipeline can't prepare this return.
+Texas is a community property state. When married spouses file separately, income earned during the marriage is generally split between them, and the two returns have to be coordinated. Our pipeline doesn't handle that yet, so I can't set up residency or drive your federal return through it.
+I can still help in other ways:
+- **Capture your information** (income documents, deductions, dependents) so a CPA can review and finish the return.
+- **Answer questions** about filing separately versus jointly, or how the community property split works for your situation.
+Would you like to go that route? If so, what's your first name?

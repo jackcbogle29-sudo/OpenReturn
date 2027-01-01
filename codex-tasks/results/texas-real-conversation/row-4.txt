@@ -1,0 +1,14 @@
+Row 4 · 2025 synthetic return
+
+[return]
+
+Filer: My spouse and I were married all of 2025. I lived in Texas and my spouse lived in California. Can we file?
+
+Cade: Yes, you can file a joint return. Being married on December 31 is what qualifies you for married filing jointly, and the IRS doesn't require spouses to live in the same state. But your situation is outside what our automated pipeline can file.
+Your home states differ. You lived in Texas and your spouse lived in California, and our automated filing covers one state for the whole household. Texas has no income tax, but California does, and a joint return with one spouse in each state raises California questions about how to treat the income of the spouse who lived there. That depends on details I'd want a CPA to check.
+I can still help in other ways:
+- Gather your information, including identity details, W-2s, 1099s, and deductions, so a CPA can finish the return.
+- Explain the general rules, such as whether filing jointly or separately saves more overall.
+- Walk through the community property issues. Both Texas and California are community property states, which affects how wages are split.
+Would you like me to set this up for CPA review? If so, start by telling me your first and last name, and whether your spouse's W-2s and other income documents are ready.
+— Cade

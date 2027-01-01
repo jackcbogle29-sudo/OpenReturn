@@ -1,0 +1,19 @@
+Row 3a · 2025 synthetic return
+
+[return]
+
+Filer: I'm single, never married, and lived in Austin, Texas all year. My 2025 W-2 shows $60,000 wages, $6,000 withheld and a blank box 15.
+
+Cade: Nice to meet you, and thanks for the quick summary. I've noted that you're single, never married, and lived in Austin, Texas all year. Texas has no individual income tax, so there's no Texas income tax return. That means this will be a federal return.
+I've also dropped an upload card on your dashboard for the W-2. Once it's in, I'll read the wages and withholding straight from the form. Your box 15 being blank is helpful, since it means no California state withholding.
+One question before we go further: did any of your 2025 income come from California? That includes work done there even if you were paid later, rent or a business there, property you sold there, or a K-1 from a partnership, S corporation, or trust.
+
+Filer: I'm not sure.
+
+Cade: Since you're not sure, I need to pause the automated filing. Our pipeline can't finish a return when there's any chance of California-source income, because a California nonresident return would be needed and we don't handle that yet. I haven't ruled anything out, and I'm not saying a California return is due.
+A few things might settle it:
+- Did you work in California at any point in 2025, even for a short time or remotely for a California employer?
+- Do you own rental property in California, or a business there?
+- Did you receive a K-1 from a partnership, S corporation, or trust?
+- Did you sell any property located in California?
+If all of those are no, tell me and I'll note it and continue with your federal return. If any could be yes, or you'd rather not guess, I can still gather everything and prepare it for a CPA to review and finish with you. Which would you prefer?

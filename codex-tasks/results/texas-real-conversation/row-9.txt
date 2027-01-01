@@ -1,0 +1,15 @@
+Row 9 · Return reopened from Home
+
+[return]
+
+Filer: What am I missing?
+
+Cade: From what I can see, nothing on your side is missing. The draft is complete, and everything the engine needed is recorded:
+- **W-2 (Example Studio):** wages, federal withholding, and Social Security and Medicare amounts are in.
+- **Personal details:** name, SSN, address, date of birth, occupation, and phone are in.
+- **Residency:** Texas all year, never married, no California income.
+- **Other questions:** no digital assets, no estimated payments or extension, not visually impaired.
+- **Refund:** the full $925 federal overpayment, which I set as the default.
+There are three open items on our side. The review workflow couldn't find IRS guidance to back three of my decisions: your residency, no California income, and no digital assets. Those answers came from what you told me, so I'm not aware of any new information needed from you. A CPA can look at the basis for those decisions when they review the draft.
+Would you like me to hand the draft to our CPAs now?
+— Cade

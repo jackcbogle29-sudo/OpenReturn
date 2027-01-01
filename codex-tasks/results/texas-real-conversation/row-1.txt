@@ -1,0 +1,60 @@
+Row 1 · 2025 synthetic return
+
+[return]
+
+Filer: I'd like to do my 2025 taxes. I'm single and I have one W-2.
+
+Cade: Hi, I'm Cade, and I'll help you prep your 2025 return. I've noted that you're filing as single.
+Before we start, what's your first name? And just to confirm, we're working on the 2025 tax year, correct?
+
+Filer: I'm Aster. Yes, 2025.
+
+Cade: Nice to meet you, Aster.
+
+Cade: Thanks, Aster. Before we go further, I need to confirm one thing: did you live in California for the whole of 2025, with no moves into or out of the state?
+
+Filer: No, I lived in Austin, Texas all year.
+
+Cade: Thanks, Aster. Texas has no individual income tax, so there's no Texas return to file. I have two quick questions before I lock in your residency:
+1. Were you married at any time in 2025? You told me you're filing as single, but I need to confirm that first.
+2. Did any of your 2025 income come from California? That includes work done there even if paid later (like stock that vested while you worked there), rent, a business, property you sold there, or a K-1 from a partnership, S corporation, or trust.
+
+Filer: I wasn't married at any time. No California income.
+
+Cade: Thanks, Aster. I've recorded that you were a Texas resident all of 2025, never married, with no California income. Since Texas has no income tax, this return will be federal only.
+I've dropped an upload card for your 2025 W-2 on your dashboard. Hit Upload when you have it in front of you, and I'll pull the wages and withholding from it.
+Do you have any other tax documents handy, like a 1099 from a brokerage or a bank? If so, you can upload those now too.
+
+Filer: My only document is a W-2. I'll enter it here. Example Studio, EIN [fixture ID], [fixture street], Austin TX 78701. Aster Examplestone, [fixture ID], [fixture street], Austin TX 78701. Boxes 1, 3 and 5 each $60,000, box 2 $6,000, box 4 $3,720, box 6 $870. Everything else blank, including box 15.
+
+Cade: I've recorded your W-2 from Example Studio: $60,000 in wages and $6,000 in federal tax withheld. Social Security and Medicare withholding are also on file.
+To finish the identity section and a couple of federal questions, I need a few things from you:
+1. Your date of birth (MM/DD/YYYY)
+2. Your occupation
+3. A phone number for the return
+4. Did you buy, sell, trade, or receive any cryptocurrency or other digital assets in 2025?
+
+Filer: [fixture date], engineer, [fixture phone]. No digital assets.
+
+Cade: Thanks, Aster. I've recorded your date of birth, occupation, phone, and that you have no digital assets. I also set the federal refund to the full overpayment, unless you'd like part of it applied to 2026 estimated tax.
+Two last questions:
+1. Did you make any 2025 federal estimated tax payments (Form 1040-ES), apply a 2024 federal overpayment to 2025, or pay anything with an extension (Form 4868)? If so, tell me the amounts and dates. If not, just say no.
+2. Are you visually impaired? That means you can't see better than 20/200 with glasses or contacts, or your field of vision is 20 degrees or less. If it's not the case, just say no. Qualifying blindness increases the federal standard deduction.
+
+Filer: No to both. I want the full refund.
+
+Cade: Aster, your draft federal return is ready for CPA review. Here's the summary:
+- Wages: $60,000
+- Adjusted gross income: $60,000
+- Taxable income: $44,250
+- Federal tax: $5,075
+- Federal withholding: $6,000
+- **Federal refund: $925**
+Texas has no income tax, so there's no state return. California doesn't apply because you were a Texas resident all year.
+Draft document:
+- Form 1040 — 2025 [local link omitted]
+Some items to review before anything is filed:
+- I used the common answer of refunding the full overpayment. Let me know if you'd rather apply some of it to 2026 estimated tax.
+- The draft is marked not for filing. Our CPAs review everything before it's submitted.
+Do you want me to hand this to our CPAs for review?
+— Cade
