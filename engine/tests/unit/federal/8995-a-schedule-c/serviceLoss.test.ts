@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { evaluateForm, type EvaluateFormSharedState } from "../../../../src/engine.js";
 import {
+  makeAtRiskFactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   makeRentalFactKey,
@@ -333,6 +334,27 @@ describe("a missing qualified part is different from a missing current-year amou
     const run = evaluate(passive(qualified, true, carried));
     expect.soft(run.field(line2)).toMatchObject({ ok: true, value: printed });
     expect(run.value(deduction)).toBe(expected);
+  });
+
+  it("recognizes a fully qualified balance split across two at-risk items", () => {
+    // $1,126.40 + $2,252.80 = $3,379.20. With nothing at risk, Form 6198
+    // releases the $2,000 covered by current income (line 5, Part IV).
+    const run = evaluate([
+      ...corporation(0, 2_000, {
+        allInvestmentAtRisk: false,
+        carriedLosses: {
+          atRisk: { ordinaryBusinessLoss: 1_126.4, section179Deduction: 2_252.8 },
+        },
+        carriedPassiveQualifiedBusinessLoss: 3_379.2,
+      }),
+      fact(
+        makeAtRiskFactKey(makeSCorporationK1FactKey("service")),
+        { detailed: { start: "prior_year_form", priorYearAmountAtRisk: 0, increasesSince: 0 } },
+        "other",
+      ),
+    ]);
+    expect(run.value(line2)).toBe(2_000);
+    expect(run.value(deduction)).toBe(2_120);
   });
 
   it("needs loss years for a partial release with a mixed qualified amount", () => {

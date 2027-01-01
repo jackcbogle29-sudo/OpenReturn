@@ -6,7 +6,7 @@ import {
   k1FormOfKey,
   ownerOf,
 } from "../../facts/index.js";
-import { roundDollars, sum } from "../../money.js";
+import { roundDollars, roundToPlaces, sum } from "../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
 import { atRiskCarriedItemsOf, entityTitle } from "../passThrough/items.js";
@@ -146,7 +146,8 @@ function priorYearQbiLossOf(
       .map((item) => Math.abs(item.amount ?? 0));
     parts.push(holding?.carriedLosses?.passive ?? 0);
     const full = allowedPassive === sum(...parts.map(roundDollars));
-    const carried = sum(...parts);
+    // Compare the stated qualified amount to the total in cents, before form rounding.
+    const carried = roundToPlaces(sum(...parts), 2);
     mixedPartial = !full && qualified > 0 && qualified < carried;
     if (full) total += qualified;
     else if (qualified === carried) total += allowedPassive;
