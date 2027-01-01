@@ -29,3 +29,39 @@ it("the registered skill names the source question and the two separate filing d
   expect(texas?.skill.instructions).toContain("decisions.scope.must_file_ca_540");
   expect(texas?.skill.instructions).toContain("decisions.scope.must_file_540nr");
 });
+
+const instructions = texas?.skill.instructions ?? "";
+
+it("records uncertainty for review before closing an old resident filing decision", () => {
+  expect(instructions).toMatch(/not sure.*`true` for review/i);
+  expect(instructions).toMatch(/after recording.*source.*Form 540.*`false`/i);
+});
+
+it("checks for community income before recording residency on a nonjoint return", () => {
+  const first = instructions.split(CA_RESIDENCY_DECISION_KEY)[0];
+  expect(first).toMatch(/married filing separately/i);
+  expect(first).toMatch(/head of household.*single/i);
+  expect(first).toMatch(/married at any time in 2025/i);
+  expect(first).toMatch(/marriage ended/i);
+  expect(first).toMatch(/stop.*CPA review/i);
+});
+
+it("keeps the federal blindness question for each filer even when it isn't pending", () => {
+  expect(instructions).toContain("identity.blind");
+  expect(instructions).toContain("identity.spouse.blind");
+  expect(instructions).toMatch(/ask.*pending.*federal standard deduction/i);
+});
+
+it("includes California K-1 income in both the one question and the review triggers", () => {
+  const [question, records] = instructions.split(CA_SOURCE_INCOME_DECISION_KEY);
+  expect(question?.match(/\?/g)).toHaveLength(1);
+  expect(question).toMatch(/K-1.*partnership.*S corporation.*trust/);
+  expect(records).toMatch(/California.source.*K-1/);
+});
+
+it("distinguishes the California payment year and personal investments from business income", () => {
+  expect(instructions).toMatch(/payment for 2025/);
+  expect(instructions).toMatch(/2024.*paid in 2025/);
+  expect(instructions).toMatch(/interest.*dividends.*stock sales.*California business.*trading/);
+  expect(instructions).toMatch(/work.*shares.*vested.*property you sold there/);
+});

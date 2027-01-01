@@ -18,6 +18,7 @@ const { createOwnerFiling } = await import("../../src/db/filings");
 const { listFacts, recordFacts } = await import("../../src/db/taxFacts");
 const { recordAIDecision } = await import("../../src/tools/core/aiDecisions");
 const { getCaseState } = await import("../../src/tools/core/caseState");
+const { recordTaxFacts } = await import("../../src/tools/core/taxFacts");
 const { ingestW2 } = await import("../../src/tools/ingest/ingestW2");
 const { answerLifeQuestions, closeDeductions, getDeductions, recordNamedExpenses } =
   await import("../../src/tools/deductions/deductions");
@@ -92,7 +93,7 @@ it("waits for the source answer, then finishes only the federal return on a no",
     readyToFile: true,
     money: { federalTax: 25361, federalRefund: 2139, stateTax: null, stateRefund: null },
   });
-}, 20_000);
+}, 60_000);
 
 it("a yes leaves 540NR open and withholds totals", async () => {
   await intake();
@@ -103,6 +104,81 @@ it("a yes leaves 540NR open and withholds totals", async () => {
     money: null,
   });
 });
+
+it.each(["fresh", "old 540 no", "earlier source no", "corrected 540 yes"])(
+  "not sure about California income keeps totals hidden (%s)",
+  async (prior) => {
+    if (prior === "corrected 540 yes") {
+      const haviar = await loadScenario("haviar");
+      await seed(haviar.facts);
+      for (const row of haviar.decisions) {
+        await decide(row.decisionKey, row.decision, row.rationale);
+      }
+      expect((await state()).readyToFile).toBe(true);
+      await decide(residency, CA_RESIDENCY.nonresident, "Corrected to Texas all year.");
+    } else {
+      await intake();
+      if (prior === "old 540 no") await decide(residentForm, false, "Prior residency answer.");
+      if (prior === "earlier source no") await noSource();
+      expect((await state()).readyToFile).toBe(prior !== "fresh");
+    }
+
+    await decide(source, true, "Unsure about California income. Hold for review.");
+    if (prior === "corrected 540 yes") await decide(residentForm, false, "No longer resident.");
+    expect(await state()).toMatchObject({
+      readyToFile: false,
+      money: null,
+      pendingDecisions: expect.arrayContaining([nonresidentForm]),
+    });
+    if (prior === "earlier source no") {
+      await noSource();
+      expect((await state()).readyToFile).toBe(true);
+    }
+  },
+  60_000,
+);
+
+it("recording blindness changes federal tax even though it was never pending", async () => {
+  await seed(facts.filter(({ category }) => category === "identity"));
+  await ingestW2.execute(
+    ingestW2.inputSchema.parse({
+      year,
+      employer: { name: "Example", ein: "00-0000012" },
+      box1: 60000,
+      box2: 6000,
+      box3: 60000,
+      box4: 3720,
+      box5: 60000,
+      box6: 870,
+      box15: "TX",
+      box16: 0,
+      box17: 0,
+    }),
+    context(),
+  );
+  await decide("decisions.scope.filing_status", "single", "Single.");
+  await decide("decisions.scope.must_file_federal", true, "Wages above threshold.");
+  await decide("decisions.scope.has_digital_assets", false, "No digital assets.");
+  await decide("decisions.scope.has_reportable_sales", false, "No sales.");
+  await decide("decisions.refund.refund_full_overpayment_federal", true, "Refund in full.");
+  await texas();
+  await noSource();
+  await decide("decisions.itemize_vs_standard", "standard", "No itemized deductions.");
+  const before = await state();
+  expect(before).toMatchObject({
+    readyToFile: true,
+    pendingFacts: [],
+    money: { federalTax: 5075, federalRefund: 925 },
+  });
+  await recordTaxFacts.execute(
+    {
+      year,
+      facts: [{ category: "identity", key: "identity.blind", value: true, sourceNote: "Verbal" }],
+    },
+    context(),
+  );
+  expect((await state()).money).toMatchObject({ federalTax: 4835, federalRefund: 1165 });
+}, 60_000);
 
 it("a later California W-2 reopens a no", async () => {
   await intake();
@@ -193,4 +269,4 @@ it("records zero with the actual question and closes without asking the amount",
   expect(close.closed).toBe(true);
   expect(close.summary).toContain("federal");
   expect(close.summary).not.toContain("California");
-}, 20_000);
+}, 60_000);

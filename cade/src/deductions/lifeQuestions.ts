@@ -112,11 +112,10 @@ export function lifeQuestionsFor(scenario: EvaluatedScenario): readonly LifeQues
   const residency = scenario.decisions.find((row) => row.decisionKey === CA_RESIDENCY_DECISION_KEY);
   if (residency?.decision !== CA_RESIDENCY.nonresident) return LIFE_QUESTIONS;
 
-  const { mustFile } = scenario.filingInfo;
-  const filesCa = mustFile?.["form-540"]?.value || mustFile?.["form-540nr"]?.value;
+  const files540NR = scenario.filingInfo.mustFile?.["form-540nr"]?.value;
   return LIFE_QUESTIONS.filter(
     ({ items }) =>
-      filesCa ||
+      files540NR ||
       items.length === 0 ||
       DEDUCTION_ITEMS.some((item) => item.federal.deducts && items.includes(item.id)),
   ).map((question) =>
