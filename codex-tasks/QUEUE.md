@@ -1,10 +1,8 @@
 # Queue for Codex
 
-**Before anything else, on the Windows computer: ask for the source of the key,** as the file of job 64 says. Its window is open and waits for a person. If it is gone, open it again as step 1 there says. Once the answer is `session`, step 2 of job 64 comes before all other work.
+**Job 64 is handed in as #59 and is being reviewed.** Its window is closed and the key is gone, so nothing holds the app any more. Change no prompt and no code for what it found: notes follow here after the review.
 
-**That window stays as it is.** Until job 64 is done, nothing below may restart, rebuild or close it, change its checkout or stop its dev server, and no other job opens the app on that computer. Use another checkout for everything below. None of it needs the app.
-
-**First: finish #57,** the first part of shared income. Its fix at `a527d48b4` is right. Two comment lines fail lint, and the description needs its counts and the marker line.
+**First: finish #57,** the first part of shared income. Its fix is right, and the comment lines are in order at `9fea707bd`. Left: the test counts in the description, and the marker line.
 
 **Then: job 63b,** the question about shared income. It starts from #57 with that fix in.
 
@@ -90,9 +88,9 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | Closed. Pull request #55 is reviewed and fit |
 | Closed: 63a Shared income, part 1: three lines that ignore a split | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 60, 61 and 62 | Closed. Pull request #57 is reviewed and fit, with one small fix open above |
 | Closed: 61b Cade: California's rules in a skill of their own | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | nothing | Closed. Pull request #58 is reviewed and fit. It goes to the maintainer only after job 65 |
-| 64 A real conversation with Cade about a Texan's return (Windows computer, and a key that a person types into the window) | [jobs/64-texas-real-conversation.md](jobs/64-texas-real-conversation.md) | step 1 is done. Step 2 waits for the key | `Queue job: 64` |
+| Closed: 64 A real conversation with Cade about a Texan's return (Windows computer, and a key that a person types into the window) | [jobs/64-texas-real-conversation.md](jobs/64-texas-real-conversation.md) | nothing | Closed. Pull request #59 is handed in and being reviewed |
 | Closed: 66 Cade: what he says about the federal deduction for blindness | [jobs/66-blindness-sentence.md](jobs/66-blindness-sentence.md) | nothing | Closed. Pull request #60 is reviewed and fit |
-| Not open yet: 65 A real conversation with Cade about a Californian's return (Windows computer, and a key that a person types) | [jobs/65-california-real-conversation.md](jobs/65-california-real-conversation.md) | job 64 finished, and a new note here. "After" is `e6bef2968` | `Queue job: 65` |
+| Not open yet: 65 A real conversation with Cade about a Californian's return (Windows computer, and a key that a person types) | [jobs/65-california-real-conversation.md](jobs/65-california-real-conversation.md) | the review of job 64, and a new note here. It may add rows from job 64 to the same window. "After" is `e6bef2968` | `Queue job: 65` |
 | 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | the fix in [reviews/pr-57-before-sending.md](reviews/pr-57-before-sending.md) | `Queue job: 63b` |
 | 67 The 3.8% investment tax is missed when pay with no W-2 lifts income over the limit | [jobs/67-investment-tax-other-pay.md](jobs/67-investment-tax-other-pay.md) | nothing | `Queue job: 67` |
 | Not open yet: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | 63b reviewed, and a new note here | `Queue job: 63c` |
@@ -147,7 +145,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49 and 60 to 63a and 66 are closed. 63b, 64 and 67 are open.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49 and 60 to 63a, 64 and 66 are closed. 63b and 67 are open.
 
 ## When something is open or done
 

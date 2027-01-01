@@ -1,6 +1,6 @@
 # Job 65: a real conversation with Cade about a Californian's return
 
-**Not open yet.** #58 is reviewed and fit, so its words are final. It waits only for the end of job 64, because both use the one window. Then a person types the key once more. **Take it on the Windows computer.** **Branch:** `codex-job-65`, from the maintainer's `main`, with `codex-base-65` as its base on this fork. It holds results only. **Marker line:** `Queue job: 65`. **No product code changes.**
+**Not open yet.** #58 is reviewed and fit, so its words are final. It waits for the review of job 64. Rows of job 64 that have to run again will be added here, so that one window and one typed key serve both. Don't open the window or ask for a key before the queue says so. **Take it on the Windows computer.** **Branch:** `codex-job-65`, from the maintainer's `main`, with `codex-base-65` as its base on this fork. It holds results only. **Marker line:** `Queue job: 65`. **No product code changes.**
 
 Everything in [64-texas-real-conversation.md](64-texas-real-conversation.md) under "The key", "The money", "Step 1" and "While it waits" holds here word for word: the model, Claude Haiku 5.5, made-up people only, the free credits only, a cap of 15 million input tokens for this job, and a window that waits without taking a place. Step 1 here uses the checkout below.
 

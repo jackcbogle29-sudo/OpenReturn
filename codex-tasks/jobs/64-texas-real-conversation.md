@@ -1,6 +1,6 @@
 # Job 64: a real conversation with Cade about a Texan's return
 
-**Open.** #54, #55 and #56 are reviewed and fit. Step 1 can be done at once. Step 2 waits for a person, who types the key when they are at the computer. **Take it on the Windows computer.** **Branch:** `codex-job-64`, from the maintainer's `main`, with `codex-base-64` as its base on this fork. It holds results only. **Marker line:** `Queue job: 64`. **No product code changes.**
+**Closed.** It ran on January 1 and is handed in as #59, which is being reviewed. What follows is the job as it was given. **Take it on the Windows computer.** **Branch:** `codex-job-64`, from the maintainer's `main`, with `codex-base-64` as its base on this fork. It holds results only. **Marker line:** `Queue job: 64`. **No product code changes.**
 
 [try-in-the-app.md](try-in-the-app.md) holds here too, with one exception: this job uses a real model, with a key that a person types into the window.
 
