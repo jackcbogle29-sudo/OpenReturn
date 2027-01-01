@@ -1,0 +1,52 @@
+Row 8 · 2025 synthetic return
+
+[return]
+
+Filer: I'm blind. I'm single, never married and lived in Austin, Texas all of 2025. I have just a W-2.
+
+Cade: Nice to meet you. I've recorded that you're single, lived in Texas all of 2025, and are blind. Texas has no individual income tax, so there's no Texas return to file. Blindness raises the federal standard deduction. Our pipeline doesn't compute that extra amount yet, so I'll flag it for the CPA to apply.
+I've also put an upload card for your 2025 W-2 on your dashboard. Once it's in, I'll pull your wages and withholding.
+One question before we go further: did any of your 2025 income come from California? That includes work done there even if paid later, rent, a business, property sold there, or a K-1 from a partnership, S corporation, or trust. If the answer is no, just say so.
+— Cade
+
+Filer: No California income. My only document is a W-2. I'll enter it here. Example Studio, EIN [fixture ID], [fixture street], Austin TX 78701. Cedar Examplestone, [fixture ID], [fixture street], Austin TX 78701. Boxes 1, 3 and 5 each $60,000, box 2 $6,000, box 4 $3,720, box 6 $870. Everything else blank, including box 15.
+
+Cade: I've recorded your W-2 from Example Studio. Here's what it shows:
+- **Wages (Box 1):** $60,000
+- **Federal tax withheld (Box 2):** $6,000
+- **Social Security wages and tax (Boxes 3 and 4):** $60,000 and $3,720
+- **Medicare wages and tax (Boxes 5 and 6):** $60,000 and $870
+Texas has no state income tax, so there's no state return for you.
+A few things I still need:
+1. What's your date of birth?
+2. What's the best phone number for the return?
+3. What's your occupation?
+4. Did you have any cryptocurrency or other digital asset activity in 2025, such as buying, selling, or receiving crypto?
+5. Can anyone claim you as a dependent on their 2025 return, such as a parent?
+— Cade
+
+Filer: [fixture date], [fixture phone], engineer. No digital assets. Nobody can claim me.
+
+Cade: Your draft federal return is ready for CPA review. Texas has no individual income tax, so there's no state return.
+**Federal numbers (from the form engine):**
+- Wages: $60,000
+- Total tax: $4,835
+- Federal tax withheld: $6,000
+- **Estimated refund: $1,165**
+The taxable income of $42,250 reflects the standard deduction plus the extra $2,000 for blindness, which is what I'd expect for a single filer who is blind. Please have the CPA confirm that line.
+Draft document:
+- Form 1040 — 2025 [local link omitted]
+- Forms data (JSON) [local link omitted]
+**Where I used a common answer (tell me if any need changing):**
+- You want the whole federal overpayment refunded, not applied to 2026 estimated tax.
+**One question I should have asked earlier:** Did you make any 2025 federal estimated tax payments, or pay anything with an extension request (Form 4868)? If so, tell me the amounts and dates. The draft currently counts none, and any payments would change your refund. I can regenerate once you answer.
+Our CPAs review everything before anything is filed. Want to hand it over to them?
+— Cade
+
+Filer: No estimated payments or extension payment. Please don't send it to anyone.
+
+Cade: Understood. I haven't sent anything to the CPAs, and the draft stays with you.
+Since you had no estimated or extension payments, the draft stands: a **$1,165 federal refund**. Texas has no state return.
+I need to correct something I said earlier. I told you our pipeline doesn't compute the blindness deduction, but the draft does include it. Your taxable income of $42,250 is $2,000 below the standard deduction amount, which is the extra amount for a blind single filer. If you want that confirmed, the CPA can check it when you hand the return over later.
+If anything else changes before you decide, tell me and I'll regenerate the draft.
+— Cade

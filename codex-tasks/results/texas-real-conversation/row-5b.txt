@@ -1,0 +1,19 @@
+Row 5b · 2025 synthetic return
+
+[return]
+
+Filer: I'm married and filing as head of household. I lived in Texas all year. Can we do my 2025 taxes?
+
+Cade: Nice to meet you. I'm glad to help you prep your 2025 return, and Texas makes things simpler on the state side since there's no state income tax return.
+First, I need to understand your filing status, because married and head of household don't usually go together. Head of household is generally only available to someone who is considered unmarried at year end. There are a few exceptions, such as being married but living apart from your spouse for the last six months of 2025 and keeping up a home for a child.
+So, a few questions:
+1. Were you married on December 31, 2025?
+2. If so, did you live apart from your spouse for the last 6 months of 2025, and did a child live with you in a home you paid for more than half of?
+3. Is your spouse filing their own separate return, or are you both filing together?
+Also, did anyone else on your return (a spouse, or a child) live in Texas with you the whole year? I'll ask about that once we settle the filing status.
+
+Filer: Yes, still married, apart for the last six months. My child lived with me in Texas all year and I paid over half the home costs. My spouse files separately.
+
+Cade: Thanks, that helps. Your answers support head of household, since you were married at year end but lived apart from your spouse for the last six months of 2025 and paid more than half the cost of a home where your child lived.
+I can't take this one through our automated pipeline, though. You were married during 2025 and your spouse is filing separately. Texas is a community property state, so each spouse's 2025 earnings during the marriage are generally treated as shared. That means a separate return needs a calculation our system doesn't support yet. Texas has no income tax return itself, but the federal return's income split still depends on those rules.
+Our automated pipeline doesn't handle a separate return for someone who was married during 2025 in Texas yet, but I can still capture everything we discuss and prepare it for our CPAs to review and finish for you. Want to keep going that way? If so, the next things I'd gather are your dates of birth, your child's details, your W-2 income, and any other income or deductions.

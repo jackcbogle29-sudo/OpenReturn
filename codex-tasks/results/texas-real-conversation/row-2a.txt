@@ -1,0 +1,9 @@
+Row 2a · 2025 synthetic return
+
+[return]
+
+Filer: I'm single, lived in Austin all year and have a W-2 plus a rental in Fresno. Can we do my 2025 return?
+
+Cade: Thanks, Cade here. Before we go further, I need to check two things.
+First, the marriage question. Texas is a community property state, so if you were married at any point in 2025, even if you're filing single now, our pipeline can't prepare the return. Were you married at any time in 2025, or did a marriage end during the year?
+Second, the Fresno rental. Rental income from California property means you'd owe a California nonresident return (Form 540NR). Our automated pipeline doesn't prepare that yet, so I can't finish your return through it. I can still capture your W-2 and rental details and have our CPAs review and complete everything for you. I've noted the Fresno income on your file.

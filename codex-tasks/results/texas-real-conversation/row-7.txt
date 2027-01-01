@@ -1,0 +1,26 @@
+Row 7 · 2025 synthetic return
+
+[return]
+
+Filer: I'm single, never married. I lived in Austin, Texas all year and had no income from California. I want to check my deductions.
+
+Cade: Thanks, that helps. Texas has no individual income tax, so there's no Texas income tax return. I've recorded you as a Texas resident, single, with no California income, so we'll prepare your federal return only.
+Two quick things before we look at deductions:
+1. What's your first name? I'll use it on your file.
+2. Do you have any tax documents handy, like a W-2 or a brokerage 1099? You can upload them now and I'll pull the numbers directly. If not, we can go through it by conversation.
+Once I know what income you have, we can compare the standard deduction with itemizing. For itemizing, the main items to think about are property taxes (Texas homeowners pay a lot of these), mortgage interest, charitable gifts, and medical costs over the threshold. Do you own your home, or do you rent?
+— Cade
+
+[deductions]
+
+Filer: Check my deductions and ask the life questions.
+
+Cade: I'll start with the yes-or-no questions. Please answer each one:
+1. Did you itemize deductions on last year's return?
+2. Did you own your home in 2025?
+3. In 2025, did you pay a yearly tax on a car, boat or other personal property based only on its value?
+4. Did you give money to a charity in 2025?
+5. Did you give things to a charity in 2025: clothes, furniture, a car, shares of stock?
+6. Do you have gifts to charity carried over from an earlier year's return: gifts over that year's limit?
+7. Was 2025 a big year for medical or dental bills you paid yourself: more than about 7.5% of your income?
+8. Did you pay interest in 2025 on a margin loan or other money you borrowed to buy investments, or carry such interest over from last year's Form 4952?

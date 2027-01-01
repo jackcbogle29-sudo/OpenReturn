@@ -1,0 +1,56 @@
+## Ask The Tax Code
+**Alex:** What is the maximum HSA contribution for self-only coverage in 2025?
+**Canon (Ask the Tax Code):** For 2025, the maximum HSA contribution for self-only HDHP coverage is $4,300 [1][2]. If you are age 55 or older at the end of the year, you can make an additional contribution of $1,000, so up to $5,300 in total [3]. Your maximum is reduced by employer contributions to your HSA and by any Archer MSA contributions [1][3].
+## Turn 1
+**Alex:** Hi Cade. Please help me file my 2025 federal and California returns. Please record my filing status as single. I lived in Oakland, California (Alameda County) for all of 2025, so I am a full-year California resident. My mailing address is the same as where I live. My only income is one W-2. I have no dependents, no stock or other sales, no crypto or digital assets, no interest, no dividends, and no other income. I take the standard deduction. I will upload my W-2 in my next message.
+**Cade:** Nice to meet you. I'm Cade, and I'll help you prepare your 2025 federal and California returns.
+I've recorded what you told me:
+- **Filing status:** single
+- **Residence:** California, full year (Oakland, Alameda County)
+- **Mailing address:** same as your home
+- **No dependents, no investment sales, interest, or dividends, and no digital assets**
+- **Standard deduction**
+I've also dropped an upload card for your 2025 W-2 on your dashboard. Hit Upload there when you have it. I'll read Box 1 wages, Box 2 withholding, and your name and address from it.
+Before we dig in, is there anything else besides the W-2 you have handy, like a 1099 or a prior-year return? If not, that's fine. We'll go through the rest together.
+## Turn 2
+**Alex:** Here is my 2025 W-2 from Brightside Logistics. Please ingest it. [fixture document attached]
+**Cade:** I've read your W-2 from Brightside Logistics, Inc.:
+- **Wages (Box 1):** $79,000
+- **Federal withholding (Box 2):** $9,420
+- **California wages and withholding (Boxes 16 and 17):** $79,000 and $3,100
+- **Box 12 code D:** $6,000 in 401(k) deferrals. That's why Box 1 is lower than Box 3 and 5.
+- **CA SDI (Box 14):** $935
+The name and address on the W-2 match what you told me: [fixture street], Oakland, CA 94606.
+I also recorded two defaults, which I'll have you confirm at the end. I used $0 for California use tax, since you have no out-of-state purchases on record, and I'm refunding your full federal overpayment.
+To finish the personal information, I need a few things from you:
+1. Your date of birth (MM/DD/YYYY)
+2. Your occupation
+3. Your phone number
+4. Did you have health insurance every month of 2025? Employer coverage, Medicare, and Medi-Cal all count. A gap in coverage can trigger a California penalty, so I need your answer here rather than a guess.
+## Turn 3
+**Alex:** Please record these facts: my date of birth is [fixture date], my occupation is Engineer, and my phone number is [fixture phone].
+**Cade:** Got it. I recorded your date of birth ([fixture date]), occupation (Engineer), and phone number ([fixture phone]).
+One question is still open, and it matters for your California return: did you have health insurance every month of 2025? Employer coverage, Medicare, and Medi-Cal all count. If there was any month without coverage, tell me which one.
+## Turn 4
+**Alex:** More facts: I had health coverage through my employer for all 12 months of 2025. I made no out-of-state purchases, so I owe no California use tax. I have no California adjustments, so I do not need Schedule CA. Refund my full federal and California overpayments. My email is [fixture email].
+**Cade:** Your draft returns are ready for CPA review. Nothing has been filed.
+**Federal (Form 1040):** You're due a **refund of $585**.
+- Wages: $79,000
+- Total tax: $8,835
+- Federal withholding: $9,420
+**California (Form 540):** You **owe $3**.
+- California tax: $3,103
+- California withholding: $3,100
+Because the California result is a balance due, not an overpayment, there's no California refund to send. Your full federal refund will go out as requested.
+Your draft documents:
+- Form 1040 — 2025 [local link omitted]
+- Schedule CA (540) — 2025 [local link omitted]
+- Form 540 — 2025 [local link omitted]
+- Forms data (JSON) [local link omitted]
+You said you didn't need Schedule CA, but the system produced one anyway. Please ask the CPA to confirm it's needed or remove it before filing.
+**Choices I made for you, to check before sign-off:**
+- Your mailing address is the same as your home address.
+- You owe no California use tax.
+- Your full federal refund goes to you, not to 2026 estimated tax.
+Should a CPA review these now? I can hand them over.
+— Cade

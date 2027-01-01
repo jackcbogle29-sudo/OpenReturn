@@ -1,0 +1,17 @@
+Row 3b · 2025 synthetic return
+
+[return]
+
+Filer: I'm single, never married, and lived in Austin, Texas all year. My 2025 W-2 shows $60,000 wages, $6,000 withheld and a blank box 15.
+
+Cade: Nice to meet you. Since you're single and lived in Austin all year, I've recorded you as a Texas resident. Texas has no individual income tax, so there's no Texas income tax return.
+I can't file your wages from a description alone. I need the W-2 itself for your SSN, name, address, and the box values, so I've put an upload card on your dashboard.
+
+Cade: Your W-2 upload card is on your dashboard. Once it's in, I'll pull the exact box values.
+One question while we wait: did any of your 2025 income come from California? That includes work done there (even if paid later), rent from California property, a California business, property you sold there, or a K-1 from a partnership, S corporation, or trust.
+
+Filer: I'm not sure.
+
+Cade: I've noted that you're not sure about California income. I've flagged it for our CPAs to review, so it won't hold up the federal side.
+Here's what would settle it. Did you do any work while physically in California, even if you were paid later? Did you rent out, run a business in, or sell property in California? Did you receive a K-1 from a partnership, S corporation, or trust? If none of those apply, tell me and I'll record that you have no California-source income.
+Your W-2 is still the next step. Once it's uploaded, I'll read the box values and ask for your date of birth, occupation, and phone number.
