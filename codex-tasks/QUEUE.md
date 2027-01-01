@@ -1,16 +1,20 @@
 # Queue for Codex
 
-**Texas is paused, from now on.** The maintainer wants the cleanup of the repository first, and that holds for the Texas work, the split by state and shared income. **If you are on job 63b, stop:** save it as [reviews/pr-62-pause.md](reviews/pr-62-pause.md) says, and start nothing else on it. Rows marked "On hold" are not to be taken. Where each piece stands, and how it starts again: [texas-paused.md](texas-paused.md).
+**Open now: three bugs that the maintainer opened.** One small pull request for each, from his `main` at `0884612d2`. They can run side by side, and this is the order in which they go to him:
 
-**First: the pause note on #62.** It takes minutes.
+1. **Job 68,** issue #1252: a partner's share of self-employment tax.
+2. **Job 69,** issue #1253: an old loss of a specified service business.
+3. **Job 70,** issue #1254: the limit on state and local taxes with excluded Puerto Rico income.
 
-**Job 67,** the 3.8% investment tax, is handed in as #61 and is being reviewed. It is a federal fix, so it goes on. Corrections would come first here.
+Each file has the returns with the right amounts and what was run. The issue text leaves something out in all three, and the file says what.
 
-**Next: three bugs that the maintainer opened,** issues #1252, #1253 and #1254. Their jobs are being written and appear below as each is ready. Don't start on them from the issues alone.
+**Texas is paused,** with the split by state and shared income, until the cleanup of the repository is done. 63b is saved. Rows marked "On hold" are not to be taken. Where each piece stands: [texas-paused.md](texas-paused.md).
+
+**Job 67** (#61), the 3.8% investment tax, is reviewed and fit. Leave it as it is.
 
 Rows that say "On hold" or "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
 
-**Done:** #46 to #60 are handed in. Leave them and their branches as they are. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
+**Done:** #46 to #62 are handed in or saved. Leave them and their branches as they are. The question in #52, about `import type x = require(…)`: no code change. The engine uses that form nowhere, and the description names the limit.
 
 **New since December 30: the maintainer's `CONTRIBUTING.md`.** It sets the form of a description and a self-review before each pull request. "The pull request", at the end of this file, says how that works here. It holds for every pull request that is open in this queue.
 
@@ -38,7 +42,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 | Closed: [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | | Closed. Round 2 followed the live test |
 | Closed: [reviews/pr-57-before-sending.md](reviews/pr-57-before-sending.md) | #57, three lines that ignore a split (job 63a) | | Closed. Reviewed at `9fea707bd` and fit |
-| [reviews/pr-62-pause.md](reviews/pr-62-pause.md) | #62, the question about shared income (job 63b): save it and stop | nothing new | `Review answered: pr-62 pause` (the pull request stays a draft) |
+| Closed: [reviews/pr-62-pause.md](reviews/pr-62-pause.md) | #62, the question about shared income (job 63b) | | Closed. Saved at `228af7797`, on hold with Texas |
 | On hold: [reviews/pr-56-round-2.md](reviews/pr-56-round-2.md) | #56, Cade guides a full-year Texan (job 61) | | Handed in at `45fa852be`, not reviewed. Paused with Texas |
 | On hold: [reviews/pr-58-take-in-56.md](reviews/pr-58-take-in-56.md) | #58, California's rules in a skill of their own (job 61b) | | Paused with Texas |
 | Closed: [reviews/pr-57-round-2.md](reviews/pr-57-round-2.md) | #57, three lines that ignore a split (job 63a) | | Closed. Reviewed again and fit |
@@ -86,6 +90,9 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
+| 68 Issue #1252: a partner's business income keeps the half of self-employment tax that has to come off | [jobs/68-partner-self-employment-tax.md](jobs/68-partner-self-employment-tax.md) | nothing | `Queue job: 68` |
+| 69 Issue #1253: a specified service K-1's old loss is dropped above the range | [jobs/69-service-business-carried-loss.md](jobs/69-service-business-carried-loss.md) | nothing | `Queue job: 69` |
+| 70 Issue #1254: the limit on state and local taxes leaves out excluded Puerto Rico income | [jobs/70-state-tax-limit-puerto-rico.md](jobs/70-state-tax-limit-puerto-rico.md) | nothing | `Queue job: 70` |
 | Closed: 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | Closed. Pull request #54 is reviewed and fit |
 | Closed: 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | Closed. Pull request #56 is handed in, and its round 2 is on hold |
 | Closed: 62 Texas, the app: a return with no California form says nothing about California (Windows computer, for the last step) | [jobs/62-texas-app.md](jobs/62-texas-app.md) | nothing | Closed. Pull request #55 is reviewed and fit |
@@ -95,7 +102,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 66 Cade: what he says about the federal deduction for blindness | [jobs/66-blindness-sentence.md](jobs/66-blindness-sentence.md) | nothing | Closed. Pull request #60 is reviewed and fit |
 | On hold: 65 A real conversation with Cade about a Californian's return, and four Texas rows again (Windows computer, and a key that a person types) | [jobs/65-california-real-conversation.md](jobs/65-california-real-conversation.md) | Paused with Texas | `Queue job: 65` |
 | On hold: 63b Shared income, part 2: the question, and shared pay | [jobs/63-shared-income.md](jobs/63-shared-income.md) | Paused with Texas | `Queue job: 63b` |
-| 67 The 3.8% investment tax is missed when pay with no W-2 lifts income over the limit | [jobs/67-investment-tax-other-pay.md](jobs/67-investment-tax-other-pay.md) | nothing | `Queue job: 67` |
+| Closed: 67 The 3.8% investment tax is missed when pay with no W-2 lifts income over the limit | [jobs/67-investment-tax-other-pay.md](jobs/67-investment-tax-other-pay.md) | nothing | Closed. Pull request #61 is reviewed and fit |
 | On hold: 63c Shared income, part 3: single and head of household filers | [jobs/63-shared-income.md](jobs/63-shared-income.md) | Paused with Texas | `Queue job: 63c` |
 | On hold: 63d Shared income, part 4: Cade and a Texan who files separately | [jobs/63-shared-income.md](jobs/63-shared-income.md) | Paused with Texas | `Queue job: 63d` |
 | Closed: 42 Texas: the law library can hold the Texas law we rely on (needs a computer that reaches `tcss.legis.texas.gov`) | [jobs/42-texas-law-library.md](jobs/42-texas-law-library.md) | nothing | Closed. Pull request #46 is reviewed and fit |
@@ -148,7 +155,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49 and 60 to 63a, 64 and 66 are closed. 67 is handed in. 63b to 63d and 65 are on hold.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 to 63a, 64, 66 and 67 are closed. 68 to 70 are open. 63b to 63d and 65 are on hold.
 
 ## When something is open or done
 

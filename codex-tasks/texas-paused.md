@@ -13,7 +13,7 @@ The maintainer paused this work, issue #1227 included, until the cleanup of the 
 | 62 App: no California labels | #55 | `491e5bab4` | Reviewed, fit, and held in the live test. After 60 and 61 |
 | 61b California's rules in a skill | #58 | `e6bef2968` | Reviewed, fit. Has to take in round 2 of #56, then the live test |
 | 63a Three lines that ignore a split | #57 | `9fea707bd` | Reviewed, fit. Goes after #61 (job 67), with the small merge in [job 63](jobs/63-shared-income.md) |
-| 63b The question about shared income | #62 | `228af7797` when it was paused | **Draft, not finished, not reviewed.** Its description says where it stands |
+| 63b The question about shared income | #62 | `228af7797` | **Draft, saved, not reviewed.** Its description says what ran and the next three steps |
 | 63c, 63d | none | | Designed, not started |
 | 64 Live Texas test | #59 | `97934b4c6` | Done and reviewed |
 | 65 Live California test, and four Texas rows | none | | Designed, not started. Needs a person to type a key |
