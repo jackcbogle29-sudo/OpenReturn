@@ -44,7 +44,7 @@ export interface QbiBusiness {
    * The part of the owner's Schedule SE line 13 this business carries, 0 to 1,
    * in proportion to gross income (schedule-se/activityShares.ts): 1 for the
    * owner's only business, 0 for a business that is not on Schedule SE.
-   * Undefined while a gross income waits, and for a rental or a K-1.
+   * Undefined while a gross income waits, when the share is a gap, or for a rental.
    */
   selfEmploymentShare?: number;
   /* Schedule 1 line 16 (self-employed plan contributions) this business's QBI takes off, cents kept. */
