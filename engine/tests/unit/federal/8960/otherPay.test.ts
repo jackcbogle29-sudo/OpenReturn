@@ -6,12 +6,15 @@
 import { describe, expect, it } from "vitest";
 import {
   ADOPTION_KEYS,
-  CA_DEPENDENT_OF_ANOTHER_KEYS,
   DEPENDENT_CARE_KEYS as CARE,
+  CA_DEPENDENT_OF_ANOTHER_KEYS,
+  COMMUNITY_PROPERTY_KEYS,
   FEDERAL_RETURN_KEYS,
+  SPOUSE_KEYS,
   makeAdoptionChildFactKey,
   makeArmedForcesMoveFactKey,
   makeBusinessFactKey,
+  makeCommunityPropertyItemFactKey,
   makeDisabilityBeforeMinimumRetirementAgeKey,
   makeDividendFactKey,
   makeEmployeeBusinessExpensesFactKey,
@@ -176,6 +179,27 @@ describe("pay outside W-2 box 1 and the income tests", () => {
     ["Medicaid waiver", [waiver(5_199.6)], true],
     ["Form 8919", [firm(undefined, 5_199.6)], true],
     ["excess deferral", [w2(4_199.5, { box12: [{ code: "D", amount: 24_500.1 }] })], true],
+    // A $999.60 excess prints as $1,000. Only $5,199.60 was received.
+    [
+      "rounded move reimbursement",
+      [
+        w2(4_200),
+        { ...move, value: { ...(move.value as object), governmentReimbursements: 1_999.6 } },
+      ],
+      true,
+    ],
+    [
+      "rounded employee reimbursement",
+      [
+        w2(4_200),
+        {
+          ...official,
+          value: { ...(official.value as object), reimbursements: { otherThanMeals: 1_999.6 } },
+        },
+      ],
+      true,
+    ],
+    ["wages alone meet the limit", [w2(5_200), move, official], false],
     ["exact threshold", [household(5_200)], false],
     ["split across lines", [household(3_599.4), waiver(600.4), w2(1_000.2)], false],
   ];
@@ -186,6 +210,49 @@ describe("pay outside W-2 box 1 and the income tests", () => {
       ...pay,
     ];
     expect(evaluate(facts).missing.includes(CA_DEPENDENT_OF_ANOTHER_KEYS.taxpayer)).toBe(asks);
+  });
+
+  it("includes taxable care benefits after sharing wages on a Texas head-of-household return", () => {
+    const pay = (owner: "taxpayer" | "spouse", amount: number) =>
+      row("other", makeCommunityPropertyItemFactKey(owner), {
+        description: owner + " wages",
+        line: "wages",
+        basis: "community",
+        owner,
+        amount,
+        federalWithholding: 0,
+      });
+    const facts = [
+      ...identity,
+      row("identity", SPOUSE_KEYS.firstName, "Kit"),
+      row("identity", SPOUSE_KEYS.lastName, "Example"),
+      row("identity", SPOUSE_KEYS.ssn, "666-00-0068"),
+      row("filing_status", SPOUSE_KEYS.livedApartLastSixMonths, true),
+      row("other", COMMUNITY_PROPERTY_KEYS.domicileState, "TX"),
+      w2(215_000, { box10: 5_000, box6: 3_252.5 }),
+      pay("taxpayer", 215_000),
+      pay("spouse", 179_000),
+      ...care(3_000),
+      row("investment_income", makeInterestFactKey("bank"), { payerName: "Bank", box1: 2_000 }),
+      row("other", makeCommunityPropertyItemFactKey("bank"), {
+        line: "interest",
+        description: "Separate interest",
+        amount: 2_000,
+        basis: "separate",
+        owner: "taxpayer",
+      }),
+    ];
+    const run = evaluate(
+      facts,
+      decisionsWith("decisions.scope.filing_status", "head_of_household"),
+    );
+    // 197,000 + 2,000 taxable benefits + 2,000 interest. Medicare uses only the filer's pay.
+    expect(run.line("1a")).toBe(197_000);
+    expect(run.line("1e")).toBe(2_000);
+    expect(run.line("11a")).toBe(201_000);
+    expect(run.value("form-8960", "0.line.17")).toBe(38);
+    // 33,678 regular tax + 135 additional Medicare tax + 38 investment tax.
+    expect(run.line("24")).toBe(33_851);
   });
 
   it("taxes just the $1,000 over the joint threshold", () => {

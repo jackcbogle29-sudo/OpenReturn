@@ -35,10 +35,12 @@ export function otherPay(inputs: ResolverInputs) {
   const waiver = atLeast(0, num(inputs, FEDERAL_RETURN_KEYS.medicaidWaiverPayments));
   const firms = form8919Wages(inputs);
   const { slots } = resolveRetirementSlots(inputs);
-  const extra1h = sum(slots.excessDeferralWages, resolve3903Info(inputs).movingReimbursementExcess);
+  const moving = resolve3903Info(inputs).movingReimbursementExcess;
+  const reimbursements = sum(excess, moving);
+  const extra1h = sum(slots.excessDeferralWages, moving);
   const additional = sum(excess, household, waiver, ...firms, extra1h);
   const benefits = benefitsBeforeExclusions(inputs);
-  if (!additional && !benefits) return { additional, benefits, rounding: 0 };
+  if (!additional && !benefits) return { additional, benefits, reimbursements, rounding: 0 };
 
   // Schedule 1 lines 8t and 8u are already in box 1 but do not round with line 1a.
   const line1a = sum(
@@ -50,7 +52,7 @@ export function otherPay(inputs: ResolverInputs) {
   const line1h = sum(slots.disabilityPensionWages, slots.correctiveDistributionWages, extra1h);
   const lines = [line1a, household, waiver, ...firms, line1h];
   const rounding = sum(...lines.map((line) => roundDollars(line) - line));
-  return { additional, benefits, rounding };
+  return { additional, benefits, reimbursements, rounding };
 }
 
 /*
@@ -87,8 +89,14 @@ export function withPossibleBenefits(income: number, pay: ReturnType<typeof othe
    * drop the form when interest and dividends round up on separate lines.
    */
   const upper = roundToPlaces(sum(income, atLeast(0, pay.rounding), pay.benefits), 2);
-  return income < QUALIFYING_RELATIVE_GROSS_INCOME_LIMIT &&
+  /*
+   * Forms 2106 and 3903 subtract rounded lines. Their printed excess alone
+   * cannot rule out a qualifying relative (26 CFR § 301.6102-1(c)). If neither
+   * tax threshold is in reach, keep the existing question in that case.
+   */
+  const known = roundToPlaces(income - pay.reimbursements, 2);
+  return known < QUALIFYING_RELATIVE_GROSS_INCOME_LIMIT &&
     upper <= Math.min(...Object.values(NIIT_THRESHOLDS))
-    ? roundToPlaces(income, 2)
+    ? known
     : upper;
 }
