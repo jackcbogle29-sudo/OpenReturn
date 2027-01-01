@@ -4,7 +4,7 @@
 
 **That window stays as it is.** Until job 64 is done, nothing below may restart, rebuild or close it, change its checkout or stop its dev server, and no other job opens the app on that computer. Use another checkout for everything below. None of it needs the app.
 
-**First: one condition in #57,** the first part of shared income. It passed, and this is all that is left.
+**First: finish #57,** the first part of shared income. Its fix at `a527d48b4` is right. Two comment lines fail lint, and the description needs its counts and the marker line.
 
 **Then: job 63b,** the question about shared income. It starts from #57 with that fix in.
 

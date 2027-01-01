@@ -10,4 +10,10 @@ Reviewed at `168fe6e1b`, branch `codex-job-63a`. **It is fit.** This is no third
 
    **Success:** both returns give `main`'s amounts, with one test for it. Pay items that the papers don't cover still stop or ask. Bring the comments on the gap in line with what the code then does.
 
+**Update, January 1, at `a527d48b4`: point 1 is right.** Care and adoption benefits both give `main`'s amounts, all 362 samples pass, and so do 4,330 nearby engine tests. Two small things are left. Skip what is done already.
+
+2. **Lint fails on two comment lines.** `engine/src/federal/8958/shares.ts`, lines 135 and 136: two `//` lines in a row, where the project's style wants one `/* */` block. `npx eslint --fix` on that file does it.
+
+3. **The description.** Bring the test counts up to date with what ran on the last commit, and add the marker line `Review answered: pr-57 before sending`. Then 63b can start from that head.
+
 **Before the marker line goes in:** bring the self-review and its receipt up to date, as "The pull request" in [QUEUE.md](../QUEUE.md) says.
