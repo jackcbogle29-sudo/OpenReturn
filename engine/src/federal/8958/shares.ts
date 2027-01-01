@@ -17,9 +17,10 @@
  * reach).
  */
 
-import type {
-  CommunityPropertyItemFact,
-  CommunityPropertyItemFactValue,
+import {
+  COMMUNITY_PROPERTY_PAY_KEYS,
+  type CommunityPropertyItemFact,
+  type CommunityPropertyItemFactValue,
 } from "../../facts/index.js";
 import { roundDollars, roundToPlaces, sum } from "../../money.js";
 import type { ContextState } from "./form.js";
@@ -33,6 +34,7 @@ export type ShareGroup =
   | "dividends"
   | "scheduleOneIncome"
   | "capitalGain"
+  | "ira"
   | "pension"
   | "socialSecurity"
   | "selfEmploymentTax"
@@ -70,7 +72,12 @@ const LINE_GROUP: Record<CommunityPropertyItemFactValue["line"], ShareGroup> = {
   other: "otherItems",
 };
 
+export function isItemLine(line: unknown): boolean {
+  return typeof line === "string" && Object.hasOwn(LINE_GROUP, line);
+}
+
 function incomeGroup(item: CommunityPropertyItemFactValue): ShareGroup {
+  if (item.kind === "ira") return "ira";
   if (item.kind === "social_security") return "socialSecurity";
   if (item.kind === "joint_estimated_tax_payments") return "estimatedPayments";
   return LINE_GROUP[item.line];
@@ -85,18 +92,23 @@ interface Member {
   makeRow: (fraction: number) => Form8958Row;
 }
 
-function membersByGroup(items: CommunityPropertyItemFact[]): Map<ShareGroup, Member[]> {
+function membersByGroup(
+  items: CommunityPropertyItemFact[],
+  requireAll: boolean,
+): Map<ShareGroup, Member[]> {
   const groups = new Map<ShareGroup, Member[]>();
   const add = (group: ShareGroup, member: Member) =>
     groups.set(group, [...(groups.get(group) ?? []), member]);
   for (const fact of items) {
+    if (requireAll && !isItemLine(fact.value.line)) continue;
     const { description, amount, federalWithholding = 0 } = fact.value;
     add(incomeGroup(fact.value), {
       fact,
       amount,
       makeRow: (fraction) => rowOf(description, amount, fraction),
     });
-    if (federalWithholding === 0) continue;
+    // Keep the payer's real key even when the withholding still needs to be entered.
+    if (federalWithholding === 0 && !(requireAll && fact.value.line === "wages")) continue;
     add(withholdingGroup(fact.value), {
       fact,
       amount: federalWithholding,
@@ -106,9 +118,11 @@ function membersByGroup(items: CommunityPropertyItemFact[]): Map<ShareGroup, Mem
   return groups;
 }
 
-/* Withholding has no other lines: box 2 supplies the whole amount on file. */
+/* Line 1a (including Form 2106) or W-2 box 2, plus any other pay on lines 1b–1h. */
 export interface PayOnFile {
   w2: number;
+  requireAll?: boolean;
+  line1hWithholding?: number;
   other?: { total: number; printed: number };
   additionalWagesForMagi?: number;
   waits?: boolean;
@@ -131,14 +145,17 @@ function matchedPay(
   if (file.waits) return { kind: "waits", hasSplit };
   const stated = sum(...own.map((member) => member.amount));
   const difference = roundToPlaces(sum(file.w2, file.other?.total) - stated, 2);
-  const allowance = own.length * 0.5;
+  const allowance = own.filter(({ amount }) => amount !== 0).length * 0.5;
   /*
    * When known pay covers the items, lines 1e and 1f can settle after the split.
    * Only a shortfall needs the unresolved pay from another form.
    */
-  if (difference < -allowance) {
-    if (file.gap) return { kind: "gap", reason: file.gap, hasSplit };
-    return { kind: "waits", hasSplit, missingItemKeys: own.map((member) => member.fact.key) };
+  if (difference < -allowance || (file.requireAll && difference > allowance)) {
+    if (difference < 0 && file.gap) return { kind: "gap", reason: file.gap, hasSplit };
+    const missingItemKeys = own.length
+      ? own.map(({ fact }) => fact.key)
+      : [COMMUNITY_PROPERTY_PAY_KEYS.taxpayer];
+    return { kind: "waits", hasSplit, missingItemKeys };
   }
   const remaining = difference <= allowance ? 0 : roundDollars(difference);
   const printedOther = file.other?.printed ?? 0;
@@ -167,6 +184,7 @@ function groupShare(
   estimatedPaid: number,
   file?: PayOnFile,
 ): GroupShare {
+  if (file?.requireAll && !members.length) return matchedPay(file, [], 0, false);
   if ("waits" in context) return { kind: "waits" };
   if ("gap" in context) return { kind: "gap", reason: context.gap };
   const rows: Array<{ member: Member; row: Form8958Row }> = [];
@@ -189,7 +207,9 @@ function groupShare(
   }
   const own = rows.filter(({ member }) => member.fact.value.owner === "taxpayer");
   if (file) {
-    const stated = own.map(({ member }) => member).filter(({ amount }) => amount !== 0);
+    const stated = own
+      .map(({ member }) => member)
+      .filter(({ amount }) => file.requireAll || amount !== 0);
     return matchedPay(file, stated, taxpayerShare, hasSplit);
   }
   const ownItems = sum(...own.map(({ row }) => row.a));
@@ -202,8 +222,13 @@ export function form8958Shares(
   estimatedPaid: number,
   pay: Partial<Record<ShareGroup, PayOnFile>>,
 ): Form8958Shares {
+  const groups = membersByGroup(items, pay.wageWithholding?.requireAll === true);
+  // Even an empty list must reconcile to the documents after an explicit yes.
+  for (const group of ["wages", "wageWithholding"] as const) {
+    if (pay[group]?.requireAll && !groups.has(group)) groups.set(group, []);
+  }
   return Object.fromEntries(
-    [...membersByGroup(items)].map(([group, members]) => [
+    [...groups].map(([group, members]) => [
       group,
       groupShare(group, members, context, estimatedPaid, pay[group]),
     ]),

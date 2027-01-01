@@ -131,6 +131,10 @@ export interface CommunityPropertyItemFact {
 }
 
 export const COMMUNITY_PROPERTY_KEYS = {
+  /* Whether the filer divides community income (irs-8958-form-2025::sec::community-or-separate-income::b01). */
+  splitsIncome: "community_property.splits_income",
+  /* A yes needs the spouse's nonwage items. The spouse's documents never go on this return. */
+  spouseOtherSharedIncome: "community_property.spouse_other_shared_income",
   /* The state of domicile, two letters ("TX"). Its law decides community and separate income. */
   domicileState: "community_property.domicile_state",
   /*
@@ -156,6 +160,12 @@ const ITEM_PREFIX = "community_property.item.";
 export function makeCommunityPropertyItemFactKey(itemSlug: string): string {
   return `${ITEM_PREFIX}${itemSlug}`;
 }
+
+/* First pay item for each person when the return does not yet have one. */
+export const COMMUNITY_PROPERTY_PAY_KEYS = {
+  taxpayer: makeCommunityPropertyItemFactKey("taxpayer_pay"),
+  spouse: makeCommunityPropertyItemFactKey("spouse_pay"),
+} as const;
 
 export function isCommunityPropertyItemFactKey(key: string): boolean {
   return key.startsWith(ITEM_PREFIX) && key.split(".").length === 3 && !key.endsWith(".");

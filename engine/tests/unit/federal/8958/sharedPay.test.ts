@@ -140,6 +140,8 @@ function evaluate(
     });
   }
   const choices = {
+    // These tests exercise the existing allocation for a decided Form 8958.
+    "decisions.scope.must_file_8958": true,
     "decisions.scope.has_reportable_sales": false,
     "decisions.scope.filing_status":
       filingStatus ?? (single ? "single" : "married_filing_separately"),

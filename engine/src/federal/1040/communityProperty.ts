@@ -27,13 +27,14 @@
  */
 
 import type { FormAccessor } from "../../defineForm.js";
-import { formatDollars } from "../../money.js";
+import { formatDollars, numberOrBlank } from "../../money.js";
 import { unsupported, type Unsupported } from "../../types.js";
 import type { Form8958FilingInfo } from "../8958/filingInfo.js";
 import type { GroupShare, ShareGroup } from "../8958/shares.js";
 import type { Form1040FilingInfo } from "./filingInfo.js";
 
-type Info = Form1040FilingInfo & Pick<Form8958FilingInfo, "form8958Shares">;
+type Info = Form1040FilingInfo &
+  Pick<Form8958FilingInfo, "form8958Shares" | "splitsCommunityIncome">;
 type AnyBinding = (form: FormAccessor<never>, info: never) => unknown;
 
 /* The lines that take column B from the documents' amount. */
@@ -48,7 +49,8 @@ const CHECKED: ReadonlyArray<[ShareGroup, string, readonly string[]]> = [
   ["dividends", "line 3 (dividends)", ["line.3a", "line.3b"]],
   ["scheduleOneIncome", "lines 4, 5 and 8 (Schedule 1 income)", ["line.8"]],
   ["capitalGain", "line 6 (capital gains)", ["line.7a"]],
-  ["pension", "line 7 (pensions)", ["line.4b", "line.5b"]],
+  ["ira", "line 7 (IRAs)", ["line.4b"]],
+  ["pension", "line 7 (pensions)", ["line.5b"]],
   ["socialSecurity", "a social security item", ["line.6a", "line.6b"]],
   ["selfEmploymentTax", "lines 9 and 10 (self-employment tax)", ["line.10", "line.23"]],
   ["otherWithholding", "line 11 (withholding on items other than wages)", ["line.25b"]],
@@ -111,6 +113,90 @@ function checked(fieldId: string, info: Info): Override {
   return undefined;
 }
 
+/*
+ * Compare the printed amount once, before any limit. An IRA belongs
+ * wholly to its owner (irs-8958-form-2025::sec::identifying-income-and-deductions::b01).
+ */
+const OWN_ITEMS: Readonly<Record<string, ShareGroup>> = {
+  "line.2b": "interest",
+  "line.3b": "dividends",
+  "line.5b": "pension",
+  "line.6a": "socialSecurity",
+  "line.7a": "capitalGain",
+  "line.8": "scheduleOneIncome",
+  "line.25b": "otherWithholding",
+};
+
+function reconcile(
+  fieldId: string,
+  form: FormAccessor<never>,
+  info: Info,
+  documents: () => unknown,
+): Override {
+  if (!info.splitsCommunityIncome) return undefined;
+  if (fieldId === "line.12e" && info.useItemizedDeductions) {
+    return {
+      value: unsupported(
+        "A preparer must divide the itemized deductions on Schedule A for Form 8958.",
+      ),
+    };
+  }
+  // These computations can use raw inputs even when the corresponding line stopped.
+  if (
+    fieldId === "line.6b" &&
+    info.socialSecurityBenefits !== undefined &&
+    form["line.6a"] === undefined
+  )
+    return { value: undefined };
+  if (
+    fieldId === "line.13a" &&
+    info.mustFile?.["schedule-1"]?.value &&
+    form["line.8"] === undefined
+  )
+    return { value: undefined };
+  /*
+   * Forms 2441 and 8839 need the allocated wages first. Send a taxable
+   * benefit to a preparer once the form has determined the amount.
+   */
+  if (fieldId === "line.1z") {
+    const line = form["line.1e"] ? "1e" : form["line.1f"] ? "1f" : undefined;
+    if (line)
+      return {
+        value: unsupported(
+          `A preparer must divide the taxable benefits on Form 1040 line ${line} for Form 8958.`,
+        ),
+      };
+  }
+  const group = OWN_ITEMS[fieldId];
+  if (!group) return undefined;
+  const share = sharesOf(info)?.[group];
+  const stated = share?.kind === "amounts" ? (share.ownItems ?? 0) : 0;
+  return matchDocuments(group, form, stated, documents());
+}
+
+function matchDocuments(
+  group: ShareGroup,
+  form: FormAccessor<never>,
+  stated: number,
+  value: unknown,
+): Override {
+  if (value !== undefined && typeof value !== "number") return { value };
+  // Compare before the $1,500 loss limit (irs-1040sd-face-2025::sec::face-part-iii::b02).
+  const beforeLimit =
+    group === "capitalGain"
+      ? numberOrBlank(form["schedule-d.1.line.16_combined_gain_loss"])
+      : undefined;
+  const reported = beforeLimit ?? value ?? 0;
+  if (Math.abs(reported - stated) > 1) {
+    return {
+      value: unsupported(
+        `Form 8958 lists $${formatDollars(stated)} for the filer, but the filer's records show $${formatDollars(reported)}. Check the items and their owners.`,
+      ),
+    };
+  }
+  return { value };
+}
+
 /* The documents' amount, less the filer's own items, plus column B. */
 function adjusted(
   fieldId: string,
@@ -139,7 +225,10 @@ export function withCommunityProperty<TBindings extends object>(bindings: TBindi
       fieldId,
       (form: FormAccessor<never>, info: Info) => {
         const documents = () => (bind as AnyBinding)(form, info as never);
-        const override = adjusted(fieldId, info, documents) ?? checked(fieldId, info);
+        const override =
+          adjusted(fieldId, info, documents) ??
+          checked(fieldId, info) ??
+          reconcile(fieldId, form, info, documents);
         return override === undefined ? documents() : override.value;
       },
     ]),
