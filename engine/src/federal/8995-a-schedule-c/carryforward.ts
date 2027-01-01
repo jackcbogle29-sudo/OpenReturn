@@ -20,7 +20,10 @@ import type { QbiBusiness, QbiFilingInfo } from "../qbi/filingInfo.js";
 import { qbiGapOf } from "../qbi/lines.js";
 
 type Read = Record<string, unknown>;
-type Info = Pick<QbiFilingInfo, "filingStatus" | "mustFile" | "qbiBusinesses" | "rentalProperties">;
+type Info = Pick<
+  QbiFilingInfo,
+  "filingStatus" | "mustFile" | "form461" | "qbiBusinesses" | "rentalProperties"
+>;
 
 /*
  * A QBI rental's loss suspended by Form 8582 in an earlier year: the QBI part of
@@ -53,14 +56,34 @@ function rentalWithSuspendedLoss(info: Info, business: QbiBusiness): boolean {
  * for a business that Part I leaves out this year.
  */
 export function carryforwardGap(form: Read, info: Info): Unsupported | undefined {
-  const businesses = partIBusinesses(form, info) ?? [];
+  const businesses = partIBusinesses(form, info);
+  if (!businesses) return undefined;
   if (businesses.some((business) => rentalWithSuspendedLoss(info, business))) {
     return unsupported(RENTAL_CARRIED_LOSS_GAP);
   }
+  const omitted = (info.qbiBusinesses ?? []).filter(
+    (business) => business.kind === "passThrough" && !businesses.includes(business),
+  );
   const gap =
     qbiGapOf(businesses) ??
-    info.qbiBusinesses?.find((business) => business.priorYearQbiLossGap)?.priorYearQbiLossGap;
+    omitted.find((business) => business.priorYearQbiLossGap)?.priorYearQbiLossGap;
   if (gap) return unsupported(gap);
+  // Form 461 applies after the other limits, including releases from prior
+  // years (irs-461-inst-2025::sec::ordering-rules::b01, ::b02). Its excess
+  // enters QBI only when deducted as an NOL (cfr-26-2025::sec::s1.199a-3::b-1-v).
+  const overlap = omitted.find(
+    (business) =>
+      hasCarriedLoss(business) &&
+      info.form461?.businessLosses?.some((loss) => loss.key === business.factKey),
+  );
+  if (overlap && info.mustFile?.["form-461"]?.value === true) {
+    const excess = form["form-461.0.line.16_excess_business_loss"];
+    if (typeof excess === "number" && excess < 0) {
+      return unsupported(
+        `${overlap.name}: Form 461 limits business losses this year. Schedule C (Form 8995-A) cannot determine how much of this K-1's carried qualified loss remains deductible.`,
+      );
+    }
+  }
   const sstb = businesses.some(
     (business) => hasCarriedLoss(business) && needsScheduleA(form, info, business),
   );

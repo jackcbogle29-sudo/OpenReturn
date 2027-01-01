@@ -104,7 +104,9 @@ function allowedStatementQbi(routed: RoutedEntity, statementQbi: number) {
  * Undefined with none; "waiting" while the holding does not give the qualified
  * part, or the years a part allowance needs.
  */
-function priorYearQbiLossOf(routed: RoutedEntity): number | "waiting" | undefined {
+function priorYearQbiLossOf(
+  routed: RoutedEntity,
+): { amount: number; mixedPartial: boolean } | "waiting" | undefined {
   if (routed.kind !== "routed") return undefined;
   const holding = routed.entity.holding;
   const allowedBasis = lossTotal(
@@ -126,6 +128,7 @@ function priorYearQbiLossOf(routed: RoutedEntity): number | "waiting" | undefine
     total += part;
     any = true;
   }
+  let mixedPartial = false;
   const allowedPassive = lossTotal(
     routed.allowed.filter(
       (item) =>
@@ -139,11 +142,16 @@ function priorYearQbiLossOf(routed: RoutedEntity): number | "waiting" | undefine
         atRiskCarriedItemsOf(routed.entity.key, holding, routed.entity.form),
       );
       const carried = (holding?.carriedLosses?.passive ?? 0) + carriedAtRisk;
+      // The holding combines years. Schedule C cannot use this fraction for an
+      // omitted SSTB when only some of a mixed loss is allowed. Oldest goes
+      // first (cfr-26-2025::sec::s1.199a-3::b-1-iv-A,
+      // irs-8995a-inst-2025::sec::specific-instructions-2::b02).
+      mixedPartial = allowedPassive < carried && qualified > 0 && qualified < carried;
       total += carried > 0 ? (allowedPassive * qualified) / carried : 0;
       any = true;
     }
   }
-  return any ? total : undefined;
+  return any ? { amount: total, mixedPartial } : undefined;
 }
 
 /*
@@ -198,6 +206,10 @@ function passThroughQbi(routed: RoutedEntity) {
   const passiveGap = carriedPassiveLossNeedsAnswer(routed)
     ? CARRIED_PASSIVE_QBI_GAP(entityTitle(routed.entity))
     : undefined;
+  const prior = priorYear === "waiting" ? undefined : priorYear;
+  const mixedGap = prior?.mixedPartial
+    ? `${entityTitle(routed.entity)}: only part of the carried passive or at-risk loss is allowed. Schedule C (Form 8995-A) needs each year's qualified amount to use the oldest losses first.`
+    : undefined;
   const limitGap = routed.kind === "unsupported" ? routed.reasons.join(" ") : undefined;
   const noQbiGap =
     statement?.qualifiedBusinessIncome === undefined
@@ -205,8 +217,8 @@ function passThroughQbi(routed: RoutedEntity) {
       : undefined;
   return {
     statementQbi: priorYear === "waiting" ? undefined : scaled?.qbi,
-    priorYearQbiLoss: typeof priorYear === "number" ? priorYear : undefined,
-    priorYearQbiLossGap: passiveGap,
+    priorYearQbiLoss: prior?.amount,
+    priorYearQbiLossGap: passiveGap ?? mixedGap,
     qbiGap: limitGap ?? noQbiGap ?? trustGap ?? passiveGap ?? scaled?.gap,
   };
 }

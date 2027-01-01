@@ -4,6 +4,7 @@
  * it arose (26 CFR 1.199A-3(b)(1)(iv)(C)(2) and (D), Example 2).
  */
 import { describe, expect, it } from "vitest";
+import { evaluateForm, type EvaluateFormSharedState } from "../../../../src/engine.js";
 import {
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
@@ -17,7 +18,9 @@ import {
 } from "../../../../src/facts/index.js";
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { SSTB_CARRIED_LOSS_GAP } from "../../../../src/federal/8995-a-schedule-c/carryforward.js";
+import { form8995AScheduleCSpec } from "../../../../src/federal/8995-a-schedule-c/spec.js";
 import { evaluateScenario, pendingInputs } from "../../../../src/index.js";
+import { catalog } from "../../../../src/registry.js";
 import { denaScenario as dena } from "../../../scenarios/synthetic/dena/index.js";
 
 const schedule = "form-8995-a-schedule-c";
@@ -97,7 +100,7 @@ function evaluate(service: TaxFactRow[], shops = [12_600], wages = 300_000) {
           box3: 176_100,
           box4: 10_918,
           box5: wages,
-          box6: wages === 300_000 ? 5_250 : 2_610,
+          box6: wages * 0.0145 + Math.max(0, wages - 200_000) * 0.009,
         },
         "wages",
       ),
@@ -114,9 +117,28 @@ function evaluate(service: TaxFactRow[], shops = [12_600], wages = 300_000) {
   return {
     value,
     field,
+    result,
     pending: pendingInputs(result).pendingFacts,
     files: result.filingInfo.mustFile?.[schedule]?.value,
   };
+}
+
+// As in renderFormCopies, supply all the other forms' settled results.
+function continuation(result: ReturnType<typeof evaluateScenario>) {
+  const shared: EvaluateFormSharedState = {
+    fieldResults: new Map(),
+    formMustFiles: new Map(),
+    settling: true,
+  };
+  for (const [id, form] of result.forms) {
+    shared.formMustFiles.set(id, form.mustFile);
+    if (id === schedule) continue;
+    for (const entry of form.fields) shared.fieldResults.set(entry.fieldId, entry.result);
+  }
+  expect(form8995AScheduleCSpec.copies!.count(result.filingInfo)).toBe(2);
+  const filingInfo = form8995AScheduleCSpec.copies!.select(result.filingInfo, 1);
+  const copy = evaluateForm(schedule, { ...result.ctx, filingInfo }, catalog, shared);
+  return (id: string) => copy.fields.find((entry) => entry.fieldId === id)?.result;
 }
 
 describe("Schedule C (Form 8995-A) line 2 includes a service K-1 left off Part I", () => {
@@ -189,7 +211,7 @@ describe("Schedule C (Form 8995-A) line 2 includes a service K-1 left off Part I
         "rental",
       ),
     );
-    const { pending, field } = evaluate(
+    const { result, pending, field } = evaluate(
       [
         ...corporation(0, 50_000, basis(10_000)),
         ...rentals,
@@ -204,6 +226,28 @@ describe("Schedule C (Form 8995-A) line 2 includes a service K-1 left off Part I
       .soft(field(`${schedule}.0.line.4_total_income`))
       .toMatchObject({ ok: true, value: 100_000 });
     expect(field(deduction)).toMatchObject({ ok: true, value: 18_000 });
+    const page = continuation(result);
+    expect(page(`${schedule}.0.line.1_name_a`)).toMatchObject({ ok: true, value: "Shop 2" });
+    expect(page(`${schedule}.0.line.1_col_b_loss_netting_a`)).toMatchObject({
+      ok: true,
+      value: 3_740,
+    });
+    expect(page(`${schedule}.0.line.1_col_c_adjusted_qbi_a`)).toMatchObject({
+      ok: true,
+      value: 33_660,
+    });
+    for (const id of [
+      line2,
+      `${schedule}.0.line.3_total_losses`,
+      `${schedule}.0.line.4_total_income`,
+      `${schedule}.0.line.5_losses_netted`,
+      line6,
+    ]) {
+      expect(page(id), id).toMatchObject({
+        ok: false,
+        reason: expect.stringContaining("binding returned undefined"),
+      });
+    }
   });
 
   it("allows the oldest $45,000 from 2017 first, leaving $5,000 of qualified loss", () => {
@@ -245,43 +289,111 @@ describe("a missing qualified part is different from a missing current-year amou
     expect(run.value(deduction)).toBe(2_520);
   });
 
-  const sale = (qualified?: number) => [
-    fact(makePartnershipK1FactKey("sold"), {
+  const passive = (qualified?: number, sold = true) => [
+    fact(makePartnershipK1FactKey("partners"), {
       form: "1065",
-      entityName: "Sold Services",
+      entityName: "Service Partners",
+      partnerType: "limited",
       entityEin: "00-0008996",
-      boxes: [{ box: "1", amount: -100 }],
+      boxes: [{ box: "1", amount: sold ? -100 : 5_000 }],
       section199A: {
         specifiedService: true,
-        qualifiedBusinessIncome: -100,
+        qualifiedBusinessIncome: sold ? -100 : 5_000,
         w2Wages: 0,
         qualifiedPropertyUbia: 0,
       },
     } satisfies PartnershipK1FactValue),
-    fact(makeK1HoldingFactKey("sold"), {
+    fact(makeK1HoldingFactKey("partners"), {
       owner: "taxpayer",
       materiallyParticipated: false,
       allInvestmentAtRisk: true,
       partnershipBasisAtStart: 50_000,
       carriedLosses: { passive: 10_000 },
-      disposedOfEntirely: true,
-      gainOnDisposition: 0,
+      disposedOfEntirely: sold,
+      gainOnDisposition: sold ? 0 : undefined,
       carriedPassiveQualifiedBusinessLoss: qualified,
     } satisfies K1HoldingFactValue),
   ];
 
   it("names the sold partnership's unknown passive loss share and holds the deduction", () => {
-    const { field, value } = evaluate(sale());
+    const { field, value } = evaluate(passive());
     expect(field(line2)).toMatchObject({
       unsupported: true,
-      reason: expect.stringMatching(/Sold Services.*passive or at-risk/),
+      reason: expect.stringMatching(/Service Partners.*passive or at-risk/),
     });
     expect(value(deduction)).toBeUndefined();
   });
 
   it("nets the passive loss once its qualified part is given", () => {
-    const { value } = evaluate(sale(10_000));
+    const { value } = evaluate(passive(10_000));
     expect(value(line2)).toBe(10_000);
     expect(value(deduction)).toBe(520);
+  });
+
+  it("uses the whole mixed qualified amount on a full release", () => {
+    const run = evaluate(passive(5_000));
+    expect(run.value(line2)).toBe(5_000);
+    expect(run.value(deduction)).toBe(1_520);
+  });
+
+  it("needs loss years for a partial release with a mixed qualified amount", () => {
+    // $5,000 from 2017 would be used before $5,000 from 2024. The aggregate
+    // alone cannot tell us whether any of this year's $5,000 release qualifies.
+    const run = evaluate(passive(5_000, false));
+    expect(run.field(line2)).toMatchObject({
+      unsupported: true,
+      reason: expect.stringMatching(/Service Partners.*oldest/),
+    });
+    expect(run.value(deduction)).toBeUndefined();
+  });
+
+  it.each([
+    [10_000, 1_520],
+    [0, 2_520],
+  ])("settles a partial release when the qualified amount is %i", (qualified, expected) => {
+    const run = evaluate(passive(qualified, false));
+    expect(run.value(deduction)).toBe(expected);
+    expect(run.pending).toEqual([]);
+  });
+});
+
+describe("Form 461 and the carried loss of an omitted service K-1", () => {
+  const excess = "form-461.0.line.16_excess_business_loss";
+  const release = (loss: number) =>
+    corporation(0, 50_000, {
+      ...basis(loss, loss),
+      capitalContributions: loss - 50_000,
+    });
+
+  it("does not carry the full loss again when Form 461 disallows part of it", () => {
+    const run = evaluate(release(400_000), [], 700_000);
+    expect(run.value(excess)).toBe(-37_000);
+    for (const id of [line2, line6]) {
+      expect(run.field(id)).toMatchObject({
+        unsupported: true,
+        reason: expect.stringMatching(/Service.*Form 461/),
+      });
+    }
+  });
+
+  it("keeps all $300,000 when the net loss stays within the limit", () => {
+    const run = evaluate(release(300_000), [], 700_000);
+    expect(run.value(excess)).toBe(63_000);
+    expect(run.value(line2)).toBe(300_000);
+    expect(run.value(line6)).toBe(300_000);
+  });
+
+  it("does not stop for a different business's excess loss", () => {
+    const run = evaluate(
+      [
+        ...corporation(0, 50_000, basis(10_000)),
+        ...corporation(1, -400_000, { stockBasisAtStart: 400_000 }),
+      ],
+      [],
+      700_000,
+    );
+    expect(run.value(excess)).toBe(-47_000);
+    expect(run.value(line2)).toBe(10_000);
+    expect(run.value(line6)).toBe(363_000);
   });
 });
