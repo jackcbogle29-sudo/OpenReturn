@@ -1,11 +1,11 @@
 # Job 61: Cade asks where the person lived first, and finishes a full-year Texan's federal return
 
-Two parts, in this order. Each is one pull request. **Only 61a is open.** 61b gets a row of its own later: don't start it.
+Two parts, in this order. Each is one pull request. **61a is done:** #56 is reviewed and fit at `6ebd02076`. **61b is open.**
 
 | Part | What | Branch | Base | Marker line | Waits for |
 | --- | --- | --- | --- | --- | --- |
 | **61a** | A Texan's conversation, with a Texas skill | `codex-job-61` | the head of `codex-job-60`, pushed as `codex-base-61` | `Queue job: 61` | [Job 60](60-texas-engine.md) handed in: Cade records the new answer that it adds. If job 60 is corrected later, merge the correction in |
-| **61b** | California's rules move into a California skill, word for word | `codex-job-61b` | the head of `codex-job-61`, pushed as `codex-base-61b` | `Queue job: 61b` | 61a reviewed as fit. It goes to the maintainer only after a person has run it with a real model |
+| **61b** | California's rules move into a California skill, word for word | `codex-job-61b` | the head of `codex-job-61`, `6ebd02076`, pushed as `codex-base-61b` | `Queue job: 61b` | 61a reviewed as fit. It goes to the maintainer only after a person has run it with a real model |
 
 They are two because the first adds something and can be checked without a model. The second adds nothing for anybody, and its one risk, that a model forgets to load the skill, shows only with a model. The Texan must not wait for it.
 
@@ -93,16 +93,17 @@ This file replaces job 34. Background: `docs/texas.md` on `texas-findings` (numb
 **Goal.** The main instructions stop carrying California's own steps. What a Californian is asked, told and recorded stays the same.
 
 **Success**
-- `californiaScoping` (lines 258 to 288) and the California payments bullet (line 140) are in `cade/src/skills/californiaResident.ts`, byte for byte. Compare them with the base by script.
+Line numbers are those of `6ebd02076`.
+- `californiaScoping` (from line 266) and the California payments bullet (line 148) are in `cade/src/skills/californiaResident.ts`, byte for byte. Compare them with the base by script.
 - "California all year" leads to recording `full_year` and loading this skill, before any California question or default.
 - A return with `full_year` on record whose conversation never loaded the skill loads it too. Every Californian who is halfway through is in that place on the day this ships.
-- The pointers to California scoping (lines 62, 87 and 203, and the defaults) lead to the skill.
+- The pointers to California scoping (lines 77, 95 and 211, the defaults, and the last point of `texasResident.ts`, for a Texan who turns out to be a Californian) lead to the skill.
 - `paymentKeys.test.ts` finds the California keys in the skill and the federal ones in the instructions.
 
 **Stays:** the California rows in the shared tables, the hand-off, the scope list, the blindness question, and California lines inside other skills. The rule that the main instructions name no state comes later, with its own test.
 
-**Trap.** Without the skill the keys still arrive in the pending list. Cade would then ask about use tax and the mailing address, which are defaults, and put the health insurance question in his own words. Only a real model shows whether that happens. So the pull request says "not before the intakes of Alex and Madison", and they run before and after with the same model.
+**Trap.** Without the skill the keys still arrive in the pending list. Cade would then ask about use tax and the mailing address, which are defaults, and put the health insurance question in his own words. Only a real model shows whether that happens. So the pull request says "not before the intakes of Alex and Madison", and they run before and after with the same model. **Not in this job:** use no model and no key. Write "no real model has been asked" under Not run.
 
-**Overlaps:** #1225 adds a rent question to California scoping. If it is open again by then, it goes first.
+**Overlaps:** none with the rounds on #54 and #57. Job 64 tries Texas without this part. #1225 adds a rent question to California scoping. If it is open again by then, it goes first.
 
 **Enough:** the move and the pointers. No rewording, no second state.
