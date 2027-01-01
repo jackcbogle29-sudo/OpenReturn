@@ -68,9 +68,11 @@ export function carryforwardGap(form: Read, info: Info): Unsupported | undefined
     qbiGapOf(businesses) ??
     omitted.find((business) => business.priorYearQbiLossGap)?.priorYearQbiLossGap;
   if (gap) return unsupported(gap);
-  // Form 461 applies after the other limits, including releases from prior
-  // years (irs-461-inst-2025::sec::ordering-rules::b01, ::b02). Its excess
-  // enters QBI only when deducted as an NOL (cfr-26-2025::sec::s1.199a-3::b-1-v).
+  /*
+   * Form 461 applies after the other limits, including releases from prior
+   * years (irs-461-inst-2025::sec::ordering-rules::b01, ::b02). Its excess
+   * enters QBI only when deducted as an NOL (cfr-26-2025::sec::s1.199a-3::b-1-v).
+   */
   const overlap = omitted.find(
     (business) =>
       hasCarriedLoss(business) &&

@@ -289,7 +289,7 @@ describe("a missing qualified part is different from a missing current-year amou
     expect(run.value(deduction)).toBe(2_520);
   });
 
-  const passive = (qualified?: number, sold = true) => [
+  const passive = (qualified?: number, sold = true, carried = 10_000) => [
     fact(makePartnershipK1FactKey("partners"), {
       form: "1065",
       entityName: "Service Partners",
@@ -308,7 +308,7 @@ describe("a missing qualified part is different from a missing current-year amou
       materiallyParticipated: false,
       allInvestmentAtRisk: true,
       partnershipBasisAtStart: 50_000,
-      carriedLosses: { passive: 10_000 },
+      carriedLosses: { passive: carried },
       disposedOfEntirely: sold,
       gainOnDisposition: sold ? 0 : undefined,
       carriedPassiveQualifiedBusinessLoss: qualified,
@@ -324,21 +324,19 @@ describe("a missing qualified part is different from a missing current-year amou
     expect(value(deduction)).toBeUndefined();
   });
 
-  it("nets the passive loss once its qualified part is given", () => {
-    const { value } = evaluate(passive(10_000));
-    expect(value(line2)).toBe(10_000);
-    expect(value(deduction)).toBe(520);
-  });
-
-  it("uses the whole mixed qualified amount on a full release", () => {
-    const run = evaluate(passive(5_000));
-    expect(run.value(line2)).toBe(5_000);
-    expect(run.value(deduction)).toBe(1_520);
+  it.each([
+    [10_000, 10_000, 10_000, 520],
+    [10_000, 5_000, 5_000, 1_520],
+    [10_000.25, 5_000, 5_000, 1_520],
+    [10_000.5, 5_002.49, 5_002, 1_520],
+  ])("releases all of %f with %f qualified", (carried, qualified, printed, expected) => {
+    const run = evaluate(passive(qualified, true, carried));
+    expect.soft(run.field(line2)).toMatchObject({ ok: true, value: printed });
+    expect(run.value(deduction)).toBe(expected);
   });
 
   it("needs loss years for a partial release with a mixed qualified amount", () => {
-    // $5,000 from 2017 would be used before $5,000 from 2024. The aggregate
-    // alone cannot tell us whether any of this year's $5,000 release qualifies.
+    // The total could include $5,000 from 2017, used before the qualified $5,000 from 2024.
     const run = evaluate(passive(5_000, false));
     expect(run.field(line2)).toMatchObject({
       unsupported: true,

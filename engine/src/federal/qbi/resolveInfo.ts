@@ -6,6 +6,7 @@ import {
   k1FormOfKey,
   ownerOf,
 } from "../../facts/index.js";
+import { roundDollars, sum } from "../../money.js";
 import { filingStatusOf, num, type ResolverInputs } from "../../resolverInputs.js";
 import { FOREIGN_BUSINESS_QBI, ownersWithForeignBusiness } from "../2555/resolveInfo.js";
 import { atRiskCarriedItemsOf, entityTitle } from "../passThrough/items.js";
@@ -130,26 +131,27 @@ function priorYearQbiLossOf(
   }
   let mixedPartial = false;
   const allowedPassive = lossTotal(
-    routed.allowed.filter(
-      (item) =>
-        (item.passiveCarryover === true || item.atRiskCarryover === true) && isBusinessLoss(item),
-    ),
+    routed.allowed.filter((item) => item.passiveCarryover || item.atRiskCarryover),
   );
-  if (allowedPassive > 0) {
-    const qualified = holding?.carriedPassiveQualifiedBusinessLoss;
-    if (qualified !== undefined) {
-      const carriedAtRisk = lossTotal(
-        atRiskCarriedItemsOf(routed.entity.key, holding, routed.entity.form),
-      );
-      const carried = (holding?.carriedLosses?.passive ?? 0) + carriedAtRisk;
-      // The holding combines years. Schedule C cannot use this fraction for an
-      // omitted SSTB when only some of a mixed loss is allowed. Oldest goes
-      // first (cfr-26-2025::sec::s1.199a-3::b-1-iv-A,
-      // irs-8995a-inst-2025::sec::specific-instructions-2::b02).
-      mixedPartial = allowedPassive < carried && qualified > 0 && qualified < carried;
-      total += carried > 0 ? (allowedPassive * qualified) / carried : 0;
-      any = true;
-    }
+  const qualified = holding?.carriedPassiveQualifiedBusinessLoss;
+  if (allowedPassive > 0 && qualified !== undefined) {
+    /*
+     * passiveActivity.ts rounds the passive loss once and Form 6198 rounds each entry.
+     * Full releases keep the stated qualified cents. Mixed partial releases
+     * need the oldest losses first (cfr-26-2025::sec::s1.199a-3::b-1-iv-A,
+     * irs-8995a-inst-2025::sec::specific-instructions-2::b02).
+     */
+    const parts = atRiskCarriedItemsOf(routed.entity.key, holding, routed.entity.form)
+      .filter(isBusinessLoss)
+      .map((item) => Math.abs(item.amount ?? 0));
+    parts.push(holding?.carriedLosses?.passive ?? 0);
+    const full = allowedPassive === sum(...parts.map(roundDollars));
+    const carried = sum(...parts);
+    mixedPartial = !full && qualified > 0 && qualified < carried;
+    if (full) total += qualified;
+    else if (qualified === carried) total += allowedPassive;
+    else if (carried > 0) total += (allowedPassive * qualified) / carried;
+    any = true;
   }
   return any ? { amount: total, mixedPartial } : undefined;
 }
