@@ -2,6 +2,17 @@
 
 **Branch:** `codex-job-67`, from the maintainer's current `main` (`00f9d9271` when this was written), with `codex-base-67` as its base on this fork. **Marker line:** `Queue job: 67`. **Risk:** high, a silent wrong number. **Issue:** none. **Owns:** `engine/src/federal/8960/mustFile.ts`, one new file beside it if you want one, and tests. It waits for nothing. It needs no app: leave the open window of job 64, its checkout and its dev server alone.
 
+## Answer, January 1: the missing deduction decision (#61, at `c9048b321`)
+
+**Neither option. Change nothing in `8995-a/resolveInfo.ts` or in `qbi/incomeBound.ts`.** `main` does the same today with a Form W-2 alone, on purpose: `qbi/whichForm.test.ts` holds it ("the reviewer's case with no deduction decision"), and at or below the limit Form 8995-A gives the Form 8995 result. Household pay now behaves like a W-2, and that is what this job is for. Both returns are single, with a business of $15,000, run at whole-return level:
+
+| Return | Deduction decision | `main` | #61 |
+| --- | --- | --- | --- |
+| W-2 $185,000 | standard, then none | 8995, then 8995-A. Line 13a $2,960 and tax $36,710 in both | the same |
+| W-2 $155,000, household pay $30,000 | standard, then none | 8995 in both. $2,788 and $38,263 | 8995, then 8995-A. $2,788 and $38,263 in both |
+
+No amount moves, so there is nothing to ask the person. Name it in one line under `## Fork only`, take the "Decision needed" paragraph out, and finish. If a sample in `npm run test:inputs` fails on it, say which one and stop there: that would be new.
+
 ## Goal
 
 `magiUpperBound` decides whether Form 8960 files. It means to add up every income item, so that it can only be too high. It counts Forms W-2, tips and Forms 1099-R, and leaves out the rest of the pay on Form 1040 lines 1a to 1h. So a person whose household pay lifts income over the limit gets a finished return with no 3.8% tax and no question. The same number picks between Form 8995 and 8995-A for a business, and there the wrong form is silent too.

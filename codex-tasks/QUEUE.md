@@ -8,7 +8,7 @@
 
 **Then: job 63b,** the question about shared income. It starts from #57 with that fix in.
 
-**Beside them: job 67,** the 3.8% investment tax that is missed when pay with no W-2 lifts income over the limit. It waits for nothing, so take it while 63b waits for the fix in #57.
+**Beside them: job 67,** the 3.8% investment tax that is missed when pay with no W-2 lifts income over the limit. It is in hand as #61. **Your question there is answered** at the top of its file: neither option, change no other file, and finish.
 
 Rows that say "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done. With 60 to 62 a full-year Texan gets a federal return from start to end.
 
