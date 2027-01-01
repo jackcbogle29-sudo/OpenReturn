@@ -124,8 +124,8 @@ function evaluate(state: StateReturn, answers: Record<string, unknown> = {}) {
   });
   const pending = pendingInputs(result);
   const field = (id: string) =>
-    result.forms.get(id.split(".")[0]!)?.fields.find((f) => f.fieldId === id)?.result;
-  const line = (n: string) => field("form-1040.line." + n);
+    result.forms.get(id.split(".")[0]!)?.fields.find((entry) => entry.fieldId === id)?.result;
+  const line = (number: string) => field("form-1040.line." + number);
   const files = (formId: string) => result.forms.get(formId)?.mustFile;
   return { pending, ready: readyToFile(pending), field, line, files };
 }
@@ -181,8 +181,8 @@ describe("the return follows Form 8958's division of wages", () => {
     });
     expect(run.pending.pendingFacts).toEqual([spousePay]);
     expect(run.ready).toBe(false);
-    for (const n of ["1a", "1z", "9", "11a", "24"]) {
-      expect(run.line(n), "1040 line " + n).toMatchObject({
+    for (const number of ["1a", "1z", "9", "11a", "24"]) {
+      expect(run.line(number), "1040 line " + number).toMatchObject({
         ok: false,
         reason: expect.stringContaining("binding returned undefined"),
       });
