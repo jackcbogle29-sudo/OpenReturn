@@ -137,8 +137,10 @@ export function magiUpperBound(inputs: ResolverInputs, joint: boolean): number {
   const statutoryWages = statutoryEmployeeW2Rows(inputs.facts).map(({ value }) => value.box1);
   return sum(
     sumW2Box(inputs, "box1"),
-    // Include only the change to line 1a from Form 8958 column B. At most
-    // half the spouse's wages can enter MAGI (cfr-26-2025::sec::s1.66-1::a).
+    /*
+     * Include only the change to line 1a from Form 8958 column B. At most
+     * half the spouse's wages can enter MAGI (cfr-26-2025::sec::s1.66-1::a).
+     */
     communityWagesInLine1a(resolve8958Info(inputs)),
     -sum(...statutoryWages),
     // Unreported, allocated and noncash tips reach line 1z through 1040 line 1c.

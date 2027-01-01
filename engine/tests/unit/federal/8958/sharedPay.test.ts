@@ -138,8 +138,10 @@ describe("the return follows Form 8958's division of wages", () => {
       [spousePay]: pay("spouse", 300000),
       ...separateInterest(5000),
     });
-    // IRC 1411(a),(b): 3.8% of the lesser of $5,000 and $185,000 - $125,000.
-    // 2025 1040 Tax Computation Worksheet C: $169,250 x .24 - $7,153 = $33,467.
+    /*
+     * IRC 1411(a),(b): 3.8% of the lesser of $5,000 and $185,000 - $125,000.
+     * 2025 1040 Tax Computation Worksheet C: $169,250 x .24 - $7,153 = $33,467.
+     */
     expect(run.line("1a")).toEqual(amount(180000));
     expect(run.line("11a")).toEqual(amount(185000));
     expect(run.files("form-8959")).toMatchObject({ ok: true, value: false });
