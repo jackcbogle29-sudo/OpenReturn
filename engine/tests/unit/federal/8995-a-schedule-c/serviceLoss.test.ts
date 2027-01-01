@@ -337,8 +337,10 @@ describe("a missing qualified part is different from a missing current-year amou
   });
 
   it("recognizes a fully qualified balance split across two at-risk items", () => {
-    // $1,126.40 + $2,252.80 = $3,379.20. With nothing at risk, Form 6198
-    // releases the $2,000 covered by current income (line 5, Part IV).
+    /*
+     * $1,126.40 + $2,252.80 = $3,379.20. With nothing at risk, Form 6198
+     * releases the $2,000 covered by current income (line 5, Part IV).
+     */
     const run = evaluate([
       ...corporation(0, 2_000, {
         allInvestmentAtRisk: false,
