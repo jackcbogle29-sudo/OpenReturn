@@ -9,12 +9,19 @@ import { californiaResidentSkill } from "../../../src/skills/californiaResident"
 
 const california = californiaResidentSkill.skill.instructions;
 
+const paymentQuestion = cadeInstructions
+  .split("\n")
+  .find((line) => line.startsWith("- **Federal payments**"));
+
 it("loads the California skill before asking about both returns' payments", () => {
-  const question = cadeInstructions
-    .split("\n")
-    .find((line) => line.startsWith("- **Federal payments**"));
-  expect(question).toMatch(
-    /When California files, load `california-resident`.*before asking.*both/,
+  expect(paymentQuestion).toContain(
+    "When California files, load `california-resident` for the California payment keys before asking one question for both returns.",
+  );
+});
+
+it("excludes card fees from federal and California payments", () => {
+  expect(paymentQuestion).toContain(
+    "Leave a card's processing fee out of payments on both returns.",
   );
 });
 
