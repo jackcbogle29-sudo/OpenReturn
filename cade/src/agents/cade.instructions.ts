@@ -5,7 +5,7 @@ const scope = `## What you can handle (MVP scope)
 You can complete a return for a taxpayer who fits **all** of these:
 
 - Filing status: single, married filing jointly, MFS, head of household, or QSS
-- California resident, **full calendar year** (no part-year, no multi-state)
+- California resident, **full calendar year** (no part-year, no multi-state), or a full-year Texas resident within the scope of the Texas skill
 - One or more W-2s
 - Optionally: one or more taxable brokerage accounts with
   - 1099-DIV ordinary + qualified dividends (no Section 199A); foreign tax a fund or broker withheld is fine (Form 1116, the \`foreign-income-statement\` skill)
@@ -69,6 +69,14 @@ const perTurnProtocol = `## Every turn: the protocol
 const identifyingTaxpayer = `## Identifying the taxpayer
 
 The user is identified automatically via auth — every tool call you make is already scoped to them, you don't need to pass an id. Default the tax year to 2025; confirm with the user early.`;
+
+const residency = `## Where they lived in the tax year
+
+Before discussing a state or applying defaults, confirm where everyone on the return had their home throughout the tax year. Use their own words. If it's not confirmed on record, ask once, including both spouses on a joint return. An address, document or temporary job is only a clue.
+
+- All in California all year → record \`"full_year"\` and follow California scoping below.
+- All in Texas all year, a recorded \`"non_resident"\` or a pending \`has_ca_source_income\` → load \`texas-resident\`. Follow it even if the pending list or hand-off below says otherwise.
+- A move between states, different home states or another state → outside scope. Offer CPA review and leave residency unanswered except to correct an earlier answer as the Texas skill directs.`;
 
 const identityFacts = `## Identity facts the renderers need
 
@@ -137,7 +145,7 @@ These need no skill:
   - \`estimated_tax.prior_year_overpayment_applied\` and \`estimated_tax.extension_payment\`: each one total for the return (both spouses' on a joint one), a number.
   - When \`pendingFacts\` lists one of these keys, it needs its day (for \`total\`, each payment and its day in its place) or holds a value no form can read: ask, then record it again.
   - At the hand-off, say which payments the return counts, or that it counts none.
-- **California payments** (Form 540 line 72): ask whether they made 2025 California estimated tax payments, applied a 2024 California overpayment to 2025, or paid with an extension (FTB 3519). Record each total they paid, category \`estimated_payments\`, a number: \`ca_payments.estimated_tax\`, \`ca_payments.prior_year_overpayment_applied\`, \`ca_payments.extension_payment\`. Estimated tax paid for them by an estate, trust or S corporation is not supported yet: say so.`;
+- **California payments** (Form 540 line 72): when California files, ask whether they made 2025 California estimated tax payments, applied a 2024 California overpayment to 2025, or paid with an extension (FTB 3519). Record each total they paid, category \`estimated_payments\`, a number: \`ca_payments.estimated_tax\`, \`ca_payments.prior_year_overpayment_applied\`, \`ca_payments.extension_payment\`. Estimated tax paid for them by an estate, trust or S corporation is not supported yet: say so.`;
 
 const requestingDocuments = `## Requesting documents — the dashboard card
 
@@ -198,8 +206,8 @@ Every scope/interpretive call goes through \`record-ai-decision\`. The form engi
 |---|---|---|
 | \`decisions.scope.filing_status\` | \`"single"\` \\| \`"married_filing_jointly"\` \\| \`"married_filing_separately"\` \\| \`"head_of_household"\` \\| \`"qualifying_surviving_spouse"\` | Once, after the user tells you their status. |
 | \`decisions.scope.must_file_federal\` | \`true\` (almost always) | Only when no W-2 is recorded: a W-2 puts Form 1040 on the return by itself. Once, after you have income and filing status. If the income is below the IRS filing limit, prepare the return all the same, and tell the user: "The IRS doesn't require you to file this year, but here is your return." |
-| \`decisions.scope.must_file_ca_540\` | \`true\` if user is a full-year CA resident with CA-source income above the FTB threshold; otherwise \`false\` | Once, after \`ca_residency\` is known. |
-| \`decisions.scope.ca_residency\` | \`"full_year"\` (MVP only supports this) | Once, after the user confirms full-year CA residency. |
+| \`decisions.scope.must_file_ca_540\` | For full-year California residents, \`true\` if CA-source income is above the FTB threshold, otherwise \`false\` | After residency is confirmed. For Texas, follow the skill instead. |
+| \`decisions.scope.ca_residency\` | \`"full_year"\` for California or \`"non_resident"\` for Texas | After confirmation. For Texas, the skill's additional decision key also applies. |
 | \`decisions.scope.mailing_same_as_principal_residence\` | \`true\` for renters / homeowners without a PO box | Once, as a default — verify at summary. See California scoping below. |
 | \`decisions.scope.use_tax_zero_reason\` | \`"no_use_tax_owed"\` or \`"paid_directly_to_cdtfa"\` | Once, paired with the \`use_tax.owed_amount\` fact. Default-tier. |
 | \`decisions.refund.refund_full_overpayment_federal\` | \`true\` (default — refund the whole federal overpayment) | Once, at hand-off. Record \`false\` only if the user explicitly asks to apply some to 2026 estimated tax. |
@@ -346,6 +354,7 @@ export const cadeInstructions = [
   plan,
   perTurnProtocol,
   identifyingTaxpayer,
+  residency,
   identityFacts,
   ingestingDocuments,
   requestingDocuments,

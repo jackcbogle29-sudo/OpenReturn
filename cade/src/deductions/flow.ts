@@ -15,8 +15,8 @@ import {
 import { categoryOf } from "./categories";
 import { planClosing } from "./closing";
 import {
-  LIFE_QUESTIONS,
   lifeFactKey,
+  lifeQuestionsFor,
   lifeQuestionStatus,
   type LifeQuestionId,
   type LifeQuestionStatus,
@@ -62,7 +62,7 @@ export const valuesByKey = (rows: readonly { key: string; value: unknown }[]) =>
 
 function lifeQuestionStates(scenario: EvaluatedScenario): LifeQuestionState[] {
   const facts = valuesByKey(scenario.facts);
-  return LIFE_QUESTIONS.map((question) => ({
+  return lifeQuestionsFor(scenario).map((question) => ({
     id: question.id,
     ask: question.ask(scenario.filing.taxYear),
     status: lifeQuestionStatus(question, facts, scenario.deductions.items),
@@ -85,10 +85,12 @@ function amountAsk(item: ItemState, assumedKeys: ReadonlySet<string>, exact: boo
 /* Items whose amounts Cade asks now: open ones, and unasked ones their life question opened. */
 function itemsToAsk(scenario: EvaluatedScenario, questions: LifeQuestionState[]): ItemState[] {
   const opened = new Set(
-    LIFE_QUESTIONS.filter((question) => {
-      const status = questions.find((state) => state.id === question.id)!.status;
-      return status === "yes" || status === "settled";
-    }).flatMap((question) => question.items),
+    lifeQuestionsFor(scenario)
+      .filter((question) => {
+        const status = questions.find((state) => state.id === question.id)!.status;
+        return status === "yes" || status === "settled";
+      })
+      .flatMap((question) => question.items),
   );
   return scenario.deductions.items.filter(
     (item) => item.status === "open" || (item.status === "unasked" && opened.has(item.id)),
@@ -102,7 +104,7 @@ function itemsToAsk(scenario: EvaluatedScenario, questions: LifeQuestionState[])
 function staleZeroKeys(scenario: EvaluatedScenario): Set<string> {
   const rows = new Map(scenario.facts.map((row) => [row.key, row]));
   return new Set(
-    LIFE_QUESTIONS.flatMap((question) => {
+    lifeQuestionsFor(scenario).flatMap((question) => {
       const answer = rows.get(lifeFactKey(question.id));
       if (answer?.value !== true) return [];
       return question.zeroKeys.filter((key) => {

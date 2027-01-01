@@ -13,6 +13,7 @@ import { planClosing } from "../../deductions/closing";
 import { deductionsFlow, valuesByKey } from "../../deductions/flow";
 import {
   LIFE_QUESTION_IDS,
+  lifeQuestionsFor,
   planLifeAnswers,
   type PlannedFact,
   type StatedAmounts,
@@ -109,8 +110,13 @@ export const answerLifeQuestions = createTool({
   }),
   execute: async (input, context) => {
     const user = await requireUserContext(context);
-    const stated = statedAmounts(await loadScenario(user));
-    const plan = planLifeAnswers(user.taxYear, input.answers, stated);
+    const scenario = await loadScenario(user);
+    const plan = planLifeAnswers(
+      user.taxYear,
+      input.answers,
+      statedAmounts(scenario),
+      lifeQuestionsFor(scenario),
+    );
     if (plan.facts.length > 0) await writeFacts(user, plan.facts);
     return {
       recorded: plan.facts.map((fact) => fact.key),

@@ -27,6 +27,7 @@ import { savingsBondRecordSkill } from "./savingsBondRecord";
 import { scheduleK1Skill } from "./scheduleK1";
 import { selfEmploymentSkill } from "./selfEmployment";
 import { ssa1099Skill } from "./ssa1099";
+import { texasResidentSkill } from "./texasResident";
 import { w2Skill } from "./w2";
 
 /*
@@ -65,4 +66,5 @@ export const topicSkills = [
   creditQuestionsSkill,
   priorYearReturnSkill,
   pwaVerificationSkill,
+  texasResidentSkill,
 ];
