@@ -1,6 +1,6 @@
 # Schedule A: open doubts
 
-Doubts about the line 8 box and the seller's identification next to line 8b, line 5a's income taxes and the limits on gifts.
+Doubts about the line 8 box and the seller's identification next to line 8b, line 5a's income taxes, line 5e's Puerto Rico exclusion and the limits on gifts.
 
 ## Two texts conflict
 
@@ -37,6 +37,8 @@ None. No doubt below has two official texts that point different ways, so this f
 14. **W-2 box 14 labels for the state funds.** Done for the labels listed in `stateIncomeTax.ts` (SDI, CA SDI, NJ SDI, NJ FLI, NY SDI, NY PFL, RI TDI). The instructions also name Alaska, New Jersey and Pennsylvania unemployment funds and Washington's funds; their box 14 labels vary by employer, so they are not counted. VPDI (a voluntary plan) is not the state fund. Changes dollars: yes, for those other funds; the taxpayer would state them.
 
 15. **California estimated payments as a separate answer.** Done. Line 5a takes estimated payments made during 2025 (`state-and-local-income-taxes::b01`); Form 540 line 72 takes the 2025 estimated tax, which counts a payment made in January 2026 and not one made in January 2025 for 2024. So the answers differ, and Schedule A asks its own (`state_local_tax.estimated_payments`). California's 2024 overpayment credited to 2025 is one answer for both forms (`ca_payments.prior_year_overpayment_applied`).
+
+16. **Line 5e and a Puerto Rico business.** Worksheet line 3a asks for “any income from Puerto Rico that you excluded” (`irs-1040sa-inst-2025::sec::interest-you-paid::b02`). Section 164(b)(7)(B)(iv) adds the amount excluded from gross income under section 933, which suggests income before the deductions section 933(1) denies. The worksheet does not say. For now line 5e uses the net profit (`excludedIncome`), as Schedule 8812 line 2a does under the same words in section 24(b)(1). Should it use `excludedGrossIncome` instead? See the open [24-B1-DENIED-DEDUCTIONS](../../../../formal/dafny/irs/irc-024/CONFLICT_ADJUDICATIONS.md#24-b1-denied-deductions-the-exclusion-before-or-after-the-denied-deductions-open). For a single filer with $480,000 of AGI, $45,000 of taxes and $50,000 net from $150,000 gross, the two limits are $31,000 and $10,000 respectively.
 
 ## Pattern change
 

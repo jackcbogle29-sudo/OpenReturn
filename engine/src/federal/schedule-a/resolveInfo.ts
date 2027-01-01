@@ -1,11 +1,15 @@
 import {
   GAMBLING_KEYS,
   getNoncashGiftFacts,
+  getPuertoRicoResidence,
   ITEMIZED_OTHER_KEYS,
   MORTGAGE_CREDIT_KEYS,
   MORTGAGE_KEYS,
+  PUERTO_RICO_RESIDENCE_KEY,
 } from "../../facts/index.js";
+import { roundDollars, sum } from "../../money.js";
 import {
+  filingStatusOf,
   missingInputs,
   num,
   resolveMustFile,
@@ -14,6 +18,10 @@ import {
 } from "../../resolverInputs.js";
 import { giftsCarryoverOnLine13 } from "../172/charityCarryover.js";
 import { impairmentRelatedWorkExpenses } from "../2106/impairment.js";
+import { resolve2555Info } from "../2555/resolveInfo.js";
+import { files2555 } from "../2555/results.js";
+import { scheduleAGap } from "../4563/receivers.js";
+import { resolve4563Info } from "../4563/resolveInfo.js";
 import { additionalSheetsGap, netQualifiedDisasterLoss } from "../4684/lines.js";
 import { resolve4684Info } from "../4684/resolveInfo.js";
 import { giftDeduction, giftsOfTheYear, noncashGiftsTotal } from "../8283/lines.js";
@@ -21,6 +29,7 @@ import { giftTermsOf } from "../8283/reductions.js";
 import { form8283Answers } from "../8283/substantiation.js";
 import { mortgageCreditReduction, type MortgageCreditReduction } from "../8396/resolveInfo.js";
 import { receivedOnReturn } from "../passThrough/receipts.js";
+import { puertoRicoWaits } from "../schedule-8812/puertoRico.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftLimitAnswers, giftLimitInputs } from "./giftCategories.js";
 import { deductiblePart, homeMortgageLimit, type MortgageLimit } from "./homeMortgageLimit.js";
@@ -131,6 +140,7 @@ function itemizerAnswers(
       : stateIncomeTaxAnswers(inputs)),
     "state_local_tax.real_estate": num(inputs, "state_local_tax.real_estate"),
     "state_local_tax.personal_property": num(inputs, "state_local_tax.personal_property"),
+    ...(needsPuertoRicoIncome(inputs) ? { [PUERTO_RICO_RESIDENCE_KEY]: undefined } : {}),
     [MORTGAGE_KEYS.interestForm1098]: interestForm1098,
     /* The 1098's box 2: needed with its interest, for the acquisition-debt limit. */
     ...((interestForm1098 ?? 0) > 0
@@ -197,6 +207,28 @@ function generalSalesTaxAnswers(inputs: ResolverInputs): Record<string, unknown>
     ...(amount !== undefined ? { [ELECT_GENERAL_SALES_TAX]: election } : {}),
     ...(election === true ? { [GENERAL_SALES_TAX]: amount } : {}),
   };
+}
+
+/*
+ * Schedule 8812 need not file. Ask on Schedule A itself when the worksheet
+ * reaches line 3a. Its first line stops at the floor, using the sum of the
+ * printed amounts on lines 5a–5c (irs-1040sa-inst-2025::sec::interest-you-paid::b02).
+ */
+function needsPuertoRicoIncome(inputs: ResolverInputs): boolean {
+  if (!puertoRicoWaits({ puertoRicoResidence: getPuertoRicoResidence(inputs.facts) })) return false;
+  const line5a =
+    inputs.decisionByKey.get(ELECT_GENERAL_SALES_TAX) === true
+      ? num(inputs, GENERAL_SALES_TAX)
+      : stateLocalIncomeTaxPaid(inputs);
+  const paid = sum(
+    roundDollars(line5a),
+    roundDollars(num(inputs, "state_local_tax.real_estate")),
+    roundDollars(num(inputs, "state_local_tax.personal_property")),
+  );
+  const floor = filingStatusOf(inputs) === "married_filing_separately" ? 5000 : 10000;
+  return (
+    paid > floor && !files2555(resolve2555Info(inputs)) && !scheduleAGap(resolve4563Info(inputs))
+  );
 }
 
 /* Lines 11 to 13: the stated gifts, the carryover line 13 takes (federal/172/charityCarryover.ts) and the limits' inputs. */

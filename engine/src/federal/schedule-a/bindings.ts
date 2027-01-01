@@ -1,6 +1,7 @@
 /* Drafted by the write-binding-rules skill. Mark hand edits with // MANUAL EDIT:. */
 
 import { defineForm, type FormAccessor, type FormSpec } from "../../defineForm.js";
+import { PUERTO_RICO_RESIDENCE_KEY } from "../../facts/index.js";
 import { isUnsupported, sumOfSentParts } from "../../lineAmount.js";
 import { atLeast, formatDollars, numberOrBlank, roundDollars, sum } from "../../money.js";
 import { unsupported } from "../../types.js";
@@ -9,6 +10,7 @@ import { standardDeductionOnReturn } from "../1040/deductions.js";
 import { files2555 } from "../2555/results.js";
 import { scheduleAGap } from "../4563/receivers.js";
 import { scheduleALine16FromForm4684 } from "../4684/receivers.js";
+import { puertoRicoExcludedIncome } from "../schedule-8812/puertoRico.js";
 import { boycottTaxesPart, line6Description } from "./boycottTaxes.js";
 import type { ScheduleAFilingInfo } from "./filingInfo.js";
 import { giftBindings, giftLines } from "./giftLines.js";
@@ -110,6 +112,10 @@ function onlyWhenItemizing(bindings: Bindings): Bindings {
   ) as Bindings;
 }
 
+/* Lines 7 and 17 must wait too: sum would otherwise count line 5e as zero. */
+const saltWaits = (info: ScheduleAFilingInfo) =>
+  info.missingInputs?.["schedule-a"]?.includes(PUERTO_RICO_RESIDENCE_KEY);
+
 /*
  * Why line 8a cannot print the Form 1098 interest: Form 8396 line 3 cannot come
  * off it. Lines 8e, 10 and 17 add line 8a, so they carry the same gap rather
@@ -205,7 +211,11 @@ export function register(): void {
         if (line5a === undefined && line5b === undefined && line5c === undefined) return undefined;
         return sum(line5a, line5b, line5c);
       },
-      // MANUAL EDIT: the 2025 SALT worksheet. MAGI = AGI (no FEIE or territory exclusions are modeled).
+      /*
+       * MANUAL EDIT: worksheet line 3a adds excluded Puerto Rico income to AGI
+       * (§ 164(b)(7)(B)(iv), irs-1040sa-inst-2025::sec::interest-you-paid::b02).
+       * Use the net income on Schedule 8812 line 2a (QUESTIONS.md). A loss adds nothing.
+       */
       "0.line.5e_salt_cap": (form, info) => {
         const line5d = form["0.line.5d_total_state_local_taxes"];
         if (typeof line5d !== "number") return undefined;
@@ -217,7 +227,10 @@ export function register(): void {
          */
         const shared = scheduleAGap(info);
         if (shared) return shared;
-        const magi = numberOrBlank(form["form-1040.line.11b"]);
+        if (saltWaits(info)) return undefined;
+        const agi = numberOrBlank(form["form-1040.line.11b"]);
+        const excluded = atLeast(0, puertoRicoExcludedIncome(info));
+        const magi = agi === undefined ? undefined : agi + excluded;
         return Math.min(line5d, saltCap(magi, info.filingStatus));
       },
       // MANUAL EDIT: line 6, one total with its types (irs-1040sa-inst-2025::sec::line-6-2::b01): the stated other taxes, and foreign taxes a boycott denies credit (boycottTaxes.ts, 5713-schedule-c-F7).
@@ -227,7 +240,8 @@ export function register(): void {
           boycottTaxesPart(info),
         ),
       "0.line.6_other_taxes_description": (_, info) => line6Description(info),
-      "0.line.7_total_taxes": (form) => {
+      "0.line.7_total_taxes": (form, info) => {
+        if (saltWaits(info)) return undefined;
         const line5e = form["0.line.5e_salt_cap"];
         const six = form["0.line.6_other_taxes_amount"];
         if (line5e === undefined && six === undefined) return undefined;
@@ -329,7 +343,11 @@ export function register(): void {
         // MANUAL EDIT: the limits on gifts (giftLines.ts); a line 14 that waits or is a gap would count as 0.
         const gifts = giftLines(form, info);
         if (gifts === undefined || isUnsupported(gifts)) return gifts;
-        if (info.mortgageInterestWaits || info.netQualifiedDisasterLoss === undefined) {
+        if (
+          saltWaits(info) ||
+          info.mortgageInterestWaits ||
+          info.netQualifiedDisasterLoss === undefined
+        ) {
           return undefined;
         }
         // MANUAL EDIT: line 16 waits while Form 4684's Part II does.
