@@ -97,6 +97,19 @@ function rowsOf(sources: TipSource[], owner?: Owner): TipRow[] {
     .map((source) => source.row);
 }
 
+/*
+ * On a separate return, Form 8958 matches the tips with cents intact.
+ * Form 1040 line 1c instead takes the difference of the printed totals
+ * on Form 4137 lines 2 and 3, plus noncash tips (irs-1040-inst-2025::sec::line-1c::b01).
+ */
+export function separateReturnTips(inputs: ResolverInputs) {
+  const rows = rowsOf(tipSources(inputs, w2sOf(inputs)));
+  return {
+    total: sum(...rows.map((row) => row.received - row.reported + (row.noncash ?? 0))),
+    printed: tipIncomeNotOnLine1a(rows) ?? 0,
+  };
+}
+
 /* A railroad W-2 with no box 14 entry read as "RRTA compensation" (8959/railroad.ts). */
 const lacksCompensation = (placed: PlacedW2): boolean =>
   rrtaCompensationOf(placed.w2) === undefined;

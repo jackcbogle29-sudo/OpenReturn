@@ -12,10 +12,10 @@
  * full. Form 8958 gives each group of items its column B total and the column A
  * of the filer's own items (8958/shares.ts).
  *
- * - Lines 1a and 25a come straight from the Forms W-2, with no schedule
- *   between: each takes the documents, less the filer's own items, plus column
- *   B. $100,000 of the filer's community wages and $40,000 of the spouse's make
- *   line 1a $70,000.
+ * - Lines 1a and 25a replace the amount matched on the return with
+ *   column B. Line 1a carries the entire adjustment for lines 1a–1h.
+ *   $100,000 of the filer's community wages and $40,000 of the spouse's
+ *   make total wages $70,000.
  * - Every other line that takes Form 8958 items comes through a schedule
  *   (Schedule B, C, D, E, SE, Schedule 1 or 2) that lists the filer's documents.
  *   Where column B differs from the filer's own items, the line is a named gap:
@@ -126,9 +126,11 @@ function adjusted(
     return { value: unsupported(NO_OWNER(group === "wages" ? "line 1" : "line 11")) };
   }
   const amount = documents();
-  if (typeof amount === "number") return { value: amount - share.ownItems + share.taxpayerShare };
-  // No document of the filer's own: column B alone.
-  return { value: share.ownItems === 0 && amount === undefined ? share.taxpayerShare : amount };
+  if (!share.hasSplit || (amount !== undefined && typeof amount !== "number")) {
+    return { value: amount };
+  }
+  // A missing W-2 contributes zero. The adjustment includes pay on lines 1b–1h.
+  return { value: (amount ?? 0) + share.taxpayerShare - share.ownItems };
 }
 
 export function withCommunityProperty<TBindings extends object>(bindings: TBindings): TBindings {
