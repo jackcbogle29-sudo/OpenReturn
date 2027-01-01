@@ -132,11 +132,10 @@ function matchedPay(
   const stated = sum(...own.map((member) => member.amount));
   const difference = roundToPlaces(sum(file.w2, file.other?.total) - stated, 2);
   const allowance = own.length * 0.5;
-  // Other forms cannot affect an undivided W-2 that already covers the items.
-  if (file.gap && (hasSplit || difference < -allowance)) {
-    return { kind: "gap", reason: file.gap, hasSplit };
-  }
+  // When known pay covers the items, lines 1e and 1f can settle after the split.
+  // Only a shortfall needs the unresolved pay from another form.
   if (difference < -allowance) {
+    if (file.gap) return { kind: "gap", reason: file.gap, hasSplit };
     return { kind: "waits", hasSplit, missingItemKeys: own.map((member) => member.fact.key) };
   }
   const remaining = difference <= allowance ? 0 : roundDollars(difference);

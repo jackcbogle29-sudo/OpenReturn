@@ -1,17 +1,20 @@
 /* Whole returns with Form 8958 items. Only the filer's W-2 is a document. */
 import { describe, expect, it } from "vitest";
 import {
+  ADOPTION_KEYS,
   CA_DEPENDENT_OF_ANOTHER_KEYS,
   CA_FILING_STATUS_KEY,
   CA_RENTERS_CREDIT_KEY,
   CA_SEPARATE_RETURN_SPOUSE_KEYS,
   COMMUNITY_PROPERTY_KEYS,
+  DEPENDENT_CARE_KEYS,
   FEDERAL_RETURN_KEYS,
   OTHER_INCOME_KEYS,
   RDP_PARTNER_CALIFORNIA_KEY,
   RDP_PARTNER_RETURN_KEY,
   SPOUSE_KEYS,
   makeCommunityPropertyItemFactKey as item,
+  makeAdoptionChildFactKey,
   makeBusinessFactKey,
   makeEmployeeBusinessExpensesFactKey,
   makeInterestFactKey,
@@ -25,6 +28,7 @@ import {
 import type { TaxFactRow } from "../../../../src/facts/rows.js";
 import { communityWagesInLine1a } from "../../../../src/federal/1040/communityProperty.js";
 import { evaluateScenario, pendingInputs, readyToFile } from "../../../../src/index.js";
+import type { FilingStatus } from "../../../../src/values.js";
 import { decisionRow } from "../../../helpers/fixtureBuilders.js";
 import { careaneScenario as base } from "../../../scenarios/synthetic/careane/index.js";
 
@@ -40,6 +44,7 @@ const household = FEDERAL_RETURN_KEYS.householdEmployeeWages;
 const shop = makeBusinessFactKey("shop");
 const spousePay = item("spouse-pay");
 const interestKey = makeInterestFactKey("savings");
+const child = makeAdoptionChildFactKey("kit");
 const categories: Record<string, string> = {
   [w2]: "wages",
   [secondW2]: "wages",
@@ -50,6 +55,7 @@ const categories: Record<string, string> = {
   [benefits]: "retirement",
   [interestKey]: "investment_income",
   [shop]: "self_employment",
+  [child]: "dependents",
 };
 const pay = (owner: "taxpayer" | "spouse", amount: number): CommunityPropertyItemFactValue => ({
   description: owner + " pay",
@@ -79,7 +85,11 @@ const separateInterest = (amount: number) => ({
 
 type StateReturn = "540" | "540nr" | "540-2ez" | "none";
 
-function evaluate(state: StateReturn, answers: Record<string, unknown> = {}) {
+function evaluate(
+  state: StateReturn,
+  answers: Record<string, unknown> = {},
+  filingStatus?: FilingStatus,
+) {
   const tx = state === "none" || state === "540nr";
   const domicile = tx ? "TX" : "CA";
   const single = state === "540-2ez" || CA_FILING_STATUS_KEY in answers;
@@ -131,7 +141,8 @@ function evaluate(state: StateReturn, answers: Record<string, unknown> = {}) {
   }
   const choices = {
     "decisions.scope.has_reportable_sales": false,
-    "decisions.scope.filing_status": single ? "single" : "married_filing_separately",
+    "decisions.scope.filing_status":
+      filingStatus ?? (single ? "single" : "married_filing_separately"),
     "decisions.scope.ca_residency": tx ? "non_resident" : "full_year",
     "decisions.scope.must_file_ca_540": state === "540",
     "decisions.scope.must_file_540nr": state === "540nr",
@@ -508,6 +519,45 @@ describe("Form 8958 matches all the pay reported on Form 1040", () => {
     });
     expectPayGap(run, /negative|below zero/i);
   });
+
+  const clinic = { employerName: "Clinic", box1: 60000, box2: 6000 };
+  const care = (expenses: number) => ({
+    [w2]: { ...clinic, box10: 5000 },
+    [DEPENDENT_CARE_KEYS.expensesIncurred]: expenses,
+    [DEPENDENT_CARE_KEYS.planExclusionLimit]: 5000,
+    [DEPENDENT_CARE_KEYS.benefitsForfeited]: 0,
+    [DEPENDENT_CARE_KEYS.benefitsGracePeriodCarryover]: 0,
+  });
+  const adoption = (benefit: number) => ({
+    [w2]: { ...clinic, box12: [{ code: "T", amount: benefit }] },
+    [child]: { firstName: "Kit", lastName: "Test", birthYear: 2022, finalYear: 2025 },
+    [ADOPTION_KEYS.creditCarryforward]: 0,
+  });
+
+  it.each([
+    ["1e", 0, care(5000), 7778],
+    ["1e", 2000, care(3000), 8218],
+    ["1f", 0, adoption(5000), 7778],
+    ["1f", 2000, adoption(19280), 8218],
+  ] as const)(
+    "splits covered W-2 wages with line %s benefits of %i taxable dollars",
+    (line, taxable, facts, tax) => {
+      const run = evaluate(
+        "none",
+        { ...facts, [SPOUSE_KEYS.livedApartLastSixMonths]: true },
+        "head_of_household",
+      );
+      // Half the combined wages and withholding. 2025 HOH tax table at $66,375 or $68,375.
+      expect(run.line("1a")).toEqual(amount(90000));
+      const source = line === "1e" ? "form-2441.1.line.26" : "form-8839.1.line.31";
+      expect(run.field(source + "_taxable_benefits")).toEqual(amount(taxable));
+      if (taxable) expect(run.line(line)).toEqual(amount(taxable));
+      expect(run.line("1z")).toEqual(amount(90000 + taxable));
+      expect(run.line("24")).toEqual(amount(tax));
+      expect(run.line("25a")).toEqual(amount(9000));
+      expect(run.line("35a")).toEqual(amount(9000 - tax));
+    },
+  );
 
   it.each([
     ["1e", { box10: 3000 }],
