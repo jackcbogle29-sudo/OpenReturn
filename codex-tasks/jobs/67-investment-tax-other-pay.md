@@ -1,17 +1,24 @@
 # Job 67: the 3.8% investment tax is missed when pay with no W-2 lifts income over the limit
 
-**Branch:** `codex-job-67`, from the maintainer's current `main` (`00f9d9271` when this was written), with `codex-base-67` as its base on this fork. **Marker line:** `Queue job: 67`. **Risk:** high, a silent wrong number. **Issue:** none. **Owns:** `engine/src/federal/8960/mustFile.ts`, one new file beside it if you want one, and tests. It waits for nothing. It needs no app: leave the open window of job 64, its checkout and its dev server alone.
+**Branch:** `codex-job-67`, from the maintainer's current `main` (`00f9d9271` when this was written), with `codex-base-67` as its base on this fork. **Marker line:** `Queue job: 67`. **Risk:** high, a silent wrong number. **Issue:** none. **Owns:** `engine/src/federal/8960/mustFile.ts`, one new file beside it if you want one, `engine/src/federal/8995-a/resolveInfo.ts` for the answer below, and tests. It waits for nothing. It needs no app: leave the open window of job 64, its checkout and its dev server alone.
 
-## Answer, January 1: the missing deduction decision (#61, at `c9048b321`)
+## Answer, January 1, corrected: the missing deduction decision (#61, at `570bf4c4e`)
 
-**Neither option. Change nothing in `8995-a/resolveInfo.ts` or in `qbi/incomeBound.ts`.** `main` does the same today with a Form W-2 alone, on purpose: `qbi/whichForm.test.ts` holds it ("the reviewer's case with no deduction decision"), and at or below the limit Form 8995-A gives the Form 8995 result. Household pay now behaves like a W-2, and that is what this job is for. Both returns are single, with a business of $15,000, run at whole-return level:
+**Take your first option: ask for the decision when it alone picks the form. You may change `engine/src/federal/8995-a/resolveInfo.ts` for it.** The earlier answer here said to change nothing. That was wrong: it leaves the required-inputs check red for the sample `egwene`, and the head of `requiredInputs.test.ts` says what to do then, which is an entry in the form's `missingInputs`.
 
-| Return | Deduction decision | `main` | #61 |
+- **The rule:** `decisions.itemize_vs_standard` is open, and the return would be on Form 8995 with "standard" and on Form 8995-A without it. Then Form 8995-A lists the decision as missing. In every other case nothing is asked.
+- **Leave `qbi/incomeBound.ts` and the two expectations in `qbi/whichForm.test.ts` as they are.** Don't put the decision in `optionalInputs/` either: that would take it out of the check for every sample.
+- **A W-2 alone asks too now.** `main` has the same hole there: single, W-2 $185,000, a business of $15,000, no decision, and the form changes in silence. Name it in the pull request in one line, as part of the same fix.
+- **A test that fails first:** the return without the decision asks for it. With "standard" it files Form 8995 and with "itemized" Form 8995-A, and neither asks.
+
+**Ran,** on a sketch of about ten lines on top of `570bf4c4e`. The decision was taken out of each of the 362 samples:
+
+| | `main` | #61 | #61 with the sketch |
 | --- | --- | --- | --- |
-| W-2 $185,000 | standard, then none | 8995, then 8995-A. Line 13a $2,960 and tax $36,710 in both | the same |
-| W-2 $155,000, household pay $30,000 | standard, then none | 8995 in both. $2,788 and $38,263 | 8995, then 8995-A. $2,788 and $38,263 in both |
+| Samples that change in silence | 0 | **1, `egwene`** | 0 |
+| Samples that ask for the decision while it is there | 0 | 0 | 0 |
 
-No amount moves, so there is nothing to ask the person. Name it in one line under `## Fork only`, take the "Decision needed" paragraph out, and finish. If a sample in `npm run test:inputs` fails on it, say which one and stop there: that would be new.
+The line 13a amount ($2,368) and the tax ($40,984) of `egwene` don't move, and 294 unit tests of 8960, 8995 and 8995-A pass. `npm run test:inputs` itself was not run here: run it in full.
 
 ## Goal
 
