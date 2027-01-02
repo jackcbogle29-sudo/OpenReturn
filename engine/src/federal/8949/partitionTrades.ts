@@ -153,8 +153,7 @@ function addTrade(
   // A sale in a foreign currency not converted has no amounts (incomeInDollars.ts).
   const rateGap = exchangeRateGap(printed);
   const waitsForRate = waitsForExchangeRate(printed);
-  // A second adjustment needs CPA reconciliation. Keep the summary and draft
-  // pending as well as explaining the conflict in columns (f) and (g).
+  /* An unresolved adjustment also keeps the summary and draft pending. */
   const conflict = trade.adjustmentGap !== undefined && printed.adjustmentGap === undefined;
   const basisMissing = (basis === undefined || conflict) && !waitsForRate && rateGap === undefined;
   if (basisMissing) out.missingBasisKeys.push(basisKey);

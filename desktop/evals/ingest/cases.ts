@@ -75,6 +75,7 @@ const MANIFEST: [string, string, string, KeyMatch[]][] = [
   ["jordan", "07-example-trust-1099-r-code-g.pdf", "1099-R", [/distributions\.code-g$/]],
   ["jordan", "08-example-trust-1099-r-code-h.pdf", "1099-R", [/distributions\.code-h$/]],
   ["jordan", "09-example-hsa-1099-sa.pdf", "1099-SA", [/hsa_distributions\./]],
+  ["merise", "02-1099-b-windfinder.pdf", "1099-B", [/^account\.windfinder\.trades\.[^.]+$/]],
   ["carter", "01-liberty-trust-1099-r-code-q.pdf", "1099-R", [/^payer\.liberty-trust-company\./]],
   [
     "carter",

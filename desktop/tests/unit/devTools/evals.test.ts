@@ -51,9 +51,22 @@ describe("the documents", () => {
   }, 120_000);
 
   it("are all there, each with the values it holds", async () => {
-    expect(cases).toHaveLength(66);
+    expect(cases).toHaveLength(67);
     expect(cases.filter((one) => !existsSync(fileOf(one.path)))).toEqual([]);
     expect(await loadIngestCases("short")).toHaveLength(28);
+  });
+
+  it("scores Merise's two printed zeros without her later basis answers", () => {
+    const { expected } = cases.find((one) => one.doc === "merise/02-1099-b-windfinder.pdf")!;
+    expect(expected).toMatchObject([
+      { category: "investment_income", value: { costBasis: 0 } },
+      { category: "investment_income", value: { costBasis: 0 } },
+    ]);
+    const blank = expected.map((fact) => ({
+      ...fact,
+      value: { ...(fact.value as object), costBasis: undefined },
+    }));
+    expect(scoreDoc(expected, blank).score).toBeLessThan(1);
   });
 
   it("score 1 when every value is right, and less for a wrong one", () => {
