@@ -127,8 +127,8 @@ function selfEmploymentDeduction(
   info: QbiInfo,
   business: QbiBusiness,
 ): number | undefined {
-  // MANUAL EDIT: a rental has no SE tax.
-  if (business.kind === "rental") return 0;
+  // A K-1 outside Schedule SE need not wait for another business's filing decision.
+  if (business.kind === "rental" || business.selfEmploymentShare === 0) return 0;
   if (info.qbiScheduleSEFiled === false) return 0;
   if (info.qbiScheduleSEFiled !== true) return undefined;
   const filers = filersOf(info);
@@ -136,7 +136,7 @@ function selfEmploymentDeduction(
     filers.length === 0
       ? business.owner === "taxpayer"
       : filers.some((person) => person.owner === business.owner);
-  if (!ownerFiles || business.selfEmploymentShare === 0) return 0;
+  if (!ownerFiles) return 0;
   if (business.selfEmploymentShare === undefined) return undefined;
   const line13 = lineOfPerson(form, info, business.owner, "0.line.13");
   return typeof line13 === "number" ? line13 * business.selfEmploymentShare : undefined;
@@ -235,8 +235,8 @@ export function rentalQbi(
  * One trade or business's QBI, unrounded: a Schedule C business's (businessQbi),
  * a QBI rental's (rentalQbi, plus Form 4797's ordinary gain or loss on its
  * property), a farm rental's (its Form 4835 line 32 or 34c), or a K-1's statement
- * amount less the deductions the owner takes on Schedule 1 (lines 16 and 17):
- * the statement gives the QBI, and an S corporation's income bears no SE tax
+ * amount less the deductions the owner takes on Schedule 1 (lines 15–17).
+ * An S corporation's income bears no SE tax
  * (irs-1120sk1-inst-2025::sec::general-instructions::b01). Undefined while it waits.
  * Before Form 461: qbiOf (excessBusinessLoss.ts) takes off a loss it holds back.
  */
@@ -248,11 +248,27 @@ export function qbiBeforeExcessBusinessLoss(
   if (business.qbiGap) return undefined;
   if (business.kind === "business") return businessQbi(form, info, business);
   if (business.kind === "passThrough") {
+    /*
+     * DECISION (2027-01-01, by the author, qbi-3): no text settles how much
+     * tax to subtract for guaranteed payments for services. The payment is
+     * "not taken into account" for QBI (cfr-26-2025::sec::s1.199a-3::b-2-ii
+     * and ::b-2-ii-I). Deductions count only "to the extent that the
+     * requirements of section 199A and this section are otherwise satisfied"
+     * (::b-1-vi). But the same paragraph attributes the tax deduction to a
+     * business when its gross income "is taken into account in calculating
+     * the allowable deduction". Our reading subtracts the partnership's full
+     * share of line 13 because that business generated the tax.
+     */
+    const deduction = selfEmploymentDeduction(form, info, business);
+    if (deduction === undefined) return undefined;
     // DECISION qbi-2 (healthInsurance.ts): a shareholder's deduction comes off the statement's QBI.
     const healthInsurance = healthDeductionOfBusiness(business.factKey, form, info);
     return business.statementQbi === undefined || healthInsurance === undefined
       ? undefined
-      : business.statementQbi - (business.retirementPlanDeduction ?? 0) - healthInsurance;
+      : business.statementQbi -
+          deduction -
+          (business.retirementPlanDeduction ?? 0) -
+          healthInsurance;
   }
   if (business.form4797Waits) return undefined;
   if (isFarmRental(business)) return business.farmRentalQbi;

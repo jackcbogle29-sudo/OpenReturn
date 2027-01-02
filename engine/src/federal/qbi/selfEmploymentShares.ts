@@ -1,6 +1,6 @@
 /*
- * Each Schedule C business's and farm's part of its owner's Schedule SE line
- * 13, from the Schedule SE resolver (schedule-se/activityShares.ts). QBI takes
+ * Each Schedule C business, farm or partnership's part of its owner's Schedule
+ * SE line 13, from the Schedule SE resolver (schedule-se/activityShares.ts). QBI takes
  * off "the deductible part of self-employment tax"
  * (irs-8995-inst-2025::sec::determining-your-qualified-business::b01), each
  * business its part "on a proportionate basis to the gross income received
@@ -22,9 +22,13 @@ export function withSelfEmploymentShares(
     people.flatMap((person) => person.activityShares.map((share) => [share.key, share] as const)),
   );
   return businesses.map((business) => {
-    if (business.kind !== "business") return business;
+    if (business.kind === "rental") return business;
     const share = shares.get(business.factKey);
-    if (share === undefined) return { ...business, selfEmploymentShare: 0 };
+    // A partner who owes no SE tax need not split it, even if two K-1s omit gross income.
+    const noPartnerTax =
+      business.kind === "passThrough" &&
+      people.find((person) => person.owner === business.owner)?.files === false;
+    if (!share || noPartnerTax) return { ...business, selfEmploymentShare: 0 };
     return {
       ...business,
       selfEmploymentShare: share.share,
