@@ -5,6 +5,8 @@
 1. **Round 2 on #63** (job 68). Round 1 is closed. A K-1 that prints 0 for both farm and nonfarm gross income now blanks a return that `main` finishes.
 2. **Round 1 on #65** (job 70). The tax is right. Left are the record of net against gross income, one stop that gives a false reason, and tests for two inputs.
 
+**Then job 71,** issue #1177: shares from an employer are taxed twice when the broker prints a basis of $0. It waits for nothing and shares no file with the two rounds, except that each regenerates `docs/rule-decisions.md`.
+
 **The three bugs that the maintainer opened** are all handed in, one small pull request for each:
 
 1. **Job 68,** issue #1252: a partner's share of self-employment tax. Handed in as #63, with the first note above.
@@ -98,6 +100,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
+| 71 Issue #1177: shares from an employer are taxed twice when the broker prints a basis of $0 | [jobs/71-employer-shares.md](jobs/71-employer-shares.md) | nothing | `Queue job: 71` |
 | 68 Issue #1252: a partner's business income keeps the half of self-employment tax that has to come off | [jobs/68-partner-self-employment-tax.md](jobs/68-partner-self-employment-tax.md) | nothing | `Queue job: 68` |
 | Closed: 69 Issue #1253: a specified service K-1's old loss is dropped above the range | [jobs/69-service-business-carried-loss.md](jobs/69-service-business-carried-loss.md) | nothing | Closed. Pull request #64 is reviewed and fit |
 | 70 Issue #1254: the limit on state and local taxes leaves out excluded Puerto Rico income | [jobs/70-state-tax-limit-puerto-rico.md](jobs/70-state-tax-limit-puerto-rico.md) | nothing | `Queue job: 70` |
@@ -163,7 +166,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 to 63a, 64, 66, 67 and 69 are closed. 68 and 70 are handed in, each with a review note. 63b to 63d and 65 are on hold.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 to 63a, 64, 66, 67 and 69 are closed. 68 and 70 are handed in, each with a review note. 71 is open. 63b to 63d and 65 are on hold.
 
 ## When something is open or done
 
