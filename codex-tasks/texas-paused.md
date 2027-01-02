@@ -1,6 +1,6 @@
 # Texas and the split by state: paused on January 1, 2027
 
-The maintainer paused this work, issue #1227 included, until the cleanup of the repository is done. **Nothing here is to be worked on, rebased, merged or closed.** All branches and drafts stay. It starts again only when `QUEUE.md` says so.
+The maintainer paused this work, issue #1227 included. On January 1, in #1234, came the newer word: hold Texas implementation pull requests for another couple of days, until a Texas corpus is in place. The two findings documents, #1234 and #1236, are merged, and that doesn't lift the hold. **Nothing here is to be worked on, rebased, merged or closed.** All branches and drafts stay. It starts again only when `QUEUE.md` says so.
 
 | Piece | Pull request | Head | Where it stands |
 | --- | --- | --- | --- |
@@ -18,9 +18,11 @@ The maintainer paused this work, issue #1227 included, until the cleanup of the 
 | 64 Live Texas test | #59 | `97934b4c6` | Done and reviewed |
 | 65 Live California test, and four Texas rows | none | | Designed, not started. Needs a person to type a key |
 
+**Shared income waits for one thing more:** 63a (#57) and 63b (#62) also wait until #1273, the investment tax fix (#61 here), is merged.
+
 **When it starts again, in this order:**
 
-1. Read what the maintainer's cleanup changed, and check each design against the new `main`. Names and places will have moved.
+1. Read what the maintainer's cleanup and the Texas corpus changed, and check each design against the new `main`. Names and places will have moved.
 2. Review round 2 of #56 at `45fa852be`.
 3. #58 takes it in: [reviews/pr-58-take-in-56.md](reviews/pr-58-take-in-56.md).
 4. [Job 65](jobs/65-california-real-conversation.md), the live test, with the heads of then.

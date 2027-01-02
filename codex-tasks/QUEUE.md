@@ -1,16 +1,18 @@
 # Queue for Codex
 
+**First: round 1 on #63** (job 68). The tax change is right. Left are the record of one choice, its dollars, and a printed 0 that counts as missing.
+
 **Open now: three bugs that the maintainer opened.** One small pull request for each, from his `main` at `0884612d2`. They can run side by side, and this is the order in which they go to him:
 
-1. **Job 68,** issue #1252: a partner's share of self-employment tax.
+1. **Job 68,** issue #1252: a partner's share of self-employment tax. Handed in as #63, with the note above.
 2. **Job 69,** issue #1253: an old loss of a specified service business.
 3. **Job 70,** issue #1254: the limit on state and local taxes with excluded Puerto Rico income.
 
 Each file has the returns with the right amounts and what was run. The issue text leaves something out in all three, and the file says what.
 
-**Texas is paused,** with the split by state and shared income, until the cleanup of the repository is done. 63b is saved. Rows marked "On hold" are not to be taken. Where each piece stands: [texas-paused.md](texas-paused.md).
+**Texas is paused,** with the split by state and shared income, until the maintainer opens it again: a Texas corpus has to be in place first. 63b is saved. Rows marked "On hold" are not to be taken. Where each piece stands: [texas-paused.md](texas-paused.md).
 
-**Job 67** (#61), the 3.8% investment tax, is reviewed and fit. Leave it as it is.
+**Job 67** (#61), the 3.8% investment tax, is reviewed and fit, and it is with the maintainer as #1273. Leave it as it is.
 
 Rows that say "On hold" or "Not open yet" are there so that you can see what follows. Don't start them, even when everything else is done.
 
@@ -39,6 +41,7 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
+| [reviews/pr-63-round-1.md](reviews/pr-63-round-1.md) | #63, a partner's self-employment tax (job 68) | the files of job 68, and the gross income of a K-1 in `engine/src/federal/schedule-se/` for point 3 | `Review answered: pr-63 round 1` |
 | Closed: [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | | Closed. Round 2 followed the live test |
 | Closed: [reviews/pr-57-before-sending.md](reviews/pr-57-before-sending.md) | #57, three lines that ignore a split (job 63a) | | Closed. Reviewed at `9fea707bd` and fit |
