@@ -1,12 +1,15 @@
 # Queue for Codex
 
-**First: round 1 on #63** (job 68). The tax change is right. Left are the record of one choice, its dollars, and a printed 0 that counts as missing.
+**First: two short rounds.** They touch different files and can run side by side.
 
-**Open now: three bugs that the maintainer opened.** One small pull request for each, from his `main` at `0884612d2`. They can run side by side, and this is the order in which they go to him:
+1. **Round 2 on #63** (job 68). Round 1 is closed. A K-1 that prints 0 for both farm and nonfarm gross income now blanks a return that `main` finishes.
+2. **Round 1 on #65** (job 70). The tax is right. Left are the record of net against gross income, one stop that gives a false reason, and tests for two inputs.
 
-1. **Job 68,** issue #1252: a partner's share of self-employment tax. Handed in as #63, with the note above.
-2. **Job 69,** issue #1253: an old loss of a specified service business.
-3. **Job 70,** issue #1254: the limit on state and local taxes with excluded Puerto Rico income.
+**The three bugs that the maintainer opened** are all handed in, one small pull request for each:
+
+1. **Job 68,** issue #1252: a partner's share of self-employment tax. Handed in as #63, with the first note above.
+2. **Job 69,** issue #1253: an old loss of a specified service business. #64 is reviewed and fit, and it is with the maintainer as #1274. Leave it as it is.
+3. **Job 70,** issue #1254: the limit on state and local taxes with excluded Puerto Rico income. Handed in as #65, with the second note above.
 
 Each file has the returns with the right amounts and what was run. The issue text leaves something out in all three, and the file says what.
 
@@ -41,7 +44,9 @@ This branch, `codex-queue`, holds work for Codex on `jackcbogle29-sudo/openretur
 
 | Note | Pull request | Owns | Marker line that closes it |
 | --- | --- | --- | --- |
-| [reviews/pr-63-round-1.md](reviews/pr-63-round-1.md) | #63, a partner's self-employment tax (job 68) | the files of job 68, and the gross income of a K-1 in `engine/src/federal/schedule-se/` for point 3 | `Review answered: pr-63 round 1` |
+| [reviews/pr-63-round-2.md](reviews/pr-63-round-2.md) | #63, a partner's self-employment tax (job 68) | the files of job 68, and the gross income of a K-1 in `engine/src/federal/schedule-se/` | `Review answered: pr-63 round 2` |
+| [reviews/pr-65-round-1.md](reviews/pr-65-round-1.md) | #65, excluded Puerto Rico income in the state tax limit (job 70) | the files of job 70, a new `engine/src/federal/schedule-a/DECISIONS.md`, and the reason the deductions conversation gives | `Review answered: pr-65 round 1` |
+| Closed: [reviews/pr-63-round-1.md](reviews/pr-63-round-1.md) | #63, a partner's self-employment tax (job 68) | | Closed. Round 2 followed |
 | Closed: [reviews/pr-54-round-1.md](reviews/pr-54-round-1.md) | #54, a nonresident is asked about California income (job 60) | | Closed. Reviewed again and fit |
 | Closed: [reviews/pr-56-round-1.md](reviews/pr-56-round-1.md) | #56, Cade guides a full-year Texan (job 61) | | Closed. Round 2 followed the live test |
 | Closed: [reviews/pr-57-before-sending.md](reviews/pr-57-before-sending.md) | #57, three lines that ignore a split (job 63a) | | Closed. Reviewed at `9fea707bd` and fit |
@@ -94,7 +99,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Job | File | Waits for | Marker line that closes it |
 | --- | --- | --- | --- |
 | 68 Issue #1252: a partner's business income keeps the half of self-employment tax that has to come off | [jobs/68-partner-self-employment-tax.md](jobs/68-partner-self-employment-tax.md) | nothing | `Queue job: 68` |
-| 69 Issue #1253: a specified service K-1's old loss is dropped above the range | [jobs/69-service-business-carried-loss.md](jobs/69-service-business-carried-loss.md) | nothing | `Queue job: 69` |
+| Closed: 69 Issue #1253: a specified service K-1's old loss is dropped above the range | [jobs/69-service-business-carried-loss.md](jobs/69-service-business-carried-loss.md) | nothing | Closed. Pull request #64 is reviewed and fit |
 | 70 Issue #1254: the limit on state and local taxes leaves out excluded Puerto Rico income | [jobs/70-state-tax-limit-puerto-rico.md](jobs/70-state-tax-limit-puerto-rico.md) | nothing | `Queue job: 70` |
 | Closed: 60 Texas, the engine: a nonresident is asked one thing about California, and a no ends it | [jobs/60-texas-engine.md](jobs/60-texas-engine.md) | nothing | Closed. Pull request #54 is reviewed and fit |
 | Closed: 61 Texas, Cade: where the person lived comes first, and a full-year Texan is finished (part 61a only) | [jobs/61-texas-cade.md](jobs/61-texas-cade.md) | 60 | Closed. Pull request #56 is handed in, and its round 2 is on hold |
@@ -158,7 +163,7 @@ A row that says "On hold" or "Not open yet" is not to be taken, and holds none o
 | Closed: 14 Spare: three small finds | [jobs/14-small-finds.md](jobs/14-small-finds.md) | nothing | Closed. Pull request #21 is reviewed and fit |
 | Closed: 13 Spare: Form 1099-C, canceled debt | [jobs/13-form-1099-c.md](jobs/13-form-1099-c.md) | nothing | Closed. Pull request #22 is reviewed and fit |
 
-Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 to 63a, 64, 66 and 67 are closed. 68 to 70 are open. 63b to 63d and 65 are on hold.
+Jobs 03 to 16, K1 and READER are closed. A job that waits for another is open once that one's pull request is no longer a draft. Jobs 17 to 49, 60 to 63a, 64, 66, 67 and 69 are closed. 68 and 70 are handed in, each with a review note. 63b to 63d and 65 are on hold.
 
 ## When something is open or done
 
