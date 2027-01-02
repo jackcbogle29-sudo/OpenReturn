@@ -163,6 +163,50 @@ export function rowAdjustment(
 }
 
 /*
+ * DECISION (2027-01-02, by the author, 8949-4): "Enter -0- in box 1e only
+ * if the securities sold actually had a basis of zero", but "You cannot
+ * increase initial basis for income recognized upon ... the vesting" of
+ * post-2013 awards (irs-1099b-inst-2025::sec::box-1e-cost-or-other-basis::b01,
+ * b09). Ask for the basis of stock with a printed zero: it can omit income
+ * already in wages (§ 83(a), 26 CFR § 1.83-4(b)). A printed code B already
+ * accounts for a basis correction. Never change the recorded statement.
+ */
+export function stockBasis(
+  trade: TradeFactValue,
+  box: Form8949Box,
+  answer: number | undefined,
+): TradeFactValue {
+  if (
+    trade.costBasis !== 0 ||
+    trade.noShareCount ||
+    trade.basisColumnBlank ||
+    trade.contingentPaymentDebt
+  )
+    return trade;
+  if (
+    box !== "partI.boxA" &&
+    box !== "partI.boxB" &&
+    box !== "partII.boxD" &&
+    box !== "partII.boxE"
+  )
+    return trade;
+  const code = columnFCode(trade.adjustmentCode ?? "");
+  if ("gap" in code || code.code.includes("B") || answer === 0) return trade;
+  if (answer === undefined) return { ...trade, costBasis: undefined };
+  if (code.code || trade.adjustmentAmount) {
+    return {
+      ...trade,
+      adjustmentGap:
+        "A basis correction and another adjustment apply to this sale. A CPA must combine the codes in column (f) and find the net adjustment in column (g).",
+    };
+  }
+  // Part II b31, b42–43: correct a reported zero in (g), an unreported one in (e).
+  return BASIS_NOT_REPORTED_BOXES.has(box)
+    ? { ...trade, costBasis: answer, adjustmentCode: "B", adjustmentAmount: 0 }
+    : { ...trade, adjustmentCode: "B", adjustmentAmount: -answer };
+}
+
+/*
  * Line 2: "Add the amounts in columns (d), (e), (g), and (h) (subtract
  * negative amounts)" (the form). The amounts keep their cents and the total
  * rounds once (sec::rounding-off-to-whole-dollars::b01, and the Form 1040 rule

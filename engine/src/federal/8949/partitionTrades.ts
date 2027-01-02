@@ -9,7 +9,7 @@ import {
 import { exchangeRateGap, waitsForExchangeRate } from "../../incomeInDollars.js";
 import { isDigitalAssetBox } from "./boxes.js";
 import type { BoxedTrade } from "./copyPlan.js";
-import { netProceedsOfUnreportedSale, rowAdjustment } from "./lines.js";
+import { netProceedsOfUnreportedSale, rowAdjustment, stockBasis } from "./lines.js";
 import { termOfDates } from "./term.js";
 
 /*
@@ -27,7 +27,7 @@ export interface PartitionedTrades {
   missingQuantityKeys: string[];
   /* The box decision of each trade whose term neither a decision nor the dates settle. */
   missingTermKeys: string[];
-  /* The reported-basis key of each trade with no basis in box 1e and none stated. */
+  /* The reported-basis key of each trade whose basis still needs confirmation. */
   missingBasisKeys: string[];
 }
 
@@ -120,9 +120,10 @@ export function partitionTrades(
 }
 
 /*
- * One sale. Column (e) needs its basis: box 1e, else the basis the taxpayer
- * states. "For noncovered securities, enter the correct basis of the property
- * in column (e) if: No basis is shown on Form 1099-B or Form 1099-DA"
+ * A blank box 1e takes the basis the taxpayer states. A printed zero
+ * for stock can need a correction instead (8949-4). "For noncovered
+ * securities, enter the correct basis of the property in column (e) if:
+ * No basis is shown on Form 1099-B or Form 1099-DA"
  * (irs-8949-inst-2025::sec::part-ii::b27). With neither, the engine asks for
  * it and the sale waits; it never takes the basis as $0.
  */
@@ -141,15 +142,22 @@ function addTrade(
     out.missingQuantityKeys.push(`${key}.quantity`);
   }
   if (!termKnown) out.missingTermKeys.push(boxKey);
-  const trade = netProceedsOfUnreportedSale(statedTrade, box);
+  const basisKey = `${key}.reported_basis`;
+  const amount = stated.get(basisKey);
+  const answer =
+    amount !== undefined && Number.isFinite(amount) && amount >= 0 ? amount : undefined;
+  const trade = stockBasis(netProceedsOfUnreportedSale(statedTrade, box), box, answer);
   (longTerm ? out.long : out.short).push(trade);
   const blankColumn = trade.basisColumnBlank === true ? 0 : undefined;
-  const basis = trade.costBasis ?? stated.get(`${key}.reported_basis`) ?? blankColumn;
+  const basis = trade.costBasis ?? answer ?? blankColumn;
   // A sale in a foreign currency not converted has no amounts (incomeInDollars.ts).
   const rateGap = exchangeRateGap(printed);
   const waitsForRate = waitsForExchangeRate(printed);
-  const basisMissing = basis === undefined && !waitsForRate && rateGap === undefined;
-  if (basisMissing) out.missingBasisKeys.push(`${key}.reported_basis`);
+  // A second adjustment needs CPA reconciliation. Keep the summary and draft
+  // pending as well as explaining the conflict in columns (f) and (g).
+  const conflict = trade.adjustmentGap !== undefined && printed.adjustmentGap === undefined;
+  const basisMissing = (basis === undefined || conflict) && !waitsForRate && rateGap === undefined;
+  if (basisMissing) out.missingBasisKeys.push(basisKey);
   const adjustment =
     trade.adjustmentGap === undefined
       ? rowAdjustment(trade.adjustmentCode, trade.adjustmentAmount, box, {

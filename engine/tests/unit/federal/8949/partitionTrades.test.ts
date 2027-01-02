@@ -148,11 +148,28 @@ describe("partitionTrades: a sale with no basis (Form 8949 column (e))", () => {
     expect(boxed[0]?.waitsForAnswer).toBeUndefined();
   });
 
-  it("does not ask when the broker reported the basis, $0 included", () => {
-    for (const costBasis of [38991, 0]) {
-      const { missingBasisKeys } = partitionTrades([sale({ costBasis })], new Map());
-      expect(missingBasisKeys).toEqual([]);
-    }
+  it("asks only for a printed zero: box 1e can exclude wages at vesting (8949-4)", () => {
+    expect(partitionTrades([sale()], new Map()).missingBasisKeys).toEqual([]);
+    expect(partitionTrades([sale({ costBasis: 0 })], new Map()).missingBasisKeys).toEqual([
+      basisKey,
+    ]);
+  });
+
+  it.each([
+    ["bond", "partI.boxA", { noShareCount: true }],
+    ["option", "partII.boxD", { noShareCount: true }],
+    ["digital asset", "partI.boxG", {}],
+    ["unreported stock", "partII.boxF", {}],
+    ["basis already adjusted", "partI.boxA", { adjustmentCode: "B", adjustmentAmount: -100 }],
+    ["combined codes", "partI.boxA", { adjustmentCode: "w, b", adjustmentAmount: -80 }],
+  ] as const)("keeps a printed zero without asking for a %s", (description, box, detail) => {
+    const { boxed, missingBasisKeys } = partitionTrades(
+      [sale({ description, costBasis: 0, quantity: 5, ...detail })],
+      boxDecision(box),
+    );
+    expect(missingBasisKeys).toEqual([]);
+    expect(boxed[0]?.basis).toBe(0);
+    expect(boxed[0]?.waitsForAnswer).toBeUndefined();
   });
 });
 
