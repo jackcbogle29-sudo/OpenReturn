@@ -212,9 +212,12 @@ export function register(): void {
         return sum(line5a, line5b, line5c);
       },
       /*
-       * MANUAL EDIT: worksheet line 3a adds excluded Puerto Rico income to AGI
-       * (§ 164(b)(7)(B)(iv), irs-1040sa-inst-2025::sec::interest-you-paid::b02).
-       * Use the net income on Schedule 8812 line 2a (QUESTIONS.md). A loss adds nothing.
+       * DECISION (2027-01-02, by the author, schedule-a-1): § 164(b)(7)(B)(iv)
+       * adds “any amount excluded from gross income” (usc-26-2025::sec::s164::b-7-B-iv).
+       * § 1.933-1(c) denies costs separately, suggesting gross. Worksheet line 3a asks
+       * for “any income from Puerto Rico that you excluded” (irs-1040sa-inst-2025::sec::interest-you-paid::b02).
+       * Line 3b takes Form 2555 line 45 after costs. No text settles 3a, so we use net
+       * profit as on Schedule 8812 to restore what would have entered AGI. A loss adds nothing.
        */
       "0.line.5e_salt_cap": (form, info) => {
         const line5d = form["0.line.5d_total_state_local_taxes"];

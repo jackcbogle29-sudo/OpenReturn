@@ -28,6 +28,7 @@ function scheduleA(
     paid = 45000,
     separate = false,
     standard = false,
+    electSalesTax = false,
     alsoFiles,
     extra = [],
   }: {
@@ -35,6 +36,7 @@ function scheduleA(
     paid?: number;
     separate?: boolean;
     standard?: boolean;
+    electSalesTax?: boolean;
     alsoFiles?: "2555" | "4563";
     extra?: TaxFactRow[];
   } = {},
@@ -55,6 +57,7 @@ function scheduleA(
     decision("decisions.scope.filing_status", separate ? "married_filing_separately" : "single"),
     decision("decisions.itemize_vs_standard", standard ? "standard" : "itemized"),
   ];
+  if (electSalesTax) decisions.push(decision("decisions.itemized.elect_general_sales_tax", true));
   if (alsoFiles) decisions.push(decision(`decisions.scope.must_file_${alsoFiles}`, true));
   return evaluate(facts, decisions);
 }
@@ -128,6 +131,30 @@ describe("Schedule A line 5e with Puerto Rico excluded income", () => {
       .soft([run.line(CAP), run.line(TAXES), run.line(TOTAL)])
       .toEqual([undefined, undefined, undefined]);
     expect(run.result.deductions.comparison?.federal).toBeUndefined();
+  });
+
+  it.each([
+    // Sales tax replaces income tax. Property tax adds to it.
+    ["general_sales_tax", 9000, 12000, 12000],
+    ["real_estate", 5000, 6000, 11000],
+    ["personal_property", 5000, 6000, 11000],
+  ] as const)("asks when %s takes line 5d over the floor", (kind, paid, amount, total) => {
+    const run = scheduleA(
+      {},
+      {
+        paid,
+        electSalesTax: kind === "general_sales_tax",
+        extra: [row("state_local_tax", `state_local_tax.${kind}`, amount)],
+      },
+    );
+    expect(run.line("5d_total_state_local_taxes")).toBe(total);
+    expect(run.missing).toContain(PUERTO_RICO_RESIDENCE_KEY);
+    expect(run.pending.pendingFacts).toContain(PUERTO_RICO_RESIDENCE_KEY);
+    expect([run.line(CAP), run.line(TAXES), run.line(TOTAL)]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it("does not prompt when the standard deduction is chosen and Schedule A does not file", () => {
