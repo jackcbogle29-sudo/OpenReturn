@@ -249,12 +249,15 @@ export function qbiBeforeExcessBusinessLoss(
   if (business.kind === "business") return businessQbi(form, info, business);
   if (business.kind === "passThrough") {
     /*
-     * DECISION (2027-01-01, by the author, qbi-3): subtract the partnership's
-     * full share even when box 14 code A includes guaranteed payments for
-     * services. QBI excludes the payment ("any guaranteed payment" for services,
-     * usc-26-2025::sec::s199a::c-4), but the deduction is "attributable to a
-     * trade or business" (usc-26-2025::sec::s164::f) and follows "gross income
-     * received from the trade or business" (cfr-26-2025::sec::s1.199a-3::b-1-vi).
+     * DECISION (2027-01-01, by the author, qbi-3): no text settles how much
+     * tax to subtract for guaranteed payments for services. The payment is
+     * "not taken into account" for QBI (cfr-26-2025::sec::s1.199a-3::b-2-ii
+     * and ::b-2-ii-I). Deductions count only "to the extent that the
+     * requirements of section 199A and this section are otherwise satisfied"
+     * (::b-1-vi). But the same paragraph attributes the tax deduction to a
+     * business when its gross income "is taken into account in calculating
+     * the allowable deduction". Our reading subtracts the partnership's full
+     * share of line 13 because that business generated the tax.
      */
     const deduction = selfEmploymentDeduction(form, info, business);
     if (deduction === undefined) return undefined;

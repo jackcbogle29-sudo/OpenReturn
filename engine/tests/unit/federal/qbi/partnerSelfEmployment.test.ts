@@ -50,6 +50,7 @@ const shop = (extra: Partial<BusinessFactValue> = {}) =>
 
 interface Partner {
   gross?: number;
+  grossCode?: "B" | "C";
   limited?: boolean;
   guaranteed?: number;
   spouse?: boolean;
@@ -62,7 +63,7 @@ function partner(name: string, qbi: number, options: Partner = {}) {
   if (guaranteed !== undefined) boxes.push({ box: "4a", amount: guaranteed });
   const earnings = limited ? guaranteed : qbi;
   if (earnings !== undefined) boxes.push({ box: "14", code: "A", amount: earnings });
-  if (gross !== undefined) boxes.push({ box: "14", code: "C", amount: gross });
+  if (gross !== undefined) boxes.push({ box: "14", code: options.grossCode ?? "C", amount: gross });
   return [
     row("k1", makePartnershipK1FactKey(name), {
       form: "1065",
@@ -118,6 +119,38 @@ describe("the partner's share of deductible self-employment tax", () => {
     expect(run.value("form-1040", "line.13a")).toBe(18_587);
   });
 
+  it.each(["B", "C"] as const)(
+    "assigns none of line 13 to a K-1 printing zero for code %s",
+    (grossCode) => {
+      const run = evaluate([
+        ...single,
+        ...partner("east", 50_000, { gross: 90_000 }),
+        ...partner("west", -4_000, { grossCode, gross: 0 }),
+      ]);
+      // $46,000 × 92.35% = $42,481. Half of ($5,268 + $1,232) is $3,250.
+      expect(run.value("schedule-se", "0.line.13")).toBe(3_250);
+      expect(run.line("1i_c")).toBe(46_750);
+      expect(run.line("1ii_c")).toBe(-4_000);
+      expect(run.value("form-1040", "line.13a")).toBe(8_550);
+      // Tax table at $78,450 plus $6,500 of self-employment tax.
+      expect(run.value("form-1040", "line.24")).toBe(18_679);
+    },
+  );
+
+  it("still names the gap if the loss K-1 omits both gross amounts", () => {
+    const run = evaluate([
+      ...single,
+      ...partner("east", 50_000, { gross: 90_000 }),
+      ...partner("west", -4_000),
+    ]);
+    expect(run.field("form-8995", "0.line.2")).toMatchObject({
+      unsupported: true,
+      reason: expect.stringContaining("box 14 code B or C"),
+    });
+    expect(run.value("form-1040", "line.13a")).toBeUndefined();
+    expect(run.value("form-1040", "line.24")).toBeUndefined();
+  });
+
   it("reports why line 13 cannot be split when two partnerships omit gross income", () => {
     const run = evaluate([...single, ...partner("east", 50_000), ...partner("west", 50_000)]);
     expect(run.field("form-8995", "0.line.2")).toMatchObject({
@@ -171,6 +204,17 @@ describe("guaranteed payments for services (qbi-3)", () => {
     ]);
     expect(run.line("1i_c")).toBe(11_435);
     expect(run.value("form-1040", "line.13a")).toBe(2_287);
+    // At $61,398 taxable the table gives $8,417. A $2,400 deduction would give $8,395.
+    expect(run.value("form-1040", "line.24")).toBe(9_547);
+  });
+
+  it("caps either reading at 20% of $3,685 without wages", () => {
+    const run = evaluate([
+      ...identity,
+      ...partner("east", 12_000, { limited: true, guaranteed: 8_000 }),
+    ]);
+    expect(run.value("form-1040", "line.13a")).toBe(737);
+    expect(run.value("form-1040", "line.24")).toBe(1_424);
   });
 
   const largePayment = partner("east", 5_000, { limited: true, guaranteed: 150_000 });
@@ -180,6 +224,9 @@ describe("guaranteed payments for services (qbi-3)", () => {
     expect(run.value("schedule-se", "0.line.13")).toBe(10_597);
     expect(run.line("1i_c")).toBe(-5_597);
     expect(run.line("16")).toBe(5_597);
+    expect(run.value("form-1040", "line.13a")).toBe(0);
+    // $128,653 × 24% less $7,153, plus $21,194. A $1,000 deduction would save $240.
+    expect(run.value("form-1040", "line.24")).toBe(44_918);
   });
 
   it("with $60,000 of wages the Social Security ceiling limits the loss to $4,207", () => {

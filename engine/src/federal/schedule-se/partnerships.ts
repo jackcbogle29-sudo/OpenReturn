@@ -26,18 +26,29 @@
  * only the deductible amount" (::b02): the loss times the part of the K-1's
  * business losses the loss limits allow this year (QUESTIONS.md).
  *
- * A K-1 that prints gross farming or fishing income (code B) and no gross
- * nonfarm income (code C) is a farm partnership (code B is the farm optional
- * method's gross income, ::b02); one that prints both does not say which part
- * of code A is farming, so its line is a gap. Codes B and C are the gross
+ * Gross farming or fishing income (code B) puts a partnership on line 1a,
+ * nonfarm income (code C) on line 2. When both apply, code A does not say
+ * which part is farming, so its line is a gap. Codes B and C are the gross
  * income of the optional methods (irs-1040sse-inst-2025::sec::instructions-for-part-ii::b03
  * to ::b05).
  */
 
-import { isPartnershipK1Form, k1FormOfKey } from "../../facts/index.js";
+import {
+  isPartnershipK1Form,
+  k1FormOfKey,
+  k1sReportedDifferently,
+  type K1ReportedDifferently,
+} from "../../facts/index.js";
 import { sum } from "../../money.js";
 import { filingStatusOf, type ResolverInputs } from "../../resolverInputs.js";
-import { entityTitle, type PassThroughEntity, type PassThroughItem } from "../passThrough/items.js";
+import { rowFor } from "../passThrough/boxTable.js";
+import {
+  BOX_TABLES,
+  entityTitle,
+  k1AsReported,
+  type PassThroughEntity,
+  type PassThroughItem,
+} from "../passThrough/items.js";
 import { isLossOrDeduction, isPortfolio } from "../passThrough/itemTypes.js";
 import { routedOnReturn } from "../passThrough/receipts.js";
 import type { RoutedEntity } from "../passThrough/routing.js";
@@ -87,18 +98,39 @@ const typed = (entity: PassThroughEntity, type: PassThroughItem["type"]) =>
 const hasEarnings = (entity: PassThroughEntity) =>
   isPartnershipK1Form(entity.form) && typed(entity, "self_employment_earnings").length > 0;
 
-/* The K-1's codes B and C decide the line; both printed is a gap. */
-function sideOf(entity: PassThroughEntity): "farm" | "nonfarm" | "mixed" {
-  const farm = typed(entity, "gross_farming_fishing_income").length > 0;
-  const nonfarm = typed(entity, "gross_nonfarm_income").length > 0;
-  if (farm && nonfarm) return "mixed";
-  return farm ? "farm" : "nonfarm";
-}
-
 /* A sum of item amounts; undefined with no item or an item with no amount. */
 function amountOf(items: PassThroughItem[]): number | undefined {
   if (items.length === 0 || items.some((item) => item.amount === undefined)) return undefined;
   return sum(...items.map((item) => item.amount));
+}
+
+/*
+ * The shared K-1 items omit zeros. A nonzero amount (or a statement still
+ * needing an amount) decides the side even if the other code prints zero.
+ * Only when neither remains do we need the zeros as reported, including
+ * Form 8082 corrections. Two zero codes cannot tell us how to split code A.
+ */
+function grossOf(
+  entity: PassThroughEntity,
+  notice: K1ReportedDifferently | undefined,
+): { side: "farm" | "nonfarm" | "mixed"; grossIncome: number | undefined } {
+  const farm = typed(entity, "gross_farming_fishing_income");
+  const nonfarm = typed(entity, "gross_nonfarm_income");
+  // A mixed K-1 stops on line 2. Keep code C so the optional method need not ask again.
+  if (nonfarm.length > 0) {
+    return { side: farm.length > 0 ? "mixed" : "nonfarm", grossIncome: amountOf(nonfarm) };
+  }
+  if (farm.length > 0) return { side: "farm", grossIncome: amountOf(farm) };
+
+  const { k1 } = k1AsReported(entity.k1, notice);
+  const zeros = k1.boxes
+    .filter((box) => box.amount === 0)
+    .map(({ box, code }) => rowFor(BOX_TABLES[k1.form], box, code).type);
+  const farmZero = zeros.includes("gross_farming_fishing_income");
+  const nonfarmZero = zeros.includes("gross_nonfarm_income");
+  if (farmZero && nonfarmZero) return { side: "mixed", grossIncome: 0 };
+  if (farmZero) return { side: "farm", grossIncome: 0 };
+  return { side: "nonfarm", grossIncome: nonfarmZero ? 0 : undefined };
 }
 
 /* The items a general partner's reduction needs a form the engine does not figure for. */
@@ -186,23 +218,23 @@ export function partnerK1s(inputs: ResolverInputs): PartnerK1[] {
     (fact) => fact.category === "k1" && isPartnershipK1Form(k1FormOfKey(fact.key)),
   );
   if (!hasPartnership) return [];
+  const notices = k1sReportedDifferently(inputs.facts);
   return routedOnReturn(inputs)
     .filter((routed) => hasEarnings(routed.entity))
     .map((routed) => {
       const { entity } = routed;
-      const side = sideOf(entity);
+      const { side, grossIncome } = grossOf(entity, notices.get(entity.key));
       const owner = ownerOf(inputs, entity);
       const earnings: K1Earnings =
         owner === undefined
           ? { kind: "waits", factKeys: [entity.holdingKey] }
           : earningsOf(routed, side);
-      const grossType = side === "farm" ? "gross_farming_fishing_income" : "gross_nonfarm_income";
       return {
         key: entity.key,
         owner: owner ?? "taxpayer",
         side: side === "farm" ? "farm" : "nonfarm",
         earnings,
-        grossIncome: amountOf(typed(entity, grossType)),
+        grossIncome,
       };
     });
 }

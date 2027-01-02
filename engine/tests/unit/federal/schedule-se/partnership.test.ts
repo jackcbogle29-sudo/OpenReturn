@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   SELF_EMPLOYMENT_TAX_KEYS as KEYS,
   makeBusinessFactKey,
+  makeInconsistentTreatmentFactKey,
   makeK1HoldingFactKey,
   makePartnershipK1FactKey,
   type BusinessFactValue,
@@ -161,6 +162,39 @@ describe("a farm partnership: line 1a", () => {
   });
 });
 
+describe("gross income on both sides of box 14", () => {
+  const mixed = (farm: number, nonfarm: number) =>
+    k1("market", [
+      { box: "1", amount: -4000 },
+      { box: "14", code: "A", amount: -4000 },
+      { box: "14", code: "B", amount: farm },
+      { box: "14", code: "C", amount: nonfarm },
+    ]);
+
+  it.each([0, 1000])("keeps the mixed-income gap when B and C both print %i", (gross) => {
+    const result = evaluate(
+      [
+        ...mixed(gross, gross),
+        row("self_employment", KEYS.nonfarmOptionalMethod, true),
+        row("self_employment", KEYS.regularlySelfEmployed, true),
+        row("self_employment", KEYS.nonfarmOptionalPriorYears, 0),
+      ],
+      true,
+    );
+    expect(result.gap("0.line.2")).toContain("box 14 prints both");
+    expect(result.asks).not.toContain(makePartnershipK1FactKey("market"));
+  });
+
+  it.each([
+    [1000, 0, "0.line.1a"],
+    [0, 1000, "0.line.2"],
+  ] as const)("keeps the side with income when B is %i and C is %i", (farm, nonfarm, line) => {
+    const result = evaluate([...mixed(farm, nonfarm), business("tuning", 12000, 2000)]);
+    expect(result.line(line)).toBe(farm ? -4000 : 6000);
+    expect(result.line("0.line.3")).toBe(6000);
+  });
+});
+
 describe("the general partner's reductions", () => {
   it("a limited partner's box 14 code A goes on as printed", () => {
     const result = evaluate(
@@ -258,6 +292,53 @@ describe("the nonfarm optional method with a K-1", () => {
   });
 });
 
+describe("a partnership with no sales under the optional methods", () => {
+  const nonfarm = [
+    row("self_employment", KEYS.nonfarmOptionalMethod, true),
+    row("self_employment", KEYS.regularlySelfEmployed, true),
+    row("self_employment", KEYS.nonfarmOptionalPriorYears, 0),
+  ];
+
+  it.each(["B", "C"])(
+    "includes a printed zero in code %s alongside repeated gross amounts",
+    (code) => {
+      const farm = code === "B";
+      const result = evaluate([
+        ...k1("orchard", [
+          { box: "1", amount: 1000 },
+          { box: "14", code: "A", amount: 1000 },
+          { box: "14", code, amount: 4500 },
+          { box: "14", code, amount: 1500 },
+        ]),
+        ...k1("startup", [
+          { box: "1", amount: -4000 },
+          { box: "14", code: "A", amount: -4000 },
+          { box: "14", code, amount: 0 },
+        ]),
+        ...(farm ? [row("self_employment", KEYS.farmOptionalMethod, true)] : nonfarm),
+      ]);
+      expect(result.asks).not.toContain(makePartnershipK1FactKey("startup"));
+      expect(result.line(farm ? "1.line.15" : "1.line.17")).toBe(4000);
+      expect(result.line("0.line.4b")).toBe(4000);
+      expect(result.line("0.line.12")).toBe(612);
+    },
+  );
+
+  it("still needs an amount for a statement-only code C beside a printed zero", () => {
+    const result = evaluate([
+      ...k1("startup", [
+        { box: "1", amount: -4000 },
+        { box: "14", code: "A", amount: -4000 },
+        { box: "14", code: "C", amount: 0 },
+        { box: "14", code: "C" },
+      ]),
+      ...nonfarm,
+    ]);
+    expect(result.asks).toContain(makePartnershipK1FactKey("startup"));
+    expect(result.line("1.line.17")).toBeUndefined();
+  });
+});
+
 describe("the part of line 13 each business carries, for QBI", () => {
   const sharesOf = (facts: TaxFactRow[]) => {
     const inputs = makeResolverInputs({
@@ -272,6 +353,26 @@ describe("the part of line 13 each business carries, for QBI", () => {
     expect(shares).toEqual([
       { key: makeBusinessFactKey("tuning"), share: 12000 / 252000 },
       { key: makePartnershipK1FactKey("ridge-consulting"), share: 240000 / 252000 },
+    ]);
+  });
+
+  it("uses a corrected zero on Form 8082 when the K-1 printed a positive amount", () => {
+    const shares = sharesOf([
+      ...k1("startup", [
+        { box: "1", amount: -4000 },
+        { box: "14", code: "A", amount: -4000 },
+        { box: "14", code: "C", amount: 1000 },
+      ]),
+      row("k1", makeInconsistentTreatmentFactKey("startup"), {
+        k1Key: makePartnershipK1FactKey("startup"),
+        k1Status: "received",
+        items: [{ k1Box: { box: "14", code: "C" }, amountWrong: true, amountReported: 0 }],
+      }),
+      business("tuning", 12000, 2000),
+    ]);
+    expect(shares).toEqual([
+      { key: makeBusinessFactKey("tuning"), share: 1 },
+      { key: makePartnershipK1FactKey("startup"), share: 0 },
     ]);
   });
 
