@@ -7,7 +7,7 @@
  */
 
 import type { FormsPass } from "../evaluateForms.js";
-import { isNoncashGiftFactKey, MORTGAGE_KEYS } from "../facts/index.js";
+import { isNoncashGiftFactKey, MORTGAGE_KEYS, PUERTO_RICO_RESIDENCE_KEY } from "../facts/index.js";
 import type { AIDecisionRow, TaxFactRow } from "../facts/rows.js";
 import { standardDeductionOnReturn } from "../federal/1040/deductions.js";
 import {
@@ -358,6 +358,15 @@ export function evaluateDeductions(input: DeductionsInput): DeductionsSummary {
   const stated = new Map(input.facts.map((fact) => [fact.key, fact.value]));
   const items = DEDUCTION_ITEMS.map((item) => stateOf(item, input, stated, pass));
   const comparison = comparisonOf(items, stated, input.assumedKeys, pass, run);
-  const gap = gapOn(pass.forms, FEDERAL_TOTAL);
+  // Schedule A may ask for worksheet line 3a only on this as-if-itemized pass.
+  const needsExclusion =
+    asksOf(pass.filingInfo, "schedule-a").includes(PUERTO_RICO_RESIDENCE_KEY) &&
+    pass.filingInfo.filingStatus &&
+    evaluatedNumber(pass.forms, AGI) !== undefined;
+  const gap =
+    gapOn(pass.forms, FEDERAL_TOTAL) ??
+    (needsExclusion
+      ? "To compare deductions, we need to know how much income from Puerto Rico you excluded."
+      : undefined);
   return { items, ...(comparison && { comparison }), ...(gap && { gap }) };
 }

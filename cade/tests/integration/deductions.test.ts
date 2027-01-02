@@ -1,4 +1,5 @@
 import { evaluateScenario, type EvaluatedScenario } from "@openreturn/engine";
+import { makeW2FactKey, PUERTO_RICO_RESIDENCE_KEY } from "@openreturn/engine/facts";
 import { loadScenario } from "@openreturn/engine/scenarios";
 import { describe, expect, it } from "vitest";
 import { ITEMIZE_KEY, planClosing, SCHEDULE_A_KEY } from "../../src/deductions/closing";
@@ -15,6 +16,7 @@ import {
   NOTHING_BUT_A_HOME,
   NOTHING_ELSE,
   RENTER,
+  YEAR,
   type FactRow,
 } from "./deductionsFixtures";
 
@@ -213,6 +215,43 @@ describe("the next step of the deductions conversation", () => {
       authEmail: null,
     });
     expect(deductionsFlow(withoutStatus).next.step).toBe("wait_for_return");
+  });
+
+  it("names the missing Puerto Rico exclusion before the choice to itemize", () => {
+    const compare = (excludedIncome?: number) =>
+      evaluateScenario({
+        filing: { id: "single", taxYear: YEAR },
+        facts: [
+          ...RENTER,
+          fact("identity.dob", "01/01/1980", "identity"),
+          fact(
+            makeW2FactKey("mainland"),
+            { owner: "taxpayer", employerName: "Mainland", box1: 480000, box17: 45000 },
+            "wages",
+          ),
+          fact(
+            PUERTO_RICO_RESIDENCE_KEY,
+            { excludedGrossIncome: 50000, excludedIncome },
+            "foreign",
+          ),
+        ],
+        decisions: [
+          decision("decisions.scope.must_file_federal", true),
+          decision("decisions.scope.filing_status", "single"),
+        ],
+        authEmail: null,
+      });
+
+    const waiting = compare();
+    expect(deductionsView(waiting).next).toMatchObject({
+      step: "wait_for_return",
+      why: expect.stringMatching(/Puerto Rico.*exclud/i),
+    });
+    expect(planClosing(waiting)).toBeUndefined();
+
+    const answered = compare(50000);
+    expect(deductionsView(answered).next.step).toBe("close");
+    expect(planClosing(answered)?.summary).toContain("$31,000");
   });
 
   it("asks who received gifts above 20% of income, and compares them after the answer", () => {

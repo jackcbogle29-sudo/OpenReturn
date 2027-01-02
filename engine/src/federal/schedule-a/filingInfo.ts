@@ -6,6 +6,7 @@ import type { Form4952FilingInfo } from "../4952/filingInfo.js";
 import type { Form4972FilingInfo } from "../4972/filingInfo.js";
 import type { Form7206FilingInfo } from "../7206/filingInfo.js";
 import type { Receipt } from "../passThrough/receipts.js";
+import type { PuertoRicoInfo } from "../schedule-8812/puertoRico.js";
 import type { GiftLimitInputs } from "./giftCategories.js";
 
 /*
@@ -17,6 +18,7 @@ import type { GiftLimitInputs } from "./giftCategories.js";
 export interface ScheduleAFilingInfo
   extends
     BaseFilingInfo,
+    PuertoRicoInfo,
     Pick<Form4952FilingInfo, "investmentInterestPaid" | "noFormException">,
     Pick<Form7206FilingInfo, "form7206Plans">,
     Pick<Form4684FilingInfo, "form4684SectionB">,

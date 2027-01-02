@@ -2,7 +2,7 @@
  * IRC § 164(b)(6)(B)–(7), the 2025 SALT deduction cap:
  * checks Schedule A line 5e of every TY 2025 OpenReturn scenario with the
  * module IRC_164_SaltCap compiled independently to JavaScript, plus
- * boundary/policy tests, a live engine known-difference check (#1254), and
+ * boundary/policy tests, a Puerto Rico wage exclusion on a live return, and
  * injected-bug negative tests.
  *
  *   npx tsx formal/dafny/irs/irc-164/sweep.ts
@@ -199,12 +199,10 @@ function assertExpectedSet(
 }
 
 /*
- * Known engine defect (#1254): Schedule A line 5e uses AGI alone and does not add back
- * Puerto Rico § 933 excluded income into SALT MAGI. Running this synthetic taxpayer through
- * the live engine pins both the current engine output ($40,000) and the statutory output
- * ($31,000); once #1254 is fixed, this check will fail to signal promotion to a normal pass.
+ * Section 933 wages: gross and net excluded income agree. The $50,000
+ * exclusion puts MAGI $30,000 over the threshold, reducing the cap by $9,000.
  */
-async function checkKnownPuertoRicoEngineDefect(tracker: SweepTracker): Promise<void> {
+async function checkPuertoRicoWages(tracker: SweepTracker): Promise<void> {
   const createdAt = "2026-12-01T00:00:00Z";
   const userId = "synth-pr-933-salt-magi";
   const syntheticScenario = {
@@ -303,7 +301,7 @@ async function checkKnownPuertoRicoEngineDefect(tracker: SweepTracker): Promise<
   const f1040 = formFieldsObj(evaluated.forms, "form-1040");
   const schA = formFieldsObj(evaluated.forms, "schedule-a");
   if (!f1040 || !schA) {
-    tracker.recordFail("known-diff #1254: engine did not evaluate Form 1040 + Schedule A");
+    tracker.recordFail("Puerto Rico wages: engine did not evaluate Form 1040 + Schedule A");
     return;
   }
 
@@ -316,25 +314,13 @@ async function checkKnownPuertoRicoEngineDefect(tracker: SweepTracker): Promise<
     saltPaid5d: engineLine5d,
   };
 
-  const statuteViolations = checkSalt(input, 31_000);
-  const engineViolations = checkSalt(input, engineLine5e);
-  if (
-    input.agi === 480_000 &&
-    engineLine5d === 45_000 &&
-    engineLine5e === 40_000 &&
-    statuteViolations.length === 0 &&
-    engineViolations.length > 0
-  ) {
-    console.log(
-      "KNOWN DIFFERENCE (#1254): single, AGI $480,000, $50,000 PR § 933 excluded, $45,000 SALT: " +
-        `engine $${engineLine5e}, module $31000 (Schedule A line 5e omits § 933 excluded income from MAGI).`,
-    );
-    tracker.recordPass();
-  } else {
+  if (input.agi !== 480_000 || engineLine5d !== 45_000 || engineLine5e !== 31_000) {
     tracker.recordFail(
-      `known-diff #1254 changed (agi=${input.agi}, line5d=${engineLine5d}, engine line 5e=$${engineLine5e}, statuteViolations=${statuteViolations.length}, engineViolations=${engineViolations.length}) — promote to passing test if #1254 is fixed`,
+      `Puerto Rico wages: expected AGI 480000, line 5d 45000 and line 5e 31000, got ${input.agi}, ${engineLine5d} and ${engineLine5e}`,
     );
+    return;
   }
+  recordCheck(tracker, "Puerto Rico wages", () => checkSalt(input, engineLine5e));
 }
 
 async function main(): Promise<void> {
@@ -413,7 +399,7 @@ async function main(): Promise<void> {
     );
   }
 
-  await checkKnownPuertoRicoEngineDefect(tracker);
+  await checkPuertoRicoWages(tracker);
 
   /* === Synthetic boundary & conflict-zone positive checks === */
 
@@ -576,7 +562,7 @@ async function main(): Promise<void> {
     `IRC § 164 scenarios: ${checked} checked, ${noScheduleA} without Schedule A, ` +
       `${disasterStdDedSkipped.length} disaster-std-ded skipped (${disasterStdDedSkipped.join(", ") || "none"}), ` +
       `${engineUnsupportedSkipped.length} engine-unsupported (${engineUnsupportedSkipped.join(", ") || "none"}); ` +
-      `1 known-difference check (#1254); ${syntheticCases.length} synthetic checks; ${negativeCases.length} negative tests.`,
+      `1 Puerto Rico wage check; ${syntheticCases.length} synthetic checks; ${negativeCases.length} negative tests.`,
   );
 
   tracker.finish("IRC 164");

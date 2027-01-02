@@ -23,8 +23,6 @@ Every statute checker covers its enacted statute (`26 U.S.C.`) and nothing else:
 | Source IDs                  | `npm --prefix formal run dafny:source-ids:check` | Local (needs Canon SQLite DBs) | 3 statutes, 5 sections, 236 blocks, up to date                                                                                                |
 | Numbers                     | `npm --prefix formal run dafny:numbers`          | Local (needs Canon SQLite DBs) | 40 `StatuteNumber` quotes match official text (3 of 3 modules converted)                                                                      |
 
-## Known engine defect tracked by the sweeps
-
-- **#1254 (`irc-164`):** Schedule A SALT cap MAGI omits Puerto Rico § 933 excluded income (`26 U.S.C. § 164(b)(7)(B)(iv)`). Pinned in [`irc-164/sweep.ts`](./irc-164/sweep.ts) to both its current engine output and statutory output; when the engine changes, the sweep fails to signal promoting the case to a normal passing test.
+## Outside the statute checkers
 
 Regulation-only engine defects **#1252** (`26 C.F.R. § 1.199A-3(b)(1)(vi)`) and **#1253** (`26 C.F.R. § 1.199A-3(b)(1)(iv)(D)`) remain open as GitHub issues for a future `26 C.F.R. § 1.199A` regulation checker and are out of scope for these pure statute checkers.
