@@ -49,8 +49,7 @@ const shop = (extra: Partial<BusinessFactValue> = {}) =>
   } satisfies BusinessFactValue);
 
 interface Partner {
-  gross?: number;
-  grossCode?: "B" | "C";
+  gross?: { B?: number; C?: number };
   limited?: boolean;
   guaranteed?: number;
   spouse?: boolean;
@@ -63,7 +62,8 @@ function partner(name: string, qbi: number, options: Partner = {}) {
   if (guaranteed !== undefined) boxes.push({ box: "4a", amount: guaranteed });
   const earnings = limited ? guaranteed : qbi;
   if (earnings !== undefined) boxes.push({ box: "14", code: "A", amount: earnings });
-  if (gross !== undefined) boxes.push({ box: "14", code: options.grossCode ?? "C", amount: gross });
+  if (gross?.B !== undefined) boxes.push({ box: "14", code: "B", amount: gross.B });
+  if (gross?.C !== undefined) boxes.push({ box: "14", code: "C", amount: gross.C });
   return [
     row("k1", makePartnershipK1FactKey(name), {
       form: "1065",
@@ -111,22 +111,42 @@ describe("the partner's share of deductible self-employment tax", () => {
   it("splits $7,065 by gross income, 90:10, before rounding each row", () => {
     const run = evaluate([
       ...single,
-      ...partner("east", 50_000, { gross: 90_000 }),
-      ...partner("west", 50_000, { gross: 10_000 }),
+      ...partner("east", 50_000, { gross: { C: 90_000 } }),
+      ...partner("west", 50_000, { gross: { C: 10_000 } }),
     ]);
     expect(run.line("1i_c")).toBe(43_642);
     expect(run.line("1ii_c")).toBe(49_294);
     expect(run.value("form-1040", "line.13a")).toBe(18_587);
   });
 
-  it.each(["B", "C"] as const)(
-    "assigns none of line 13 to a K-1 printing zero for code %s",
-    (grossCode) => {
+  it("uses line 2 when both gross amounts are zero on a profitable K-1", () => {
+    const run = evaluate([...single, ...partner("east", 50_000, { gross: { B: 0, C: 0 } })]);
+    expect(run.files("schedule-se")).toBe(true);
+    expect(run.value("schedule-se", "0.line.2")).toBe(50_000);
+    // Half of $7,065 rounds to $3,533. The tax table gives $12,828 at $81,424.
+    expect(run.value("form-1040", "line.13a")).toBe(9_293);
+    expect(run.value("form-1040", "line.24")).toBe(19_893);
+  });
+
+  it("settles a lone loss with both gross amounts zero without filing Schedule SE", () => {
+    const run = evaluate([...single, ...partner("west", -4_000, { gross: { B: 0, C: 0 } })]);
+    expect(run.files("schedule-se")).toBe(false);
+    expect(run.line("16")).toBe(4_000);
+    expect(run.value("form-1040", "line.13a")).toBe(0);
+    expect(run.value("form-1040", "line.24")).toBe(4_595);
+  });
+
+  it.each([{ B: 0 }, { C: 0 }, { B: 0, C: 0 }])(
+    "assigns none of line 13 to a K-1 printing zero gross income %o",
+    (gross) => {
       const run = evaluate([
         ...single,
-        ...partner("east", 50_000, { gross: 90_000 }),
-        ...partner("west", -4_000, { grossCode, gross: 0 }),
+        ...partner("east", 50_000, { gross: { C: 90_000 } }),
+        ...partner("west", -4_000, { gross }),
       ]);
+      const farm = gross.C === undefined;
+      expect(run.value("schedule-se", "0.line.1a")).toBe(farm ? -4_000 : undefined);
+      expect(run.value("schedule-se", "0.line.2")).toBe(farm ? 50_000 : 46_000);
       // $46,000 × 92.35% = $42,481. Half of ($5,268 + $1,232) is $3,250.
       expect(run.value("schedule-se", "0.line.13")).toBe(3_250);
       expect(run.line("1i_c")).toBe(46_750);
@@ -137,11 +157,11 @@ describe("the partner's share of deductible self-employment tax", () => {
     },
   );
 
-  it("still names the gap if the loss K-1 omits both gross amounts", () => {
+  it.each([-4_000, 50_000])("names the gap if one K-1 with code A of %i omits B and C", (net) => {
     const run = evaluate([
       ...single,
-      ...partner("east", 50_000, { gross: 90_000 }),
-      ...partner("west", -4_000),
+      ...partner("east", 50_000, { gross: { C: 90_000 } }),
+      ...partner("west", net),
     ]);
     expect(run.field("form-8995", "0.line.2")).toMatchObject({
       unsupported: true,
@@ -161,7 +181,11 @@ describe("the partner's share of deductible self-employment tax", () => {
   });
 
   it("splits $7,772 between Schedule C and the partnership in the ratio 12:240", () => {
-    const run = evaluate([...single, shop(), ...partner("east", 100_000, { gross: 240_000 })]);
+    const run = evaluate([
+      ...single,
+      shop(),
+      ...partner("east", 100_000, { gross: { C: 240_000 } }),
+    ]);
     expect(run.line("1i_c")).toBe(9_630);
     expect(run.line("1ii_c")).toBe(92_598);
     expect(run.value("form-1040", "line.13a")).toBe(20_446);

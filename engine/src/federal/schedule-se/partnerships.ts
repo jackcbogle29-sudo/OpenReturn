@@ -108,7 +108,8 @@ function amountOf(items: PassThroughItem[]): number | undefined {
  * The shared K-1 items omit zeros. A nonzero amount (or a statement still
  * needing an amount) decides the side even if the other code prints zero.
  * Only when neither remains do we need the zeros as reported, including
- * Form 8082 corrections. Two zero codes cannot tell us how to split code A.
+ * Form 8082 corrections. A lone zero B identifies a farm. Two zeros show
+ * no farming income to split out, so use line 2 with known gross income of 0.
  */
 function grossOf(
   entity: PassThroughEntity,
@@ -128,8 +129,7 @@ function grossOf(
     .map(({ box, code }) => rowFor(BOX_TABLES[k1.form], box, code).type);
   const farmZero = zeros.includes("gross_farming_fishing_income");
   const nonfarmZero = zeros.includes("gross_nonfarm_income");
-  if (farmZero && nonfarmZero) return { side: "mixed", grossIncome: 0 };
-  if (farmZero) return { side: "farm", grossIncome: 0 };
+  if (farmZero && !nonfarmZero) return { side: "farm", grossIncome: 0 };
   return { side: "nonfarm", grossIncome: nonfarmZero ? 0 : undefined };
 }
 

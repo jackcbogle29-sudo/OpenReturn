@@ -171,10 +171,10 @@ describe("gross income on both sides of box 14", () => {
       { box: "14", code: "C", amount: nonfarm },
     ]);
 
-  it.each([0, 1000])("keeps the mixed-income gap when B and C both print %i", (gross) => {
+  it("keeps the mixed-income gap when B and C both have income", () => {
     const result = evaluate(
       [
-        ...mixed(gross, gross),
+        ...mixed(1000, 1000),
         row("self_employment", KEYS.nonfarmOptionalMethod, true),
         row("self_employment", KEYS.regularlySelfEmployed, true),
         row("self_employment", KEYS.nonfarmOptionalPriorYears, 0),
